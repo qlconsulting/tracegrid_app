@@ -1,0 +1,61 @@
+'use client';
+
+import React from 'react';
+import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
+import Badge from '@/components/tracegrid/components/ui/Badge';
+import SafeIcon from '@/components/tracegrid/common/SafeIcon';
+import { MOCK_FEED } from '@/components/tracegrid/data/mockData';
+
+const LiveCollectionFeed = () => {
+  return (
+    <div className="max-w-4xl mx-auto space-y-6">
+      <header className="flex justify-between items-end mb-8">
+        <div>
+          <h1 className="text-2xl font-bold text-white mb-2">Live Collection Feed</h1>
+          <p className="text-slate-400 text-sm">Real-time stream of incoming intelligence signals.</p>
+        </div>
+        <div className="flex items-center gap-2 text-sm text-cyan-400 bg-cyan-900/20 px-3 py-1.5 rounded-full border border-cyan-500/30">
+          <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></div>
+          Listening
+        </div>
+      </header>
+
+      <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-700 before:to-transparent">
+        {MOCK_FEED.map((item, i) => (
+          <div key={item.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+            <div className="flex items-center justify-center w-10 h-10 rounded-full border border-white/10 bg-slate-900 text-slate-500 shadow-sm shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
+              <SafeIcon name={item.priority === 'High' ? 'AlertCircle' : 'Radio'} size={16} className={item.priority === 'High' ? 'text-red-400' : 'text-cyan-400'} />
+            </div>
+
+            <GlassPanel className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 hover:border-slate-600 transition-colors">
+              <div className="flex justify-between items-start mb-2">
+                <span className="text-xs font-mono text-slate-500">{item.timestamp}</span>
+                <Badge variant={item.priority === 'High' ? 'red' : item.priority === 'Medium' ? 'warning' : 'default'}>{item.priority}</Badge>
+              </div>
+              <h4 className="text-sm font-medium text-white mb-1">{item.source}</h4>
+              <p className="text-sm text-slate-400 mb-3">{item.summary}</p>
+
+              <div className="flex flex-wrap gap-2 mb-4">
+                {item.tags.map(tag => (
+                  <span key={tag} className="text-[10px] px-2 py-0.5 rounded-sm bg-slate-800 text-slate-300 border border-slate-700">{tag}</span>
+                ))}
+              </div>
+
+              <div className="flex justify-between items-center pt-3 border-t border-slate-800/50">
+                <div className="text-xs text-slate-500 flex items-center gap-1">
+                  <SafeIcon name="Cpu" size={12} /> {item.agent}
+                </div>
+                <div className="flex gap-2">
+                   <button className="text-xs text-cyan-400 hover:text-cyan-300">Validate</button>
+                   <button className="text-xs text-slate-400 hover:text-white">Expand</button>
+                </div>
+              </div>
+            </GlassPanel>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default LiveCollectionFeed;

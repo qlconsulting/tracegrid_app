@@ -1,0 +1,63 @@
+import { z } from "zod";
+
+export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
+
+const dateInput = z.string().regex(/^(?:\d{4}-\d{2}-\d{2})?$/);
+export const missionDraftSchema = z.object({
+  name: z.string().trim().max(160),
+  description: z.string().trim().max(6000),
+  priority: z.enum(["Low", "Medium", "High", "Critical"]),
+  startDate: dateInput,
+  endDate: dateInput,
+  focus: z.array(z.enum(collectionFocus)).max(8),
+  confidence: z.number().min(50).max(100),
+});
+export const missionSchema = missionDraftSchema
+  .refine(value => value.name.length > 0, { message: "Enter a mission name.", path: ["name"] })
+  .refine(value => value.description.length >= 20, { message: "Describe the mission in at least 20 characters.", path: ["description"] })
+  .refine(value => value.focus.length > 0, { message: "Select at least one collection focus.", path: ["focus"] })
+  .refine(value => !value.startDate || !value.endDate || value.endDate >= value.startDate, {
+  message: "The end date must be on or after the start date.", path: ["endDate"],
+});
+
+export const planSchema = z.object({
+  overview: z.string().min(1).max(3000),
+  requirements: z.array(z.object({
+    id: z.string().max(40),
+    objective: z.string().min(1).max(1200),
+    sourceTypes: z.array(z.string().max(100)).min(1).max(8),
+    suggestedAgent: z.string().max(120),
+    completionCriteria: z.string().min(1).max(1200),
+  })).min(1).max(8),
+  phases: z.array(z.string().max(1000)).min(1).max(6),
+  gaps: z.array(z.string().max(1000)).max(6),
+});
+
+export const briefingSchema = z.object({
+  title: z.string().min(1).max(200),
+  summary: z.string().min(1).max(4000),
+  findings: z.array(z.object({
+    claim: z.string().min(1).max(1600),
+    evidenceIds: z.array(z.string().max(40)).max(3),
+    assessment: z.enum(["Supported", "Uncertain"]),
+  })).min(1).max(6),
+  riskAssessment: z.string().min(1).max(2400),
+  recommendedActions: z.array(z.string().max(1200)).min(1).max(6),
+  gaps: z.array(z.string().max(1200)).max(6),
+});
+
+export type Mission = z.infer<typeof missionSchema>;
+export type CollectionPlan = z.infer<typeof planSchema>;
+export type Briefing = z.infer<typeof briefingSchema>;
+export type Generated<T> = {
+  result: T;
+  generatedAt: string;
+  modelLabel: string;
+  billing: "teable-credits";
+};
+export type SavedPlan = Generated<CollectionPlan> & { mission: Mission };
+export type SavedBriefing = Generated<Briefing> & { missionName: string; evidenceMode: "supplied-demo" };
+
+export const emptyMission = {
+  name: "", description: "", priority: "Low", startDate: "", endDate: "", focus: [], confidence: 80,
+} satisfies Mission;

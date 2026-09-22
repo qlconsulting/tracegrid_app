@@ -1,0 +1,60 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import SafeIcon from '@/components/tracegrid/common/SafeIcon';
+
+const NAV_ITEMS = [
+  { path: '/', label: 'Dashboard', icon: 'PieChart' },
+  { path: '/mission', label: 'Missions', icon: 'Target' },
+  { path: '/planner', label: 'Collection', icon: 'Map' },
+  { path: '/agents', label: 'Agents', icon: 'Cpu' },
+  { path: '/feed', label: 'Live Feed', icon: 'Activity' },
+  { path: '/validation', label: 'Validation', icon: 'Shield' },
+  { path: '/evidence', label: 'Evidence', icon: 'Database' },
+  { path: '/graph', label: 'Entities', icon: 'Share2' },
+  { path: '/briefing', label: 'Reports', icon: 'FileText' },
+  { path: '/admin', label: 'Admin', icon: 'Settings' },
+];
+
+const Sidebar = () => {
+  const pathname = usePathname();
+
+  return (
+    <div className="w-64 h-screen flex-shrink-0 glass-panel rounded-none flex flex-col z-10 relative">
+      <div className="p-6 flex items-center gap-3 border-b border-white/5">
+        <div className="w-8 h-8 rounded-sm bg-cyan-500/20 border border-cyan-500/50 flex items-center justify-center text-cyan-400">
+          <SafeIcon name="Hexagon" size={18} />
+        </div>
+        <h1 className="text-xl font-bold tracking-wider text-white">TRACE<span className="text-cyan-400">GRID</span></h1>
+      </div>
+
+      <div className="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-1">
+        {NAV_ITEMS.map((item) => (
+          <Link
+            key={item.path}
+            href={item.path}
+            aria-current={pathname === item.path ? 'page' : undefined}
+            className={`
+              flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200
+              ${pathname === item.path
+                ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
+                : 'text-slate-400 hover:bg-white/5 hover:text-slate-200 border border-transparent'}
+            `}
+          >
+            <SafeIcon name={item.icon} size={18} />
+            <span className="text-sm font-medium">{item.label}</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="p-4 border-t border-white/5 text-xs text-slate-500 flex items-center justify-between">
+        <span>v2.4.1-rc</span>
+        <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-green-500"></div> System Ops</span>
+      </div>
+    </div>
+  );
+};
+
+export default Sidebar;
