@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { AUTHORIZED_EMAIL } from "@/lib/tracegrid/access-policy";
 import {
   sendVerificationCode,
   verifyCode,
@@ -26,7 +27,7 @@ function ensureProvider(type: string): string | null {
 export async function sendCodeAction(email: string): Promise<{ error?: string }> {
   const disabled = ensureProvider("email-otp");
   if (disabled) return { error: disabled };
-  if (!email) return { error: "Email is required" };
+  if (email.trim().toLowerCase() !== AUTHORIZED_EMAIL) return { error: "This account is not authorized for TraceGrid." };
   try {
     await sendVerificationCode(email);
     return {};
@@ -43,9 +44,10 @@ export async function verifyCodeAction(
 ): Promise<{ error?: string }> {
   const disabled = ensureProvider("email-otp");
   if (disabled) return { error: disabled };
-  if (!email || !code) return { error: "Email and code are required" };
+  if (email.trim().toLowerCase() !== AUTHORIZED_EMAIL) return { error: "This account is not authorized for TraceGrid." };
+  if (!/^\d{6}$/.test(code)) return { error: "Enter the six-digit verification code." };
   const result = await verifyCode(email, code, embedded);
-  if (!result.success) {
+  if (result.success === false) {
     return { error: result.error };
   }
   const target = from && from.startsWith("/") && !from.startsWith("//") ? from : "/";

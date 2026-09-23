@@ -1,4 +1,4 @@
-import { runtimeReadiness, runtimeService } from "@/lib/tracegrid/runtime/bootstrap";
+import { runtimeReadiness, runtimeService, configuredReadiness } from "@/lib/tracegrid/runtime/bootstrap";
 import { runtimeRequestSchema } from "@/lib/tracegrid/runtime/service";
 import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
 import { safeFailure, sanitize } from "@/lib/tracegrid/runtime/sanitize";
@@ -11,12 +11,15 @@ function failure(error: unknown) {
   return Response.json({ error: safeFailure(error) }, { status: error instanceof RuntimeFailure ? error.status : 502 });
 }
 export async function GET(request: Request) {
-  if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(runtimeReadiness);
-  try { return Response.json(sanitize(await runtimeService.registry(request))); }
+  try {
+    if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(await runtimeReadiness());
+    return Response.json(sanitize({ registry: await runtimeService.registry(request), readiness: configuredReadiness }));
+  }
   catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {
   try {
+    if (request.headers.get("sec-fetch-site") === "cross-site") throw new RuntimeFailure("permission_denied", "Cross-site changes are not permitted.", 403);
     // Authenticate before accepting registry edits or task IDs. No body field is an identity.
     await runtimeService.identity(request);
     const raw = await request.text();

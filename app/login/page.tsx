@@ -6,13 +6,8 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { AuthorizationFrame } from "@/components/tracegrid/authorization-screen";
+import { AUTHORIZED_EMAIL } from "@/lib/tracegrid/access-policy";
 import {
   sendCodeAction,
   verifyCodeAction,
@@ -40,7 +35,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
+  const email = AUTHORIZED_EMAIL;
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [error, setError] = useState("");
@@ -211,17 +206,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Welcome</CardTitle>
-          <CardDescription>
-            {step === "email"
-              ? "Sign in to continue"
-              : `Enter the verification code sent to ${email}`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+    <AuthorizationFrame description={step === "email" ? "Sign in to continue" : `Enter the verification code sent to ${email}`}>
           {error && (
             <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
               {error}
@@ -233,7 +218,7 @@ export default function LoginPage() {
               {HAS_EMAIL_OTP && (
                 <form onSubmit={handleSendCode} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
+                    <Label htmlFor="email">Authorized email</Label>
                     <Input
                       id="email"
                       type="email"
@@ -241,7 +226,7 @@ export default function LoginPage() {
                       required
                       autoComplete="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      readOnly
                     />
                   </div>
                   <Button type="submit" className="w-full" disabled={emailLoading || Boolean(oauthLoadingProvider)}>
@@ -348,13 +333,11 @@ export default function LoginPage() {
                     setError("");
                   }}
                 >
-                  Use a different email
+                  Return to sign-in
                 </button>
               </div>
             </form>
           )}
-        </CardContent>
-      </Card>
-    </div>
+    </AuthorizationFrame>
   );
 }

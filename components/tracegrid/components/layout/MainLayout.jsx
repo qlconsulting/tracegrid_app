@@ -4,10 +4,10 @@ import React from 'react';
 import Sidebar from './Sidebar';
 import { motion } from 'framer-motion';
 
-const MainLayout = ({ children }) => {
+const MainLayout = ({ children, userMenu }) => {
   return (
     <div className="flex h-screen w-full bg-navy-950 overflow-hidden">
-      <Sidebar />
+      <Sidebar userMenu={userMenu} />
       <main className="flex-1 h-full overflow-y-auto overflow-x-hidden relative">
         <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-cyan-500/5 to-transparent pointer-events-none" />
         <div className="p-6 md:p-8 max-w-7xl mx-auto min-h-full">

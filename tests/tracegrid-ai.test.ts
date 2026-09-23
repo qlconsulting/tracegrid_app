@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { generateBriefing, generatePlan, getCreditModel } from "../lib/tracegrid/ai";
-import { POST as securedPOST } from "../app/api/intelligence/route";
 import { createIntelligenceHandlers } from "../lib/tracegrid/intelligence-handler";
 import { AUTHORIZED_EMAIL } from "../lib/tracegrid/access-policy";
+const { POST: securedPOST } = createIntelligenceHandlers(async () => null);
 const { POST } = createIntelligenceHandlers(async () => ({ subject: "controlled-administrator", email: AUTHORIZED_EMAIL, role: "administrator" }));
 import { emptyMission, missionSchema } from "../lib/tracegrid/intelligence-types";
 
@@ -113,7 +113,7 @@ test("invalid HTTP requests do not make billable AI calls", async () => {
   assert.equal(calls, 0);
 });
 
-test("unauthenticated requests and the .ai account cannot spend Teable credits", async () => {
+test("unauthenticated requests and an unapproved account cannot spend Teable credits", async () => {
   let calls = 0;
   globalThis.fetch = async () => { calls++; throw new Error("Unexpected AI request"); };
   const request = () => new Request("https://tracegrid.test/api/intelligence", { method: "POST", headers: { "x-user-email": AUTHORIZED_EMAIL }, body: JSON.stringify({ operation: "plan", mission }) });

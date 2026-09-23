@@ -19,7 +19,7 @@ const NAV_ITEMS = [
   { path: '/admin', label: 'Admin', icon: 'Settings' },
 ];
 
-const Sidebar = () => {
+const Sidebar = ({ userMenu }) => {
   const pathname = usePathname();
 
   return (
@@ -48,6 +48,7 @@ const Sidebar = () => {
         ))}
       </div>
 
+      {userMenu && <div className="border-t border-white/5 px-4 py-3">{userMenu}</div>}
       <div className="p-4 border-t border-white/5 text-xs text-slate-500 flex items-center justify-between">
         <span>v2.4.1-rc</span>
         <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-green-500"></div> System Ops</span>

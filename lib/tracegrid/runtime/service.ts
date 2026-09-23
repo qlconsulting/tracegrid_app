@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createAgentRuntime, requireAdministrator } from "./engine";
 import { authorizeDestination } from "./network";
-import { RuntimeFailure, type Connection, type IdentitySource, type RuntimeStore, type ToolAdapter, type ToolDefinition, type ToolGrant, type JsonObject } from "./contracts";
+import { RuntimeFailure, type Connection, type IdentitySource, type RuntimeStore, type ToolAdapter, type ToolDefinition, type ToolGrant, type JsonObject, type Identity } from "./contracts";
 import { apiToolInputSchema, compileInputContract, connectionInputSchema, digest, testTaskSchema, toolGrantSchema, toolIdentity } from "./validation";
 import { safeFailure } from "./sanitize";
 
 export const runtimeRequestSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("approve-origin"), endpoint: z.string().url().max(1000) }).strict(),
   z.object({ action: z.literal("configure"), connectionId: z.string().optional(), connection: connectionInputSchema }).strict(),
   z.object({ action: z.literal("check"), connectionId: z.string() }).strict(),
   z.object({ action: z.literal("register-api-tool"), connectionId: z.string(), tool: apiToolInputSchema }).strict(),
@@ -17,6 +18,7 @@ export const runtimeRequestSchema = z.discriminatedUnion("action", [
 ]);
 
 type RuntimeCommand =
+  | { action: "approve-origin"; endpoint: string }
   | { action: "configure"; connectionId?: string; connection: Omit<Connection, "id" | "revision" | "health" | "lastCheckedAt" | "error"> }
   | { action: "check"; connectionId: string }
   | { action: "register-api-tool"; connectionId: string; tool: Pick<ToolDefinition, "remoteName" | "title" | "inputSchema" | "effect" | "approvedForHarmlessTest" | "api"> }
@@ -25,7 +27,7 @@ type RuntimeCommand =
   | { action: "harmless-test"; task: { missionId: string; agentId: string; connectionId: string; toolId: string; arguments: JsonObject } }
   | { action: "execute"; taskId: string };
 
-export function createRuntimeService(dependencies: { identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; allowedOrigins: readonly string[] }) {
+export function createRuntimeService(dependencies: { identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; allowedOrigins: readonly string[] | (() => Promise<readonly string[]>); approveOrigin?: (endpoint: string, actor: Identity) => Promise<unknown> }) {
   const runtime = createAgentRuntime(dependencies);
   async function registry(request?: Request) {
     const actor = await runtime.identity(request);
@@ -41,8 +43,13 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
     const actor = await runtime.identity(request);
     requireAdministrator(actor);
     const store = runtime.storage();
+    if (input.action === "approve-origin") {
+      if (!dependencies.approveOrigin) throw new RuntimeFailure("storage_unavailable", "Destination approval is unavailable.", 503);
+      return dependencies.approveOrigin(input.endpoint, actor);
+    }
+    const origins = async () => typeof dependencies.allowedOrigins === "function" ? dependencies.allowedOrigins() : dependencies.allowedOrigins;
     if (input.action === "configure") {
-      if (input.connection.kind !== "managed") authorizeDestination(input.connection.endpoint, dependencies.allowedOrigins);
+      if (input.connection.kind !== "managed") authorizeDestination(input.connection.endpoint, await origins());
       else if (input.connection.endpoint) throw new RuntimeFailure("destination_blocked", "Managed providers use the verified platform tool catalog, not a browser-supplied endpoint.", 400);
       const existing = input.connectionId ? await store.getConnection(input.connectionId) : null;
       if (input.connectionId && !existing) throw new RuntimeFailure("not_configured", "The selected connection does not exist.", 404);
@@ -85,7 +92,7 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
       if (connection.kind !== "api") throw new RuntimeFailure("tool_unavailable", "API operations can only be registered on an HTTPS API connection.");
       compileInputContract(input.tool.inputSchema);
       if (!input.tool.api.path.startsWith("/") || input.tool.api.path.startsWith("//") || input.tool.api.path.includes("?") || input.tool.api.path.includes("#")) throw new RuntimeFailure("destination_blocked", "Register a fixed local API path without query parameters.");
-      authorizeDestination(new URL(input.tool.api.path, connection.endpoint).href, dependencies.allowedOrigins);
+      authorizeDestination(new URL(input.tool.api.path, connection.endpoint).href, await origins());
       const tool = { ...input.tool, id: toolIdentity(connection.id, input.tool.remoteName), connectionId: connection.id, connectionRevision: connection.revision, source: "registered-api" as const, available: true, schemaDigest: digest(input.tool.inputSchema) };
       await store.registerTool(tool, actor);
       return { tool };

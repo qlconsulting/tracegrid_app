@@ -15,15 +15,15 @@ function assertSuccessfulResponse(value: unknown, reference?: string) {
 }
 
 export function createAdapters(options: {
-  vault: CredentialVault; allowedOrigins: readonly string[]; providerCatalog: readonly VerifiedProviderTool[]; managedCall: ManagedCall;
+  vault: CredentialVault; allowedOrigins: readonly string[] | (() => Promise<readonly string[]>); providerCatalog: readonly VerifiedProviderTool[]; managedCall: ManagedCall;
   /** Injection is only available to server composition/tests, never an HTTP request. */
   transportFactory?: TransportFactory;
 }): Record<"mcp" | "api" | "managed", ToolAdapter> {
-  const transportFor = options.transportFactory ?? ((connection, headers) => createSafeTransport(connection.endpoint, options.allowedOrigins, headers));
+  const transportFor = options.transportFactory ?? (async (connection, headers) => createSafeTransport(connection.endpoint, typeof options.allowedOrigins === "function" ? await options.allowedOrigins() : options.allowedOrigins, headers));
   async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal): Promise<T> {
     if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Only remote MCP Streamable HTTP is supported. Local stdio, legacy SSE, and interactive OAuth discovery are unavailable.");
     const credential = await options.vault.resolve(connection.credential);
-    const network = transportFor(connection, credential.headers);
+    const network = await transportFor(connection, credential.headers);
     const client = new Client({ name: "TraceGrid", version: "1.0.0" }, { capabilities: {} });
     const transport = new StreamableHTTPClientTransport(new URL(connection.endpoint), {
       fetch: network.fetch,
@@ -99,7 +99,7 @@ export function createAdapters(options: {
     }
     if (["GET", "HEAD"].includes(tool.api.method) && tool.api.sendJsonBody) throw new RuntimeFailure("tool_unavailable", "Read-only API probes cannot send an unreviewed request body.");
     const credential = await options.vault.resolve(connection.credential);
-    const network = transportFor(connection, credential.headers);
+    const network = await transportFor(connection, credential.headers);
     try {
       await permit?.beforeDispatch();
       const response = await network.fetch(url, { signal: permit?.signal, method: tool.api.method, headers: { Accept: "application/json", ...(tool.api.sendJsonBody ? { "Content-Type": "application/json" } : {}) }, body: tool.api.sendJsonBody ? JSON.stringify(args) : undefined });

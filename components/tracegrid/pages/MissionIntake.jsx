@@ -10,7 +10,7 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 
 const MissionIntake = () => {
   const router = useRouter();
-  const { workspace, updateDraft, savePlan, ready } = useWorkspace();
+  const { workspace, updateDraft, saveDraft, savePlan, ready, saving } = useWorkspace();
   const mission = workspace.draft;
   const confidence = mission.confidence;
   const [isGenerating, setIsGenerating] = useState(false);
@@ -29,7 +29,7 @@ const MissionIntake = () => {
     setIsGenerating(true);
     try {
       const plan = await requestIntelligence('plan', parsed.data);
-      savePlan(plan);
+      await savePlan(plan);
       toast.success('Collection plan generated with Teable credits.');
       router.push('/planner');
     } catch (failure) {
@@ -111,10 +111,10 @@ const MissionIntake = () => {
 
           <div className="pt-6 border-t border-slate-700/50 flex flex-wrap items-center justify-end gap-4">
             <p className="mr-auto max-w-xs text-xs text-slate-500">AI planning uses Teable credits. Collection requires connected sources and operator review.</p>
-            <button type="button" onClick={() => toast.success('Draft retained in this workspace.')} className="px-6 py-2.5 rounded-lg font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
+            <button type="button" disabled={!ready || saving || isGenerating} onClick={async () => { try { await saveDraft(); toast.success('Draft saved to TraceGrid.'); } catch (failure) { setError(failure.message); } }} className="px-6 py-2.5 rounded-lg font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
               Save Draft
             </button>
-            <button type="submit" disabled={isGenerating || !ready} className="px-6 py-2.5 rounded-lg font-medium bg-cyan-600 hover:bg-cyan-500 text-white shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait">
+            <button type="submit" disabled={isGenerating || saving || !ready} className="px-6 py-2.5 rounded-lg font-medium bg-cyan-600 hover:bg-cyan-500 text-white shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait">
               <SafeIcon name={isGenerating ? 'Loader' : 'Play'} size={16} className={isGenerating ? 'animate-spin' : ''} />
               {isGenerating ? 'Planning with Teable AI…' : 'Initialize Collection'}
             </button>

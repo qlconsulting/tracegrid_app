@@ -57,7 +57,7 @@ const ExecutiveBriefing = () => {
     setError('');
     try {
       const result = await requestIntelligence('briefing', workspace.plan?.mission);
-      saveBriefing(result);
+      await saveBriefing(result);
       setShowDemo(false);
     } catch (failure) {
       setError(failure.name === 'TimeoutError' ? 'Generation took too long. Please try again.' : failure.message);
@@ -86,7 +86,7 @@ const ExecutiveBriefing = () => {
       </header>
 
       <p className="text-xs text-slate-500">AI generation uses Teable credits and the supplied demo evidence. It does not collect new sources.</p>
-      {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/100/10 p-3 text-sm text-red-300">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
       {workspace.briefing && showDemo && <button onClick={() => setShowDemo(false)} className="text-sm text-cyan-400 hover:text-cyan-300">Return to generated briefing</button>}
       {workspace.briefing && !showDemo ? <GeneratedBriefing briefing={workspace.briefing} onViewDemo={() => setShowDemo(true)} /> : (
       <div className="bg-slate-900 p-8 md:p-12 rounded-xl shadow-2xl text-slate-100 min-h-[800px] relative">
