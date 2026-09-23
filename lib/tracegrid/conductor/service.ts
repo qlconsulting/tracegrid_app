@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { foundationArtifacts, foundationMetadata } from '../governance/foundation';
 import { createAgentRuntime } from '../runtime/engine';
 import { RuntimeFailure, type Evidence, type Identity, type ToolAdapter } from '../runtime/contracts';
 import type { createDurableStore } from '../runtime/durable-store';
@@ -11,24 +12,29 @@ import { projectedRun, validGrant } from './store';
 
 type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
-export type CognitiveContext={agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
+export type CognitiveContext={delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
 export type ConductorClients={
   blockers():string[];
   preflight?():Promise<string[]>;
   artifacts(context:CognitiveContext):Promise<z.infer<typeof artifactsSchema>>;
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };
-export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0||plan.blockers.length>0,'An empty collection plan requires an explicit blocker.');
+export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
 export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
   const blockers=[...extra];
+  try{foundationMetadata();}catch(error){blockers.push(error instanceof RuntimeFailure?error.message:'The locked Mission Conductor foundation is unavailable.');}
   for(const id of ['a1','a6','a11'])if(!state.agents.some(agent=>agent.id===id&&agent.enabled))blockers.push(`Required agent ${id} is disabled or unavailable.`);
   if(!tools.some(tool=>tool.available&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('No connected, available tool can be assigned to an enabled specialist. Check integrations in TraceGrid.');
   if(state.tools.length>500)blockers.push('The registry exceeds this bridge’s 500-tool contract; narrow the reviewed catalog before dispatch.');
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
+}
+export function planningCatalog(state:RuntimeState,maxTasks=8) {
+  const agents=state.agents.filter(agent=>agent.enabled&&!['a1','a6','a11'].includes(agent.id));
+  return {maxTasks,agents:agents.map(({id,name,role})=>({id,name,role})),tools:state.tools.filter(tool=>!tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id))).map(tool=>({id:tool.id,name:tool.title,provider:state.connections.find(connection=>connection.id===tool.connectionId)?.name,effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds:agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)}))};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
@@ -68,10 +74,10 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const agent=run.agents.find(item=>item.id===agentId);if(!agent)throw new RuntimeFailure('permission_denied','The agent is not selected for this run.',403);
       const state=await store.conductorSnapshot(caller);const revision=state.agents.find(item=>item.id===agentId)?.configuration.learningMethod as MethodRevision|undefined;
       const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId:`cognitive:${run.id}:${agentId}`};
-      return store.runCognitive(agentId,run.id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect exact grants and approval requirements','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:1},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,(review,configuration)=>execute({agent,input,review,configuration,signal:signal()}));
+      return store.runCognitive(agentId,run.id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect exact grants and approval requirements','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:1},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,(review,configuration)=>execute({agent,input,review,configuration,delegationCatalog:agentId==='a1'?planningCatalog(state,3):undefined,signal:signal()}));
     }
     async function define(agentId:string) {
-      const artifacts=await cognitive(agentId,'specify',async context=>artifactsSchema.parse(await clients.artifacts(context)));
+      const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts(context)));
       run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:'specified',artifacts:{...artifacts,appliedAt:new Date().toISOString()}}:agent);await save();
     }
     try {

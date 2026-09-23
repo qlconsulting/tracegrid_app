@@ -15,6 +15,7 @@ const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionSchema}).strict(),
   z.object({action:z.literal('advance'),runId,commandId:z.string().uuid()}).strict(),
+  z.object({action:z.literal('replan'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('approve'),runId,taskId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),approved:z.literal(true)}).strict(),
 ]);
 function reply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
@@ -47,6 +48,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
           const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,action.mission);
           return reply(await service.view(caller,reservation.record.run.id));
         }
+        if(action.action==='replan'){await store.conductorReplan(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='approve') {await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
         return reply(await service.advance(caller,action.runId,action.commandId));
       });

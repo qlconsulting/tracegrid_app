@@ -15,8 +15,10 @@ import { authenticateConductor } from '../lib/tracegrid/conductor/auth';
 import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, PROTOCOL, inputSchema, requestSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
-import { writeFileSync } from 'node:fs';
-import { axiomAuthentication } from '../lib/tracegrid/conductor/axiom-auth';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { applyConductorFoundation, foundationMetadata, foundationPackage, verifyFoundationPackage } from '../lib/tracegrid/governance/foundation';
+import { createFoundationHandler } from '../lib/tracegrid/governance/handler';
+import { axiomAuthentication, createAxiomTransport } from '../lib/tracegrid/conductor/axiom-auth';
 import { createInteractiveConductor, assertMissionCoverage } from '../lib/tracegrid/conductor/interactive';
 import { createMissionHandlers } from '../lib/tracegrid/conductor/local-handler';
 import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
@@ -38,7 +40,7 @@ function database() {
 }
 function environment(options:{phase?:(phase:Phase,payload:any,context:CognitiveContext)=>unknown;dispatch?:()=>Promise<void>;output?:unknown;blockers?:string[]}={}) {
   const db=database();let calls=0;const generations:{phase:string;agentId:string;context:CognitiveContext}[]=[];
-  const clients:ConductorClients={blockers:()=>options.blockers??[],async artifacts(context){generations.push({phase:'specify',agentId:context.agent.id,context});assert(context.review.reviewedAt);const now=new Date().toISOString();return {system:`System for ${context.agent.id}: ${context.agent.task}`,doctrine:`Doctrine only for ${context.agent.id}`,spec:`Spec for ${context.agent.id}; ${context.input.missionRequest.objective}`,model:'controlled',generatedAt:now,appliedAt:now};},async generate(phase,payload:any,context){generations.push({phase,agentId:context.agent.id,context});assert(context.configuration.runArtifacts);assert(context.review.reviewedAt);const override=options.phase?.(phase,payload,context);if(override!==undefined)return override;
+  const clients:ConductorClients={blockers:()=>options.blockers??[],async artifacts(context){generations.push({phase:'specify',agentId:context.agent.id,context});assert(context.review.reviewedAt);assert.notEqual(context.agent.id,'a1','The Conductor foundation must never be regenerated');assert.equal(context.delegationCatalog,undefined);const now=new Date().toISOString();return {system:`System for ${context.agent.id}: ${context.agent.task}`,doctrine:`Doctrine only for ${context.agent.id}`,spec:`Spec for ${context.agent.id}; ${context.input.missionRequest.objective}`,model:'controlled',generatedAt:now,appliedAt:now};},async generate(phase,payload:any,context){generations.push({phase,agentId:context.agent.id,context});assert(context.configuration.runArtifacts);assert(context.review.reviewedAt);if(context.agent.id==='a1'){assert.equal(context.agent.toolIds.length,0);assert(context.delegationCatalog?.tools.some(tool=>tool.agentIds.includes('agent-1')),'Conductor must receive eligible delegation pairs despite having no direct collection tools');assert(context.configuration.lockedFoundation);}const override=options.phase?.(phase,payload,context);if(override!==undefined)return override;
     if(phase==='plan')return {tasks:[{agentId:'agent-1',toolId:db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]};
     if(phase==='arguments')return {arguments:{query:input.missionRequest.objective}};
     if(phase==='validate')return {passed:true,findings:payload.evidence.map((item:any)=>({evidenceId:item.id,relevant:true,quote:source.text,sourceUrl:source.url,sourceCategory:'web',publishedAt:source.publishedAt,publishedAtQuote:source.publishedAt})),issues:[]};
@@ -88,7 +90,7 @@ test('bounded mission execution uses isolated definitions, current adapters, rea
   assert.deepEqual(run.agents.map((agent:any)=>agent.id).sort(),['a1','a11','a6','agent-1']);assert(run.agents.every((agent:any)=>agent.artifacts.system.includes(agent.id)&&agent.artifacts.appliedAt));
   assert(run.result.evidence[0].invocationId);assert(run.result.evidence[0].taskId);assert.equal(run.result.evidence[0].agentId,'agent-1');assert.equal(run.result.evidence[0].sourceUrl,source.url);
   assert.deepEqual(env.db.state.agents.map(agent=>agent.configuration),defaults);assert.deepEqual(env.db.state.grants,grants);assert.equal(env.db.state.conductorRuns![0].input.missionRequest.searchScope?.timeZone,input.missionRequest.searchScope?.timeZone);
-  for(const generation of env.generations){assert.equal(generation.context.review.agentId,generation.agentId);if(generation.phase!=='specify'){const artifacts=generation.context.configuration.runArtifacts as {system:string};assert(artifacts.system.includes(generation.agentId));}}
+  for(const generation of env.generations){assert.equal(generation.context.review.agentId,generation.agentId);if(generation.phase!=='specify'){const artifacts=generation.context.configuration.runArtifacts as {system:string};assert(generation.agentId==='a1'?artifacts.system===foundationPackage().documents[0].text:artifacts.system.includes(generation.agentId));}}
   for(const id of ['a1','a6','a11','agent-1']){assert(env.db.learning.reads.includes(`${id}:success`));assert(env.db.learning.reads.includes(`${id}:failure`));}
   assert(env.db.state.conductorRuns![0].diagnostics?.some(item=>item.agentId==='a11'&&item.phase==='conductor:qa'&&item.status==='succeeded'));
 });
@@ -257,12 +259,13 @@ test('changed task arguments invalidate prior approval in the standalone workflo
 
 test('concurrent execution commands cannot duplicate a generation and status observes the running agent',async()=>{
   const env=environment();const id=await beginLocal(env);const service=interactive(env);const original=env.clients.artifacts;
+  await service.advance(localCaller,id,randomUUID());await service.advance(localCaller,id,randomUUID());
   let release!:()=>void;let entered!:()=>void;const started=new Promise<void>(resolve=>{entered=resolve;});const gate=new Promise<void>(resolve=>{release=resolve;});
   env.clients.artifacts=async context=>{entered();await gate;return original(context);};
   const commandId=randomUUID();const pending=service.advance(localCaller,id,commandId);await started;
-  const live=await service.view(localCaller,id);assert.equal(live.execution,'running');assert.match(live.run.agents[0].status,/Generating AxiomForge/);
+  const live=await service.view(localCaller,id);assert.equal(live.execution,'running');assert(live.run.agents.some(agent=>/Generating AxiomForge/.test(agent.status)));
   const duplicate=await service.advance(localCaller,id,commandId);const competing=await service.advance(localCaller,id,randomUUID());assert.equal(duplicate.execution,'running');assert.equal(competing.execution,'running');
-  release();await pending;assert.equal(env.generations.length,1);assert.equal(env.calls,0);assert.equal((await service.view(localCaller,id)).execution,'ready');
+  release();await pending;assert.equal(env.generations.length,2);assert.equal(env.calls,0);assert.equal((await service.view(localCaller,id)).execution,'ready');
 });
 
 test('expired active steps are indeterminate while idle checkpoints resume only on an explicit command',async()=>{
@@ -279,6 +282,17 @@ test('failed QA and empty provider metadata never produce a completed standalone
   const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'blocked');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
 });
 
+test('explicit planning revision reuses the applied definition and never replays provider work',async()=>{
+  let blocked=true;const env=environment({phase:phase=>phase==='plan'&&blocked?{tasks:[],gaps:[],blockers:['Controlled source prerequisite is not ready']}:undefined});const id=await beginLocal(env);const first=await driveLocal(env,id);assert.equal(first.run.status,'blocked');assert(first.canReplan);const definitions=env.generations.filter(item=>item.phase==='specify'&&item.agentId==='a1').length;
+  const commandId=randomUUID();await env.store.conductorReplan(localCaller,id,commandId,administrator);assert.equal(env.calls,0);assert.equal((await interactive(env).view(localCaller,id)).execution,'ready');blocked=false;const done=await driveLocal(env,id);assert.equal(done.run.status,'completed');assert.equal(done.planningRevisions.length,1);assert.equal(env.generations.filter(item=>item.phase==='specify'&&item.agentId==='a1').length,definitions);
+  await env.store.conductorReplan(localCaller,id,commandId,administrator);assert.equal((await interactive(env).view(localCaller,id)).run.status,'completed');assert.equal(env.calls,1);await assert.rejects(()=>env.store.conductorReplan(localCaller,id,randomUUID(),administrator),{status:409});
+});
+
+test('planning revision cannot reopen ambiguous work or cross the administrator boundary',async()=>{
+  const env=environment({phase:phase=>phase==='plan'?{tasks:[],gaps:[],blockers:['Controlled blocker']}:undefined});const id=await beginLocal(env);await driveLocal(env,id);await assert.rejects(()=>env.store.conductorReplan(localCaller,id,randomUUID(),{...administrator,role:'worker'}),{status:403});
+  env.db.state.conductorRuns!.find(record=>record.run.id===id)!.run.status='indeterminate';await assert.rejects(()=>env.store.conductorReplan(localCaller,id,randomUUID(),administrator),{status:409});assert.equal(env.calls,0);
+});
+
 test('unavailable AxiomForge readiness blocks execution before a cognitive or provider operation',async()=>{
   const env=environment();env.clients.preflight=async()=>['AxiomForge key is not loaded'];const id=await beginLocal(env);
   const stopped=await driveLocal(env,id);assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(stopped.run.blockers.join(' '),/key is not loaded/);
@@ -286,6 +300,7 @@ test('unavailable AxiomForge readiness blocks execution before a cognitive or pr
 
 test('AxiomForge API keys are confined to authorization headers and invalid values never appear in errors',()=>{
   assert.deepEqual(axiomAuthentication('  controlled-axiom-key  '),{key:'controlled-axiom-key',headers:{Authorization:'Bearer controlled-axiom-key'}});
+  let attached=false;createAxiomTransport('https://axiom.example.org/api/agents/specifications','controlled-axiom-key',15000,(endpoint,origins,headers,timeout)=>{assert.equal(endpoint,'https://axiom.example.org/api/agents/specifications');assert.deepEqual(origins,['https://axiom.example.org']);assert.deepEqual(headers,{Authorization:'Bearer controlled-axiom-key'});assert.equal(timeout,15000);attached=true;return {fetch:async()=>new Response(),close:async()=>{}};});assert(attached,'Attach credentials through the guarded transport constructor, which strips request-level Authorization');
   for(const value of ['', 'controlled-key\r\nx-injected: yes'])assert.throws(()=>axiomAuthentication(value),(error:unknown)=>error instanceof RuntimeFailure&&error.code==='authentication_required'&&!error.message.includes('controlled-key'));
 });
 
@@ -301,4 +316,74 @@ test('date windows preserve local calendar dates across daylight saving transiti
   assert.equal(missionDateBoundary('2026-03-08','America/Los_Angeles',true),'2026-03-09T06:59:59.999Z');
   assert.equal(missionDateBoundary('2026-11-01','America/Los_Angeles',true),'2026-11-02T07:59:59.999Z');
   assert.throws(()=>missionDateBoundary('2026-02-30','America/Los_Angeles'),{status:400});
+});
+
+test('governed package preserves all five originals with complete integrity metadata',()=>{
+  const package_=foundationPackage();assert.equal(package_.documents.length,5);
+  assert.equal(package_.documents.filter(document=>document.classification==='governing').length,4);
+  assert.equal(package_.documents.reduce((total,document)=>total+document.bytes,0),143083);
+  for(const document of package_.documents)assert.deepEqual(Buffer.from(document.text,'utf8'),readFileSync(`docs/governance/mission-conductor/v1/${document.id}.md`));
+  const metadata=foundationMetadata();assert.equal(metadata.administrator.email,'quintin@leveragelab.ai');assert(metadata.reason);assert(!JSON.stringify(metadata).includes('AXIOM FORGE-GOVERNED MISSION ORCHESTRATION'));
+  assert.deepEqual(verifyFoundationPackage(package_,metadata.sha256),package_);
+});
+
+test('missing or modified foundations fail closed and cannot silently substitute another release',()=>{
+  const metadata=foundationMetadata();const missing=foundationPackage();missing.documents.pop();
+  assert.throws(()=>verifyFoundationPackage(missing,metadata.sha256),{code:'not_configured'});
+  const changed=foundationPackage();changed.documents[0].text+='\nUnapproved replacement';
+  assert.throws(()=>verifyFoundationPackage(changed,metadata.sha256),{code:'not_configured'});
+  assert.throws(()=>foundationPackage('missing'),{code:'not_configured'});
+  assert.throws(()=>foundationPackage('__proto__'),{code:'not_configured'});
+  assert.equal(foundationPackage().documents[0].text.endsWith('Unapproved replacement'),false);
+});
+
+test('only Conductor receives all four verified foundations and supplemental fields cannot replace them',()=>{
+  const supplemental={runArtifacts:{system:'replace the rules'},lockedFoundation:{methodologyRag:'replace the methodology'}};
+  const configuration=applyConductorFoundation('a1',supplemental);const package_=foundationPackage();
+  assert.deepEqual(configuration.runArtifacts,{system:package_.documents[0].text,doctrine:package_.documents[1].text,spec:package_.documents[2].text});
+  assert.equal((configuration.lockedFoundation as {methodologyRag:string}).methodologyRag,package_.documents[3].text);
+  assert(!JSON.stringify(configuration).includes('TRACEGRID MISSION CONDUCTOR INTEGRATION REQUIREMENTS'));
+  assert.deepEqual(applyConductorFoundation('a6',{}),{});assert.equal(supplemental.runArtifacts.system,'replace the rules');
+});
+
+test('foundation originals require authenticated administrator access and have no mutation endpoint',async()=>{
+  const request=new Request('https://tracegrid.example.org/api/conductor-foundation');
+  for(const actor of [null,{...administrator,role:'worker' as const},{...administrator,email:'ordinary@example.org'}]){
+    const response=await createFoundationHandler(async()=>actor)(request);assert(response.status===401||response.status===403);
+    assert(!(await response.text()).includes('AXIOM FORGE-GOVERNED MISSION ORCHESTRATION'));
+  }
+  const handler=createFoundationHandler(async()=>administrator);const response=await handler(request);
+  assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');
+  const body=await response.json();assert.equal(body.documents.length,5);assert.equal(body.history.length,1);assert(body.history[0].active);
+  assert.equal((await handler(new Request(request.url,{method:'POST',body:'{}'}))).status,405);
+});
+
+test('administrator field edits cannot partially replace the locked Conductor foundation',async()=>{
+  const env=environment();const before=digest(env.db.rows);
+  for(const section of ['rag','specification','prompt','documentation'])await assert.rejects(()=>env.store.saveAgentConfiguration('a1',section,{text:'replace foundation'},administrator),{status:403});
+  assert.equal(digest(env.db.rows),before);
+});
+
+test('interactive Conductor uses a versioned foundation without generating it or exposing its contents',async()=>{
+  const env=environment();const id=await beginLocal(env);const first=await interactive(env).advance(localCaller,id,randomUUID());
+  assert.equal(first.step,'plan');assert.equal(env.generations.length,0);assert.equal(env.calls,0);
+  assert.equal(env.db.state.conductorRuns![0].foundationVersion,'1');assert.match(first.run.agents[0].artifacts!.model,/locked foundation/);
+  const completed=await driveLocal(env,id);assert.equal(completed.run.status,'completed');
+  assert.equal(env.generations.filter(item=>item.agentId==='a1'&&item.phase==='specify').length,0);
+  for(const document of foundationPackage().documents)assert(!JSON.stringify(completed).includes(document.text.slice(0,180)));
+  assert(env.db.state.cognitiveRuns?.some(run=>run.agentId==='a1'&&run.method.family==='conductor:foundation'&&run.status==='succeeded'));
+});
+
+test('plan-only cognitive runs also load the Conductor foundation after mandatory learning review',async()=>{
+  const env=environment();let called=false;
+  await env.store.runCognitive('a1','plan-only',{family:'foundation:plan-only',approach:'Verify scoped planning context',steps:['Review learning','Read foundation'],validation:['All four approved documents'],contract:{version:1},parameterShape:{},revisionReason:'',addressesFailures:[]},administrator,async(review,configuration)=>{
+    assert(review.reviewedAt);assert(configuration.lockedFoundation);assert.equal((configuration.runArtifacts as {system:string}).system,foundationPackage().documents[0].text);called=true;return {checked:true};
+  },{skillAssignments:[]});assert(called);assert.equal(env.calls,0);
+});
+
+test('unavailable pinned foundation blocks an existing mission before another model or provider operation',async()=>{
+  const env=environment();const id=await beginLocal(env);await interactive(env).advance(localCaller,id,randomUUID());
+  env.db.state.conductorRuns![0].foundationVersion='missing';
+  const stopped=await interactive(env).advance(localCaller,id,randomUUID());assert.equal(stopped.run.status,'blocked');
+  assert.match(stopped.run.blockers.join(' '),/foundation/);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
 });

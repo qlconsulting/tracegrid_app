@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { foundationArtifacts } from '../governance/foundation';
 import type { createDurableStore } from '../runtime/durable-store';
 import { createAgentRuntime, taskApprovalDigest } from '../runtime/engine';
 import { RuntimeFailure, type Identity, type ToolAdapter } from '../runtime/contracts';
@@ -7,8 +8,8 @@ import { safeFailure } from '../runtime/sanitize';
 import { validateArguments } from '../runtime/validation';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { artifactsSchema, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview } from './contracts';
-import { actualText, planSchema, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
-import { ownedRun, projectedRun, validGrant } from './store';
+import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
+import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { z } from 'zod';
 
 const roles = [
@@ -24,10 +25,6 @@ export function assertMissionCoverage(mission:import('../intelligence-types').Mi
     if(required[focus]&&!required[focus].some(category=>categories.includes(category)))throw new RuntimeFailure('tool_unavailable',`The mission requires ${focus} coverage, but it is missing from this stage. No broader or partial scope is being claimed as complete.`,409);
   }
 }
-export function planningCatalog(state:RuntimeState) {
-  const agents=state.agents.filter(agent=>agent.enabled&&!roles.some(([id])=>id===agent.id));
-  return {maxTasks:8,agents:agents.map(({id,name,role})=>({id,name,role})),tools:state.tools.filter(tool=>!tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id))).map(tool=>({id:tool.id,name:tool.title,provider:state.connections.find(connection=>connection.id===tool.connectionId)?.name,effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds:agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)}))};
-}
 export function missionView(state:RuntimeState,caller:Caller,id:string) {
   const record=ownedRun(state,caller,id);const run=projectedRun(record);const flow=record.workflow;
   const task=flow?.awaitingApproval?state.tasks.find(task=>task.id===flow.taskId):undefined;
@@ -35,7 +32,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
   return {
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:record.mission?'TraceGrid':'StratSight',
     execution:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
-    step:flow?.step,interactive:Boolean(flow),
+    step:flow?.step,interactive:Boolean(flow),canReplan:canReplan(state,record),planningRevisions:record.planningRevisions??[],
     reports:record.diagnostics?.filter(item=>item.phase!=='conductor:specify')??[],
     collection:record.collection??[],
     assignments:record.toolGrants??[],
@@ -66,13 +63,13 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:${agentId}`};
       if(phase==='specify'&&clients.preflight&&!revision) {
         const failures=(await store.conductorLearning(agentId,id,actor)).failure.filter(entry=>entry.method.family==='conductor:specify');
-        if(failures.length&&failures.every(entry=>entry.result==='AxiomForge agent generation failed (HTTP 404); no retry was made.')&&!(await clients.preflight()).length)revision={approach:'Generate per-run AxiomForge definitions after verifying the standalone agent API',steps:['Review scoped Success and Failure records','Resolve the current AxiomForge endpoint and verify its nonbillable readiness before every generation','Generate and validate the assigned agent’s system, doctrine and specification'],validation:['Block on an unavailable endpoint before generation','Require the exact agent artifact schema','Apply the artifacts only to the selected agent and mission'],revisionReason:'The previous HTTP 404 occurred before generation. The app now verifies the standalone agent API before each POST, and its readiness check has passed. This is a new mission attempt, not a replay of the failed request.',addressesFailures:failures.map(entry=>entry.key)};
+        if(failures.length&&failures.every(entry=>entry.result==='AxiomForge agent generation failed (HTTP 404); no retry was made.')&&!(await clients.preflight()).length)revision={approach:'Generate per-run AxiomForge definitions after verifying the standalone agent API',steps:['Review scoped Success and Failure records','Resolve the current AxiomForge endpoint and verify its nonbillable readiness before every generation','Generate and validate the assigned agent’s system, doctrine and specification'],validation:['Block on an unavailable endpoint before generation','Require the exact agent artifact schema','Apply the artifacts only to the selected agent and mission'],revisionReason:'A previous generation request returned HTTP 404; its dispatch is not being replayed. This separately authorized attempt now verifies the standalone agent API before each POST, and its readiness check has passed.',addressesFailures:failures.map(entry=>entry.key)};
       }
-      return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:3},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,signal:signal()}));
+      return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:4},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,delegationCatalog:agentId==='a1'?planningCatalog(state):undefined,signal:signal()}));
     }
     async function define(agentId:string) {
-      const artifacts=await cognitive(agentId,'specify',async context=>artifactsSchema.parse(await clients.artifacts(context)));
-      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()}}:agent);
+      const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts(context)));
+      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:agentId==='a1'?'Locked foundation applied':'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()}}:agent);
     }
     try {
       if(flow.step==='define-conductor') {
@@ -80,7 +77,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         if(!capability.ready)throw new RuntimeFailure('not_configured',capability.blockers.join(' ').slice(0,3500),409);
         run.agents=roles.map(([agentId,task])=>{const agent=state.agents.find(item=>item.id===agentId)!;return {id:agentId,name:agent.name,task,expertise:[agent.role],status:'Selected',toolIds:[]};});
         run=await store.conductorAssign(caller,id,record.token,run.agents);
-        await stage('specifying','specifying','Generating and applying the Mission Conductor’s AxiomForge definition.');await define('a1');flow.step='plan';
+        await stage('specifying','specifying','Verifying and applying the Mission Conductor’s locked foundation.');await define('a1');flow.step='plan';
       } else if(flow.step==='plan') {
         await stage('planning','planning','Analyzing mission requirements and assigning agents and tools for this mission.');
         const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state);

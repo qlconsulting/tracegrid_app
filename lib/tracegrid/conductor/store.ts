@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ACTIVE_FOUNDATION_VERSION, applyConductorFoundation } from '../governance/foundation';
 import type { AtomicStore } from '../runtime/durable-store';
 import type { Journal, RuntimeState } from '../runtime/persistence-types';
 import { RuntimeFailure, type Identity, type JsonObject } from '../runtime/contracts';
@@ -22,7 +23,10 @@ export function projectedRun(record:StoredRun):ConductorRun {
 export function runConfiguration(state:RuntimeState,agentId:string,missionId:string) {
   const agent=state.agents.find(item=>item.id===agentId);if(!agent)throw new RuntimeFailure('permission_denied','The selected agent is unavailable.',403);
   const mission=state.missions.find(item=>item.id===missionId);const config=resolveAgentConfiguration(agentId,agent.configuration,mission?.specification);
-  const assigned=state.conductorRuns?.find(item=>item.run.id===missionId)?.run.agents.find(item=>item.id===agentId);
+  const record=state.conductorRuns?.find(item=>item.run.id===missionId);
+  const assigned=record?.run.agents.find(item=>item.id===agentId);
+  // Existing runs adopt the initial approved release; later releases cannot silently replace it.
+  if(agentId==='a1')return applyConductorFoundation(agentId,{...config,...(assigned?{runTask:assigned.task}:{})},record?(record.foundationVersion??'1'):ACTIVE_FOUNDATION_VERSION);
   if(!assigned?.artifacts)return config;
   const {system,doctrine,spec}=assigned.artifacts;return {...config,runArtifacts:{system,doctrine,spec},runTask:assigned.task};
 }
@@ -44,6 +48,9 @@ export function assertCompleted(state:RuntimeState,record:StoredRun,checked:Cond
   const verdict=qa?.output as {passed?:boolean;evidenceIds?:string[]}|undefined;
   if(!checked.result?.summary.trim()||!checked.result.sections.length||!state.cognitiveRuns?.some(item=>item.id===qa?.cognitiveRunId&&item.missionId===id&&item.agentId==='a11'&&item.status==='succeeded')||verdict?.passed!==true||!checked.result.evidence.length||checked.result.evidence.some(item=>!verdict.evidenceIds?.includes(item.id)||!state.invocations.some(invocation=>invocation.id===item.invocationId&&invocation.missionId===id&&invocation.agentId===item.agentId&&invocation.taskId===item.taskId&&invocation.status==='succeeded'))||checked.agents.some(agent=>!agent.artifacts))throw new RuntimeFailure('permission_denied','Completion requires nonempty intelligence, applied definitions, recorded collection and the assigned QA agent’s passing review.',409);
 }
+export function canReplan(state:RuntimeState,record:StoredRun) {
+  return Boolean(record.mission&&record.workflow?.step==='plan'&&!record.workflow.activeCommand&&record.run.status==='blocked'&&record.run.agents.some(agent=>agent.id==='a1'&&agent.artifacts)&&!record.taskIds.length&&!record.collection?.length&&!state.tasks.some(task=>task.missionId===record.run.id)&&!state.invocations.some(invocation=>invocation.missionId===record.run.id)&&!state.cognitiveRuns?.some(run=>run.missionId===record.run.id&&run.status==='running'));
+}
 export function createConductorStore(journal:Journal,atomic:AtomicStore) {
   return {
     async conductorSnapshot(caller:Caller) {assertCaller(caller);return (await journal.head()).state;},
@@ -54,7 +61,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         const existing=state.conductorRuns?.find(item=>item.caller.subject===caller.subject&&item.run.requestId===requestId);
         if(existing){if(existing.bodyDigest!==bodyDigest)throw new RuntimeFailure('invalid_arguments','This request ID was already used with a different signed body.',409);return {changed:false,value:{acquired:false,record:existing}};}
         if(mission&&!hasKnownSkillAgents(mission,state.agents))throw new RuntimeFailure('invalid_arguments','Choose existing agents for mission skill assignments.',400);
-        const record:StoredRun={caller,bodyDigest,input,...(mission?{mission,workflow:{step:'define-conductor',index:0,commands:[]}}:{}),toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
+        const record:StoredRun={foundationVersion:ACTIVE_FOUNDATION_VERSION,caller,bodyDigest,input,...(mission?{mission,workflow:{step:'define-conductor',index:0,commands:[]}}:{}),toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
         (state.conductorRuns??=[]).push(record);
         if(mission)state.workspace.draft=mission;
         const objective=input.missionRequest.objective??input.missionRequest.text;
@@ -93,6 +100,19 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorRecord(caller:Caller,id:string) { return structuredClone(ownedRun((await journal.head()).state,caller,id)); },
+    async conductorReplan(caller:Caller,id:string,commandId:string,actor:Identity) {
+      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may request a revised plan.',403);
+      return atomic('conductor-replan',state=>{
+        const record=ownedRun(state,caller,id);const flow=record.workflow;
+        if(flow?.commands.includes(commandId))return {changed:false,value:record};
+        if(!canReplan(state,record)||!flow||flow.commands.length>=100)throw new RuntimeFailure('permission_denied','Replanning is available only after a settled planning blocker, before any provider task exists. Interrupted work must be reconciled separately.',409);
+        (record.planningRevisions??=[]).push({at:new Date().toISOString(),actor:actor.email,previousBlockers:[...record.run.blockers]});
+        flow.commands.push(commandId);flow.plan=undefined;flow.index=0;record.toolGrants=[];
+        record.run.agents=record.run.agents.filter(agent=>['a1','a6','a11'].includes(agent.id)).map(agent=>({...agent,status:agent.artifacts?'Specification applied':'Selected'}));
+        record.run.status='planning';record.run.blockers=[];record.run.updatedAt=new Date().toISOString();record.run.stages=record.run.stages.map(stage=>({...stage,status:'pending',detail:undefined}));
+        return {value:record};
+      });
+    },
     async conductorClaimStep(caller:Caller,id:string,commandId:string) {
       return atomic('conductor-claim-step',state=>{
         const record=ownedRun(state,caller,id);const flow=record.workflow;

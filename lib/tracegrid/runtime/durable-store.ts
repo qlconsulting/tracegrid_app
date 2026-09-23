@@ -8,6 +8,7 @@ import { CONDUCTOR_ID, configurationDigest, conductorMethod, learningEntry, read
 import { safeFailure, sanitize } from './sanitize';
 import { netlifySourceSchema, type NetlifySource } from '../netlify-settings';
 import { agentSkillsSchema, hasKnownSkillAgents, resolveAgentConfiguration, type SkillScope } from '../skills';
+import { applyConductorFoundation } from '../governance/foundation';
 
 import { assertConductorCognitive, createConductorStore, projectedRun, runConfiguration } from '../conductor/store';
 import { terminal } from '../conductor/contracts';
@@ -212,12 +213,12 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       if(!agent)throw new RuntimeFailure('permission_denied','The assigned agent is unavailable.',403);
       const scope = missionScope ?? initial.missions.find(item => item.id === missionId)?.specification;
       if(scope && !hasKnownSkillAgents(scope, initial.agents)) throw new RuntimeFailure('invalid_arguments','Choose an existing agent for every mission skill assignment.',400);
-      const effective = missionScope ? resolveAgentConfiguration(agentId, agent.configuration, scope) : runConfiguration(initial,agentId,missionId);
+      const effective = missionScope ? applyConductorFoundation(agentId, resolveAgentConfiguration(agentId, agent.configuration, scope)) : runConfiguration(initial,agentId,missionId);
       const method={...procedure,configurationDigest:configurationDigest(effective)};const review=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));
       const run:CognitiveRun={id:randomUUID(),subject:actor.subject,agentId,missionId,method,review:reviewReceipt(review),status:'running',startedAt:new Date().toISOString()};
       await atomic('reserve-cognitive-run',state=>{if(state.cognitiveRuns?.some(item=>item.agentId===agentId&&item.status==='running'))throw new RuntimeFailure('task_busy','This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
       let result:T;let failure:unknown;
-      try {const latest=(await journal.head()).state;if(actor.role!=='administrator')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?resolveAgentConfiguration(agentId,current.configuration,currentScope):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));result=await execute(refreshed,effective);}catch(error){failure=error;}
+      try {const latest=(await journal.head()).state;if(actor.role!=='administrator')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,resolveAgentConfiguration(agentId,current.configuration,currentScope)):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));result=await execute(refreshed,effective);}catch(error){failure=error;}
       await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;saved.status=failure?'failed':'succeeded';saved.finishedAt=new Date().toISOString();if(failure)saved.error=safeFailure(failure).message;const missionRun=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);if(missionRun)(missionRun.diagnostics??=[]).push({agentId,phase:method.family,cognitiveRunId:run.id,at:saved.finishedAt,status:saved.status,...(failure?{error:safeFailure(failure).message}:{output:sanitize(result)})});(state.pendingLearning??=[]).push(learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`}));return {value:undefined};});
       await flushLearning();if(failure)throw failure;return result!;
     },
@@ -255,6 +256,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     },
     async saveAgentConfiguration(agentId: string, section: string, value: unknown, actor: Identity) {
       requireAdministrator(actor);
+      if(agentId==='a1'&&['rag','specification','prompt','documentation'].includes(section))throw new RuntimeFailure('permission_denied','The Conductor foundation is locked. Changes require an approved, versioned application release.',403);
       if (section === 'skills') { const checked = agentSkillsSchema.safeParse(value); if (!checked.success) throw new RuntimeFailure('invalid_arguments', 'Choose valid agent skills and instructions.', 400); value = checked.data; }
       await atomic("save-agent-configuration", state => { const agent = state.agents.find(item => item.id === agentId); if (!agent) throw new RuntimeFailure("permission_denied", "The selected agent does not exist.", 403); agent.configuration[section] = value; return { value: undefined }; });
     },
