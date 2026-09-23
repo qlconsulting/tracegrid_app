@@ -33,6 +33,12 @@ rtrvr /agent is an unknown-effect operation requiring exact-task approval. It is
 
 rtrvr's reserved general skill is account-wide. The supplied documents do not establish a per-request memory-disable switch. TraceGrid does not load external account skills into its specialists or replace their mandatory isolated Success and Failure tables. If general contains cross-agent history, use a dedicated provider account before giving a siloed specialist access to rtrvr's planner. TraceGrid sends only explicit task arguments, not other agents' configurations or learning records.
 
+## Verification and installation
+
+Recovery verification on 2026-09-23: 92 automated tests passed; lint had zero errors and one existing generated warning; production build succeeded. TypeScript checking reported only the four pre-existing generated authentication/credential errors. The worker verification key matches the app's granted signing key.
+
+All five entries are durably installed in the administrator registry, with three reviewed REST contracts and no automatically assigned agent grants. Repeated authenticated Preview reads confirm persistence. Desktop and 390px mobile checks found no browser runtime errors or horizontal overflow. MCP tools remain undiscovered until real connectivity succeeds. Four worker-backed connections still require deployment of the two prepared files; Paperguide MCP still requires OAuth authorization. No billable collection or agent task was run.
+
 ## References
 
 - https://miromiro.app/api/mcp
