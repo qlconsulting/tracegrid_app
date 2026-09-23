@@ -21,7 +21,7 @@ export default function ProviderIntegrations() {
       else {
         const response = await fetch('/api/provider-integrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ providerId: item.id }) }); const data = await response.json();
         if (!response.ok) throw new Error(data.error?.message ?? 'Could not configure provider.');
-        setMessage(`${item.name} saved. ${item.credentialKey ? 'Test after the signed worker route is deployed.' : 'Add its OAuth access token under Configure Connection below.'}`);
+        setMessage(`${item.name} saved. ${item.setupNote ?? (item.credentialKey ? 'Test after the signed worker route is deployed.' : 'Add its OAuth access token under Configure Connection below.')}`);
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : 'The provider action failed.'); }
     finally { await Promise.all([load().catch(() => undefined), runtime.refresh()]); setBusy(''); }
@@ -38,7 +38,7 @@ export default function ProviderIntegrations() {
         <p className="mt-1 text-xs text-slate-500">Suggested agents: {item.agentIds.map(id => runtime.registry.agents.find(agent => agent.id === id)?.name ?? id).join(', ')}</p>
         {item.connection?.error && <p className="mt-2 text-xs text-amber-200">{item.connection.error}</p>}
         {item.connection && <p className="mt-2 text-xs text-slate-500">{item.toolCount} current tool contracts · assign permissions below</p>}
-        <div className="mt-3 flex items-center gap-4"><button type="button" disabled={Boolean(busy) || !runtime.readiness?.canConfigure} onClick={() => run(item)} className="rounded-md border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{busy === item.id ? 'Working…' : item.connection ? 'Test connection' : 'Add integration'}</button><a href={item.docs} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:text-slate-200">Provider docs</a></div>
+        <div className="mt-3 flex items-center gap-4"><button type="button" disabled={Boolean(busy) || !runtime.readiness?.canConfigure} onClick={() => run(item)} className="rounded-md border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{busy === item.id ? 'Working…' : item.connection ? item.checkLabel ?? 'Test connection' : 'Add integration'}</button><a href={item.docs} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:text-slate-200">Provider docs</a></div>
       </section>)}</div>
       <p className="text-xs text-slate-500">Tests check protocol or account access. Collection runs may use provider credits and require agent permissions. rtrvr account-wide skills are external context; they do not replace each agent’s mandatory Success and Failure tables.</p>
     </div>

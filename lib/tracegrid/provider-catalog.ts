@@ -1,11 +1,13 @@
 import type { ApiBinding, JsonObject } from './runtime/contracts';
 import { siteBeaconTools } from './sitebeacon-contracts';
+import { ANYTHING_ENDPOINT, YORBY_PROVIDER_ID, YORBY_SETUP_NOTE, YORBY_TEAM_NAME } from './yorby-contract';
 export const WORKER_URL = 'https://strats-sight.netlify.app/api/tracegrid-tools';
 export const WORKER_PROTOCOL = 'tracegrid-tools-v1';
-export const providerIds = ['miromiro-mcp', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp'] as const;
+export const providerIds = ['miromiro-mcp', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'anything-yorby-mcp'] as const;
 export type ProviderId = typeof providerIds[number];
-export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; docs: string; description: string; agentIds: string[] };
+export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string };
 export const PROVIDERS: ProviderDefinition[] = [
+  { id: YORBY_PROVIDER_ID, name: 'Anything API · Yorby Account Spy', kind: 'mcp', endpoint: ANYTHING_ENDPOINT, credentialKey: 'NOTTE_API_KEY', docs: 'https://anything.notte.cc/docs/mcp-server', description: `Mission-specific TikTok or Instagram creator tracking for the ${YORBY_TEAM_NAME} team. Username, platform, video count, refresh interval and verified team slug are required. Scheduling requires explicit task approval.`, agentIds: ['a4', 'a7'], setupNote: YORBY_SETUP_NOTE, checkLabel: 'Inspect function' },
   { id: 'miromiro-mcp', name: 'MiroMiro MCP', kind: 'mcp', endpoint: 'https://miromiro.app/mcp', credentialKey: 'MIRO_MIRO_API_KEY', docs: 'https://miromiro.app/api/mcp', description: 'Public-page code, design tokens, fonts and media. Extraction uses provider credits.', agentIds: ['a8', 'a10'] },
   { id: 'paperguide-mcp', name: 'Paperguide MCP', kind: 'mcp', endpoint: 'https://mcp.paperguide.ai/mcp', credentialKey: null, docs: 'https://helpcenter.paperguide.ai/mcp/connect-and-manage', description: 'Requires a Paperguide OAuth access token. Its REST API key is a separate credential.', agentIds: ['a7', 'a6'] },
   { id: 'paperguide-api', name: 'Paperguide API', kind: 'api', endpoint: 'https://api.paperguide.ai', credentialKey: 'PAPERGUIDE_API_KEY', docs: 'https://helpcenter.paperguide.ai/api', description: 'Academic search and account usage through the documented REST API.', agentIds: ['a7', 'a6'] },

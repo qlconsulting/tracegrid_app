@@ -25,7 +25,7 @@ export type ApiBinding = { method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "
 export type ToolDefinition = {
   id: string; connectionId: string; connectionRevision: number; remoteName: string; title: string; inputSchema: JsonObject;
   effect: "read" | "write" | "unknown"; approvedForHarmlessTest: boolean; available: boolean;
-  source: "mcp-discovery" | "registered-api" | "verified-provider-catalog";
+  source: "mcp-discovery" | "registered-api" | "verified-provider-catalog" | "declared-mcp-function";
   schemaDigest: string; api?: ApiBinding; catalogKey?: string;
 };
 export type ToolGrant = { agentId: string; connectionId: string; toolId: string; enabled: boolean; schemaDigest: string; connectionRevision: number };

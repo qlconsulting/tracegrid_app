@@ -12,6 +12,7 @@ import type { Connection } from '../lib/tracegrid/runtime/contracts';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { administrator } from './runtime-fixtures';
 import { seedCommit } from './storage-fixtures';
+import { ANYTHING_ENDPOINT, pendingYorbyTool, YORBY_FUNCTION_ID, YORBY_PROVIDER_ID, yorbyInputSchema } from '../lib/tracegrid/yorby-contract';
 const pair = generateKeyPairSync('ed25519');
 const signingKey = pair.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 const publicKey = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -87,14 +88,74 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 9); assert.equal(registry.tools.length, 18); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 10); assert.equal(registry.tools.length, 19); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 9);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 10);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
+});
+
+test('Yorby registration is isolated, unavailable and grants no generic Anything API tools', async () => {
+  const rows: Commit[] = [seedCommit()];
+  const existing = { ...connection(YORBY_PROVIDER_ID), id: 'existing-anything', providerId: undefined, name: 'Existing Anything connection' };
+  rows[0].state.connections.push(existing);
+  const before = structuredClone(rows[0].state);
+  const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
+  const store = createDurableStore(journal); const setup = createProviderSetup(store);
+  await setup.install(YORBY_PROVIDER_ID, administrator);
+  const registry = await store.registry(administrator);
+  const added = registry.connections.find(item => item.providerId === YORBY_PROVIDER_ID)!;
+  assert.notEqual(added.id, existing.id);
+  const tools = registry.tools.filter(tool => tool.connectionId === added.id);
+  assert.equal(tools.length, 1); assert.equal(tools[0].remoteName, 'run'); assert.equal(tools[0].available, false);
+  assert.equal(tools[0].source, 'declared-mcp-function'); assert.equal(tools[0].effect, 'unknown'); assert.equal(tools[0].approvedForHarmlessTest, false);
+  assert.deepEqual(rows.at(-1)!.state.grants, before.grants);
+  assert.deepEqual(rows.at(-1)!.state.connections.filter(item => item.id !== added.id), before.connections);
+  assert.deepEqual(rows.at(-1)!.state.tools.filter(item => item.connectionId !== added.id), before.tools);
+  const writes = rows.length; await setup.install(YORBY_PROVIDER_ID, administrator); assert.equal(rows.length, writes);
+});
+
+test('Yorby requires explicit mission values and rejects function, schedule and credential overrides', () => {
+  const validate = compileInputContract(yorbyInputSchema);
+  const args = { function_id: YORBY_FUNCTION_ID, variables: { username: 'fixture_creator', platform: 'instagram', tracked_video_count: 10, refresh_interval_days: 3, team_slug: 'fixture-team' } };
+  assert(validate(args));
+  for (const key of Object.keys(args.variables)) { const variables: Record<string, unknown> = { ...args.variables }; delete variables[key]; assert(!validate({ ...args, variables }), key); }
+  assert(!validate({ ...args, function_id: 'another-function' }));
+  for (const override of [{ platform: 'youtube' }, { tracked_video_count: 0 }, { tracked_video_count: 1.5 }, { refresh_interval_days: 0 }, { refresh_interval_days: 'daily' }, { team_slug: '' }, { username: '' }, { api_key: 'injected' }, { profile_id: 'another-account' }]) assert(!validate({ ...args, variables: { ...args.variables, ...override } }));
+  assert(!validate({ ...args, authorization: 'injected' }));
+});
+
+for (const isError of [true, false]) test(`Yorby inspection reads only public metadata; specification isError=${isError} never enables execution`, async () => {
+  const calls: { method: string; params?: Record<string, unknown> }[] = []; let credentialReads = 0; let closes = 0;
+  const adapters = createAdapters({ vault: { resolve: async () => { credentialReads++; throw new Error('No credential may be read'); }, assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: (_connection, headers) => {
+    assert.deepEqual(headers, {});
+    return { close: async () => { closes++; }, fetch: async (url, init) => {
+      assert.equal(String(url), ANYTHING_ENDPOINT); assert.equal(new Headers(init?.headers).get('authorization'), null);
+      if (init?.method !== 'POST') return new Response(null, { status: 405 });
+      const rpc = JSON.parse(String(init.body)); calls.push(rpc);
+      if (rpc.id === undefined) return new Response(null, { status: 202 });
+      const result = rpc.method === 'initialize' ? { protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'Controlled Anything fixture', version: '1' } }
+        : rpc.method === 'tools/list' ? { tools: ['run', 'spec', 'build', 'publish'].map(name => ({ name, inputSchema: { type: 'object' } })) }
+        : { content: [{ type: 'text', text: isError ? 'Function is not in the marketplace' : '{"variables":{}}' }], isError };
+      return Response.json({ jsonrpc: '2.0', id: rpc.id, result });
+    } };
+  } });
+  await assert.rejects(() => adapters.mcp.check(connection(YORBY_PROVIDER_ID), []), { code: 'tool_unavailable' });
+  assert.deepEqual(calls.filter(call => call.method === 'tools/call').map(call => call.params), [{ name: 'spec', arguments: { function_id: YORBY_FUNCTION_ID } }]);
+  assert.equal(credentialReads, 0); assert.equal(closes, 1);
+});
+
+test('Yorby blocks forged availability and changed endpoints before any credential or provider call', async () => {
+  const adapters = createAdapters({ vault: { resolve: async () => { throw new Error('Unexpected credential read'); }, assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: () => { throw new Error('Unexpected network'); } });
+  const conn = connection(YORBY_PROVIDER_ID); const declared = pendingYorbyTool();
+  const tool = { ...declared, id: 'fixture-yorby', connectionId: conn.id, connectionRevision: conn.revision, schemaDigest: digest(declared.inputSchema), available: true, effect: 'read' as const, approvedForHarmlessTest: true };
+  await assert.rejects(() => adapters.mcp.execute(conn, tool, {}, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => { throw new Error('Unexpected dispatch'); } }), { code: 'tool_unavailable' });
+  await assert.rejects(() => adapters.mcp.check({ ...conn, endpoint: 'https://attacker.example/mcp' }, []), { code: 'destination_blocked' });
+  // The existing deployed worker has no Anything execution route either.
+  const f = fixture(); assert.equal((await f.handle(request(envelope({ providerId: YORBY_PROVIDER_ID })))).status, 400); assert.equal(f.calls.length, 0);
 });
 
 test('dispatch rejects changes to encoded API paths and input contracts', async () => {

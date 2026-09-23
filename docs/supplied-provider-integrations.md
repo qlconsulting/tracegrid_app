@@ -13,6 +13,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | NarrateAI MCP | https://mcp.narrateai.app/mcp | `NARRATE_AI_API_KEY`, x-api-key in Netlify | Live MCP discovery |
 | SiteBeacon API | https://sitebeacon.ai | `SITE_BEACON_API_KEY`, Bearer in Netlify | 15 reviewed REST contracts; 14 enabled, 1 awaiting longer job support |
 | Creator Insights MCP | https://api.creatorinsights.in/mcp | `CREATOR_INSIGHTS_API_KEY`, Bearer in Netlify | Live MCP discovery |
+| Anything API · Yorby Account Spy | https://anything.notte.cc/mcp | Future execution would use the existing `NOTTE_API_KEY`; public inspection sends no credentials | One user-declared function, unavailable pending authoritative specification and worker support; see [Yorby setup](yorby-account-spy.md) |
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other.
 
@@ -31,7 +32,7 @@ The worker verifies signatures with a 60-second timestamp window, a pinned proto
 
 ## Agent permissions and execution
 
-Provider installation is explicit, durable and idempotent. Installation does not report Connected, invent tools or grant them to agents. MCP contracts appear only after an actual handshake and tools/list. API contracts are fixed and checked again at dispatch. Suggested agents are MiroMiro → Artifact Extraction / Technical Analysis, Paperguide → Entity Research / Validation, rtrvr → Browser Collector. Actual agent permissions remain operator-controlled.
+Provider installation is explicit, durable and idempotent. Installation does not report Connected, invent tools or grant them to agents. Discovered MCP contracts appear only after an actual handshake and tools/list. The separate Yorby declaration is explicitly unverified and unavailable; it never registers the unrestricted Anything API runner. API contracts are fixed and checked again at dispatch. Suggested agents are MiroMiro → Artifact Extraction / Technical Analysis, Paperguide → Entity Research / Validation, rtrvr → Browser Collector. Actual agent permissions remain operator-controlled.
 
 rtrvr /agent is an unknown-effect operation requiring exact-task approval. It is never a harmless connectivity test. Its wrapper accepts only input and optional URLs; forces final response verbosity; disables continuation, saved custom tools, artifact reuse, cookie sync and event/VNC output; caps inline output at 200 KB; and sets a five-credit stop ceiling. This provider ceiling is not a promise that calls are free. Account usage checks can also be subject to provider limits/billing.
 
@@ -39,7 +40,7 @@ rtrvr's reserved general skill is account-wide. The supplied documents do not es
 
 ## Additional provider details
 
-**Notte:** Installed `nottelabs/notte-skills` using the pnpm equivalent of the supplied skills command. Reviewed source commit: `839fd26e3954f34b3af60eb08e1e918e62e287bb`. The four skills (`notte-browser`, `notte-functions-build`, `notte-functions-doctor`, `migrate-to-notte`) exist under `~/.agents/skills/`, with Pi links installed. The installer also attempted PromptScript, which does not support global installation; the Pi/Codex installs succeeded. These are coding-assistant guidance files, not TraceGrid tool grants or a substitute for isolated agent learning. No Notte CLI login, browser session, Function build/run or paid call was performed. The additional Anything API service mentioned in the package is not implicitly authorized or configured.
+**Notte:** Installed `nottelabs/notte-skills` using the pnpm equivalent of the supplied skills command. Reviewed source commit: `839fd26e3954f34b3af60eb08e1e918e62e287bb`. The four skills (`notte-browser`, `notte-functions-build`, `notte-functions-doctor`, `migrate-to-notte`) exist under `~/.agents/skills/`, with Pi links installed. The installer also attempted PromptScript, which does not support global installation; the Pi/Codex installs succeeded. These are coding-assistant guidance files, not TraceGrid tool grants or a substitute for isolated agent learning. No Notte CLI login, browser session, Function build/run or paid call was performed. Anything API was not implicitly configured by skill installation. A subsequent user request adds a separate, unavailable Yorby function declaration; see [Yorby setup and blockers](yorby-account-spy.md).
 
 **NarrateAI:** The supplied command is a local Python stdio server, which cannot be spawned as a persistent service inside TraceGrid's managed Next.js app. The official MCP setup page's source documents `https://mcp.narrateai.app/mcp`. Its hosted mode uses `x-api-key`; `narrateai-mcp` 0.7.3 source confirms this. The Netlify variable is `NARRATE_AI_API_KEY` (different from the local package's `NARRATEAI_API_KEY`). The worker maps the saved key to the documented header. No shell execution or Python dependency was added to the app. An unauthenticated initialize request returned HTTP 401. After deployment, authenticated discovery succeeded and registered 18 usable tool contracts.
 
