@@ -4,9 +4,11 @@ import React from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
-import { MOCK_FEED } from '@/components/tracegrid/data/mockData';
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 
 const LiveCollectionFeed = () => {
+  const { registry } = useRuntimeRegistry();
+  const feed = registry.evidence.map(item => ({ id: item.id, timestamp: new Date(item.collectedAt).toLocaleString(), source: registry.connections.find(connection => connection.id === item.connectionId)?.name ?? 'Recorded collection', agent: registry.agents.find(agent => agent.id === item.agentId)?.name ?? item.agentId, summary: JSON.stringify(item.data), priority: 'Unvalidated', tags: ['Pending validation'] }));
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <header className="flex justify-between items-end mb-8">
@@ -16,12 +18,13 @@ const LiveCollectionFeed = () => {
         </div>
         <div className="flex items-center gap-2 text-sm text-cyan-400 bg-cyan-900/20 px-3 py-1.5 rounded-full border border-cyan-500/30">
           <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></div>
-          Listening
+          {registry.tasks.some(task => task.status === 'running') ? 'Collecting' : 'Idle'}
         </div>
       </header>
 
       <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-700 before:to-transparent">
-        {MOCK_FEED.map((item, i) => (
+        {!feed.length && <GlassPanel className="p-10 text-center text-sm text-slate-500">No collection results yet. Configure agent tools and run an authorized mission task.</GlassPanel>}
+        {feed.map((item, i) => (
           <div key={item.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
             <div className="flex items-center justify-center w-10 h-10 rounded-full border border-white/10 bg-slate-900 text-slate-500 shadow-sm shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
               <SafeIcon name={item.priority === 'High' ? 'AlertCircle' : 'Radio'} size={16} className={item.priority === 'High' ? 'text-red-400' : 'text-cyan-400'} />
@@ -46,8 +49,7 @@ const LiveCollectionFeed = () => {
                   <SafeIcon name="Cpu" size={12} /> {item.agent}
                 </div>
                 <div className="flex gap-2">
-                   <button className="text-xs text-cyan-400 hover:text-cyan-300">Validate</button>
-                   <button className="text-xs text-slate-400 hover:text-white">Expand</button>
+                   <a href="/evidence" className="text-xs text-cyan-400 hover:text-cyan-300">View evidence</a>
                 </div>
               </div>
             </GlassPanel>

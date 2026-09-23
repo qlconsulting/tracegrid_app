@@ -4,21 +4,16 @@ import React, { useMemo, useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_REQUIREMENT_STATUS, MOCK_SOURCE_COVERAGE } from '@/components/tracegrid/data/mockData';
+import { REQUIREMENT_STATUS, SOURCE_COVERAGE } from '@/components/tracegrid/data/emptyCollections';
 
-const INITIAL_LINKS = {
-  'ir-01': ['corporate-records', 'restricted-sources'],
-  'ir-02': ['open-source'],
-  'ir-03': ['restricted-sources', 'corporate-records'],
-  'ir-04': ['open-source', 'corporate-records']
-};
+const INITIAL_LINKS = {};
 
 const RequirementSourceLinks = () => {
-  const [selectedRequirementId, setSelectedRequirementId] = useState('ir-01');
+  const [selectedRequirementId, setSelectedRequirementId] = useState('');
   const [links, setLinks] = useState(INITIAL_LINKS);
 
   const selectedRequirement = useMemo(
-    () => MOCK_REQUIREMENT_STATUS.find((item) => item.id === selectedRequirementId),
+    () => REQUIREMENT_STATUS.find((item) => item.id === selectedRequirementId),
     [selectedRequirementId]
   );
 
@@ -51,7 +46,7 @@ const RequirementSourceLinks = () => {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="space-y-2">
           <span className="block text-xs font-medium uppercase tracking-wider text-slate-500">Requirements</span>
-          {MOCK_REQUIREMENT_STATUS.map((requirement) => (
+          {REQUIREMENT_STATUS.map((requirement) => (
             <button
               type="button"
               key={requirement.id}
@@ -82,7 +77,7 @@ const RequirementSourceLinks = () => {
           </div>
 
           <div className="space-y-2 mt-3">
-            {MOCK_SOURCE_COVERAGE.map((source) => {
+            {SOURCE_COVERAGE.map((source) => {
               const isLinked = linkedSources.includes(source.id);
 
               return (

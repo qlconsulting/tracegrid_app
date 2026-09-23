@@ -5,32 +5,7 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 
-const initialCandidates = [
-  {
-    id: 'dup-01',
-    signal: 'Unscheduled vessel activity near Port Facility B',
-    match: 'Port Facility B container transfer',
-    similarity: 94,
-    sources: ['Maritime Watch', 'Satellite Imagery'],
-    status: 'High'
-  },
-  {
-    id: 'dup-02',
-    signal: 'Target Alpha logistics intermediary identified',
-    match: 'New financial intermediary linked to Target Alpha',
-    similarity: 82,
-    sources: ['Corporate Registry', 'DarkWeb Forum'],
-    status: 'Medium'
-  },
-  {
-    id: 'dup-03',
-    signal: 'Container 409 referenced in regional transit notice',
-    match: 'Project Omega timeline statement',
-    similarity: 71,
-    sources: ['News Monitor', 'Intercepted Comms'],
-    status: 'Medium'
-  }
-];
+const initialCandidates = [];
 
 const priorityVariant = {
   High: 'red',

@@ -5,10 +5,7 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 
-const INITIAL_SUBSCRIPTIONS = [
-  { entityId: '0', level: 'High', cadence: 'Real-time', channels: ['Signal feed', 'Agent alerts'] },
-  { entityId: '3', level: 'Medium', cadence: 'Hourly', channels: ['Signal feed'] }
-];
+const INITIAL_SUBSCRIPTIONS = [];
 
 const LEVEL_STYLES = {
   High: 'bg-red-500/15 text-red-300 border-red-500/30',

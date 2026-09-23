@@ -5,32 +5,7 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 
-const initialSignals = [
-  {
-    id: 'triage-01',
-    title: 'Unscheduled vessel activity near Port Facility B',
-    source: 'Maritime Watch',
-    confidence: 87,
-    age: '2m ago',
-    priority: 'High'
-  },
-  {
-    id: 'triage-02',
-    title: 'New financial intermediary linked to Target Alpha',
-    source: 'Corporate Registry',
-    confidence: 74,
-    age: '7m ago',
-    priority: 'High'
-  },
-  {
-    id: 'triage-03',
-    title: 'Regional transport notice references container 409',
-    source: 'News Monitor',
-    confidence: 61,
-    age: '13m ago',
-    priority: 'Medium'
-  }
-];
+const initialSignals = [];
 
 const priorityVariant = {
   High: 'red',

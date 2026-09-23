@@ -5,35 +5,7 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 
-const FRESHNESS_SOURCES = [
-  {
-    id: 'corporate',
-    name: 'Corporate and Commercial Records',
-    lastUpdate: '14m ago',
-    cadence: '15 min',
-    freshness: 96,
-    status: 'Current',
-    detail: 'Jurisdictional filings and ownership records are refreshing within the expected collection window.'
-  },
-  {
-    id: 'open-source',
-    name: 'Open-Source Intelligence Feeds',
-    lastUpdate: '42m ago',
-    cadence: '30 min',
-    freshness: 78,
-    status: 'Delayed',
-    detail: 'Regional reporting feeds are behind their expected refresh interval and should be monitored.'
-  },
-  {
-    id: 'restricted',
-    name: 'Restricted and Obscure Sources',
-    lastUpdate: '6h 18m ago',
-    cadence: '2 hr',
-    freshness: 31,
-    status: 'Stale',
-    detail: 'No corroborating restricted-source records have arrived during the active monitoring window.'
-  }
-];
+const FRESHNESS_SOURCES = [];
 
 const statusStyles = {
   Current: { badge: 'green', bar: 'bg-green-400', icon: 'CheckCircle' },
@@ -43,6 +15,7 @@ const statusStyles = {
 
 const SourceFreshnessMonitoring = () => {
   const [selectedSource, setSelectedSource] = useState(FRESHNESS_SOURCES[0]);
+  if (!selectedSource) return <GlassPanel className="p-5"><h3 className="text-base font-medium text-white">Source Freshness Monitoring</h3><p className="mt-3 text-xs text-slate-500">No collection source refresh history is available.</p></GlassPanel>;
   const staleCount = FRESHNESS_SOURCES.filter((source) => source.status === 'Stale').length;
 
   return (

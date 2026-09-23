@@ -4,10 +4,10 @@ import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_COLLECTION_ALERTS } from '@/components/tracegrid/data/mockData';
+import { COLLECTION_ALERTS } from '@/components/tracegrid/data/emptyCollections';
 
 const CollectionSignalAlerts = () => {
-  const [alerts, setAlerts] = useState(MOCK_COLLECTION_ALERTS);
+  const [alerts, setAlerts] = useState(COLLECTION_ALERTS);
 
   const dismissAlert = (alertId) => {
     setAlerts((current) => current.filter((alert) => alert.id !== alertId));

@@ -9,7 +9,6 @@ import AgentFailureAlerts from '@/components/tracegrid/components/agents/AgentFa
 import AgentPerformanceAnalytics from '@/components/tracegrid/components/agents/AgentPerformanceAnalytics';
 import AgentRunHistory from '@/components/tracegrid/components/agents/AgentRunHistory';
 import AgentRetryPolicy from '@/components/tracegrid/components/agents/AgentRetryPolicy';
-import { MOCK_AGENTS } from '@/components/tracegrid/data/mockData';
 import { RuntimeDependencyNotice, runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { motion } from 'framer-motion';
 
@@ -18,7 +17,7 @@ const AgentOpsCenter = () => {
   const [openHistory, setOpenHistory] = useState([]);
   const [notice, setNotice] = useState('');
   const [executing, setExecuting] = useState(false);
-  const agents = runtime.registry.agents.length ? runtime.registry.agents : MOCK_AGENTS.map(({ id, name, role }) => ({ id, name, role }));
+  const agents = runtime.registry.agents;
   const executeAssignedTask = async (taskId) => {
     if (!taskId || executing) return;
     setExecuting(true);

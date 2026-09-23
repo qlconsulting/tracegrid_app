@@ -4,7 +4,7 @@ import React from 'react';
 import { ExecutionRecords } from '@/components/tracegrid/ExecutionRecords';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
-import { MOCK_PIPELINE_STEPS } from '@/components/tracegrid/data/mockData';
+import { PIPELINE_STEPS } from '@/components/tracegrid/data/emptyCollections';
 import SignalValidationQueue from '@/components/tracegrid/components/validation/SignalValidationQueue';
 import LiveSignalTriage from '@/components/tracegrid/components/validation/LiveSignalTriage';
 import SignalDeduplicationQueue from '@/components/tracegrid/components/validation/SignalDeduplicationQueue';
@@ -18,10 +18,10 @@ const ValidationPipeline = () => {
       </header>
 
       <ExecutionRecords qa />
-      <p className="text-xs text-slate-500">Supplied demonstration workflow — these example signals are separate from actual agent execution records.</p>
+      <p className="text-xs text-slate-500">Collected evidence requires validation. Completion of a tool call does not establish factual accuracy.</p>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
-          {MOCK_PIPELINE_STEPS.map((step, i) => (
+          {PIPELINE_STEPS.map((step, i) => (
             <GlassPanel key={step.id} className={`p-4 flex items-center gap-4 ${step.status === 'active' ? 'border-cyan-500/50 bg-cyan-900/10' : ''}`}>
               <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                 step.status === 'completed' ? 'bg-green-500/20 text-green-400' :
@@ -56,13 +56,12 @@ const ValidationPipeline = () => {
           <GlassPanel className="p-6">
             <h3 className="text-sm font-medium text-white mb-4">Current Processing Item</h3>
             <div className="p-3 bg-slate-900 rounded-lg border border-slate-800 mb-4">
-              <div className="text-xs text-slate-500 mb-1">Doc-7A_Intercept.txt</div>
-              <p className="text-sm text-slate-300 line-clamp-3">&quot;...delivery expected at coordinates 34.05,-118.24 by next Tuesday. Ensure perimeter is secure before unsealing container 409...&quot;</p>
+              <p className="text-sm text-slate-500">No validation task is currently processing.</p>
             </div>
             <div className="space-y-2">
-              <div className="flex justify-between text-xs"><span className="text-slate-400">Confidence Model</span><span className="text-cyan-400">TraceGrid-v4</span></div>
-              <div className="flex justify-between text-xs"><span className="text-slate-400">Base Score</span><span className="text-white">0.82</span></div>
-              <div className="flex justify-between text-xs"><span className="text-slate-400">Corroboration</span><span className="text-amber-400">Pending</span></div>
+              <div className="flex justify-between text-xs"><span className="text-slate-400">Confidence Model</span><span className="text-slate-500">Not configured</span></div>
+              <div className="flex justify-between text-xs"><span className="text-slate-400">Base Score</span><span className="text-slate-500">Not measured</span></div>
+              <div className="flex justify-between text-xs"><span className="text-slate-400">Corroboration</span><span className="text-slate-500">Awaiting evidence</span></div>
             </div>
           </GlassPanel>
 

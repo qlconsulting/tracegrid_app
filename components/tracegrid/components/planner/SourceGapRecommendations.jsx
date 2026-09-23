@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_SOURCE_GAP_RECOMMENDATIONS } from '@/components/tracegrid/data/mockData';
+import { SOURCE_GAP_RECOMMENDATIONS } from '@/components/tracegrid/data/emptyCollections';
 
 const priorityVariants = {
   High: 'red',
@@ -13,7 +13,7 @@ const priorityVariants = {
 };
 
 const SourceGapRecommendations = () => {
-  const [recommendations, setRecommendations] = useState(MOCK_SOURCE_GAP_RECOMMENDATIONS);
+  const [recommendations, setRecommendations] = useState(SOURCE_GAP_RECOMMENDATIONS);
 
   const dismissRecommendation = (id) => {
     setRecommendations((current) => current.filter((recommendation) => recommendation.id !== id));

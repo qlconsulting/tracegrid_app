@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
+import Link from 'next/link';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { GeneratedPlan } from '@/components/tracegrid/GeneratedPlan';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
@@ -35,14 +36,11 @@ const COLLECTION_BRANCHES = [
 
 const CollectionPlanner = () => {
   const { workspace } = useWorkspace();
-  const [showDemo, setShowDemo] = useState(false);
-  if (workspace.plan && !showDemo) {
-    return <GeneratedPlan plan={workspace.plan} onViewDemo={() => setShowDemo(true)} />;
-  }
+  if (workspace.plan) return <GeneratedPlan plan={workspace.plan} />;
 
   return (
     <div className="space-y-6 h-full flex flex-col">
-      {workspace.plan && <button onClick={() => setShowDemo(false)} className="self-start text-sm text-cyan-400 hover:text-cyan-300">Return to generated plan</button>}
+
       <header>
         <h1 className="text-2xl font-bold text-white mb-2">Information Collection Planner</h1>
         <p className="text-slate-400 text-sm">Defining information requirements, source conduits, and web acquisition priorities for the active mission.</p>
@@ -51,21 +49,18 @@ const CollectionPlanner = () => {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 flex-1 min-h-0">
         <div className="lg:col-span-1 space-y-4 overflow-y-auto pr-2">
           <GlassPanel className="p-5 border-l-4 border-l-cyan-500">
-            <h3 className="font-semibold text-white mb-1">Operation Silent Dawn</h3>
-            <p className="text-xs text-slate-400 mb-4">Assessing illicit supply-chain activity, associated entities, and supporting financial and logistical networks.</p>
+            <h3 className="font-semibold text-white mb-1">No collection plan yet</h3>
+            <p className="text-xs text-slate-400 mb-4">Define a mission to generate collection requirements and suggested agent assignments.</p>
+            <Link href="/mission" className="text-sm text-cyan-300">Create a mission</Link>
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between text-slate-300"><span>Collection Phase</span><Badge variant="cyan">Active</Badge></div>
-              <div className="flex justify-between text-slate-300"><span>Collection Assets</span><span className="text-white">12 Active</span></div>
-              <div className="flex justify-between text-slate-300"><span>Collection Requirements</span><span className="text-white">45 Defined</span></div>
+              <div className="flex justify-between text-slate-300"><span>Collection Phase</span><Badge variant="default">Not started</Badge></div>
+              <div className="flex justify-between text-slate-300"><span>Collection Assets</span><span className="text-white">None assigned</span></div>
+              <div className="flex justify-between text-slate-300"><span>Collection Requirements</span><span className="text-white">0 defined</span></div>
             </div>
           </GlassPanel>
 
           <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-6 mb-2">INTELLIGENCE SOURCE DOMAINS</h4>
-          {[
-            'Corporate and Commercial Records (15)',
-            'Restricted and Obscure Sources (8)',
-            'Open-Source Intelligence Feeds (22)'
-          ].map((src, i) => (
+          {[].map((src, i) => (
             <div key={i} className="px-3 py-2 rounded-md bg-slate-800/50 text-sm text-slate-300 flex items-center gap-2">
               <SafeIcon name="Database" size={14} className="text-slate-500" /> {src}
             </div>
@@ -76,15 +71,13 @@ const CollectionPlanner = () => {
           <GlassPanel className="p-6 flex flex-col flex-1">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-medium text-white">Information Conduit Map</h3>
-              <button className="text-sm text-cyan-400 flex items-center gap-1 hover:text-cyan-300">
-                <SafeIcon name="Plus" size={16} /> Add Requirement
-              </button>
+              <Link href="/mission" className="text-sm text-cyan-400 flex items-center gap-1 hover:text-cyan-300"><SafeIcon name="Plus" size={16} /> Define mission</Link>
             </div>
 
             <div className="flex-1 bg-slate-950/50 rounded-lg border border-slate-800 p-8 overflow-auto relative">
               <div className="flex justify-center mb-8">
                 <div className="px-6 py-3 rounded-lg bg-cyan-900/30 border border-cyan-500/50 text-cyan-100 font-medium z-10">
-                  Information Requirement
+                  Collection workflow structure
                 </div>
               </div>
 

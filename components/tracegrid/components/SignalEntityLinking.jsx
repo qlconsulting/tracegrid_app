@@ -1,14 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { MOCK_FEED, MOCK_SIGNAL_ENTITY_LINKS } from '@/components/tracegrid/data/mockData';
+import { FEED, SIGNAL_ENTITY_LINKS } from '@/components/tracegrid/data/emptyCollections';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 
 const SignalEntityLinking = ({ nodes }) => {
-  const [selectedSignalId, setSelectedSignalId] = useState(MOCK_FEED[0].id);
-  const [links, setLinks] = useState(MOCK_SIGNAL_ENTITY_LINKS);
-  const selectedSignal = MOCK_FEED.find((signal) => signal.id === selectedSignalId);
+  const [selectedSignalId, setSelectedSignalId] = useState(FEED[0]?.id ?? '');
+  const [links, setLinks] = useState(SIGNAL_ENTITY_LINKS);
+  const selectedSignal = FEED.find((signal) => signal.id === selectedSignalId);
   const linkedIds = links[selectedSignalId] || [];
 
   const linkedEntities = nodes.filter((node) => linkedIds.includes(node.id));
@@ -43,7 +43,7 @@ const SignalEntityLinking = ({ nodes }) => {
 
       <div className="grid gap-5 lg:grid-cols-[1.1fr_1fr]">
         <div className="space-y-2">
-          {MOCK_FEED.map((signal) => (
+          {FEED.map((signal) => (
             <button
               key={signal.id}
               onClick={() => setSelectedSignalId(signal.id)}
@@ -64,7 +64,7 @@ const SignalEntityLinking = ({ nodes }) => {
 
         <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Selected signal</p>
-          <p className="mt-2 text-sm leading-6 text-slate-200">{selectedSignal.summary}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-200">{selectedSignal?.summary ?? 'No collected signal selected.'}</p>
           <div className="mt-4 border-t border-slate-800 pt-4">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
               Link graph entities

@@ -5,38 +5,7 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 
-const RELIABILITY_PROFILES = [
-  {
-    id: 'corporate-records',
-    name: 'Corporate and Commercial Records',
-    score: 92,
-    rating: 'High Confidence',
-    corroboration: '94%',
-    provenance: 'Verified',
-    history: '18 consecutive validated cycles',
-    detail: 'Official filings and ownership records consistently corroborate high-priority entity and financial claims.'
-  },
-  {
-    id: 'open-source',
-    name: 'Open-Source Intelligence Feeds',
-    score: 74,
-    rating: 'Moderate Confidence',
-    corroboration: '71%',
-    provenance: 'Mixed',
-    history: '12 validated cycles, 3 variance flags',
-    detail: 'Broad signal volume supports early detection, though regional reporting requires corroboration before escalation.'
-  },
-  {
-    id: 'restricted-sources',
-    name: 'Restricted and Obscure Sources',
-    score: 48,
-    rating: 'Review Required',
-    corroboration: '43%',
-    provenance: 'Limited',
-    history: '4 validated cycles, 5 unresolved gaps',
-    detail: 'Sparse access and inconsistent source returns limit reliability until additional corroborating records are collected.'
-  }
-];
+const RELIABILITY_PROFILES = [];
 
 const profileStyles = {
   'High Confidence': { badge: 'green', icon: 'Shield', color: 'text-green-400', bar: 'bg-green-400' },
@@ -46,6 +15,7 @@ const profileStyles = {
 
 const SourceReliabilityProfiles = () => {
   const [selectedProfile, setSelectedProfile] = useState(RELIABILITY_PROFILES[0]);
+  if (!selectedProfile) return <GlassPanel className="p-5"><h3 className="text-base font-medium text-white">Source Reliability Profiles</h3><p className="mt-3 text-xs text-slate-500">No measured source reliability or validation history is available.</p></GlassPanel>;
   const averageScore = Math.round(
     RELIABILITY_PROFILES.reduce((total, profile) => total + profile.score, 0) / RELIABILITY_PROFILES.length
   );

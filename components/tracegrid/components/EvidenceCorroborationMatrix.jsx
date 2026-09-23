@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
-import { MOCK_EVIDENCE_CORROBORATION } from '@/components/tracegrid/data/mockData';
+import { EVIDENCE_CORROBORATION } from '@/components/tracegrid/data/emptyCollections';
 
 const stanceStyles = {
   Supports: { icon: 'CheckCircle', color: 'text-emerald-400', variant: 'green' },
@@ -15,7 +15,7 @@ const stanceStyles = {
 const EvidenceCorroborationMatrix = ({ evidence }) => {
   const [expanded, setExpanded] = useState(false);
   const matrix = useMemo(
-    () => MOCK_EVIDENCE_CORROBORATION.find((item) => item.evidenceId === evidence?.id),
+    () => EVIDENCE_CORROBORATION.find((item) => item.evidenceId === evidence?.id),
     [evidence]
   );
 

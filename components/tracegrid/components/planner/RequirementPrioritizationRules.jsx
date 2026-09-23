@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_REQUIREMENT_PRIORITIZATION_RULES } from '@/components/tracegrid/data/mockData';
+import { REQUIREMENT_PRIORITIZATION_RULES } from '@/components/tracegrid/data/emptyCollections';
 
 const statusVariants = {
   Primary: 'cyan',
@@ -13,7 +13,7 @@ const statusVariants = {
 };
 
 const RequirementPrioritizationRules = () => {
-  const [rules, setRules] = useState(MOCK_REQUIREMENT_PRIORITIZATION_RULES);
+  const [rules, setRules] = useState(REQUIREMENT_PRIORITIZATION_RULES);
 
   const updateWeight = (ruleId, weight) => {
     setRules((current) =>

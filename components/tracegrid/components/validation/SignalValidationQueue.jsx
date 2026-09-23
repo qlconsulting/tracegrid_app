@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_SIGNAL_VALIDATION_QUEUE } from '@/components/tracegrid/data/mockData';
+import { SIGNAL_VALIDATION_QUEUE } from '@/components/tracegrid/data/emptyCollections';
 
 const priorityVariant = {
   High: 'red',
@@ -13,7 +13,7 @@ const priorityVariant = {
 };
 
 const SignalValidationQueue = () => {
-  const [queue, setQueue] = useState(MOCK_SIGNAL_VALIDATION_QUEUE);
+  const [queue, setQueue] = useState(SIGNAL_VALIDATION_QUEUE);
 
   const moveToReview = (id) => {
     setQueue((items) => items.filter((item) => item.id !== id));

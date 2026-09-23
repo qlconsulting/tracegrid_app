@@ -4,10 +4,10 @@ import React, { useMemo, useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
-import { MOCK_EXPORT_PACKAGES } from '@/components/tracegrid/data/mockData';
+import { EXPORT_PACKAGES } from '@/components/tracegrid/data/emptyCollections';
 
 const EvidenceExportPackages = ({ evidence }) => {
-  const [packages, setPackages] = useState(MOCK_EXPORT_PACKAGES);
+  const [packages, setPackages] = useState(EXPORT_PACKAGES);
   const [notice, setNotice] = useState('');
 
   const selectedPackage = useMemo(

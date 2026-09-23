@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, CheckCircle2, ListChecks, Sparkles } from "lucide-react";
 import type { SavedPlan } from "@/lib/tracegrid/intelligence-types";
 
-export function GeneratedPlan({ plan, onViewDemo }: { plan: SavedPlan; onViewDemo: () => void }) {
+export function GeneratedPlan({ plan }: { plan: SavedPlan }) {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -12,7 +12,7 @@ export function GeneratedPlan({ plan, onViewDemo }: { plan: SavedPlan; onViewDem
           <h1 className="mb-2 text-2xl font-bold text-white">Information Collection Planner</h1>
           <p className="text-sm text-slate-400">Mission requirements and collection priorities prepared for operator review.</p>
         </div>
-        <button onClick={onViewDemo} className="text-xs text-slate-400 transition-colors hover:text-cyan-300">View supplied demo</button>
+
       </header>
       <div className="grid items-start gap-6 lg:grid-cols-4">
         <aside className="space-y-4 lg:col-span-1">

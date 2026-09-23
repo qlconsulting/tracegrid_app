@@ -52,7 +52,7 @@ const MissionIntake = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4 md:col-span-2">
               <label className="block text-sm font-medium text-slate-300">Mission Name</label>
-              <input type="text" aria-label="Mission Name" maxLength={160} value={mission.name} onChange={(event) => updateField('name', event.target.value)} className="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-hidden focus:border-cyan-500 transition-colors" placeholder="e.g., Operation Silent Dawn" />
+              <input type="text" aria-label="Mission Name" maxLength={160} value={mission.name} onChange={(event) => updateField('name', event.target.value)} className="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-hidden focus:border-cyan-500 transition-colors" placeholder="Enter a mission name" />
             </div>
 
             <div className="space-y-4 md:col-span-2">

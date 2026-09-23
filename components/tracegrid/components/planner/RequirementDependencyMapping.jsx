@@ -4,20 +4,15 @@ import React, { useMemo, useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_REQUIREMENT_STATUS } from '@/components/tracegrid/data/mockData';
+import { REQUIREMENT_STATUS } from '@/components/tracegrid/data/emptyCollections';
 
-const INITIAL_DEPENDENCIES = {
-  'ir-01': ['ir-04'],
-  'ir-02': [],
-  'ir-03': ['ir-01', 'ir-04'],
-  'ir-04': []
-};
+const INITIAL_DEPENDENCIES = {};
 
 const RequirementDependencyMapping = () => {
-  const [selectedId, setSelectedId] = useState('ir-03');
+  const [selectedId, setSelectedId] = useState('');
   const [dependencies, setDependencies] = useState(INITIAL_DEPENDENCIES);
   const selected = useMemo(
-    () => MOCK_REQUIREMENT_STATUS.find((requirement) => requirement.id === selectedId),
+    () => REQUIREMENT_STATUS.find((requirement) => requirement.id === selectedId),
     [selectedId]
   );
   const currentDependencies = dependencies[selectedId] || [];
@@ -49,7 +44,7 @@ const RequirementDependencyMapping = () => {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="space-y-2">
           <span className="block text-xs font-medium uppercase tracking-wider text-slate-500">Requirements</span>
-          {MOCK_REQUIREMENT_STATUS.map((requirement) => (
+          {REQUIREMENT_STATUS.map((requirement) => (
             <button
               type="button"
               key={requirement.id}
@@ -80,7 +75,7 @@ const RequirementDependencyMapping = () => {
           </div>
 
           <div className="space-y-2 mt-3">
-            {MOCK_REQUIREMENT_STATUS.filter((requirement) => requirement.id !== selectedId).map((requirement) => {
+            {REQUIREMENT_STATUS.filter((requirement) => requirement.id !== selectedId).map((requirement) => {
               const isDependency = currentDependencies.includes(requirement.id);
 
               return (

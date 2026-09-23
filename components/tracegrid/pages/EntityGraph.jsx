@@ -8,14 +8,7 @@ import SignalEntityLinking from '@/components/tracegrid/components/SignalEntityL
 import EntityRelationshipAudit from '@/components/tracegrid/components/EntityRelationshipAudit';
 import EntityWatchlistSubscriptions from '@/components/tracegrid/components/EntityWatchlistSubscriptions';
 
-const ENTITY_DETAILS = {
-  '0': { type: 'Event / Project', confidence: '94%', summary: 'Primary operational reference connecting the observed organization, location, and financial relationships.', relationships: 2, sources: 6, status: 'Active' },
-  '1': { type: 'Organization', confidence: '91%', summary: 'Commercial entity associated with Project Omega through corporate and personnel relationships.', relationships: 3, sources: 4, status: 'Monitored' },
-  '2': { type: 'Organization', confidence: '82%', summary: 'Associated corporate record linked through shared financial activity.', relationships: 2, sources: 3, status: 'Observed' },
-  '3': { type: 'Person', confidence: '88%', summary: 'Individual connected to corporate and financial entities in the active collection set.', relationships: 2, sources: 5, status: 'Monitored' },
-  '4': { type: 'Location', confidence: '86%', summary: 'Port infrastructure location associated with the active operational reference.', relationships: 1, sources: 3, status: 'Observed' },
-  '5': { type: 'Financial Entity', confidence: '79%', summary: 'Financial reference connected to both corporate and individual entity records.', relationships: 2, sources: 2, status: 'Under Review' }
-};
+const ENTITY_DETAILS = {};
 
 const TIME_FILTERS = [
   { value: '24h', label: 'Last 24 hours', hours: 24 },
@@ -24,8 +17,8 @@ const TIME_FILTERS = [
   { value: 'all', label: 'All time', hours: Infinity }
 ];
 
-const NODE_AGE_HOURS = { '0': 2, '1': 8, '2': 142, '3': 19, '4': 4, '5': 420 };
-const LINK_AGE_HOURS = [2, 4, 142, 19, 420, 580];
+const NODE_AGE_HOURS = {};
+const LINK_AGE_HOURS = [];
 
 const EntityGraph = () => {
   const [selectedEntity, setSelectedEntity] = useState(null);
@@ -40,19 +33,8 @@ const EntityGraph = () => {
   const [addedRelationships, setAddedRelationships] = useState([]);
   const graphData = useMemo(() => {
     const data = {
-      nodes: [
-        { id: '0', name: 'Project Omega', symbolSize: 40, category: 0, itemStyle: { color: '#c084fc' } },
-        { id: '1', name: 'Corp A', symbolSize: 25, category: 1, itemStyle: { color: '#a78bfa' } },
-        { id: '2', name: 'Corp B', symbolSize: 15, category: 1, itemStyle: { color: '#8b5cf6' } },
-        { id: '3', name: 'Person X', symbolSize: 20, category: 2, itemStyle: { color: '#4ade80' } },
-        { id: '4', name: 'Port Facility', symbolSize: 30, category: 3, itemStyle: { color: '#f87171' } },
-        { id: '5', name: 'Bank Account Z', symbolSize: 15, category: 4, itemStyle: { color: '#fbbf24' } }
-      ],
-      links: [
-        { source: '0', target: '1' }, { source: '0', target: '4' },
-        { source: '1', target: '2' }, { source: '1', target: '3' },
-        { source: '3', target: '5' }, { source: '2', target: '5' }
-      ]
+      nodes: [],
+      links: []
     };
 
     Object.entries(entityEdits).forEach(([id, edit]) => {

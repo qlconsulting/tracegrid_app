@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_REQUIREMENT_STATUS } from '@/components/tracegrid/data/mockData';
+import { REQUIREMENT_STATUS } from '@/components/tracegrid/data/emptyCollections';
 
 const statusVariants = {
   Active: 'cyan',
@@ -14,7 +14,7 @@ const statusVariants = {
 };
 
 const RequirementStatusTracking = () => {
-  const [requirements, setRequirements] = useState(MOCK_REQUIREMENT_STATUS);
+  const [requirements, setRequirements] = useState(REQUIREMENT_STATUS);
 
   const updateStatus = (requirementId, status) => {
     setRequirements((current) =>

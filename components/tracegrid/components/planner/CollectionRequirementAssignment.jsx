@@ -4,15 +4,12 @@ import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_AGENTS } from '@/components/tracegrid/data/mockData';
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 
-const INITIAL_ASSIGNMENTS = [
-  { id: 'search-news', requirement: 'Search and News Discovery', agentId: 'a4' },
-  { id: 'direct-web', requirement: 'Direct Web Sources', agentId: 'a3' },
-  { id: 'specialized-data', requirement: 'Specialized Data Sources', agentId: 'a5' }
-];
+const INITIAL_ASSIGNMENTS = [];
 
 const CollectionRequirementAssignment = () => {
+  const { registry: { agents: AGENTS } } = useRuntimeRegistry();
   const [assignments, setAssignments] = useState(INITIAL_ASSIGNMENTS);
 
   const updateAssignment = (assignmentId, agentId) => {
@@ -35,7 +32,7 @@ const CollectionRequirementAssignment = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         {assignments.map((assignment) => {
-          const agent = MOCK_AGENTS.find((item) => item.id === assignment.agentId);
+          const agent = AGENTS.find((item) => item.id === assignment.agentId);
 
           return (
             <div key={assignment.id} className="rounded-lg bg-slate-950/50 border border-slate-800 p-4">
@@ -55,7 +52,7 @@ const CollectionRequirementAssignment = () => {
                 onChange={(event) => updateAssignment(assignment.id, event.target.value)}
                 className="w-full rounded-md bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-slate-200 outline-hidden focus:border-cyan-500"
               >
-                {MOCK_AGENTS.map((item) => (
+                {AGENTS.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
                   </option>

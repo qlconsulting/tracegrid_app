@@ -4,42 +4,9 @@ import React, { useMemo, useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_REQUIREMENT_STATUS } from '@/components/tracegrid/data/mockData';
+import { REQUIREMENT_STATUS } from '@/components/tracegrid/data/emptyCollections';
 
-const INITIAL_GATES = [
-  {
-    id: 'gate-01',
-    requirementId: 'ir-01',
-    name: 'Entity Control Threshold',
-    condition: 'Resolve at least 3 controlling entities with 80% confidence.',
-    status: 'Pending',
-    reviewer: 'Validation Agent'
-  },
-  {
-    id: 'gate-02',
-    requirementId: 'ir-02',
-    name: 'Logistics Pattern Confirmation',
-    condition: 'Confirm activity across 2 independent source domains.',
-    status: 'Approved',
-    reviewer: 'QA/QC Agent'
-  },
-  {
-    id: 'gate-03',
-    requirementId: 'ir-03',
-    name: 'Financial Record Corroboration',
-    condition: 'Validate restricted-source records against one primary record.',
-    status: 'Blocked',
-    reviewer: 'Validation Agent'
-  },
-  {
-    id: 'gate-04',
-    requirementId: 'ir-04',
-    name: 'Alias Resolution Confidence',
-    condition: 'Reach a minimum 85% confidence score for mapped aliases.',
-    status: 'Approved',
-    reviewer: 'Entity Discovery'
-  }
-];
+const INITIAL_GATES = [];
 
 const gateVariants = {
   Pending: 'warning',
@@ -49,9 +16,9 @@ const gateVariants = {
 
 const RequirementCompletionGates = () => {
   const [gates, setGates] = useState(INITIAL_GATES);
-  const [selectedRequirementId, setSelectedRequirementId] = useState('ir-03');
+  const [selectedRequirementId, setSelectedRequirementId] = useState('');
   const selectedRequirement = useMemo(
-    () => MOCK_REQUIREMENT_STATUS.find((item) => item.id === selectedRequirementId),
+    () => REQUIREMENT_STATUS.find((item) => item.id === selectedRequirementId),
     [selectedRequirementId]
   );
   const selectedGate = gates.find((gate) => gate.requirementId === selectedRequirementId);
@@ -80,7 +47,7 @@ const RequirementCompletionGates = () => {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="space-y-2">
           {gates.map((gate) => {
-            const requirement = MOCK_REQUIREMENT_STATUS.find((item) => item.id === gate.requirementId);
+            const requirement = REQUIREMENT_STATUS.find((item) => item.id === gate.requirementId);
 
             return (
               <button
