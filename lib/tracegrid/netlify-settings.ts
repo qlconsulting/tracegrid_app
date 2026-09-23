@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const STRATSIGHT_NETLIFY_SITE_NAME = 'strats-sight';
+
 export const netlifySourceSchema = z.object({
   siteId: z.string().uuid(),
   context: z.enum(['production', 'deploy-preview', 'branch-deploy', 'dev', 'dev-server']),

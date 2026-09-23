@@ -11,11 +11,13 @@ import { administrator } from './runtime-fixtures';
 import { seedCommit } from './storage-fixtures';
 
 const siteId = '1d77afce-570d-4309-8ec6-7ff9d0e64c47';
+const otherSiteId = '8f3d409f-a56f-435d-a727-d4d9c00f9c15';
 const source: NetlifySource = { siteId, context: 'production', scope: 'functions' };
 const accessToken = 'controlled-netlify-pat';
 function fixture() {
   const requests: URL[] = [];
-  const site = { id: siteId, name: 'stratsight-controlled-worker', account_id: 'account-controlled', build_settings: { env: { PRIVATE_LEGACY_VALUE: 'never-return-this-value' } } };
+  const site = { id: siteId, name: 'strats-sight', account_id: 'account-controlled', build_settings: { env: { PRIVATE_LEGACY_VALUE: 'never-return-this-value' } } };
+  const otherSite = { ...site, id: otherSiteId, name: 'strats-sight-preview' };
   const state = { token: accessToken as string | undefined, failStatus: 0, sharedForbidden: false, time: 0 };
   const local = [
     { key: 'SERVICE_TOKEN', scopes: ['functions'], values: [{ context: 'all', value: 'site-default' }, { context: 'production', value: 'site-production' }] },
@@ -36,8 +38,9 @@ function fixture() {
     assert.equal(new Headers(init?.headers).get('Authorization'), `Bearer ${state.token}`);
     assert.equal(init?.redirect, 'error');
     if (state.failStatus) return Response.json({ error: `Untrusted provider echo ${accessToken}` }, { status: state.failStatus });
-    if (url.pathname === '/api/v1/sites') return Response.json([site]);
+    if (url.pathname === '/api/v1/sites') { assert.equal(url.searchParams.get('name'), 'strats-sight'); return Response.json([otherSite, site, { ...otherSite, name: 'unrelated-project' }]); }
     if (url.pathname === `/api/v1/sites/${siteId}`) return Response.json(site);
+    if (url.pathname === `/api/v1/sites/${otherSiteId}`) return Response.json(otherSite);
     if (url.pathname === '/api/v1/accounts/account-controlled/env') {
       if (url.searchParams.get('site_id')) { assert.equal(url.searchParams.get('site_id'), siteId); return Response.json(local); }
       if (state.sharedForbidden) return Response.json({ error: 'private-details' }, { status: 403 });
@@ -52,7 +55,7 @@ function fixture() {
 test('Netlify returns only site and variable metadata; API responses never contain credentials', async () => {
   const f = fixture();
   const sites = await f.client.listSites();
-  assert.deepEqual(sites, [{ id: siteId, name: 'stratsight-controlled-worker', accountId: 'account-controlled' }]);
+  assert.deepEqual(sites, [{ id: siteId, name: 'strats-sight', accountId: 'account-controlled' }]);
   const metadata = await f.client.metadata(source);
   const text = JSON.stringify({ sites, metadata });
   for (const secret of [accessToken, 'never-return-this-value', 'site-production', 'shared-default', 'netlify-only-production-secret', 'local-dev-value', 'preview-only-value']) assert(!text.includes(secret));
@@ -112,8 +115,8 @@ test('missing credentials, unsafe identifiers, authentication and provider error
   }
 });
 
-function handlerFixture(actor: Identity | null = administrator) {
-  const provider = fixture(); let saved: NetlifySource | null = null; let saves = 0;
+function handlerFixture(actor: Identity | null = administrator, initialSource: NetlifySource | null = null) {
+  const provider = fixture(); let saved: NetlifySource | null = initialSource; let saves = 0;
   const handlers = createNetlifyHandlers({ client: provider.client, identity: { authenticate: async () => actor }, store: {
     netlifySource: async () => saved,
     saveNetlifySource: async source => { saves++; saved = source; return source; },
@@ -147,6 +150,24 @@ test('saving the worker source returns metadata only and clearing it keeps provi
   assert.equal(read.status, 200); assert(!JSON.stringify(await read.json()).includes('netlify-only-production-secret'));
   assert.equal((await f.handlers.PATCH(request('', null))).status, 200);
   assert.equal(f.saved, null); assert.equal(f.state.token, accessToken);
+});
+
+test('other Netlify projects cannot be saved, inspected or restored from prior settings', async () => {
+  const otherSource = { ...source, siteId: otherSiteId };
+  const f = handlerFixture(administrator, otherSource);
+  for (const view of ['status', 'sites']) {
+    const response = await f.handlers.GET(new Request(`https://tracegrid.example/api/netlify?view=${view}`));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.source, null);
+    assert(!JSON.stringify(body).includes(otherSiteId));
+    if (view === 'sites') assert.deepEqual(body.sites.map(site => site.name), ['strats-sight']);
+  }
+  assert.equal((await f.handlers.PATCH(request('', otherSource))).status, 403);
+  assert.equal((await f.handlers.GET(new Request(`https://tracegrid.example/api/netlify?${new URLSearchParams({ view: 'variables', ...otherSource })}`))).status, 403);
+  await assert.rejects(() => f.client.readVariable(otherSource, 'SERVICE_TOKEN'), { code: 'permission_denied' });
+  assert.equal(f.saves, 0);
+  assert(f.requests.every(url => !url.pathname.endsWith('/env')));
 });
 
 test('selected Netlify source persists across store instances without storing tokens or variable values', async () => {

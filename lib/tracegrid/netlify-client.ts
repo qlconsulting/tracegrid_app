@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { RuntimeFailure } from './runtime/contracts';
-import { netlifySourceSchema, type NetlifySource, type NetlifySite, type NetlifyEnvironmentMetadata, type NetlifyVariableMetadata } from './netlify-settings';
+import { STRATSIGHT_NETLIFY_SITE_NAME, netlifySourceSchema, type NetlifySource, type NetlifySite, type NetlifyEnvironmentMetadata, type NetlifyVariableMetadata } from './netlify-settings';
 
 const siteSchema = z.object({ id: z.string().uuid(), name: z.string().min(1).max(200), account_id: z.string().min(1).max(200) });
 const variableSchema = z.object({
@@ -67,7 +67,9 @@ export function createNetlifyClient(options: { token: () => string | undefined; 
   }
   async function site(siteId: string) {
     if (!z.string().uuid().safeParse(siteId).success) throw new RuntimeFailure('invalid_arguments', 'Select a valid Netlify site.', 400);
-    return publicSite(validate(siteSchema, await get(`/sites/${encodeURIComponent(siteId)}`)));
+    const selected = validate(siteSchema, await get(`/sites/${encodeURIComponent(siteId)}`));
+    if (selected.name !== STRATSIGHT_NETLIFY_SITE_NAME) throw new RuntimeFailure('permission_denied', 'TraceGrid only supports the strats-sight Netlify project.', 403);
+    return publicSite(selected);
   }
   async function environment(input: NetlifySource) {
     const checked = netlifySourceSchema.safeParse(input);
@@ -101,8 +103,8 @@ export function createNetlifyClient(options: { token: () => string | undefined; 
     async listSites(): Promise<NetlifySite[]> {
       const sites = new Map<string, NetlifySite>();
       for (let page = 1; page <= 50; page++) {
-        const entries = validate(z.array(siteSchema), await get(`/sites?page=${page}&per_page=100`));
-        for (const entry of entries) sites.set(entry.id, publicSite(entry));
+        const entries = validate(z.array(siteSchema), await get(`/sites?name=${encodeURIComponent(STRATSIGHT_NETLIFY_SITE_NAME)}&page=${page}&per_page=100`));
+        for (const entry of entries) if (entry.name === STRATSIGHT_NETLIFY_SITE_NAME) sites.set(entry.id, publicSite(entry));
         if (entries.length < 100) return [...sites.values()].sort((a, b) => a.name.localeCompare(b.name));
       }
       throw new RuntimeFailure('provider_error', 'This Netlify account has more sites than the supported listing limit.', 502);

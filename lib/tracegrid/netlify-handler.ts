@@ -32,8 +32,22 @@ export function createNetlifyHandlers(dependencies: {
           return json(await dependencies.client.metadata(parsed.data as NetlifySource));
         }
         if (!z.object({ view: z.enum(['status', 'sites']).optional() }).strict().safeParse(params).success) throw new RuntimeFailure('invalid_arguments', 'Choose a supported Netlify view.', 400);
-        const source = await dependencies.store.netlifySource(actor);
-        return json({ configured: dependencies.client.configured(), source, ...(view === 'sites' ? { sites: await dependencies.client.listSites() } : {}) });
+        let source = await dependencies.store.netlifySource(actor);
+        const configured = dependencies.client.configured();
+        if (view === 'sites') {
+          const sites = await dependencies.client.listSites();
+          if (source && !sites.some(site => site.id === source.siteId)) source = null;
+          return json({ configured, source, sites });
+        }
+        // Do not restore a previously saved project that is no longer allowed.
+        if (source && configured) {
+          try { await dependencies.client.site(source.siteId); }
+          catch (error) {
+            if (!(error instanceof RuntimeFailure) || !['permission_denied', 'not_configured'].includes(error.code)) throw error;
+            source = null;
+          }
+        } else if (!configured) source = null;
+        return json({ configured, source });
       } catch (error) { return failure(error); }
     },
     async PATCH(request: Request) {
