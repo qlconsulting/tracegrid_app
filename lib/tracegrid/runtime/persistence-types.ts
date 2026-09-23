@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { NetlifySource } from '../netlify-settings';
 import type { LearningEntry, CognitiveRun } from './learning';
 import { briefingSchema, emptyMission, missionDraftSchema, missionSchema, planSchema } from "../intelligence-types";
 import type { Connection, Evidence, Invocation, QAHandoff, TaskContext, ToolDefinition, ToolGrant } from "./contracts";
@@ -8,6 +9,7 @@ export type Workspace = z.infer<typeof workspaceSchema>;
 export const initialWorkspace: Workspace = { draft: emptyMission, plan: null, briefing: null };
 export type RuntimeState = {
   pendingLearning?: LearningEntry[]; cognitiveRuns?: CognitiveRun[];
+  netlifySource?: NetlifySource | null;
   format: 1; connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
   agents: { id: string; name: string; role: string; enabled: boolean; missionIds: string[]; configuration: Record<string, unknown> }[];
   missions: (TaskContext["mission"] & { name: string; specification: z.infer<typeof missionSchema> })[];

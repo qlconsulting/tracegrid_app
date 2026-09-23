@@ -6,6 +6,7 @@ import { workspaceSchema, type Commit, type Completion, type Journal, type Runti
 import { authorizeDestination } from "./network";
 import { CONDUCTOR_ID, configurationDigest, conductorMethod, learningEntry, readLearningScope, reviewMethod, reviewReceipt, toolMethod, type LearningRepository, type Methodology, type CognitiveRun } from './learning';
 import { safeFailure } from './sanitize';
+import { netlifySourceSchema, type NetlifySource } from '../netlify-settings';
 
 type Mutation<T> = { value: T; changed?: boolean; completion?: Completion; entityKey?: string; rejection?: Commit["rejection"] };
 function replace<T>(items: T[], value: T, matches: (item: T) => boolean) { const index = items.findIndex(matches); if (index < 0) items.push(value); else items[index] = value; }
@@ -212,6 +213,16 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
         }
         return { value: workspace };
       });
+    },
+    async netlifySource(actor: Identity): Promise<NetlifySource | null> {
+      requireAdministrator(actor);
+      return (await journal.head()).state.netlifySource ?? null;
+    },
+    async saveNetlifySource(input: NetlifySource | null, actor: Identity) {
+      requireAdministrator(actor);
+      const source = input === null ? null : netlifySourceSchema.parse(input) as NetlifySource;
+      await atomic('configure-netlify-source', state => { state.netlifySource = source; return { value: undefined }; });
+      return source;
     },
     async approvedOrigins() { return (await journal.head()).state.approvedOrigins; },
     async approveOrigin(input: string, actor: Identity) {
