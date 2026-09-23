@@ -1,0 +1,15 @@
+import 'server-only';
+import {durableStore} from './runtime/bootstrap';
+import {generateBriefing,generatePlan,IntelligenceError} from './ai';
+import type {Mission} from './intelligence-types';
+import type {Identity} from './runtime/contracts';
+import type {Methodology,MethodRevision} from './runtime/learning';
+export async function executeIntelligence(operation:'plan'|'briefing',mission:Mission|undefined,actor:Identity){
+ const registry=await durableStore.registry(actor),workspace=await durableStore.workspace(actor);const current=mission??workspace.plan?.mission;
+ if(!current)throw new IntelligenceError('Save a mission before generating a briefing.',409);
+ const savedMission=registry.missions.find(item=>item.name===current.name),evidence=registry.evidence.filter(item=>item.missionId===savedMission?.id);
+ if(operation==='briefing'&&!evidence.length)throw new IntelligenceError('No collected evidence is available for this mission. Complete collection first.',409);
+ const procedure:Omit<Methodology,'configurationDigest'>={family:`teable-ai:${operation}`,approach:operation==='plan'?'Analyze the mission and assign scoped collection requirements':'Synthesize a briefing from recorded mission evidence',steps:operation==='plan'?['Review all agent successes and failures','Analyze mission objectives and completion criteria','Match requirements to specialist roles and available tools','Generate a structured plan for operator review']:['Review successful and failed methods','Read this mission’s collected evidence','Synthesize findings with exact evidence IDs','Reject unsupported citations and invalid output'],validation:['Validate the output schema','Do not claim unrecorded collection or verification'],contract:{operation,version:2,agents:registry.agents.map(({id,role})=>({id,role})),tools:registry.tools.map(({id,schemaDigest})=>({id,schemaDigest}))},parameterShape:{mission:'mission specification',evidence:operation==='briefing'?'collected records':'none'},revisionReason:'',addressesFailures:[]};
+ const configs=await durableStore.agentConfigurations(actor),revision=configs.find(item=>item.id==='a1')?.configuration.learningMethod as MethodRevision|undefined;if(revision)Object.assign(procedure,revision);
+ return durableStore.runCognitive('a1',savedMission?.id??`planning:${actor.subject}`,procedure,actor,async(review,configuration)=>{if(operation==='plan')return generatePlan(current,{review,configuration,agents:registry.agents,evidence:[]});return generateBriefing(current,{review,configuration,agents:registry.agents,evidence});});
+}

@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { generateBriefing, generatePlan, getCreditModel, IntelligenceError } from "@/lib/tracegrid/ai";
+import { getCreditModel, IntelligenceError } from "@/lib/tracegrid/ai";
 import { missionSchema } from "@/lib/tracegrid/intelligence-types";
 
 import type { Identity } from "./runtime/contracts";
@@ -30,11 +30,12 @@ function failure(error: unknown) {
   return Response.json({ error: "The AI response could not be completed. Please try again." }, { status: 502 });
 }
 
-export function createIntelligenceHandlers(authenticate: (request?: Request) => Promise<Identity | null>) {
+export function createIntelligenceHandlers(authenticate: (request?: Request) => Promise<Identity | null>, execute?: (operation: 'plan'|'briefing', mission: z.infer<typeof missionSchema>|undefined, actor: Identity) => Promise<unknown>) {
 async function authorize(request?: Request) {
   const identity = await authenticate(request);
   if (!identity) throw new RuntimeFailure("authentication_required", "Sign in with the authorized TraceGrid account before using Teable credits.", 401);
   requireAdministrator(identity);
+  return identity;
 }
 async function GET(request?: Request) {
   try {
@@ -58,10 +59,9 @@ async function POST(request: Request) {
 
   try {
     assertSameOriginBrowserRequest(request);
-    await authorize(request);
-    const result = input.operation === "plan"
-      ? await generatePlan(input.mission)
-      : await generateBriefing(input.mission);
+    const actor = await authorize(request);
+    if (!execute) throw new RuntimeFailure('learning_unavailable','Mandatory learning executor is unavailable.',503);
+    const result = await execute(input.operation,input.mission,actor);
     return Response.json(result);
   } catch (error) { return failure(error); }
 }

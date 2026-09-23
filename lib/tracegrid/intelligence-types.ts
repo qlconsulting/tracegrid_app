@@ -56,7 +56,7 @@ export type Generated<T> = {
   billing: "teable-credits";
 };
 export type SavedPlan = Generated<CollectionPlan> & { mission: Mission };
-export type SavedBriefing = Generated<Briefing> & { missionName: string; evidenceMode: "supplied-demo" };
+export type SavedBriefing = Generated<Briefing> & { missionName: string; evidenceMode: "runtime-evidence" };
 
 export const emptyMission = {
   name: "", description: "", priority: "Low", startDate: "", endDate: "", focus: [], confidence: 80,
