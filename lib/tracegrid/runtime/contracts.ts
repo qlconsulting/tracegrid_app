@@ -1,3 +1,4 @@
+import type { ConductorRun } from '../conductor/contracts';
 import type { Methodology, MethodRevision, LearningReview, CognitiveRun } from './learning';
 export type JsonObject = Record<string, unknown>;
 export type FailureCode = "authentication_required" | "storage_unavailable" | "permission_denied" | "not_configured" | "connection_disabled" | "destination_blocked" | "unsupported_transport" | "tool_unavailable" | "invalid_arguments" | "unavailable" | "timeout" | "provider_error" | "mcp_error" | "task_busy" | "approval_required" | "audit_unavailable" | "learning_unavailable" | "learning_conflict";
@@ -48,6 +49,7 @@ export type Registry = {
   agents: { id: string; name: string; role: string }[]; missions: { id: string; name: string }[];
   tasks: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; status: "queued" | "running" | "finished" }[];
   invocations: Invocation[]; evidence: Evidence[]; handoffs: QAHandoff[]; cognitiveRuns?: CognitiveRun[];
+  conductorRuns?: ConductorRun[];
 };
 
 /** Must be backed by existing durable storage; production has no memory/local-file fallback.

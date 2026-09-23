@@ -1,0 +1,131 @@
+import { z } from 'zod';
+import { createAgentRuntime } from '../runtime/engine';
+import { RuntimeFailure, type Evidence, type Identity, type ToolAdapter } from '../runtime/contracts';
+import type { createDurableStore } from '../runtime/durable-store';
+import type { RuntimeState } from '../runtime/persistence-types';
+import type { LearningReview, MethodRevision } from '../runtime/learning';
+import { validateArguments } from '../runtime/validation';
+import { safeFailure, sanitize } from '../runtime/sanitize';
+import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, type Caller, type ConductorInput, type ConductorRun, type StoredRun } from './contracts';
+import { projectedRun, validGrant } from './store';
+
+type Store=ReturnType<typeof createDurableStore>;
+export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
+export type CognitiveContext={agent:ConductorRun['agents'][number];input:ConductorInput;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
+export type ConductorClients={
+  blockers():string[];
+  artifacts(context:CognitiveContext):Promise<z.infer<typeof artifactsSchema>>;
+  generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
+};
+const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(3),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0||plan.blockers.length>0,'An empty collection plan requires an explicit blocker.');
+const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
+const consolidationSchema=z.object({summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
+const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
+export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
+  const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
+  const blockers=[...extra];
+  for(const id of ['a1','a6','a11'])if(!state.agents.some(agent=>agent.id===id&&agent.enabled))blockers.push(`Required agent ${id} is disabled or unavailable.`);
+  if(!tools.some(tool=>tool.available&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('No enabled specialist has a current grant to a connected, available tool. Configure exact agent permissions in TraceGrid.');
+  else if(!tools.some(tool=>tool.available&&tool.effect==='read'&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('The current specialist grants require exact-task approval for write or unknown effects; no approved read collection path is ready.');
+  if(state.tools.length>500)blockers.push('The registry exceeds this bridge’s 500-tool contract; narrow the reviewed catalog before dispatch.');
+  return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
+}
+const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
+function actualText(data:unknown) {
+  const cleaned=sanitize(data);const parts:string[]=[];
+  const visit=(value:unknown)=>{if(typeof value==='string')parts.push(value);else if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')Object.entries(value).forEach(([key,item])=>{parts.push(key);visit(item);});else if(value!=null)parts.push(String(value));};visit(cleaned);
+  const text=parts.join('\n');if(!text.trim()||text.length>60000)throw new RuntimeFailure('unavailable','Collected evidence is empty or exceeds the bounded review size. Preserve the provider result and narrow a new mission after reconciliation.',409);return text;
+}
+export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[],review:z.infer<typeof validationSchema>) {
+  if(!review.passed||review.issues.length||!evidence.length)throw new RuntimeFailure('unavailable','Validation did not establish relevant collected evidence. '+review.issues.join(' ').slice(0,2000),409);
+  const scope=input.missionRequest.searchScope;const findings=new Map(review.findings.map(item=>[item.evidenceId,item]));
+  if(scope?.mode==='selected'&&scope.sources.some(id=>!review.findings.some(finding=>finding.sourceCategory===id)))throw new RuntimeFailure('unavailable','Collected evidence does not cover every explicitly selected source category.',409);
+  if(findings.size!==evidence.length||review.findings.length!==evidence.length)throw new RuntimeFailure('unavailable','Validation must review each actual evidence record exactly once.',409);
+  return evidence.map(item=>{
+    const text=actualText(item.data);const finding=findings.get(item.id);const url=finding?new URL(finding.sourceUrl):null;
+    if(!finding||!finding.relevant||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||!['https:','http:'].includes(url.protocol)||url.username||url.password||/[?&](token|key|secret|password|api_key)=/i.test(url.search)||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
+    if(scope?.start||scope?.end){const published=Date.parse(finding.publishedAt??'');if(!Number.isFinite(published)||!finding.publishedAtQuote||!normalize(text).includes(normalize(finding.publishedAtQuote))||!finding.publishedAtQuote.includes(finding.publishedAt!.slice(0,10))||scope.start&&published<Date.parse(scope.start)||scope.end&&published>Date.parse(scope.end))throw new RuntimeFailure('unavailable','The requested publication window could not be verified from collected source evidence.',409);}
+    return {id:item.id,text,sourceUrl:finding.sourceUrl,invocationId:item.invocationId,agentId:item.agentId,taskId:item.taskId};
+  });
+}
+export function verifyConsolidation(input:ConductorInput,evidence:{id:string}[],raw:unknown) {
+  const result=consolidationSchema.parse(raw);const expected=featureIds.filter(id=>id!=='export'&&input.features[id]);const ids=new Set(evidence.map(item=>item.id));
+  if(result.sections.length!==expected.length||new Set(result.sections.map(item=>item.feature)).size!==expected.length||result.sections.some(section=>!expected.includes(section.feature)||section.evidenceIds.some(id=>!ids.has(id))))throw new RuntimeFailure('unavailable','Consolidation must cover exactly the selected features with actual evidence references.',409);return result;
+}
+export function createConductorService({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>}) {
+  const capabilities=async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers());
+  async function submit(caller:Caller,requestId:string,bodyDigest:string,input:ConductorInput) {
+    const reservation=await store.conductorBegin(caller,requestId,bodyDigest,input);
+    if(!reservation.acquired)return projectedRun(reservation.record);
+    const record:StoredRun=reservation.record;let run=record.run;let activeStage='planning';let activeAgent:string|undefined;
+    const remaining=()=>Date.parse(record.deadline)-Date.now();
+    const signal=()=>{if(remaining()<8000)throw new RuntimeFailure('timeout','The bounded submission cannot safely start another stage. Existing calls require reconciliation; polling will not resume execution.',504);return AbortSignal.timeout(Math.min(30000,remaining()-5000));};
+    const save=async()=>{run=await store.conductorSave(caller,run.id,record.token,run);};
+    async function stage(id:string,status:ConductorRun['status']) {activeStage=id;run.status=status;run.stages=run.stages.map(item=>item.id===id?{...item,status:'running'}:item);await save();}
+    function completed(id:string,detail?:string) {run.stages=run.stages.map(item=>item.id===id?{...item,status:'completed',...(detail?{detail}: {})}:item);}
+    async function cognitive<T>(agentId:string,phase:string,execute:(context:CognitiveContext)=>Promise<T>) {
+      activeAgent=agentId;
+      const agent=run.agents.find(item=>item.id===agentId);if(!agent)throw new RuntimeFailure('permission_denied','The agent is not selected for this run.',403);
+      const state=await store.conductorSnapshot(caller);const revision=state.agents.find(item=>item.id===agentId)?.configuration.learningMethod as MethodRevision|undefined;
+      const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId:`cognitive:${run.id}:${agentId}`};
+      return store.runCognitive(agentId,run.id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect exact grants and approval requirements','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:1},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,(review,configuration)=>execute({agent,input,review,configuration,signal:signal()}));
+    }
+    async function define(agentId:string) {
+      const artifacts=await cognitive(agentId,'specify',async context=>artifactsSchema.parse(await clients.artifacts(context)));
+      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:'specified',artifacts:{...artifacts,appliedAt:new Date().toISOString()}}:agent);await save();
+    }
+    try {
+      const initial=await store.conductorSnapshot(caller);const checks=registryCapabilities(initial,clients.blockers());
+      if(!checks.ready)throw new RuntimeFailure('not_configured',checks.blockers.join(' ').slice(0,3500),409);
+      if(input.missionRequest.searchScope?.output.mode==='translated')throw new RuntimeFailure('tool_unavailable','Translated output requires a reviewed translation tool and its exact agent grant in the TraceGrid workflow. AnyToSpeech is not configured for this stage; no translation fallback was run.',409);
+      const roles=[['a1','Plan authorized collection and consolidate only the requested analytical features.'],['a6','Validate relevance, quotations, source categories, provenance and publication dates of the collected records.'],['a11','Independently review the consolidated result, citations, language, scope and limitations. Reject unsupported completion.']];
+      run.agents=roles.map(([id,task])=>{const agent=initial.agents.find(item=>item.id===id)!;return {id,name:agent.name,task,expertise:[agent.role],status:'selected',toolIds:[]};});
+      run=await store.conductorAssign(caller,run.id,record.token,run.agents);
+      await stage('specifying','specifying');await define('a1');
+      await stage('planning','planning');
+      const catalog=initial.tools.filter(tool=>checks.tools.some(publicTool=>publicTool.id===tool.id&&publicTool.agentIds.some(id=>!roles.some(([role])=>role===id)))).map(tool=>({id:tool.id,name:tool.title,effect:tool.effect,agentIds:checks.tools.find(item=>item.id===tool.id)!.agentIds.filter(id=>!roles.some(([role])=>role===id))}));
+      const planned=await cognitive('a1','plan',async context=>{
+        const candidate=planSchema.parse(await clients.generate('plan',{tools:catalog},context));
+        for(const task of candidate.tasks){if(!catalog.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
+        if(!candidate.blockers.length&&input.missionRequest.searchScope?.mode==='selected'&&input.missionRequest.searchScope.sources.some(id=>!candidate.tasks.some(task=>task.sources.includes(id))))throw new RuntimeFailure('tool_unavailable','The current plan cannot cover every selected source category with authorized tools.',409);
+        return candidate;
+      });
+      if(planned.blockers.length)throw new RuntimeFailure('tool_unavailable',planned.blockers.join(' ').slice(0,3500),409);
+      for(const id of new Set(planned.tasks.map(task=>task.agentId))){const agent=initial.agents.find(item=>item.id===id)!;run.agents.push({id,name:agent.name,task:planned.tasks.filter(task=>task.agentId===id).map(task=>task.task).join('\n'),expertise:[agent.role],toolIds:[...new Set(planned.tasks.filter(task=>task.agentId===id).map(task=>task.toolId))],status:'selected'});}
+      run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',planned.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
+      for(const agent of run.agents.filter(item=>!item.artifacts))await define(agent.id);
+      completed('specifying');await stage('collecting','collecting');
+      for(const task of planned.tasks){
+        const current=await store.conductorSnapshot(caller);const tool=current.tools.find(item=>item.id===task.toolId);
+        if(!tool||!validGrant(current,task.agentId,task.toolId))throw new RuntimeFailure('permission_denied','The exact collection grant changed before execution.',403);
+        const args=await cognitive(task.agentId,'arguments',async context=>{const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;validateArguments(tool.inputSchema,proposed);return proposed;});
+        const taskId=await store.conductorTask(caller,run.id,record.token,task.agentId,task.toolId,args);
+        // The signed caller gets only this server-created task identity, never administrator access.
+        const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId};
+        const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},timeoutMs:Math.min(25000,remaining()-5000)});signal();
+        const invocation=await runtime.execute(taskId);
+        if(invocation.status!=='succeeded')throw new RuntimeFailure(invocation.status==='indeterminate'?'timeout':invocation.error?.code??'provider_error',invocation.error?.message??'Collection did not produce a completed provider result.',409);
+        run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'collected'}:agent);await save();
+      }
+      completed('collecting');await stage('validating','validating');
+      const collected=await store.conductorEvidence(caller,run.id);if(!collected.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. Source-only analysis cannot complete a mission.',409);
+      const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
+      const reviewed=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(input,collected,checked);return checked;});
+      const evidence=verifyCollectedEvidence(input,collected,reviewed);run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'validated'}:agent);completed('validating');await stage('consolidating','consolidating');
+      const consolidated=await cognitive('a1','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,collectionGaps:planned.gaps},context)));
+      run.result={...consolidated,evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()};run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'consolidated'}:agent);completed('consolidating');await stage('qa','validating');
+      await cognitive('a11','qa',async context=>{
+        const qa=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:reviewed},context));
+        const citations=new Set(consolidated.sections.flatMap(section=>section.evidenceIds));
+        if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...citations].some(id=>!qa.evidenceIds.includes(id))){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA/QC did not pass. '+qa.issues.join(' ').slice(0,2500),409);}
+        return qa;
+      });
+      run.result.qa={status:'passed',reviewedAt:new Date().toISOString()};completed('qa','Automated QA reviewed actual evidence, citation coverage and requested scope.');run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'completed'}));await save();return run;
+    } catch(error) {
+      const failure=safeFailure(error);run.status=['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)?'indeterminate':failure.code==='provider_error'?'failed':'blocked';
+      run.agents=run.agents.map(agent=>agent.id===activeAgent?{...agent,status:run.status}:agent);
+      run.blockers=[...run.blockers,failure.message.slice(0,4000)];run.stages=run.stages.map(item=>item.id===activeStage?{...item,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:item.status==='running'?{...item,status:'blocked',detail:'The submission stopped before this stage completed.'}:item);await save();return run;
+    }
+  }
+  return {capabilities,submit,status:(caller:Caller,id:string)=>store.conductorRead(caller,id)};
+}

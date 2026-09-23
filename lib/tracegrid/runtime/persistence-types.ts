@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { StoredRun } from '../conductor/contracts';
 import type { NetlifySource } from '../netlify-settings';
 import type { LearningEntry, CognitiveRun } from './learning';
 import { briefingSchema, emptyMission, missionDraftSchema, missionSchema, planSchema } from "../intelligence-types";
@@ -9,6 +10,7 @@ export type Workspace = z.infer<typeof workspaceSchema>;
 export const initialWorkspace: Workspace = { draft: emptyMission, plan: null, briefing: null };
 export type RuntimeState = {
   pendingLearning?: LearningEntry[]; cognitiveRuns?: CognitiveRun[];
+  conductorRuns?: StoredRun[];
   netlifySource?: NetlifySource | null;
   format: 1; connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
   agents: { id: string; name: string; role: string; enabled: boolean; missionIds: string[]; configuration: Record<string, unknown> }[];
