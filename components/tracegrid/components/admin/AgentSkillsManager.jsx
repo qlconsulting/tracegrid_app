@@ -6,28 +6,13 @@ import Badge from '@/components/tracegrid/components/ui/Badge';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { useAgentConfiguration } from '@/components/tracegrid/agent-config-state';
 
-const DEFAULT_SKILLS = {
-  a1: ['Task orchestration', 'Priority balancing'],
-  a2: ['Requirement planning', 'Dependency analysis'],
-  a3: ['Web collection', 'Source extraction'],
-  a4: ['Watchlist monitoring', 'Signal detection'],
-  a5: ['Entity resolution', 'Alias matching'],
-  a6: ['Claim verification', 'Cross-referencing'],
-  a7: ['Corporate research', 'Relationship mapping'],
-  a8: ['Artifact parsing', 'Claim extraction'],
-  a9: ['Regional context', 'Cultural interpretation'],
-  a10: ['Technical assessment', 'Indicator analysis'],
-  a11: ['Quality assurance', 'Integrity checks'],
-  a12: ['Sentiment scoring', 'Narrative analysis']
-};
-
-const AgentSkillsManager = () => {
+const AgentSkillsManager = ({ agentId }) => {
   const [skills, setSkills] = useState({});
   const persistence = useAgentConfiguration('skills');
   const { registry } = useRuntimeRegistry();
   const [drafts, setDrafts] = useState({});
   const [skillDetails, setSkillDetails] = useState({});
-  const skillsFor = id => skills[id] ?? persistence.saved[id]?.skills ?? DEFAULT_SKILLS[id] ?? [];
+  const skillsFor = id => skills[id] ?? persistence.saved[id]?.skills ?? [];
   const detailsFor = id => skillDetails[id] ?? persistence.saved[id]?.details ?? {};
 
   const addSkill = (agentId) => {
@@ -74,7 +59,7 @@ const AgentSkillsManager = () => {
   return (
     <fieldset disabled={persistence.loading || Boolean(persistence.busy)} className="divide-y divide-slate-800">
       {persistence.error && <p role="alert" className="px-5 py-3 text-xs text-red-300">{persistence.error}</p>}
-      {registry.agents.map((agent) => (
+      {registry.agents.filter(agent => !agentId || agent.id === agentId).map((agent) => (
         <div key={agent.id} className="px-5 py-4">
           <div className="flex items-center justify-between gap-4 mb-3">
             <div>
@@ -134,7 +119,7 @@ const AgentSkillsManager = () => {
               className="min-w-0 resize-y rounded-md bg-slate-950 border border-slate-700 px-3 py-2 text-xs leading-5 text-slate-200 placeholder:text-slate-600 focus:outline-hidden focus:border-purple-500"
             />
           </div>
-          <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => persistence.save(agent.id, { skills: skillsFor(agent.id), details: detailsFor(agent.id) })} className="rounded-md border border-purple-500/30 bg-purple-500/10 px-3 py-1.5 text-xs text-purple-300 disabled:opacity-50">{persistence.busy === agent.id ? 'Saving…' : 'Save skills'}</button><span className="text-xs text-slate-500">{persistence.saved[agent.id] ? 'Stored configuration' : 'Template · save to apply'}</span></div>
+          <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => persistence.save(agent.id, { skills: skillsFor(agent.id), details: detailsFor(agent.id) })} className="rounded-md border border-purple-500/30 bg-purple-500/10 px-3 py-1.5 text-xs text-purple-300 disabled:opacity-50">{persistence.busy === agent.id ? 'Saving…' : 'Save skills'}</button><span className="text-xs text-slate-500">{persistence.saved[agent.id] ? 'Stored configuration' : 'No saved skills'}</span></div>
         </div>
       ))}
     </fieldset>

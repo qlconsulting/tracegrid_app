@@ -34,7 +34,7 @@ const CONFIGURATIONS = {
   }
 };
 
-const AgentConfigurationManager = ({ type }) => {
+const AgentConfigurationManager = ({ type, agentId }) => {
   const config = CONFIGURATIONS[type];
   const fileInputRefs = useRef({});
   const persistence = useAgentConfiguration(type);
@@ -75,7 +75,7 @@ const AgentConfigurationManager = ({ type }) => {
 
       {persistence.error && <p role="alert" className="px-5 py-3 text-xs text-red-300">{persistence.error}</p>}
       <fieldset disabled={persistence.loading || Boolean(persistence.busy)} className="divide-y divide-slate-800">
-        {registry.agents.map((agent) => {
+        {registry.agents.filter(agent => !agentId || agent.id === agentId).map((agent) => {
           const agentAttachments = attachmentsFor(agent.id);
 
           return (
