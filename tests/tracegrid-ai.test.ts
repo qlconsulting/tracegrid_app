@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { generateBriefing, generatePlan, getCreditModel } from "../lib/tracegrid/ai";
+import {generateBriefing as modelBriefing,generatePlan as modelPlan,getCreditModel,type GenerationContext} from '../lib/tracegrid/ai';
+const generationContext:GenerationContext={review:{agentId:'a1',reviewedAt:new Date().toISOString(),successCount:0,failureCount:0,repositoryDigest:'test-review',methodKey:'test-method',reusedSuccessKey:null,matchedFailureKeys:[],relevantSuccesses:[],relevantFailures:[]},configuration:{},agents:[{id:'a1',name:'Mission Conductor',role:'Orchestration'}],evidence:[{id:'e1',invocationId:'run-1',taskId:'task-1',agentId:'a3',missionId:'mission-1',connectionId:'connection-1',toolId:'tool-1',collectedAt:'2026-09-23T00:00:00Z',digest:'test-digest',data:{summary:'Controlled public filing record'},validation:'pending'}]};
+const generatePlan=(input:typeof mission)=>modelPlan(input,generationContext);
+const generateBriefing=(input=mission)=>modelBriefing(input,generationContext);
 import { createIntelligenceHandlers } from "../lib/tracegrid/intelligence-handler";
 import { AUTHORIZED_EMAIL } from "../lib/tracegrid/access-policy";
 const { POST: securedPOST } = createIntelligenceHandlers(async () => null);
-const { POST } = createIntelligenceHandlers(async () => ({ subject: "controlled-administrator", email: AUTHORIZED_EMAIL, role: "administrator" }));
+const {POST}=createIntelligenceHandlers(async()=>({subject:'controlled-administrator',email:AUTHORIZED_EMAIL,role:'administrator'}),(operation,input)=>operation==='plan'?modelPlan(input!,generationContext):modelBriefing(input??mission,generationContext));
 import { emptyMission, missionSchema } from "../lib/tracegrid/intelligence-types";
 
 const originalFetch = globalThis.fetch;
@@ -91,7 +94,7 @@ test("generates a briefing tied to existing evidence IDs", async () => {
   const calls = mockAI(briefing, "briefing");
   const result = await generateBriefing(mission);
   assert.equal(calls[0].body.model, systemModel.model);
-  assert.equal(result.evidenceMode, "supplied-demo");
+  assert.equal(result.evidenceMode,'runtime-evidence');
   assert.equal(result.billing, "teable-credits");
   assert.deepEqual(result.result.findings[0].evidenceIds, ["e1"]);
 });

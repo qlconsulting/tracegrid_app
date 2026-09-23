@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { AUTHORIZED_EMAIL } from "../lib/tracegrid/access-policy";
 import { authorizeTask } from "../lib/tracegrid/runtime/engine";
 import { RuntimeFailure, type Connection, type Identity, type Invocation, type Registry, type RuntimeStore, type TaskContext } from "../lib/tracegrid/runtime/contracts";
+import {reviewMethod,toolMethod} from '../lib/tracegrid/runtime/learning';
+import {controlledLearning} from './learning-fixtures';
 import { digest, toolIdentity } from "../lib/tracegrid/runtime/validation";
 
 export const administrator: Identity = { subject: "verified-admin", email: AUTHORIZED_EMAIL, role: "administrator" };
@@ -26,8 +28,11 @@ export function controlledStore(initial = taskContext()) {
   let afterReservation: (() => void) | undefined;
   let failCommit = false;
   const registry = (): Registry => ({ connections: [context.connection], tools: [context.tool], grants: context.grant ? [context.grant] : [], agents: [{ id: context.agent.id, name: "Agent", role: "Collection" }], missions: [{ id: context.mission.id, name: "Mission" }], tasks: [{ id: context.task.id, missionId: context.mission.id, agentId: context.agent.id, connectionId: context.connection.id, toolId: context.tool.id, status: record?.status === "running" ? "running" : record ? "finished" : "queued" }], invocations: record ? [structuredClone(record)] : [], evidence: [], handoffs: [] });
+  const learning=controlledLearning([context.agent.id]);
   const store: RuntimeStore = {
     durable: true,
+    async reviewLearning(snapshot) { return {agent:await reviewMethod(learning,snapshot.agent.id,toolMethod(snapshot))}; },
+    async deleteConnection() { context.connection.enabled=false;context.grant=null; },
     async registry() { return registry(); }, async getConnection(id) { return id === context.connection.id ? structuredClone(context.connection) : null; },
     async loadTask(id) { return id === context.task.id ? structuredClone(context) : null; },
     async reserveInvocation(snapshot, identity) {

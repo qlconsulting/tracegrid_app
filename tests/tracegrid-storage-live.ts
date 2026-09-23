@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { loadEnvFile } from "node:process";
 import { createRuntimeRecord, queryRuntimeRows, deleteVerificationRecord } from "../lib/tracegrid/runtime/native-data";
-import { createDurableStore } from "../lib/tracegrid/runtime/durable-store";
+import {createDurableStore as durableStore} from '../lib/tracegrid/runtime/durable-store';
+import {controlledLearning} from './learning-fixtures';
+const learning=controlledLearning();
+const createDurableStore=(journal:Journal)=>durableStore(journal,learning);
 import { createAgentRuntime } from "../lib/tracegrid/runtime/engine";
 import { parseCommit } from "../lib/tracegrid/runtime/journal-format";
 import type { Journal } from "../lib/tracegrid/runtime/persistence-types";

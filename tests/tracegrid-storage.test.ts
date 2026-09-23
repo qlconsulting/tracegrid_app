@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createDurableStore } from "../lib/tracegrid/runtime/durable-store";
+import {createDurableStore as durableStore} from '../lib/tracegrid/runtime/durable-store';
+import {controlledLearning} from './learning-fixtures';
+const createDurableStore=(journal:Journal)=>durableStore(journal,controlledLearning());
 import { createAgentRuntime } from "../lib/tracegrid/runtime/engine";
 import { initialWorkspace, type Commit, type Journal } from "../lib/tracegrid/runtime/persistence-types";
 import { administrator } from "./runtime-fixtures";
