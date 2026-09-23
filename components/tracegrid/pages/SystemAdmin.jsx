@@ -10,10 +10,7 @@ import { RuntimeDependencyNotice, useRuntimeRegistry } from '@/components/traceg
 const SystemAdmin = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const runtime = useRuntimeRegistry();
-  const tools = ['Paperclip Conductor', 'OmniSignal API', 'XLeadForge Node', 'TopicalMap DB', 'Validation Engine'].map(name => {
-    const connection = runtime.registry.connections.find(item => item.name === name);
-    return { name, status: connection?.health || 'Not configured', checked: connection?.lastCheckedAt ? new Date(connection.lastCheckedAt).toLocaleString() : 'Never checked' };
-  });
+  const tools = runtime.registry.connections.map(connection => ({ name: connection.name, status: connection.health, checked: connection.lastCheckedAt ? new Date(connection.lastCheckedAt).toLocaleString() : 'Never checked' }));
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -71,6 +68,7 @@ const SystemAdmin = () => {
             </div>
             <div className="divide-y divide-slate-800">
               <TeableAIStatus />
+              {!runtime.loading && !runtime.error && tools.length === 0 && <div className="px-6 py-5 text-sm text-slate-500">No MCP or API connections configured. <button onClick={() => setActiveTab('integrations')} className="text-cyan-300">Add a connection</button></div>}
               {tools.map((tool, i) => (
                 <div key={i} className="px-6 py-4 flex items-center justify-between hover:bg-slate-800/30 transition-colors">
                   <div className="flex items-center gap-4">

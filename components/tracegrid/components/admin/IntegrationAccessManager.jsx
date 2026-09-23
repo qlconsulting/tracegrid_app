@@ -10,11 +10,7 @@ import { MOCK_AGENTS } from '@/components/tracegrid/data/mockData';
 import { RuntimeDependencyNotice, runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { ExecutionRecords } from '@/components/tracegrid/ExecutionRecords';
 
-const EXAMPLE_LABELS = [
-  { id: 'example-omnisignal', name: 'OmniSignal API', health: 'Not configured', kind: 'api' },
-  { id: 'example-paperclip', name: 'Paperclip Conductor', health: 'Not configured', kind: 'mcp' },
-  { id: 'example-xleadforge', name: 'XLeadForge Node', health: 'Not configured', kind: 'mcp' },
-];
+
 const CONFIGURATION_TABS = [
   { id: 'permissions', label: 'Tool Permissions', icon: 'Shield' },
   { id: 'skills', label: 'Agent Skills', icon: 'Zap' },
@@ -28,7 +24,7 @@ const inputClass = 'mt-1.5 w-full rounded-md bg-slate-950 border border-slate-70
 const IntegrationAccessManager = () => {
   const runtime = useRuntimeRegistry();
   const { registry, readiness } = runtime;
-  const connections = registry.connections.length ? registry.connections : EXAMPLE_LABELS;
+  const connections = registry.connections;
   const [selectedId, setSelectedId] = useState('');
   const [activeTab, setActiveTab] = useState('permissions');
   const [isConfigured, setIsConfigured] = useState(false);
@@ -37,7 +33,7 @@ const IntegrationAccessManager = () => {
   const [test, setTest] = useState({ missionId: '', agentId: '', toolId: '', arguments: '{}' });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const selected = connections.find(connection => connection.id === selectedId) || connections[0];
+  const selected = connections.find(connection => connection.id === selectedId) || connections[0] || { id: '', name: 'New connection', kind: 'mcp', health: 'Not configured' };
   const persisted = registry.connections.find(connection => connection.id === selected.id);
   const tools = registry.tools.filter(tool => tool.connectionId === selected.id);
   const agents = registry.agents.length ? registry.agents : MOCK_AGENTS.map(({ id, name, role }) => ({ id, name, role }));
@@ -85,6 +81,7 @@ const IntegrationAccessManager = () => {
             <p className="text-xs text-slate-500 mt-1">Choose a tool provider to manage access.</p>
           </div>
           <div className="p-2 space-y-1">
+            {!connections.length && <p className="p-3 text-xs text-slate-500">No MCP or API connections configured.</p>}
             {connections.map(item => <button key={item.id} type="button" onClick={() => { setSelectedId(item.id); setIsConfigured(false); setMessage(''); }} className={`w-full text-left p-3 rounded-lg transition-colors ${item.id === selected.id ? 'bg-cyan-500/10 border border-cyan-500/30' : 'border border-transparent hover:bg-slate-800/50'}`}>
               <div className="flex items-center justify-between gap-3"><span className="text-sm font-medium text-slate-100">{item.name}</span><Badge variant={item.health === 'Connected' ? 'green' : 'warning'}>{item.kind === 'mcp' ? 'MCP' : 'API'}</Badge></div>
               <div className="text-xs text-slate-500 mt-1">{item.health}</div>
@@ -98,7 +95,7 @@ const IntegrationAccessManager = () => {
               <div className="p-2 rounded-lg bg-purple-500/10 text-purple-300"><SafeIcon name={selected.kind === 'mcp' ? 'Cpu' : 'Link'} size={20} /></div>
               <div>
                 <div className="flex items-center gap-2"><h2 className="font-semibold text-white">{selected.name}</h2><Badge variant={selected.health === 'Connected' ? 'green' : 'warning'}>{selected.health}</Badge></div>
-                <p className="text-sm text-slate-400 mt-1">{persisted ? selected.kind === 'mcp' ? 'Remote MCP · Streamable HTTP' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Example label only. No provider, account, or endpoint is connected.'}</p>
+                <p className="text-sm text-slate-400 mt-1">{persisted ? selected.kind === 'mcp' ? 'Remote MCP · Streamable HTTP' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
                 {persisted?.error && <p className="mt-2 text-xs text-amber-300">{persisted.error}</p>}
               </div>
             </div>
