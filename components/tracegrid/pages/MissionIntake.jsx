@@ -7,6 +7,7 @@ import { requestIntelligence, useWorkspace } from '@/components/tracegrid/Worksp
 import { missionSchema } from '@/lib/tracegrid/intelligence-types';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
+import { MissionSkills } from '@/components/tracegrid/MissionSkills';
 
 const MissionIntake = () => {
   const router = useRouter();
@@ -108,6 +109,8 @@ const MissionIntake = () => {
               </div>
             </div>
           </div>
+
+          <MissionSkills value={mission.skillAssignments} onChange={value => updateField('skillAssignments', value)} disabled={!ready || isGenerating || saving} />
 
           <div className="pt-6 border-t border-slate-700/50 flex flex-wrap items-center justify-end gap-4">
             <p className="mr-auto max-w-xs text-xs text-slate-500">AI planning uses Teable credits. Collection requires connected sources and operator review.</p>

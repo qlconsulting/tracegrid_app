@@ -28,7 +28,7 @@ Interrupted or indeterminate calls stay reserved for reconciliation and are neve
 
 ## Integrations and clean workspace
 
-Admin Overview and Integrations show only stored connections. Shared connection controls remain above the agent list; each agent has Tool Permissions, Agent Skills, RAG, Agent Specification, System Prompt, Behavioral Docs and Success & Failure tabs. Skills and instructions do not themselves grant tool access.
+Admin Overview and Integrations show only stored connections. Shared connection controls remain above the agent list; each agent has Tool Permissions, Agent Skills, RAG, Agent Specification, System Prompt, Behavioral Docs and Success & Failure tabs. The [built-in skill library](agent-skills.md) supports saved agent defaults and mission-specific overrides. Resolved instructions and versions participate in learning and reservation fingerprints. Skills and instructions do not themselves grant tool access.
 
 Delete connection revokes its tools and grants and removes queued tasks. Completed audits, evidence and learning remain. A connection with a running/unreconciled invocation cannot be deleted. Deleting the app registry entry does not revoke the owner's separately managed Teable credential.
 
@@ -36,4 +36,4 @@ Illustrative intelligence, metrics, connections, graph nodes and run history hav
 
 ## Verification
 
-`pnpm test:tracegrid` includes 64 controlled tests covering isolation, conductor access, pagination, method deduplication, failure blocking, revision handling, recovery, deletion and cognitive learning alongside prior runtime/authentication tests. `tests/tracegrid-learning-live.ts` verifies real native uniqueness with a temporary record and removes it. `pnpm test:storage-live` checks native journal persistence in an isolated namespace. Neither makes external provider or billable model calls.
+`pnpm test:tracegrid` includes controlled tests covering isolation, conductor access, pagination, method deduplication, failure blocking, revision handling, recovery, deletion, scoped skill assignments and cognitive learning alongside runtime/authentication tests. `tests/tracegrid-learning-live.ts` verifies real native uniqueness with a temporary record and removes it. `pnpm test:storage-live` checks native journal persistence in an isolated namespace. Neither makes external provider or billable model calls.

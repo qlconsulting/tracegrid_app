@@ -8,6 +8,7 @@ import { createIntelligenceHandlers } from "../lib/tracegrid/intelligence-handle
 import { AUTHORIZED_EMAIL } from "../lib/tracegrid/access-policy";
 const { POST: securedPOST } = createIntelligenceHandlers(async () => null);
 const {POST}=createIntelligenceHandlers(async()=>({subject:'controlled-administrator',email:AUTHORIZED_EMAIL,role:'administrator'}),(operation,input)=>operation==='plan'?modelPlan(input!,generationContext):modelBriefing(input??mission,generationContext));
+import { resolveAgentConfiguration, skillRoster } from '../lib/tracegrid/skills';
 import { emptyMission, missionSchema } from "../lib/tracegrid/intelligence-types";
 
 const originalFetch = globalThis.fetch;
@@ -150,4 +151,20 @@ test("returns a clear credit error without retrying a failed generation", async 
   assert.equal(response.status, 402);
   assert.match((await response.json()).error, /Teable credits/);
   assert.equal(generations, 1);
+});
+
+test('Mission Conductor planning receives selected skill instructions and the scoped agent roster', async () => {
+  const scopedMission = { ...mission, skillAssignments: [{ agentId: 'a1', skillIds: ['refract' as const, 'human-touch' as const] }] };
+  const context: GenerationContext = { ...generationContext, configuration: resolveAgentConfiguration('a1', {}, scopedMission), agents: skillRoster(generationContext.agents, [], scopedMission) };
+  const output = { ...plan, requirements: [{ ...plan.requirements[0], suggestedAgent: 'Mission Conductor', suggestedSkills: ['refract'] }] };
+  const calls = mockAI(output); const result = await modelPlan(scopedMission, context);
+  assert.deepEqual(result.result.requirements[0].suggestedSkills, ['refract']);
+  const prompt = JSON.stringify(calls[0].body.messages); assert(prompt.includes('Refract')); assert(prompt.includes('Human Touch')); assert(prompt.includes('Compare the revision')); assert(!prompt.includes('Velocity to $1'));
+  assert.equal(result.billing, 'teable-credits'); assert.match(String(calls[0].body.system), /never override.*permissions/);
+});
+
+test('planning cannot invent a skill assignment for its suggested agent', async () => {
+  mockAI({ ...plan, requirements: [{ ...plan.requirements[0], suggestedAgent: 'Mission Conductor', suggestedSkills: ['notte'] }] });
+  await assert.rejects(() => modelPlan(mission, generationContext), /not assigned/);
+  assert(!missionSchema.safeParse({ ...mission, skillAssignments: [{ agentId: 'a1', skillIds: ['invented'] }] }).success);
 });

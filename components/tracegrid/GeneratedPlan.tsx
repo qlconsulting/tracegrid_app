@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ListChecks, Sparkles } from "lucide-react";
 import type { SavedPlan } from "@/lib/tracegrid/intelligence-types";
+import { BUILT_IN_SKILLS } from '@/lib/tracegrid/skills';
 
 export function GeneratedPlan({ plan }: { plan: SavedPlan }) {
   return (
@@ -49,6 +50,7 @@ export function GeneratedPlan({ plan }: { plan: SavedPlan }) {
                     <span className="text-xs text-purple-300">Suggested agent: {requirement.suggestedAgent}</span>
                   </div>
                   <h3 className="text-sm font-medium leading-6 text-white">{requirement.objective}</h3>
+                  {Boolean(requirement.suggestedSkills?.length) && <p className="mt-2 text-xs text-purple-300">Assigned skills: {requirement.suggestedSkills!.map(id => BUILT_IN_SKILLS.find(skill => skill.id === id)?.name).join(', ')}</p>}
                   <div className="my-3 flex flex-wrap gap-2">{requirement.sourceTypes.map((source, sourceIndex) => <span key={sourceIndex} className="rounded-md bg-slate-800 px-2 py-1 text-xs text-slate-400">{source}</span>)}</div>
                   <p className="text-xs leading-5 text-slate-400"><CheckCircle2 size={13} className="mr-1 inline text-green-400" /> Completion gate: {requirement.completionCriteria}</p>
                 </div>

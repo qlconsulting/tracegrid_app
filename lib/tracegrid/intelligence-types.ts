@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
 
 export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
 
@@ -11,6 +12,7 @@ export const missionDraftSchema = z.object({
   endDate: dateInput,
   focus: z.array(z.enum(collectionFocus)).max(8),
   confidence: z.number().min(50).max(100),
+  skillAssignments: missionSkillAssignmentsSchema.optional(),
 });
 export const missionSchema = missionDraftSchema
   .refine(value => value.name.length > 0, { message: "Enter a mission name.", path: ["name"] })
@@ -27,6 +29,7 @@ export const planSchema = z.object({
     objective: z.string().min(1).max(1200),
     sourceTypes: z.array(z.string().max(100)).min(1).max(8),
     suggestedAgent: z.string().max(120),
+    suggestedSkills: z.array(skillIdSchema).max(5).optional(),
     completionCriteria: z.string().min(1).max(1200),
   })).min(1).max(8),
   phases: z.array(z.string().max(1000)).min(1).max(6),

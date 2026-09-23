@@ -5,14 +5,17 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { useAgentConfiguration } from '@/components/tracegrid/agent-config-state';
+import { SkillPicker } from '@/components/tracegrid/SkillPicker';
 
 const AgentSkillsManager = ({ agentId }) => {
   const [skills, setSkills] = useState({});
+  const [builtins, setBuiltins] = useState({});
   const persistence = useAgentConfiguration('skills');
   const { registry } = useRuntimeRegistry();
   const [drafts, setDrafts] = useState({});
   const [skillDetails, setSkillDetails] = useState({});
   const skillsFor = id => skills[id] ?? persistence.saved[id]?.skills ?? [];
+  const builtinsFor = id => builtins[id] ?? persistence.saved[id]?.builtinSkillIds ?? [];
   const detailsFor = id => skillDetails[id] ?? persistence.saved[id]?.details ?? {};
 
   const addSkill = (agentId) => {
@@ -66,9 +69,11 @@ const AgentSkillsManager = ({ agentId }) => {
               <div className="text-sm font-medium text-slate-200">{agent.name}</div>
               <div className="text-xs text-slate-500">{agent.role}</div>
             </div>
-            <Badge variant="purple">{skillsFor(agent.id).length} skills</Badge>
+            <Badge variant="purple">{skillsFor(agent.id).length + builtinsFor(agent.id).length} skills</Badge>
           </div>
 
+          <div className="mb-5 space-y-3"><h3 className="text-sm font-medium text-slate-200">Default skill library</h3><p className="text-xs leading-5 text-slate-400">Choose this agent’s defaults. Mission Conductor users can override these selections for a mission. Skills guide the work; tool permissions and Success and Failure reviews still apply.</p><SkillPicker value={builtinsFor(agent.id)} onChange={value => setBuiltins(current => ({ ...current, [agent.id]: value }))} /></div>
+          <h3 className="mb-3 text-sm font-medium text-slate-200">Custom skills</h3>
           <div className="flex flex-wrap gap-2 mb-3">
             {skillsFor(agent.id).map((skill) => (
               <button
@@ -119,7 +124,7 @@ const AgentSkillsManager = ({ agentId }) => {
               className="min-w-0 resize-y rounded-md bg-slate-950 border border-slate-700 px-3 py-2 text-xs leading-5 text-slate-200 placeholder:text-slate-600 focus:outline-hidden focus:border-purple-500"
             />
           </div>
-          <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => persistence.save(agent.id, { skills: skillsFor(agent.id), details: detailsFor(agent.id) })} className="rounded-md border border-purple-500/30 bg-purple-500/10 px-3 py-1.5 text-xs text-purple-300 disabled:opacity-50">{persistence.busy === agent.id ? 'Saving…' : 'Save skills'}</button><span className="text-xs text-slate-500">{persistence.saved[agent.id] ? 'Stored configuration' : 'No saved skills'}</span></div>
+          <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => persistence.save(agent.id, { skills: skillsFor(agent.id), details: detailsFor(agent.id), builtinSkillIds: builtinsFor(agent.id) })} className="rounded-md border border-purple-500/30 bg-purple-500/10 px-3 py-1.5 text-xs text-purple-300 disabled:opacity-50">{persistence.busy === agent.id ? 'Saving…' : 'Save skills'}</button><span className="text-xs text-slate-500">{persistence.saved[agent.id] ? 'Stored configuration' : 'No saved skills'}</span></div>
         </div>
       ))}
     </fieldset>
