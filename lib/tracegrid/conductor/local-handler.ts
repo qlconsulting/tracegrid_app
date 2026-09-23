@@ -13,7 +13,10 @@ import type { createInteractiveConductor } from './interactive';
 
 const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
-  z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionSchema}).strict(),
+  z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionSchema,revision:z.number().int().nonnegative().optional()}).strict(),
+  z.object({action:z.literal('cancel'),runId}).strict(),
+  z.object({action:z.literal('reconcile'),runId,reason:z.string().trim().min(10).max(2000)}).strict(),
+  z.object({action:z.literal('conclude'),runId,status:z.enum(['blocked','escalated','conditional']),reason:z.string().trim().min(10).max(2000)}).strict(),
   z.object({action:z.literal('advance'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('replan'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('approve'),runId,taskId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),approved:z.literal(true)}).strict(),
@@ -45,9 +48,12 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         const action=input.data;
         if(action.action==='start') {
           const missionInput=localMissionInput(action.mission);if(action.mission.intake)await store.intakeReady(actor,action.mission);
-          const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,action.mission);
+          const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,action.mission,action.revision);
           return reply(await service.view(caller,reservation.record.run.id));
         }
+        if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);return reply(await service.view(caller,action.runId));}
+        if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);return reply(await service.view(caller,action.runId));}
+        if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='replan'){await store.conductorReplan(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='approve') {await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
         return reply(await service.advance(caller,action.runId,action.commandId));

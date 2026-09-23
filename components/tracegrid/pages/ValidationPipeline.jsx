@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import {ValidationAssessments} from '@/components/tracegrid/EvidenceGovernance';
 import { ExecutionRecords } from '@/components/tracegrid/ExecutionRecords';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
@@ -18,6 +19,7 @@ const ValidationPipeline = () => {
       </header>
 
       <ExecutionRecords qa />
+      <ValidationAssessments />
       <p className="text-xs text-slate-500">Collected evidence requires validation. Completion of a tool call does not establish factual accuracy.</p>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">

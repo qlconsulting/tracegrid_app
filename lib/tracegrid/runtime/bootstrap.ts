@@ -6,7 +6,8 @@ import { createAdapters, type VerifiedProviderTool } from "./adapters";
 import { TeableCredentialVault } from "./credentials";
 import { createRuntimeService } from "./service";
 import { createDurableStore } from "./durable-store";
-import { teableJournal } from "./teable-journal";
+import { teableJournal, persistenceRecovery } from "./teable-journal";
+import { deploymentConfiguration } from './deployment';
 import { verifiedIdentity } from "./identity";
 import { teableLearning } from './teable-learning';
 export const platformIdentity: IdentitySource = { authenticate: verifiedIdentity };
@@ -19,6 +20,7 @@ export const runtimeService = createRuntimeService({ identity: platformIdentity,
 export const configuredReadiness = { ready: true, canConfigure: true, canExecute: true, authorizedEmail: AUTHORIZED_EMAIL, dependencies: [], storage: "Teable durable runtime journal", transports: ["Remote MCP: Streamable HTTP", "HTTPS JSON API", "Teable managed provider tools"], providerSmokeTest: "Pending authorization and testing of a selected external provider." };
 export async function runtimeReadiness() {
   if (!await verifiedIdentity()) return { ...configuredReadiness, ready: false, canConfigure: false, canExecute: false, dependencies: [{ id: "identity", status: "Authentication required", message: "Sign in with the authorized TraceGrid account." }] };
-  const status = await durableStore.health();
-  return { ...configuredReadiness, ...status, providerSmokeTest: status.providerVerified ? "A provider task has completed; see its execution record." : configuredReadiness.providerSmokeTest };
+  const configuration=deploymentConfiguration();
+  try{const status=await durableStore.health();const recovery=await persistenceRecovery.status();const pending=recovery.pending.length>0;return {...configuredReadiness,...status,ready:!pending,canExecute:!pending,persistence:{mode:configuration.mode,...recovery},dependencies:pending?[{id:'persistence',status:'Pending',message:'A saved result needs persistence reconciliation. External work and workspace reset are blocked.'}]:[],providerSmokeTest:status.providerVerified?'A provider task has completed; see its execution record.':configuredReadiness.providerSmokeTest};}
+  catch{return {...configuredReadiness,ready:false,canConfigure:false,canExecute:false,dependencies:[{id:'persistence',status:'Unavailable',message:'Persistence is unavailable. Saved records have not been reviewed; execution and reset are blocked. Local drafts remain recoverable.'}]};}
 }

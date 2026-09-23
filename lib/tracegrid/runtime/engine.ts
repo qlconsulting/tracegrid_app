@@ -4,6 +4,7 @@ import { RuntimeFailure, type Identity, type IdentitySource, type Invocation, ty
 import { digest, validateArguments } from "./validation";
 import { deadline, safeFailure, sanitize } from "./sanitize";
 import { toolMethod, reviewReceipt } from './learning';
+import { initialEvidenceGovernance } from '../source-governance';
 
 export function requireAdministrator(identity: Identity): void {
   if (identity.role !== "administrator" || identity.email.trim().toLowerCase() !== AUTHORIZED_EMAIL) throw new RuntimeFailure("permission_denied", "Only the authorized TraceGrid administrator can change this configuration.", 403);
@@ -89,7 +90,7 @@ export function createAgentRuntime(dependencies: {
       record.result = result;
       record.status = "succeeded";
       record.externalRequestReference = output.externalRequestReference ? String(sanitize(output.externalRequestReference, output.secretValues)).slice(0, 200) : null;
-      evidence = latest.task.purpose === 'source-retrieval' ? [] : [{ id: randomUUID(), invocationId: record.id, missionId: record.missionId, taskId: record.taskId, agentId: record.agentId, connectionId: record.connectionId, toolId: record.toolId, collectedAt: new Date().toISOString(), digest: digest(result), data: result, validation: "pending" }];
+      evidence = latest.task.purpose === 'source-retrieval' ? [] : [{ id: randomUUID(), invocationId: record.id, missionId: record.missionId, taskId: record.taskId, agentId: record.agentId, connectionId: record.connectionId, toolId: record.toolId, collectedAt: new Date().toISOString(), digest: digest(result), data: result, validation: "pending", governance: initialEvidenceGovernance() }];
     } catch (error) {
       record.error = safeFailure(error);
       if (error instanceof RuntimeFailure && error.externalRequestReference) record.externalRequestReference = String(sanitize(error.externalRequestReference)).slice(0, 200);

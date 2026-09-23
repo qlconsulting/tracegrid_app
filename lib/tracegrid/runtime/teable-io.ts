@@ -20,6 +20,12 @@ export async function readCompletionRows(invocationId?: string) {
   await authorize();
   if (invocationId && !/^[a-zA-Z0-9-]{1,100}$/.test(invocationId)) throw new RuntimeFailure("invalid_arguments", "Invalid execution reference.", 400);
   const condition = invocationId ? ` AND "Entity_Key" = '${invocationId}'` : "";
-  const { rows } = await queryRuntimeRows(`SELECT "State" FROM ${table} WHERE "Commit_Key" LIKE 'runtime:%' AND "Operation" IN ('finish-invocation', 'rejected-attempt')${condition} ORDER BY "Revision" DESC LIMIT ${invocationId ? 1 : 100}`);
-  return rows.map(row => String(row.State));
+  const results:string[]=[];let before:number|undefined;
+  for(;;){
+    const cursor=before===undefined?'':` AND "Revision" < ${before}`;
+    const {rows}=await queryRuntimeRows(`SELECT "State"::jsonb -> 'completion' AS "Completion", "Revision" FROM ${table} WHERE "Commit_Key" LIKE 'runtime:%' AND "Operation" IN ('finish-invocation', 'rejected-attempt')${condition}${cursor} ORDER BY "Revision" DESC LIMIT ${invocationId?1:100}`);
+    for(const row of rows)results.push(typeof row.Completion==='string'?row.Completion:JSON.stringify(row.Completion));
+    if(invocationId||rows.length<100)return results;
+    const next=Number(rows.at(-1)?.Revision);if(!Number.isSafeInteger(next)||next<1||before!==undefined&&next>=before)throw new RuntimeFailure('storage_unavailable','Evidence history pagination returned an invalid revision.',503);before=next;
+  }
 }

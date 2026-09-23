@@ -4,6 +4,7 @@ import { RuntimeFailure } from '../runtime/contracts';
 import { requireAdministrator } from '../runtime/engine';
 import { safeFailure } from '../runtime/sanitize';
 import { foundationHistory, foundationMetadata, foundationPackage } from './foundation';
+import { executionGovernancePackage } from './execution';
 
 export function createFoundationHandler(authenticate: () => Promise<Identity | null>) {
   return async (request: Request) => {
@@ -15,7 +16,7 @@ export function createFoundationHandler(authenticate: () => Promise<Identity | n
       if (request.method !== 'GET') return Response.json({ error: { message: 'Foundation changes require an approved, versioned application release.' } }, { status: 405, headers: { ...headers, Allow: 'GET' } });
       const version = new URL(request.url).searchParams.get('version') ?? undefined;
       const metadata = foundationMetadata(version);
-      return Response.json({ ...metadata, documents: foundationPackage(version).documents, history: foundationHistory() }, { headers });
+      return Response.json({ ...metadata, documents: foundationPackage(version).documents, history: foundationHistory(), executionGovernance:executionGovernancePackage() }, { headers });
     } catch (error) {
       return Response.json({ error: safeFailure(error) }, { status: error instanceof RuntimeFailure ? error.status : 503, headers });
     }

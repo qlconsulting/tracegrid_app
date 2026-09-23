@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { authorizeTask, requireAdministrator } from "./engine";
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type Invocation, type RuntimeStore, type TaskContext } from "./contracts";
 import { digest } from "./validation";
-import { workspaceSchema, type Commit, type Completion, type Journal, type RuntimeState, type Workspace } from "./persistence-types";
+import { workspaceSchema, workspacePatchSchema, type Commit, type Completion, type Journal, type RuntimeState, type Workspace } from "./persistence-types";
 import { authorizeDestination } from "./network";
 import { CONDUCTOR_ID, configurationDigest, conductorMethod, learningEntry, readLearningScope, reviewMethod, reviewReceipt, toolMethod, type LearningRepository, type Methodology, type CognitiveRun } from './learning';
 import { safeFailure, sanitize } from './sanitize';
@@ -11,6 +11,10 @@ import { agentSkillsSchema, hasKnownSkillAgents, resolveAgentConfiguration, type
 import { applyConductorFoundation } from '../governance/foundation';
 import { createSourceStore, projectedSource } from '../source-retrieval/store';
 import { createIntakeStore } from '../intake/store';
+import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace } from './lifecycle';
+import { reviewedEvidence } from './evidence-governance';
+import { agentHandoff } from './agent-handoff';
+import { executionGuidance } from '../governance/execution';
 
 import { assertConductorCognitive, createConductorStore, projectedRun, runConfiguration } from '../conductor/store';
 import { terminal } from '../conductor/contracts';
@@ -82,11 +86,11 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       for(const retrieval of state.sourceRetrievals??[])missionIds.add(retrieval.id);
       const visible = completed.filter(item => missionIds.has(item.invocation.missionId));
       const running = state.invocations.filter(item => item.status === "running" && missionIds.has(item.missionId));
-      return { connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: (state.conductorRuns ?? []).slice(-100).reverse().map(projectedRun), sourceRetrievals: (state.sourceRetrievals??[]).slice(-100).reverse().map(record=>projectedSource(state,record)),
+      return { activeMissionId:state.workspace.activeMissionId??null, connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: (state.conductorRuns ?? []).slice(-100).reverse().map(projectedRun), sourceRetrievals: (state.sourceRetrievals??[]).slice(-100).reverse().map(record=>projectedSource(state,record)),
         agents: state.agents.map(({ id, name, role }) => ({ id, name, role })),
         missions: state.missions.filter(item => missionIds.has(item.id)).map(({ id, name }) => ({ id, name })),
         tasks: state.tasks.filter(item => missionIds.has(item.missionId)).map(({ id, missionId, agentId, connectionId, toolId, status }) => ({ id, missionId, agentId, connectionId, toolId, status })),
-        invocations: [...running, ...visible.map(item => item.invocation)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)), evidence: visible.flatMap(item => item.evidence), handoffs: visible.map(item => item.handoff) };
+        invocations: [...running, ...visible.map(item => item.invocation)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)), evidence: visible.flatMap(item => item.evidence).map(item=>reviewedEvidence(state,item)), handoffs: visible.map(item => item.handoff) };
     },
     async reviewLearning(expected, actor) {
       await flushLearning(); const state = (await journal.head()).state;
@@ -147,6 +151,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
           (state.pendingLearning??=[]).push(entry);
           if(invocation.conductorMethodology)state.pendingLearning.push(learningEntry({...entry,agentId:CONDUCTOR_ID,sourceAgentId:invocation.agentId,method:invocation.conductorMethodology}));
         }
+        (state.agentHandoffs??=[]).push(agentHandoff({id:invocation.id,missionId:invocation.missionId,taskId:invocation.taskId,agentId:invocation.agentId,phase:handoff.stage,status:invocation.status,output:sanitize(invocation.result),error:invocation.error?.message,evidenceIds:evidence.map(item=>item.id),toolId:invocation.toolId,connectionId:invocation.connectionId,learningQueued:Boolean(invocation.methodology&&invocation.learningReview&&!['learning_conflict','learning_unavailable'].includes(invocation.error?.code??''))}));
         const { result: _result, ...metadata } = invocation;
         replace(state.invocations, metadata, item => item.id === invocation.id); state.tasks.find(item => item.id === invocation.taskId)!.status = "finished";
         return { value: undefined, completion: { invocation, evidence, handoff }, entityKey: invocation.id };
@@ -217,29 +222,40 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       if(!agent)throw new RuntimeFailure('permission_denied','The assigned agent is unavailable.',403);
       const scope = missionScope ?? initial.missions.find(item => item.id === missionId)?.specification;
       if(scope && !hasKnownSkillAgents(scope, initial.agents)) throw new RuntimeFailure('invalid_arguments','Choose an existing agent for every mission skill assignment.',400);
-      const effective = missionScope ? applyConductorFoundation(agentId, resolveAgentConfiguration(agentId, agent.configuration, scope)) : runConfiguration(initial,agentId,missionId);
+      const effective = missionScope ? applyConductorFoundation(agentId, {...resolveAgentConfiguration(agentId, agent.configuration, scope),executionGovernance:executionGuidance(agentId)}) : runConfiguration(initial,agentId,missionId);
       const method={...procedure,configurationDigest:configurationDigest(effective)};const review=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));
       const run:CognitiveRun={id:randomUUID(),subject:actor.subject,agentId,missionId,method,review:reviewReceipt(review),status:'running',startedAt:new Date().toISOString()};
       await atomic('reserve-cognitive-run',state=>{if(state.cognitiveRuns?.some(item=>item.agentId===agentId&&item.status==='running'))throw new RuntimeFailure('task_busy','This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
       let result:T;let failure:unknown;
-      try {const latest=(await journal.head()).state;if(actor.role!=='administrator')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,resolveAgentConfiguration(agentId,current.configuration,currentScope)):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));result=await execute(refreshed,effective);}catch(error){failure=error;}
-      await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;saved.status=failure?'failed':'succeeded';saved.finishedAt=new Date().toISOString();if(failure)saved.error=safeFailure(failure).message;const missionRun=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);if(missionRun)(missionRun.diagnostics??=[]).push({agentId,phase:method.family,cognitiveRunId:run.id,at:saved.finishedAt,status:saved.status,...(failure?{error:safeFailure(failure).message}:{output:sanitize(result)})});(state.pendingLearning??=[]).push(learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`}));return {value:undefined};});
+      try {const latest=(await journal.head()).state;if(actor.role!=='administrator')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));result=await execute(refreshed,effective);}catch(error){failure=error;}
+      await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;saved.status=failure?'failed':'succeeded';saved.finishedAt=new Date().toISOString();(state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId,taskId:run.id,agentId,phase:method.family,status:saved.status,output:sanitize(result),error:failure?safeFailure(failure).message:undefined}));if(failure)saved.error=safeFailure(failure).message;const missionRun=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);if(missionRun)(missionRun.diagnostics??=[]).push({agentId,phase:method.family,cognitiveRunId:run.id,at:saved.finishedAt,status:saved.status,...(failure?{error:safeFailure(failure).message}:{output:sanitize(result)})});(state.pendingLearning??=[]).push(learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`}));return {value:undefined};});
       await flushLearning();if(failure)throw failure;return result!;
     },
     async health() { const head = await journal.head(); return { revision: head.version, providerVerified: head.state.invocations.some(item => item.status === "succeeded") }; },
-    async workspace(actor: Identity) { requireAdministrator(actor); return (await journal.head()).state.workspace; },
-    async saveWorkspace(input: Partial<Workspace>, actor: Identity) {
-      requireAdministrator(actor); const patch = workspaceSchema.partial().strict().parse(input);
-      return atomic("save-workspace", state => {
-        const workspace = workspaceSchema.parse({ ...state.workspace, ...patch }) as Workspace;
-        if (!hasKnownSkillAgents(workspace.draft, state.agents) || (workspace.plan && !hasKnownSkillAgents(workspace.plan.mission, state.agents))) throw new RuntimeFailure('invalid_arguments', 'Choose an existing agent for every mission skill assignment.', 400);
-        state.workspace = workspace;
-        if (patch.plan && workspace.plan) {
-          const id = `mission_${digest([actor.subject, workspace.plan.generatedAt, workspace.plan.mission]).slice(0, 24)}`;
-          if (!state.missions.some(item => item.id === id)) { state.missions.push({ id, name: workspace.plan.mission.name, state: "active", authorizedSubjects: [actor.subject], specification: workspace.plan.mission }); for (const agent of state.agents) agent.missionIds.push(id); }
-        }
-        return { value: workspace };
-      });
+    async workspace(actor: Identity) { requireAdministrator(actor); return workspaceSchema.parse((await journal.head()).state.workspace); },
+    async workspaceHistory(actor:Identity) { requireAdministrator(actor);const state=(await journal.head()).state;return {archives:state.workspaceHistory??[],audits:state.workspaceAudits??[]}; },
+    async resetWorkspace(actor:Identity,revision:number) {
+      requireAdministrator(actor);return atomic('reset-workspace',state=>{assertWorkspaceRevision(state.workspace,revision);if(state.workspace.activeMissionId)throw new RuntimeFailure('task_busy','Finish, cancel or reconcile the active mission before opening a new workspace.',409);archiveWorkspace(state,actor.subject,'New mission workspace');state.workspace=cleanWorkspace(state.workspace);(state.workspaceAudits??=[]).push({id:randomUUID(),type:'workspace-reset',at:new Date().toISOString(),actor:actor.subject,message:'Saved draft and reports to workspace history before reset.'});return {value:state.workspace};});
+    },
+    async saveWorkspace(input: Partial<Workspace>, actor: Identity,revision?:number) {
+      requireAdministrator(actor); const patch = workspacePatchSchema.parse(input);
+      try {
+        return await atomic("save-workspace", state => {
+          if(revision!==undefined)assertWorkspaceRevision(state.workspace,revision);
+          if(state.workspace.activeMissionId&&(patch.draft||patch.plan!==undefined))throw new RuntimeFailure('task_busy','The current mission owns this workspace. Finish, cancel or reconcile it before editing the next draft.',409);
+          const workspace = workspaceSchema.parse({ ...state.workspace, ...patch,revision:(state.workspace.revision??0)+1 }) as Workspace;
+          if(patch.plan||patch.briefing)archiveWorkspace(state,actor.subject,'Plan or report replaced');
+          if (!hasKnownSkillAgents(workspace.draft, state.agents) || (workspace.plan && !hasKnownSkillAgents(workspace.plan.mission, state.agents))) throw new RuntimeFailure('invalid_arguments', 'Choose an existing agent for every mission skill assignment.', 400);
+          state.workspace = workspace;
+          if (patch.plan && workspace.plan) {
+            const id = `mission_${digest([actor.subject, workspace.plan.generatedAt, workspace.plan.mission]).slice(0, 24)}`;
+            if (!state.missions.some(item => item.id === id)) { state.missions.push({ id, name: workspace.plan.mission.name, state: "paused", authorizedSubjects: [actor.subject], specification: workspace.plan.mission }); }
+          }
+          return { value: workspace };
+        });
+      } catch(error) {
+        const failure=safeFailure(error);if(['storage_unavailable','audit_unavailable'].includes(failure.code)){try{await atomic('workspace-persistence-failure',state=>{(state.workspaceAudits??=[]).push({id:randomUUID(),type:'persistence-failure',at:new Date().toISOString(),actor:actor.email,missionId:state.workspace.activeMissionId??undefined,message:failure.message.slice(0,2000)});return {value:undefined};});}catch{/* The journal may be unavailable; the caller still retains its recoverable draft. */}throw new RuntimeFailure('storage_unavailable','TraceGrid could not persist the workspace change. The active mission was not reset or closed; keep the recoverable draft and reconcile persistence before continuing.',503);}throw error;
+      }
     },
     async netlifySource(actor: Identity): Promise<NetlifySource | null> {
       requireAdministrator(actor);

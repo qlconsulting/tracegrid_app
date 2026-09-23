@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
 import { featureIds, sourceSchema } from './conductor/contracts';
+import { sourceScopeSchema, type SourceScope } from './source-governance';
 import { intakeSettingsSchema } from './intake/contracts';
 
 export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
@@ -18,6 +19,9 @@ export const missionDraftSchema = z.object({
   timeZone: z.string().max(100).refine(value => { try { new Intl.DateTimeFormat('en', {timeZone:value}); return true; } catch { return false; } }, 'Choose a valid time zone.').optional(),
   features: z.record(z.boolean()).refine(value => Object.keys(value).every(key => (featureIds as readonly string[]).includes(key)) && featureIds.some(key => key !== 'export' && value[key]), 'Select at least one analytical output.').optional(),
   supportingMaterial: z.string().max(60000).optional(),
+  keywords: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+  sourceScope: sourceScopeSchema.optional(),
+  outputLanguage:z.object({mode:z.enum(['original','translated']),language:z.enum(['en','es','fr','ar'])}).strict().optional(),
   contentSource: sourceSchema.optional(),
   intake: intakeSettingsSchema.optional(),
 });
@@ -57,6 +61,7 @@ export const briefingSchema = z.object({
 });
 
 export type Mission = z.infer<typeof missionSchema>;
+export type { SourceScope };
 export type CollectionPlan = z.infer<typeof planSchema>;
 export type Briefing = z.infer<typeof briefingSchema>;
 export type Generated<T> = {
@@ -69,5 +74,5 @@ export type SavedPlan = Generated<CollectionPlan> & { mission: Mission };
 export type SavedBriefing = Generated<Briefing> & { missionName: string; evidenceMode: "runtime-evidence" };
 
 export const emptyMission = {
-  name: "", description: "", priority: "Low", startDate: "", endDate: "", focus: [], confidence: 80,
+  name: "", description: "", priority: "Low", startDate: "", endDate: "", focus: [], confidence: 80, keywords: [], sourceScope: { mode: 'all', sources: [], explicit: false },
 } satisfies Mission;

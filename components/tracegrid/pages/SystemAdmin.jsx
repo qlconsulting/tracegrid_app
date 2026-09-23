@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { PersistenceGovernance } from '@/components/tracegrid/components/admin/PersistenceGovernance';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import IntegrationAccessManager from '@/components/tracegrid/components/admin/IntegrationAccessManager';
@@ -20,6 +21,7 @@ const SystemAdmin = () => {
       </header>
 
       <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
+      <PersistenceGovernance />
       <div className="flex items-center gap-1 border-b border-slate-800">
         {[
           { id: 'overview', label: 'Overview', icon: 'Activity' },

@@ -1,4 +1,5 @@
 import type { ConductorRun } from '../conductor/contracts';
+import type { EvidenceGovernance } from '../source-governance';
 import type { Methodology, MethodRevision, LearningReview, CognitiveRun } from './learning';
 export type JsonObject = Record<string, unknown>;
 export type FailureCode = "authentication_required" | "storage_unavailable" | "permission_denied" | "not_configured" | "connection_disabled" | "destination_blocked" | "unsupported_transport" | "tool_unavailable" | "invalid_arguments" | "unavailable" | "timeout" | "provider_error" | "mcp_error" | "task_busy" | "approval_required" | "audit_unavailable" | "learning_unavailable" | "learning_conflict";
@@ -42,12 +43,13 @@ export type Invocation = {
   externalRequestReference: string | null; result?: unknown;
   methodology?: Methodology; learningReview?: LearningReview; conductorReview?: LearningReview; conductorMethodology?: Methodology; error: { code: FailureCode; message: string } | null;
 };
-export type Evidence = { id: string; invocationId: string; missionId: string; taskId: string; agentId: string; connectionId: string; toolId: string; collectedAt: string; digest: string; data: unknown; validation: "pending" };
+export type Evidence = { id: string; invocationId: string; missionId: string; taskId: string; agentId: string; connectionId: string; toolId: string; collectedAt: string; digest: string; data: unknown; validation: "pending"; governance?: EvidenceGovernance; governanceHistory?:{at:string;reviewedBy:string;cognitiveRunId:string;previous:EvidenceGovernance;value:EvidenceGovernance}[] };
 export type QAHandoff = { invocationId: string; missionId: string; taskId: string; stage: "validation" | "blocked-requirement" | "source-intake"; outcome: "collected" | "failed" | "blocked" | "retrieved"; evidenceIds: string[]; error: Invocation["error"] };
 export type Registry = {
+  activeMissionId?:string|null;
   connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
   agents: { id: string; name: string; role: string }[]; missions: { id: string; name: string }[];
-  tasks: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; status: "queued" | "running" | "finished" }[];
+  tasks: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; status: "queued" | "running" | "finished" | "cancelled" }[];
   invocations: Invocation[]; evidence: Evidence[]; handoffs: QAHandoff[]; cognitiveRuns?: CognitiveRun[];
   conductorRuns?: ConductorRun[];
   sourceRetrievals?: import('../source-retrieval/contracts').BrowserSourceResponse[];

@@ -10,6 +10,7 @@ import { validateArguments } from '../runtime/validation';
 import { safeFailure, sanitize } from '../runtime/sanitize';
 import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, type Caller, type ConductorInput, type ConductorRun, type StoredRun } from './contracts';
 import { projectedRun, validGrant } from './store';
+import { evidenceGovernanceSchema } from '../source-governance';
 
 type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
@@ -21,7 +22,7 @@ export type ConductorClients={
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };
 export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
-export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
+export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
@@ -43,7 +44,7 @@ export function actualText(data:unknown) {
   const visit=(value:unknown)=>{if(typeof value==='string')parts.push(value);else if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')Object.entries(value).forEach(([key,item])=>{parts.push(key);visit(item);});else if(value!=null)parts.push(String(value));};visit(cleaned);
   const text=parts.join('\n');if(!text.trim()||text.length>60000)throw new RuntimeFailure('unavailable','Collected evidence is empty or exceeds the bounded review size. Preserve the provider result and narrow a new mission after reconciliation.',409);return text;
 }
-export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[],review:z.infer<typeof validationSchema>) {
+export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[],review:z.infer<typeof validationSchema>,requireGovernance=false) {
   if(!review.passed||review.issues.length||!evidence.length)throw new RuntimeFailure('unavailable','Validation did not establish relevant collected evidence. '+review.issues.join(' ').slice(0,2000),409);
   const scope=input.missionRequest.searchScope;const findings=new Map(review.findings.map(item=>[item.evidenceId,item]));
   if(scope?.mode==='selected'&&scope.sources.some(id=>!review.findings.some(finding=>finding.sourceCategory===id)))throw new RuntimeFailure('unavailable','Collected evidence does not cover every explicitly selected source category.',409);
@@ -51,8 +52,9 @@ export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[]
   return evidence.map(item=>{
     const text=actualText(item.data);const finding=findings.get(item.id);const url=finding?new URL(finding.sourceUrl):null;
     if(!finding||!finding.relevant||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||!['https:','http:'].includes(url.protocol)||url.username||url.password||/[?&](token|key|secret|password|api_key)=/i.test(url.search)||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
+    if(requireGovernance&&(!finding.governance?.claim||finding.governance.validationStatus!=='Validated'||!['Validated','Supported'].includes(finding.governance.evidenceStatus)))throw new RuntimeFailure('unavailable','Claim-specific source assessment and validation are required before synthesis.',409);
     if(scope?.start||scope?.end){const published=Date.parse(finding.publishedAt??'');if(!Number.isFinite(published)||!finding.publishedAtQuote||!normalize(text).includes(normalize(finding.publishedAtQuote))||!finding.publishedAtQuote.includes(finding.publishedAt!.slice(0,10))||scope.start&&published<Date.parse(scope.start)||scope.end&&published>Date.parse(scope.end))throw new RuntimeFailure('unavailable','The requested publication window could not be verified from collected source evidence.',409);}
-    return {id:item.id,text,sourceUrl:finding.sourceUrl,invocationId:item.invocationId,agentId:item.agentId,taskId:item.taskId};
+    return {id:item.id,text,sourceUrl:finding.sourceUrl,invocationId:item.invocationId,agentId:item.agentId,taskId:item.taskId,...(finding.governance?{governance:finding.governance}:{})};
   });
 }
 export function verifyConsolidation(input:ConductorInput,evidence:{id:string}[],raw:unknown) {
@@ -113,16 +115,18 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
         const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId};
         const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},timeoutMs:Math.min(25000,remaining()-5000)});signal();
         const invocation=await runtime.execute(taskId);
-        if(invocation.status!=='succeeded')throw new RuntimeFailure(invocation.status==='indeterminate'?'timeout':invocation.error?.code??'provider_error',invocation.error?.message??'Collection did not produce a completed provider result.',409);
+        if(invocation.status==='indeterminate'||invocation.status==='running')throw new RuntimeFailure('timeout','Collection outcome is uncertain. No alternative or retry was dispatched.',409);
+        if(invocation.status==='blocked')throw new RuntimeFailure(invocation.error?.code??'permission_denied',invocation.error?.message??'The task is blocked by current authorization.',409);
+        if(invocation.status!=='succeeded'){checkedPlan.gaps.push(`Task ${taskId}: ${invocation.error?.message??'Confirmed collection failure'}`.slice(0,2000));run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap; reviewing remaining assigned tasks'}:agent);await save();continue;}
         run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'collected'}:agent);await save();
       }
       completed('collecting');await stage('validating','validating');
       const collected=await store.conductorEvidence(caller,run.id);if(!collected.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. Source-only analysis cannot complete a mission.',409);
       const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
-      const reviewed=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(input,collected,checked);return checked;});
-      const evidence=verifyCollectedEvidence(input,collected,reviewed);run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'validated'}:agent);completed('validating');await stage('consolidating','consolidating');
+      const reviewed=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(input,collected,checked,record.governanceVersion==='1');return checked;});
+      const evidence=verifyCollectedEvidence(input,collected,reviewed,record.governanceVersion==='1');run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'validated'}:agent);completed('validating');await stage('consolidating','consolidating');
       const consolidated=await cognitive<ReturnType<typeof verifyConsolidation>>('a1','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,collectionGaps:checkedPlan.gaps},context)));
-      run.result={...consolidated,evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()};run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'consolidated'}:agent);completed('consolidating');await stage('qa','validating');
+      run.result={...consolidated,gaps:[...new Set([...consolidated.gaps,...checkedPlan.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()};run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'consolidated'}:agent);completed('consolidating');await stage('qa','validating');
       await cognitive('a11','qa',async context=>{
         const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:reviewed},context));
         const citations:Set<string>=new Set((consolidated as ReturnType<typeof verifyConsolidation>).sections.flatMap(section=>section.evidenceIds as string[]));

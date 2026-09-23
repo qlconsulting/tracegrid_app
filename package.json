@@ -12,8 +12,8 @@
     "lint": "eslint .",
     "test:ai": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts",
     "test:runtime": "node --conditions=react-server --import tsx --test tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts",
-    "test:tracegrid": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-source-retrieval.test.ts",
-    "test:conductor": "node --conditions=react-server --import tsx --test tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-source-retrieval.test.ts",
+    "test:tracegrid": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-lifecycle.test.ts",
+    "test:conductor": "node --conditions=react-server --import tsx --test tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-lifecycle.test.ts",
     "test:storage-live": "node --conditions=react-server --import tsx tests/tracegrid-storage-live.ts"
   },
   "dependencies": {

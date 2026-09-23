@@ -43,7 +43,7 @@ function environment(options:{phase?:(phase:Phase,payload:any,context:CognitiveC
   const clients:ConductorClients={blockers:()=>options.blockers??[],async artifacts(context){generations.push({phase:'specify',agentId:context.agent.id,context});assert(context.review.reviewedAt);assert.notEqual(context.agent.id,'a1','The Conductor foundation must never be regenerated');assert.equal(context.delegationCatalog,undefined);const now=new Date().toISOString();return {system:`System for ${context.agent.id}: ${context.agent.task}`,doctrine:`Doctrine only for ${context.agent.id}`,spec:`Spec for ${context.agent.id}; ${context.input.missionRequest.objective}`,model:'controlled',generatedAt:now,appliedAt:now};},async generate(phase,payload:any,context){generations.push({phase,agentId:context.agent.id,context});assert(context.configuration.runArtifacts);assert(context.review.reviewedAt);if(context.agent.id==='a1'){assert.equal(context.agent.toolIds.length,0);assert(context.delegationCatalog?.tools.some(tool=>tool.agentIds.includes('agent-1')),'Conductor must receive eligible delegation pairs despite having no direct collection tools');assert(context.configuration.lockedFoundation);}const override=options.phase?.(phase,payload,context);if(override!==undefined)return override;
     if(phase==='plan')return {tasks:[{agentId:'agent-1',toolId:db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]};
     if(phase==='arguments')return {arguments:{query:input.missionRequest.objective}};
-    if(phase==='validate')return {passed:true,findings:payload.evidence.map((item:any)=>({evidenceId:item.id,relevant:true,quote:source.text,sourceUrl:source.url,sourceCategory:'web',publishedAt:source.publishedAt,publishedAtQuote:source.publishedAt})),issues:[]};
+    if(phase==='validate')return {passed:true,findings:payload.evidence.map((item:any)=>({evidenceId:item.id,relevant:true,quote:source.text,sourceUrl:source.url,sourceCategory:'web',publishedAt:source.publishedAt,publishedAtQuote:source.publishedAt,governance:{claim:source.text,sourceWeight:'Moderate',weightingRationale:'The original report directly documents its own program announcement; independent operational verification is not available.',evidenceStatus:'Validated',independenceStatus:'Unknown',validationStatus:'Validated',confidenceContribution:'Slightly Increases'}})),issues:[]};
     if(phase==='consolidate')return {summary:'A scoped finding based on collected evidence.',sections:[{feature:'evidence',title:'Evidence',content:source.text,evidenceIds:payload.evidence.map((item:any)=>item.id)}],gaps:[]};
     return {passed:true,issues:[],evidenceIds:payload.result.evidence.map((item:any)=>item.id)};
   }};
@@ -231,6 +231,8 @@ test('standalone execution dynamically assigns tools with no fixed grants and ex
   });
   if(process.env.TRACEGRID_BROWSER_FIXTURE_FILE)writeFileSync(process.env.TRACEGRID_BROWSER_FIXTURE_FILE,JSON.stringify(snapshots));
   assert.equal(finished.run.status,'completed');assert(hasReviewedMissionResult(finished.run));assert(sawCollection);assert(sawDraft);assert.equal(env.calls,1);assert.deepEqual(env.db.state.grants,[]);
+  assert.equal(env.db.state.workspace.activeMissionId,null);assert.equal(env.db.state.workspace.draft.description,'');assert.equal(finished.lifecycle?.status,'Complete');assert(finished.lifecycle?.workspaceResetAt);assert.equal(env.db.state.missions.find(m=>m.id===id)?.state,'closed');assert(env.db.state.workspaceHistory?.some(item=>item.missionId===id));assert(env.db.state.workspaceAudits?.some(item=>item.missionId===id&&item.type==='mission-finalized'));assert(finished.handoffs.length>0);
+  const reviewed=(await env.db.store.registry(administrator)).evidence.find(item=>item.missionId===id);assert.equal(reviewed?.governance?.validationStatus,'Validated');assert.equal(reviewed?.governanceHistory?.length,1);
   assert.equal(finished.assignments.length,1);assert.equal(finished.assignments[0].agentId,'agent-1');assert(finished.run.agents.every(agent=>agent.artifacts?.appliedAt));
   assert.deepEqual((runConfiguration(env.db.state,'agent-1',id).resolvedSkills as {id:string}[]).map(skill=>skill.id),['refract']);
   assert(env.generations.every(generation=>generation.context.review.agentId===generation.agentId));
@@ -238,6 +240,13 @@ test('standalone execution dynamically assigns tools with no fixed grants and ex
   for(const command of commands)await interactive(env).advance(localCaller,id,command);
   assert.equal(env.calls,calls);assert.equal(env.generations.length,generations);
   const unrelated=await env.db.store.loadTask('task-1',{subject:localCaller.subject,email:'',role:'worker',missionId:'mission-1',taskId:'task-1'});assert.equal(unrelated,null);
+});
+
+test('confirmed collection failure uses only the next planned alternative and retains its limitation through QA',async()=>{
+  const env=environment({phase:phase=>phase==='plan'?{tasks:env.db.state.tools.map(tool=>({agentId:'agent-1',toolId:tool.id,task:'Collect the same scoped public report through an assigned alternative.',sources:['web']})),gaps:[],blockers:[]}:undefined});
+  const first=env.db.state.tools[0];env.db.state.tools.push({...first,id:'alternate-tool',remoteName:'alternate_lookup',title:'Alternate public lookup'});const calls:string[]=[];
+  const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id===first.id)throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
+  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));assert.equal(env.db.state.grants.length,0);
 });
 
 test('unknown-effect tasks pause with exact arguments and require bound approval before collection',async()=>{

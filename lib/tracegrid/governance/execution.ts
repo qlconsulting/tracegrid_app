@@ -1,0 +1,43 @@
+import { createHash } from 'node:crypto';
+import packageData from './execution-v1.json';
+import { RuntimeFailure } from '../runtime/contracts';
+
+const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+export function executionGovernancePackage() {
+  if (hash(JSON.stringify(packageData) + '\n') !== '87d1056e75fa6c5dc7f94bca3708f838dc15f3944e4c07198eb4f45dc75af756' || packageData.documents.some(doc => Buffer.byteLength(doc.content) !== doc.bytes || hash(doc.content) !== doc.sha256)) {
+    throw new RuntimeFailure('not_configured', 'Agent execution governance failed its integrity check. Restore the approved application release before execution.', 503);
+  }
+  return packageData;
+}
+export const agentLoop = [
+  'Read the assigned mission task', 'Load governing context', 'Review prior performance',
+  'Define the task boundary', 'Form an execution plan', 'Select tools and conduits',
+  'Execute the assigned task', 'Evaluate the result', 'Check gaps and contradictions',
+  'Recover or extend only within authorization', 'Determine task status',
+  'Perform the AxiomForge self-check', 'Complete the structured handoff', 'Record learning and remain available',
+] as const;
+const roleAddenda: Record<string,string> = {
+  a1: 'Own the baseline, selective activation, scoped RAG, assignments, dependencies, synthesis, rework and release readiness. Do not activate every agent. Require independent QA.',
+  a2: 'Plan decomposition, sequencing, dependencies, evidence burden, stopping conditions, recovery and escalation.',
+  a3: 'Collect diverse sources with provenance and shared-origin disclosure. Separate collected leads from validated findings.',
+  a4: 'Monitor baselines, indicators, anomalies, recurrence and false positives. Volume alone is not significance.',
+  a5: 'Discover aliases and resolve duplicates; identity and relationships require evidence beyond co-occurrence.',
+  a6: 'Validate exact claims, original sources, independent corroboration, identity, dates, authenticity, contradictions and confidence requirements.',
+  a7: 'Research identity, ownership, affiliation, history and activity separately; preserve unresolved identity conflicts.',
+  a8: 'Extract exact text, dates, quotations and locations. Preserve unreadable portions and extraction limits; do not turn extraction into unrestricted analysis.',
+  a9: 'Evaluate local language, culture and institutional context; context does not substitute for evidence.',
+  a10: 'Distinguish claimed, documented, tested, observed, inferred and theoretical capability. Marketing is not independent technical validation.',
+  a11: 'Independently inspect scope, evidence sufficiency, shared-origin dependence, identity, contradictions, confidence, output contract and release readiness.',
+  a12: 'Assess sample, population, language, geography, duplication and coordination. Sentiment volume is not factual confirmation or public consensus.',
+};
+export function executionGuidance(agentId:string) {
+  const pack=executionGovernancePackage();
+  return { version:pack.version, references:pack.documents.map(({id,sha256})=>({id,sha256})), loop:agentLoop,
+    contextOrder:['Current task','Mission-specific RAG','Agent specification','Behavioral documentation','System prompt','Skills','Assigned tools','Authorized conduits and sources'],
+    role:roleAddenda[agentId]??'Follow the assigned capability lane; report evidence, uncertainty, limitations and downstream requirements.',
+    sourceRules:'Scope guides collection, never permission or weight. Assess each claim by relevance, authority, directness, independence, corroboration, recency, completeness, provenance, authenticity, context, transparency, incentives, manipulation and translation. Shared-origin repetition is one evidentiary chain. Preserve original quotations and separate event/publication/retrieval dates. Distinguish source, conduit and artifact. Preserve contradictions and explain weight and confidence contribution independently. Collection, extraction, analysis, validation and synthesis are separate stages.',
+    domainRules:'Official sources support stated position, not automatic implementation or intent. Breaking news is provisional. Conflict research needs primary, local and independent evidence with propaganda/access caveats. Academic work needs methods and temporal fit. Technical work distinguishes claims from tests. Corporate research prioritizes filings and accounts for incentives. Social data needs sampling and representativeness checks. Attribution requires stronger evidence than association. Local context may outweigh distant prestige.',
+    recoveryRules:'Review reasonable authorized alternatives after a confirmed failure. Never automatically replay ambiguous or paid work, broaden grants, bypass approval, or assume unavailable data was reviewed. Escalate unresolved dependencies and document recovery attempts. Only explicit commands advance durable steps; this guidance does not create a background scheduler.',
+    completionRules:'Text generation, source intake and a successful provider call are not mission completion. Preserve structured handoffs, provenance and scoped Success/Failure learning. Independent QA and recorded invocation-backed evidence remain required. Keep internal deliberation private; record decisions and outcomes only.',
+  };
+}

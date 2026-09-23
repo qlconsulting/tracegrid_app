@@ -1,6 +1,7 @@
 import { missionSchema, type Mission } from '../intelligence-types';
 import { inputSchema, type ConductorInput } from './contracts';
 import { RuntimeFailure } from '../runtime/contracts';
+import { initialEvidenceGovernance } from '../source-governance';
 
 export const defaultMissionFeatures = {evidence:true,validation:true,risk:true,recommendations:true};
 /** Convert local calendar boundaries using the selected zone, including DST. */
@@ -24,8 +25,8 @@ export function localMissionInput(raw:Mission):ConductorInput {
   const supporting=mission.supportingMaterial?.trim();
   const source=mission.contentSource;
   return inputSchema.parse({
-    missionRequest:{text:mission.description,objective:mission.name.length>=3?mission.name:mission.description.slice(0,2000),axiomEnabled:true,searchScope:{mode:'all',sources:[],start:missionDateBoundary(mission.startDate,timeZone),end:missionDateBoundary(mission.endDate,timeZone,true),timeZone,output:{mode:'original',language:'en'}}},
-    contentSource:source??{name:supporting?'Mission supporting material':mission.name,text:supporting||mission.description,kind:'text',inputPurpose:supporting?'source-material':'mission-request',extractionMethod:'direct-entry'},
+    missionRequest:{text:mission.description,objective:mission.name.length>=3?mission.name:mission.description.slice(0,2000),axiomEnabled:true,searchScope:{mode:mission.sourceScope?.mode??'all',sources:mission.sourceScope?.sources??[],keywords:mission.keywords?.length?mission.keywords:undefined,start:missionDateBoundary(mission.startDate,timeZone),end:missionDateBoundary(mission.endDate,timeZone,true),timeZone,output:mission.outputLanguage??{mode:'original',language:'en'}}},
+    contentSource:source?{...source,governance:source.governance??initialEvidenceGovernance()}: {name:supporting?'Mission supporting material':mission.name,text:supporting||mission.description,kind:'text',inputPurpose:supporting?'source-material':'mission-request',extractionMethod:'direct-entry',governance:initialEvidenceGovernance()},
     features:mission.features??defaultMissionFeatures,
   });
 }

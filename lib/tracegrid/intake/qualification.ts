@@ -4,7 +4,7 @@ const unknown=/^(?:unknown|unsure|not sure|not provided|not specified|none|n\/?a
 const clean=(value:string)=>value.replace(/\s+/g,' ').trim();
 const hasQuote=(haystack:string,quote:string)=>clean(quote).length>=3&&clean(haystack).toLowerCase().includes(clean(quote).toLowerCase());
 export function missionRequestText(mission:Mission){
- return [mission.description,...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content)].filter(Boolean).join('\n\n');
+ return [mission.description,mission.keywords?.length?`Keywords: ${mission.keywords.join(', ')}`:'',...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content)].filter(Boolean).join('\n\n');
 }
 export function sourceText(mission:Mission){return mission.contentSource?.inputPurpose==='mission-request'?'':mission.contentSource?.text??mission.supportingMaterial??'';}
 export function scopeText(mission:Mission){return mission.startDate||mission.endDate?`${mission.startDate||'open start'} to ${mission.endDate||'open end'} (${mission.timeZone??'America/Los_Angeles'})`:'';}

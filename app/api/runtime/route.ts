@@ -1,5 +1,5 @@
 import { withIdentityScope } from "@/lib/tracegrid/runtime/identity-scope";
-import { runtimeReadiness, runtimeService, configuredReadiness } from "@/lib/tracegrid/runtime/bootstrap";
+import { runtimeReadiness, runtimeService } from "@/lib/tracegrid/runtime/bootstrap";
 import { runtimeRequestSchema } from "@/lib/tracegrid/runtime/service";
 import { assertSameOriginBrowserRequest } from "@/lib/tracegrid/runtime/request-policy";
 import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
@@ -15,7 +15,7 @@ function failure(error: unknown) {
 async function get(request: Request) {
   try {
     if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(await runtimeReadiness());
-    return Response.json(sanitizeRuntimeResponse({ registry: await runtimeService.registry(request), readiness: configuredReadiness }));
+    return Response.json(sanitizeRuntimeResponse({ registry: await runtimeService.registry(request), readiness: await runtimeReadiness() }));
   }
   catch (error) { return failure(error); }
 }

@@ -12,6 +12,7 @@ export async function runtimeCommand(command: unknown) {
 }
 export function RuntimeRegistryProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Omit<State, "refresh">>({ readiness: null, registry: emptyRegistry, error: "", loading: true });
+  const [scope,setScope]=useState('active');
   const pending = useRef<Promise<void> | null>(null);
   const refresh = useCallback(() => {
     if (pending.current) return pending.current;
@@ -27,7 +28,11 @@ export function RuntimeRegistryProvider({ children }: { children: ReactNode }) {
     return pending.current;
   }, []);
   useEffect(() => { void refresh(); const reload = () => { void refresh(); }; window.addEventListener("tracegrid-runtime-updated", reload); return () => window.removeEventListener("tracegrid-runtime-updated", reload); }, [refresh]);
-  return <Context.Provider value={{ ...state, refresh }}>{children}</Context.Provider>;
+  useEffect(()=>{setScope('active');},[state.registry.activeMissionId]);
+  const missionId=scope==='active'?state.registry.activeMissionId:scope;
+  const matches=(item:{missionId:string})=>item.missionId===missionId;
+  const registry=scope==='history'?state.registry:{...state.registry,missions:state.registry.missions.filter(item=>item.id===missionId),tasks:state.registry.tasks.filter(matches),invocations:state.registry.invocations.filter(matches),evidence:state.registry.evidence.filter(matches),handoffs:state.registry.handoffs.filter(matches),cognitiveRuns:state.registry.cognitiveRuns?.filter(matches),conductorRuns:state.registry.conductorRuns?.filter(item=>item.id===missionId)};
+  return <Context.Provider value={{ ...state,registry, refresh }}><div className="mb-5 flex flex-wrap items-center gap-3 rounded-lg border border-slate-800 bg-slate-950/40 px-4 py-3 text-xs text-slate-400"><label>Viewing <select aria-label="Mission data view" value={scope} onChange={event=>setScope(event.target.value)} className="ml-2 max-w-64 rounded border border-slate-700 bg-slate-900 p-1.5"><option value="active">Active workspace</option><option value="history">All saved records</option>{state.registry.missions.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><span>{scope==='active'?'Only the current mission is shown. Historical data remains saved.':'Historical view · does not change the active mission or its context.'}</span></div>{state.error&&<p role="alert" className="mb-4 rounded-lg border border-amber-500/30 p-3 text-sm text-amber-200">{state.error} Records are unavailable in this view; previously saved data has not been deleted.</p>}{children}</Context.Provider>;
 }
 export function useRuntimeRegistry() { return useContext(Context); }
 export function RuntimeDependencyNotice({ readiness, error }: { readiness: Readiness | null; error?: string }) {

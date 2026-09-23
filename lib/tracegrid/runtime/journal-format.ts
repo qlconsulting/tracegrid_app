@@ -1,5 +1,9 @@
 import { RuntimeFailure } from "./contracts";
-import type { Commit } from "./persistence-types";
+import type { Commit,Completion } from "./persistence-types";
+export function parseCompletion(raw:string):Completion {
+  try{const value=JSON.parse(raw) as Completion;if(!value.invocation?.id||!value.invocation.missionId||!Array.isArray(value.evidence)||value.handoff?.invocationId!==value.invocation.id||value.evidence.some(item=>item.invocationId!==value.invocation.id||item.missionId!==value.invocation.missionId))throw Error('Invalid completion');return value;}
+  catch{throw new RuntimeFailure('storage_unavailable','A saved evidence completion failed its provenance check.',503);}
+}
 export function parseCommit(raw: string): Commit {
   try {
     const value = JSON.parse(raw) as Commit;
