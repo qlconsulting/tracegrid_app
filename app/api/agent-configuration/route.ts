@@ -1,3 +1,4 @@
+import { withIdentityScope } from "@/lib/tracegrid/runtime/identity-scope";
 import { z } from "zod";
 import { durableStore, platformIdentity } from "@/lib/tracegrid/runtime/bootstrap";
 import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
@@ -8,14 +9,14 @@ const section = z.enum(["rag", "specification", "prompt", "documentation", "skil
 const document = z.object({ document: z.string().max(64000), attachments: z.array(z.object({ name: z.string().min(1).max(200), content: z.string().max(32000) }).strict()).max(3) }).strict();
 const skills = z.object({ skills: z.array(z.string().min(1).max(120)).max(40), details: z.record(z.object({ description: z.string().max(2000).optional(), markdown: z.string().max(16000).optional() }).strict()) }).strict();
 function failure(error: unknown) { return Response.json({ error: safeFailure(error) }, { status: error instanceof RuntimeFailure ? error.status : 503 }); }
-export async function GET(request: Request) {
+async function get(request: Request) {
   try {
     const actor = await platformIdentity.authenticate(); if (!actor) throw new RuntimeFailure("authentication_required", "Sign in to load agent configuration.", 401);
     const selected = section.safeParse(new URL(request.url).searchParams.get("section")); if (!selected.success) throw new RuntimeFailure("invalid_arguments", "Choose a supported configuration section.", 400);
     return Response.json(Object.fromEntries((await durableStore.agentConfigurations(actor)).map(agent => [agent.id, agent.configuration[selected.data] ?? null])));
   } catch (error) { return failure(error); }
 }
-export async function PATCH(request: Request) {
+async function patch(request: Request) {
   try {
     assertSameOriginBrowserRequest(request);
     const actor = await platformIdentity.authenticate(); if (!actor) throw new RuntimeFailure("authentication_required", "Sign in to save agent configuration.", 401);
@@ -29,3 +30,7 @@ export async function PATCH(request: Request) {
     return Response.json({ saved: true, value: checked.data });
   } catch (error) { return failure(error); }
 }
+
+export const GET = withIdentityScope(get);
+
+export const PATCH = withIdentityScope(patch);

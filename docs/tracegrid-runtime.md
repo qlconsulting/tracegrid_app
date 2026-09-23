@@ -2,13 +2,21 @@
 
 ## Current operating status
 
-Native Teable email-OTP login and durable runtime storage are connected. The only authorized human email is **quintin@leveragelabe.ai**. The platform uses existing-only login against TraceGrid Users; the app additionally checks the verified session, matching record ID/email, enabled flag, and Administrator role on protected server requests. The reference app and the chat account do not supply app identities. Native session helpers, proxy, and logout remain platform-provided.
+Native Teable email-OTP login and durable runtime storage are connected. The authorized administrator email is **quintin@leveragelab.ai**. The existing Users record was updated in place, preserving its ID and mission ownership. The platform uses existing-only login against TraceGrid Users; the app additionally checks the session, matching record ID/email, enabled flag, and Administrator role on protected server requests. Native OTP and logout remain integrated with the platform scaffold, with the explicitly requested development-preview extension below.
 
 The reference logo, animated globe, authorization composition, and violet/charcoal palette remain installed. Original screens and labeled demonstration content are retained. Operational connections, permissions, results, and QA records come from the persisted registry.
 
 Teable AI is enabled and selects only `isInstance: true` system models, charging Teable credits. Live metadata confirms GPT 5.6 Terra. Verification did not send an email, run billable generation, or contact an external provider.
 
 **A real external-provider smoke test is still pending.** No provider account, endpoint, credential grant, connection success, or collection result has been invented. Native storage verification uses an isolated namespace and a controlled adapter; its rows are removed afterwards.
+
+## Developer preview access
+
+The login page includes **Developer bypass** when running the managed `next dev` preview. It enters the same enabled Administrator account without sending an email code. The server requires `NODE_ENV === "development"` when issuing and reading a preview session; production builds omit the button and reject preview cookies and direct bypass requests. Request headers, URLs, browser state, and environment labels such as `preview` cannot enable it.
+
+Preview cookies are HMAC-signed with app/base/purpose binding, expire after one hour, and are Secure and HTTP-only. They use a distinct two-part format that cannot pass as a native session JWT. Embedded previews use a separately named partitioned cookie; native logout clears both preview variants with matching attributes. Existing user-enabled/Administrator checks, tool grants, destination restrictions, and execution audits still apply.
+
+API handlers share identity verification within each request to avoid duplicate native SQL calls. Separate and concurrent requests each verify identity afresh; there is no process-wide identity cache. This prevents the duplicate permission lookups observed during preview testing from exhausting the native API rate limit.
 
 ## Native storage
 
@@ -62,10 +70,10 @@ The shared transport requires an approved HTTPS origin, verifies public addresse
 
 ## Verification
 
-- `pnpm test:tracegrid`: 47 passing controlled AI, runtime, MCP, and persistence tests. These cover real protocol exchanges with an isolated MCP test server, permission changes, duplicate claims, exact-task approvals, cancellation, redaction, atomic completion, cross-instance persistence, concurrent changes, failed writes, destination checks, and credit-only model selection.
+- `pnpm test:tracegrid`: 53 passing controlled AI, runtime, MCP, persistence, preview-authentication, and request-isolation tests. These cover real protocol exchanges with an isolated MCP test server, permission changes, duplicate claims, exact-task approvals, cancellation, redaction, atomic completion, cross-instance persistence, concurrent changes, failed writes, destination checks, and credit-only model selection.
 - `pnpm test:storage-live`: passed against the actual runtime table with isolated keys. Confirmed saves across independent instances, one controlled execution, zero duplicate calls, atomic evidence/handoff, and cleanup. No external provider requests occur.
 - Production build, ESLint, and whitespace checks passed. Browser checks confirmed the corrected readonly email, enabled native OTP button, animated globe, desktop/mobile layout, ten protected routes, four protected API reads, and two protected writes. No browser runtime errors occurred.
-- OTP delivery and authenticated browser interaction require the account owner's actual code; no session was fabricated to test them. External-provider execution and billable AI generation remain unperformed.
-- The platform build skips type validation. Full-workspace TypeScript checking still reports generated-platform issues in `lib/credentials.ts`, `lib/auth.ts`, and the unused Google/Teable callback routes. Those platform-owned helpers were left unchanged; the restored app and storage code introduce no remaining type errors.
+- Developer entry, authenticated workspace/registry reads, reload, and native logout passed in both standalone and embedded browser previews. Tests verify expiry, tamper rejection, account/app/base binding, fresh identity checks across requests, and production rejection. The production login artifact contains the corrected email and no bypass button. OTP delivery still requires the account owner's code; no email, external-provider execution, or billable generation was performed.
+- The platform build skips type validation. Full-workspace TypeScript checking still reports generated-platform issues in `lib/credentials.ts`, `lib/auth.ts`, and the unused Google/Teable callback routes. These pre-existing generated type issues remain; the preview extension and request-scope implementation add no type errors.
 
 Recovery checkpoint: `ef5c606`. The app has not been published.

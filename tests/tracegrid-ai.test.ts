@@ -130,7 +130,7 @@ test("unauthenticated requests and an unapproved account cannot spend Teable cre
   globalThis.fetch = async () => { calls++; throw new Error("Unexpected AI request"); };
   const request = () => new Request("https://tracegrid.test/api/intelligence", { method: "POST", headers: { "x-user-email": AUTHORIZED_EMAIL }, body: JSON.stringify({ operation: "plan", mission }) });
   assert.equal((await securedPOST(request())).status, 401);
-  const wrongAccount = createIntelligenceHandlers(async () => ({ subject: "wrong-account", email: "quintin@leveragelab.ai", role: "administrator" }));
+  const wrongAccount = createIntelligenceHandlers(async () => ({ subject: "wrong-account", email: "quintin@leveragelabe.ai", role: "administrator" }));
   assert.equal((await wrongAccount.POST(request())).status, 403);
   assert.equal(calls, 0);
 });

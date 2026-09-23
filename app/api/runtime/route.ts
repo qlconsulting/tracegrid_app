@@ -1,3 +1,4 @@
+import { withIdentityScope } from "@/lib/tracegrid/runtime/identity-scope";
 import { runtimeReadiness, runtimeService, configuredReadiness } from "@/lib/tracegrid/runtime/bootstrap";
 import { runtimeRequestSchema } from "@/lib/tracegrid/runtime/service";
 import { assertSameOriginBrowserRequest } from "@/lib/tracegrid/runtime/request-policy";
@@ -11,14 +12,14 @@ export const maxDuration = 60;
 function failure(error: unknown) {
   return Response.json({ error: safeFailure(error) }, { status: error instanceof RuntimeFailure ? error.status : 502 });
 }
-export async function GET(request: Request) {
+async function get(request: Request) {
   try {
     if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(await runtimeReadiness());
     return Response.json(sanitize({ registry: await runtimeService.registry(request), readiness: configuredReadiness }));
   }
   catch (error) { return failure(error); }
 }
-export async function POST(request: Request) {
+async function post(request: Request) {
   try {
     assertSameOriginBrowserRequest(request);
     // Authenticate before accepting registry edits or task IDs. No body field is an identity.
@@ -32,3 +33,7 @@ export async function POST(request: Request) {
     return Response.json(sanitize(await runtimeService.command(parsed.data, request)));
   } catch (error) { return failure(error); }
 }
+
+export const GET = withIdentityScope(get);
+
+export const POST = withIdentityScope(post);

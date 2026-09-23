@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getConfig, request } from "./request";
+import { createPreviewSessionToken, findPreviewAdministrator, readPreviewSessionToken, PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, PREVIEW_SESSION_MAX_AGE } from "./tracegrid/preview-session";
 
 const SESSION_COOKIE = "app_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
@@ -160,6 +161,14 @@ export async function verifyJWT(token: string): Promise<Record<string, unknown> 
   }
 }
 
+// Explicitly requested developer entry, guarded server-side by next dev mode.
+export async function startDeveloperPreviewSession(embedded = false): Promise<void> {
+  const user = await findPreviewAdministrator();
+  const token = await createPreviewSessionToken(user);
+  const cookieStore = await cookies();
+  cookieStore.set(embedded ? PREVIEW_SESSION_EMBEDDED_COOKIE : PREVIEW_SESSION_COOKIE, token, { ...sessionCookieOptions(embedded), maxAge: PREVIEW_SESSION_MAX_AGE });
+}
+
 // ── Session Management ──────────────────────────────────────────
 
 export interface LoginProfile {
@@ -176,6 +185,9 @@ export interface AuthUser {
 
 export async function getSession(): Promise<AuthUser | null> {
   const cookieStore = await cookies();
+  const previewUser = await readPreviewSessionToken(cookieStore.get(PREVIEW_SESSION_COOKIE)?.value)
+    ?? await readPreviewSessionToken(cookieStore.get(PREVIEW_SESSION_EMBEDDED_COOKIE)?.value);
+  if (previewUser) return previewUser;
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const payload = await verifyJWT(token);
@@ -206,4 +218,6 @@ export async function destroySession(): Promise<void> {
   // Clear with matching attributes (browsers require partitioned cookies to be cleared with partitioned flag)
   cookieStore.set(SESSION_COOKIE, "", { ...sessionCookieOptions(), maxAge: 0 });
   cookieStore.set(SESSION_COOKIE, "", { ...sessionCookieOptions(true), maxAge: 0 });
+  cookieStore.set(PREVIEW_SESSION_COOKIE, "", { ...sessionCookieOptions(), maxAge: 0 });
+  cookieStore.set(PREVIEW_SESSION_EMBEDDED_COOKIE, "", { ...sessionCookieOptions(true), maxAge: 0 });
 }

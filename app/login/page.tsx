@@ -10,6 +10,7 @@ import { AuthorizationFrame } from "@/components/tracegrid/authorization-screen"
 import { AUTHORIZED_EMAIL } from "@/lib/tracegrid/access-policy";
 import {
   sendCodeAction,
+  developerPreviewSignInAction,
   verifyCodeAction,
   pollRelayResultAction,
   getOAuthAuthorizeUrlAction,
@@ -40,6 +41,7 @@ export default function LoginPage() {
   const [step, setStep] = useState<"email" | "code">("email");
   const [error, setError] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [oauthLoadingProvider, setOauthLoadingProvider] = useState<"teable" | "google" | null>(null);
   const [countdown, setCountdown] = useState(0);
   const [embedded, setEmbedded] = useState(false);
@@ -119,6 +121,15 @@ export default function LoginPage() {
         return prev - 1;
       });
     }, 1000);
+  }
+
+  async function handleDeveloperPreview() {
+    setError(""); setPreviewLoading(true);
+    try {
+      const from = new URLSearchParams(window.location.search).get("from") ?? undefined;
+      const result = await developerPreviewSignInAction(from, getIsEmbedded());
+      if (result?.error) { setError(result.error); setPreviewLoading(false); }
+    } catch { setError("Developer preview sign-in failed. Please try again."); setPreviewLoading(false); }
   }
 
   async function handleSendCode(e: React.FormEvent<HTMLFormElement>) {
@@ -229,10 +240,20 @@ export default function LoginPage() {
                       readOnly
                     />
                   </div>
-                  <Button type="submit" className="w-full" disabled={emailLoading || Boolean(oauthLoadingProvider)}>
+                  <Button type="submit" className="w-full" disabled={emailLoading || previewLoading || Boolean(oauthLoadingProvider)}>
                     {emailLoading ? "Sending..." : "Send verification code"}
                   </Button>
                 </form>
+              )}
+
+              {process.env.NODE_ENV === "development" && (
+                <div className="space-y-2 border-t border-border pt-4">
+                  <Button type="button" variant="outline" className="w-full gap-2" disabled={previewLoading || emailLoading || Boolean(oauthLoadingProvider)} onClick={handleDeveloperPreview}>
+                    {previewLoading && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+                    {previewLoading ? "Opening preview…" : "Developer bypass"}
+                  </Button>
+                  <p className="text-center text-xs leading-relaxed text-muted-foreground">Preview only · Open the administrator workspace without an email code. Disabled after deployment.</p>
+                </div>
               )}
 
               {HAS_EMAIL_OTP && (HAS_TEABLE || HAS_GOOGLE) && (

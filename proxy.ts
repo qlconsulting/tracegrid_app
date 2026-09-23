@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyJWT } from "./lib/auth";
 import { publicUrl } from "./lib/public-url";
+import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSessionToken } from "./lib/tracegrid/preview-session";
 
 const SESSION_COOKIE = "app_session";
 
@@ -41,6 +42,11 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/favicon") ||
     pathname.includes(".")
   ) {
+    return NextResponse.next();
+  }
+
+  if (await readPreviewSessionToken(request.cookies.get(PREVIEW_SESSION_COOKIE)?.value)
+    || await readPreviewSessionToken(request.cookies.get(PREVIEW_SESSION_EMBEDDED_COOKIE)?.value)) {
     return NextResponse.next();
   }
 

@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { AUTHORIZED_EMAIL, TRACEGRID_BASE_ID } from "../access-policy";
 import { queryRuntimeRows } from "./native-data";
 import type { Identity } from "./contracts";
+import { requestIdentity } from "./identity-scope";
 const currentIdentity = cache(async (): Promise<Identity | null> => {
   let user;
   try { user = await getSession(); } catch { return null; }
@@ -13,4 +14,4 @@ const currentIdentity = cache(async (): Promise<Identity | null> => {
   if (!profile || profile.Email !== AUTHORIZED_EMAIL || profile.Role !== "Administrator" || profile.Enabled !== true) return null;
   return { subject: user.id, email: user.email, role: "administrator" };
 });
-export async function verifiedIdentity(): Promise<Identity | null> { return currentIdentity(); }
+export async function verifiedIdentity(): Promise<Identity | null> { return requestIdentity(currentIdentity); }

@@ -1,3 +1,4 @@
+import { withIdentityScope } from "@/lib/tracegrid/runtime/identity-scope";
 import { durableStore, platformIdentity } from "@/lib/tracegrid/runtime/bootstrap";
 import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
 import { workspaceSchema } from "@/lib/tracegrid/runtime/persistence-types";
@@ -6,10 +7,10 @@ import { safeFailure } from "@/lib/tracegrid/runtime/sanitize";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 function failure(error: unknown) { return Response.json({ error: safeFailure(error) }, { status: error instanceof RuntimeFailure ? error.status : 503 }); }
-export async function GET() {
+async function get() {
   try { const actor = await platformIdentity.authenticate(); if (!actor) throw new RuntimeFailure("authentication_required", "Sign in to load the workspace.", 401); return Response.json(await durableStore.workspace(actor)); } catch (error) { return failure(error); }
 }
-export async function PATCH(request: Request) {
+async function patch(request: Request) {
   try {
     assertSameOriginBrowserRequest(request);
     const actor = await platformIdentity.authenticate(); if (!actor) throw new RuntimeFailure("authentication_required", "Sign in to save the workspace.", 401);
@@ -19,3 +20,7 @@ export async function PATCH(request: Request) {
     return Response.json(await durableStore.saveWorkspace(parsed.data, actor));
   } catch (error) { return failure(error); }
 }
+
+export const GET = withIdentityScope(get);
+
+export const PATCH = withIdentityScope(patch);

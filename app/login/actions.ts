@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AUTHORIZED_EMAIL } from "@/lib/tracegrid/access-policy";
 import {
   sendVerificationCode,
+  startDeveloperPreviewSession,
   verifyCode,
   setSessionFromToken,
   getOAuthAuthorizeUrl,
@@ -22,6 +23,17 @@ function ensureProvider(type: string): string | null {
   return `Sign-in method "${type}" is not enabled`;
 }
 
+export async function developerPreviewSignInAction(from?: string, embedded = false): Promise<{ error?: string }> {
+  try { await startDeveloperPreviewSession(embedded); }
+  catch (error) { return { error: error instanceof Error ? error.message : "Developer preview sign-in failed." }; }
+  let target = "/";
+  if (from?.startsWith("/")) {
+    const destination = new URL(from, "https://tracegrid.invalid");
+    if (destination.origin === "https://tracegrid.invalid") target = destination.pathname + destination.search + destination.hash;
+  }
+  redirect(target);
+}
+
 // ── Email OTP ───────────────────────────────────────────────────
 
 export async function sendCodeAction(email: string): Promise<{ error?: string }> {
@@ -29,7 +41,7 @@ export async function sendCodeAction(email: string): Promise<{ error?: string }>
   if (disabled) return { error: disabled };
   if (email.trim().toLowerCase() !== AUTHORIZED_EMAIL) return { error: "This account is not authorized for TraceGrid." };
   try {
-    await sendVerificationCode(email);
+    await sendVerificationCode(AUTHORIZED_EMAIL);
     return {};
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to send code" };
@@ -46,7 +58,7 @@ export async function verifyCodeAction(
   if (disabled) return { error: disabled };
   if (email.trim().toLowerCase() !== AUTHORIZED_EMAIL) return { error: "This account is not authorized for TraceGrid." };
   if (!/^\d{6}$/.test(code)) return { error: "Enter the six-digit verification code." };
-  const result = await verifyCode(email, code, embedded);
+  const result = await verifyCode(AUTHORIZED_EMAIL, code, embedded);
   if (result.success === false) {
     return { error: result.error };
   }
