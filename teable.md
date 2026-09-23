@@ -228,3 +228,20 @@ const results = await Promise.allSettled([...]);
 ## Runtime
 
 Keep `<ErrorReporter />` in `app/layout.tsx`.
+
+## Teable Resources Context
+
+### Current Teable Project
+
+- Project ID: `bsefETWqluitbiLBUXL`
+- Use this `baseId` for any API that requires a project identifier
+
+### Teable Resources Schema
+
+All Teable table schemas are stored as JSON files under the `schema/` directory of this project.
+
+Available tables (id → name → schema file):
+
+- `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
+- `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
+
