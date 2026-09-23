@@ -18,12 +18,12 @@ Paperguide documents browser sign-in for MCP separately from its REST key. The A
 
 ## Worker update
 
-The two files under `worker/stratsight/` are ready to copy to matching paths in `qlconsulting/stratsight`:
+With the user's explicit approval, the two files under `worker/stratsight/` were deployed to matching paths in `qlconsulting/stratsight` on 2026-09-23:
 
 - `app/api/tracegrid-tools/route.ts`
 - `lib/tracegrid-tools.ts`
 
-Existing source was inspected at commit `461a4b17f8a600113d638a5588835fd1cf738a22`. No dependencies or existing worker files need changing. Updating main triggers Netlify's linked deployment; deployment approval is required before publishing the worker update.
+The approved commit is [`70f54a01370a132ee0d417c3b023e5d243be1c67`](https://github.com/qlconsulting/stratsight/commit/70f54a01370a132ee0d417c3b023e5d243be1c67), based on inspected main `461a4b17f8a600113d638a5588835fd1cf738a22`. It adds exactly these two files; dependencies and other worker files did not change. Netlify production deploy `6ab3f1e6762bda00084bc5a6` reached ready/published at `2026-09-23T15:36:56.795Z` on `https://strats-sight.netlify.app`. The user also authorized supporting files needed to enable TraceGrid.
 
 TraceGrid signs exact method/path/body envelopes with its app-granted `TRACEGRID_WORKER_SIGNING_KEY`. Only the public Ed25519 verification key ships in worker source. The provider keys remain in Netlify and must be available in Production / Functions. Metadata reports all three applicable scopes.
 
@@ -41,9 +41,9 @@ rtrvr's reserved general skill is account-wide. The supplied documents do not es
 
 **Notte:** Installed `nottelabs/notte-skills` using the pnpm equivalent of the supplied skills command. Reviewed source commit: `839fd26e3954f34b3af60eb08e1e918e62e287bb`. The four skills (`notte-browser`, `notte-functions-build`, `notte-functions-doctor`, `migrate-to-notte`) exist under `~/.agents/skills/`, with Pi links installed. The installer also attempted PromptScript, which does not support global installation; the Pi/Codex installs succeeded. These are coding-assistant guidance files, not TraceGrid tool grants or a substitute for isolated agent learning. No Notte CLI login, browser session, Function build/run or paid call was performed. The additional Anything API service mentioned in the package is not implicitly authorized or configured.
 
-**NarrateAI:** The supplied command is a local Python stdio server, which cannot be spawned as a persistent service inside TraceGrid's managed Next.js app. The official MCP setup page's source documents `https://mcp.narrateai.app/mcp`. Its hosted mode uses `x-api-key`; `narrateai-mcp` 0.7.3 source confirms this. The Netlify variable is `NARRATE_AI_API_KEY` (different from the local package's `NARRATEAI_API_KEY`). The worker maps the saved key to the documented header. No shell execution or Python dependency was added to the app. An unauthenticated initialize request returned HTTP 401; actual authenticated discovery remains pending worker deployment.
+**NarrateAI:** The supplied command is a local Python stdio server, which cannot be spawned as a persistent service inside TraceGrid's managed Next.js app. The official MCP setup page's source documents `https://mcp.narrateai.app/mcp`. Its hosted mode uses `x-api-key`; `narrateai-mcp` 0.7.3 source confirms this. The Netlify variable is `NARRATE_AI_API_KEY` (different from the local package's `NARRATEAI_API_KEY`). The worker maps the saved key to the documented header. No shell execution or Python dependency was added to the app. An unauthenticated initialize request returned HTTP 401. After deployment, authenticated discovery succeeded and registered 18 usable tool contracts.
 
-**Creator Insights:** The actual Netlify key name is uppercase `CREATOR_INSIGHTS_API_KEY`, despite the mixed-case label in the supplied note. Use the user's canonical `https://api.creatorinsights.in/mcp`; neither `https://backend.proshare.in/mcp` nor the separately advertised OAuth/SSE service is an automatic fallback. Both supplied API URLs returned HTTP 401 without a key, which confirms reachability only. Do not report a successful handshake, schemas, tools or token validity until authenticated discovery succeeds.
+**Creator Insights:** The actual Netlify key name is uppercase `CREATOR_INSIGHTS_API_KEY`, despite the mixed-case label in the supplied note. Use the user's canonical `https://api.creatorinsights.in/mcp`; neither `https://backend.proshare.in/mcp` nor the separately advertised OAuth/SSE service is an automatic fallback. Both supplied API URLs returned HTTP 401 without a key. After deployment, the canonical endpoint also returned HTTP 401 with the Netlify-held credential. Its registry status is Authentication required; no tools were invented or granted. The provider key or its permissions need correction before discovery can succeed.
 
 **SiteBeacon:** Contracts were reviewed against the official developer page and `@kumokodo/sitebeacon-mcp` 0.3.3 (package shasum `5e2ddb6376692d44acbaf2b45dfdb0198522384f`). The prepared worker calls the REST API directly; no stdio package runs in production.
 
@@ -72,7 +72,23 @@ Recovery verification on 2026-09-23: 92 automated tests passed; lint had zero er
 
 Expansion verification on 2026-09-23: 98 automated tests passed; lint has zero errors and one existing generated warning; production build succeeded. TypeScript checking still reports only the four existing platform errors. Nine provider entries are durably installed, with 18 reviewed REST contracts (17 enabled; the website audit unavailable). Authenticated Preview checks confirm the four additions, unchanged grants and invocation counts, and persistence after reload. Desktop and 390px mobile checks found no browser runtime errors or horizontal overflow.
 
-MCP tools remain undiscovered until real connectivity succeeds. Eight worker-backed connections require deployment of the same two prepared files; Paperguide MCP separately requires OAuth authorization. No billable provider task was run and no messages were sent.
+After the approved deployment, authenticated checks were run through the real worker. Seven connections are Connected with 75 usable contracts. Creator Insights rejected its credential, and Paperguide MCP still lacks its separate OAuth token. No paid collection task, browser session, narration job, lead search, CRM mutation or outreach send was performed. Account/usage probes and MCP handshakes/discovery were the only provider operations.
+
+| Connection | Verified result | Usable tools |
+| --- | --- | --- |
+| MiroMiro MCP | Authenticated initialize and tools/list | 9 |
+| Paperguide API | Authenticated account usage check | 2 |
+| rtrvr MCP | Authenticated initialize and tools/list | 23 |
+| rtrvr Agent API | Authenticated current-credit check | 1 |
+| Notte MCP | Authenticated initialize and tools/list | 8 |
+| NarrateAI MCP | Authenticated initialize and tools/list | 18 |
+| SiteBeacon API | Authenticated free account check | 14; website audit remains disabled |
+| Creator Insights MCP | HTTP 401 with the configured provider credential | 0 |
+| Paperguide MCP | Separate OAuth token not configured | 0 |
+
+Live discovery exposed two TraceGrid compatibility issues that were corrected: schema redaction now preserves credential *field definitions* while continuing to redact literal defaults/examples and reject credential arguments; discovery pages now have a bounded 25-second timeout because rtrvr exceeded the previous 10-second window. Generic provider-output redaction remains unchanged. The runtime response serializer preserves the vetted tool schemas, and credential errors for worker-backed MCP connections correctly point to Netlify.
+
+Deployment verification: 100 automated tests passed; production build succeeded; lint has no errors; TypeScript still reports only the four existing platform errors. Production request controls rejected unsigned, expired-signature, browser and disallowed-destination requests. Authenticated registry reloads confirmed successful tool persistence, unchanged agent grants and no new execution records.
 
 ## References
 

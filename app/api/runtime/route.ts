@@ -3,7 +3,7 @@ import { runtimeReadiness, runtimeService, configuredReadiness } from "@/lib/tra
 import { runtimeRequestSchema } from "@/lib/tracegrid/runtime/service";
 import { assertSameOriginBrowserRequest } from "@/lib/tracegrid/runtime/request-policy";
 import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
-import { safeFailure, sanitize } from "@/lib/tracegrid/runtime/sanitize";
+import { safeFailure, sanitizeRuntimeResponse } from "@/lib/tracegrid/runtime/sanitize";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ function failure(error: unknown) {
 async function get(request: Request) {
   try {
     if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(await runtimeReadiness());
-    return Response.json(sanitize({ registry: await runtimeService.registry(request), readiness: configuredReadiness }));
+    return Response.json(sanitizeRuntimeResponse({ registry: await runtimeService.registry(request), readiness: configuredReadiness }));
   }
   catch (error) { return failure(error); }
 }
@@ -30,7 +30,7 @@ async function post(request: Request) {
     try { input = JSON.parse(raw); } catch { throw new RuntimeFailure("invalid_arguments", "Send a valid JSON request.", 400); }
     const parsed = runtimeRequestSchema.safeParse(input);
     if (!parsed.success) throw new RuntimeFailure("invalid_arguments", "The request does not match the operation contract. MCP access tokens belong only in the MCP connection settings.", 400);
-    return Response.json(sanitize(await runtimeService.command(parsed.data, request)));
+    return Response.json(sanitizeRuntimeResponse(await runtimeService.command(parsed.data, request)));
   } catch (error) { return failure(error); }
 }
 

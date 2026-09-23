@@ -3,7 +3,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { RuntimeFailure, type AdapterResult, type Connection, type CredentialVault, type JsonObject, type ToolAdapter, type ToolDefinition, type ExecutionPermit } from "./contracts";
 import { compileInputContract, digest, toolIdentity, validateArguments } from "./validation";
 import { createSafeTransport, type SafeTransport } from "./network";
-import { deadline, sanitize } from "./sanitize";
+import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createWorkerTransport } from './worker-transport';
 import { providerApiTools } from '../provider-catalog';
 
@@ -41,7 +41,7 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
-      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
+      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? 'The MCP provider rejected the key stored in strats-sight or its permissions. Check the provider key and scopes in Netlify, then redeploy the worker.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
       await client.close().catch(() => undefined);
@@ -55,14 +55,14 @@ export function createAdapters(options: {
     let cursor: string | undefined;
     let catalogBytes = 0;
     for (let page = 0; page < 20; page++) {
-      const result = await client.listTools(cursor ? { cursor } : {}, { timeout: 10000, signal });
+      const result = await client.listTools(cursor ? { cursor } : {}, { timeout: 25000, signal });
       for (const tool of result.tools) {
         catalogBytes += Buffer.byteLength(JSON.stringify(tool));
         if (catalogBytes > 1024 * 1024 || tool.name.length > 128 || !tool.name.length) throw new RuntimeFailure("tool_unavailable", "The MCP catalog or tool identifiers exceed the supported bounds.");
         if (tools.length >= 500 || names.has(tool.name)) throw new RuntimeFailure("tool_unavailable", "The MCP tool catalog exceeds supported limits or contains duplicate names.");
         names.add(tool.name);
         if (sanitize(tool.name, secrets) !== tool.name) throw new RuntimeFailure("tool_unavailable", "The remote tool catalog contains credential data.");
-        const inputSchema = sanitize(tool.inputSchema, secrets) as JsonObject;
+        const inputSchema = sanitizeInputSchema(tool.inputSchema, secrets) as JsonObject;
         let available = digest(inputSchema) === digest(tool.inputSchema);
         try { compileInputContract(inputSchema); } catch { available = false; }
         tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title: String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160), inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
