@@ -144,8 +144,9 @@ test("the deliberate harmless test uses the same assigned-task execution path", 
 });
 
 test("configuration alone never produces Connected or last-checked claims", async () => {
-  const f = fixture(); const service = createRuntimeService({ identity: { authenticate: async () => administrator }, store: f.repository.store, adapters: f.adapters, allowedOrigins: ["https://tools.example.test"] });
-  const result = await service.command({ action: "configure", connectionId: "connection-1", connection: { name: "Changed", kind: "mcp", transport: "streamable-http", endpoint: "https://tools.example.test/mcp", enabled: true, credential: { kind: "none" } } }) as { connection: Connection };
+  const context = taskContext(); context.connection.kind = "api"; context.connection.transport = "https-json"; context.connection.credential = { kind: "none" };
+  const f = fixture(context); const service = createRuntimeService({ identity: { authenticate: async () => administrator }, store: f.repository.store, adapters: f.adapters, allowedOrigins: ["https://tools.example.test"] });
+  const result = await service.command({ action: "configure", connectionId: "connection-1", connection: { name: "Changed", kind: "api", transport: "https-json", endpoint: "https://tools.example.test/mcp", enabled: true, credential: { kind: "none" } } }) as { connection: Connection };
   assert.equal(result.connection.health, "Not configured"); assert.equal(result.connection.lastCheckedAt, null); assert.equal(f.calls, 0);
 });
 
@@ -157,8 +158,8 @@ test("private addresses, URL secrets, unapproved origins, and foreign-host forwa
   await assert.rejects(() => transport.fetch("https://foreign.example/mcp"), { code: "destination_blocked" }); await transport.close();
 });
 
-test("raw credential values and platform env aliases are never accepted as configuration", () => {
-  const base = { name: "Test", kind: "mcp", transport: "streamable-http", endpoint: "https://tools.example.test/mcp", enabled: true };
+test("raw credential values and platform env aliases are never accepted as API configuration", () => {
+  const base = { name: "Test", kind: "api", transport: "https-json", endpoint: "https://tools.example.test/mcp", enabled: true };
   assert(!connectionInputSchema.safeParse({ ...base, credential: { kind: "secret", alias: "TEABLE_APP_TOKEN" } }).success);
   assert(!connectionInputSchema.safeParse({ ...base, credential: { kind: "secret", alias: "SERVER_AUTH", value: "raw-secret" } }).success);
   assert(!connectionInputSchema.safeParse({ ...base, transport: "stdio", credential: { kind: "none" } }).success);

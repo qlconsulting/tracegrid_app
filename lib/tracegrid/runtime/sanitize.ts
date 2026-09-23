@@ -1,6 +1,6 @@
 import { RuntimeFailure, type Invocation } from "./contracts";
 
-const sensitiveKey = /(authorization|password|secret|api.?key|access.?token|refresh.?token|cookie|credential.value)/i;
+const sensitiveKey = /(authorization|password|secret|api.?key|access.?token|refresh.?token|cookie|encryptedToken|credential.value)/i;
 export function sanitize(value: unknown, secrets: string[] = [], depth = 0): unknown {
   if (depth > 24) return "[redacted: nesting limit]";
   if (typeof value === "string") {

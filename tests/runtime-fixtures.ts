@@ -9,7 +9,7 @@ import { digest, toolIdentity } from "../lib/tracegrid/runtime/validation";
 
 export const administrator: Identity = { subject: "verified-admin", email: AUTHORIZED_EMAIL, role: "administrator" };
 export function taskContext(): TaskContext {
-  const connection: Connection = { id: "connection-1", name: "Controlled server", kind: "mcp", transport: "streamable-http", endpoint: "https://tools.example.test/mcp", enabled: true, credential: { kind: "none" }, revision: 1, health: "Connected", lastCheckedAt: "2026-09-22T22:00:00Z", error: null };
+  const connection: Connection = { id: "connection-1", name: "Controlled server", kind: "mcp", transport: "streamable-http", endpoint: "https://tools.example.test/mcp", enabled: true, credential: { kind: "oauth", alias: "connection-1", audience: "https://tools.example.test/mcp" }, revision: 1, health: "Connected", lastCheckedAt: "2026-09-22T22:00:00Z", error: null };
   const inputSchema = { type: "object", properties: { query: { type: "string" } }, required: ["query"], additionalProperties: false };
   const tool = { id: toolIdentity(connection.id, "lookup"), connectionId: connection.id, connectionRevision: connection.revision, remoteName: "lookup", title: "Lookup", inputSchema, effect: "read" as const, approvedForHarmlessTest: true, available: true, source: "mcp-discovery" as const, schemaDigest: digest(inputSchema) };
   return {

@@ -5,7 +5,7 @@ import addFormats from "ajv-formats";
 import { z } from "zod";
 import { RuntimeFailure, type JsonObject } from "./contracts";
 
-export const aliasSchema = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/).refine(alias => !/^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_)/.test(alias), "Use an app-granted credential alias, not a platform environment variable.");
+export const aliasSchema = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/).refine(alias => !/^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_|MCP_TOKEN_VAULT_KEY$|TRACEGRID_MCP_TOKEN_VAULT_KEY$)/.test(alias), "Use an app-granted credential alias, not a platform environment variable.");
 const credentialSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("none") }).strict(),
   z.object({ kind: z.enum(["secret", "token", "managed"]), alias: aliasSchema, provider: z.string().max(80).optional() }).strict(),
@@ -18,9 +18,16 @@ export const connectionInputSchema = z.object({
 }).strict().superRefine((value, context) => {
   const supported = { mcp: "streamable-http", api: "https-json", managed: "teable-managed" };
   if (value.transport !== supported[value.kind]) context.addIssue({ code: "custom", message: "This connection transport is unsupported." });
+  if (value.kind === "mcp") context.addIssue({ code: "custom", message: "Configure MCP using Server URL and an OAuth access token." });
   if (value.kind === "managed" && value.credential.kind !== "managed") context.addIssue({ code: "custom", message: "Managed providers require an app-granted connection." });
   if (value.kind !== "managed" && value.credential.kind === "managed") context.addIssue({ code: "custom", message: "Tokenless connections must use the managed provider adapter." });
 });
+export const mcpConfigurationSchema = z.object({
+  action: z.literal("configure-mcp"),
+  connectionId: z.string().min(1).max(100).optional(),
+  endpoint: z.string().trim().url().max(1000),
+  accessToken: z.string().max(16010).optional(),
+}).strict();
 export const apiToolInputSchema = z.object({
   remoteName: z.string().regex(/^[a-zA-Z0-9_.-]{1,100}$/), title: z.string().min(1).max(160),
   inputSchema: z.record(z.unknown()), effect: z.enum(["read", "write", "unknown"]), approvedForHarmlessTest: z.boolean(),

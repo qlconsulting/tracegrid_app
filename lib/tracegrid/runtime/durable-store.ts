@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { authorizeTask, requireAdministrator } from "./engine";
-import { RuntimeFailure, type Connection, type Identity, type Invocation, type RuntimeStore, type TaskContext } from "./contracts";
+import { RuntimeFailure, publicConnection, type Connection, type Identity, type Invocation, type RuntimeStore, type TaskContext } from "./contracts";
 import { digest } from "./validation";
 import { workspaceSchema, type Commit, type Completion, type Journal, type RuntimeState, type Workspace } from "./persistence-types";
 import { authorizeDestination } from "./network";
@@ -65,7 +65,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       const missionIds = new Set(state.missions.filter(item => item.authorizedSubjects.includes(actor.subject)).map(item => item.id));
       const visible = completed.filter(item => missionIds.has(item.invocation.missionId));
       const running = state.invocations.filter(item => item.status === "running" && missionIds.has(item.missionId));
-      return { connections: state.connections, tools: state.tools, grants: state.grants, cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject).slice(-100).reverse(),
+      return { connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject).slice(-100).reverse(),
         agents: state.agents.map(({ id, name, role }) => ({ id, name, role })),
         missions: state.missions.filter(item => missionIds.has(item.id)).map(({ id, name }) => ({ id, name })),
         tasks: state.tasks.filter(item => missionIds.has(item.missionId)).map(({ id, missionId, agentId, connectionId, toolId, status }) => ({ id, missionId, agentId, connectionId, toolId, status })),

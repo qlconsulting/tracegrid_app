@@ -29,7 +29,7 @@ async function post(request: Request) {
     let input: unknown;
     try { input = JSON.parse(raw); } catch { throw new RuntimeFailure("invalid_arguments", "Send a valid JSON request.", 400); }
     const parsed = runtimeRequestSchema.safeParse(input);
-    if (!parsed.success) throw new RuntimeFailure("invalid_arguments", "The request does not match the operation contract. Raw credentials are not accepted.", 400);
+    if (!parsed.success) throw new RuntimeFailure("invalid_arguments", "The request does not match the operation contract. MCP access tokens belong only in the MCP connection settings.", 400);
     return Response.json(sanitize(await runtimeService.command(parsed.data, request)));
   } catch (error) { return failure(error); }
 }

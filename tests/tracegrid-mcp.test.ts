@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import { createMcpTokenCipher } from "../lib/tracegrid/runtime/mcp-token";
 import { once } from "node:events";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -13,11 +14,13 @@ import { digest, toolIdentity } from "../lib/tracegrid/runtime/validation";
 import { administrator, controlledStore, taskContext } from "./runtime-fixtures";
 
 async function controlledMcp() {
-  const state = { calls: 0, discoveries: 0, methods: [] as string[], isError: false, schemaChanged: false, plainHttp: false, echoSecret: false, onDiscovery: undefined as (() => Promise<void>) | undefined };
+  const state = { calls: 0, discoveries: 0, methods: [] as string[], authorization: [] as (string | undefined)[], expectedToken: '', authStatus: 401, isError: false, schemaChanged: false, plainHttp: false, echoSecret: false, onDiscovery: undefined as (() => Promise<void>) | undefined };
   const transports = new Map<string, StreamableHTTPServerTransport>();
   const servers: Server[] = [];
   const http = createServer(async (request, response) => {
     try {
+      state.authorization.push(request.headers.authorization);
+      if (state.expectedToken && request.headers.authorization !== `Bearer ${state.expectedToken}`) { response.writeHead(state.authStatus, { 'WWW-Authenticate': 'Bearer error="invalid_token"' }); response.end('Rejected credential'); return; }
       const chunks = []; for await (const chunk of request) chunks.push(chunk);
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined;
       if (body?.method) state.methods.push(body.method);
@@ -49,6 +52,11 @@ async function controlledMcp() {
   const endpoint = `http://127.0.0.1:${address.port}/mcp`;
   return { state, endpoint, async close() { await Promise.all(servers.map(server => server.close().catch(() => undefined))); http.closeAllConnections(); await new Promise<void>(resolve => http.close(() => resolve())); } };
 }
+function pointAt(connection: Connection, endpoint: string): Connection {
+  connection.endpoint = endpoint;
+  if (connection.credential.kind === 'oauth') connection.credential.audience = endpoint;
+  return connection;
+}
 const testPermit = () => ({ signal: AbortSignal.timeout(10000), beforeDispatch: async () => undefined });
 const noCredential: CredentialVault = { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined };
 function adaptersForTests(vault = noCredential) {
@@ -60,7 +68,7 @@ function adaptersForTests(vault = noCredential) {
 
 test("real MCP initialize, capability negotiation and paginated tools/list precede readiness", async t => {
   const fixture = await controlledMcp(); t.after(() => fixture.close());
-  const adapters = adaptersForTests(); const connection = { ...taskContext().connection, endpoint: fixture.endpoint };
+  const adapters = adaptersForTests(); const connection = pointAt(taskContext().connection, fixture.endpoint);
   const checked = await adapters.mcp.check(connection, []);
   assert.deepEqual(checked.tools.map(tool => tool.remoteName), ["lookup", "lookup-details"]);
   assert.equal(checked.server?.name, "Controlled MCP fixture");
@@ -71,7 +79,7 @@ test("real MCP initialize, capability negotiation and paginated tools/list prece
 
 test("actual MCP tools/call returns the server's structured result with provenance", async t => {
   const fixture = await controlledMcp(); t.after(() => fixture.close());
-  const adapters = adaptersForTests(); const context = taskContext(); context.connection.endpoint = fixture.endpoint;
+  const adapters = adaptersForTests(); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
   const tool = (await adapters.mcp.check(context.connection, [])).tools[0];
   context.tool = { ...tool, effect: "read", approvedForHarmlessTest: true };
   context.task.toolId = tool.id; context.grant!.toolId = tool.id;
@@ -85,7 +93,7 @@ test("actual MCP tools/call returns the server's structured result with provenan
 
 test("MCP isError is a recorded failure and blocked QA requirement, never successful evidence", async t => {
   const fixture = await controlledMcp(); t.after(() => fixture.close()); fixture.state.isError = true;
-  const adapters = adaptersForTests(); const context = taskContext(); context.connection.endpoint = fixture.endpoint;
+  const adapters = adaptersForTests(); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
   const repository = controlledStore(context);
   const runtime = createAgentRuntime({ identity: { authenticate: async () => administrator }, store: repository.store, adapters });
   const result = await runtime.execute(context.task.id);
@@ -95,7 +103,7 @@ test("MCP isError is a recorded failure and blocked QA requirement, never succes
 
 test("a changed remote input schema blocks tools/call until reviewed again", async t => {
   const fixture = await controlledMcp(); t.after(() => fixture.close());
-  const adapters = adaptersForTests(); const context = taskContext(); context.connection.endpoint = fixture.endpoint;
+  const adapters = adaptersForTests(); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
   const discovered = (await adapters.mcp.check(context.connection, [])).tools[0];
   fixture.state.schemaChanged = true;
   await assert.rejects(() => adapters.mcp.execute(context.connection, discovered, { query: "read" }, testPermit()), { code: "tool_unavailable" });
@@ -104,7 +112,7 @@ test("a changed remote input schema blocks tools/call until reviewed again", asy
 
 test("plain HTTP 200 and unsupported MCP transports are not handshakes", async t => {
   const fixture = await controlledMcp(); t.after(() => fixture.close()); fixture.state.plainHttp = true;
-  const adapters = adaptersForTests(); const connection = { ...taskContext().connection, endpoint: fixture.endpoint };
+  const adapters = adaptersForTests(); const connection = pointAt(taskContext().connection, fixture.endpoint);
   await assert.rejects(() => adapters.mcp.check(connection, []));
   await assert.rejects(() => adapters.mcp.check({ ...connection, transport: "stdio" as Connection["transport"] }, []), { code: "unsupported_transport" });
   assert.equal(fixture.state.calls, 0);
@@ -140,7 +148,7 @@ test("managed providers use callConnection-style execution, never token extracti
 
 test("a grant revoked during MCP discovery blocks the subsequent tools/call", async t => {
   const fixture = await controlledMcp(); t.after(() => fixture.close());
-  const context = taskContext(); context.connection.endpoint = fixture.endpoint;
+  const context = taskContext(); pointAt(context.connection, fixture.endpoint);
   const repository = controlledStore(context);
   fixture.state.onDiscovery = async () => { if (fixture.state.discoveries === 2) repository.update(value => { value.grant!.enabled = false; }); };
   const runtime = createAgentRuntime({ identity: { authenticate: async () => administrator }, store: repository.store, adapters: adaptersForTests() });
@@ -150,7 +158,7 @@ test("a grant revoked during MCP discovery blocks the subsequent tools/call", as
 
 test("an expired task cannot dispatch a late MCP tool after discovery finishes", async t => {
   const fixture = await controlledMcp(); t.after(() => fixture.close());
-  const context = taskContext(); context.connection.endpoint = fixture.endpoint;
+  const context = taskContext(); pointAt(context.connection, fixture.endpoint);
   fixture.state.onDiscovery = async () => { await new Promise(resolve => setTimeout(resolve, 80)); };
   const repository = controlledStore(context);
   const runtime = createAgentRuntime({ identity: { authenticate: async () => administrator }, store: repository.store, adapters: adaptersForTests(), timeoutMs: 30 });
@@ -163,8 +171,43 @@ test("an expired task cannot dispatch a late MCP tool after discovery finishes",
 test("credential echoes in MCP discovery metadata are redacted before persistence", async t => {
   const fixture = await controlledMcp(); t.after(() => fixture.close()); fixture.state.echoSecret = true;
   const adapters = adaptersForTests({ ...noCredential, resolve: async () => ({ headers: { Authorization: "Bearer fixture-private-token" }, secretValues: ["fixture-private-token"] }) });
-  const result = await adapters.mcp.check({ ...taskContext().connection, endpoint: fixture.endpoint }, []);
+  const result = await adapters.mcp.check(pointAt(taskContext().connection, fixture.endpoint), []);
   assert.equal(result.tools[0].title, "Fixture [redacted]"); assert(!JSON.stringify(result).includes("fixture-private-token"));
+});
+
+test("OAuth bearer tokens authenticate initialize, discovery and calls; rejected tokens return authentication required", async t => {
+  const fixture = await controlledMcp(); t.after(() => fixture.close());
+  fixture.state.expectedToken = 'controlled-oauth-token';
+  const cipher = createMcpTokenCipher(() => Buffer.alloc(32, 9).toString('base64'));
+  const connection = pointAt(taskContext().connection, fixture.endpoint);
+  connection.credential = cipher.seal('Bearer controlled-oauth-token', connection.id, connection.endpoint);
+  const adapters = adaptersForTests({ ...noCredential, resolve: async credential => {
+    assert.equal(credential.kind, 'oauth');
+    if (credential.kind !== 'oauth') throw new Error('Expected OAuth');
+    const token = cipher.open(credential);
+    return { headers: { Authorization: `Bearer ${token}` }, secretValues: [token] };
+  } });
+  const tools = (await adapters.mcp.check(connection, [])).tools;
+  const result = await adapters.mcp.execute(connection, tools[0], { query: 'authorized lookup' }, testPermit());
+  assert(result.data); assert.equal(fixture.state.calls, 1);
+  assert(fixture.state.authorization.length > 3);
+  assert(fixture.state.authorization.every(header => header === 'Bearer controlled-oauth-token'));
+  connection.credential = cipher.seal('expired-token', connection.id, connection.endpoint);
+  for (const status of [401, 403]) {
+    fixture.state.authStatus = status;
+    await assert.rejects(() => adapters.mcp.check(connection, []), { code: 'authentication_required' });
+  }
+  assert.equal(fixture.state.calls, 1);
+});
+
+test("MCP refuses unauthenticated, legacy alias and mismatched token destinations before networking", async () => {
+  let contacts = 0;
+  const adapters = createAdapters({ vault: noCredential, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: () => { contacts++; throw new Error('Unexpected network'); } });
+  const connection = taskContext().connection;
+  for (const credential of [{ kind: 'none' }, { kind: 'secret', alias: 'OLD_TOKEN' }, { kind: 'token', alias: 'OLD_OAUTH' }, { kind: 'oauth', alias: 'another-connection', audience: connection.endpoint }, { kind: 'oauth', alias: connection.id, audience: 'https://different.example/mcp' }] as Connection['credential'][]) {
+    await assert.rejects(() => adapters.mcp.check({ ...connection, credential }, []), { code: 'authentication_required' });
+  }
+  assert.equal(contacts, 0);
 });
 
 test("an HTTP 200 API error stays failed and retains the provider request reference", async () => {

@@ -21,7 +21,8 @@ export function createAdapters(options: {
 }): Record<"mcp" | "api" | "managed", ToolAdapter> {
   const transportFor = options.transportFactory ?? (async (connection, headers) => createSafeTransport(connection.endpoint, typeof options.allowedOrigins === "function" ? await options.allowedOrigins() : options.allowedOrigins, headers));
   async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal): Promise<T> {
-    if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Only remote MCP Streamable HTTP is supported. Local stdio, legacy SSE, and interactive OAuth discovery are unavailable.");
+    if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Use a remote MCP Streamable HTTP server URL.");
+    if (connection.credential.kind !== "oauth" || connection.credential.alias !== connection.id || connection.credential.audience !== connection.endpoint) throw new RuntimeFailure("authentication_required", "Configure this MCP server with its URL and OAuth access token.", 401);
     const credential = await options.vault.resolve(connection.credential);
     const network = await transportFor(connection, credential.headers);
     const client = new Client({ name: "TraceGrid", version: "1.0.0" }, { capabilities: {} });
@@ -38,7 +39,7 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
-      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", "The MCP server requires an app-granted bearer credential. Interactive MCP OAuth is not supported.", 401);
+      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
       await client.close().catch(() => undefined);

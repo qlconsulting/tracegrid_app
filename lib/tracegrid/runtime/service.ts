@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createAgentRuntime, requireAdministrator } from "./engine";
 import { authorizeDestination } from "./network";
-import { RuntimeFailure, type Connection, type IdentitySource, type RuntimeStore, type ToolAdapter, type ToolDefinition, type ToolGrant, type JsonObject, type Identity } from "./contracts";
-import { apiToolInputSchema, compileInputContract, connectionInputSchema, digest, testTaskSchema, toolGrantSchema, toolIdentity } from "./validation";
+import { RuntimeFailure, publicConnection, type McpOAuthCredential, type Connection, type IdentitySource, type RuntimeStore, type ToolAdapter, type ToolDefinition, type ToolGrant, type JsonObject, type Identity } from "./contracts";
+import { mcpConfigurationSchema, apiToolInputSchema, compileInputContract, connectionInputSchema, digest, testTaskSchema, toolGrantSchema, toolIdentity } from "./validation";
 import { safeFailure } from "./sanitize";
+import { normalizeAccessToken } from "./mcp-token";
 
 export const runtimeRequestSchema = z.discriminatedUnion("action", [
+  mcpConfigurationSchema,
   z.object({ action: z.literal("approve-origin"), endpoint: z.string().url().max(1000) }).strict(),
   z.object({ action: z.literal("configure"), connectionId: z.string().optional(), connection: connectionInputSchema }).strict(),
   z.object({ action: z.literal("check"), connectionId: z.string() }).strict(),
@@ -19,6 +21,7 @@ export const runtimeRequestSchema = z.discriminatedUnion("action", [
 ]);
 
 type RuntimeCommand =
+  | { action: "configure-mcp"; connectionId?: string; endpoint: string; accessToken?: string }
   | { action: "approve-origin"; endpoint: string }
   | { action: "configure"; connectionId?: string; connection: Omit<Connection, "id" | "revision" | "health" | "lastCheckedAt" | "error"> }
   | { action: "check"; connectionId: string }
@@ -29,7 +32,7 @@ type RuntimeCommand =
   | { action: "harmless-test"; task: { missionId: string; agentId: string; connectionId: string; toolId: string; arguments: JsonObject } }
   | { action: "execute"; taskId: string };
 
-export function createRuntimeService(dependencies: { identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; allowedOrigins: readonly string[] | (() => Promise<readonly string[]>); approveOrigin?: (endpoint: string, actor: Identity) => Promise<unknown> }) {
+export function createRuntimeService(dependencies: { identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; allowedOrigins: readonly string[] | (() => Promise<readonly string[]>); approveOrigin?: (endpoint: string, actor: Identity) => Promise<unknown>; sealMcpToken?: (accessToken: string, connectionId: string, endpoint: string) => McpOAuthCredential }) {
   const runtime = createAgentRuntime(dependencies);
   async function registry(request?: Request) {
     const actor = await runtime.identity(request);
@@ -51,11 +54,34 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
       return dependencies.approveOrigin(input.endpoint, actor);
     }
     const origins = async () => typeof dependencies.allowedOrigins === "function" ? dependencies.allowedOrigins() : dependencies.allowedOrigins;
+    if (input.action === "configure-mcp") {
+      const existing = input.connectionId ? await store.getConnection(input.connectionId) : null;
+      if (input.connectionId && !existing) throw new RuntimeFailure("not_configured", "The selected connection does not exist.", 404);
+      if (existing && existing.kind !== "mcp") throw new RuntimeFailure("invalid_arguments", "Add a separate MCP connection for this server.", 400);
+      // Saving as an administrator also approves this destination. DNS is checked on every dispatch.
+      const endpoint = authorizeDestination(input.endpoint, [new URL(input.endpoint).origin]).href;
+      const id = existing?.id ?? randomUUID();
+      const token = input.accessToken?.trim() ? normalizeAccessToken(input.accessToken) : undefined;
+      let credential: McpOAuthCredential;
+      if (token) {
+        if (!dependencies.sealMcpToken) throw new RuntimeFailure("authentication_required", "Secure MCP token storage is unavailable.", 503);
+        credential = dependencies.sealMcpToken(token, id, endpoint);
+      } else {
+        if (existing?.credential.kind !== "oauth" || !existing.credential.encryptedToken || existing.endpoint !== endpoint) throw new RuntimeFailure("authentication_required", "Enter an OAuth access token for this server URL.", 400);
+        credential = existing.credential;
+      }
+      if (!dependencies.approveOrigin) throw new RuntimeFailure("storage_unavailable", "Destination approval is unavailable.", 503);
+      await dependencies.approveOrigin(endpoint, actor);
+      const connection: Connection = { id, name: existing?.name ?? new URL(endpoint).hostname.slice(0, 100), kind: "mcp", transport: "streamable-http", endpoint, enabled: true, credential, revision: (existing?.revision ?? 0) + 1, health: "Not configured", lastCheckedAt: null, error: null };
+      await store.configureConnection(connection, actor);
+      return { connection: publicConnection(connection) };
+    }
     if (input.action === "configure") {
       if (input.connection.kind !== "managed") authorizeDestination(input.connection.endpoint, await origins());
       else if (input.connection.endpoint) throw new RuntimeFailure("destination_blocked", "Managed providers use the verified platform tool catalog, not a browser-supplied endpoint.", 400);
       const existing = input.connectionId ? await store.getConnection(input.connectionId) : null;
       if (input.connectionId && !existing) throw new RuntimeFailure("not_configured", "The selected connection does not exist.", 404);
+      if (existing?.kind === "mcp") throw new RuntimeFailure("invalid_arguments", "Use the MCP Server URL and access-token settings for this connection.", 400);
       const connection: Connection = { ...input.connection, id: existing?.id ?? randomUUID(), revision: (existing?.revision ?? 0) + 1, health: "Not configured", lastCheckedAt: null, error: null };
       await store.configureConnection(connection, actor);
       return { connection };
