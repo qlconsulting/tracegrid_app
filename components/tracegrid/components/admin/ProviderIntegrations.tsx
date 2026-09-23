@@ -27,9 +27,10 @@ export default function ProviderIntegrations() {
     finally { await Promise.all([load().catch(() => undefined), runtime.refresh()]); setBusy(''); }
   }
   return <GlassPanel className="overflow-hidden">
-    <div className="border-b border-slate-800 p-5"><h2 className="font-semibold text-white">Supplied tool integrations</h2><p className="mt-1 text-xs text-slate-400">MiroMiro, Paperguide and rtrvr · Provider credentials stay in strats-sight.</p></div>
+    <div className="border-b border-slate-800 p-5"><h2 className="font-semibold text-white">Supplied tool integrations</h2><p className="mt-1 text-xs text-slate-400">Browser, research, media and lead intelligence · Provider credentials stay in strats-sight.</p></div>
     <div className="space-y-4 p-5">
       {message && <p role="status" className="rounded-md border border-slate-700 p-3 text-sm text-slate-300">{message}</p>}
+      {!providers.length && !message && <p role="status" className="text-xs text-slate-400">Loading integrations…</p>}
       <div className="grid gap-3 md:grid-cols-2">{providers.map(item => <section key={item.id} className="min-w-0 rounded-lg border border-slate-800 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium text-white">{item.name}</h3><span className="text-xs text-slate-400">{item.connection?.health ?? 'Not added'}</span></div>
         <p className="mt-2 text-xs text-slate-400">{item.description}</p><p className="mt-2 break-all font-mono text-[11px] text-slate-500">{item.endpoint}</p>

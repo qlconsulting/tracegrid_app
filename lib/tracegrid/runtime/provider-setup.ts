@@ -26,7 +26,7 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
       // Repair partial registration on retry without changing an existing connection or its grants.
       for (const tool of providerApiTools(id)) {
         if (registry.tools.some(item => item.id === toolIdentity(connection.id, tool.remoteName) && item.connectionRevision === connection.revision)) continue;
-        await store.registerTool({ ...tool, id: toolIdentity(connection.id, tool.remoteName), connectionId: connection.id, connectionRevision: connection.revision, source: 'registered-api', available: true, schemaDigest: digest(tool.inputSchema) }, actor);
+        await store.registerTool({ ...tool, id: toolIdentity(connection.id, tool.remoteName), connectionId: connection.id, connectionRevision: connection.revision, source: 'registered-api', available: tool.available !== false, schemaDigest: digest(tool.inputSchema) }, actor);
       }
       return publicConnection(connection);
     },

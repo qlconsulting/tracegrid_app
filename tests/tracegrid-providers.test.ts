@@ -7,7 +7,7 @@ import { PROVIDERS, providerApiTools, WORKER_PROTOCOL, WORKER_URL } from '../lib
 import { createProviderSetup } from '../lib/tracegrid/runtime/provider-setup';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import { createAdapters } from '../lib/tracegrid/runtime/adapters';
-import { aliasSchema, digest } from '../lib/tracegrid/runtime/validation';
+import { aliasSchema, compileInputContract, digest } from '../lib/tracegrid/runtime/validation';
 import type { Connection } from '../lib/tracegrid/runtime/contracts';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { administrator } from './runtime-fixtures';
@@ -87,13 +87,13 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 5); assert.equal(registry.tools.length, 3); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 9); assert.equal(registry.tools.length, 18); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 5);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 9);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -101,4 +101,81 @@ test('dispatch rejects changes to encoded API paths and input contracts', async 
   const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: () => { throw new Error('Must block before networking'); } });
   const conn = connection('rtrvr-api'); const declared = providerApiTools('rtrvr-api')[0]; const tool = { ...declared, id: 'test', connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: true };
   await assert.rejects(() => adapters.api.execute(conn, { ...tool, api: { ...tool.api, path: '/different' } }, { input: 'test' }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined }), { code: 'tool_unavailable' }); assert.equal(tool.effect, 'unknown'); assert.equal(tool.approvedForHarmlessTest, false);
+});
+
+test('new MCP providers pin their own origins, exact Netlify key names and authentication headers', async () => {
+  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization']]) {
+    const provider = PROVIDERS.find(item => item.id === id)!; const calls: string[] = []; const keys: string[] = [];
+    const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return secret; }, fetch: async (url, init) => { calls.push(String(url)); assert.equal(new Headers(init?.headers).get(header), header === 'Authorization' ? `Bearer ${secret}` : secret); assert.equal(new Headers(init?.headers).get(header === 'Authorization' ? 'x-api-key' : 'Authorization'), null); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
+    assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname })))).status, 200);
+    assert.deepEqual(calls, [provider.endpoint]); assert.deepEqual(keys, [expectedKey]);
+    assert.equal((await handle(request(envelope({ providerId: id, path: 'https://backend.proshare.in/mcp' })))).status, 400); assert.equal(calls.length, 1);
+  }
+});
+
+const siteBeaconExamples: Record<string, Record<string, unknown>> = {
+  account: {}, 'search-leads': { keyword: 'plumbers', location: 'Madrid, Spain', searchMode: 'website' }, 'list-searches': { limit: 10 }, 'get-search': { searchId: 'search-1' },
+  'get-lead': { placeId: 'place1', findEmail: false }, 'enrich-lead': { placeId: 'place1', findEmail: true }, 'analyze-lead': { placeId: 'place1' },
+  'list-crm-leads': { suppressed: false, outreachStatus: 'replied' }, 'save-lead': { placeId: 'place1', searchId: 'search1' }, 'get-crm-lead': { leadId: 'lead1' }, 'update-lead': { leadId: 'lead1', notes: 'Reviewed', status: 'New Lead' },
+  'find-contact': { leadId: 'lead1' }, 'set-lead-status': { leadId: 'lead1', action: 'no-thanks' }, 'ai-visibility': { category: 'plumbers', city: 'Trieste', language: 'Italian' },
+  'website-audit': { websiteUrl: 'https://example.com', businessName: 'Example', selectedContextId: 'individual' },
+};
+function apiFixture() {
+  const f = fixture();
+  const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: conn => createWorkerTransport(conn, { signingKey, network: { close: async () => undefined, fetch: async (url, init) => f.handle(new Request(url, init)) } }) });
+  const conn = connection('sitebeacon-api');
+  const tools = providerApiTools('sitebeacon-api').map(declared => ({ ...declared, id: declared.remoteName, connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: declared.available !== false }));
+  return { ...f, adapters, conn, tools };
+}
+
+test('SiteBeacon contracts route query, record IDs and request bodies through the worker', async () => {
+  const f = apiFixture(); let dispatches = 0;
+  for (const tool of f.tools.filter(item => item.available)) {
+    const args = siteBeaconExamples[tool.remoteName]; assert(compileInputContract(tool.inputSchema)(args), tool.remoteName);
+    await f.adapters.api.execute(f.conn, tool, args, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => { dispatches++; } });
+    const call = f.calls.at(-1)!; const url = new URL(call.url);
+    assert.equal(url.origin, 'https://sitebeacon.ai'); assert.equal(new Headers(call.init.headers).get('Authorization'), `Bearer ${secret}`);
+    if (tool.remoteName === 'get-lead') assert.equal(url.searchParams.get('findEmail'), 'false');
+    if (tool.remoteName === 'enrich-lead') assert.equal(url.searchParams.get('findEmail'), 'true');
+    if (tool.remoteName === 'get-search') assert.equal(url.pathname, '/api/agent/searches/search-1');
+    if (tool.remoteName === 'update-lead') { assert.equal(url.pathname, '/api/agent/leads/lead1'); assert.equal(call.init.method, 'PATCH'); assert.deepEqual(JSON.parse(String(call.init.body)), { notes: 'Reviewed', status: 'New Lead' }); }
+    if (tool.remoteName === 'set-lead-status') assert.equal(JSON.parse(String(call.init.body)).action, 'no-thanks');
+  }
+  assert.equal(dispatches, 14); assert.equal(f.calls.length, 14);
+});
+
+test('SiteBeacon free account check never starts a search, enrichment or CRM mutation', async () => {
+  const f = apiFixture(); await f.adapters.api.check(f.conn, f.tools);
+  assert.equal(f.calls.length, 1); assert.equal(f.calls[0].url, 'https://sitebeacon.ai/api/agent/me'); assert.equal(f.calls[0].init.method, 'GET');
+  for (const name of ['search-leads', 'enrich-lead', 'analyze-lead', 'save-lead', 'update-lead', 'find-contact', 'set-lead-status', 'ai-visibility', 'website-audit']) {
+    const tool = f.tools.find(item => item.remoteName === name)!; assert.notEqual(tool.effect, 'read'); assert.equal(tool.approvedForHarmlessTest, false);
+  }
+});
+
+test('SiteBeacon rejects path injection, altered approval metadata and long-running audits before dispatch', async () => {
+  const f = apiFixture(); const permit = { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined };
+  const getSearch = f.tools.find(item => item.remoteName === 'get-search')!;
+  for (const searchId of ['../me', '%2e%2e', 'x/y', 'x?teamId=other', 'https://evil.example']) await assert.rejects(() => f.adapters.api.execute(f.conn, getSearch, { searchId }, permit), { code: 'invalid_arguments' });
+  const enrich = f.tools.find(item => item.remoteName === 'enrich-lead')!;
+  await assert.rejects(() => f.adapters.api.execute(f.conn, { ...enrich, effect: 'read', approvedForHarmlessTest: true }, siteBeaconExamples['enrich-lead'], permit), { code: 'tool_unavailable' });
+  await assert.rejects(() => f.adapters.api.execute(f.conn, { ...enrich, inputSchema: { type: 'object' } }, siteBeaconExamples['enrich-lead'], permit), { code: 'tool_unavailable' });
+  const audit = f.tools.find(item => item.remoteName === 'website-audit')!;
+  await assert.rejects(() => f.adapters.api.execute(f.conn, { ...audit, available: true }, siteBeaconExamples['website-audit'], permit), { code: 'tool_unavailable' });
+  assert.equal((await f.handle(request(envelope({ providerId: 'sitebeacon-api', method: 'POST', path: '/api/ai/website-audit', body: JSON.stringify(siteBeaconExamples['website-audit']) })))).status, 409);
+  assert.equal(f.calls.length, 0);
+});
+
+test('SiteBeacon worker refuses unknown parameters, implicit email charges and duplicate query arguments', async () => {
+  const f = fixture();
+  for (const path of ['/api/agent/lead?placeId=p', '/api/agent/me?api_key=anything', '/api/agent/leads?limit=1&limit=200', '/api/agent/searches/a%2Fb', '/api/agent/leads?outreachStatus=unsuppressed']) {
+    const data = envelope({ providerId: 'sitebeacon-api', method: 'GET', path }); delete data.body; assert.equal((await f.handle(request(data))).status, 400);
+  }
+  assert.equal((await f.handle(request(envelope({ providerId: 'sitebeacon-api', method: 'PATCH', path: '/api/agent/leads/lead1', body: JSON.stringify({ suppressed: false }) })))).status, 400);
+  assert.equal(f.calls.length, 0);
+});
+
+test('provider rate limits preserve numeric Retry-After without forwarding response bodies or retrying', async () => {
+  const f = fixture(() => new Response(secret, { status: 429, headers: { 'Retry-After': '60' } }));
+  const data = envelope({ providerId: 'sitebeacon-api', method: 'GET', path: '/api/agent/me' }); delete data.body;
+  const result = await f.handle(request(data)); assert.equal(result.status, 429); assert.equal(result.headers.get('Retry-After'), '60'); assert(!(await result.text()).includes(secret)); assert.equal(f.calls.length, 1);
 });

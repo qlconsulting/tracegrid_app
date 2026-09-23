@@ -94,11 +94,19 @@ export function createAdapters(options: {
     if (connection.transport !== "https-json" || !tool.api) throw new RuntimeFailure("tool_unavailable", "This API tool does not have a registered HTTPS operation.");
     if (connection.credential.kind === 'worker') {
       const declared = providerApiTools(connection.credential.provider).find(item => item.remoteName === tool.remoteName);
-      if (!declared || digest(declared.inputSchema) !== tool.schemaDigest || digest(declared.api) !== digest(tool.api)) throw new RuntimeFailure('tool_unavailable', 'The worker operation must match its reviewed provider contract.', 409);
+      if (!declared || declared.available === false || declared.effect !== tool.effect || declared.approvedForHarmlessTest !== tool.approvedForHarmlessTest || digest(declared.inputSchema) !== tool.schemaDigest || digest(tool.inputSchema) !== tool.schemaDigest || digest(declared.api) !== digest(tool.api)) throw new RuntimeFailure('tool_unavailable', 'The worker operation must match its reviewed provider contract.', 409);
     }
     validateArguments(tool.inputSchema, args);
     if (!tool.api.path.startsWith("/") || tool.api.path.startsWith("//") || tool.api.path.includes("?") || tool.api.path.includes("#")) throw new RuntimeFailure("destination_blocked", "API tool paths must be fixed local paths without embedded query parameters.");
-    const url = new URL(tool.api.path, connection.endpoint);
+    let path = tool.api.path;
+    const bodyArgs = { ...args };
+    for (const key of tool.api.pathKeys ?? []) {
+      const value = args[key];
+      if (connection.credential.kind !== 'worker' || typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/.test(value) || !path.includes(`{${key}}`)) throw new RuntimeFailure('invalid_arguments', 'Use a provider record ID for this operation.', 400);
+      path = path.replace(`{${key}}`, encodeURIComponent(value)); delete bodyArgs[key];
+    }
+    if (/[{}]/.test(path)) throw new RuntimeFailure('invalid_arguments', 'A provider record ID is missing.', 400);
+    const url = new URL(path, connection.endpoint);
     if (url.origin !== new URL(connection.endpoint).origin) throw new RuntimeFailure("destination_blocked", "The tool cannot change the connection origin.");
     for (const key of tool.api.queryKeys) if (args[key] !== undefined) {
       if (typeof args[key] === "object") throw new RuntimeFailure("invalid_arguments", "Registered query arguments must be scalar values.", 400);
@@ -109,7 +117,7 @@ export function createAdapters(options: {
     const network = await transportFor(connection, credential.headers);
     try {
       await permit?.beforeDispatch();
-      const response = await network.fetch(url, { signal: permit?.signal, method: tool.api.method, headers: { Accept: "application/json", ...(tool.api.sendJsonBody ? { "Content-Type": "application/json" } : {}) }, body: tool.api.sendJsonBody ? JSON.stringify(args) : undefined });
+      const response = await network.fetch(url, { signal: permit?.signal, method: tool.api.method, headers: { Accept: "application/json", ...(tool.api.sendJsonBody ? { "Content-Type": "application/json" } : {}) }, body: tool.api.sendJsonBody ? JSON.stringify(bodyArgs) : undefined });
       const rawReference = response.headers.get("x-request-id") ?? response.headers.get("request-id");
       const externalRequestReference = rawReference ? String(sanitize(rawReference, credential.secretValues)).slice(0, 200) : undefined;
       if (response.status === 401 || response.status === 403) throw new RuntimeFailure("authentication_required", "The API rejected this app's credential or its scopes.", 401, externalRequestReference);

@@ -20,7 +20,7 @@ export type Connection = {
   health: "Not configured" | "Authentication required" | "Unavailable" | "Connected" | "Tool unavailable";
   lastCheckedAt: string | null; error: string | null;
 };
-export type ApiBinding = { method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; path: string; queryKeys: string[]; sendJsonBody: boolean };
+export type ApiBinding = { method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; path: string; queryKeys: string[]; sendJsonBody: boolean; pathKeys?: string[] };
 export type ToolDefinition = {
   id: string; connectionId: string; connectionRevision: number; remoteName: string; title: string; inputSchema: JsonObject;
   effect: "read" | "write" | "unknown"; approvedForHarmlessTest: boolean; available: boolean;

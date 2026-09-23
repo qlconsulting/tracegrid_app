@@ -11,13 +11,49 @@ const providers = {
   'rtrvr-mcp': { endpoint: 'https://mcp.rtrvr.ai/', key: 'RTRVR_API_KEY', header: 'Authorization' },
   'rtrvr-api': { endpoint: 'https://api.rtrvr.ai', key: 'RTRVR_API_KEY', header: 'Authorization' },
   'paperguide-api': { endpoint: 'https://api.paperguide.ai', key: 'PAPERGUIDE_API_KEY', header: 'x-api-key' },
+  'notte-mcp': { endpoint: 'https://api.notte.cc/mcp/', key: 'NOTTE_API_KEY', header: 'Authorization' },
+  'narrateai-mcp': { endpoint: 'https://mcp.narrateai.app/mcp', key: 'NARRATE_AI_API_KEY', header: 'x-api-key' },
+  'creator-insights-mcp': { endpoint: 'https://api.creatorinsights.in/mcp', key: 'CREATOR_INSIGHTS_API_KEY', header: 'Authorization' },
+  'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
 } as const;
 const envelope = z.object({
-  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api']),
-  operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
+  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api']),
+  operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
   headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
 }).strict();
-const reply = (status: number, message: string) => Response.json({ error: { message } }, { status, headers: { 'Cache-Control': 'no-store', 'x-tracegrid-worker': protocol } });
+const reply = (status: number, message: string, retryAfter?: string | null) => Response.json({ error: { message } }, { status, headers: { 'Cache-Control': 'no-store', 'x-tracegrid-worker': protocol, ...(retryAfter && /^\d{1,6}$/.test(retryAfter) ? { 'Retry-After': retryAfter } : {}) } });
+
+// Reviewed REST contract subset. Values remain arguments, never origins, headers or credential names.
+function validSiteBeaconRequest(url: URL, method: string, body?: string): boolean {
+  const text = (max = 200) => z.string().min(1).max(max);
+  const teamId = text().optional();
+  const pipeline = z.enum(['New Lead', 'Contacted', 'Responded', 'Meeting Scheduled', 'Proposal Sent', 'Closed - Won', 'Closed - Lost']);
+  const record = /^\/api\/agent\/(searches|leads)\/[A-Za-z0-9_-]{1,200}$/.exec(url.pathname);
+  if (method === 'GET') {
+    if (body !== undefined || new Set(url.searchParams.keys()).size !== [...url.searchParams.keys()].length) return false;
+    const query = Object.fromEntries(url.searchParams);
+    const shapes: Record<string, z.ZodTypeAny> = {
+      '/api/agent/me': z.object({}).strict(),
+      '/api/agent/searches': z.object({ limit: z.coerce.number().int().min(1).max(100).optional() }).strict(),
+      '/api/agent/lead': z.object({ placeId: text(), searchId: text().optional(), findEmail: z.enum(['true', 'false']), teamId }).strict(),
+      '/api/agent/leads': z.object({ teamId, status: pipeline.optional(), suppressed: z.enum(['true', 'false']).optional(), outreachStatus: z.enum(['sent', 'replied', 'suppressed']).optional(), limit: z.coerce.number().int().min(1).max(200).optional() }).strict(),
+    };
+    return (record ? z.object({}).strict() : shapes[url.pathname])?.safeParse(query).success ?? false;
+  }
+  if (!body || url.search) return false;
+  let args: unknown; try { args = JSON.parse(body); } catch { return false; }
+  if (method === 'PATCH' && record?.[1] === 'leads') return z.object({ status: pipeline.optional(), notes: z.string().max(5000).optional(), contactEmail: z.string().max(320).optional() }).strict().safeParse(args).success;
+  if (method !== 'POST') return false;
+  const shapes: Record<string, z.ZodTypeAny> = {
+    '/api/agent/search': z.object({ keyword: text(500), location: text(500), searchMode: z.enum(['website', 'reputation', 'gmb']).optional(), radiusMeters: z.number().min(100).max(50000).optional(), maxRating: text(10).optional(), country: z.string().length(2).optional(), teamId }).strict(),
+    '/api/agent/analyze': z.object({ placeId: text(), searchId: text().optional(), teamId }).strict(),
+    '/api/agent/leads': z.object({ placeId: text(), searchId: text().optional(), category: text(500).optional(), city: text(500).optional(), teamId }).strict(),
+    '/api/outreach/find-contact': z.object({ leadId: text(), category: text(500).optional(), city: text(500).optional(), teamId, force: z.boolean().optional() }).strict(),
+    '/api/outreach/status': z.object({ leadId: text(), action: z.enum(['sent', 'replied', 'no-thanks', 'clear']) }).strict(),
+    '/api/outreach/aivis': z.object({ category: text(500), city: text(500), language: text(100).optional(), teamId }).strict(),
+  };
+  return shapes[url.pathname]?.safeParse(args).success ?? false;
+}
 async function bounded(request: Request) {
   const reader = request.body?.getReader(); if (!reader) return '';
   const chunks: Uint8Array[] = []; let length = 0;
@@ -48,7 +84,7 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
       if (data.providerId !== 'rtrvr-api' || method !== 'GET' || data.path !== '/agent' || body !== undefined) return reply(400, 'Unsupported capability check.');
       url = new URL('https://mcp.rtrvr.ai/'); method = 'POST'; body = JSON.stringify({ tool: 'get_current_credits', params: {} });
     } else if (data.providerId.endsWith('-mcp')) {
-      if (url.href !== expected.href || (method === 'POST' ? !body : body !== undefined)) return reply(400, 'Unsupported MCP request.');
+      if (!['GET', 'POST', 'DELETE'].includes(method) || url.href !== expected.href || (method === 'POST' ? !body : body !== undefined)) return reply(400, 'Unsupported MCP request.');
       if (body) { let rpc; try { rpc = JSON.parse(body); } catch { return reply(400, 'Invalid MCP message.'); }
         if (!rpc || rpc.jsonrpc !== '2.0' || !['initialize', 'notifications/initialized', 'tools/list', 'tools/call', 'ping', 'notifications/cancelled'].includes(rpc.method)) return reply(400, 'Unsupported MCP method.');
       }
@@ -56,6 +92,9 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
       if (method !== 'GET' || body !== undefined || !['/v1/search', '/v1/usage'].includes(url.pathname)) return reply(400, 'Unsupported Paperguide operation.');
       const allowed = url.pathname === '/v1/usage' ? [] : ['query', 'source', 'field_of_study', 'year', 'limit'];
       if ([...url.searchParams.keys()].some(key => !allowed.includes(key))) return reply(400, 'Unsupported Paperguide argument.');
+    } else if (data.providerId === 'sitebeacon-api') {
+      if (url.pathname === '/api/ai/website-audit') return reply(409, 'Website audits require a longer-running job worker and are not enabled.');
+      if (!validSiteBeaconRequest(url, method, body)) return reply(400, 'Unsupported SiteBeacon operation or arguments.');
     } else {
       if (method !== 'POST' || url.pathname !== '/agent' || url.search || !body) return reply(400, 'Unsupported rtrvr operation.');
       let task; try { task = z.object({ input: z.string().min(1).max(8000), urls: z.array(z.string().url().max(2000)).max(10).optional() }).strict().parse(JSON.parse(body)); } catch { return reply(400, 'Invalid rtrvr agent arguments.'); }
@@ -66,7 +105,7 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
     if (body) headers.set('Content-Type', 'application/json');
     try {
       const upstream = await (options.fetch ?? fetch)(url, { method, body, headers, redirect: 'manual', cache: 'no-store', signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]) });
-      if (!upstream.ok) { await upstream.body?.cancel(); return reply(upstream.status >= 300 && upstream.status < 400 ? 502 : upstream.status, 'The provider rejected or could not complete this request. No automatic retry was made.'); }
+      if (!upstream.ok) { await upstream.body?.cancel(); return reply(upstream.status >= 300 && upstream.status < 400 ? 502 : upstream.status, 'The provider rejected or could not complete this request. No automatic retry was made.', upstream.status === 429 ? upstream.headers.get('Retry-After') : null); }
       const outputHeaders = new Headers({ 'Cache-Control': 'no-store', 'x-tracegrid-worker': protocol });
       for (const header of ['content-type', 'mcp-session-id', 'mcp-protocol-version', 'x-request-id']) { const value = upstream.headers.get(header); if (value && !value.includes(key)) outputHeaders.set(header, value); }
       if (!upstream.body) return new Response(null, { status: upstream.status, headers: outputHeaders });
