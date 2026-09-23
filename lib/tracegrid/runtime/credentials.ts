@@ -1,0 +1,43 @@
+import "server-only";
+import { z } from "zod";
+import { getConfig } from "@/lib/request";
+import { getConnectionToken } from "@/lib/credentials";
+import { TRACEGRID_APP_ID } from "../access-policy";
+import { RuntimeFailure, type Credential, type CredentialVault } from "./contracts";
+import { aliasSchema } from "./validation";
+import { deadline } from "./sanitize";
+
+const bindingsSchema = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.enum(["secret", "connection"]) }).passthrough()) });
+
+export class TeableCredentialVault implements CredentialVault {
+  private async assertGrant(credential: Exclude<Credential, { kind: "none" }>) {
+    if (!aliasSchema.safeParse(credential.alias).success) throw new RuntimeFailure("authentication_required", "Use a valid app-granted credential alias.", 401);
+    const { baseUrl, token, appId } = getConfig();
+    if (appId !== TRACEGRID_APP_ID) throw new RuntimeFailure("authentication_required", "Credential access is restricted to this TraceGrid app.", 401);
+    const response = await fetch(`${baseUrl}/api/credential/resource/app/${TRACEGRID_APP_ID}`, {
+      headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new RuntimeFailure("authentication_required", "The app could not verify its credential grant. Authorize this TraceGrid app through the secure Teable flow.", 401);
+    const parsed = bindingsSchema.safeParse(await response.json());
+    const expectedType = credential.kind === "secret" ? "secret" : "connection";
+    if (!parsed.success || !parsed.data.grants.some(grant => grant.alias === credential.alias && grant.credentialType === expectedType)) throw new RuntimeFailure("authentication_required", "This credential is not granted to TraceGrid. Another app's or user's account does not grant access here.", 401);
+  }
+  async resolve(credential: Credential) {
+    if (credential.kind === "none") return { headers: {}, secretValues: [] };
+    if (credential.kind === "managed") throw new RuntimeFailure("authentication_required", "Managed connections have no token. Use the Teable managed adapter.", 401);
+    await this.assertGrant(credential);
+    if (credential.kind === "secret") {
+      const value = process.env[credential.alias];
+      if (!value) throw new RuntimeFailure("authentication_required", "The granted secret is not available in this app runtime. Refresh the managed environment.", 401);
+      return { headers: { Authorization: `Bearer ${value}` }, secretValues: [value] };
+    }
+    try {
+      const { accessToken } = await deadline(getConnectionToken(credential.alias), 10000);
+      return { headers: { Authorization: `Bearer ${accessToken}` }, secretValues: [accessToken] };
+    } catch { throw new RuntimeFailure("authentication_required", "The connection needs authorization or reconnection by its owner. Tokenless connections require the managed provider adapter.", 401); }
+  }
+  async assertManagedGrant(credential: Credential) {
+    if (credential.kind !== "managed") throw new RuntimeFailure("authentication_required", "A managed provider connection grant is required.", 401);
+    await this.assertGrant(credential);
+  }
+}

@@ -5,16 +5,15 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import IntegrationAccessManager from '@/components/tracegrid/components/admin/IntegrationAccessManager';
 import { TeableAIStatus } from '@/components/tracegrid/TeableAIStatus';
+import { RuntimeDependencyNotice, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 
 const SystemAdmin = () => {
   const [activeTab, setActiveTab] = useState('overview');
-  const tools = [
-    { name: 'Paperclip Conductor', status: 'Operational', ping: '12ms' },
-    { name: 'OmniSignal API', status: 'Operational', ping: '45ms' },
-    { name: 'XLeadForge Node', status: 'Degraded', ping: '250ms' },
-    { name: 'TopicalMap DB', status: 'Operational', ping: '8ms' },
-    { name: 'Validation Engine', status: 'Operational', ping: '15ms' }
-  ];
+  const runtime = useRuntimeRegistry();
+  const tools = ['Paperclip Conductor', 'OmniSignal API', 'XLeadForge Node', 'TopicalMap DB', 'Validation Engine'].map(name => {
+    const connection = runtime.registry.connections.find(item => item.name === name);
+    return { name, status: connection?.health || 'Not configured', checked: connection?.lastCheckedAt ? new Date(connection.lastCheckedAt).toLocaleString() : 'Never checked' };
+  });
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -23,6 +22,7 @@ const SystemAdmin = () => {
         <p className="text-slate-400 text-sm">Backend service status and API connectivity monitoring.</p>
       </header>
 
+      <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
       <div className="flex items-center gap-1 border-b border-slate-800">
         {[
           { id: 'overview', label: 'Overview', icon: 'Activity' },
@@ -51,17 +51,17 @@ const SystemAdmin = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <GlassPanel className="p-5">
               <div className="text-slate-400 text-sm mb-1">System Status</div>
-              <div className="text-2xl font-bold text-green-400 flex items-center gap-2">
-                <SafeIcon name="CheckCircle" size={24} /> Nominal
+              <div className="text-2xl font-bold text-amber-400 flex items-center gap-2">
+                <SafeIcon name="Shield" size={24} /> {runtime.readiness?.ready ? 'Configured' : 'Unavailable'}
               </div>
             </GlassPanel>
             <GlassPanel className="p-5">
               <div className="text-slate-400 text-sm mb-1">Agent Queue</div>
-              <div className="text-2xl font-bold text-white">14 Tasks</div>
+              <div className="text-2xl font-bold text-white">{runtime.readiness?.ready ? `${runtime.registry.tasks.filter(task => task.status === 'queued').length} Tasks` : 'Unavailable'}</div>
             </GlassPanel>
             <GlassPanel className="p-5">
               <div className="text-slate-400 text-sm mb-1">Last Sync</div>
-              <div className="text-2xl font-bold text-white">2m ago</div>
+              <div className="text-2xl font-bold text-white">{runtime.registry.invocations[0]?.finishedAt ? new Date(runtime.registry.invocations[0].finishedAt).toLocaleTimeString() : 'Not checked'}</div>
             </GlassPanel>
           </div>
 
@@ -74,15 +74,15 @@ const SystemAdmin = () => {
               {tools.map((tool, i) => (
                 <div key={i} className="px-6 py-4 flex items-center justify-between hover:bg-slate-800/30 transition-colors">
                   <div className="flex items-center gap-4">
-                    <div className={`w-2 h-2 rounded-full ${tool.status === 'Operational' ? 'bg-green-500' : 'bg-amber-500 animate-pulse'}`}></div>
+                    <div className={`w-2 h-2 rounded-full ${tool.status === 'Connected' ? 'bg-green-500' : 'bg-amber-500 animate-pulse'}`}></div>
                     <span className="font-medium text-slate-200">{tool.name}</span>
                   </div>
                   <div className="flex items-center gap-6">
-                    <span className="text-sm font-mono text-slate-400">{tool.ping}</span>
-                    <span className={`text-sm px-2 py-1 rounded-sm bg-slate-900 border ${tool.status === 'Operational' ? 'border-green-500/30 text-green-400' : 'border-amber-500/30 text-amber-400'}`}>
+                    <span className="text-xs font-mono text-slate-400">{tool.checked}</span>
+                    <span className={`text-sm px-2 py-1 rounded-sm bg-slate-900 border ${tool.status === 'Connected' ? 'border-green-500/30 text-green-400' : 'border-amber-500/30 text-amber-400'}`}>
                       {tool.status}
                     </span>
-                    <button className="text-slate-500 hover:text-white"><SafeIcon name="Settings" size={16} /></button>
+                    <button aria-label={`Configure ${tool.name}`} onClick={() => setActiveTab('integrations')} className="text-slate-500 hover:text-white"><SafeIcon name="Settings" size={16} /></button>
                   </div>
                 </div>
               ))}

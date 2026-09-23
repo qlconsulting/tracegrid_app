@@ -1,17 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
-import { MOCK_AGENT_FAILURE_ALERTS } from '@/components/tracegrid/data/mockData';
-
-const AgentFailureAlerts = () => {
-  const [alerts, setAlerts] = useState(MOCK_AGENT_FAILURE_ALERTS);
-
-  const acknowledgeAlert = (alertId) => {
-    setAlerts((current) => current.filter((alert) => alert.id !== alertId));
-  };
+const AgentFailureAlerts = ({ invocations = [], available = false }) => {
+  const alerts = invocations.filter(run => run.error).map(run => ({
+    id: run.id, title: `Task ${run.taskId}: ${run.status}`, summary: run.error.message,
+    agent: run.agentId, severity: run.status === 'indeterminate' ? 'Critical' : 'High',
+    retryStatus: 'Operator review required; no automatic retry', timestamp: run.finishedAt || run.startedAt,
+  }));
 
   return (
     <GlassPanel className="p-5">
@@ -20,7 +18,7 @@ const AgentFailureAlerts = () => {
           <div className="flex items-center gap-2">
             <SafeIcon name="AlertOctagon" size={18} className="text-red-400" />
             <h2 className="text-base font-medium text-white">Agent Failure Alerts</h2>
-            <Badge variant="red">{alerts.length} Open</Badge>
+            <Badge variant="red">{available ? `${alerts.length} Recorded` : 'Unavailable'}</Badge>
           </div>
           <p className="text-xs text-slate-400 mt-1">
             Failures requiring operator review, retry, or escalation.
@@ -55,7 +53,8 @@ const AgentFailureAlerts = () => {
               </div>
               <button
                 type="button"
-                onClick={() => acknowledgeAlert(alert.id)}
+                disabled
+                title="Acknowledgement requires the durable QA/QC workflow."
                 className="shrink-0 text-xs text-slate-400 hover:text-cyan-300 transition-colors"
               >
                 Acknowledge
@@ -64,7 +63,7 @@ const AgentFailureAlerts = () => {
           </div>
         )) : (
           <div className="rounded-lg border border-dashed border-slate-700 p-5 text-center text-sm text-slate-500">
-            No open agent failure alerts.
+            {available ? 'No recorded agent failures.' : 'Execution records are unavailable until durable storage is connected.'}
           </div>
         )}
       </div>

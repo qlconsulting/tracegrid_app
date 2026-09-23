@@ -1,0 +1,73 @@
+export type JsonObject = Record<string, unknown>;
+export type FailureCode = "authentication_required" | "storage_unavailable" | "permission_denied" | "not_configured" | "connection_disabled" | "destination_blocked" | "unsupported_transport" | "tool_unavailable" | "invalid_arguments" | "unavailable" | "timeout" | "provider_error" | "mcp_error" | "task_busy" | "approval_required" | "audit_unavailable";
+export class RuntimeFailure extends Error {
+  constructor(public code: FailureCode, message: string, public status = 409, public externalRequestReference?: string) { super(message); this.name = "RuntimeFailure"; }
+}
+export type Identity = { subject: string; email: string; role: "administrator" | "worker"; taskId?: string; missionId?: string };
+export type Credential = { kind: "none" } | { kind: "secret" | "token" | "managed"; alias: string; provider?: string };
+export type Connection = {
+  id: string; name: string; kind: "mcp" | "api" | "managed"; transport: "streamable-http" | "https-json" | "teable-managed";
+  endpoint: string; enabled: boolean; credential: Credential; revision: number;
+  health: "Not configured" | "Authentication required" | "Unavailable" | "Connected" | "Tool unavailable";
+  lastCheckedAt: string | null; error: string | null;
+};
+export type ApiBinding = { method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; path: string; queryKeys: string[]; sendJsonBody: boolean };
+export type ToolDefinition = {
+  id: string; connectionId: string; connectionRevision: number; remoteName: string; title: string; inputSchema: JsonObject;
+  effect: "read" | "write" | "unknown"; approvedForHarmlessTest: boolean; available: boolean;
+  source: "mcp-discovery" | "registered-api" | "verified-provider-catalog";
+  schemaDigest: string; api?: ApiBinding; catalogKey?: string;
+};
+export type ToolGrant = { agentId: string; connectionId: string; toolId: string; enabled: boolean; schemaDigest: string; connectionRevision: number };
+export type TaskContext = {
+  revision: string;
+  mission: { id: string; state: "active" | "paused" | "closed"; authorizedSubjects: string[] };
+  agent: { id: string; enabled: boolean; missionId: string };
+  task: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; arguments: JsonObject; purpose: "collection" | "harmless-test"; writeApproval: { approvedBy: string; taskDigest: string } | null };
+  connection: Connection; tool: ToolDefinition; grant: ToolGrant | null;
+};
+export type Invocation = {
+  id: string; taskId: string; missionId: string; agentId: string; connectionId: string; toolId: string;
+  startedAt: string; finishedAt: string | null; durationMs: number | null; status: "running" | "succeeded" | "failed" | "blocked" | "indeterminate";
+  externalRequestReference: string | null; result?: unknown; error: { code: FailureCode; message: string } | null;
+};
+export type Evidence = { id: string; invocationId: string; missionId: string; taskId: string; agentId: string; connectionId: string; toolId: string; collectedAt: string; digest: string; data: unknown; validation: "pending" };
+export type QAHandoff = { invocationId: string; missionId: string; taskId: string; stage: "validation" | "blocked-requirement"; outcome: "collected" | "failed" | "blocked"; evidenceIds: string[]; error: Invocation["error"] };
+export type Registry = {
+  connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
+  agents: { id: string; name: string; role: string }[]; missions: { id: string; name: string }[];
+  tasks: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; status: "queued" | "running" | "finished" }[];
+  invocations: Invocation[]; evidence: Evidence[]; handoffs: QAHandoff[];
+};
+
+/** Must be backed by existing durable storage; production has no memory/local-file fallback.
+ * reserveInvocation MUST atomically compare revision, enforce current grants and enabled flags,
+ * claim the task once, and insert its running record using a unique task execution key.
+ * finishInvocation MUST atomically persist the result, task outcome, evidence and QA/QC handoff.
+ */
+export interface RuntimeStore {
+  readonly durable: true;
+  registry(identity: Identity): Promise<Registry>;
+  getConnection(id: string): Promise<Connection | null>;
+  loadTask(taskId: string, identity: Identity): Promise<TaskContext | null>;
+  reserveInvocation(context: TaskContext, identity: Identity): Promise<{ acquired: true; invocation: Invocation } | { acquired: false; invocation: Invocation }>;
+  finishInvocation(invocation: Invocation, evidence: Evidence[], handoff: QAHandoff): Promise<void>;
+  recordRejectedAttempt(taskId: string, identity: Identity, error: NonNullable<Invocation["error"]>): Promise<void>;
+  configureConnection(connection: Connection, identity: Identity): Promise<void>;
+  replaceDiscoveredTools(connectionId: string, expectedRevision: number, tools: ToolDefinition[], health: Pick<Connection, "health" | "lastCheckedAt" | "error">): Promise<void>;
+  setConnectionHealth(connectionId: string, expectedRevision: number, health: Pick<Connection, "health" | "lastCheckedAt" | "error">): Promise<void>;
+  registerTool(tool: ToolDefinition, identity: Identity): Promise<void>;
+  setGrant(grant: ToolGrant, identity: Identity): Promise<void>;
+  createHarmlessTestTask(input: { missionId: string; agentId: string; toolId: string; connectionId: string; arguments: JsonObject }, identity: Identity): Promise<string>;
+}
+export interface IdentitySource { authenticate(request?: Request): Promise<Identity | null> }
+export type AdapterResult = { data: unknown; externalRequestReference?: string; secretValues?: string[] };
+export type ExecutionPermit = { signal: AbortSignal; beforeDispatch(): Promise<void> };
+export interface ToolAdapter {
+  check(connection: Connection, tools: ToolDefinition[]): Promise<{ tools: ToolDefinition[]; server?: { name: string; version: string } }>;
+  execute(connection: Connection, tool: ToolDefinition, args: JsonObject, permit: ExecutionPermit): Promise<AdapterResult>;
+}
+export interface CredentialVault {
+  resolve(credential: Credential): Promise<{ headers: Record<string, string>; secretValues: string[] }>;
+  assertManagedGrant(credential: Credential): Promise<void>;
+}

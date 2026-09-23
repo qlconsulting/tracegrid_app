@@ -36,7 +36,7 @@ const citations = [
 const Citation = ({ id, onSelect }) => (
   <button
     onClick={() => onSelect(id)}
-    className="inline-flex items-center justify-center w-5 h-5 ml-1 align-middle rounded-sm bg-cyan-100 text-cyan-700 text-[10px] font-sans font-bold hover:bg-cyan-200 transition-colors"
+    className="inline-flex items-center justify-center w-5 h-5 ml-1 align-middle rounded-sm bg-cyan-500/15 text-cyan-300 text-[10px] font-sans font-bold hover:bg-cyan-500/25 transition-colors"
     aria-label={`View evidence citation ${id}`}
   >
     {id.replace('E-', '')}
@@ -86,23 +86,23 @@ const ExecutiveBriefing = () => {
       </header>
 
       <p className="text-xs text-slate-500">AI generation uses Teable credits and the supplied demo evidence. It does not collect new sources.</p>
-      {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/100/10 p-3 text-sm text-red-300">{error}</div>}
       {workspace.briefing && showDemo && <button onClick={() => setShowDemo(false)} className="text-sm text-cyan-400 hover:text-cyan-300">Return to generated briefing</button>}
       {workspace.briefing && !showDemo ? <GeneratedBriefing briefing={workspace.briefing} onViewDemo={() => setShowDemo(true)} /> : (
-      <div className="bg-slate-100 p-8 md:p-12 rounded-xl shadow-2xl text-slate-900 min-h-[800px] relative">
+      <div className="bg-slate-900 p-8 md:p-12 rounded-xl shadow-2xl text-slate-100 min-h-[800px] relative">
         <div className="absolute top-0 right-0 p-8 text-right opacity-50 pointer-events-none">
-          <div className="text-sm font-bold tracking-widest text-red-600 uppercase">Classified</div>
+          <div className="text-sm font-bold tracking-widest text-red-400 uppercase">Classified</div>
           <div className="text-xs font-mono">TG-RPT-2023-104</div>
         </div>
 
-        <div className="border-b-2 border-slate-300 pb-6 mb-8 mt-4">
+        <div className="border-b-2 border-slate-700 pb-6 mb-8 mt-4">
           <h2 className="text-3xl font-serif font-bold mb-2">Operation Silent Dawn: Initial Assessment</h2>
-          <p className="text-sm text-slate-600 font-mono">Generated: 2023-10-24 14:00Z | Confidence: High (87%)</p>
+          <p className="text-sm text-slate-400 font-mono">Generated: 2023-10-24 14:00Z | Confidence: High (87%)</p>
         </div>
 
         <div className="space-y-8 font-serif leading-relaxed">
           <section>
-            <h3 className="text-xl font-bold mb-3 text-slate-800">1. Executive Summary</h3>
+            <h3 className="text-xl font-bold mb-3 text-slate-200">1. Executive Summary</h3>
             <p>
               Intelligence collected over the past 72 hours indicates a high probability of coordinated supply chain circumvention by corporate entities operating out of Port Facility B.
               <Citation id="E-014" onSelect={setSelectedCitation} />
@@ -112,7 +112,7 @@ const ExecutiveBriefing = () => {
           </section>
 
           <section>
-            <h3 className="text-xl font-bold mb-3 text-slate-800">2. Key Findings</h3>
+            <h3 className="text-xl font-bold mb-3 text-slate-200">2. Key Findings</h3>
             <ul className="list-disc pl-5 space-y-2">
               <li>
                 <strong>Financial Masking:</strong> Corp A has established three new shell entities in the past month.
@@ -130,20 +130,20 @@ const ExecutiveBriefing = () => {
           </section>
 
           <section>
-            <h3 className="text-xl font-bold mb-3 text-slate-800">3. Risk Assessment</h3>
-            <div className="bg-red-50 border-l-4 border-red-500 p-4">
-              <p className="text-red-900 font-medium">Critical Vulnerability Identified</p>
-              <p className="text-sm text-red-800 mt-1">If the current trajectory continues, unauthorized asset transfer will be completed within 48-72 hours.</p>
+            <h3 className="text-xl font-bold mb-3 text-slate-200">3. Risk Assessment</h3>
+            <div className="bg-red-500/10 border-l-4 border-red-500 p-4">
+              <p className="text-red-300 font-medium">Critical Vulnerability Identified</p>
+              <p className="text-sm text-red-300 mt-1">If the current trajectory continues, unauthorized asset transfer will be completed within 48-72 hours.</p>
             </div>
           </section>
 
           <section>
-            <h3 className="text-xl font-bold mb-3 text-slate-800">4. Recommended Actions</h3>
+            <h3 className="text-xl font-bold mb-3 text-slate-200">4. Recommended Actions</h3>
             <p>Immediate increased surveillance of Port Facility B. Initiate formal inquiry into Bank Account Z transactions.</p>
           </section>
 
-          <section className="border-t border-slate-300 pt-6">
-            <h3 className="text-xl font-bold mb-3 text-slate-800">Evidence Citations</h3>
+          <section className="border-t border-slate-700 pt-6">
+            <h3 className="text-xl font-bold mb-3 text-slate-200">Evidence Citations</h3>
             <div className="grid gap-3">
               {citations.map((citation) => (
                 <button
@@ -151,14 +151,14 @@ const ExecutiveBriefing = () => {
                   onClick={() => setSelectedCitation(citation.id)}
                   className={`w-full text-left p-4 border rounded-lg transition-colors ${
                     selectedCitation === citation.id
-                      ? 'bg-cyan-50 border-cyan-400'
-                      : 'bg-white/60 border-slate-200 hover:bg-white hover:border-slate-300'
+                      ? 'bg-cyan-500/10 border-cyan-400'
+                      : 'bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <span className="font-mono text-xs text-cyan-700 font-bold">{citation.id}</span>
-                      <span className="ml-3 font-bold text-slate-800">{citation.title}</span>
+                      <span className="font-mono text-xs text-cyan-300 font-bold">{citation.id}</span>
+                      <span className="ml-3 font-bold text-slate-200">{citation.title}</span>
                     </div>
                     <span className="text-xs font-sans text-slate-500">{citation.confidence} confidence</span>
                   </div>

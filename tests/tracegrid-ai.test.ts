@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { generateBriefing, generatePlan, getCreditModel } from "../lib/tracegrid/ai";
-import { POST } from "../app/api/intelligence/route";
+import { POST as securedPOST } from "../app/api/intelligence/route";
+import { createIntelligenceHandlers } from "../lib/tracegrid/intelligence-handler";
+import { AUTHORIZED_EMAIL } from "../lib/tracegrid/access-policy";
+const { POST } = createIntelligenceHandlers(async () => ({ subject: "controlled-administrator", email: AUTHORIZED_EMAIL, role: "administrator" }));
 import { emptyMission, missionSchema } from "../lib/tracegrid/intelligence-types";
 
 const originalFetch = globalThis.fetch;
@@ -107,6 +110,16 @@ test("invalid HTTP requests do not make billable AI calls", async () => {
     const response = await POST(new Request("https://tracegrid.test/api/intelligence", { method: "POST", body }));
     assert.equal(response.status, 400);
   }
+  assert.equal(calls, 0);
+});
+
+test("unauthenticated requests and the .ai account cannot spend Teable credits", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw new Error("Unexpected AI request"); };
+  const request = () => new Request("https://tracegrid.test/api/intelligence", { method: "POST", headers: { "x-user-email": AUTHORIZED_EMAIL }, body: JSON.stringify({ operation: "plan", mission }) });
+  assert.equal((await securedPOST(request())).status, 401);
+  const wrongAccount = createIntelligenceHandlers(async () => ({ subject: "wrong-account", email: "quintin@leveragelab.ai", role: "administrator" }));
+  assert.equal((await wrongAccount.POST(request())).status, 403);
   assert.equal(calls, 0);
 });
 

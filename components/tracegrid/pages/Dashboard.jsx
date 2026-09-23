@@ -8,12 +8,12 @@ import MissionProgressTracker from '@/components/tracegrid/components/dashboard/
 
 const Dashboard = () => {
   const lineOptions = {
-    tooltip: { trigger: 'axis', backgroundColor: 'rgba(15, 23, 42, 0.9)', borderColor: '#334155', textStyle: { color: '#e2e8f0' } },
+    tooltip: { trigger: 'axis', backgroundColor: 'rgba(16, 17, 22, 0.9)', borderColor: '#30313a', textStyle: { color: '#e4e4e7' } },
     grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-    xAxis: { type: 'category', boundaryGap: false, data: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'], axisLine: { lineStyle: { color: '#475569' } } },
-    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#1e293b' } } },
+    xAxis: { type: 'category', boundaryGap: false, data: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'], axisLine: { lineStyle: { color: '#52525b' } } },
+    yAxis: { type: 'value', splitLine: { lineStyle: { color: '#1a1b22' } } },
     series: [
-      { name: 'Signals', type: 'line', smooth: true, data: [120, 132, 101, 134, 290, 230, 210], itemStyle: { color: '#22d3ee' }, areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: 'rgba(34, 211, 238, 0.5)' }, { offset: 1, color: 'rgba(34, 211, 238, 0)' }] } } }
+      { name: 'Signals', type: 'line', smooth: true, data: [120, 132, 101, 134, 290, 230, 210], itemStyle: { color: '#a78bfa' }, areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: 'rgba(139, 92, 246, 0.5)' }, { offset: 1, color: 'rgba(139, 92, 246, 0)' }] } } }
     ]
   };
 
@@ -24,7 +24,7 @@ const Dashboard = () => {
         { name: 'OSINT', max: 100 }, { name: 'DarkWeb', max: 100 }, { name: 'Financial', max: 100 }, { name: 'Social', max: 100 }, { name: 'Corporate', max: 100 }
       ],
       shape: 'polygon', splitNumber: 4,
-      axisName: { color: '#94a3b8' },
+      axisName: { color: '#a1a1aa' },
       splitLine: { lineStyle: { color: ['rgba(255, 255, 255, 0.1)'] } },
       splitArea: { show: false },
       axisLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.2)' } }

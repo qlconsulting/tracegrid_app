@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
+import { TraceGridMark } from '@/components/tracegrid/brand';
 
 const NAV_ITEMS = [
   { path: '/', label: 'Dashboard', icon: 'PieChart' },
@@ -24,9 +25,7 @@ const Sidebar = () => {
   return (
     <div className="w-64 h-screen flex-shrink-0 glass-panel rounded-none flex flex-col z-10 relative">
       <div className="p-6 flex items-center gap-3 border-b border-white/5">
-        <div className="w-8 h-8 rounded-sm bg-cyan-500/20 border border-cyan-500/50 flex items-center justify-center text-cyan-400">
-          <SafeIcon name="Hexagon" size={18} />
-        </div>
+        <TraceGridMark size="md" priority />
         <h1 className="text-xl font-bold tracking-wider text-white">TRACE<span className="text-cyan-400">GRID</span></h1>
       </div>
 

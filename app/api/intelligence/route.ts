@@ -1,54 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { z } from "zod";
-import { generateBriefing, generatePlan, getCreditModel, IntelligenceError } from "@/lib/tracegrid/ai";
-import { missionSchema } from "@/lib/tracegrid/intelligence-types";
+import { createIntelligenceHandlers } from "@/lib/tracegrid/intelligence-handler";
+import { platformIdentity } from "@/lib/tracegrid/runtime/bootstrap";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
-
-const requestSchema = z.discriminatedUnion("operation", [
-  z.object({ operation: z.literal("plan"), mission: missionSchema }),
-  z.object({ operation: z.literal("briefing"), mission: missionSchema.optional() }),
-]);
-
-function failure(error: unknown) {
-  if (error instanceof IntelligenceError) return Response.json({ error: error.message }, { status: error.status });
-  if (error instanceof Anthropic.APIError) {
-    const status = error.status === 402 ? 402 : error.status === 429 ? 429 : 503;
-    const message = status === 402
-      ? "Insufficient Teable credits. Add credits to your workspace to continue."
-      : status === 429
-        ? "The Teable AI usage limit has been reached. Check your credits or try again shortly."
-        : "Teable AI could not complete this request. Please try again shortly.";
-    return Response.json({ error: message }, { status });
-  }
-  console.error("TraceGrid AI request failed", { name: error instanceof Error ? error.name : "UnknownError" });
-  return Response.json({ error: "The AI response could not be completed. Please try again." }, { status: 502 });
-}
-
-export async function GET() {
-  try {
-    const model = await getCreditModel();
-    return Response.json({ enabled: true, billing: "teable-credits", modelLabel: model.label });
-  } catch (error) { return failure(error); }
-}
-
-export async function POST(request: Request) {
-  let input: z.infer<typeof requestSchema>;
-  try {
-    const body = await request.text();
-    if (body.length > 16000) return Response.json({ error: "The mission description is too long." }, { status: 413 });
-    const parsed = requestSchema.safeParse(JSON.parse(body));
-    if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Check the mission details." }, { status: 400 });
-    input = parsed.data;
-  } catch {
-    return Response.json({ error: "Send a valid mission request." }, { status: 400 });
-  }
-
-  try {
-    const result = input.operation === "plan"
-      ? await generatePlan(input.mission)
-      : await generateBriefing(input.mission);
-    return Response.json(result);
-  } catch (error) { return failure(error); }
-}
+export const { GET, POST } = createIntelligenceHandlers(request => platformIdentity.authenticate(request));

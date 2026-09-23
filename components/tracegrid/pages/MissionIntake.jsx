@@ -114,7 +114,7 @@ const MissionIntake = () => {
             <button type="button" onClick={() => toast.success('Draft retained in this workspace.')} className="px-6 py-2.5 rounded-lg font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
               Save Draft
             </button>
-            <button type="submit" disabled={isGenerating || !ready} className="px-6 py-2.5 rounded-lg font-medium bg-cyan-600 hover:bg-cyan-500 text-white shadow-[0_0_15px_rgba(34,211,238,0.3)] transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait">
+            <button type="submit" disabled={isGenerating || !ready} className="px-6 py-2.5 rounded-lg font-medium bg-cyan-600 hover:bg-cyan-500 text-white shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait">
               <SafeIcon name={isGenerating ? 'Loader' : 'Play'} size={16} className={isGenerating ? 'animate-spin' : ''} />
               {isGenerating ? 'Planning with Teable AI…' : 'Initialize Collection'}
             </button>

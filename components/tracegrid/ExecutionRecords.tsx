@@ -1,0 +1,29 @@
+"use client";
+
+import { useRuntimeRegistry } from "./runtime-state";
+
+export function ExecutionRecords({ qa = false }: { qa?: boolean }) {
+  const { registry, readiness, error } = useRuntimeRegistry();
+  return (
+    <section className="glass-panel rounded-xl p-5">
+      <h2 className="mb-1 text-base font-medium text-white">{qa ? "Agent Results · Validation & QA/QC" : "Agent Execution Records"}</h2>
+      <p className="mb-4 text-xs text-slate-500">Every result retains its mission, task, assigned agent, connection, tool, and execution reference.</p>
+      {!readiness?.ready ? <p className="text-xs text-amber-300">{error || "Durable execution records are unavailable. No external collection or validation is being claimed."}</p> : !registry.invocations.length ? <p className="text-xs text-slate-400">No provider or MCP task has run.</p> : <div className="space-y-3">
+        {registry.invocations.slice(0, 25).map(run => {
+          const handoff = registry.handoffs.find(item => item.invocationId === run.id);
+          return <details key={run.id} className="rounded-lg border border-slate-800 bg-slate-950/30 p-3">
+            <summary className="cursor-pointer text-sm text-slate-200">{run.taskId} · {run.status} <span className="ml-2 text-xs text-slate-500">{run.agentId} · {run.durationMs == null ? 'Timing pending' : `${run.durationMs}ms`}</span></summary>
+            <dl className="my-3 grid gap-2 text-xs text-slate-400 sm:grid-cols-2">
+              <div><dt className="text-slate-500">Mission</dt><dd>{run.missionId}</dd></div><div><dt className="text-slate-500">Connection / tool</dt><dd className="break-all">{run.connectionId} / {run.toolId}</dd></div>
+              <div><dt className="text-slate-500">Invocation</dt><dd className="break-all">{run.id}</dd></div><div><dt className="text-slate-500">External reference</dt><dd>{run.externalRequestReference || 'Not supplied by provider'}</dd></div>
+              <div><dt className="text-slate-500">Started / finished</dt><dd>{run.startedAt} / {run.finishedAt || 'In progress'}</dd></div><div><dt className="text-slate-500">Validation / QA handoff</dt><dd>{handoff?.stage || 'Pending'} · {handoff?.outcome || 'Not recorded'}</dd></div>
+            </dl>
+            {run.error && <p className="mb-3 text-xs text-red-300">{run.error.code}: {run.error.message}</p>}
+            {run.result !== undefined && <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-slate-900 p-3 text-xs text-slate-300">{JSON.stringify(run.result, null, 2)}</pre>}
+            {registry.evidence.filter(item => item.invocationId === run.id).map(evidence => <p key={evidence.id} className="mt-3 break-all text-xs text-slate-500">Evidence {evidence.id} · {evidence.validation} validation · SHA-256 {evidence.digest}</p>)}
+          </details>;
+        })}
+      </div>}
+    </section>
+  );
+}

@@ -23,7 +23,7 @@ const MissionProgressTracker = () => {
       </div>
 
       <div className="h-2 rounded-full bg-slate-800 overflow-hidden mb-6">
-        <div className="h-full w-[42%] rounded-full bg-cyan-500 shadow-[0_0_12px_rgba(34,211,238,0.55)]" />
+        <div className="h-full w-[42%] rounded-full bg-cyan-500 shadow-[0_0_12px_rgba(139,92,246,0.55)]" />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

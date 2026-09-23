@@ -9,19 +9,25 @@ import AgentFailureAlerts from '@/components/tracegrid/components/agents/AgentFa
 import AgentPerformanceAnalytics from '@/components/tracegrid/components/agents/AgentPerformanceAnalytics';
 import AgentRunHistory from '@/components/tracegrid/components/agents/AgentRunHistory';
 import AgentRetryPolicy from '@/components/tracegrid/components/agents/AgentRetryPolicy';
-import { MOCK_AGENTS, MOCK_AGENT_RUN_HISTORY } from '@/components/tracegrid/data/mockData';
+import { MOCK_AGENTS } from '@/components/tracegrid/data/mockData';
+import { RuntimeDependencyNotice, runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { motion } from 'framer-motion';
 
 const AgentOpsCenter = () => {
-  const [pausedAgents, setPausedAgents] = useState([]);
+  const runtime = useRuntimeRegistry();
   const [openHistory, setOpenHistory] = useState([]);
-
-  const toggleAgentTask = (agentId) => {
-    setPausedAgents((current) =>
-      current.includes(agentId)
-        ? current.filter((id) => id !== agentId)
-        : [...current, agentId]
-    );
+  const [notice, setNotice] = useState('');
+  const [executing, setExecuting] = useState(false);
+  const agents = runtime.registry.agents.length ? runtime.registry.agents : MOCK_AGENTS.map(({ id, name, role }) => ({ id, name, role }));
+  const executeAssignedTask = async (taskId) => {
+    if (!taskId || executing) return;
+    setExecuting(true);
+    try {
+      const result = await runtimeCommand({ action: 'execute', taskId });
+      setNotice(`Task ${result.taskId}: ${result.status}${result.error ? ` — ${result.error.message}` : ''}`);
+      await runtime.refresh();
+    } catch (error) { setNotice(error.message); }
+    finally { setExecuting(false); }
   };
 
   const toggleRunHistory = (agentId) => {
@@ -39,18 +45,22 @@ const AgentOpsCenter = () => {
           <h1 className="text-2xl font-bold text-white mb-2">Agent Operations Center</h1>
           <p className="text-slate-400 text-sm">Monitoring autonomous collection and processing agents.</p>
         </div>
-        <button className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-sm flex items-center gap-2 transition-colors">
+        <button onClick={runtime.refresh} disabled={runtime.loading} className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-sm flex items-center gap-2 transition-colors">
           <SafeIcon name="RefreshCw" size={14} /> Sync Status
         </button>
       </header>
 
-      <AgentPerformanceAnalytics />
+      <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
+      {notice && <div role="status" className="rounded-lg border border-slate-700 p-3 text-sm text-slate-300">{notice}</div>}
+      <AgentPerformanceAnalytics invocations={runtime.registry.invocations} agents={agents} available={runtime.readiness?.ready} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {MOCK_AGENTS.map((agent, i) => {
-          const isPaused = pausedAgents.includes(agent.id);
+        {agents.map((agent, i) => {
+          const task = runtime.registry.tasks.find(item => item.agentId === agent.id && item.status !== 'finished');
+          const runs = runtime.registry.invocations.filter(item => item.agentId === agent.id);
+          const latest = runs[0];
           const isHistoryOpen = openHistory.includes(agent.id);
-          const displayedStatus = isPaused ? 'Paused' : agent.status;
+          const displayedStatus = !runtime.readiness?.ready ? 'Blocked' : task?.status || latest?.status || 'Not configured';
 
           return (
             <motion.div
@@ -79,9 +89,9 @@ const AgentOpsCenter = () => {
                   <div>
                     <div className="flex justify-between text-xs mb-1.5">
                       <span className="text-slate-400">Current Task</span>
-                      <span className="text-slate-300 truncate max-w-[150px]" title={agent.task}>{agent.task}</span>
+                      <span className="text-slate-300 truncate max-w-[150px]" title={task?.id || 'No durable task is assigned'}>{task?.id || 'No assigned task'}</span>
                     </div>
-                    <ProgressBar progress={agent.progress} color={agent.status === 'Active' ? 'bg-cyan-500' : 'bg-purple-500'} />
+                    <ProgressBar progress={latest?.status === 'succeeded' ? 100 : 0} color="bg-cyan-500" />
                   </div>
                 </div>
 
@@ -89,31 +99,32 @@ const AgentOpsCenter = () => {
                   <span className="text-xs text-slate-500">Task Controls</span>
                   <button
                     type="button"
-                    onClick={() => toggleAgentTask(agent.id)}
+                    onClick={() => executeAssignedTask(task?.id)}
+                    disabled={!runtime.readiness?.canExecute || !task || task.status !== 'queued' || executing}
                     className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md text-xs flex items-center gap-1.5 transition-colors"
-                    aria-label={`${isPaused ? 'Resume' : 'Pause'} ${agent.name}`}
+                    aria-label={`Execute assigned task for ${agent.name}`}
                   >
-                    <SafeIcon name={isPaused ? 'Play' : 'Pause'} size={12} />
-                    {isPaused ? 'Resume' : 'Pause'}
+                    <SafeIcon name="Play" size={12} />
+                    {executing ? 'Executing…' : 'Run Task'}
                   </button>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 pt-4 border-t border-slate-800/50">
                   <div className="text-center">
                     <div className="text-xs text-slate-500 mb-1">Confidence</div>
-                    <div className="text-sm font-medium text-white">{agent.confidence}%</div>
+                    <div className="text-sm font-medium text-white">—</div>
                   </div>
                   <div className="text-center border-x border-slate-800/50">
                     <div className="text-xs text-slate-500 mb-1">Runtime</div>
-                    <div className="text-sm font-medium text-white">{agent.runtime}</div>
+                    <div className="text-sm font-medium text-white">{latest?.durationMs == null ? '—' : `${latest.durationMs}ms`}</div>
                   </div>
                   <div className="text-center">
                     <div className="text-xs text-slate-500 mb-1">Activity</div>
-                    <div className="text-sm font-medium text-white">{agent.lastActivity}</div>
+                    <div className="text-sm font-medium text-white">{latest?.finishedAt ? new Date(latest.finishedAt).toLocaleTimeString() : '—'}</div>
                   </div>
                 </div>
 
-                <AgentRetryPolicy agent={agent} />
+                <fieldset disabled><AgentRetryPolicy agent={agent} /></fieldset>
 
                 <button
                   type="button"
@@ -131,7 +142,7 @@ const AgentOpsCenter = () => {
 
                 {isHistoryOpen && (
                   <div id={`run-history-${agent.id}`}>
-                    <AgentRunHistory runs={MOCK_AGENT_RUN_HISTORY[agent.id] || []} />
+                    <AgentRunHistory runs={runs.map(run => ({ id: run.id, activity: `${run.taskId} · ${run.toolId}${run.error ? ` · ${run.error.message}` : ''}`, timestamp: run.finishedAt || run.startedAt, status: run.status }))} />
                   </div>
                 )}
               </GlassPanel>
@@ -140,7 +151,7 @@ const AgentOpsCenter = () => {
         })}
       </div>
 
-      <AgentFailureAlerts />
+      <AgentFailureAlerts invocations={runtime.registry.invocations} available={runtime.readiness?.ready} />
     </div>
   );
 };

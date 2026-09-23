@@ -1,0 +1,159 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { RuntimeFailure, type AdapterResult, type Connection, type CredentialVault, type JsonObject, type ToolAdapter, type ToolDefinition, type ExecutionPermit } from "./contracts";
+import { compileInputContract, digest, toolIdentity, validateArguments } from "./validation";
+import { createSafeTransport, type SafeTransport } from "./network";
+import { deadline, sanitize } from "./sanitize";
+
+type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
+export type VerifiedProviderTool = { catalogKey: string; toolSlug: string; provider: string; inputSchema: JsonObject; effect: "read" | "write"; safeCapabilityProbe: boolean };
+export type ManagedCall = (alias: string, input: { toolSlug: string; arguments: JsonObject }) => Promise<{ data: unknown; error: string | null; logId?: string }>;
+
+function assertSuccessfulResponse(value: unknown, reference?: string) {
+  const data = value as { successful?: boolean; success?: boolean; isError?: boolean; error?: unknown; status?: string } | null;
+  if (data?.successful === false || data?.success === false || data?.isError === true || data?.error || ["error", "failed", "failure"].includes(data?.status?.toLowerCase?.() ?? "")) throw new RuntimeFailure("provider_error", "The provider returned an explicit operation failure.", 502, reference);
+}
+
+export function createAdapters(options: {
+  vault: CredentialVault; allowedOrigins: readonly string[]; providerCatalog: readonly VerifiedProviderTool[]; managedCall: ManagedCall;
+  /** Injection is only available to server composition/tests, never an HTTP request. */
+  transportFactory?: TransportFactory;
+}): Record<"mcp" | "api" | "managed", ToolAdapter> {
+  const transportFor = options.transportFactory ?? ((connection, headers) => createSafeTransport(connection.endpoint, options.allowedOrigins, headers));
+  async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Only remote MCP Streamable HTTP is supported. Local stdio, legacy SSE, and interactive OAuth discovery are unavailable.");
+    const credential = await options.vault.resolve(connection.credential);
+    const network = transportFor(connection, credential.headers);
+    const client = new Client({ name: "TraceGrid", version: "1.0.0" }, { capabilities: {} });
+    const transport = new StreamableHTTPClientTransport(new URL(connection.endpoint), {
+      fetch: network.fetch,
+      reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 1000, maxReconnectionDelay: 1000, reconnectionDelayGrowFactor: 1 },
+    });
+    client.onerror = () => { /* Errors are returned through the execution record, never logged with transport data. */ };
+    try {
+      await client.connect(transport, { timeout: 15000, signal });
+      if (!client.getServerCapabilities()?.tools) throw new RuntimeFailure("tool_unavailable", "The MCP initialize response does not advertise tool capability.");
+      return await deadline(operation(client, credential.secretValues), 30000);
+    } catch (error) {
+      if (error instanceof RuntimeFailure) throw error;
+      const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
+      if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
+      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", "The MCP server requires an app-granted bearer credential. Interactive MCP OAuth is not supported.", 401);
+      throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
+    } finally {
+      await client.close().catch(() => undefined);
+      await network.close().catch(() => undefined);
+    }
+  }
+  async function discover(client: Client, connection: Connection, secrets: string[], signal?: AbortSignal): Promise<ToolDefinition[]> {
+    const tools: ToolDefinition[] = [];
+    const seen = new Set<string>();
+    const names = new Set<string>();
+    let cursor: string | undefined;
+    let catalogBytes = 0;
+    for (let page = 0; page < 20; page++) {
+      const result = await client.listTools(cursor ? { cursor } : {}, { timeout: 10000, signal });
+      for (const tool of result.tools) {
+        catalogBytes += Buffer.byteLength(JSON.stringify(tool));
+        if (catalogBytes > 1024 * 1024 || tool.name.length > 128 || !tool.name.length) throw new RuntimeFailure("tool_unavailable", "The MCP catalog or tool identifiers exceed the supported bounds.");
+        if (tools.length >= 500 || names.has(tool.name)) throw new RuntimeFailure("tool_unavailable", "The MCP tool catalog exceeds supported limits or contains duplicate names.");
+        names.add(tool.name);
+        if (sanitize(tool.name, secrets) !== tool.name) throw new RuntimeFailure("tool_unavailable", "The remote tool catalog contains credential data.");
+        const inputSchema = sanitize(tool.inputSchema, secrets) as JsonObject;
+        let available = digest(inputSchema) === digest(tool.inputSchema);
+        try { compileInputContract(inputSchema); } catch { available = false; }
+        tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title: String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160), inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
+      }
+      if (!result.nextCursor) return tools;
+      if (seen.has(result.nextCursor)) throw new RuntimeFailure("tool_unavailable", "The MCP server repeated a pagination cursor.");
+      seen.add(result.nextCursor);
+      cursor = result.nextCursor;
+    }
+    throw new RuntimeFailure("tool_unavailable", "The MCP catalog requires more than the supported 20 discovery pages.");
+  }
+  const mcp: ToolAdapter = {
+    check: connection => withMcp(connection, async (client, secrets) => ({ tools: await discover(client, connection, secrets), server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } })),
+    execute: (connection, tool, args, permit) => withMcp(connection, async (client, secrets) => {
+      // Re-discover the server's current contract; stale schemas may not silently authorize a changed tool.
+      const actual = (await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
+      if (!actual?.available || actual.schemaDigest !== tool.schemaDigest || actual.id !== tool.id) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
+      validateArguments(actual.inputSchema, args);
+      // Discovery may take time; re-check both the app credential and task grant at dispatch.
+      await options.vault.resolve(connection.credential);
+      await permit.beforeDispatch();
+      const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: 15000, signal: permit.signal });
+      if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
+      return { data: result, secretValues: secrets };
+    }, permit.signal),
+  };
+
+  async function apiCall(connection: Connection, tool: ToolDefinition, args: JsonObject, permit?: ExecutionPermit): Promise<AdapterResult> {
+    if (connection.transport !== "https-json" || !tool.api) throw new RuntimeFailure("tool_unavailable", "This API tool does not have a registered HTTPS operation.");
+    validateArguments(tool.inputSchema, args);
+    if (!tool.api.path.startsWith("/") || tool.api.path.startsWith("//") || tool.api.path.includes("?") || tool.api.path.includes("#")) throw new RuntimeFailure("destination_blocked", "API tool paths must be fixed local paths without embedded query parameters.");
+    const url = new URL(tool.api.path, connection.endpoint);
+    if (url.origin !== new URL(connection.endpoint).origin) throw new RuntimeFailure("destination_blocked", "The tool cannot change the connection origin.");
+    for (const key of tool.api.queryKeys) if (args[key] !== undefined) {
+      if (typeof args[key] === "object") throw new RuntimeFailure("invalid_arguments", "Registered query arguments must be scalar values.", 400);
+      url.searchParams.set(key, String(args[key]));
+    }
+    if (["GET", "HEAD"].includes(tool.api.method) && tool.api.sendJsonBody) throw new RuntimeFailure("tool_unavailable", "Read-only API probes cannot send an unreviewed request body.");
+    const credential = await options.vault.resolve(connection.credential);
+    const network = transportFor(connection, credential.headers);
+    try {
+      await permit?.beforeDispatch();
+      const response = await network.fetch(url, { signal: permit?.signal, method: tool.api.method, headers: { Accept: "application/json", ...(tool.api.sendJsonBody ? { "Content-Type": "application/json" } : {}) }, body: tool.api.sendJsonBody ? JSON.stringify(args) : undefined });
+      const rawReference = response.headers.get("x-request-id") ?? response.headers.get("request-id");
+      const externalRequestReference = rawReference ? String(sanitize(rawReference, credential.secretValues)).slice(0, 200) : undefined;
+      if (response.status === 401 || response.status === 403) throw new RuntimeFailure("authentication_required", "The API rejected this app's credential or its scopes.", 401, externalRequestReference);
+      if (!response.ok) throw new RuntimeFailure("provider_error", `The API operation returned HTTP ${response.status}.`, 502, externalRequestReference);
+      const data = tool.api.method === "HEAD" ? { status: response.status } : await response.json();
+      assertSuccessfulResponse(data, externalRequestReference);
+      return { data, secretValues: credential.secretValues, externalRequestReference };
+    } finally { await network.close(); }
+  }
+  const api: ToolAdapter = {
+    async check(connection, tools) {
+      const probe = tools.find(tool => tool.connectionId === connection.id && tool.available && tool.effect === "read" && tool.approvedForHarmlessTest && tool.api && ["GET", "HEAD"].includes(tool.api.method) && compileInputContract(tool.inputSchema)({}));
+      if (!probe) throw new RuntimeFailure("tool_unavailable", "Register a reviewed, no-argument GET/HEAD capability probe before checking this API connection.");
+      await apiCall(connection, probe, {});
+      return { tools };
+    },
+    execute: apiCall,
+  };
+  function providerTool(connection: Connection, tool: ToolDefinition) {
+    const verified = options.providerCatalog.find(item => item.catalogKey === tool.catalogKey && item.toolSlug === tool.remoteName && item.provider === (connection.credential.kind !== "none" ? connection.credential.provider : undefined));
+    if (!verified || tool.source !== "verified-provider-catalog" || digest(verified.inputSchema) !== tool.schemaDigest) throw new RuntimeFailure("tool_unavailable", "This provider tool must be registered from a verified platform tool search. Arbitrary tool slugs cannot execute.");
+    return verified;
+  }
+  async function managedExecute(connection: Connection, tool: ToolDefinition, args: JsonObject, permit?: ExecutionPermit): Promise<AdapterResult> {
+    const verified = providerTool(connection, tool);
+    validateArguments(verified.inputSchema, args);
+    await options.vault.assertManagedGrant(connection.credential);
+    if (connection.credential.kind !== "managed") throw new RuntimeFailure("authentication_required", "A managed app connection is required.", 401);
+    await permit?.beforeDispatch();
+    const response = await deadline(options.managedCall(connection.credential.alias, { toolSlug: verified.toolSlug, arguments: args }), 20000);
+    if (response.error) throw new RuntimeFailure("provider_error", "The managed provider returned an explicit operation failure.", 502, response.logId);
+    assertSuccessfulResponse(response.data, response.logId);
+    return { data: response.data, externalRequestReference: response.logId };
+  }
+  const managed: ToolAdapter = {
+    async check(connection) {
+      const provider = connection.credential.kind === "managed" ? connection.credential.provider : undefined;
+      const tools: ToolDefinition[] = options.providerCatalog.filter(item => item.provider === provider).map(item => ({
+        id: toolIdentity(connection.id, item.toolSlug), connectionId: connection.id, connectionRevision: connection.revision,
+        remoteName: item.toolSlug, title: item.toolSlug, inputSchema: item.inputSchema, schemaDigest: digest(item.inputSchema),
+        catalogKey: item.catalogKey, source: "verified-provider-catalog", effect: item.effect, available: true,
+        approvedForHarmlessTest: item.safeCapabilityProbe && item.effect === "read",
+      }));
+      const probe = tools.find(tool => {
+        try { const verified = providerTool(connection, tool); return verified.safeCapabilityProbe && verified.effect === "read" && compileInputContract(verified.inputSchema)({}); } catch { return false; }
+      });
+      if (!probe) throw new RuntimeFailure("tool_unavailable", "A verified read-only provider capability probe is required. Select a provider and authorize it through Teable.");
+      await managedExecute(connection, probe, {});
+      return { tools };
+    },
+    execute: managedExecute,
+  };
+  return { mcp, api, managed };
+}

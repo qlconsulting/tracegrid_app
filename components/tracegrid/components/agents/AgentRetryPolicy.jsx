@@ -8,9 +8,9 @@ const getDefaultPolicy = (agent) => {
   const criticalAgents = ['Mission Conductor', 'QA/QC Agent', 'Validation Agent'];
 
   return {
-    enabled: true,
-    attempts: criticalAgents.includes(agent.name) ? 4 : 3,
-    delay: criticalAgents.includes(agent.name) ? '60s' : '30s',
+    enabled: false,
+    attempts: 1,
+    delay: 'Manual',
     escalation: criticalAgents.includes(agent.name) ? 'Mission Conductor' : 'QA/QC Agent'
   };
 };

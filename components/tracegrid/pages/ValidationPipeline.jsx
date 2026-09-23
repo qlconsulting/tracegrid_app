@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { ExecutionRecords } from '@/components/tracegrid/ExecutionRecords';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import { MOCK_PIPELINE_STEPS } from '@/components/tracegrid/data/mockData';
@@ -16,6 +17,8 @@ const ValidationPipeline = () => {
         <p className="text-slate-400 text-sm">Automated evidence verification and corroboration stages.</p>
       </header>
 
+      <ExecutionRecords qa />
+      <p className="text-xs text-slate-500">Supplied demonstration workflow — these example signals are separate from actual agent execution records.</p>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           {MOCK_PIPELINE_STEPS.map((step, i) => (

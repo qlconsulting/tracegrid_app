@@ -42,8 +42,8 @@ const EntityGraph = () => {
     const data = {
       nodes: [
         { id: '0', name: 'Project Omega', symbolSize: 40, category: 0, itemStyle: { color: '#c084fc' } },
-        { id: '1', name: 'Corp A', symbolSize: 25, category: 1, itemStyle: { color: '#22d3ee' } },
-        { id: '2', name: 'Corp B', symbolSize: 15, category: 1, itemStyle: { color: '#06b6d4' } },
+        { id: '1', name: 'Corp A', symbolSize: 25, category: 1, itemStyle: { color: '#a78bfa' } },
+        { id: '2', name: 'Corp B', symbolSize: 15, category: 1, itemStyle: { color: '#8b5cf6' } },
         { id: '3', name: 'Person X', symbolSize: 20, category: 2, itemStyle: { color: '#4ade80' } },
         { id: '4', name: 'Port Facility', symbolSize: 30, category: 3, itemStyle: { color: '#f87171' } },
         { id: '5', name: 'Bank Account Z', symbolSize: 15, category: 4, itemStyle: { color: '#fbbf24' } }
@@ -97,14 +97,14 @@ const EntityGraph = () => {
         { type: 'inverse', title: 'None' }
       ],
       selectorLabel: {
-        color: '#67e8f9',
-        borderColor: '#334155',
+        color: '#c4b5fd',
+        borderColor: '#30313a',
         borderWidth: 1,
         borderRadius: 4,
         padding: [4, 8]
       },
       textStyle: {
-        color: '#cbd5e1'
+        color: '#d4d4d8'
       },
       data: ['Event/Project', 'Organization', 'Person', 'Location', 'Financial Entity']
     },
@@ -129,7 +129,7 @@ const EntityGraph = () => {
         label: {
           show: true,
           position: 'right',
-          color: '#cbd5e1',
+          color: '#d4d4d8',
           distance: 10
         },
         force: {
@@ -137,7 +137,7 @@ const EntityGraph = () => {
           edgeLength: [120, 180],
           gravity: 0.12
         },
-        lineStyle: { color: '#475569', opacity: 0.6, width: 2, curveness: 0.1 },
+        lineStyle: { color: '#52525b', opacity: 0.6, width: 2, curveness: 0.1 },
         emphasis: { focus: 'adjacency', lineStyle: { width: 4 } }
       }
     ]

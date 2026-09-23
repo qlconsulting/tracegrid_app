@@ -1,0 +1,102 @@
+import { randomUUID } from "node:crypto";
+import { AUTHORIZED_EMAIL } from "../access-policy";
+import { RuntimeFailure, type Identity, type IdentitySource, type Invocation, type RuntimeStore, type TaskContext, type ToolAdapter } from "./contracts";
+import { digest, validateArguments } from "./validation";
+import { deadline, safeFailure, sanitize } from "./sanitize";
+
+export function requireAdministrator(identity: Identity): void {
+  if (identity.role !== "administrator" || identity.email.trim().toLowerCase() !== AUTHORIZED_EMAIL) throw new RuntimeFailure("permission_denied", "Only the authorized TraceGrid administrator can change this configuration.", 403);
+}
+export function authorizeTask(context: TaskContext, identity: Identity): void {
+  const { task, mission, agent, connection, tool, grant } = context;
+  if (!mission.authorizedSubjects.includes(identity.subject)) throw new RuntimeFailure("permission_denied", "This identity is not assigned to the mission.", 403);
+  if (identity.role === "administrator") requireAdministrator(identity);
+  else if (identity.taskId !== task.id || identity.missionId !== mission.id) throw new RuntimeFailure("permission_denied", "The runtime identity is not authorized for this task.", 403);
+  if (mission.state !== "active" || !agent.enabled || agent.missionId !== mission.id || task.missionId !== mission.id || task.agentId !== agent.id) throw new RuntimeFailure("permission_denied", "The mission or assigned agent is inactive or mismatched.", 403);
+  if (!connection.enabled) throw new RuntimeFailure("connection_disabled", "This connection is disabled.");
+  if (task.connectionId !== connection.id || task.toolId !== tool.id || tool.connectionId !== connection.id) throw new RuntimeFailure("permission_denied", "The task references a different connection or tool identity.", 403);
+  if (!tool.available || tool.connectionRevision !== connection.revision) throw new RuntimeFailure("tool_unavailable", "This tool is unavailable. Check discovery and its input contract.");
+  if (!grant?.enabled || grant.agentId !== agent.id || grant.connectionId !== connection.id || grant.toolId !== tool.id || grant.schemaDigest !== tool.schemaDigest || grant.connectionRevision !== connection.revision) throw new RuntimeFailure("permission_denied", "The assigned agent does not have this tool grant, or it was revoked.", 403);
+  if (connection.health !== "Connected" || !connection.lastCheckedAt) throw new RuntimeFailure("not_configured", "The connection needs a successful live capability check before execution.");
+  validateArguments(tool.inputSchema, task.arguments);
+  if (task.purpose === "harmless-test" && (tool.effect !== "read" || !tool.approvedForHarmlessTest)) throw new RuntimeFailure("approval_required", "A harmless test requires a reviewed read-only tool.", 403);
+  if (tool.effect !== "read") {
+    const boundDigest = digest({ taskId: task.id, missionId: mission.id, agentId: agent.id, connectionId: connection.id, connectionRevision: connection.revision, toolId: tool.id, arguments: task.arguments, schemaDigest: tool.schemaDigest });
+    if (!task.writeApproval || task.writeApproval.approvedBy !== AUTHORIZED_EMAIL || task.writeApproval.taskDigest !== boundDigest) throw new RuntimeFailure("approval_required", "This exact task requires explicit administrator approval before any external mutation.", 403);
+  }
+}
+
+export function createAgentRuntime(dependencies: {
+  identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; timeoutMs?: number;
+}) {
+  async function identity(request?: Request) {
+    const actor = await dependencies.identity.authenticate(request);
+    if (!actor) throw new RuntimeFailure("authentication_required", "TraceGrid requires a verified platform identity. Sign-in has not been configured.", 401);
+    return actor;
+  }
+  function storage() {
+    if (!dependencies.store?.durable) throw new RuntimeFailure("storage_unavailable", "Durable configuration and task storage is not connected. No external request was made.", 503);
+    return dependencies.store;
+  }
+  async function execute(taskId: string, request?: Request): Promise<Invocation> {
+    const actor = await identity(request);
+    const store = storage();
+    let context: TaskContext;
+    try {
+      const loaded = await store.loadTask(taskId, actor);
+      if (!loaded) throw new RuntimeFailure("permission_denied", "The task is unavailable to this identity.", 403);
+      context = loaded;
+      authorizeTask(context, actor);
+    } catch (error) {
+      await store.recordRejectedAttempt(taskId, actor, safeFailure(error));
+      throw error;
+    }
+    // The durable adapter must atomically re-check the registry revision and claims.
+    // A revoked permission or disabled connection cannot acquire a new reservation.
+    const reservation = await store.reserveInvocation(context, actor);
+    if (!reservation.acquired) {
+      if (reservation.invocation.status === "running") throw new RuntimeFailure("task_busy", "This task is already running. No duplicate call was made.");
+      return reservation.invocation;
+    }
+    const record = reservation.invocation;
+    const started = Date.now();
+    let evidence: Parameters<RuntimeStore["finishInvocation"]>[1] = [];
+    try {
+      // Re-read immediately before transport execution, including revocations after reservation.
+      const latest = await store.loadTask(taskId, actor);
+      if (!latest || latest.revision !== context.revision) throw new RuntimeFailure("permission_denied", "Task permissions or configuration changed before execution.", 403);
+      authorizeTask(latest, actor);
+      const limit = dependencies.timeoutMs ?? 30000;
+      const signal = AbortSignal.timeout(limit);
+      const beforeDispatch = async () => {
+        if (signal.aborted) throw new RuntimeFailure("timeout", "The task deadline elapsed before tool dispatch.", 504);
+        const dispatchContext = await store.loadTask(taskId, actor);
+        if (!dispatchContext || dispatchContext.revision !== context.revision) throw new RuntimeFailure("permission_denied", "The tool grant or configuration changed before dispatch.", 403);
+        authorizeTask(dispatchContext, actor);
+        if (signal.aborted) throw new RuntimeFailure("timeout", "The task deadline elapsed before tool dispatch.", 504);
+      };
+      const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch }), limit);
+      const result = sanitize(output.data, output.secretValues);
+      record.result = result;
+      record.status = "succeeded";
+      record.externalRequestReference = output.externalRequestReference ? String(sanitize(output.externalRequestReference, output.secretValues)).slice(0, 200) : null;
+      evidence = [{ id: randomUUID(), invocationId: record.id, missionId: record.missionId, taskId: record.taskId, agentId: record.agentId, connectionId: record.connectionId, toolId: record.toolId, collectedAt: new Date().toISOString(), digest: digest(result), data: result, validation: "pending" }];
+    } catch (error) {
+      record.error = safeFailure(error);
+      if (error instanceof RuntimeFailure && error.externalRequestReference) record.externalRequestReference = String(sanitize(error.externalRequestReference)).slice(0, 200);
+      record.status = record.error.code === "timeout" ? "indeterminate" : ["permission_denied", "connection_disabled", "authentication_required", "not_configured", "tool_unavailable", "approval_required"].includes(record.error.code) ? "blocked" : "failed";
+    }
+    record.finishedAt = new Date().toISOString();
+    record.durationMs = Date.now() - started;
+    try {
+      await store.finishInvocation(record, evidence, {
+        invocationId: record.id, missionId: record.missionId, taskId: record.taskId,
+        stage: record.status === "succeeded" ? "validation" : "blocked-requirement",
+        outcome: record.status === "succeeded" ? "collected" : record.status === "blocked" ? "blocked" : "failed",
+        evidenceIds: evidence.map(item => item.id), error: record.error,
+      });
+    } catch { throw new RuntimeFailure("audit_unavailable", "The execution result could not be recorded. Do not retry: reconcile the reserved task with the provider first.", 503); }
+    return record;
+  }
+  return { execute, identity, storage };
+}

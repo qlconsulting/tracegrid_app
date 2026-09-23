@@ -7,31 +7,25 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 
 const periods = ['24h', '7d', '30d'];
 
-const performanceByPeriod = {
-  '24h': { success: 96.8, latency: '1.8s', throughput: '1,284', recovery: '92%', trend: [72, 81, 76, 88, 84, 93, 97] },
-  '7d': { success: 95.4, latency: '2.1s', throughput: '8,942', recovery: '89%', trend: [68, 74, 79, 83, 80, 91, 95] },
-  '30d': { success: 94.7, latency: '2.4s', throughput: '37,618', recovery: '87%', trend: [64, 69, 75, 78, 82, 89, 94] }
-};
-
-const agentMetrics = [
-  { name: 'QA/QC Agent', success: 99.2, jobs: 1842, trend: 'up' },
-  { name: 'Mission Conductor', success: 98.7, jobs: 964, trend: 'up' },
-  { name: 'Validation Agent', success: 97.6, jobs: 1357, trend: 'up' },
-  { name: 'Browser Collector', success: 91.8, jobs: 2241, trend: 'down' },
-  { name: 'Planning Agent', success: 95.3, jobs: 716, trend: 'up' },
-  { name: 'Signal Monitor', success: 96.4, jobs: 2768, trend: 'up' },
-  { name: 'Entity Discovery', success: 89.6, jobs: 1104, trend: 'down' },
-  { name: 'Entity Research Agent', success: 93.8, jobs: 1247, trend: 'up' },
-  { name: 'Artifact Extraction Agent', success: 95.1, jobs: 1986, trend: 'up' },
-  { name: 'Local Reasoning Agent', success: 90.7, jobs: 852, trend: 'down' },
-  { name: 'Technical Analysis Agent', success: 94.5, jobs: 1038, trend: 'up' },
-  { name: 'Sentiment Analysis Agent', success: 92.9, jobs: 1462, trend: 'up' }
-];
-
-const AgentPerformanceAnalytics = () => {
+const AgentPerformanceAnalytics = ({ invocations = [], agents = [], available = false }) => {
   const [period, setPeriod] = useState('24h');
-  const metrics = performanceByPeriod[period];
-  const peak = useMemo(() => Math.max(...metrics.trend), [metrics]);
+  const [asOf] = useState(() => Date.now());
+  const recorded = useMemo(() => invocations.filter(item => item.finishedAt && Date.parse(item.finishedAt) >= asOf - ({ '24h': 1, '7d': 7, '30d': 30 }[period] * 86400000)), [invocations, period, asOf]);
+  const successes = recorded.filter(item => item.status === 'succeeded').length;
+  const durations = recorded.map(item => item.durationMs).filter(value => typeof value === 'number').sort((a, b) => a - b);
+  const windowMs = { '24h': 1, '7d': 7, '30d': 30 }[period] * 86400000;
+  const buckets = Array.from({ length: 7 }, () => []);
+  for (const run of recorded) buckets[Math.max(0, Math.min(6, Math.floor((Date.parse(run.finishedAt) - (asOf - windowMs)) / windowMs * 7)))].push(run);
+  const metrics = {
+    success: recorded.length ? `${(successes / recorded.length * 100).toFixed(1)}%` : '—',
+    latency: durations.length ? `${durations[Math.floor(durations.length / 2)]}ms` : '—',
+    throughput: available ? String(successes) : '—', recovery: 'Disabled', trend: recorded.length ? buckets.map(runs => runs.length ? Math.round(runs.filter(run => run.status === 'succeeded').length / runs.length * 100) : 0) : [],
+  };
+  const peak = metrics.trend.length ? `${Math.max(...metrics.trend)}%` : '—';
+  const agentMetrics = agents.map(agent => {
+    const runs = recorded.filter(item => item.agentId === agent.id);
+    return { name: agent.name, jobs: available ? runs.length : null, success: runs.length ? Math.round(runs.filter(item => item.status === 'succeeded').length / runs.length * 100) : null };
+  });
 
   return (
     <GlassPanel className="p-5">
@@ -60,7 +54,7 @@ const AgentPerformanceAnalytics = () => {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <Metric label="Success rate" value={`${metrics.success}%`} icon="CheckCircle" color="text-emerald-400" />
+        <Metric label="Success rate" value={metrics.success} icon="CheckCircle" color="text-emerald-400" />
         <Metric label="Median latency" value={metrics.latency} icon="Clock" color="text-cyan-400" />
         <Metric label="Tasks completed" value={metrics.throughput} icon="Layers" color="text-purple-400" />
         <Metric label="Auto recovery" value={metrics.recovery} icon="RotateCw" color="text-amber-400" />
@@ -70,9 +64,10 @@ const AgentPerformanceAnalytics = () => {
         <div className="xl:col-span-2 rounded-lg border border-slate-800 bg-slate-950/30 p-4">
           <div className="flex justify-between text-xs mb-4">
             <span className="text-slate-400">Success-rate trend</span>
-            <span className="text-cyan-400">Peak {peak}%</span>
+            <span className="text-cyan-400">Peak {peak}</span>
           </div>
           <div className="h-24 flex items-end gap-2">
+            {!metrics.trend.length && <p className="self-center text-xs text-slate-500">No recorded trend is available.</p>}
             {metrics.trend.map((value, index) => (
               <div key={index} className="flex-1 group relative">
                 <div className="w-full rounded-t bg-cyan-500/70 group-hover:bg-cyan-400 transition-colors" style={{ height: `${value}%` }} />
@@ -88,14 +83,14 @@ const AgentPerformanceAnalytics = () => {
               <div className="min-w-0 flex-1">
                 <div className="flex justify-between gap-3 text-xs mb-1">
                   <span className="text-slate-300 truncate">{agent.name}</span>
-                  <span className="text-slate-500">{agent.jobs.toLocaleString()} jobs</span>
+                  <span className="text-slate-500">{agent.jobs === null ? '—' : agent.jobs.toLocaleString()} jobs</span>
                 </div>
                 <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                  <div className={`h-full rounded-full ${agent.success >= 97 ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${agent.success}%` }} />
+                  <div className={`h-full rounded-full ${agent.success >= 97 ? 'bg-emerald-500' : 'bg-amber-500'}`} style={{ width: `${agent.success || 0}%` }} />
                 </div>
               </div>
-              <Badge variant={agent.success >= 97 ? 'green' : 'warning'}>{agent.success}%</Badge>
-              <SafeIcon name={agent.trend === 'up' ? 'TrendingUp' : 'TrendingDown'} size={14} className={agent.trend === 'up' ? 'text-emerald-400' : 'text-red-400'} />
+              <Badge variant={agent.success >= 97 ? 'green' : 'warning'}>{agent.success === null ? '—' : `${agent.success}%`}</Badge>
+              <SafeIcon name="Activity" size={14} className="text-slate-500" />
             </div>
           ))}
         </div>

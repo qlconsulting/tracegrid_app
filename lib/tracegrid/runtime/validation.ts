@@ -1,0 +1,59 @@
+import { createHash } from "node:crypto";
+import Ajv from "ajv";
+import Ajv2020 from "ajv/dist/2020";
+import addFormats from "ajv-formats";
+import { z } from "zod";
+import { RuntimeFailure, type JsonObject } from "./contracts";
+
+export const aliasSchema = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/).refine(alias => !/^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_)/.test(alias), "Use an app-granted credential alias, not a platform environment variable.");
+const credentialSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("none") }).strict(),
+  z.object({ kind: z.enum(["secret", "token", "managed"]), alias: aliasSchema, provider: z.string().max(80).optional() }).strict(),
+]);
+export const connectionInputSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  kind: z.enum(["mcp", "api", "managed"]),
+  transport: z.enum(["streamable-http", "https-json", "teable-managed"]),
+  endpoint: z.string().max(1000), enabled: z.boolean(), credential: credentialSchema,
+}).strict().superRefine((value, context) => {
+  const supported = { mcp: "streamable-http", api: "https-json", managed: "teable-managed" };
+  if (value.transport !== supported[value.kind]) context.addIssue({ code: "custom", message: "This connection transport is unsupported." });
+  if (value.kind === "managed" && value.credential.kind !== "managed") context.addIssue({ code: "custom", message: "Managed providers require an app-granted connection." });
+  if (value.kind !== "managed" && value.credential.kind === "managed") context.addIssue({ code: "custom", message: "Tokenless connections must use the managed provider adapter." });
+});
+export const apiToolInputSchema = z.object({
+  remoteName: z.string().regex(/^[a-zA-Z0-9_.-]{1,100}$/), title: z.string().min(1).max(160),
+  inputSchema: z.record(z.unknown()), effect: z.enum(["read", "write", "unknown"]), approvedForHarmlessTest: z.boolean(),
+  api: z.object({ method: z.enum(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]), path: z.string().min(1).max(500), queryKeys: z.array(z.string().max(80)).max(30), sendJsonBody: z.boolean() }).strict(),
+}).strict()
+  .refine(value => value.effect !== "read" || ["GET", "HEAD"].includes(value.api.method), "Generic API operations other than GET/HEAD require write or unknown classification and exact-task approval.")
+  .refine(value => !value.approvedForHarmlessTest || (value.effect === "read" && ["GET", "HEAD"].includes(value.api.method)), "A harmless API test must be an explicitly reviewed GET or HEAD operation.");
+export const toolGrantSchema = z.object({ agentId: z.string().min(1).max(100), connectionId: z.string().min(1).max(100), toolId: z.string().min(1).max(150), enabled: z.boolean() }).strict();
+export const testTaskSchema = z.object({ missionId: z.string().min(1).max(100), agentId: z.string().min(1).max(100), connectionId: z.string().min(1).max(100), toolId: z.string().min(1).max(150), arguments: z.record(z.unknown()) }).strict();
+
+export function digest(value: unknown): string { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
+export function toolIdentity(connectionId: string, name: string): string { return `tool_${digest([connectionId, name]).slice(0, 32)}`; }
+
+function boundDocument(value: unknown, schema: boolean, depth = 0): void {
+  if (depth > 20) throw new RuntimeFailure("invalid_arguments", "The input contract or arguments exceed the supported nesting limit.", 400);
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (schema && ["pattern", "patternProperties"].includes(key)) throw new RuntimeFailure("tool_unavailable", "This tool uses regex schema validation, which is not supported by the bounded validator.");
+    if (schema && key === "$ref" && (typeof child !== "string" || !child.startsWith("#/"))) throw new RuntimeFailure("tool_unavailable", "Remote and recursive root schema references are not supported.");
+    if (!schema && /^(authorization|api[-_]?key|access[-_]?token|refresh[-_]?token|password|secret|cookie)$/i.test(key)) throw new RuntimeFailure("invalid_arguments", "Credentials must be supplied through an app grant, not tool arguments.", 400);
+    boundDocument(child, schema, depth + 1);
+  }
+}
+export function compileInputContract(schema: JsonObject) {
+  if (JSON.stringify(schema).length > 24000 || schema.type !== "object") throw new RuntimeFailure("tool_unavailable", "A bounded JSON object input schema is required.");
+  boundDocument(schema, true);
+  const ajv = String(schema.$schema ?? "").includes("2020") ? new Ajv2020({ strict: false, allErrors: false, validateFormats: true }) : new Ajv({ strict: false, allErrors: false, validateFormats: true });
+  addFormats(ajv);
+  try { return ajv.compile(schema); }
+  catch { throw new RuntimeFailure("tool_unavailable", "The tool input schema is invalid or unsupported."); }
+}
+export function validateArguments(schema: JsonObject, args: JsonObject): void {
+  if (JSON.stringify(args).length > 16000) throw new RuntimeFailure("invalid_arguments", "Tool arguments exceed the size limit.", 400);
+  boundDocument(args, false);
+  if (!compileInputContract(schema)(args)) throw new RuntimeFailure("invalid_arguments", "Tool arguments do not match the registered input contract.", 400);
+}

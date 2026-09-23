@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { ExecutionRecords } from '@/components/tracegrid/ExecutionRecords';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
@@ -18,6 +19,8 @@ const EvidenceExplorer = () => {
         <p className="text-slate-400 text-sm">Browse and analyze validated intelligence items.</p>
       </header>
 
+      <ExecutionRecords />
+      <p className="text-xs text-slate-500">Supplied demo evidence — actual tool results and their provenance appear in the execution records above.</p>
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-6">
         {/* Filters Panel */}
         <GlassPanel className="w-full lg:w-64 p-4 overflow-y-auto shrink-0 hidden lg:block">
