@@ -20,10 +20,10 @@ function failure(error: unknown) {
   if (error instanceof Anthropic.APIError) {
     const status = error.status === 402 ? 402 : error.status === 429 ? 429 : 503;
     const message = status === 402
-      ? "Insufficient Teable credits. Add credits to your workspace to continue."
+      ? "TraceGrid intelligence is unavailable right now. Please try again shortly."
       : status === 429
-        ? "The Teable AI usage limit has been reached. Check your credits or try again shortly."
-        : "Teable AI could not complete this request. Please try again shortly.";
+        ? "TraceGrid intelligence is temporarily rate limited. Please try again shortly."
+        : "TraceGrid intelligence could not complete this request. Please try again shortly.";
     return Response.json({ error: message }, { status });
   }
   console.error("TraceGrid AI request failed", { name: error instanceof Error ? error.name : "UnknownError" });
@@ -33,7 +33,7 @@ function failure(error: unknown) {
 export function createIntelligenceHandlers(authenticate: (request?: Request) => Promise<Identity | null>, execute?: (operation: 'plan'|'briefing', mission: z.infer<typeof missionSchema>|undefined, actor: Identity) => Promise<unknown>) {
 async function authorize(request?: Request) {
   const identity = await authenticate(request);
-  if (!identity) throw new RuntimeFailure("authentication_required", "Sign in with the authorized TraceGrid account before using Teable credits.", 401);
+  if (!identity) throw new RuntimeFailure("authentication_required", "Sign in with the authorized TraceGrid account before using TraceGrid intelligence.", 401);
   requireAdministrator(identity);
   return identity;
 }
@@ -41,7 +41,7 @@ async function GET(request?: Request) {
   try {
     await authorize(request);
     const model = await getCreditModel();
-    return Response.json({ enabled: true, billing: "teable-credits", modelLabel: model.label });
+    return Response.json({ enabled: true, billing: "tracegrid-axiomforge", modelLabel: model.label });
   } catch (error) { return failure(error); }
 }
 

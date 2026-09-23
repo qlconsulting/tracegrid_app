@@ -43,6 +43,7 @@ async function verifyAgentEndpoint(endpoint:string,signal:AbortSignal) {
     throw new RuntimeFailure('not_configured','AxiomForge’s agent API is not available. Restore its standalone app and authenticated agent route before generating specifications.',503);
   }finally{await transport.close();}
 }
+export async function axiomPromptEndpoint(signal:AbortSignal){const endpoint=await axiomEndpoint(signal);await verifyAgentEndpoint(endpoint,signal);return new URL('/api/ai',endpoint).href;}
 let readinessCache:{until:number;value:Promise<string[]>}|undefined;
 async function axiomPreflight():Promise<string[]> {
   if(!process.env.AXIOM_FORGE_API_KEY)return [];

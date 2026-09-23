@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createSourceRetrievalService } from '../source-retrieval/service';
 import { foundationArtifacts, foundationMetadata } from '../governance/foundation';
 import { createAgentRuntime } from '../runtime/engine';
 import { RuntimeFailure, type Evidence, type Identity, type ToolAdapter } from '../runtime/contracts';
@@ -84,25 +85,26 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const initial=await store.conductorSnapshot(caller);const checks=registryCapabilities(initial,clients.blockers());
       if(!checks.ready)throw new RuntimeFailure('not_configured',checks.blockers.join(' ').slice(0,3500),409);
       if(input.missionRequest.searchScope?.output.mode==='translated')throw new RuntimeFailure('tool_unavailable','Translated output requires a reviewed translation tool and its exact agent grant in the TraceGrid workflow. AnyToSpeech is not configured for this stage; no translation fallback was run.',409);
-      const roles=[['a1','Plan authorized collection and consolidate only the requested analytical features.'],['a6','Validate relevance, quotations, source categories, provenance and publication dates of the collected records.'],['a11','Independently review the consolidated result, citations, language, scope and limitations. Reject unsupported completion.']];
+      const roles: [string,string][]=[['a1','Plan authorized collection and consolidate only the requested analytical features.'],['a6','Validate relevance, quotations, source categories, provenance and publication dates of the collected records.'],['a11','Independently review the consolidated result, citations, language, scope and limitations. Reject unsupported completion.']];
       run.agents=roles.map(([id,task])=>{const agent=initial.agents.find(item=>item.id===id)!;return {id,name:agent.name,task,expertise:[agent.role],status:'selected',toolIds:[]};});
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');
       await stage('planning','planning');
       const catalog=initial.tools.filter(tool=>checks.tools.some(publicTool=>publicTool.id===tool.id&&publicTool.agentIds.some(id=>!roles.some(([role])=>role===id)))).map(tool=>({id:tool.id,name:tool.title,effect:tool.effect,agentIds:checks.tools.find(item=>item.id===tool.id)!.agentIds.filter(id=>!roles.some(([role])=>role===id))}));
-      const planned=await cognitive('a1','plan',async context=>{
+      const planned=await cognitive<z.infer<typeof planSchema>>('a1','plan',async context=>{
         const candidate=planSchema.parse(await clients.generate('plan',{tools:catalog},context));
         if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
         for(const task of candidate.tasks){if(!catalog.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
         if(!candidate.blockers.length&&input.missionRequest.searchScope?.mode==='selected'&&input.missionRequest.searchScope.sources.some(id=>!candidate.tasks.some(task=>task.sources.includes(id))))throw new RuntimeFailure('tool_unavailable','The current plan cannot cover every selected source category with authorized tools.',409);
         return candidate;
       });
-      if(planned.blockers.length)throw new RuntimeFailure('tool_unavailable',planned.blockers.join(' ').slice(0,3500),409);
-      for(const id of new Set(planned.tasks.map(task=>task.agentId))){const agent=initial.agents.find(item=>item.id===id)!;run.agents.push({id,name:agent.name,task:planned.tasks.filter(task=>task.agentId===id).map(task=>task.task).join('\n'),expertise:[agent.role],toolIds:[...new Set(planned.tasks.filter(task=>task.agentId===id).map(task=>task.toolId))],status:'selected'});}
-      run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',planned.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
+      const checkedPlan=planned as z.infer<typeof planSchema>;
+      if(checkedPlan.blockers.length)throw new RuntimeFailure('tool_unavailable',checkedPlan.blockers.join(' ').slice(0,3500),409);
+      for(const id of new Set(checkedPlan.tasks.map(task=>task.agentId))){const agent=initial.agents.find(item=>item.id===id)!;run.agents.push({id,name:agent.name,task:checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.task).join('\n'),expertise:[agent.role],toolIds:[...new Set(checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.toolId))],status:'selected'});}
+      run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',checkedPlan.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
       for(const agent of run.agents.filter(item=>!item.artifacts))await define(agent.id);
       completed('specifying');await stage('collecting','collecting');
-      for(const task of planned.tasks){
+      for(const task of checkedPlan.tasks){
         const current=await store.conductorSnapshot(caller);const tool=current.tools.find(item=>item.id===task.toolId);
         if(!tool||!validGrant(current,task.agentId,task.toolId,run.id))throw new RuntimeFailure('permission_denied','The exact collection grant changed before execution.',403);
         const args=await cognitive(task.agentId,'arguments',async context=>{const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;validateArguments(tool.inputSchema,proposed);return proposed;});
@@ -119,11 +121,11 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
       const reviewed=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(input,collected,checked);return checked;});
       const evidence=verifyCollectedEvidence(input,collected,reviewed);run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'validated'}:agent);completed('validating');await stage('consolidating','consolidating');
-      const consolidated=await cognitive('a1','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,collectionGaps:planned.gaps},context)));
+      const consolidated=await cognitive<ReturnType<typeof verifyConsolidation>>('a1','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,collectionGaps:checkedPlan.gaps},context)));
       run.result={...consolidated,evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()};run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'consolidated'}:agent);completed('consolidating');await stage('qa','validating');
       await cognitive('a11','qa',async context=>{
-        const qa=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:reviewed},context));
-        const citations=new Set(consolidated.sections.flatMap(section=>section.evidenceIds));
+        const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:reviewed},context));
+        const citations:Set<string>=new Set((consolidated as ReturnType<typeof verifyConsolidation>).sections.flatMap(section=>section.evidenceIds as string[]));
         if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...citations].some(id=>!qa.evidenceIds.includes(id))){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA/QC did not pass. '+qa.issues.join(' ').slice(0,2500),409);}
         return qa;
       });
@@ -134,5 +136,5 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run.blockers=[...run.blockers,failure.message.slice(0,4000)];run.stages=run.stages.map(item=>item.id===activeStage?{...item,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:item.status==='running'?{...item,status:'blocked',detail:'The submission stopped before this stage completed.'}:item);await save();return run;
     }
   }
-  return {capabilities,submit,status:(caller:Caller,id:string)=>store.conductorRead(caller,id)};
+  return {capabilities,submit,retrieveSource:createSourceRetrievalService({store,adapters}).retrieve,status:(caller:Caller,id:string)=>store.conductorRead(caller,id)};
 }

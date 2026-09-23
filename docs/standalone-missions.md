@@ -2,6 +2,14 @@
 
 TraceGrid initiates missions directly. StratSight is an optional intake/display client. The Mission Conductor uses its four [locked foundation documents](governance/mission-conductor/README.md). AxiomForge supplies each selected sub-agent’s mission-specific system, doctrine and specification through its own agent API; it does not require StratSight.
 
+## Prepare a mission reference
+
+TraceGrid supports three supplemental reference types in Mission Conductor: pasted text, a PDF/DOCX/PPTX/TXT/MD/CSV upload, or a public HTTPS URL. Document text is extracted with a 60,000-character bound. URL intake validates the original address, DNS answers and each redirect before reserving an authorized provider task.
+
+Public URL recovery is exposed to the signed `POST /api/conductor` bridge as `action: "retrieve-source"` under `stratsight-conductor-v1`. It tries an existing enabled, read-effect Notte contract first and uses an existing rtrvr contract only after Notte is unavailable or returns a confirmed failure. The request is durably reserved with its caller, raw-body digest and request ID. Each provider can run once, with a 30-second invocation limit and a 90-second total bound. A confirmed result contains actual readable page text and exact requested/resolved URL provenance; it is preparatory source material and does not create mission evidence, validate findings or pass QA. Uncertainty remains `indeterminate` and is never retried automatically.
+
+Before a mission starts, the guided intake can ground an explicit objective and at least three of Who, What, When, Where and Why. Each accepted cue keeps an exact quote and origin. Missing or vague details remain clarification requests. Optional AxiomForge prompt generation returns a supplemental master prompt, task prompt and rubric; it does not grant tools or replace the locked Mission Conductor foundation. Changing mission scope, references, features or skills invalidates the saved preparation receipt.
+
 ## Run a mission
 
 The Missions screen preserves the mission objective, focus, dates, time zone, target confidence, requested outputs, supporting material and selected agent skills. **Run mission** creates a durable execution record. **Generate plan only** remains a separate Teable-credit operation and never reports intelligence collection as completed.

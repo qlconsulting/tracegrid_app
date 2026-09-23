@@ -14,12 +14,12 @@ export function GeneratedBriefing({ briefing }: { briefing: SavedBriefing }) {
   return (
     <div className="relative min-h-[800px] rounded-xl bg-slate-900 p-8 text-slate-100 shadow-2xl md:p-12">
       <div className="mb-5 flex items-center justify-between gap-3 text-xs font-sans">
-        <span className="font-semibold tracking-widest text-cyan-300">TEABLE AI DRAFT</span>
+        <span className="font-semibold tracking-widest text-cyan-300">TRACEGRID INTELLIGENCE DRAFT</span>
 
       </div>
       <div className="mb-8 border-b-2 border-slate-700 pb-6">
         <h2 className="mb-3 font-serif text-3xl font-bold">{report.title}</h2>
-        <p className="font-mono text-xs text-slate-400">Generated: {new Date(briefing.generatedAt).toLocaleString()} | Powered by Teable credits</p>
+        <p className="font-mono text-xs text-slate-400">Generated: {new Date(briefing.generatedAt).toLocaleString()} | TraceGrid intelligence</p>
         <p className="mt-2 text-xs text-slate-500">{briefing.modelLabel} · Cites {cited.size} recorded evidence items. Analyst review required.</p>
       </div>
       <div className="space-y-8 font-serif leading-relaxed">

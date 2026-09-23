@@ -22,9 +22,10 @@ export function missionDateBoundary(date:string,timeZone:string,end=false):strin
 export function localMissionInput(raw:Mission):ConductorInput {
   const mission=missionSchema.parse(raw);const timeZone=mission.timeZone??'America/Los_Angeles';
   const supporting=mission.supportingMaterial?.trim();
+  const source=mission.contentSource;
   return inputSchema.parse({
     missionRequest:{text:mission.description,objective:mission.name.length>=3?mission.name:mission.description.slice(0,2000),axiomEnabled:true,searchScope:{mode:'all',sources:[],start:missionDateBoundary(mission.startDate,timeZone),end:missionDateBoundary(mission.endDate,timeZone,true),timeZone,output:{mode:'original',language:'en'}}},
-    contentSource:{name:supporting?'Mission supporting material':mission.name,text:supporting||mission.description,kind:'text',inputPurpose:supporting?'source-material':'mission-request',extractionMethod:'direct-entry'},
+    contentSource:source??{name:supporting?'Mission supporting material':mission.name,text:supporting||mission.description,kind:'text',inputPurpose:supporting?'source-material':'mission-request',extractionMethod:'direct-entry'},
     features:mission.features??defaultMissionFeatures,
   });
 }

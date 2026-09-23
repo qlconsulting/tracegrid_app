@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { randomUUID, generateKeyPairSync, sign } from 'node:crypto';
+import { seedCommit } from './storage-fixtures';
+import { controlledLearning } from './learning-fixtures';
+import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
+import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
+import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
+import { digest } from '../lib/tracegrid/runtime/validation';
+import { createSourceRetrievalService } from '../lib/tracegrid/source-retrieval/service';
+import { browserSourceResponseSchema, type SourceProvider } from '../lib/tracegrid/source-retrieval/contracts';
+import { selectPublicReader, publicReadArguments, parseBrowserPage, extractPageHtml } from '../lib/tracegrid/source-retrieval/readers';
+import { publicSourceUrl, inspectPublicSource, resolvePublicSource } from '../lib/tracegrid/source-retrieval/url';
+import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, PROTOCOL, sourceSchema } from '../lib/tracegrid/conductor/contracts';
+import { createConductorHandler } from '../lib/tracegrid/conductor/handler';
+import type { createConductorService } from '../lib/tracegrid/conductor/service';
+const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
+const url='https://news.example.org/article';
+const text='The city transit agency published a public report about ferry service in Seattle. The report describes planned maintenance and alternate routes for residents during September 2026.';
+function environment(options:{fail?:SourceProvider[];timeout?:SourceProvider;revocation?:boolean;malformed?:unknown;realSelection?:boolean;invocationMs?:number}={}) {
+  const initial=seedCommit();initial.state.missions=[];initial.state.tasks=[];initial.state.agents=[{id:'a1',name:'Conductor',role:'Oversight',enabled:true,missionIds:[],configuration:{}},{id:'a3',name:'Collector',role:'Collection',enabled:true,missionIds:[],configuration:{}}];
+  initial.state.connections=[];initial.state.tools=[];initial.state.grants=[];
+  for(const provider of ['notte','rtrvr'] as const){const connectionId=`controlled-${provider}`;const inputSchema={type:'object',properties:{url:{type:'string'}},required:['url'],additionalProperties:false};
+    initial.state.connections.push({id:connectionId,providerId:`${provider}-mcp`,name:`Controlled ${provider}`,kind:'mcp',transport:'streamable-http',endpoint:provider==='notte'?'https://api.notte.cc/mcp/':'https://mcp.rtrvr.ai/',enabled:true,revision:1,credential:{kind:'worker',alias:connectionId,audience:provider==='notte'?'https://api.notte.cc/mcp/':'https://mcp.rtrvr.ai/',provider:`${provider}-mcp`},health:'Connected',lastCheckedAt:new Date().toISOString(),error:null});
+    initial.state.tools.push({id:`controlled-${provider}-reader`,connectionId,connectionRevision:1,remoteName:`controlled_${provider}_public_reader`,title:'Controlled single-page reader',inputSchema,schemaDigest:digest(inputSchema),effect:'read',approvedForHarmlessTest:false,available:true,source:'mcp-discovery'});
+    initial.state.grants.push({agentId:'a3',connectionId,toolId:`controlled-${provider}-reader`,enabled:true,connectionRevision:1,schemaDigest:digest(inputSchema)});
+  }
+  const rows:Commit[]=[initial];const journal:Journal={async head(){return structuredClone(rows.at(-1)!);},async append(commit){if(commit.version!==rows.at(-1)!.version+1)throw Error('CAS');rows.push(structuredClone(commit));},async completions(id){return structuredClone(rows.flatMap(row=>row.completion&&(!id||row.completion.invocation.id===id)?[row.completion]:[]));}};
+  const learning=controlledLearning(['a1','a3']);const store=createDurableStore(journal,learning);const calls:SourceProvider[]=[];
+  const select:typeof selectPublicReader=(state,provider,address)=>{const tool=state.tools.find(item=>item.id===`controlled-${provider}-reader`)!;const connection=state.connections.find(item=>item.id===tool.connectionId)!;if(!state.grants.some(item=>item.toolId===tool.id&&item.enabled)||tool.effect!=='read')return 'Controlled reader is not authorized.';return {provider,agentId:'a3',connectionId:connection.id,toolId:tool.id,connectionRevision:connection.revision,schemaDigest:tool.schemaDigest,arguments:{url:address}};};
+  const adapter:ToolAdapter={async check(){throw Error('No discovery operation should be requested by recovery.');},async execute(connection,_tool,args,permit){if(options.revocation)rows.at(-1)!.state.grants=[];await permit.beforeDispatch();const provider=connection.providerId!.startsWith('notte')?'notte':'rtrvr';calls.push(provider);assert(permit.learning?.reviewedAt);assert.deepEqual(args,{url});if(options.timeout===provider)throw new RuntimeFailure('timeout','Controlled uncertain browser outcome',504);if(options.fail?.includes(provider))throw new RuntimeFailure('mcp_error','The MCP tool returned isError=true. The task was not successful.',502);return {data:options.malformed??{title:'Transit report',text,finalUrl:url,url}};}};
+  const adapters={mcp:adapter,api:adapter,managed:adapter};
+  const service=createSourceRetrievalService({store,adapters,select:options.realSelection?selectPublicReader:select,inspect:async(value)=>({url:value,resolvedUrl:value,status:403}),parse:(data,requested,final)=>parseBrowserPage(data,requested,final,async()=>{}),invocationMs:options.invocationMs});
+  return {store,journal,learning,rows,calls,adapters,service,get state(){return rows.at(-1)!.state;}};
+}
+const retrieve=(env:ReturnType<typeof environment>,id=randomUUID(),hash='same-body')=>env.service.retrieve(caller,id,hash,url);
+
+test('source recovery uses existing exact grants, creates no qualified mission or collection evidence',async()=>{
+ const env=environment();const grants=digest(env.state.grants);const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['notte']);assert.equal(result.source?.text,text);assert.equal(env.state.missions.length,0);assert.equal(env.state.conductorRuns?.length??0,0);assert.equal(digest(env.state.grants),grants);assert.equal(env.state.agents[1].missionIds.length,0);assert.equal((await env.journal.completions()).flatMap(item=>item.evidence).length,0);assert.equal((await env.journal.completions())[0].handoff.stage,'source-intake');assert(env.learning.reads.includes('a3:failure'));assert(env.learning.reads.includes('a1:success'));
+});
+test('Notte confirmed failure is followed by exactly one rtrvr attempt',async()=>{
+ const env=environment({fail:['notte']});const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['notte','rtrvr']);assert.deepEqual(result.attempts.map(item=>item.status),['failed','succeeded']);for(const attempt of result.attempts){assert(attempt.taskId&&attempt.invocationId&&attempt.agentId&&attempt.toolId&&attempt.connectionId&&attempt.startedAt&&attempt.finishedAt);}assert(browserSourceResponseSchema.safeParse(result).success);
+});
+test('final failure requires actual confirmed failed invocations from both providers',async()=>{
+ const env=environment({fail:['notte','rtrvr']});const result=await retrieve(env);assert.equal(result.status,'failed');assert.deepEqual(env.calls,['notte','rtrvr']);assert.equal(result.source,undefined);
+ const missing=environment({fail:['rtrvr']});missing.state.grants=missing.state.grants.filter(item=>item.connectionId.includes('rtrvr'));const blocked=await retrieve(missing);assert.equal(blocked.status,'blocked');assert.equal(blocked.attempts[0].status,'unavailable');assert.equal(blocked.attempts[0].invocationId,undefined);assert.deepEqual(missing.calls,['rtrvr']);
+});
+test('missing grants and unsupported session tools stay unavailable without changing the registry',async()=>{
+ const env=environment();env.state.grants=[];const before=digest([env.state.connections,env.state.tools,env.state.grants]);const result=await retrieve(env);assert.equal(result.status,'blocked');assert.deepEqual(result.attempts.map(item=>item.status),['unavailable','unavailable']);assert.equal(env.calls.length,0);assert.equal(env.state.invocations.length,0);assert.equal(digest([env.state.connections,env.state.tools,env.state.grants]),before);
+ const liveContract={...env.state.tools[0],remoteName:'browser_scrape',inputSchema:{type:'object',properties:{browser_id:{type:'string'}},required:['browser_id']}};assert.equal(publicReadArguments('notte',liveContract,url),null);assert.match(selectPublicReader(env.state,'notte',url) as string,/no registered single-call/);
+});
+test('durable replay and concurrent requests never repeat calls; changed bytes and foreign callers conflict',async()=>{
+ const env=environment();const id=randomUUID();const [a,b]=await Promise.all([retrieve(env,id),retrieve(env,id)]);assert.equal(a.status,'retrieved');assert(['retrieved','indeterminate'].includes(b.status));const before=digest(env.rows);assert.deepEqual(await retrieve(env,id),a);assert.equal(digest(env.rows),before);assert.equal(env.calls.length,1);await assert.rejects(()=>retrieve(env,id,'changed-body'),{status:409});await assert.rejects(()=>env.store.sourceRead({...caller,subject:'forged'},env.state.sourceRetrievals![0].id));
+ const fresh=createDurableStore(env.journal,env.learning);assert.deepEqual(await fresh.sourceRead(caller,env.state.sourceRetrievals![0].id),a);
+});
+test('revocation at dispatch prevents the provider and is recorded as blocked rather than final unreadable',async()=>{
+ const env=environment({revocation:true});const result=await retrieve(env);assert.equal(result.status,'blocked');assert.equal(env.calls.length,0);assert.equal(result.attempts[0].status,'unavailable');assert.equal(result.attempts[0].invocationId,undefined);assert.equal(env.state.invocations[0].status,'blocked');
+});
+test('uncertain Notte execution stops without rtrvr or replay',async()=>{
+ const env=environment({timeout:'notte'});const id=randomUUID();const result=await retrieve(env,id);assert.equal(result.status,'indeterminate');assert.deepEqual(env.calls,['notte']);assert(result.attempts[0].invocationId);assert.equal(result.source,undefined);assert.deepEqual(await retrieve(env,id),result);assert.deepEqual(env.calls,['notte']);
+});
+test('a settled provider success is recoverable after interruption before the retrieval checkpoint',async()=>{
+ const env=environment();const original=env.store.sourceCheckpoint;env.store.sourceCheckpoint=async(...args)=>{if(args[3].status==='retrieved')throw new RuntimeFailure('audit_unavailable','Controlled checkpoint interruption',503);return original(...args);};const id=randomUUID();const result=await retrieve(env,id);assert.equal(result.status,'retrieved');const count=env.calls.length;assert.equal((await retrieve(env,id)).source?.text,text);assert.equal(env.calls.length,count);
+});
+test('expired reservations are indeterminate and cannot dispatch or restart',async()=>{
+ const env=environment();const id=randomUUID();await env.store.sourceBegin(caller,id,'same-body',url);env.state.sourceRetrievals![0].deadline=new Date(Date.now()-1000).toISOString();const before=digest(env.rows);assert.equal((await retrieve(env,id)).status,'indeterminate');assert.equal(digest(env.rows),before);assert.equal(env.calls.length,0);
+});
+test('public URL guard rejects private/internal addresses, credentials, ports and URL tokens',async()=>{
+ for(const value of ['http://news.example.org/a','https://127.0.0.1','https://[::1]','https://169.254.169.254/latest','https://10.1.1.1','https://site.internal','https://localhost.','https://user:pass@news.example.org','https://news.example.org:8443','https://news.example.org/?access_token=secret','https://news.example.org/?key=secret','https://news.example.org/?signature=secret'])assert.throws(()=>publicSourceUrl(value));
+ await assert.rejects(()=>resolvePublicSource(new URL(url),async()=>[{address:'93.184.216.34',family:4},{address:'10.0.0.2',family:4}]),{code:'destination_blocked'});
+ await assert.rejects(()=>resolvePublicSource(new URL(url),async()=>[{address:'::ffff:127.0.0.1',family:6}]),{code:'destination_blocked'});
+});
+test('redirects are checked before follow-up requests and a direct 403 is eligible for browser recovery',async()=>{
+ const requests:string[]=[];const resolver=async()=>[{address:'93.184.216.34',family:4}];
+ await assert.rejects(()=>inspectPublicSource(url,AbortSignal.timeout(1000),{resolver,transport:()=>({fetch:async(input)=>{requests.push(String(input));return new Response(null,{status:302,headers:{location:'https://127.0.0.1/private'}});},close:async()=>{}})}),{code:'destination_blocked'});assert.equal(requests.length,1);
+ const result=await inspectPublicSource(url,AbortSignal.timeout(1000),{resolver,transport:()=>({fetch:async()=>new Response(null,{status:403}),close:async()=>{}})});assert.equal(result.status,403);assert.equal(result.resolvedUrl,url);
+});
+test('page recovery rejects snippets, generated answers, interstitials, oversized content and missing final URL',async()=>{
+ for(const data of [{title:'Report',summary:text,finalUrl:url},{title:'Report',text,model:'generated',finalUrl:url},{title:'Just a moment',text,finalUrl:url},{title:'Report',text:'x'.repeat(60001),finalUrl:url},{title:'Report',text},{title:'Report',text,finalUrl:'https://another.example.org/page'},{title:'Report',text,finalUrl:url,truncated:true}])await assert.rejects(()=>parseBrowserPage(data,url,url,async()=>{}));
+ assert.throws(()=>extractPageHtml('<html><head><title>Metadata only</title><meta name="description" content="'+text+'"></head><body></body></html>'));
+});
+test('wire provenance rejects invented success and strict mission sources preserve browser retrieval',async()=>{
+ const env=environment();const result=await retrieve(env);const source={...result.source,kind:'url',extractionMethod:'tracegrid-browser',inputPurpose:'source-material',browserRetrieval:{requestId:result.requestId,attempts:result.attempts}};assert.deepEqual(sourceSchema.parse(source),source);assert(!sourceSchema.safeParse({...source,browserRetrieval:undefined}).success);assert(!sourceSchema.safeParse({...source,unexpected:'instruction'}).success);
+ assert(!browserSourceResponseSchema.safeParse({...result,attempts:[{provider:'notte',status:'succeeded'}]}).success);assert(!browserSourceResponseSchema.safeParse({...result,status:'failed',source:undefined}).success);assert(!browserSourceResponseSchema.safeParse({...result,attempts:[{...result.attempts[0],provider:'rtrvr'}]}).success);
+});
+test('retrieve-source uses the original raw-body signature boundary and never enters submit',async()=>{
+ const env=environment();const keys=generateKeyPairSync('ed25519');const publicKey=keys.publicKey.export({type:'spki',format:'pem'}).toString();let submitted=0;
+ const service={retrieveSource:env.service.retrieve,submit:async()=>{submitted++;throw Error('No mission');}} as unknown as ReturnType<typeof createConductorService>;const handler=createConductorHandler(service,()=>publicKey);
+ const body=JSON.stringify({protocol:PROTOCOL,action:'retrieve-source',requestId:randomUUID(),url});const timestamp=String(Date.now());const signature=sign(null,Buffer.from(`${timestamp}\nPOST\n/api/conductor\n${body}`),keys.privateKey).toString('base64url');const headers={'Content-Type':'application/json','x-stratsight-app':CALLER_APP,'x-stratsight-base':CALLER_BASE,'x-stratsight-timestamp':timestamp,'x-stratsight-signature':signature};
+ assert.equal((await handler(new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers,body}))).status,200);assert.equal(submitted,0);
+ for(const request of [new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers,body:body+' '}),new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers:{...headers,origin:'https://stratsight.example.org'},body})])assert.equal((await handler(request)).status,request.headers.has('origin')?403:401);
+ assert.equal(env.calls.length,1);
+});

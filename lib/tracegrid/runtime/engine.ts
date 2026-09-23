@@ -31,7 +31,7 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
 }
 
 export function createAgentRuntime(dependencies: {
-  identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; timeoutMs?: number;
+  identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; timeoutMs?: number; signal?: AbortSignal;
 }) {
   async function identity(request?: Request) {
     const actor = await dependencies.identity.authenticate(request);
@@ -73,8 +73,8 @@ export function createAgentRuntime(dependencies: {
       authorizeTask(latest, actor);
       const reviews = await store.reviewLearning(latest, actor);
       Object.assign(record, { learningReview: reviewReceipt(reviews.agent), conductorReview: reviews.conductor ? reviewReceipt(reviews.conductor) : undefined, conductorMethodology: reviews.conductorMethodology });
-      const limit = dependencies.timeoutMs ?? 30000;
-      const signal = AbortSignal.timeout(limit);
+      const limit = Math.max(1,(dependencies.timeoutMs ?? 30000)-(Date.now()-started));
+      const signal = AbortSignal.any([AbortSignal.timeout(limit),...(dependencies.signal?[dependencies.signal]:[])]);
       const beforeDispatch = async () => {
         if (signal.aborted) throw new RuntimeFailure("timeout", "The task deadline elapsed before tool dispatch.", 504);
         const dispatchContext = await store.loadTask(taskId, actor);
@@ -89,7 +89,7 @@ export function createAgentRuntime(dependencies: {
       record.result = result;
       record.status = "succeeded";
       record.externalRequestReference = output.externalRequestReference ? String(sanitize(output.externalRequestReference, output.secretValues)).slice(0, 200) : null;
-      evidence = [{ id: randomUUID(), invocationId: record.id, missionId: record.missionId, taskId: record.taskId, agentId: record.agentId, connectionId: record.connectionId, toolId: record.toolId, collectedAt: new Date().toISOString(), digest: digest(result), data: result, validation: "pending" }];
+      evidence = latest.task.purpose === 'source-retrieval' ? [] : [{ id: randomUUID(), invocationId: record.id, missionId: record.missionId, taskId: record.taskId, agentId: record.agentId, connectionId: record.connectionId, toolId: record.toolId, collectedAt: new Date().toISOString(), digest: digest(result), data: result, validation: "pending" }];
     } catch (error) {
       record.error = safeFailure(error);
       if (error instanceof RuntimeFailure && error.externalRequestReference) record.externalRequestReference = String(sanitize(error.externalRequestReference)).slice(0, 200);
@@ -100,8 +100,8 @@ export function createAgentRuntime(dependencies: {
     try {
       await store.finishInvocation(record, evidence, {
         invocationId: record.id, missionId: record.missionId, taskId: record.taskId,
-        stage: record.status === "succeeded" ? "validation" : "blocked-requirement",
-        outcome: record.status === "succeeded" ? "collected" : record.status === "blocked" ? "blocked" : "failed",
+        stage: context.task.purpose === 'source-retrieval' ? 'source-intake' : record.status === "succeeded" ? "validation" : "blocked-requirement",
+        outcome: record.status === "succeeded" ? context.task.purpose === 'source-retrieval' ? 'retrieved' : "collected" : record.status === "blocked" ? "blocked" : "failed",
         evidenceIds: evidence.map(item => item.id), error: record.error,
       });
     } catch { throw new RuntimeFailure("audit_unavailable", "The execution result could not be recorded. Do not retry: reconcile the reserved task with the provider first.", 503); }

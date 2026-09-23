@@ -27,5 +27,5 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 export function useWorkspace() { const value = useContext(Context); if (!value) throw new Error("TraceGrid workspace is unavailable."); return value; }
 export async function requestIntelligence<T>(operation: "plan" | "briefing", mission?: Mission): Promise<T> {
   const response = await fetch("/api/intelligence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation, mission }), signal: AbortSignal.timeout(110000) });
-  const result = await response.json(); if (!response.ok) throw new Error(result.error ?? "Teable AI could not complete the request."); return result;
+  const result = await response.json(); if (!response.ok) throw new Error(result.error ?? "TraceGrid intelligence could not complete the request."); return result;
 }

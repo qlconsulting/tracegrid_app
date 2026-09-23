@@ -30,7 +30,7 @@ export function GeneratedPlan({ plan }: { plan: SavedPlan }) {
             <div className="mt-5 border-t border-slate-800 pt-4 text-xs text-slate-500">The Conductor selects agents and connected tools for each mission. Fixed per-agent tool setup is not required.</div>
           </div>
           <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-4">
-            <div className="mb-2 flex items-center gap-2 text-xs font-medium text-cyan-300"><Sparkles size={14} /> Powered by Teable credits</div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-medium text-cyan-300"><Sparkles size={14} /> TraceGrid intelligence</div>
             <p className="text-xs text-slate-400">{plan.modelLabel}</p>
             <p className="mt-1 text-xs text-slate-500">{new Date(plan.generatedAt).toLocaleString()}</p>
           </div>

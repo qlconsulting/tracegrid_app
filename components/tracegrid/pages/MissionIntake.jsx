@@ -11,6 +11,7 @@ import { MissionSkills } from '@/components/tracegrid/MissionSkills';
 import { MissionConsole, missionCommand } from '@/components/tracegrid/MissionConsole';
 import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
 import { featureIds } from '@/lib/tracegrid/conductor/contracts';
+import { descriptorKeys } from '@/lib/tracegrid/intake/contracts';
 
 const MissionIntake = () => {
   const router = useRouter();
@@ -23,6 +24,11 @@ const MissionIntake = () => {
   const [autoStart, setAutoStart] = useState(false);
   const [history, setHistory] = useState([]);
   const [preflight, setPreflight] = useState(null);
+  const [intakeBusy, setIntakeBusy] = useState(false);
+  const [intakeResult, setIntakeResult] = useState(null);
+  const [referenceType, setReferenceType] = useState('text');
+  const [referenceError, setReferenceError] = useState('');
+  const detailLabels = {who:'Who',what:'What',when:'When',where:'Where',why:'Why'};
   useEffect(() => { setRunId(new URL(window.location.href).searchParams.get('run') || ''); }, []);
   useEffect(() => {
     if (runId) return;
@@ -44,6 +50,7 @@ const MissionIntake = () => {
     setError('');
     setIsGenerating(true);
     try {
+      if (!planOnly && !mission.intake?.qualificationId) throw new Error('Review the grounded mission details before running the mission.');
       if (planOnly) {
         const plan = await requestIntelligence('plan', parsed.data);
         await savePlan(plan);
@@ -74,6 +81,14 @@ const MissionIntake = () => {
       <GlassPanel className="p-8">
         <form className="space-y-8" onSubmit={event => initializeCollection(event)}>
           {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
+          <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-medium text-white">Ground the request</h2><p className="mt-1 text-xs text-slate-400">TraceGrid needs a clear objective and at least three grounded details across Who, What, When, Where and Why.</p></div><button type="button" disabled={intakeBusy||!ready} onClick={async()=>{setIntakeBusy(true);setReferenceError('');try{const result=await fetch('/api/intake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'review',requestId:crypto.randomUUID(),mission})});const data=await result.json();if(!result.ok||data.status!=='completed')throw new Error(data.error||data.qualification?.answer||'The request still needs clarification.');setIntakeResult(data.qualification);updateDraft({...mission,intake:{...(mission.intake||{}),qualificationId:data.id}});toast.success(data.qualification?.ready?'Request grounded.':'Add the requested clarifications.');}catch(failure){setReferenceError(failure.message)}finally{setIntakeBusy(false)}}} className="rounded-lg bg-cyan-600 px-4 py-2 text-sm text-white disabled:opacity-50">{intakeBusy?'Reviewing…':'Review request'}</button></div>
+            <div className="grid gap-3 md:grid-cols-2">{descriptorKeys.map(key=><label key={key} className="text-xs uppercase tracking-wide text-slate-400">{detailLabels[key]}<input aria-label={detailLabels[key]} value={mission.intake?.details?.[key]||''} onChange={event=>updateField('intake',{...(mission.intake||{}),details:{...(mission.intake?.details||{}),[key]:event.target.value},qualificationId:undefined})} placeholder="Optional explicit detail" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm normal-case tracking-normal text-white" /></label>)}</div>
+            {intakeResult&&<div className="mt-4 rounded-lg border border-slate-700 p-3 text-sm text-slate-300"><p>{intakeResult.answer}</p>{intakeResult.clarifications?.map(item=><p key={item} className="mt-1 text-amber-200">{item}</p>)}</div>}
+            {referenceError&&<p role="alert" className="mt-3 text-sm text-red-300">{referenceError}</p>}
+            <div className="mt-5 border-t border-slate-700/70 pt-4"><div className="mb-3 flex flex-wrap gap-2">{['text','url','file'].map(type=><button key={type} type="button" onClick={()=>setReferenceType(type)} className={`rounded-md border px-3 py-1.5 text-xs ${referenceType===type?'border-cyan-400 text-cyan-200':'border-slate-700 text-slate-400'}`}>{type==='text'?'Paste text':type==='url'?'Public URL':'Upload file'}</button>)}</div>{referenceType==='text'&&<textarea aria-label="Reference text" value={mission.supportingMaterial||''} onChange={event=>updateField('supportingMaterial',event.target.value)} maxLength={60000} rows={4} className="w-full rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-sm text-white" placeholder="Paste public reference text (20–60,000 characters)." />}{referenceType==='url'&&<div className="flex gap-2"><input aria-label="Public reference URL" value={mission.contentSource?.url||''} onChange={event=>updateField('contentSource',{name:event.target.value,kind:'url',url:event.target.value,text:'Pending public retrieval',inputPurpose:'source-material'})} className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-white" placeholder="https://example.org/public-page" /><button type="button" disabled={intakeBusy||!mission.contentSource?.url} onClick={async()=>{setIntakeBusy(true);try{const response=await fetch('/api/intake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'source-url',requestId:crypto.randomUUID(),url:mission.contentSource.url})});const data=await response.json();if(!response.ok)throw new Error(data.error||data.recovery?.blockers?.[0]);updateDraft({...mission,contentSource:data.source,supportingMaterial:data.source.text});toast.success('Reference loaded into the draft.')}catch(failure){setReferenceError(failure.message)}finally{setIntakeBusy(false)}}} className="rounded-lg border border-cyan-500/30 px-3 py-2 text-sm text-cyan-200 disabled:opacity-50">{intakeBusy?'Loading…':'Load reference'}</button></div>}{referenceType==='file'&&<input aria-label="Reference file" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.csv" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;setIntakeBusy(true);try{const body=new FormData();body.append('file',file);const response=await fetch('/api/intake',{method:'POST',body});const data=await response.json();if(!response.ok)throw new Error(data.error);updateDraft({...mission,contentSource:data.source,supportingMaterial:data.source.text});toast.success('Reference extracted into the draft.')}catch(failure){setReferenceError(failure.message)}finally{setIntakeBusy(false)}}} className="block w-full text-sm text-slate-300" />}</div>
+            <label className="mt-4 flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={Boolean(mission.intake?.axiomEnabled)} onChange={event=>updateField('intake',{...(mission.intake||{}),axiomEnabled:event.target.checked,qualificationId:undefined,prompt:undefined})} />Generate optional AxiomForge master prompt, task and rubric</label>{mission.intake?.axiomEnabled&&<button type="button" disabled={!mission.intake?.qualificationId||intakeBusy} onClick={async()=>{setIntakeBusy(true);try{const response=await fetch('/api/intake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'prompt',requestId:crypto.randomUUID(),mission})});const data=await response.json();if(!response.ok||data.status!=='completed'||!data.prompt)throw new Error(data.error||'AxiomForge did not return a prompt artifact.');updateDraft({...mission,intake:{...(mission.intake||{}),qualificationId:data.id,prompt:data.prompt}});toast.success('AxiomForge prompt ready.')}catch(failure){setReferenceError(failure.message)}finally{setIntakeBusy(false)}}} className="mt-3 rounded-lg border border-violet-400/30 px-3 py-2 text-sm text-violet-200">Generate AxiomForge prompt</button>}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4 md:col-span-2">
               <label className="block text-sm font-medium text-slate-300">Mission Name</label>
@@ -143,7 +158,7 @@ const MissionIntake = () => {
           <MissionSkills value={mission.skillAssignments} onChange={value => updateField('skillAssignments', value)} disabled={!ready || isGenerating || saving} />
 
           <div className="pt-6 border-t border-slate-700/50 flex flex-wrap items-center justify-end gap-4">
-            <p className="mr-auto max-w-xs text-xs text-slate-500">Analysis and agent specifications use Teable credits. Tools are assigned per mission. Tasks with write or unknown effects pause for exact approval.</p>
+            <p className="mr-auto max-w-xs text-xs text-slate-500">TraceGrid intelligence can prepare a plan and optional AxiomForge prompt. Tools are assigned per mission; write or unknown effects pause for exact approval.</p>
             <button type="button" disabled={!ready || saving || isGenerating} onClick={async () => { try { await saveDraft(); toast.success('Draft saved to TraceGrid.'); } catch (failure) { setError(failure.message); } }} className="px-6 py-2.5 rounded-lg font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
               Save Draft
             </button>

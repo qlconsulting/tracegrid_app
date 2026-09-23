@@ -33,7 +33,7 @@ export type TaskContext = {
   revision: string;
   mission: { id: string; state: "active" | "paused" | "closed"; authorizedSubjects: string[] };
   agent: { id: string; enabled: boolean; missionId: string; configurationDigest?: string };
-  task: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; arguments: JsonObject; methodology?: MethodRevision; purpose: "collection" | "harmless-test"; writeApproval: { approvedBy: string; taskDigest: string } | null };
+  task: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; arguments: JsonObject; methodology?: MethodRevision; purpose: "collection" | "harmless-test" | "source-retrieval"; writeApproval: { approvedBy: string; taskDigest: string } | null };
   connection: Connection; tool: ToolDefinition; grant: ToolGrant | null;
 };
 export type Invocation = {
@@ -43,13 +43,14 @@ export type Invocation = {
   methodology?: Methodology; learningReview?: LearningReview; conductorReview?: LearningReview; conductorMethodology?: Methodology; error: { code: FailureCode; message: string } | null;
 };
 export type Evidence = { id: string; invocationId: string; missionId: string; taskId: string; agentId: string; connectionId: string; toolId: string; collectedAt: string; digest: string; data: unknown; validation: "pending" };
-export type QAHandoff = { invocationId: string; missionId: string; taskId: string; stage: "validation" | "blocked-requirement"; outcome: "collected" | "failed" | "blocked"; evidenceIds: string[]; error: Invocation["error"] };
+export type QAHandoff = { invocationId: string; missionId: string; taskId: string; stage: "validation" | "blocked-requirement" | "source-intake"; outcome: "collected" | "failed" | "blocked" | "retrieved"; evidenceIds: string[]; error: Invocation["error"] };
 export type Registry = {
   connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
   agents: { id: string; name: string; role: string }[]; missions: { id: string; name: string }[];
   tasks: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; status: "queued" | "running" | "finished" }[];
   invocations: Invocation[]; evidence: Evidence[]; handoffs: QAHandoff[]; cognitiveRuns?: CognitiveRun[];
   conductorRuns?: ConductorRun[];
+  sourceRetrievals?: import('../source-retrieval/contracts').BrowserSourceResponse[];
 };
 
 /** Must be backed by existing durable storage; production has no memory/local-file fallback.

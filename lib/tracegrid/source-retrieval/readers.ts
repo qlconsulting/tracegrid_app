@@ -1,0 +1,94 @@
+import 'server-only';
+import { parseHTML } from 'linkedom';
+import { Readability } from '@mozilla/readability';
+import { RuntimeFailure, type Connection, type ToolDefinition } from '../runtime/contracts';
+import type { RuntimeState } from '../runtime/persistence-types';
+import { digest, validateArguments } from '../runtime/validation';
+import { retrievedSourceSchema, type RetrievedSource, type RetrievalSelection, type SourceProvider } from './contracts';
+import { publicSourceUrl, resolvePublicSource } from './url';
+
+export class UnreadablePage extends RuntimeFailure {
+  constructor(message: string) { super('provider_error', message, 422); }
+}
+export function isPublicReaderConnection(connection: Connection, provider: SourceProvider) {
+  return connection.kind === 'mcp' && connection.providerId === `${provider}-mcp` && connection.endpoint === (provider === 'notte' ? 'https://api.notte.cc/mcp/' : 'https://mcp.rtrvr.ai/');
+}
+/** No agent instructions, account state, login, saved sessions, crawl or agent tools. */
+export function publicReadArguments(provider: SourceProvider, tool: ToolDefinition, url: string): Record<string, unknown> | null {
+  const properties = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
+  if (provider === 'notte' && tool.remoteName === 'browser_scrape' && properties.url && !(tool.inputSchema.required as string[] | undefined)?.includes('browser_id')) {
+    const args = { url, only_main_content: true, scrape_links: false, scrape_images: false, instructions: null, response_schema: null };
+    try { validateArguments(tool.inputSchema, args); return args; } catch { return null; }
+  }
+  if (provider === 'rtrvr' && tool.remoteName === 'cloud_scrape') {
+    const args = { urls: [url], timeoutMs: 20000, settings: { extractionConfig: { onlyTextContent: true } }, response: { inlineOutputMaxBytes: 300000 } };
+    try { validateArguments(tool.inputSchema, args); return args; } catch { return null; }
+  }
+  return null;
+}
+export function selectPublicReader(state: RuntimeState, provider: SourceProvider, url: string): RetrievalSelection | string {
+  const connections = state.connections.filter(connection => isPublicReaderConnection(connection, provider));
+  if (!connections.length) return `No ${provider} public-page provider is registered.`;
+  if (!state.agents.some(agent => agent.id === 'a1' && agent.enabled)) return 'Mission Conductor learning oversight is unavailable.';
+  let reason = `${provider} has no registered single-call public-page reader. Browser creation, navigation and interaction are outside this request.`;
+  for (const connection of connections) {
+    if (!connection.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt) { reason = `${provider} is disabled or has no current successful connection check.`; continue; }
+    if (connection.credential.kind === 'none' || !connection.credential.alias) { reason = `${provider} has no configured runtime credential.`; continue; }
+    for (const tool of state.tools.filter(tool => tool.connectionId === connection.id)) {
+      const args = publicReadArguments(provider, tool, url); if (!args) continue;
+      if (!tool.available || tool.connectionRevision !== connection.revision || digest(tool.inputSchema) !== tool.schemaDigest) { reason = `${provider}'s public-page contract is unavailable or has changed.`; continue; }
+      if (tool.effect !== 'read') { reason = `${provider}'s public-page tool is classified ${tool.effect}. This request authorizes only an existing read-effect contract.`; continue; }
+      const grant = state.grants.find(grant => grant.enabled && grant.connectionId === connection.id && grant.toolId === tool.id && grant.schemaDigest === tool.schemaDigest && grant.connectionRevision === connection.revision && state.agents.some(agent => agent.id === grant.agentId && agent.enabled) && !state.grants.some(denial => !denial.enabled && denial.agentId === grant.agentId && denial.connectionId === connection.id && denial.toolId === tool.id));
+      if (!grant) { reason = `${provider}'s public-page reader has no current exact grant to an enabled agent. No tool permission was added.`; continue; }
+      return { provider, agentId: grant.agentId, connectionId: connection.id, toolId: tool.id, connectionRevision: connection.revision, schemaDigest: tool.schemaDigest, arguments: args };
+    }
+  }
+  return reason;
+}
+const interstitial = /(?:access denied|just a moment|attention required|verify (?:that )?you are human|checking your browser|captcha|sign in to (?:continue|view|access)|log in to (?:continue|view|access)|enable javascript and cookies|authentication required)/i;
+export function readablePageText(text: string, title = '') {
+  if (text.length > 60000) throw new UnreadablePage('The page exceeds 60,000 characters; no content was silently truncated.');
+  const value = text.replace(/\u0000/g, '').trim();
+  if (value.length < 100 || interstitial.test(title) || interstitial.test(value.slice(0, 600))) throw new UnreadablePage('The provider returned insufficient page text or a login, CAPTCHA or access interstitial.');
+  return value;
+}
+export function extractPageHtml(html: string): { name: string; text: string; pageType: 'article' | 'collection' | 'page'; publishedAt?: string } {
+  const { document } = parseHTML(html);
+  const name = (document.querySelector('meta[property="og:title"]')?.getAttribute('content') || document.title || '').trim();
+  if (!name || interstitial.test(name) || document.querySelector('input[type="password"],iframe[src*="captcha"],form[action*="login"]')) throw new UnreadablePage('The page is a login, access interstitial or lacks readable page metadata.');
+  const article = new Readability(document as unknown as Document).parse();
+  const main = document.querySelector('main,[role="main"],article') || document.body;
+  if (!main) throw new UnreadablePage('No page body was returned.');
+  main.querySelectorAll('script,style,noscript,iframe,svg,canvas,nav,footer,form,button,aside,[hidden],[aria-hidden="true"]').forEach(node => node.remove());
+  main.querySelectorAll('p,div,section,article,li,tr,h1,h2,h3,h4,blockquote,br').forEach(node => node.append('\n'));
+  const fallbackText = (main.textContent || '').split('\n').map(line => line.replace(/[\t\r ]+/g, ' ').trim()).filter(Boolean).join('\n\n');
+  const text = readablePageText(article?.textContent?.trim() || fallbackText, name);
+  const published = document.querySelector('meta[property="article:published_time"]')?.getAttribute('content');
+  return { name: name.slice(0, 300), text, pageType: document.querySelector('meta[property="og:type"]')?.getAttribute('content') === 'article' ? 'article' : document.querySelectorAll('article').length > 1 ? 'collection' : 'page', ...(published && Number.isFinite(Date.parse(published)) ? { publishedAt: new Date(published).toISOString() } : {}) };
+}
+function rawPage(data: unknown): Record<string, unknown> {
+  let value: any = data;
+  if (value?.structuredContent) value = value.structuredContent;
+  else if (Array.isArray(value?.content)) {
+    if (value.content.length !== 1 || value.content[0].type !== 'text') throw new UnreadablePage('The browser returned an unsupported page envelope.');
+    try { value = JSON.parse(value.content[0].text); } catch { throw new UnreadablePage('The browser response has no verifiable page URL metadata.'); }
+  }
+  for (let depth = 0; depth < 4; depth++) {
+    if (!value || typeof value !== 'object' || Array.isArray(value) || value.truncated || value.isTruncated || value.model || value.generated || value.summary || value.answer || value.searchResults || value.snippets || value.error || value.success === false) throw new UnreadablePage('The browser returned incomplete, generated or non-page content.');
+    if (value.data && typeof value.data === 'object') { value = value.data; continue; }
+    const pages = value.pages ?? value.results;
+    if (pages) { if (!Array.isArray(pages) || pages.length !== 1) throw new UnreadablePage('Recovery must return exactly the selected page.'); value = pages[0]; continue; }
+    return value;
+  }
+  throw new UnreadablePage('The browser response nesting is unsupported.');
+}
+export async function parseBrowserPage(data: unknown, requested: string, expectedFinal: string, checkUrl = resolvePublicSource): Promise<RetrievedSource> {
+  const page = rawPage(data); const final = page.resolvedUrl ?? page.finalUrl;
+  if (typeof final !== 'string') throw new UnreadablePage('The browser did not return an actual final page URL.');
+  const resolved = publicSourceUrl(final); await checkUrl(resolved);
+  if (resolved.href !== expectedFinal || page.url && publicSourceUrl(String(page.url)).href !== requested && publicSourceUrl(String(page.url)).href !== expectedFinal) throw new UnreadablePage('The browser returned a different page or an unverified redirect.');
+  const content = typeof page.html === 'string' ? extractPageHtml(page.html) : { name: String(page.title ?? page.name ?? '').trim(), text: readablePageText(typeof page.textContent === 'string' ? page.textContent : typeof page.markdown === 'string' ? page.markdown : typeof page.text === 'string' ? page.text : '', String(page.title ?? page.name ?? '')), pageType: 'page' as const };
+  const parsed = retrievedSourceSchema.safeParse({ ...content, url: requested, resolvedUrl: resolved.href, retrievedAt: new Date().toISOString(), ...(typeof page.mimeType === 'string' ? { mimeType: page.mimeType } : {}) });
+  if (!parsed.success) throw new UnreadablePage('The browser page does not satisfy the readable-source contract.');
+  return parsed.data;
+}

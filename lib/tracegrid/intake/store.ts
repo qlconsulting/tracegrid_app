@@ -1,0 +1,23 @@
+import 'server-only';
+import { RuntimeFailure, type Identity } from '../runtime/contracts';
+import { requireAdministrator } from '../runtime/engine';
+import { digest } from '../runtime/validation';
+import type { AtomicStore } from '../runtime/durable-store';
+import type { Journal } from '../runtime/persistence-types';
+import type { Mission } from '../intelligence-types';
+import { intakeSnapshot } from './qualification';
+import { promptArtifactSchema, qualificationSchema, type StoredIntakeOperation } from './contracts';
+export function createIntakeStore(journal:Journal,atomic:AtomicStore){return {
+ async intakeBegin(actor:Identity,id:string,operation:'review'|'prompt',mission:Mission){requireAdministrator(actor);const hash=digest(intakeSnapshot(mission));return atomic<{acquired:boolean;record:StoredIntakeOperation}>('intake-preparation-reserved',state=>{
+  const sameId=state.intakeOperations?.find(item=>item.subject===actor.subject&&item.id===id);if(sameId&&(sameId.digest!==hash||sameId.operation!==operation))throw new RuntimeFailure('invalid_arguments','This intake command ID already belongs to different inputs.',409);
+  const existing=sameId??state.intakeOperations?.find(item=>item.subject===actor.subject&&item.digest===hash&&item.operation===operation);if(existing)return {changed:false,value:{acquired:false,record:existing}};
+  const record:StoredIntakeOperation={id,subject:actor.subject,digest:hash,operation,createdAt:new Date().toISOString(),status:'running'};(state.intakeOperations??=[]).push(record);return {value:{acquired:true,record}};
+ });},
+ async intakeFinish(actor:Identity,record:StoredIntakeOperation){requireAdministrator(actor);if(record.qualification)record.qualification=qualificationSchema.parse(record.qualification);if(record.prompt)record.prompt=promptArtifactSchema.parse(record.prompt);return atomic('intake-preparation-completed',state=>{const saved=state.intakeOperations?.find(item=>item.id===record.id&&item.subject===actor.subject);if(!saved||saved.digest!==record.digest||saved.status!=='running')throw new RuntimeFailure('permission_denied','This intake reservation is no longer writable.',409);Object.assign(saved,record);return {value:saved};});},
+ async intakeReview(actor:Identity,mission:Mission){requireAdministrator(actor);const hash=digest(intakeSnapshot(mission));return (await journal.head()).state.intakeOperations?.find(item=>item.subject===actor.subject&&item.digest===hash&&item.status==='completed'&&item.qualification)?.qualification;},
+ async intakeReady(actor:Identity,mission:Mission){requireAdministrator(actor);const state=(await journal.head()).state;const record=state.intakeOperations?.find(item=>item.id===mission.intake?.qualificationId&&item.subject===actor.subject);
+  if(!record||record.status!=='completed'||!record.qualification?.ready||record.digest!==digest(intakeSnapshot(mission)))throw new RuntimeFailure('invalid_arguments','Review the current mission objective and ground at least 3 of Who, What, When, Where and Why before continuing.',400);
+  if(mission.intake?.axiomEnabled&&(!record.prompt||digest(record.prompt)!==digest(mission.intake.prompt)))throw new RuntimeFailure('invalid_arguments','Generate an AxiomForge prompt for the current mission inputs, or turn off optional prompt generation.',400);
+  return record;
+ },
+};}

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import IntegrationAccessManager from '@/components/tracegrid/components/admin/IntegrationAccessManager';
-import { TeableAIStatus } from '@/components/tracegrid/TeableAIStatus';
+import { TraceGridAIStatus } from '@/components/tracegrid/TeableAIStatus';
 import { RuntimeDependencyNotice, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 
 const SystemAdmin = () => {
@@ -67,7 +67,7 @@ const SystemAdmin = () => {
               <h3 className="font-medium text-white">Connected Services</h3>
             </div>
             <div className="divide-y divide-slate-800">
-              <TeableAIStatus />
+              <TraceGridAIStatus />
               {!runtime.loading && !runtime.error && tools.length === 0 && <div className="px-6 py-5 text-sm text-slate-500">No MCP or API connections configured. <button onClick={() => setActiveTab('integrations')} className="text-cyan-300">Add a connection</button></div>}
               {tools.map((tool, i) => (
                 <div key={i} className="px-6 py-4 flex items-center justify-between hover:bg-slate-800/30 transition-colors">

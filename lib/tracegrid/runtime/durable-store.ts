@@ -9,6 +9,8 @@ import { safeFailure, sanitize } from './sanitize';
 import { netlifySourceSchema, type NetlifySource } from '../netlify-settings';
 import { agentSkillsSchema, hasKnownSkillAgents, resolveAgentConfiguration, type SkillScope } from '../skills';
 import { applyConductorFoundation } from '../governance/foundation';
+import { createSourceStore, projectedSource } from '../source-retrieval/store';
+import { createIntakeStore } from '../intake/store';
 
 import { assertConductorCognitive, createConductorStore, projectedRun, runConfiguration } from '../conductor/store';
 import { terminal } from '../conductor/contracts';
@@ -19,7 +21,8 @@ function replace<T>(items: T[], value: T, matches: (item: T) => boolean) { const
 function contextFor(state: RuntimeState, id: string, actor: Identity): TaskContext | null {
   const stored = state.tasks.find(task => task.id === id);
   if (!stored) return null;
-  const mission = state.missions.find(item => item.id === stored.missionId);
+  const retrieval = stored.purpose === 'source-retrieval' ? state.sourceRetrievals?.find(item => item.id === stored.missionId && item.taskIds.includes(stored.id)) : undefined;
+  const mission = retrieval ? { id: retrieval.id, state: retrieval.settled || Date.now() >= Date.parse(retrieval.deadline) ? 'paused' as const : 'active' as const, authorizedSubjects: [retrieval.caller.subject] } : state.missions.find(item => item.id === stored.missionId);
   const agent = state.agents.find(item => item.id === stored.agentId);
   const connection = state.connections.find(item => item.id === stored.connectionId);
   const tool = state.tools.find(item => item.id === stored.toolId);
@@ -30,7 +33,7 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   const scopedMission = conductor && (terminal(conductor.run.status) || Date.now() >= Date.parse(conductor.deadline)) ? { ...mission, state: 'paused' as const } : mission;
   const grants = conductor?.toolGrants ?? state.grants;
   const denied = conductor && state.grants.some(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id && !item.enabled);
-  const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && agent.missionIds.includes(mission.id), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: denied ? null : grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
+  const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && (retrieval ? retrieval.agentIds.includes(agent.id) : agent.missionIds.includes(mission.id)), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: denied ? null : grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
   return { ...context, revision: digest(context) };
 }
 function currentConnection(state: RuntimeState, id: string, revision: number): Connection {
@@ -46,7 +49,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
   function learningStorage() { if (!learning) throw new RuntimeFailure('learning_unavailable','Mandatory learning storage is unavailable. Execution is blocked.',503); return learning; }
   async function flushLearning() {
     const head=(await journal.head()).state;const caller=machineCaller();
-    const pending = (head.pendingLearning ?? []).filter(entry=>!caller||head.conductorRuns?.some(run=>run.run.id===entry.missionId&&run.caller.subject===caller.subject)); if (!pending.length) return;
+    const pending = (head.pendingLearning ?? []).filter(entry=>!caller||(head.conductorRuns?.some(run=>run.run.id===entry.missionId&&run.caller.subject===caller.subject)||head.sourceRetrievals?.some(run=>run.id===entry.missionId&&run.caller.subject===caller.subject))); if (!pending.length) return;
     for (const entry of pending) await learningStorage().append(entry);
     const keys = new Set(pending.map(entry => `${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`));
     await atomic('learning-recorded', state => { state.pendingLearning = (state.pendingLearning ?? []).filter(entry => !keys.has(`${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`)); return { value: undefined }; });
@@ -76,9 +79,10 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       const completed = await journal.completions();
       const conductorMissionIds = new Set((state.conductorRuns ?? []).map(item => item.run.id));
       const missionIds = new Set(state.missions.filter(item => item.authorizedSubjects.includes(actor.subject) || conductorMissionIds.has(item.id)).map(item => item.id));
+      for(const retrieval of state.sourceRetrievals??[])missionIds.add(retrieval.id);
       const visible = completed.filter(item => missionIds.has(item.invocation.missionId));
       const running = state.invocations.filter(item => item.status === "running" && missionIds.has(item.missionId));
-      return { connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: (state.conductorRuns ?? []).slice(-100).reverse().map(projectedRun),
+      return { connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: (state.conductorRuns ?? []).slice(-100).reverse().map(projectedRun), sourceRetrievals: (state.sourceRetrievals??[]).slice(-100).reverse().map(record=>projectedSource(state,record)),
         agents: state.agents.map(({ id, name, role }) => ({ id, name, role })),
         missions: state.missions.filter(item => missionIds.has(item.id)).map(({ id, name }) => ({ id, name })),
         tasks: state.tasks.filter(item => missionIds.has(item.missionId)).map(({ id, missionId, agentId, connectionId, toolId, status }) => ({ id, missionId, agentId, connectionId, toolId, status })),
@@ -261,5 +265,5 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       await atomic("save-agent-configuration", state => { const agent = state.agents.find(item => item.id === agentId); if (!agent) throw new RuntimeFailure("permission_denied", "The selected agent does not exist.", 403); agent.configuration[section] = value; return { value: undefined }; });
     },
     async agentConfigurations(actor: Identity) { requireAdministrator(actor); return (await journal.head()).state.agents.map(({ id, configuration }) => ({ id, configuration })); },
-  }, createConductorStore(journal,atomic));
+  }, createConductorStore(journal,atomic), createSourceStore(journal,atomic), createIntakeStore(journal,atomic));
 }

@@ -22,7 +22,7 @@ export function authorizeDestination(input: string, allowedOrigins: readonly str
 
 export type SafeTransport = { fetch: typeof globalThis.fetch; close: () => Promise<void> };
 /** DNS answers are validated inside the actual connection lookup, closing DNS rebinding gaps. */
-export function createSafeTransport(endpoint: string, allowedOrigins: readonly string[], headers: Record<string, string>, timeoutMs = 15000): SafeTransport {
+export function createSafeTransport(endpoint: string, allowedOrigins: readonly string[], headers: Record<string, string>, timeoutMs = 15000, options: { inspectRedirects?: boolean } = {}): SafeTransport {
   const destination = authorizeDestination(endpoint, allowedOrigins);
   const dispatcher = new Agent({
     connect: {
@@ -49,7 +49,7 @@ export function createSafeTransport(endpoint: string, allowedOrigins: readonly s
     for (const [key, value] of Object.entries(headers)) outgoing.set(key, value);
     const signal = AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(init?.signal ? [init.signal] : [])]);
     const response = await undiciFetch(url, { ...init, headers: outgoing, dispatcher, redirect: "manual", signal } as Parameters<typeof undiciFetch>[1]);
-    if (response.status >= 300 && response.status < 400) {
+    if (response.status >= 300 && response.status < 400 && !options.inspectRedirects) {
       await response.body?.cancel();
       throw new RuntimeFailure("destination_blocked", "Redirects are not supported. Configure the server's final authorized URL.");
     }

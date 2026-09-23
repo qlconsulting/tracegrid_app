@@ -143,8 +143,8 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       } else if(flow.step==='qa') {
         await stage('qa','validating','Independently reviewing the result and its evidence before completion.');
         await cognitive('a11','qa',async context=>{
-          const qa=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:flow.validation},context));
-          const evidence=run.result!.evidence;const cited=new Set(run.result!.sections.flatMap(section=>section.evidenceIds));
+          const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:flow.validation},context));
+          const evidence=run.result!.evidence;const cited:Set<string>=new Set(run.result!.sections.flatMap(section=>section.evidenceIds as string[]));
           if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!qa.evidenceIds.includes(id))||evidence.some(item=>!qa.evidenceIds.includes(item.id))) {
             run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+qa.issues.join(' ').slice(0,2500),409);
           }return qa;

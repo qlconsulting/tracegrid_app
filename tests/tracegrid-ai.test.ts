@@ -77,7 +77,7 @@ test("chooses a credit-powered model even when the default is BYOK", async () =>
 
 test("refuses to use a BYOK model when no system model is available", async () => {
   globalThis.fetch = async () => Response.json({ defaults: { lg: byokModel.model }, models: [byokModel] });
-  await assert.rejects(getCreditModel, /No Teable credit-powered model/);
+  await assert.rejects(getCreditModel, /No TraceGrid intelligence model/);
 });
 
 test("sends mission planning to the Teable proxy using the selected system model", async () => {
@@ -85,7 +85,7 @@ test("sends mission planning to the Teable proxy using the selected system model
   const result = await generatePlan(mission);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].body.model, systemModel.model);
-  assert.equal(result.billing, "teable-credits");
+  assert.equal(result.billing, "tracegrid-axiomforge");
   assert.deepEqual(result.result, plan);
   assert.equal(result.mission.name, mission.name);
   assert(!JSON.stringify(result).includes("test-only-key"));
@@ -96,7 +96,7 @@ test("generates a briefing tied to existing evidence IDs", async () => {
   const result = await generateBriefing(mission);
   assert.equal(calls[0].body.model, systemModel.model);
   assert.equal(result.evidenceMode,'runtime-evidence');
-  assert.equal(result.billing, "teable-credits");
+  assert.equal(result.billing, "tracegrid-axiomforge");
   assert.deepEqual(result.result.findings[0].evidenceIds, ["e1"]);
 });
 
@@ -149,7 +149,7 @@ test("returns a clear credit error without retrying a failed generation", async 
   };
   const response = await POST(new Request("https://tracegrid.test/api/intelligence", { method: "POST", body: JSON.stringify({ operation: "plan", mission }) }));
   assert.equal(response.status, 402);
-  assert.match((await response.json()).error, /Teable credits/);
+  assert.match((await response.json()).error, /TraceGrid intelligence/);
   assert.equal(generations, 1);
 });
 
@@ -160,7 +160,7 @@ test('Mission Conductor planning receives selected skill instructions and the sc
   const calls = mockAI(output); const result = await modelPlan(scopedMission, context);
   assert.deepEqual(result.result.requirements[0].suggestedSkills, ['refract']);
   const prompt = JSON.stringify(calls[0].body.messages); assert(prompt.includes('Refract')); assert(prompt.includes('Human Touch')); assert(prompt.includes('Compare the revision')); assert(!prompt.includes('Velocity to $1'));
-  assert.equal(result.billing, 'teable-credits'); assert.match(String(calls[0].body.system), /never override.*permissions/);
+  assert.equal(result.billing, 'tracegrid-axiomforge'); assert.match(String(calls[0].body.system), /never override.*permissions/);
 });
 
 test('planning cannot invent a skill assignment for its suggested agent', async () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { browserProvenanceSchema } from '../source-retrieval/contracts';
 import type { Mission } from '../intelligence-types';
 import type { Evidence, ToolGrant } from '../runtime/contracts';
 // Wire contract reviewed against StratSight's saved lib/conductor-contract.ts (2026-09-23).
@@ -14,7 +15,7 @@ const windowDate = z.union([date, z.literal('')]);
 export const searchScopeSchema = z.object({ mode: z.enum(['all','selected']).default('all'), sources: z.array(z.enum(sourceIds)).max(32).default([]), start: windowDate.default(''), end: windowDate.default(''), timeZone: z.string().max(100).default('UTC').refine(value => { try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; } }), output: z.object({ mode: z.enum(['original','translated']), language: z.enum(['en','es','fr','ar']) }).strict().default({mode:'original',language:'en'}) }).strict().superRefine((scope, ctx) => {
   if (scope.mode === 'selected' && !scope.sources.length || new Set(scope.sources).size !== scope.sources.length || scope.start && scope.end && Date.parse(scope.end) < Date.parse(scope.start)) ctx.addIssue({ code:'custom', message:'Invalid source or time scope.' });
 });
-export const sourceSchema = z.object({ name:z.string().min(1).max(300),text:z.string().min(20).max(60000),kind:z.enum(['text','file','url']),url:z.string().url().regex(/^https?:\/\//i).optional(),resolvedUrl:z.string().url().regex(/^https?:\/\//i).optional(),retrievedAt:date.optional(),extractedAt:date.optional(),publishedAt:date.optional(),mimeType:z.string().max(150).optional(),pageType:z.enum(['article','collection','page','document','text']).optional(),extractionMethod:z.enum(['public-page','document-text','direct-entry','preview-api']).optional(),inputPurpose:z.enum(['source-material','mission-request']).optional() }).strict();
+export const sourceSchema = z.object({ name:z.string().min(1).max(300),text:z.string().min(20).max(60000),kind:z.enum(['text','file','url']),url:z.string().url().regex(/^https?:\/\//i).optional(),resolvedUrl:z.string().url().regex(/^https?:\/\//i).optional(),retrievedAt:date.optional(),extractedAt:date.optional(),publishedAt:date.optional(),mimeType:z.string().max(150).optional(),pageType:z.enum(['article','collection','page','document','text']).optional(),extractionMethod:z.enum(['public-page','document-text','direct-entry','preview-api','tracegrid-browser']).optional(),browserRetrieval:browserProvenanceSchema.optional(),inputPurpose:z.enum(['source-material','mission-request']).optional() }).strict().superRefine((source,ctx)=>{if(source.extractionMethod==='tracegrid-browser'&&(!source.browserRetrieval||source.kind!=='url'||!source.url||!source.resolvedUrl||!source.retrievedAt||source.text.length<100)||source.browserRetrieval&&source.extractionMethod!=='tracegrid-browser')ctx.addIssue({code:'custom',message:'Browser extraction requires complete source provenance.'});});
 export const inputSchema = z.object({
   // StratSight strips its locally verified receipt before signing the wire body.
   missionRequest:z.object({text:z.string().trim().min(10).max(16000),objective:z.string().min(3).max(2000).optional(),searchScope:searchScopeSchema.optional(),axiomEnabled:z.boolean(),prompt:z.object({master:z.string().min(1).max(24000),task:z.string().min(1).max(16000),rubric:z.string().min(1).max(16000),model:z.string().min(1).max(300),generatedAt:date}).strict().optional()}).strict(),
@@ -24,6 +25,7 @@ export type ConductorInput = z.infer<typeof inputSchema>;
 const envelope = {protocol:z.literal(PROTOCOL),requestId:z.string().uuid()};
 export const requestSchema = z.discriminatedUnion('action',[
   z.object({...envelope,action:z.literal('capabilities')}).strict(),
+  z.object({...envelope,action:z.literal('retrieve-source'),url:z.string().min(1).max(2048)}).strict(),
   z.object({...envelope,action:z.literal('submit'),input:inputSchema}).strict(),
   z.object({...envelope,action:z.literal('status'),runId:z.string().min(1).max(160)}).strict(),
 ]);

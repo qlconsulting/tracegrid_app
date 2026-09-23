@@ -44,7 +44,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
       return await withConductorScope(caller,async()=>{
         const action=input.data;
         if(action.action==='start') {
-          const missionInput=localMissionInput(action.mission);
+          const missionInput=localMissionInput(action.mission);if(action.mission.intake)await store.intakeReady(actor,action.mission);
           const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,action.mission);
           return reply(await service.view(caller,reservation.record.run.id));
         }

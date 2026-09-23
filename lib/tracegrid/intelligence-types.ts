@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
-import { featureIds } from './conductor/contracts';
+import { featureIds, sourceSchema } from './conductor/contracts';
+import { intakeSettingsSchema } from './intake/contracts';
 
 export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
 
@@ -17,6 +18,8 @@ export const missionDraftSchema = z.object({
   timeZone: z.string().max(100).refine(value => { try { new Intl.DateTimeFormat('en', {timeZone:value}); return true; } catch { return false; } }, 'Choose a valid time zone.').optional(),
   features: z.record(z.boolean()).refine(value => Object.keys(value).every(key => (featureIds as readonly string[]).includes(key)) && featureIds.some(key => key !== 'export' && value[key]), 'Select at least one analytical output.').optional(),
   supportingMaterial: z.string().max(60000).optional(),
+  contentSource: sourceSchema.optional(),
+  intake: intakeSettingsSchema.optional(),
 });
 export const missionSchema = missionDraftSchema
   .refine(value => value.name.length > 0, { message: "Enter a mission name.", path: ["name"] })
@@ -60,7 +63,7 @@ export type Generated<T> = {
   result: T;
   generatedAt: string;
   modelLabel: string;
-  billing: "teable-credits";
+  billing: "tracegrid-axiomforge" | "teable-credits";
 };
 export type SavedPlan = Generated<CollectionPlan> & { mission: Mission };
 export type SavedBriefing = Generated<Briefing> & { missionName: string; evidenceMode: "runtime-evidence" };
