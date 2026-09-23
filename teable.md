@@ -245,11 +245,3 @@ Available tables (id → name → schema file):
 - `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
 
-### TraceGrid storage conventions
-
-- Users Email (`fldMVo2O311zsU9SvSt`, SQL `"Email"`) is required and unique. Native existing-only email OTP uses this field. App authorization additionally checks the verified record ID, exact authorized email, `"Enabled"`, and `"Role"`.
-- Runtime Commit Key (`fldR06bQwcmpKsAWp2U`, SQL `"Commit_Key"`) is required and unique. Immutable `runtime:<version>` inserts provide compare-and-swap; separate ordinary record updates do not provide the required reservation guarantees.
-- Runtime Entity Key (`fld3ova2zOAhtRcJ4kH`, SQL `"Entity_Key"`) identifies invocation completion records. Results, evidence, and QA handoffs commit together in the serialized State field.
-- Production access uses the authenticated functions in `lib/tracegrid/runtime/teable-io.ts`. Their scoped transport requests identity encoding to avoid compressed-response metadata loss; platform SDK files remain unchanged.
-- Only isolated `verification-...` rows may be removed by the live storage test. Production journal entries are append-only. See `docs/tracegrid-runtime.md` for the repository and execution contracts.
-

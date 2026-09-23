@@ -8,51 +8,51 @@
       "id": "fldmtga7D4uGTktIPZU",
       "name": "Name",
       "dbFieldName": "Name",
-      "isPrimary": true,
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldMVo2O311zsU9SvSt",
       "name": "Email",
       "dbFieldName": "Email",
-      "notNull": true,
-      "unique": true,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
-    },
-    {
-      "id": "fldCfbMLvoRYqcOD373",
-      "name": "Role",
-      "dbFieldName": "Role",
-      "unique": false,
+      "description": null,
+      "options": {},
       "cellValueType": "string",
-      "dbFieldType": "TEXT",
-      "type": "singleSelect",
-      "options": {
-        "choices": [
-          {
-            "id": "chouTT4fh5d",
-            "name": "Administrator",
-            "color": "blueBright"
-          }
-        ]
-      }
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fld7Hf5OYSddurujeCJ",
       "name": "Enabled",
       "dbFieldName": "Enabled",
-      "unique": false,
-      "cellValueType": "boolean",
-      "dbFieldType": "BOOLEAN",
       "type": "checkbox",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldCfbMLvoRYqcOD373",
+      "name": "Role",
+      "dbFieldName": "Role",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Administrator"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }
