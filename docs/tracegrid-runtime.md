@@ -4,7 +4,7 @@
 
 Native Teable email-OTP login and durable runtime storage are connected. The authorized administrator email is **quintin@leveragelab.ai**. The existing Users record was updated in place, preserving its ID and mission ownership. The platform uses existing-only login against TraceGrid Users; the app additionally checks the session, matching record ID/email, enabled flag, and Administrator role on protected server requests. Native OTP and logout remain integrated with the platform scaffold, with the explicitly requested development-preview extension below.
 
-The reference logo, animated globe, authorization composition, and violet/charcoal palette remain installed. Original screens and labeled demonstration content are retained. Operational connections, permissions, results, and QA records come from the persisted registry.
+The reference logo, animated globe, authorization composition, and violet/charcoal palette remain installed. Sample connections, intelligence, metrics and run histories have been removed. Screens show stored data or empty states. Integrations keeps shared connections above per-agent configuration and Success/Failure tables; see `agent-learning.md`.
 
 Teable AI is enabled and selects only `isInstance: true` system models, charging Teable credits. Live metadata confirms GPT 5.6 Terra. Verification did not send an email, run billable generation, or contact an external provider.
 
@@ -42,7 +42,7 @@ Storage access is server-side and uses the app's existing credentials. `native-d
 3. Discover and review MCP contracts, or register the API's exact paths, methods, input schemas, effects, and harmless probe. For managed providers, search and review actual platform tools before adding them to the server catalog; arbitrary browser tool slugs are never accepted.
 4. Check the real connection, grant the exact tool/schema/revision to the assigned agent, and deliberately run the harmless test in an authorized mission. Its result enters the same durable execution, evidence, and QA path as stored tasks.
 
-Specifications and saved skills do not themselves grant access, dispatch collection, or count as execution. AxiomForge specifications remain workflow inputs; no AxiomForge endpoint or credential was supplied, and no production AxiomForge integration is claimed. OPORD remains outside this change.
+Specifications and saved skills do not themselves grant access, dispatch collection, or count as execution. Both learning tables are reviewed before every tool execution and Mission Conductor AI generation. Briefings require recorded mission evidence. AxiomForge specifications remain workflow inputs; no AxiomForge endpoint or credential was supplied, and no production AxiomForge integration is claimed. OPORD remains outside this change.
 
 ## Execution behavior
 
@@ -70,10 +70,10 @@ The shared transport requires an approved HTTPS origin, verifies public addresse
 
 ## Verification
 
-- `pnpm test:tracegrid`: 53 passing controlled AI, runtime, MCP, persistence, preview-authentication, and request-isolation tests. These cover real protocol exchanges with an isolated MCP test server, permission changes, duplicate claims, exact-task approvals, cancellation, redaction, atomic completion, cross-instance persistence, concurrent changes, failed writes, destination checks, and credit-only model selection.
+- `pnpm test:tracegrid`: 64 passing controlled AI, runtime, MCP, persistence, preview-authentication, and request-isolation tests. These cover real protocol exchanges with an isolated MCP test server, permission changes, duplicate claims, exact-task approvals, cancellation, redaction, atomic completion, cross-instance persistence, concurrent changes, failed writes, destination checks, and credit-only model selection.
 - `pnpm test:storage-live`: passed against the actual runtime table with isolated keys. Confirmed saves across independent instances, one controlled execution, zero duplicate calls, atomic evidence/handoff, and cleanup. No external provider requests occur.
 - Production build, ESLint, and whitespace checks passed. Browser checks confirmed the corrected readonly email, enabled native OTP button, animated globe, desktop/mobile layout, ten protected routes, four protected API reads, and two protected writes. No browser runtime errors occurred.
 - Developer entry, authenticated workspace/registry reads, reload, and native logout passed in both standalone and embedded browser previews. Tests verify expiry, tamper rejection, account/app/base binding, fresh identity checks across requests, and production rejection. The production login artifact contains the corrected email and no bypass button. OTP delivery still requires the account owner's code; no email, external-provider execution, or billable generation was performed.
 - The platform build skips type validation. Full-workspace TypeScript checking still reports generated-platform issues in `lib/credentials.ts`, `lib/auth.ts`, and the unused Google/Teable callback routes. These pre-existing generated type issues remain; the preview extension and request-scope implementation add no type errors.
 
-Recovery checkpoint: `ef5c606`. The app has not been published.
+The app has not been published. Live external-provider collection remains pending a provider connection and its app-specific authorization.

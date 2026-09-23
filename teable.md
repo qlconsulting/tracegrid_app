@@ -269,3 +269,9 @@ Available tables (id → name → schema file):
 - `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
 
+### Agent learning storage
+
+The 24 Success/Failure tables above are mandatory per-agent learning repositories. `lib/tracegrid/runtime/learning-tables.json` maps field IDs and SQL names. Each table has a required unique Method Key, methodology, outcome, first run/task/mission references, source agent, recorded time and structured Record. Do not seed examples or prune past methods. Publish only committed execution outcomes.
+
+Ordinary agents read only their own pair. Mission Conductor reads all pairs and retains its own tasking lessons. Fully paginate each table before execution; any read failure blocks dispatch. Publication uses native uniqueness and durable pending entries for recovery. See `docs/agent-learning.md`.
+

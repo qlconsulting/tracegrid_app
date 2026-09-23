@@ -23,10 +23,10 @@ const Sidebar = ({ userMenu }) => {
   const pathname = usePathname();
 
   return (
-    <div className="w-64 h-screen flex-shrink-0 glass-panel rounded-none flex flex-col z-10 relative">
-      <div className="p-6 flex items-center gap-3 border-b border-white/5">
+    <div className="w-16 md:w-64 h-screen flex-shrink-0 glass-panel rounded-none flex flex-col z-10 relative">
+      <div className="p-3 md:p-6 flex items-center gap-3 border-b border-white/5">
         <TraceGridMark size="md" priority />
-        <h1 className="text-xl font-bold tracking-wider text-white">TRACE<span className="text-cyan-400">GRID</span></h1>
+        <h1 className="hidden md:block text-xl font-bold tracking-wider text-white">TRACE<span className="text-cyan-400">GRID</span></h1>
       </div>
 
       <div className="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-1">
@@ -34,24 +34,26 @@ const Sidebar = ({ userMenu }) => {
           <Link
             key={item.path}
             href={item.path}
+            title={item.label}
+            aria-label={item.label}
             aria-current={pathname === item.path ? 'page' : undefined}
             className={`
-              flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200
+              flex items-center justify-center md:justify-start gap-3 px-1 md:px-3 py-2.5 rounded-lg transition-all duration-200
               ${pathname === item.path
                 ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
                 : 'text-slate-400 hover:bg-white/5 hover:text-slate-200 border border-transparent'}
             `}
           >
             <SafeIcon name={item.icon} size={18} />
-            <span className="text-sm font-medium">{item.label}</span>
+            <span className="hidden md:inline text-sm font-medium">{item.label}</span>
           </Link>
         ))}
       </div>
 
       {userMenu && <div className="border-t border-white/5 px-4 py-3">{userMenu}</div>}
-      <div className="p-4 border-t border-white/5 text-xs text-slate-500 flex items-center justify-between">
-        <span>v2.4.1-rc</span>
-        <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-green-500"></div> System Ops</span>
+      <div className="hidden md:flex p-4 border-t border-white/5 text-xs text-slate-500 items-center justify-between">
+        <span>TraceGrid</span>
+        <span>Authorized workspace</span>
       </div>
     </div>
   );

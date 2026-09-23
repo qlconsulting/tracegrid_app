@@ -18,12 +18,14 @@ export function ExecutionRecords({ qa = false }: { qa?: boolean }) {
               <div><dt className="text-slate-500">Invocation</dt><dd className="break-all">{run.id}</dd></div><div><dt className="text-slate-500">External reference</dt><dd>{run.externalRequestReference || 'Not supplied by provider'}</dd></div>
               <div><dt className="text-slate-500">Started / finished</dt><dd>{run.startedAt} / {run.finishedAt || 'In progress'}</dd></div><div><dt className="text-slate-500">Validation / QA handoff</dt><dd>{handoff?.stage || 'Pending'} · {handoff?.outcome || 'Not recorded'}</dd></div>
             </dl>
+            {run.learningReview && <div className="mb-3 rounded border border-purple-500/20 p-3 text-xs text-slate-400"><p className="text-purple-300">Mandatory learning review completed</p><p className="mt-1">{new Date(run.learningReview.reviewedAt).toLocaleString()} · {run.learningReview.successCount} successful and {run.learningReview.failureCount} failed methods reviewed</p><p>{run.learningReview.reusedSuccessKey ? 'Matched a proven success template.' : 'No exact success template matched.'}</p>{run.conductorReview && <p>Mission Conductor oversight reviewed.</p>}<p className="break-all">Method: {run.learningReview.methodKey}</p></div>}
             {run.error && <p className="mb-3 text-xs text-red-300">{run.error.code}: {run.error.message}</p>}
             {run.result !== undefined && <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-slate-900 p-3 text-xs text-slate-300">{JSON.stringify(run.result, null, 2)}</pre>}
             {registry.evidence.filter(item => item.invocationId === run.id).map(evidence => <p key={evidence.id} className="mt-3 break-all text-xs text-slate-500">Evidence {evidence.id} · {evidence.validation} validation · SHA-256 {evidence.digest}</p>)}
           </details>;
         })}
       </div>}
+      {!qa && Boolean(registry.cognitiveRuns?.length) && <div className="mt-5 space-y-3 border-t border-slate-800 pt-5"><h3 className="text-sm text-white">Planning & briefing runs</h3>{registry.cognitiveRuns.map(run => <details key={run.id} className="rounded border border-slate-800 p-3"><summary className="cursor-pointer text-sm text-slate-200">{registry.agents.find(agent => agent.id === run.agentId)?.name ?? run.agentId} · {run.status}</summary><div className="mt-3 space-y-2 text-xs text-slate-400"><p>{run.method.approach}</p><p>Reviewed {run.review.successCount} successful and {run.review.failureCount} failed methods before execution.</p><p className="break-all">Run: {run.id} · Method: {run.review.methodKey}</p>{run.error && <p className="text-red-300">{run.error}</p>}</div></details>)}</div>}
     </section>
   );
 }
