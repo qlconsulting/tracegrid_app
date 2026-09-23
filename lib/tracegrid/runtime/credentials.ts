@@ -7,6 +7,8 @@ import { RuntimeFailure, type Credential, type CredentialVault } from "./contrac
 import { aliasSchema } from "./validation";
 import { deadline } from "./sanitize";
 import { createMcpTokenCipher } from "./mcp-token";
+import { workerSignature } from './worker-transport';
+import { providerDefinition } from '../provider-catalog';
 
 const bindingsSchema = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.enum(["secret", "connection"]) }).passthrough()) });
 
@@ -15,7 +17,7 @@ export class TeableCredentialVault implements CredentialVault {
   sealMcpToken(accessToken: string, connectionId: string, endpoint: string) {
     return this.mcpTokens.seal(accessToken, connectionId, endpoint);
   }
-  private async assertGrant(credential: Exclude<Credential, { kind: "none" | "oauth" }>) {
+  private async assertGrant(credential: Exclude<Credential, { kind: "none" | "oauth" | "worker" }>) {
     if (!aliasSchema.safeParse(credential.alias).success) throw new RuntimeFailure("authentication_required", "Use a valid app-granted credential alias.", 401);
     const { baseUrl, token, appId } = getConfig();
     if (appId !== TRACEGRID_APP_ID) throw new RuntimeFailure("authentication_required", "Credential access is restricted to this TraceGrid app.", 401);
@@ -29,6 +31,11 @@ export class TeableCredentialVault implements CredentialVault {
   }
   async resolve(credential: Credential) {
     if (credential.kind === "none") return { headers: {}, secretValues: [] };
+    if (credential.kind === 'worker') {
+      if (!providerDefinition(credential.provider)?.credentialKey) throw new RuntimeFailure('authentication_required', 'Choose a supported worker provider.', 401);
+      workerSignature('', String(Date.now()));
+      return { headers: {}, secretValues: [] };
+    }
     if (credential.kind === "oauth") {
       const accessToken = this.mcpTokens.open(credential);
       return { headers: { Authorization: `Bearer ${accessToken}` }, secretValues: [accessToken] };

@@ -72,7 +72,7 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
       }
       if (!dependencies.approveOrigin) throw new RuntimeFailure("storage_unavailable", "Destination approval is unavailable.", 503);
       await dependencies.approveOrigin(endpoint, actor);
-      const connection: Connection = { id, name: existing?.name ?? new URL(endpoint).hostname.slice(0, 100), kind: "mcp", transport: "streamable-http", endpoint, enabled: true, credential, revision: (existing?.revision ?? 0) + 1, health: "Not configured", lastCheckedAt: null, error: null };
+      const connection: Connection = { id, ...(existing?.providerId ? { providerId: existing.providerId } : {}), name: existing?.name ?? new URL(endpoint).hostname.slice(0, 100), kind: "mcp", transport: "streamable-http", endpoint, enabled: true, credential, revision: (existing?.revision ?? 0) + 1, health: "Not configured", lastCheckedAt: null, error: null };
       await store.configureConnection(connection, actor);
       return { connection: publicConnection(connection) };
     }
@@ -81,6 +81,7 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
       else if (input.connection.endpoint) throw new RuntimeFailure("destination_blocked", "Managed providers use the verified platform tool catalog, not a browser-supplied endpoint.", 400);
       const existing = input.connectionId ? await store.getConnection(input.connectionId) : null;
       if (input.connectionId && !existing) throw new RuntimeFailure("not_configured", "The selected connection does not exist.", 404);
+      if (existing?.credential.kind === 'worker') throw new RuntimeFailure('invalid_arguments', 'Manage this encoded provider through Supplied tool integrations.', 400);
       if (existing?.kind === "mcp") throw new RuntimeFailure("invalid_arguments", "Use the MCP Server URL and access-token settings for this connection.", 400);
       const connection: Connection = { ...input.connection, id: existing?.id ?? randomUUID(), revision: (existing?.revision ?? 0) + 1, health: "Not configured", lastCheckedAt: null, error: null };
       await store.configureConnection(connection, actor);

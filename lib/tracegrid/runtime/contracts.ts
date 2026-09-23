@@ -5,15 +5,16 @@ export class RuntimeFailure extends Error {
   constructor(public code: FailureCode, message: string, public status = 409, public externalRequestReference?: string) { super(message); this.name = "RuntimeFailure"; }
 }
 export type Identity = { subject: string; email: string; role: "administrator" | "worker"; taskId?: string; missionId?: string };
-export type McpOAuthCredential = { kind: "oauth"; alias: string; audience: string; encryptedToken?: string; provider?: never };
-export type Credential = { kind: "none" } | { kind: "secret" | "token" | "managed"; alias: string; provider?: string } | McpOAuthCredential;
+export type McpOAuthCredential = { kind: "oauth"; alias: string; audience: string; encryptedToken?: string; hasAccessToken?: boolean; provider?: never };
+export type Credential = { kind: "none" } | { kind: "secret" | "token" | "managed"; alias: string; provider?: string } | McpOAuthCredential | { kind: 'worker'; alias: string; audience: string; provider: string };
 /** OAuth ciphertext is available only inside the server runtime, never in registry responses. */
 export function publicConnection(connection: Connection): Connection {
   if (connection.credential.kind !== "oauth") return connection;
   const { encryptedToken: _encryptedToken, ...credential } = connection.credential;
-  return { ...connection, credential };
+  return { ...connection, credential: { ...credential, hasAccessToken: Boolean(_encryptedToken) || credential.hasAccessToken === true } };
 }
 export type Connection = {
+  providerId?: string;
   id: string; name: string; kind: "mcp" | "api" | "managed"; transport: "streamable-http" | "https-json" | "teable-managed";
   endpoint: string; enabled: boolean; credential: Credential; revision: number;
   health: "Not configured" | "Authentication required" | "Unavailable" | "Connected" | "Tool unavailable";

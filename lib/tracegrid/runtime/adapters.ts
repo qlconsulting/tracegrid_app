@@ -4,6 +4,8 @@ import { RuntimeFailure, type AdapterResult, type Connection, type CredentialVau
 import { compileInputContract, digest, toolIdentity, validateArguments } from "./validation";
 import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize } from "./sanitize";
+import { createWorkerTransport } from './worker-transport';
+import { providerApiTools } from '../provider-catalog';
 
 type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
 export type VerifiedProviderTool = { catalogKey: string; toolSlug: string; provider: string; inputSchema: JsonObject; effect: "read" | "write"; safeCapabilityProbe: boolean };
@@ -19,10 +21,10 @@ export function createAdapters(options: {
   /** Injection is only available to server composition/tests, never an HTTP request. */
   transportFactory?: TransportFactory;
 }): Record<"mcp" | "api" | "managed", ToolAdapter> {
-  const transportFor = options.transportFactory ?? (async (connection, headers) => createSafeTransport(connection.endpoint, typeof options.allowedOrigins === "function" ? await options.allowedOrigins() : options.allowedOrigins, headers));
+  const transportFor = options.transportFactory ?? (async (connection, headers) => connection.credential.kind === 'worker' ? createWorkerTransport(connection) : createSafeTransport(connection.endpoint, typeof options.allowedOrigins === "function" ? await options.allowedOrigins() : options.allowedOrigins, headers));
   async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal): Promise<T> {
     if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Use a remote MCP Streamable HTTP server URL.");
-    if (connection.credential.kind !== "oauth" || connection.credential.alias !== connection.id || connection.credential.audience !== connection.endpoint) throw new RuntimeFailure("authentication_required", "Configure this MCP server with its URL and OAuth access token.", 401);
+    if (!['oauth', 'worker'].includes(connection.credential.kind) || !('alias' in connection.credential) || !('audience' in connection.credential) || connection.credential.alias !== connection.id || connection.credential.audience !== connection.endpoint) throw new RuntimeFailure("authentication_required", "Configure this MCP server with its URL and OAuth access token.", 401);
     const credential = await options.vault.resolve(connection.credential);
     const network = await transportFor(connection, credential.headers);
     const client = new Client({ name: "TraceGrid", version: "1.0.0" }, { capabilities: {} });
@@ -90,6 +92,10 @@ export function createAdapters(options: {
 
   async function apiCall(connection: Connection, tool: ToolDefinition, args: JsonObject, permit?: ExecutionPermit): Promise<AdapterResult> {
     if (connection.transport !== "https-json" || !tool.api) throw new RuntimeFailure("tool_unavailable", "This API tool does not have a registered HTTPS operation.");
+    if (connection.credential.kind === 'worker') {
+      const declared = providerApiTools(connection.credential.provider).find(item => item.remoteName === tool.remoteName);
+      if (!declared || digest(declared.inputSchema) !== tool.schemaDigest || digest(declared.api) !== digest(tool.api)) throw new RuntimeFailure('tool_unavailable', 'The worker operation must match its reviewed provider contract.', 409);
+    }
     validateArguments(tool.inputSchema, args);
     if (!tool.api.path.startsWith("/") || tool.api.path.startsWith("//") || tool.api.path.includes("?") || tool.api.path.includes("#")) throw new RuntimeFailure("destination_blocked", "API tool paths must be fixed local paths without embedded query parameters.");
     const url = new URL(tool.api.path, connection.endpoint);
@@ -115,6 +121,18 @@ export function createAdapters(options: {
   }
   const api: ToolAdapter = {
     async check(connection, tools) {
+      if (connection.credential.kind === 'worker' && connection.credential.provider === 'rtrvr-api') {
+        await options.vault.resolve(connection.credential);
+        const network = createWorkerTransport(connection, { operation: 'probe' });
+        try {
+          const response = await network.fetch(new URL('/agent', connection.endpoint), { method: 'GET' });
+          if (response.status === 401 || response.status === 403) throw new RuntimeFailure('authentication_required', 'rtrvr rejected the worker credential.', 401);
+          if (!response.ok) throw new RuntimeFailure('provider_error', 'The rtrvr account capability check failed.', 502);
+          const result = await response.json(); assertSuccessfulResponse(result);
+          if (result?.success !== true || !result.data) throw new RuntimeFailure('provider_error', 'rtrvr returned an unsupported account capability response.', 502);
+          return { tools };
+        } finally { await network.close(); }
+      }
       const probe = tools.find(tool => tool.connectionId === connection.id && tool.available && tool.effect === "read" && tool.approvedForHarmlessTest && tool.api && ["GET", "HEAD"].includes(tool.api.method) && compileInputContract(tool.inputSchema)({}));
       if (!probe) throw new RuntimeFailure("tool_unavailable", "Register a reviewed, no-argument GET/HEAD capability probe before checking this API connection.");
       await apiCall(connection, probe, {});

@@ -5,7 +5,7 @@ import addFormats from "ajv-formats";
 import { z } from "zod";
 import { RuntimeFailure, type JsonObject } from "./contracts";
 
-export const aliasSchema = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/).refine(alias => !/^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_|MCP_TOKEN_VAULT_KEY$|TRACEGRID_MCP_TOKEN_VAULT_KEY$|NETLIFY_ACCESS_TOKEN$)/.test(alias), "Use an app-granted credential alias, not a platform environment variable.");
+export const aliasSchema = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/).refine(alias => !/^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_|MCP_TOKEN_VAULT_KEY$|TRACEGRID_MCP_TOKEN_VAULT_KEY$|NETLIFY_ACCESS_TOKEN$|TRACEGRID_WORKER_SIGNING_KEY$)/.test(alias), "Use an app-granted credential alias, not a platform environment variable.");
 const credentialSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("none") }).strict(),
   z.object({ kind: z.enum(["secret", "token", "managed"]), alias: aliasSchema, provider: z.string().max(80).optional() }).strict(),
