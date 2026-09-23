@@ -1,0 +1,51 @@
+import { digest } from './validation';
+import { RuntimeFailure, type TaskContext } from './contracts';
+import { sanitize } from './sanitize';
+export const CONDUCTOR_ID = 'a1';
+export type MethodRevision = { approach: string; steps: string[]; validation: string[]; revisionReason: string; addressesFailures: string[] };
+export type Methodology = MethodRevision & { family: string; contract: unknown; configurationDigest: string; parameterShape: unknown };
+export type LearningEntry = { key: string; agentId: string; sourceAgentId: string; outcome: 'success' | 'failure'; method: Methodology; runId: string; taskId: string; missionId: string; recordedAt: string; result: string; lesson: string; status: string };
+export type LearningReview = { agentId: string; reviewedAt: string; successCount: number; failureCount: number; repositoryDigest: string; methodKey: string; reusedSuccessKey: string | null; matchedFailureKeys: string[]; relevantSuccesses: LearningEntry[]; relevantFailures: LearningEntry[] };
+export type CognitiveRun = { id: string; subject: string; agentId: string; missionId: string; status: 'running' | 'succeeded' | 'failed'; startedAt: string; finishedAt?: string; method: Methodology; review: LearningReview; error?: string };
+export interface LearningRepository { agentIds: readonly string[]; read(agentId: string, outcome: 'success' | 'failure'): Promise<LearningEntry[]>; append(entry: LearningEntry): Promise<void> }
+export function methodKey(method: Methodology) {
+  const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,canonical(item)])) : value;
+  const normalize = (text: string) => text.trim().replace(/\s+/g,' ').toLowerCase();
+  const { revisionReason: _reason, addressesFailures: _failures, ...procedure } = method;
+  return digest(canonical({ ...procedure, approach: normalize(procedure.approach), steps: procedure.steps.map(normalize), validation: procedure.validation.map(normalize) }));
+}
+function shape(value: unknown): unknown {
+  if(Array.isArray(value)) return {type:'array',items:[...new Set(value.map(item=>JSON.stringify(shape(item))))].sort()};
+  if(value && typeof value === 'object') return Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,shape(item)]));
+  return value === null ? 'null' : typeof value;
+}
+export function configurationDigest(configuration: Record<string,unknown>) { const { learningMethod: _method, ...context }=configuration; return digest(context); }
+export function toolMethod(context: TaskContext): Methodology {
+  const custom=context.task.methodology;
+  return { family:`tool:${context.connection.id}:${context.tool.remoteName}`, approach:custom?.approach ?? `Execute the reviewed ${context.tool.title} contract`, steps:custom?.steps ?? ["Review this agent's success and failure tables",'Validate task scope, permission and input contract',`Invoke ${context.tool.remoteName} using validated arguments`,'Sanitize the result and hand evidence to validation'], validation:custom?.validation ?? ['Provider reports completion','Persist result, provenance and QA handoff; factual validation remains pending'], contract:{schema:context.tool.schemaDigest,api:context.tool.api??null,transport:context.connection.transport,effect:context.tool.effect,endpoint:context.connection.endpoint}, configurationDigest:context.agent.configurationDigest??digest({}),parameterShape:shape(context.task.arguments),revisionReason:custom?.revisionReason??'',addressesFailures:custom?.addressesFailures??[] };
+}
+export function conductorMethod(method:Methodology, sourceAgentId:string, configuration=digest({})):Methodology {
+  return {...method,family:`assignment:${sourceAgentId}:${method.family}`,approach:`Task ${sourceAgentId}: ${method.approach}`,steps:['Review all agent outcomes before tasking',`Assign this scoped operation to ${sourceAgentId}`,...method.steps,'Review downstream completion and retain tasking lessons'],configurationDigest:digest([configuration,method.configurationDigest])};
+}
+export async function readAllLearningPages(load:(cursor:number)=>Promise<{cursor:number;entry:LearningEntry}[]>) {
+  const entries:LearningEntry[]=[];let cursor=0;
+  for(;;){const page=await load(cursor);entries.push(...page.map(item=>item.entry));if(page.length<100)return entries;const next=page.at(-1)!.cursor;if(!Number.isSafeInteger(next)||next<=cursor)throw new RuntimeFailure('learning_unavailable','Learning pagination did not advance.',503);cursor=next;}
+}
+export async function readLearningScope(repository:LearningRepository,agentId:string){
+  if(!repository.agentIds.includes(agentId))throw new RuntimeFailure('learning_unavailable',"The assigned agent's learning tables are not provisioned. Execution is blocked.",503);
+  const success:LearningEntry[]=[],failure:LearningEntry[]=[];
+  try{for(const id of agentId===CONDUCTOR_ID?repository.agentIds:[agentId]){success.push(...await repository.read(id,'success'));failure.push(...await repository.read(id,'failure'));}}
+  catch{throw new RuntimeFailure('learning_unavailable','Both learning tables must be readable in full before execution. No tool was dispatched.',503);}
+  return {success,failure};
+}
+export async function reviewMethod(repository:LearningRepository,agentId:string,method:Methodology):Promise<LearningReview>{
+  const {success,failure}=await readLearningScope(repository,agentId);const key=methodKey(method);
+  const relevantSuccesses=success.filter(entry=>entry.method.family===method.family),relevantFailures=failure.filter(entry=>entry.method.family===method.family);
+  if(relevantFailures.some(entry=>entry.key===key))throw new RuntimeFailure('learning_conflict','This method has a documented failure. Change the procedure, contract or configuration and document how the revision addresses it.',409);
+  if(relevantFailures.length&&(!method.revisionReason.trim()||relevantFailures.some(entry=>!method.addressesFailures.includes(entry.key))))throw new RuntimeFailure('learning_conflict','Review related failures and save a substantive revision addressing every failure key before running.',409);
+  return {agentId,reviewedAt:new Date().toISOString(),successCount:success.length,failureCount:failure.length,repositoryDigest:digest({success:success.map(entry=>[entry.agentId,entry.key]),failure:failure.map(entry=>[entry.agentId,entry.key])}),methodKey:key,reusedSuccessKey:relevantSuccesses.find(entry=>entry.key===key)?.key??null,matchedFailureKeys:relevantFailures.map(entry=>entry.key),relevantSuccesses:agentId===CONDUCTOR_ID?success:relevantSuccesses,relevantFailures:agentId===CONDUCTOR_ID?failure:relevantFailures};
+}
+export function reviewReceipt(review:LearningReview):LearningReview {return {...review,relevantSuccesses:[],relevantFailures:[]};}
+export function learningEntry(input:{agentId:string;sourceAgentId?:string;method:Methodology;runId:string;taskId:string;missionId:string;status:string;result:string}):LearningEntry{
+  const success=input.status==='succeeded';return {...input,sourceAgentId:input.sourceAgentId??input.agentId,key:methodKey(input.method),outcome:success?'success':'failure',recordedAt:new Date().toISOString(),result:String(sanitize(input.result)).slice(0,4000),lesson:success?'This procedure completed under the recorded contract and configuration. Reuse for compatible tasks; execution success does not prove factual accuracy.':input.sourceAgentId?'Reassess task scope, agent capabilities, prerequisites and the downstream error before repeating this assignment. Outcome alone does not establish the cause.':'Address the recorded failure condition and document a substantive revision before another attempt.'};
+}

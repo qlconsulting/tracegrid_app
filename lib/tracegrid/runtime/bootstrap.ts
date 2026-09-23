@@ -8,8 +8,9 @@ import { createRuntimeService } from "./service";
 import { createDurableStore } from "./durable-store";
 import { teableJournal } from "./teable-journal";
 import { verifiedIdentity } from "./identity";
+import { teableLearning } from './teable-learning';
 export const platformIdentity: IdentitySource = { authenticate: verifiedIdentity };
-export const durableStore = createDurableStore(teableJournal);
+export const durableStore = createDurableStore(teableJournal, teableLearning);
 // Only reviewed tools from a selected, app-granted provider may enter this catalog.
 const verifiedProviderCatalog: readonly VerifiedProviderTool[] = [];
 export const externalAdapters = createAdapters({ vault: new TeableCredentialVault(), allowedOrigins: durableStore.approvedOrigins, providerCatalog: verifiedProviderCatalog, managedCall: (alias, operation) => callConnection(alias, operation) });

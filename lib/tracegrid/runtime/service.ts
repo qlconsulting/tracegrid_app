@@ -10,6 +10,7 @@ export const runtimeRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve-origin"), endpoint: z.string().url().max(1000) }).strict(),
   z.object({ action: z.literal("configure"), connectionId: z.string().optional(), connection: connectionInputSchema }).strict(),
   z.object({ action: z.literal("check"), connectionId: z.string() }).strict(),
+  z.object({ action: z.literal('delete-connection'), connectionId: z.string().min(1).max(100) }).strict(),
   z.object({ action: z.literal("register-api-tool"), connectionId: z.string(), tool: apiToolInputSchema }).strict(),
   z.object({ action: z.literal("review-mcp-tool"), toolId: z.string(), effect: z.enum(["read", "write", "unknown"]), approvedForHarmlessTest: z.boolean() }).strict(),
   z.object({ action: z.literal("grant"), grant: toolGrantSchema }).strict(),
@@ -21,6 +22,7 @@ type RuntimeCommand =
   | { action: "approve-origin"; endpoint: string }
   | { action: "configure"; connectionId?: string; connection: Omit<Connection, "id" | "revision" | "health" | "lastCheckedAt" | "error"> }
   | { action: "check"; connectionId: string }
+  | { action: 'delete-connection'; connectionId: string }
   | { action: "register-api-tool"; connectionId: string; tool: Pick<ToolDefinition, "remoteName" | "title" | "inputSchema" | "effect" | "approvedForHarmlessTest" | "api"> }
   | { action: "review-mcp-tool"; toolId: string; effect: ToolDefinition["effect"]; approvedForHarmlessTest: boolean }
   | { action: "grant"; grant: Pick<ToolGrant, "agentId" | "connectionId" | "toolId" | "enabled"> }
@@ -43,6 +45,7 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
     const actor = await runtime.identity(request);
     requireAdministrator(actor);
     const store = runtime.storage();
+    if (input.action === 'delete-connection') { await store.deleteConnection(input.connectionId, actor); return { deleted: true }; }
     if (input.action === "approve-origin") {
       if (!dependencies.approveOrigin) throw new RuntimeFailure("storage_unavailable", "Destination approval is unavailable.", 503);
       return dependencies.approveOrigin(input.endpoint, actor);

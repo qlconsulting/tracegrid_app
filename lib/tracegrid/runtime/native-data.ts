@@ -6,7 +6,10 @@ import { RuntimeFailure } from "./contracts";
 // The shipped request helper has no custom-header option. Its normal compressed
 // responses can lose encoding metadata in the managed transport. This narrowly
 // scoped adapter uses the same app credentials and requests plain JSON instead.
+let nextStorageRequestAt = 0;
 async function nativeRequest<T>(path: string, body?: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
+  const slot = Math.max(Date.now(), nextStorageRequestAt); nextStorageRequestAt = slot + 150;
+  if (slot > Date.now()) await new Promise(resolve => setTimeout(resolve, slot - Date.now()));
   const { baseUrl, token } = await getConfig();
   const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api${path}`, {
     method, cache: "no-store", signal: AbortSignal.timeout(15000),
@@ -20,6 +23,10 @@ export async function queryRuntimeRows(sql: string) {
   const data = await nativeRequest<{ rows: Record<string, unknown>[] }>(`/base/${TRACEGRID_BASE_ID}/sql-query`, { sql });
   if (!Array.isArray(data.rows)) throw new RuntimeFailure("storage_unavailable", "The storage query returned an invalid result.", 503);
   return data;
+}
+export async function createLearningRecord(tableId: string, fields: Record<string, unknown>) {
+  if (!/^tbl[a-zA-Z0-9]+$/.test(tableId)) throw new Error('Invalid learning table');
+  return nativeRequest(`/table/${tableId}/record`, { fieldKeyType: 'id', records: [{ fields }] });
 }
 export async function createRuntimeRecord(fields: Record<string, unknown>) {
   return nativeRequest(`/table/tblxoLPeQMQt0CYUwoF/record`, { fieldKeyType: "id", records: [{ fields }] });

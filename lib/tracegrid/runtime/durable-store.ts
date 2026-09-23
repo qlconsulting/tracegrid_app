@@ -4,6 +4,8 @@ import { RuntimeFailure, type Connection, type Identity, type Invocation, type R
 import { digest } from "./validation";
 import { workspaceSchema, type Commit, type Completion, type Journal, type RuntimeState, type Workspace } from "./persistence-types";
 import { authorizeDestination } from "./network";
+import { CONDUCTOR_ID, configurationDigest, conductorMethod, learningEntry, readLearningScope, reviewMethod, reviewReceipt, toolMethod, type LearningRepository, type Methodology, type CognitiveRun } from './learning';
+import { safeFailure } from './sanitize';
 
 type Mutation<T> = { value: T; changed?: boolean; completion?: Completion; entityKey?: string; rejection?: Commit["rejection"] };
 function replace<T>(items: T[], value: T, matches: (item: T) => boolean) { const index = items.findIndex(matches); if (index < 0) items.push(value); else items[index] = value; }
@@ -16,7 +18,8 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   const tool = state.tools.find(item => item.id === stored.toolId);
   if (!mission?.authorizedSubjects.includes(actor.subject) || !agent || !connection || !tool) return null;
   const { status: _status, ...task } = stored;
-  const context = { mission, agent: { id: agent.id, enabled: agent.enabled && agent.missionIds.includes(mission.id), missionId: mission.id }, task, connection, tool, grant: state.grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
+  if (!task.methodology && agent.configuration.learningMethod) task.methodology = agent.configuration.learningMethod as TaskContext['task']['methodology'];
+  const context = { mission, agent: { id: agent.id, enabled: agent.enabled && agent.missionIds.includes(mission.id), missionId: mission.id, configurationDigest: configurationDigest(agent.configuration) }, task, connection, tool, grant: state.grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
   return { ...context, revision: digest(context) };
 }
 function currentConnection(state: RuntimeState, id: string, revision: number): Connection {
@@ -28,7 +31,14 @@ function currentConnection(state: RuntimeState, id: string, revision: number): C
  * result, evidence item, QA handoff and final task status commits in one record.
  * Full results stay in their completion record, rather than every later snapshot.
  */
-export function createDurableStore(journal: Journal) {
+export function createDurableStore(journal: Journal, learning?: LearningRepository) {
+  function learningStorage() { if (!learning) throw new RuntimeFailure('learning_unavailable','Mandatory learning storage is unavailable. Execution is blocked.',503); return learning; }
+  async function flushLearning() {
+    const pending = (await journal.head()).state.pendingLearning ?? []; if (!pending.length) return;
+    for (const entry of pending) await learningStorage().append(entry);
+    const keys = new Set(pending.map(entry => `${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`));
+    await atomic('learning-recorded', state => { state.pendingLearning = (state.pendingLearning ?? []).filter(entry => !keys.has(`${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`)); return { value: undefined }; });
+  }
   async function atomic<T>(operation: string, change: (state: RuntimeState) => Mutation<T>): Promise<T> {
     const commitId = randomUUID();
     for (let attempt = 0; attempt < 8; attempt++) {
@@ -55,11 +65,38 @@ export function createDurableStore(journal: Journal) {
       const missionIds = new Set(state.missions.filter(item => item.authorizedSubjects.includes(actor.subject)).map(item => item.id));
       const visible = completed.filter(item => missionIds.has(item.invocation.missionId));
       const running = state.invocations.filter(item => item.status === "running" && missionIds.has(item.missionId));
-      return { connections: state.connections, tools: state.tools, grants: state.grants,
+      return { connections: state.connections, tools: state.tools, grants: state.grants, cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject).slice(-100).reverse(),
         agents: state.agents.map(({ id, name, role }) => ({ id, name, role })),
         missions: state.missions.filter(item => missionIds.has(item.id)).map(({ id, name }) => ({ id, name })),
         tasks: state.tasks.filter(item => missionIds.has(item.missionId)).map(({ id, missionId, agentId, connectionId, toolId, status }) => ({ id, missionId, agentId, connectionId, toolId, status })),
         invocations: [...running, ...visible.map(item => item.invocation)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)), evidence: visible.flatMap(item => item.evidence), handoffs: visible.map(item => item.handoff) };
+    },
+    async reviewLearning(expected, actor) {
+      await flushLearning(); const state = (await journal.head()).state;
+      const context = contextFor(state, expected.task.id, actor);
+      if (!context || context.revision !== expected.revision) throw new RuntimeFailure('permission_denied','Task changed before learning review.',403);
+      authorizeTask(context, actor); const method = toolMethod(context);
+      const agent = await reviewMethod(learningStorage(), context.agent.id, method);
+      const conductor = state.agents.find(item => item.id === CONDUCTOR_ID);
+      const oversightMethod = conductor && context.agent.id !== CONDUCTOR_ID ? conductorMethod(method, context.agent.id, configurationDigest(conductor.configuration)) : undefined;
+      if (oversightMethod && method.addressesFailures.length) { const failures = await learningStorage().read(CONDUCTOR_ID,'failure'); oversightMethod.addressesFailures = failures.filter(entry => entry.sourceAgentId === context.agent.id && entry.method.family === oversightMethod.family).map(entry => entry.key); }
+      const oversight = oversightMethod ? await reviewMethod(learningStorage(),CONDUCTOR_ID,oversightMethod) : undefined;
+      await atomic('review-agent-learning', current => {
+        const latest = contextFor(current,expected.task.id,actor);
+        if (!latest || latest.revision !== expected.revision) throw new RuntimeFailure('permission_denied','Task changed during learning review.',403);
+        const invocation = current.invocations.find(item => item.taskId === context.task.id && item.status === 'running');
+        if (!invocation) throw new RuntimeFailure('learning_unavailable','Learning review requires a reserved execution.',409);
+        Object.assign(invocation,{methodology:method,learningReview:reviewReceipt(agent),conductorReview:oversight?reviewReceipt(oversight):undefined,conductorMethodology:oversightMethod}); return {value:undefined};
+      });
+      return {agent,conductor:oversight,conductorMethodology:oversightMethod};
+    },
+    async deleteConnection(id,actor) {
+      requireAdministrator(actor);
+      await atomic('delete-connection',state=>{
+        if(!state.connections.some(item=>item.id===id))throw new RuntimeFailure('not_configured','This connection no longer exists.',404);
+        if(state.invocations.some(item=>item.connectionId===id&&item.status==='running'))throw new RuntimeFailure('task_busy','Reconcile the running execution before deleting this connection.',409);
+        state.connections=state.connections.filter(item=>item.id!==id);state.tools=state.tools.filter(item=>item.connectionId!==id);state.grants=state.grants.filter(item=>item.connectionId!==id);state.tasks=state.tasks.filter(item=>item.connectionId!==id||item.status==='finished');return {value:undefined};
+      });
     },
     async getConnection(id) { return (await journal.head()).state.connections.find(item => item.id === id) ?? null; },
     async loadTask(id, actor) { return contextFor((await journal.head()).state, id, actor); },
@@ -87,10 +124,17 @@ export function createDurableStore(journal: Journal) {
         const existing = state.invocations.find(item => item.taskId === invocation.taskId);
         if (!existing || existing.id !== invocation.id) throw new RuntimeFailure("audit_unavailable", "The task reservation does not match its result.", 503);
         if (existing.status !== "running") return { value: undefined, changed: false };
+        if(invocation.status==='succeeded'&&!existing.learningReview)throw new RuntimeFailure('learning_unavailable','Mandatory learning review was not persisted.',503);
+        if(invocation.methodology&&invocation.learningReview&&!['learning_conflict','learning_unavailable'].includes(invocation.error?.code??'')) {
+          const entry=learningEntry({agentId:invocation.agentId,method:invocation.methodology,runId:invocation.id,taskId:invocation.taskId,missionId:invocation.missionId,status:invocation.status,result:invocation.status==='succeeded'?`Provider completed. Content validation pending. Evidence: ${evidence.map(item=>item.id).join(', ')}. Result: ${String(JSON.stringify(invocation.result)).slice(0,2000)}`:`${invocation.error?.code}: ${invocation.error?.message}`});
+          (state.pendingLearning??=[]).push(entry);
+          if(invocation.conductorMethodology)state.pendingLearning.push(learningEntry({...entry,agentId:CONDUCTOR_ID,sourceAgentId:invocation.agentId,method:invocation.conductorMethodology}));
+        }
         const { result: _result, ...metadata } = invocation;
         replace(state.invocations, metadata, item => item.id === invocation.id); state.tasks.find(item => item.id === invocation.taskId)!.status = "finished";
         return { value: undefined, completion: { invocation, evidence, handoff }, entityKey: invocation.id };
       });
+      await flushLearning();
     },
     async recordRejectedAttempt(taskId, actor, error) {
       await atomic("rejected-attempt", state => {
@@ -144,6 +188,18 @@ export function createDurableStore(journal: Journal) {
     },
   };
   return Object.assign(store, {
+    async learningTables(agentId:string,actor:Identity) { requireAdministrator(actor);await flushLearning();return readLearningScope(learningStorage(),agentId); },
+    async runCognitive<T>(agentId:string,missionId:string,procedure:Omit<Methodology,'configurationDigest'>,actor:Identity,execute:(review:import('./learning').LearningReview,configuration:Record<string,unknown>)=>Promise<T>):Promise<T> {
+      requireAdministrator(actor);await flushLearning();const agent=(await journal.head()).state.agents.find(item=>item.id===agentId&&item.enabled);
+      if(!agent)throw new RuntimeFailure('permission_denied','The assigned agent is unavailable.',403);
+      const method={...procedure,configurationDigest:configurationDigest(agent.configuration)};const review=await reviewMethod(learningStorage(),agentId,method);
+      const run:CognitiveRun={id:randomUUID(),subject:actor.subject,agentId,missionId,method,review:reviewReceipt(review),status:'running',startedAt:new Date().toISOString()};
+      await atomic('reserve-cognitive-run',state=>{if(state.cognitiveRuns?.some(item=>item.agentId===agentId&&item.status==='running'))throw new RuntimeFailure('task_busy','This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
+      let result:T;let failure:unknown;
+      try {const current=(await journal.head()).state.agents.find(item=>item.id===agentId&&item.enabled);if(!current||digest(current.configuration)!==digest(agent.configuration))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await reviewMethod(learningStorage(),agentId,method);result=await execute(refreshed,agent.configuration);}catch(error){failure=error;}
+      await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;saved.status=failure?'failed':'succeeded';saved.finishedAt=new Date().toISOString();if(failure)saved.error=safeFailure(failure).message;(state.pendingLearning??=[]).push(learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`}));return {value:undefined};});
+      await flushLearning();if(failure)throw failure;return result!;
+    },
     async health() { const head = await journal.head(); return { revision: head.version, providerVerified: head.state.invocations.some(item => item.status === "succeeded") }; },
     async workspace(actor: Identity) { requireAdministrator(actor); return (await journal.head()).state.workspace; },
     async saveWorkspace(input: Partial<Workspace>, actor: Identity) {

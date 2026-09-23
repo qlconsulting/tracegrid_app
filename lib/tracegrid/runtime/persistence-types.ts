@@ -1,11 +1,13 @@
 import { z } from "zod";
+import type { LearningEntry, CognitiveRun } from './learning';
 import { briefingSchema, emptyMission, missionDraftSchema, missionSchema, planSchema } from "../intelligence-types";
 import type { Connection, Evidence, Invocation, QAHandoff, TaskContext, ToolDefinition, ToolGrant } from "./contracts";
 const generated = { generatedAt: z.string(), modelLabel: z.string(), billing: z.literal("teable-credits") };
-export const workspaceSchema = z.object({ draft: missionDraftSchema, plan: z.object({ ...generated, result: planSchema, mission: missionSchema }).nullable(), briefing: z.object({ ...generated, result: briefingSchema, missionName: z.string(), evidenceMode: z.literal("supplied-demo") }).nullable() });
+export const workspaceSchema = z.object({ draft: missionDraftSchema, plan: z.object({ ...generated, result: planSchema, mission: missionSchema }).nullable(), briefing: z.object({ ...generated, result: briefingSchema, missionName: z.string(), evidenceMode: z.literal("runtime-evidence") }).nullable() });
 export type Workspace = z.infer<typeof workspaceSchema>;
 export const initialWorkspace: Workspace = { draft: emptyMission, plan: null, briefing: null };
 export type RuntimeState = {
+  pendingLearning?: LearningEntry[]; cognitiveRuns?: CognitiveRun[];
   format: 1; connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
   agents: { id: string; name: string; role: string; enabled: boolean; missionIds: string[]; configuration: Record<string, unknown> }[];
   missions: (TaskContext["mission"] & { name: string; specification: z.infer<typeof missionSchema> })[];

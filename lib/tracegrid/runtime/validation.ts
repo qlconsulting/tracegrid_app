@@ -29,7 +29,8 @@ export const apiToolInputSchema = z.object({
   .refine(value => value.effect !== "read" || ["GET", "HEAD"].includes(value.api.method), "Generic API operations other than GET/HEAD require write or unknown classification and exact-task approval.")
   .refine(value => !value.approvedForHarmlessTest || (value.effect === "read" && ["GET", "HEAD"].includes(value.api.method)), "A harmless API test must be an explicitly reviewed GET or HEAD operation.");
 export const toolGrantSchema = z.object({ agentId: z.string().min(1).max(100), connectionId: z.string().min(1).max(100), toolId: z.string().min(1).max(150), enabled: z.boolean() }).strict();
-export const testTaskSchema = z.object({ missionId: z.string().min(1).max(100), agentId: z.string().min(1).max(100), connectionId: z.string().min(1).max(100), toolId: z.string().min(1).max(150), arguments: z.record(z.unknown()) }).strict();
+export const methodologySchema = z.object({ approach: z.string().trim().min(10).max(1000), steps: z.array(z.string().trim().min(3).max(1000)).min(1).max(20), validation: z.array(z.string().trim().min(3).max(1000)).min(1).max(10), revisionReason: z.string().max(2000), addressesFailures: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(100) }).strict();
+export const testTaskSchema = z.object({ methodology: methodologySchema.optional(), missionId: z.string().min(1).max(100), agentId: z.string().min(1).max(100), connectionId: z.string().min(1).max(100), toolId: z.string().min(1).max(150), arguments: z.record(z.unknown()) }).strict();
 
 export function digest(value: unknown): string { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 export function toolIdentity(connectionId: string, name: string): string { return `tool_${digest([connectionId, name]).slice(0, 32)}`; }

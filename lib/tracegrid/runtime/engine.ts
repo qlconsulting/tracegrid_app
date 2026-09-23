@@ -3,6 +3,7 @@ import { AUTHORIZED_EMAIL } from "../access-policy";
 import { RuntimeFailure, type Identity, type IdentitySource, type Invocation, type RuntimeStore, type TaskContext, type ToolAdapter } from "./contracts";
 import { digest, validateArguments } from "./validation";
 import { deadline, safeFailure, sanitize } from "./sanitize";
+import { toolMethod, reviewReceipt } from './learning';
 
 export function requireAdministrator(identity: Identity): void {
   if (identity.role !== "administrator" || identity.email.trim().toLowerCase() !== AUTHORIZED_EMAIL) throw new RuntimeFailure("permission_denied", "Only the authorized TraceGrid administrator can change this configuration.", 403);
@@ -59,6 +60,7 @@ export function createAgentRuntime(dependencies: {
       return reservation.invocation;
     }
     const record = reservation.invocation;
+    record.methodology = toolMethod(context);
     const started = Date.now();
     let evidence: Parameters<RuntimeStore["finishInvocation"]>[1] = [];
     try {
@@ -66,6 +68,8 @@ export function createAgentRuntime(dependencies: {
       const latest = await store.loadTask(taskId, actor);
       if (!latest || latest.revision !== context.revision) throw new RuntimeFailure("permission_denied", "Task permissions or configuration changed before execution.", 403);
       authorizeTask(latest, actor);
+      const reviews = await store.reviewLearning(latest, actor);
+      Object.assign(record, { learningReview: reviewReceipt(reviews.agent), conductorReview: reviews.conductor ? reviewReceipt(reviews.conductor) : undefined, conductorMethodology: reviews.conductorMethodology });
       const limit = dependencies.timeoutMs ?? 30000;
       const signal = AbortSignal.timeout(limit);
       const beforeDispatch = async () => {
@@ -73,9 +77,11 @@ export function createAgentRuntime(dependencies: {
         const dispatchContext = await store.loadTask(taskId, actor);
         if (!dispatchContext || dispatchContext.revision !== context.revision) throw new RuntimeFailure("permission_denied", "The tool grant or configuration changed before dispatch.", 403);
         authorizeTask(dispatchContext, actor);
+        const reviewed = await store.reviewLearning(dispatchContext, actor);
+        Object.assign(record, { learningReview: reviewReceipt(reviewed.agent), conductorReview: reviewed.conductor ? reviewReceipt(reviewed.conductor) : undefined, conductorMethodology: reviewed.conductorMethodology });
         if (signal.aborted) throw new RuntimeFailure("timeout", "The task deadline elapsed before tool dispatch.", 504);
       };
-      const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch }), limit);
+      const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch, learning: reviews.agent }), limit);
       const result = sanitize(output.data, output.secretValues);
       record.result = result;
       record.status = "succeeded";
@@ -84,7 +90,7 @@ export function createAgentRuntime(dependencies: {
     } catch (error) {
       record.error = safeFailure(error);
       if (error instanceof RuntimeFailure && error.externalRequestReference) record.externalRequestReference = String(sanitize(error.externalRequestReference)).slice(0, 200);
-      record.status = record.error.code === "timeout" ? "indeterminate" : ["permission_denied", "connection_disabled", "authentication_required", "not_configured", "tool_unavailable", "approval_required"].includes(record.error.code) ? "blocked" : "failed";
+      record.status = record.error.code === "timeout" ? "indeterminate" : ["permission_denied", "connection_disabled", "authentication_required", "not_configured", "tool_unavailable", "approval_required", "learning_unavailable", "learning_conflict"].includes(record.error.code) ? "blocked" : "failed";
     }
     record.finishedAt = new Date().toISOString();
     record.durationMs = Date.now() - started;
