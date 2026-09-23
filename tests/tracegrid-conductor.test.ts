@@ -15,6 +15,14 @@ import { authenticateConductor } from '../lib/tracegrid/conductor/auth';
 import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, PROTOCOL, inputSchema, requestSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
+import { writeFileSync } from 'node:fs';
+import { axiomAuthentication } from '../lib/tracegrid/conductor/axiom-auth';
+import { createInteractiveConductor, assertMissionCoverage } from '../lib/tracegrid/conductor/interactive';
+import { createMissionHandlers } from '../lib/tracegrid/conductor/local-handler';
+import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
+import { localMissionInput, missionDateBoundary } from '../lib/tracegrid/conductor/local-input';
+import { hasReviewedMissionResult } from '../lib/tracegrid/conductor/outcome';
+import type { Mission } from '../lib/tracegrid/intelligence-types';
 import { seedCommit } from './storage-fixtures';
 import { controlledLearning } from './learning-fixtures';
 const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
@@ -64,9 +72,9 @@ test('Ed25519 verifies exact raw bytes, pinned caller/base/key and five-minute f
   assert.throws(()=>authenticateConductor(request,raw,'not-a-public-key'),{status:503});
 });
 
-test('capabilities is read-only and exposes actual current grants without credentials, schemas or counts',async()=>{
+test('capabilities is read-only and exposes eligible assignments without requiring fixed grants',async()=>{
   const env=environment();env.db.state.connections[0].credential={kind:'secret',alias:'DO_NOT_LEAK'};env.db.state.grants[0].schemaDigest='stale';const before=digest(env.db.rows);
-  const response=await env.handler(signed({protocol:PROTOCOL,action:'capabilities',requestId:randomUUID()}));assert.equal(response.status,200);const result=await response.json();assert.equal(result.ready,false);assert.deepEqual(result.tools[0].agentIds,[]);assert(!JSON.stringify(result).includes('DO_NOT_LEAK'));assert(!JSON.stringify(result).includes('inputSchema'));assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.equal(env.db.learning.reads.length,0);
+  const response=await env.handler(signed({protocol:PROTOCOL,action:'capabilities',requestId:randomUUID()}));assert.equal(response.status,200);const result=await response.json();assert.equal(result.ready,true);assert(result.tools[0].agentIds.includes('agent-1'));assert(!JSON.stringify(result).includes('DO_NOT_LEAK'));assert(!JSON.stringify(result).includes('inputSchema'));assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.equal(env.db.learning.reads.length,0);
 });
 
 test('unauthenticated, browser-origin, oversized and invalid signed requests cannot create missions',async()=>{
@@ -107,10 +115,10 @@ test('the machine identity never becomes an administrator or gains configuration
   await assert.rejects(()=>env.db.store.runCognitive('a1','mission-1',method,actor,async()=>true),{status:403});
 });
 
-test('missing grants and translation bindings produce explicit blocked stages without generated fallback',async()=>{
-  for(const mode of ['grants','translation']){const env=environment();if(mode==='grants')env.db.state.grants=[];
+test('missing tools and translation bindings produce explicit blocked stages without generated fallback',async()=>{
+  for(const mode of ['tools','translation']){const env=environment();if(mode==='tools')env.db.state.tools=[];
     const mission=mode==='translation'?{...input,missionRequest:{...input.missionRequest,searchScope:{...input.missionRequest.searchScope!,output:{mode:'translated' as const,language:'es' as const}}}}:input;
-    const run=await env.service.submit(caller,randomUUID(),digest(mission),mission);assert.equal(run.status,'blocked');assert(run.stages.some(stage=>stage.status==='blocked'));assert.equal(run.result,undefined);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),mode==='grants'?/grant/:/AnyToSpeech/);
+    const run=await env.service.submit(caller,randomUUID(),digest(mission),mission);assert.equal(run.status,'blocked');assert(run.stages.some(stage=>stage.status==='blocked'));assert.equal(run.result,undefined);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),mode==='tools'?/tool/:/AnyToSpeech/);
   }
 });
 
@@ -181,5 +189,116 @@ test('native storage accepts verified machine scope without a browser session an
 });
 
 test('TraceGrid administrators can inspect machine mission diagnostics without changing caller ownership',async()=>{
-  const env=environment();env.db.state.grants=[];const run=await env.service.submit(caller,randomUUID(),'blocked-record',input);const registry=await env.db.store.registry(administrator);assert.equal(registry.conductorRuns?.[0].id,run.id);assert(registry.missions.some(item=>item.id===run.id));assert.deepEqual(env.db.state.missions.find(item=>item.id===run.id)?.authorizedSubjects,[caller.subject]);
+  const env=environment();env.db.state.tools=[];const run=await env.service.submit(caller,randomUUID(),'blocked-record',input);const registry=await env.db.store.registry(administrator);assert.equal(registry.conductorRuns?.[0].id,run.id);assert(registry.missions.some(item=>item.id===run.id));assert.deepEqual(env.db.state.missions.find(item=>item.id===run.id)?.authorizedSubjects,[caller.subject]);
+});
+
+const localCaller=traceGridCaller(administrator);
+const localMission:Mission={name:'Controlled standalone mission',description:input.missionRequest.text,priority:'High',focus:['Documents'],startDate:'',endDate:'',confidence:85,features:{evidence:true},timeZone:'America/Los_Angeles',skillAssignments:[{agentId:'agent-1',skillIds:['refract']}]};
+function interactive(env:ReturnType<typeof environment>) {return createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters});}
+async function beginLocal(env:ReturnType<typeof environment>) {env.db.state.grants=[];return (await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(localMission),localMission)).record.run.id;}
+async function driveLocal(env:ReturnType<typeof environment>,id:string,observe?:(view:Awaited<ReturnType<ReturnType<typeof interactive>['view']>>)=>void) {
+  const service=interactive(env);let view=await service.view(localCaller,id);
+  for(let index=0;index<40&&view.execution==='ready';index++){view=await service.advance(localCaller,id,randomUUID());observe?.(view);}
+  return view;
+}
+function localRequest(body:unknown,headers:Record<string,string>={}) {return new Request('https://tracegrid.example.org/api/missions',{method:'POST',headers:{'Content-Type':'application/json','sec-fetch-site':'same-origin',...headers},body:JSON.stringify(body)});}
+
+test('standalone intake authenticates locally, preserves mission scope and never executes on start, status or replay',async()=>{
+  const env=environment();env.db.state.grants=[];const service=interactive(env);
+  const handlers=createMissionHandlers({authenticate:async()=>administrator,store:env.db.store,service});
+  const body={action:'start',requestId:randomUUID(),mission:localMission};
+  const created=await handlers.POST(localRequest(body));assert.equal(created.status,200);const first=await created.json();assert.equal(first.execution,'ready');assert.equal(first.run.status,'accepted');assert.equal(env.generations.length,0);
+  assert.deepEqual(env.db.state.conductorRuns![0].mission,localMission);assert.deepEqual(env.db.state.missions.at(-1)!.specification,localMission);
+  assert.equal((await (await handlers.POST(localRequest(body))).json()).run.id,first.run.id);assert.equal(env.db.state.conductorRuns!.length,1);
+  const before=digest(env.db.rows);const status=await handlers.GET(new Request(`https://tracegrid.example.org/api/missions?runId=${first.run.id}`));assert.equal(status.status,200);assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);
+  const text=await status.text();assert(!text.includes(env.db.state.conductorRuns![0].token));assert(!text.includes('encryptedToken'));
+  assert.equal((await handlers.POST(localRequest({...body,mission:{...localMission,description:'A changed request under the same ID.'}}))).status,409);
+  assert.equal((await handlers.POST(localRequest(body,{'sec-fetch-site':'cross-site'}))).status,403);
+  const anonymous=createMissionHandlers({authenticate:async()=>null,store:env.db.store,service});assert.equal((await anonymous.POST(localRequest(body))).status,401);
+  const worker=createMissionHandlers({authenticate:async()=>({...administrator,role:'worker'}),store:env.db.store,service});assert.equal((await worker.POST(localRequest(body))).status,403);
+  await assert.rejects(()=>service.view(traceGridCaller({...administrator,subject:'another-user'}),first.run.id),{status:404});
+});
+
+test('standalone execution dynamically assigns tools with no fixed grants and exposes intelligence before final QA',async()=>{
+  const env=environment();const id=await beginLocal(env);let sawCollection=false;let sawDraft=false;
+  const snapshots=[await interactive(env).view(localCaller,id)];
+  const finished=await driveLocal(env,id,view=>{
+    snapshots.push(structuredClone(view));
+    if(view.collection.length&&!view.run.result){sawCollection=true;assert.equal(hasReviewedMissionResult(view.run),false);}
+    if(view.run.result?.qa.status==='needs-review'){sawDraft=true;assert.equal(hasReviewedMissionResult(view.run),false);}
+  });
+  if(process.env.TRACEGRID_BROWSER_FIXTURE_FILE)writeFileSync(process.env.TRACEGRID_BROWSER_FIXTURE_FILE,JSON.stringify(snapshots));
+  assert.equal(finished.run.status,'completed');assert(hasReviewedMissionResult(finished.run));assert(sawCollection);assert(sawDraft);assert.equal(env.calls,1);assert.deepEqual(env.db.state.grants,[]);
+  assert.equal(finished.assignments.length,1);assert.equal(finished.assignments[0].agentId,'agent-1');assert(finished.run.agents.every(agent=>agent.artifacts?.appliedAt));
+  assert.deepEqual((runConfiguration(env.db.state,'agent-1',id).resolvedSkills as {id:string}[]).map(skill=>skill.id),['refract']);
+  assert(env.generations.every(generation=>generation.context.review.agentId===generation.agentId));
+  const commands=[...env.db.state.conductorRuns![0].workflow!.commands];const calls=env.calls;const generations=env.generations.length;
+  for(const command of commands)await interactive(env).advance(localCaller,id,command);
+  assert.equal(env.calls,calls);assert.equal(env.generations.length,generations);
+  const unrelated=await env.db.store.loadTask('task-1',{subject:localCaller.subject,email:'',role:'worker',missionId:'mission-1',taskId:'task-1'});assert.equal(unrelated,null);
+});
+
+test('unknown-effect tasks pause with exact arguments and require bound approval before collection',async()=>{
+  const env=environment();env.db.state.tools[0].effect='unknown';const id=await beginLocal(env);const service=interactive(env);
+  const waiting=await driveLocal(env,id);assert.equal(waiting.execution,'approval');assert(waiting.approval);assert.equal(env.calls,0);assert.deepEqual(env.db.state.grants,[]);
+  const before=digest(env.db.rows);await service.advance(localCaller,id,randomUUID());await service.view(localCaller,id);assert.equal(digest(env.db.rows),before);
+  await assert.rejects(()=>env.db.store.conductorApprove(localCaller,id,waiting.approval!.taskId,'f'.repeat(64),administrator),{status:409});
+  await env.db.store.conductorApprove(localCaller,id,waiting.approval!.taskId,waiting.approval!.digest,administrator);assert.equal(env.calls,0);
+  const approved=digest(env.db.rows);await env.db.store.conductorApprove(localCaller,id,waiting.approval!.taskId,waiting.approval!.digest,administrator);assert.equal(digest(env.db.rows),approved);
+  assert.equal((await driveLocal(env,id)).run.status,'completed');assert.equal(env.calls,1);
+});
+
+test('changed task arguments invalidate prior approval in the standalone workflow',async()=>{
+  const env=environment();env.db.state.tools[0].effect='unknown';const id=await beginLocal(env);const waiting=await driveLocal(env,id);
+  await env.db.store.conductorApprove(localCaller,id,waiting.approval!.taskId,waiting.approval!.digest,administrator);
+  env.db.state.tasks.find(task=>task.id===waiting.approval!.taskId)!.arguments={query:'Changed after approval'};
+  const stopped=await driveLocal(env,id);assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,0);assert.match(stopped.run.blockers.join(' '),/approval/);
+});
+
+test('concurrent execution commands cannot duplicate a generation and status observes the running agent',async()=>{
+  const env=environment();const id=await beginLocal(env);const service=interactive(env);const original=env.clients.artifacts;
+  let release!:()=>void;let entered!:()=>void;const started=new Promise<void>(resolve=>{entered=resolve;});const gate=new Promise<void>(resolve=>{release=resolve;});
+  env.clients.artifacts=async context=>{entered();await gate;return original(context);};
+  const commandId=randomUUID();const pending=service.advance(localCaller,id,commandId);await started;
+  const live=await service.view(localCaller,id);assert.equal(live.execution,'running');assert.match(live.run.agents[0].status,/Generating AxiomForge/);
+  const duplicate=await service.advance(localCaller,id,commandId);const competing=await service.advance(localCaller,id,randomUUID());assert.equal(duplicate.execution,'running');assert.equal(competing.execution,'running');
+  release();await pending;assert.equal(env.generations.length,1);assert.equal(env.calls,0);assert.equal((await service.view(localCaller,id)).execution,'ready');
+});
+
+test('expired active steps are indeterminate while idle checkpoints resume only on an explicit command',async()=>{
+  const env=environment();const id=await beginLocal(env);const service=interactive(env);
+  env.db.state.conductorRuns![0].deadline=new Date(Date.now()-1000).toISOString();const before=digest(env.db.rows);
+  assert.equal((await service.view(localCaller,id)).execution,'ready');assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,0);
+  await env.db.store.conductorClaimStep(localCaller,id,randomUUID());env.db.state.conductorRuns![0].deadline=new Date(Date.now()-1000).toISOString();
+  const stale=digest(env.db.rows);assert.equal((await service.advance(localCaller,id,randomUUID())).run.status,'indeterminate');assert.equal(digest(env.db.rows),stale);assert.equal(env.generations.length,0);
+});
+
+test('failed QA and empty provider metadata never produce a completed standalone mission',async()=>{
+  const qa=environment({phase:(phase,payload:any)=>phase==='qa'?{passed:false,issues:['Unsubstantiated finding'],evidenceIds:payload.result.evidence.map((item:any)=>item.id)}:undefined});
+  const reviewed=await driveLocal(qa,await beginLocal(qa));assert.equal(reviewed.run.status,'blocked');assert.equal(reviewed.run.result?.qa.status,'failed');assert(!hasReviewedMissionResult(reviewed.run));
+  const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'blocked');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
+});
+
+test('unavailable AxiomForge readiness blocks execution before a cognitive or provider operation',async()=>{
+  const env=environment();env.clients.preflight=async()=>['AxiomForge key is not loaded'];const id=await beginLocal(env);
+  const stopped=await driveLocal(env,id);assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(stopped.run.blockers.join(' '),/key is not loaded/);
+});
+
+test('AxiomForge API keys are confined to authorization headers and invalid values never appear in errors',()=>{
+  assert.deepEqual(axiomAuthentication('  controlled-axiom-key  '),{key:'controlled-axiom-key',headers:{Authorization:'Bearer controlled-axiom-key'}});
+  for(const value of ['', 'controlled-key\r\nx-injected: yes'])assert.throws(()=>axiomAuthentication(value),(error:unknown)=>error instanceof RuntimeFailure&&error.code==='authentication_required'&&!error.message.includes('controlled-key'));
+});
+
+test('requested focus coverage cannot be silently narrowed by the standalone planner or validator',()=>{
+  assert.throws(()=>assertMissionCoverage({...localMission,focus:['Social Media']},['academic']),{code:'tool_unavailable'});
+  assert.throws(()=>assertMissionCoverage({...localMission,focus:['News','Government']},['us-media']),{code:'tool_unavailable'});
+  assert.doesNotThrow(()=>assertMissionCoverage({...localMission,focus:['News','Social Media','Government']},['foreign-media','x','foreign-government']));
+});
+
+test('date windows preserve local calendar dates across daylight saving transitions',()=>{
+  assert.equal(missionDateBoundary('2026-09-23','America/Los_Angeles'),'2026-09-23T07:00:00.000Z');
+  assert.equal(missionDateBoundary('2026-09-23','America/Los_Angeles',true),'2026-09-24T06:59:59.999Z');
+  assert.equal(missionDateBoundary('2026-03-08','America/Los_Angeles',true),'2026-03-09T06:59:59.999Z');
+  assert.equal(missionDateBoundary('2026-11-01','America/Los_Angeles',true),'2026-11-02T07:59:59.999Z');
+  assert.throws(()=>missionDateBoundary('2026-02-30','America/Los_Angeles'),{status:400});
 });

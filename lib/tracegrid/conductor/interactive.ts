@@ -1,0 +1,167 @@
+import { randomUUID } from 'node:crypto';
+import type { createDurableStore } from '../runtime/durable-store';
+import { createAgentRuntime, taskApprovalDigest } from '../runtime/engine';
+import { RuntimeFailure, type Identity, type ToolAdapter } from '../runtime/contracts';
+import type { MethodRevision } from '../runtime/learning';
+import { safeFailure } from '../runtime/sanitize';
+import { validateArguments } from '../runtime/validation';
+import type { RuntimeState } from '../runtime/persistence-types';
+import { artifactsSchema, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview } from './contracts';
+import { actualText, planSchema, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
+import { ownedRun, projectedRun, validGrant } from './store';
+import { z } from 'zod';
+
+const roles = [
+  ['a1', 'Analyze the mission, select specialist agents and suitable tools, and consolidate the requested intelligence.'],
+  ['a6', 'Validate collected evidence, source coverage, relevance, exact quotations and publication dates.'],
+  ['a11', 'Independently review the final intelligence, citations, mission requirements and limitations.'],
+];
+type Store = ReturnType<typeof createDurableStore>;
+export function assertMissionCoverage(mission:import('../intelligence-types').Mission|undefined,categories:string[]) {
+  const required:Record<string,readonly string[]>={News:['us-media','foreign-media','us-local','foreign-local','media-journals'],'Social Media':sourceIds.slice(0,sourceIds.indexOf('us-media')),Government:['us-government','foreign-government'],Academic:['academic','think-tanks','media-journals'],Corporate:['web','linkedin']};
+  for(const focus of mission?.focus??[]) {
+    if(focus==='Dark Web')throw new RuntimeFailure('tool_unavailable','Dark Web collection has no reviewed source category in this workflow. Narrow the mission or add a reviewed collection path.',409);
+    if(required[focus]&&!required[focus].some(category=>categories.includes(category)))throw new RuntimeFailure('tool_unavailable',`The mission requires ${focus} coverage, but it is missing from this stage. No broader or partial scope is being claimed as complete.`,409);
+  }
+}
+export function planningCatalog(state:RuntimeState) {
+  const agents=state.agents.filter(agent=>agent.enabled&&!roles.some(([id])=>id===agent.id));
+  return {maxTasks:8,agents:agents.map(({id,name,role})=>({id,name,role})),tools:state.tools.filter(tool=>!tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id))).map(tool=>({id:tool.id,name:tool.title,provider:state.connections.find(connection=>connection.id===tool.connectionId)?.name,effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds:agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)}))};
+}
+export function missionView(state:RuntimeState,caller:Caller,id:string) {
+  const record=ownedRun(state,caller,id);const run=projectedRun(record);const flow=record.workflow;
+  const task=flow?.awaitingApproval?state.tasks.find(task=>task.id===flow.taskId):undefined;
+  const tool=state.tools.find(tool=>tool.id===task?.toolId);const connection=state.connections.find(connection=>connection.id===task?.connectionId);
+  return {
+    run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:record.mission?'TraceGrid':'StratSight',
+    execution:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    step:flow?.step,interactive:Boolean(flow),
+    reports:record.diagnostics?.filter(item=>item.phase!=='conductor:specify')??[],
+    collection:record.collection??[],
+    assignments:record.toolGrants??[],
+    approval:task&&tool&&connection?{taskId:task.id,agentId:task.agentId,toolName:tool.title,effect:tool.effect,arguments:task.arguments,digest:taskApprovalDigest(task,connection,tool)}:null,
+  };
+}
+export type MissionView=ReturnType<typeof missionView>;
+
+/** One explicit POST advances one durable step. GET, replay and polling do no work. */
+export function createInteractiveConductor({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>}) {
+  const view=async(caller:Caller,id:string)=>missionView(await store.conductorSnapshot(caller),caller,id);
+  async function advance(caller:Caller,id:string,commandId:string) {
+    const claimed=await store.conductorClaimStep(caller,id,commandId);
+    if(!claimed.acquired)return view(caller,id);
+    const record=claimed.record;const flow=structuredClone(record.workflow!);let run=record.run;
+    let collection=record.collection??[];let activeAgent:string|undefined;let activeStage='planning';
+    const remaining=()=>Date.parse(record.deadline)-Date.now();
+    const signal=()=>{if(remaining()<10000)throw new RuntimeFailure('timeout','This execution step exceeded its bound. Reconcile the existing operation before starting another mission.',504);return AbortSignal.timeout(Math.min(60000,remaining()-8000));};
+    const save=async()=>{run=await store.conductorSave(caller,id,record.token,run);};
+    async function stage(stageId:string,status:ConductorRun['status'],detail:string) {
+      activeStage=stageId;run.status=status;run.stages=run.stages.map(item=>item.id===stageId?{...item,status:'running',detail}:item);await save();
+    }
+    function finish(stageId:string,detail:string) {run.stages=run.stages.map(item=>item.id===stageId?{...item,status:'completed',detail}:item);}
+    async function cognitive<T>(agentId:string,phase:string,execute:(context:CognitiveContext)=>Promise<T>) {
+      activeAgent=agentId;run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:phase==='specify'?'Generating AxiomForge specification':`Working: ${phase}`} : agent);await save();
+      const agent=run.agents.find(item=>item.id===agentId)!;
+      const state=await store.conductorSnapshot(caller);let revision=state.agents.find(item=>item.id===agentId)?.configuration.learningMethod as MethodRevision|undefined;
+      const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:${agentId}`};
+      if(phase==='specify'&&clients.preflight&&!revision) {
+        const failures=(await store.conductorLearning(agentId,id,actor)).failure.filter(entry=>entry.method.family==='conductor:specify');
+        if(failures.length&&failures.every(entry=>entry.result==='AxiomForge agent generation failed (HTTP 404); no retry was made.')&&!(await clients.preflight()).length)revision={approach:'Generate per-run AxiomForge definitions after verifying the standalone agent API',steps:['Review scoped Success and Failure records','Resolve the current AxiomForge endpoint and verify its nonbillable readiness before every generation','Generate and validate the assigned agent’s system, doctrine and specification'],validation:['Block on an unavailable endpoint before generation','Require the exact agent artifact schema','Apply the artifacts only to the selected agent and mission'],revisionReason:'The previous HTTP 404 occurred before generation. The app now verifies the standalone agent API before each POST, and its readiness check has passed. This is a new mission attempt, not a replay of the failed request.',addressesFailures:failures.map(entry=>entry.key)};
+      }
+      return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:3},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,signal:signal()}));
+    }
+    async function define(agentId:string) {
+      const artifacts=await cognitive(agentId,'specify',async context=>artifactsSchema.parse(await clients.artifacts(context)));
+      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()}}:agent);
+    }
+    try {
+      if(flow.step==='define-conductor') {
+        const state=await store.conductorSnapshot(caller);const capability=registryCapabilities(state,[...clients.blockers(),...(await clients.preflight?.()??[])]);
+        if(!capability.ready)throw new RuntimeFailure('not_configured',capability.blockers.join(' ').slice(0,3500),409);
+        run.agents=roles.map(([agentId,task])=>{const agent=state.agents.find(item=>item.id===agentId)!;return {id:agentId,name:agent.name,task,expertise:[agent.role],status:'Selected',toolIds:[]};});
+        run=await store.conductorAssign(caller,id,record.token,run.agents);
+        await stage('specifying','specifying','Generating and applying the Mission Conductor’s AxiomForge definition.');await define('a1');flow.step='plan';
+      } else if(flow.step==='plan') {
+        await stage('planning','planning','Analyzing mission requirements and assigning agents and tools for this mission.');
+        const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state);
+        const planned=await cognitive('a1','plan',async context=>{
+          const result=planSchema.parse(await clients.generate('plan',catalog,context));
+          for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
+          if(!result.blockers.length)assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));
+          return result;
+        });
+        flow.plan=planned as MissionPlan;
+        if(planned.blockers.length)throw new RuntimeFailure('tool_unavailable',planned.blockers.join(' ').slice(0,3500),409);
+        for(const agentId of new Set(planned.tasks.map(task=>task.agentId))) {
+          const agent=state.agents.find(item=>item.id===agentId)!;const tasks=planned.tasks.filter(task=>task.agentId===agentId);
+          run.agents.push({id:agentId,name:agent.name,task:tasks.map(task=>task.task).join('\n'),expertise:[agent.role],toolIds:[...new Set(tasks.map(task=>task.toolId))],status:'Assigned for this mission'});
+        }
+        run=await store.conductorAssign(caller,id,record.token,run.agents);
+        finish('planning',`${planned.tasks.length} collection tasks assigned. ${planned.gaps.join(' ')}`.slice(0,4000));flow.step='define-agents';
+      } else if(flow.step==='define-agents') {
+        const agent=run.agents.find(agent=>!agent.artifacts);
+        await stage('specifying','specifying',agent?`Generating and applying ${agent.name}’s AxiomForge definition.`:'All selected agents have applied definitions.');
+        if(agent)await define(agent.id);
+        if(run.agents.every(agent=>agent.artifacts)){finish('specifying','Every selected agent has its own applied system, doctrine and specification.');flow.step='prepare-task';flow.index=0;}
+      } else if(flow.step==='prepare-task') {
+        const task=flow.plan!.tasks[flow.index];activeAgent=task.agentId;
+        await stage('collecting','collecting',`Preparing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);
+        const state=await store.conductorSnapshot(caller);const tool=state.tools.find(tool=>tool.id===task.toolId);
+        if(!tool||!validGrant(state,task.agentId,task.toolId,id))throw new RuntimeFailure('permission_denied','The assigned tool, agent or connection changed before task preparation.',403);
+        const args=await cognitive(task.agentId,'arguments',async context=>{
+          const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;
+          validateArguments(tool.inputSchema,proposed);return proposed;
+        });
+        flow.taskId=await store.conductorTask(caller,id,record.token,task.agentId,tool.id,args);flow.step='collect';
+        if(tool.effect!=='read') {
+          flow.awaitingApproval=true;run.status='blocked';run.blockers=['Approve this exact task to allow the external operation. It may change data, create a job or use provider credits.'];
+          run.stages=run.stages.map(stage=>stage.id==='collecting'?{...stage,status:'blocked',detail:'Awaiting approval of the displayed tool and arguments.'}:stage);
+          run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Awaiting task approval'}:agent);
+        }
+      } else if(flow.step==='collect') {
+        const task=flow.plan!.tasks[flow.index];activeAgent=task.agentId;
+        await stage('collecting','collecting',`Executing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);
+        run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collecting intelligence'}:agent);await save();
+        const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:flow.taskId!};signal();
+        const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},timeoutMs:Math.min(30000,remaining()-8000)});
+        const invocation=await runtime.execute(flow.taskId!);
+        if(invocation.status!=='succeeded')throw new RuntimeFailure(invocation.status==='indeterminate'?'timeout':invocation.error?.code??'provider_error',invocation.error?.message??'The provider did not return a successful collection result.',409);
+        collection=await store.conductorEvidence(caller,id);for(const evidence of collection)actualText(evidence.data);
+        run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Intelligence collected · validation pending'}:agent);
+        flow.index++;flow.taskId=undefined;
+        if(flow.index<flow.plan!.tasks.length)flow.step='prepare-task';
+        else {finish('collecting',`${collection.length} actual provider evidence records collected.`);flow.step='validate';}
+      } else if(flow.step==='validate') {
+        await stage('validating','validating','Checking collected evidence, source coverage, quotations and publication dates.');
+        if(!collection.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. A mission cannot complete with a plan alone.',409);
+        const material=collection.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
+        flow.validation=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(record.input,collection,checked);assertMissionCoverage(record.mission,checked.findings.map(finding=>finding.sourceCategory));return checked as EvidenceReview;});
+        run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'Evidence validated'}:agent);finish('validating','Collected evidence passed source and scope validation.');flow.step='consolidate';
+      } else if(flow.step==='consolidate') {
+        await stage('consolidating','consolidating','Turning validated agent intelligence into the requested mission outputs.');
+        const evidence=verifyCollectedEvidence(record.input,collection,flow.validation!);
+        const consolidated=await cognitive('a1','consolidate',async context=>verifyConsolidation(record.input,evidence,await clients.generate('consolidate',{evidence,validation:flow.validation,collectionGaps:flow.plan!.gaps},context)));
+        run.result={...consolidated,evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()};run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'Intelligence consolidated'}:agent);
+        finish('consolidating','Draft intelligence is available; independent QA is pending.');flow.step='qa';
+      } else if(flow.step==='qa') {
+        await stage('qa','validating','Independently reviewing the result and its evidence before completion.');
+        await cognitive('a11','qa',async context=>{
+          const qa=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:flow.validation},context));
+          const evidence=run.result!.evidence;const cited=new Set(run.result!.sections.flatMap(section=>section.evidenceIds));
+          if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!qa.evidenceIds.includes(id))||evidence.some(item=>!qa.evidenceIds.includes(item.id))) {
+            run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+qa.issues.join(' ').slice(0,2500),409);
+          }return qa;
+        });
+        run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','Independent QA passed with recorded evidence and a reviewed result.');flow.step='done';
+      }
+    } catch(error) {
+      const failure=safeFailure(error);run.status=['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)?'indeterminate':failure.code==='provider_error'?'failed':'blocked';
+      run.blockers=[...run.blockers,failure.message.slice(0,4000)];flow.awaitingApproval=false;
+      run.agents=run.agents.map(agent=>agent.id===activeAgent?{...agent,status:run.status}:agent);
+      run.stages=run.stages.map(stage=>stage.id===activeStage||stage.status==='running'?{...stage,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:stage);
+    }
+    await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection});
+    return view(caller,id);
+  }
+  return {view,advance,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
+}

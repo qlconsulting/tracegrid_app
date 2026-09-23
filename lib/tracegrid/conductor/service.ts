@@ -11,27 +11,27 @@ import { projectedRun, validGrant } from './store';
 
 type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
-export type CognitiveContext={agent:ConductorRun['agents'][number];input:ConductorInput;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
+export type CognitiveContext={agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
 export type ConductorClients={
   blockers():string[];
+  preflight?():Promise<string[]>;
   artifacts(context:CognitiveContext):Promise<z.infer<typeof artifactsSchema>>;
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };
-const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(3),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0||plan.blockers.length>0,'An empty collection plan requires an explicit blocker.');
-const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
+export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0||plan.blockers.length>0,'An empty collection plan requires an explicit blocker.');
+export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
-const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
+export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
   const blockers=[...extra];
   for(const id of ['a1','a6','a11'])if(!state.agents.some(agent=>agent.id===id&&agent.enabled))blockers.push(`Required agent ${id} is disabled or unavailable.`);
-  if(!tools.some(tool=>tool.available&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('No enabled specialist has a current grant to a connected, available tool. Configure exact agent permissions in TraceGrid.');
-  else if(!tools.some(tool=>tool.available&&tool.effect==='read'&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('The current specialist grants require exact-task approval for write or unknown effects; no approved read collection path is ready.');
+  if(!tools.some(tool=>tool.available&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('No connected, available tool can be assigned to an enabled specialist. Check integrations in TraceGrid.');
   if(state.tools.length>500)blockers.push('The registry exceeds this bridge’s 500-tool contract; narrow the reviewed catalog before dispatch.');
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
-function actualText(data:unknown) {
+export function actualText(data:unknown) {
   const cleaned=sanitize(data);const parts:string[]=[];
   const visit=(value:unknown)=>{if(typeof value==='string')parts.push(value);else if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')Object.entries(value).forEach(([key,item])=>{parts.push(key);visit(item);});else if(value!=null)parts.push(String(value));};visit(cleaned);
   const text=parts.join('\n');if(!text.trim()||text.length>60000)throw new RuntimeFailure('unavailable','Collected evidence is empty or exceeds the bounded review size. Preserve the provider result and narrow a new mission after reconciliation.',409);return text;
@@ -86,6 +86,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const catalog=initial.tools.filter(tool=>checks.tools.some(publicTool=>publicTool.id===tool.id&&publicTool.agentIds.some(id=>!roles.some(([role])=>role===id)))).map(tool=>({id:tool.id,name:tool.title,effect:tool.effect,agentIds:checks.tools.find(item=>item.id===tool.id)!.agentIds.filter(id=>!roles.some(([role])=>role===id))}));
       const planned=await cognitive('a1','plan',async context=>{
         const candidate=planSchema.parse(await clients.generate('plan',{tools:catalog},context));
+        if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
         for(const task of candidate.tasks){if(!catalog.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
         if(!candidate.blockers.length&&input.missionRequest.searchScope?.mode==='selected'&&input.missionRequest.searchScope.sources.some(id=>!candidate.tasks.some(task=>task.sources.includes(id))))throw new RuntimeFailure('tool_unavailable','The current plan cannot cover every selected source category with authorized tools.',409);
         return candidate;
@@ -97,7 +98,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       completed('specifying');await stage('collecting','collecting');
       for(const task of planned.tasks){
         const current=await store.conductorSnapshot(caller);const tool=current.tools.find(item=>item.id===task.toolId);
-        if(!tool||!validGrant(current,task.agentId,task.toolId))throw new RuntimeFailure('permission_denied','The exact collection grant changed before execution.',403);
+        if(!tool||!validGrant(current,task.agentId,task.toolId,run.id))throw new RuntimeFailure('permission_denied','The exact collection grant changed before execution.',403);
         const args=await cognitive(task.agentId,'arguments',async context=>{const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;validateArguments(tool.inputSchema,proposed);return proposed;});
         const taskId=await store.conductorTask(caller,run.id,record.token,task.agentId,task.toolId,args);
         // The signed caller gets only this server-created task identity, never administrator access.

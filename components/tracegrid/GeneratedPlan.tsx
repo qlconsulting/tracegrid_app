@@ -13,8 +13,9 @@ export function GeneratedPlan({ plan }: { plan: SavedPlan }) {
           <h1 className="mb-2 text-2xl font-bold text-white">Information Collection Planner</h1>
           <p className="text-sm text-slate-400">Mission requirements and collection priorities prepared for operator review.</p>
         </div>
-
+        <Link href="/mission" className="rounded-lg bg-cyan-600 px-4 py-2 text-sm text-white">Run with Mission Conductor <ArrowRight className="ml-1 inline" size={14} /></Link>
       </header>
+      <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-4 text-sm text-amber-200">Plan only · This document is not a mission result. Start execution in Mission Conductor to see agent specifications, live collection and reviewed intelligence.</p>
       <div className="grid items-start gap-6 lg:grid-cols-4">
         <aside className="space-y-4 lg:col-span-1">
           <div className="glass-panel rounded-xl p-5">
@@ -26,7 +27,7 @@ export function GeneratedPlan({ plan }: { plan: SavedPlan }) {
               <div className="flex justify-between text-slate-300"><span>Priority</span><span className="text-white">{plan.mission.priority}</span></div>
               <div className="flex justify-between text-slate-300"><span>Confidence target</span><span className="text-white">{plan.mission.confidence}%</span></div>
             </div>
-            <div className="mt-5 border-t border-slate-800 pt-4 text-xs text-slate-500">Agents and data sources must be connected before collection can run.</div>
+            <div className="mt-5 border-t border-slate-800 pt-4 text-xs text-slate-500">The Conductor selects agents and connected tools for each mission. Fixed per-agent tool setup is not required.</div>
           </div>
           <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-medium text-cyan-300"><Sparkles size={14} /> Powered by Teable credits</div>

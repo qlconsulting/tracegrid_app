@@ -8,6 +8,9 @@ import { toolMethod, reviewReceipt } from './learning';
 export function requireAdministrator(identity: Identity): void {
   if (identity.role !== "administrator" || identity.email.trim().toLowerCase() !== AUTHORIZED_EMAIL) throw new RuntimeFailure("permission_denied", "Only the authorized TraceGrid administrator can change this configuration.", 403);
 }
+export function taskApprovalDigest(task:TaskContext['task'],connection:TaskContext['connection'],tool:TaskContext['tool']) {
+  return digest({taskId:task.id,missionId:task.missionId,agentId:task.agentId,connectionId:connection.id,connectionRevision:connection.revision,toolId:tool.id,arguments:task.arguments,schemaDigest:tool.schemaDigest});
+}
 export function authorizeTask(context: TaskContext, identity: Identity): void {
   const { task, mission, agent, connection, tool, grant } = context;
   if (!mission.authorizedSubjects.includes(identity.subject)) throw new RuntimeFailure("permission_denied", "This identity is not assigned to the mission.", 403);
@@ -22,7 +25,7 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   validateArguments(tool.inputSchema, task.arguments);
   if (task.purpose === "harmless-test" && (tool.effect !== "read" || !tool.approvedForHarmlessTest)) throw new RuntimeFailure("approval_required", "A harmless test requires a reviewed read-only tool.", 403);
   if (tool.effect !== "read") {
-    const boundDigest = digest({ taskId: task.id, missionId: mission.id, agentId: agent.id, connectionId: connection.id, connectionRevision: connection.revision, toolId: tool.id, arguments: task.arguments, schemaDigest: tool.schemaDigest });
+    const boundDigest = taskApprovalDigest(task,connection,tool);
     if (!task.writeApproval || task.writeApproval.approvedBy !== AUTHORIZED_EMAIL || task.writeApproval.taskDigest !== boundDigest) throw new RuntimeFailure("approval_required", "This exact task requires explicit administrator approval before any external mutation.", 403);
   }
 }

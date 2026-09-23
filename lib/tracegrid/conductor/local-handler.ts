@@ -1,0 +1,56 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import type { createDurableStore } from '../runtime/durable-store';
+import { RuntimeFailure, type Identity } from '../runtime/contracts';
+import { assertSameOriginBrowserRequest } from '../runtime/request-policy';
+import { sanitize, safeFailure } from '../runtime/sanitize';
+import { missionSchema } from '../intelligence-types';
+import { readConductorBody, traceGridCaller } from './auth';
+import { withConductorScope } from './scope';
+import { localMissionInput } from './local-input';
+import { projectedRun } from './store';
+import type { createInteractiveConductor } from './interactive';
+
+const runId=z.string().min(1).max(160);
+const command=z.discriminatedUnion('action',[
+  z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionSchema}).strict(),
+  z.object({action:z.literal('advance'),runId,commandId:z.string().uuid()}).strict(),
+  z.object({action:z.literal('approve'),runId,taskId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),approved:z.literal(true)}).strict(),
+]);
+function reply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
+function failed(error:unknown) {return reply({error:safeFailure(error)},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError?400:503);}
+export function createMissionHandlers({authenticate,store,service}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createInteractiveConductor>}) {
+  async function GET(request:Request) {
+    try {
+      const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to view missions.',401);
+      const caller=traceGridCaller(actor);
+      return await withConductorScope(caller,async()=>{
+        const url=new URL(request.url);const id=url.searchParams.get('runId');
+        if(id)return reply(await service.view(caller,runId.parse(id)));
+        const state=await store.conductorSnapshot(caller);
+        const missions=(state.conductorRuns??[]).filter(record=>record.caller.subject===caller.subject).slice(-100).reverse().map(record=>({id:record.run.id,name:record.mission?.name??record.input.missionRequest.objective??'Mission',status:projectedRun(record).status,updatedAt:record.run.updatedAt,requestId:record.run.requestId}));
+        return reply({missions,capabilities:await service.capabilities(caller)});
+      });
+    }catch(error){return failed(error);}
+  }
+  async function POST(request:Request) {
+    try {
+      assertSameOriginBrowserRequest(request);
+      const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to execute missions.',401);
+      const caller=traceGridCaller(actor);const raw=await readConductorBody(request);
+      let parsed:unknown;try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{throw new RuntimeFailure('invalid_arguments','Send a valid mission command.',400);}
+      const input=command.safeParse(parsed);if(!input.success)throw new RuntimeFailure('invalid_arguments',input.error.issues[0]?.message??'Invalid mission command.',400);
+      return await withConductorScope(caller,async()=>{
+        const action=input.data;
+        if(action.action==='start') {
+          const missionInput=localMissionInput(action.mission);
+          const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,action.mission);
+          return reply(await service.view(caller,reservation.record.run.id));
+        }
+        if(action.action==='approve') {await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
+        return reply(await service.advance(caller,action.runId,action.commandId));
+      });
+    }catch(error){return failed(error);}
+  }
+  return {GET,POST};
+}

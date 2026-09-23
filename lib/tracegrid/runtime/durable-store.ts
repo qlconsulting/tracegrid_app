@@ -27,7 +27,9 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   if (!task.methodology && agent.configuration.learningMethod) task.methodology = agent.configuration.learningMethod as TaskContext['task']['methodology'];
   const conductor = state.conductorRuns?.find(item => item.run.id === mission.id);
   const scopedMission = conductor && (terminal(conductor.run.status) || Date.now() >= Date.parse(conductor.deadline)) ? { ...mission, state: 'paused' as const } : mission;
-  const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && agent.missionIds.includes(mission.id), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: state.grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
+  const grants = conductor?.toolGrants ?? state.grants;
+  const denied = conductor && state.grants.some(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id && !item.enabled);
+  const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && agent.missionIds.includes(mission.id), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: denied ? null : grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
   return { ...context, revision: digest(context) };
 }
 function currentConnection(state: RuntimeState, id: string, revision: number): Connection {
@@ -199,6 +201,10 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
   };
   return Object.assign(store, {
     async learningTables(agentId:string,actor:Identity) { requireAdministrator(actor);await flushLearning();return readLearningScope(learningStorage(),agentId); },
+    async conductorLearning(agentId:string,missionId:string,actor:Identity) {
+      assertConductorCognitive((await journal.head()).state,agentId,missionId,actor);
+      return withAgentLearningScope(agentId,()=>readLearningScope(learningStorage(),agentId));
+    },
     async runCognitive<T>(agentId:string,missionId:string,procedure:Omit<Methodology,'configurationDigest'>,actor:Identity,execute:(review:import('./learning').LearningReview,configuration:Record<string,unknown>)=>Promise<T>, missionScope?:SkillScope):Promise<T> {
       const authorized=(await journal.head()).state;
       if(actor.role==='administrator')requireAdministrator(actor);else { if(missionScope)throw new RuntimeFailure('permission_denied','Machine callers cannot override mission configuration.',403);assertConductorCognitive(authorized,agentId,missionId,actor); }

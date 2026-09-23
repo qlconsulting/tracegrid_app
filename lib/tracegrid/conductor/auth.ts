@@ -1,8 +1,14 @@
 import { isConductorMachineRoute } from './path';
 import { createPublicKey, verify } from 'node:crypto';
-import { RuntimeFailure } from '../runtime/contracts';
+import { RuntimeFailure, type Identity } from '../runtime/contracts';
+import { requireAdministrator } from '../runtime/engine';
 import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, type Caller } from './contracts';
+export const TRACEGRID_APP = 'appbZgHbvZ5bQ0pmIeb';
+export function traceGridCaller(actor:Identity):Caller { requireAdministrator(actor); return {appId:TRACEGRID_APP,baseId:CALLER_BASE,subject:`tracegrid-user:${actor.subject}`}; }
 export function assertCaller(caller:Caller) {
+  // Local callers are constructed only after browser administrator authentication.
+  // Machine authentication below still pins StratSight's exact app/base/subject.
+  if(caller.appId===TRACEGRID_APP&&caller.baseId===CALLER_BASE&&/^tracegrid-user:[A-Za-z0-9_-]{1,160}$/.test(caller.subject))return;
   if(caller.appId!==CALLER_APP||caller.baseId!==CALLER_BASE||caller.subject!==CALLER_SUBJECT)throw new RuntimeFailure('permission_denied','This application is not authorized for conductor operations.',403);
 }
 export function authenticateConductor(request:Request,raw:Uint8Array,key:string|undefined,now=Date.now()):Caller {

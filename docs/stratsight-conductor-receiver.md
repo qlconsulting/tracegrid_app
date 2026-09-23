@@ -2,9 +2,9 @@
 
 ## Ownership
 
-StratSight is the user interface. TraceGrid is the sole durable system of record for mission intake, runs, stage diagnostics, agent definitions, provider invocations, provenance, validation, QA/QC, consolidated results and agent/system learning. StratSight may retain a session-bound reference to a TraceGrid run; that pointer is not a mission or learning database.
+StratSight is an optional intake and display client. TraceGrid also runs missions directly through its own interface; see [Standalone missions](standalone-missions.md). TraceGrid is the sole durable system of record for mission intake, runs, stage diagnostics, agent definitions, provider invocations, provenance, validation, QA/QC, consolidated results and agent/system learning. StratSight may retain a session-bound reference to a TraceGrid run; that pointer is not a mission or learning database.
 
-This change is confined to the active TraceGrid builder. It does not publish either app, change credential bindings, add tool grants, add database tables, or retire TraceGrid's own Netlify worker. It introduces no calls to StratSight's retired preview-provider adapters. The existing signed worker remains the provider credential boundary.
+This change is confined to the active TraceGrid builder. It does not publish either app, change credential bindings, add permanent tool grants, add database tables, or retire TraceGrid's own Netlify worker. It introduces no calls to StratSight's retired preview-provider adapters. The existing signed worker remains the provider credential boundary.
 
 ## Wire contract and authentication
 
@@ -33,7 +33,7 @@ The key is the existing server-side `STRATSIGHT_PUBLIC_KEY` binding. Request bod
 
 The journal's database-enforced version key and compare-and-swap protect concurrent submissions across app instances. Repeating the same caller/request ID and exact signed body returns the original run; changing that body returns 409. Duplicate submission never restarts execution, including after a process restart, blocked stage or lost response.
 
-`capabilities` and `status` only read storage. Capabilities maps real registered tool IDs, connection IDs, effects, current availability and exact enabled agent grants. It does not perform discovery, invoke tools, grant access or report static provider counts. `ready` describes registry/configuration prerequisites, not a guarantee that every requested source or live provider is available. Status resolves only a run owned by the pinned caller.
+`capabilities` and `status` only read storage. Capabilities maps real registered tool IDs, connection IDs, effects, current availability and eligible enabled agents. Enabled agents can receive narrow mission assignments without permanent tool grants; explicit disabled permissions still deny assignment. It does not perform discovery, invoke tools, grant access or report static provider counts. `ready` describes registry/configuration prerequisites, not a guarantee that every requested source or live provider is available. Status resolves only a run owned by the pinned caller.
 
 There is no durable mission scheduler. The submission request has a **180-second execution budget**, at most **three independent collection tasks**, 30-second cognitive/definition call signals and 25-second provider execution deadlines. The route declares a 240-second maximum to allow persistence; hosting may interrupt earlier. No detached background promise, polling-driven execution, automatic provider retry or timeout fallback exists.
 
@@ -43,15 +43,15 @@ The journal retains its existing 12 MiB snapshot bound. Oversized saves fail rat
 
 ## Restricted storage and learning scope
 
-The browser-authenticated native journal and learning adapters also recognize a verified, request-local conductor storage scope. This is distinct from browser identity and is entered only after signature/body validation in the receiver. General administrator APIs continue rejecting the machine worker identity.
+The browser-authenticated native journal and learning adapters also recognize a verified, request-local conductor storage scope. This is distinct from browser identity and is entered after signature/body validation in the machine receiver or administrator authentication and request validation in the standalone mission handler. General administrator APIs continue rejecting the machine worker identity.
 
 Agent learning gets an additional request-local scope: specialists read only their own Success/Failure pair; Mission Conductor can perform its existing cross-agent oversight. Machine learning publication is limited to the caller's assigned mission agents and previously committed pending outcomes. A machine request does not flush unrelated browser-owned mission outcomes. Read-only capabilities/status do not flush learning.
 
-All cognition still runs through `runCognitive`; tool execution uses `createAgentRuntime` and the existing adapters/Netlify worker. Tool dispatch checks current grants, enabled flags, connection/schema revisions, arguments, exact-task approval and mandatory learning both at reservation and immediately before dispatch. Signature verification cannot create a grant or approve a write/unknown-effect operation.
+All cognition still runs through `runCognitive`; tool execution uses `createAgentRuntime` and the existing adapters/Netlify worker. Tool dispatch checks current grants, enabled flags, connection/schema revisions, arguments, exact-task approval and mandatory learning both at reservation and immediately before dispatch. Signature verification cannot create a permanent grant or approve a write/unknown-effect operation. The Conductor can persist mission-specific assignments from the eligible catalog; those assignments do not change global agent permissions.
 
 ## Agent definitions and execution
 
-The workflow selects the existing enabled Mission Conductor (`a1`), Validation (`a6`), QA/QC (`a11`) and only specialists with actual tool grants. It assigns them to this mission without modifying global skills, instructions or tool permissions.
+The workflow selects the existing enabled Mission Conductor (`a1`), Validation (`a6`), QA/QC (`a11`) and specialists with eligible connected tools. It selects agents and tools from the mission requirements and persists narrow assignments without modifying global skills, instructions or tool permissions.
 
 For each selected agent, TraceGrid calls the configured AxiomForge **`action: final`, `mode: agent`** endpoint and validates distinct `system`, `doctrine`, `spec`, model and generation/application timestamps. Definitions consume the assigned task, mission input, selected skills and that agent's scoped learning. The optional intake `axiomEnabled`/prompt fields do not replace these per-agent definitions.
 
@@ -71,9 +71,9 @@ Mission Conductor consolidates exactly the selected analytical features, excludi
 
 Per-stage cognitive outputs/errors remain in TraceGrid's run diagnostics, and method outcomes use the existing isolated learning tables. Administrator execution records show StratSight mission stages, blockers, per-run artifacts, collected result/QA and the related cognitive/provider audits. Machine status returns only the contracted run, not storage tokens, credential values or another agent's learning history.
 
-## Verification and current blockers
+## Historical receiver verification
 
-Verified on 2026-09-23:
+The following baseline was verified on 2026-09-23 before the standalone workflow and dynamic mission assignments were added. It is not a current grant or mission count:
 
 - **130 tests passed**, including signature bytes/freshness/pins, browser rejection, body validation, durable concurrent replay protection, caller ownership, no machine administrator authority, actual native storage guards, concurrent learning-scope isolation, per-run definitions, revocations, approvals, recorded provenance, feature/time validation, QA failure and interruption handling.
 - Live Preview: unsigned POST → **401**; browser-Origin POST → **403**; `/api/conductor/status` and `/api/runtime` without login → **307** to login. Administrator login and registry inspection still work, with no browser runtime errors.
@@ -82,4 +82,4 @@ Verified on 2026-09-23:
 - A further live request with correctly shaped headers and an untrusted test signature returned **503**, “The configured StratSight verification key is invalid.” Safe encoding checks confirmed that the present `STRATSIGHT_PUBLIC_KEY` value cannot be loaded as the required Ed25519 public key. Its value was neither printed nor changed. Key presence alone does not establish readiness.
 - The production build passes. Lint has no errors and the existing generated warning. Type checking reports the same four pre-existing platform auth/credentials errors; no new application type errors.
 
-The real signed caller handoff and live mission collection/QA are **not verified end to end**. Provider connectivity does not prove either. Remaining work is to restore a loadable matching Ed25519 key pair through the apps' secure credential bindings (StratSight signer and TraceGrid public verifier), explicitly review/assign the required tools in TraceGrid, and then verify an authorized real mission. Credential repair is outside this handoff's no-credential-changes scope. Translation and durable long-running orchestration remain separate unimplemented capabilities.
+The real signed caller handoff and live mission collection/QA are **not verified end to end**. Provider connectivity does not prove either. Remaining work is to restore a loadable matching Ed25519 key pair through the apps' secure credential bindings (StratSight signer and TraceGrid public verifier), and then verify an authorized real mission with dynamically assigned tools. Permanent per-agent grants are no longer prerequisites. Credential repair is outside this handoff's no-credential-changes scope. Translation and durable long-running orchestration remain separate unimplemented capabilities.

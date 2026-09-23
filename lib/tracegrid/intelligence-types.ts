@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
+import { featureIds } from './conductor/contracts';
 
 export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
 
@@ -13,6 +14,9 @@ export const missionDraftSchema = z.object({
   focus: z.array(z.enum(collectionFocus)).max(8),
   confidence: z.number().min(50).max(100),
   skillAssignments: missionSkillAssignmentsSchema.optional(),
+  timeZone: z.string().max(100).refine(value => { try { new Intl.DateTimeFormat('en', {timeZone:value}); return true; } catch { return false; } }, 'Choose a valid time zone.').optional(),
+  features: z.record(z.boolean()).refine(value => Object.keys(value).every(key => (featureIds as readonly string[]).includes(key)) && featureIds.some(key => key !== 'export' && value[key]), 'Select at least one analytical output.').optional(),
+  supportingMaterial: z.string().max(60000).optional(),
 });
 export const missionSchema = missionDraftSchema
   .refine(value => value.name.length > 0, { message: "Enter a mission name.", path: ["name"] })
