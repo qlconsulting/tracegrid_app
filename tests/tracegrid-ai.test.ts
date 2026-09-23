@@ -54,6 +54,18 @@ function mockAI(output: unknown, operation: "plan" | "briefing" = "plan") {
   return calls;
 }
 
+test("browser mutations require the same origin before spending credits", async () => {
+  const calls = mockAI(plan);
+  for (const site of ["cross-site", "same-site", "none", null]) {
+    const headers = new Headers({ "Content-Type": "application/json", Origin: "https://another-app.example.test" });
+    if (site) headers.set("Sec-Fetch-Site", site);
+    const response = await POST(new Request("https://tracegrid.example.test/api/intelligence", { method: "POST", headers, body: JSON.stringify({ operation: "plan", mission }) }));
+    assert.equal(response.status, 403); assert.equal(calls.length, 0);
+  }
+  const allowed = await POST(new Request("https://tracegrid.example.test/api/intelligence", { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://tracegrid.example.test", "Sec-Fetch-Site": "same-origin" }, body: JSON.stringify({ operation: "plan", mission }) }));
+  assert.equal(allowed.status, 200); assert.equal(calls.length, 1);
+});
+
 test("chooses a credit-powered model even when the default is BYOK", async () => {
   mockAI(plan);
   assert.deepEqual(await getCreditModel(), systemModel);

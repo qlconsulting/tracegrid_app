@@ -113,7 +113,7 @@ const IntegrationAccessManager = () => {
             {draft.kind === 'managed' && <label className="text-xs text-slate-400">Provider<input value={draft.provider} onChange={event => setDraft({ ...draft, provider: event.target.value })} placeholder="Provider selected through Teable" className={inputClass} /></label>}
             <label className="flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} /> Connection enabled</label>
             <p className="md:col-span-2 text-xs text-slate-500">Authorize this TraceGrid app through Teable’s secure credential flow. Enter only the returned alias. Local processes, legacy SSE, interactive MCP OAuth, and redirects are unsupported.</p>
-            <div className="md:col-span-2 flex gap-3"><button onClick={saveConnection} className="rounded-md bg-cyan-600 px-3 py-2 text-xs text-white disabled:opacity-50">Save configuration</button><button disabled={!persisted || !canConfigure || busy} onClick={() => run({ action: 'check', connectionId: selected.id })} className="rounded-md border border-slate-700 px-3 py-2 text-xs text-slate-300 disabled:opacity-50">Test Connection</button></div>
+            <div className="md:col-span-2 flex flex-wrap gap-3">{draft.kind !== 'managed' && <button disabled={!draft.endpoint || !canConfigure || busy} onClick={() => run({ action: 'approve-origin', endpoint: draft.endpoint })} className="rounded-md border border-slate-700 px-3 py-2 text-xs text-slate-300 disabled:opacity-50">Approve destination</button>}<button onClick={saveConnection} className="rounded-md bg-cyan-600 px-3 py-2 text-xs text-white disabled:opacity-50">Save configuration</button><button disabled={!persisted || !canConfigure || busy} onClick={() => run({ action: 'check', connectionId: selected.id })} className="rounded-md border border-slate-700 px-3 py-2 text-xs text-slate-300 disabled:opacity-50">Test Connection</button></div>
           </fieldset>}
           <div className="px-5 pt-4 border-b border-slate-800 overflow-x-auto"><div className="flex items-center gap-1 min-w-max">{CONFIGURATION_TABS.map(tab => <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} className={`flex items-center gap-2 px-3 py-3 text-xs border-b-2 transition-colors ${activeTab === tab.id ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-500 hover:text-slate-300'}`}><SafeIcon name={tab.icon} size={14} />{tab.label}</button>)}</div></div>
           {activeTab === 'permissions' ? <>
@@ -132,8 +132,8 @@ const IntegrationAccessManager = () => {
               <button onClick={testTool} className="rounded-md bg-cyan-600 px-3 py-2 text-xs text-white disabled:opacity-50">Run harmless test</button>
             </fieldset>
           </> : <>
-            <p className="border-b border-slate-800 px-5 py-3 text-xs text-amber-300">Durable agent specification storage is not connected. These retained editors are unavailable for saving.</p>
-            <fieldset disabled className="opacity-60">{activeTab === 'skills' ? <AgentSkillsManager /> : <AgentConfigurationManager type={activeTab} />}</fieldset>
+            <p className="border-b border-slate-800 px-5 py-3 text-xs text-amber-300">Agent context is saved to TraceGrid. Specifications and skills do not grant tool access or launch tasks; those permissions are managed separately.</p>
+            <fieldset disabled={!canConfigure}>{activeTab === 'skills' ? <AgentSkillsManager /> : <AgentConfigurationManager key={activeTab} type={activeTab} />}</fieldset>
           </>}
         </GlassPanel>
       </div>

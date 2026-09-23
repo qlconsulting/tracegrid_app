@@ -11,8 +11,9 @@
     "start": "next start",
     "lint": "eslint .",
     "test:ai": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts",
-    "test:runtime": "node --conditions=react-server --import tsx --test tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts",
-    "test:tracegrid": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts"
+    "test:runtime": "node --conditions=react-server --import tsx --test tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-storage.test.ts",
+    "test:tracegrid": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-storage.test.ts",
+    "test:storage-live": "node --conditions=react-server --import tsx tests/tracegrid-storage-live.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",

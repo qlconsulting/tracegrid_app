@@ -7,6 +7,7 @@ import type { Identity } from "./runtime/contracts";
 import { requireAdministrator } from "./runtime/engine";
 import { RuntimeFailure } from "./runtime/contracts";
 import { safeFailure } from "./runtime/sanitize";
+import { assertSameOriginBrowserRequest } from "./runtime/request-policy";
 
 const requestSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("plan"), mission: missionSchema }),
@@ -56,6 +57,7 @@ async function POST(request: Request) {
   }
 
   try {
+    assertSameOriginBrowserRequest(request);
     await authorize(request);
     const result = input.operation === "plan"
       ? await generatePlan(input.mission)

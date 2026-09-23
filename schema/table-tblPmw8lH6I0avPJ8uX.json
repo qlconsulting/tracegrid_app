@@ -8,51 +8,51 @@
       "id": "fldmtga7D4uGTktIPZU",
       "name": "Name",
       "dbFieldName": "Name",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
+      "isPrimary": true,
+      "unique": false,
       "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
     },
     {
       "id": "fldMVo2O311zsU9SvSt",
       "name": "Email",
       "dbFieldName": "Email",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
+      "notNull": true,
+      "unique": true,
       "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld7Hf5OYSddurujeCJ",
-      "name": "Enabled",
-      "dbFieldName": "Enabled",
-      "type": "checkbox",
-      "description": null,
-      "options": {},
-      "cellValueType": "boolean",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
     },
     {
       "id": "fldCfbMLvoRYqcOD373",
       "name": "Role",
       "dbFieldName": "Role",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Administrator"
-      ],
+      "unique": false,
       "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
+      "dbFieldType": "TEXT",
+      "type": "singleSelect",
+      "options": {
+        "choices": [
+          {
+            "id": "chouTT4fh5d",
+            "name": "Administrator",
+            "color": "blueBright"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fld7Hf5OYSddurujeCJ",
+      "name": "Enabled",
+      "dbFieldName": "Enabled",
+      "unique": false,
+      "cellValueType": "boolean",
+      "dbFieldType": "BOOLEAN",
+      "type": "checkbox",
+      "options": {}
     }
   ]
 }

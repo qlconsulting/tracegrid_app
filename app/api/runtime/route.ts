@@ -1,5 +1,6 @@
 import { runtimeReadiness, runtimeService, configuredReadiness } from "@/lib/tracegrid/runtime/bootstrap";
 import { runtimeRequestSchema } from "@/lib/tracegrid/runtime/service";
+import { assertSameOriginBrowserRequest } from "@/lib/tracegrid/runtime/request-policy";
 import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
 import { safeFailure, sanitize } from "@/lib/tracegrid/runtime/sanitize";
 
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    if (request.headers.get("sec-fetch-site") === "cross-site") throw new RuntimeFailure("permission_denied", "Cross-site changes are not permitted.", 403);
+    assertSameOriginBrowserRequest(request);
     // Authenticate before accepting registry edits or task IDs. No body field is an identity.
     await runtimeService.identity(request);
     const raw = await request.text();

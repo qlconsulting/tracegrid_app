@@ -8,85 +8,76 @@
       "id": "fldR06bQwcmpKsAWp2U",
       "name": "Commit Key",
       "dbFieldName": "Commit_Key",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
+      "isPrimary": true,
+      "notNull": true,
+      "unique": true,
       "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
     },
     {
       "id": "fldgU81lthIYD45TRip",
       "name": "Revision",
       "dbFieldName": "Revision",
+      "unique": false,
+      "cellValueType": "number",
+      "dbFieldType": "REAL",
       "type": "number",
-      "description": null,
       "options": {
         "formatting": {
           "type": "decimal",
           "precision": 2
         }
-      },
-      "cellValueType": "number",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
+      }
     },
     {
       "id": "fldBDmtSn3BTuxeClDo",
       "name": "Operation",
       "dbFieldName": "Operation",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
+      "unique": false,
       "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
     },
     {
       "id": "fldiMXv67sddpp3YOEO",
       "name": "State",
       "dbFieldName": "State",
-      "type": "longText",
-      "description": null,
-      "options": {},
+      "unique": false,
       "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
+      "dbFieldType": "TEXT",
+      "type": "longText",
+      "options": {}
     },
     {
       "id": "fld92fULfyr3xTb1foJ",
       "name": "Committed At",
       "dbFieldName": "Committed_At",
+      "unique": false,
+      "isComputed": true,
+      "cellValueType": "dateTime",
+      "dbFieldType": "DATETIME",
       "type": "createdTime",
-      "description": null,
       "options": {
         "expression": "CREATED_TIME()",
         "formatting": {
           "date": "YYYY-MM-DD",
           "time": "None",
-          "timeZone": "utc"
+          "timeZone": "UTC"
         }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": true,
-      "isMultipleCellValue": false
+      }
     },
     {
       "id": "fld3ova2zOAhtRcJ4kH",
       "name": "Entity Key",
       "dbFieldName": "Entity_Key",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
+      "unique": false,
       "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
     }
   ]
 }

@@ -3,7 +3,9 @@
 import React, { useRef, useState } from 'react';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { MOCK_AGENTS } from '@/components/tracegrid/data/mockData';
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { useAgentConfiguration } from '@/components/tracegrid/agent-config-state';
+import { toast } from 'sonner';
 
 const CONFIGURATIONS = {
   rag: {
@@ -35,6 +37,8 @@ const CONFIGURATIONS = {
 const AgentConfigurationManager = ({ type }) => {
   const config = CONFIGURATIONS[type];
   const fileInputRefs = useRef({});
+  const persistence = useAgentConfiguration(type);
+  const { registry } = useRuntimeRegistry();
   const [documents, setDocuments] = useState({});
   const [attachments, setAttachments] = useState({});
 
@@ -42,28 +46,24 @@ const AgentConfigurationManager = ({ type }) => {
     setDocuments((current) => ({ ...current, [agentId]: value }));
   };
 
-  const addAttachments = (agentId, files) => {
-    const selectedFiles = Array.from(files || []);
-
-    if (!selectedFiles.length) {
-      return;
-    }
-
-    setAttachments((current) => ({
-      ...current,
-      [agentId]: [...(current[agentId] || []), ...selectedFiles]
-    }));
+  const documentFor = id => documents[id] ?? persistence.saved[id]?.document ?? '';
+  const attachmentsFor = id => attachments[id] ?? persistence.saved[id]?.attachments ?? [];
+  const addAttachments = async (agentId, files) => {
+    const selected = Array.from(files || []);
+    if (selected.some(file => !/\.(txt|md|json)$/i.test(file.name) || file.size > 32000) || attachmentsFor(agentId).length + selected.length > 3) { toast.error('Choose up to three text, Markdown, or JSON files, each under 32 KB.'); return; }
+    try { const stored = await Promise.all(selected.map(async file => ({ name: file.name, content: await file.text() }))); setAttachments(current => ({ ...current, [agentId]: [...attachmentsFor(agentId), ...stored] })); }
+    catch { toast.error('The selected file could not be read.'); }
   };
 
   const removeAttachment = (agentId, fileIndex) => {
     setAttachments((current) => ({
       ...current,
-      [agentId]: current[agentId].filter((_, index) => index !== fileIndex)
+      [agentId]: attachmentsFor(agentId).filter((_, index) => index !== fileIndex)
     }));
   };
 
   const hasConfiguration = (agentId) => (
-    documents[agentId]?.trim() || attachments[agentId]?.length
+    persistence.saved[agentId]?.document?.trim() || persistence.saved[agentId]?.attachments?.length
   );
 
   return (
@@ -73,9 +73,10 @@ const AgentConfigurationManager = ({ type }) => {
         <p className="text-xs text-slate-500 mt-1">{config.description}</p>
       </div>
 
-      <div className="divide-y divide-slate-800">
-        {MOCK_AGENTS.map((agent) => {
-          const agentAttachments = attachments[agent.id] || [];
+      {persistence.error && <p role="alert" className="px-5 py-3 text-xs text-red-300">{persistence.error}</p>}
+      <fieldset disabled={persistence.loading || Boolean(persistence.busy)} className="divide-y divide-slate-800">
+        {registry.agents.map((agent) => {
+          const agentAttachments = attachmentsFor(agent.id);
 
           return (
             <div key={agent.id} className="px-5 py-4">
@@ -85,14 +86,14 @@ const AgentConfigurationManager = ({ type }) => {
                   <div className="text-xs text-slate-500">{agent.role}</div>
                 </div>
                 <Badge variant={hasConfiguration(agent.id) ? 'green' : 'default'}>
-                  {hasConfiguration(agent.id) ? 'Configured' : 'Not configured'}
+                  {hasConfiguration(agent.id) ? 'Saved context' : 'Not saved'}
                 </Badge>
               </div>
 
               <label className="block text-xs text-slate-400">
                 {config.label}
                 <textarea
-                  value={documents[agent.id] || ''}
+                  value={documentFor(agent.id)}
                   onChange={(event) => updateDocument(agent.id, event.target.value)}
                   placeholder={config.placeholder}
                   rows={5}
@@ -104,13 +105,14 @@ const AgentConfigurationManager = ({ type }) => {
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <div className="text-xs font-medium text-slate-300">Or upload an attachment</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">Add supporting files instead of manually entering context.</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">Store up to three text, Markdown, or JSON files, each under 32 KB.</div>
                   </div>
                   <input
                     ref={(element) => {
                       fileInputRefs.current[agent.id] = element;
                     }}
                     type="file"
+                    accept=".txt,.md,.json"
                     multiple
                     className="hidden"
                     onChange={(event) => {
@@ -150,17 +152,17 @@ const AgentConfigurationManager = ({ type }) => {
                 )}
               </div>
 
-              <div className="mt-2 flex justify-end">
+              <div className="mt-3 flex items-center justify-between gap-3"><button type="button" onClick={() => persistence.save(agent.id, { document: documentFor(agent.id), attachments: agentAttachments })} className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs text-cyan-300 disabled:opacity-50">{persistence.busy === agent.id ? 'Saving…' : 'Save context'}</button>
                 <span className="flex items-center gap-1 text-[11px] text-slate-600">
                   <SafeIcon name="FileText" size={12} />
-                  {documents[agent.id]?.length || 0} characters
+                  {documentFor(agent.id).length} characters
                   {agentAttachments.length > 0 && ` · ${agentAttachments.length} attachment${agentAttachments.length === 1 ? '' : 's'}`}
                 </span>
               </div>
             </div>
           );
         })}
-      </div>
+      </fieldset>
     </>
   );
 };
