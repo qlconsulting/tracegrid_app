@@ -10,6 +10,7 @@ import { validateArguments } from '../runtime/validation';
 import { safeFailure, sanitize } from '../runtime/sanitize';
 import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, type Caller, type ConductorInput, type ConductorRun, type StoredRun } from './contracts';
 import { toolSelectionMandate } from '../governance/execution';
+import { agentContract, assertAgentAssignments, handoffFields, tailorAgent, missionBounds } from '../agent-contracts';
 import { providerDefinition } from '../provider-catalog';
 import { providerAppToolBlocked } from '../result-access';
 import { missionToolMap, type ToolMapRow } from '../tool-map';
@@ -50,7 +51,7 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,toolMap?:ToolMapRo
     const listed=mapped.get(tool.id);
     return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
   }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const listed=mapped.get(tool.id);const purpose=toolMap?.find(row=>row.toolId===tool.id)?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
-  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned.`,agents:agents.map(({id,name,role})=>({id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id)})),tools};
+  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
@@ -112,12 +113,12 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
         const candidate=planSchema.parse(await clients.generate('plan',catalog,context));
         if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
         for(const task of candidate.tasks){if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
-        if(!candidate.blockers.length&&input.missionRequest.searchScope?.mode==='selected'&&input.missionRequest.searchScope.sources.some(id=>!candidate.tasks.some(task=>task.sources.includes(id))))throw new RuntimeFailure('tool_unavailable','The current plan cannot cover every selected source category with authorized tools.',409);
+        if(!candidate.blockers.length)assertAgentAssignments(candidate.tasks,candidate.gaps,input.missionRequest.searchScope);
         return candidate;
       });
       const checkedPlan=planned as z.infer<typeof planSchema>;
       if(checkedPlan.blockers.length)throw new RuntimeFailure('tool_unavailable',checkedPlan.blockers.join(' ').slice(0,3500),409);
-      for(const id of new Set(checkedPlan.tasks.map(task=>task.agentId))){const agent=initial.agents.find(item=>item.id===id)!;run.agents.push({id,name:agent.name,task:checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.task).join('\n'),expertise:[agent.role],toolIds:[...new Set(checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.toolId))],status:'selected'});}
+      const bounds=missionBounds(input,record.mission);for(const id of new Set(checkedPlan.tasks.map(task=>task.agentId))){const agent=initial.agents.find(item=>item.id===id)!;run.agents.push({id,name:agent.name,task:checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.task).join('\n'),expertise:tailorAgent(id,bounds).expertise,toolIds:[...new Set(checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.toolId))],status:'selected'});}
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',checkedPlan.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
       for(const agent of run.agents.filter(item=>!item.artifacts))await define(agent.id);
       completed('specifying');await stage('collecting','collecting');

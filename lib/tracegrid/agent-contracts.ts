@@ -1,0 +1,157 @@
+import type { ConductorInput } from './conductor/contracts';
+import { featureIds } from './conductor/contracts';
+import { destinations, type Destination } from './conductor-routing';
+import type { Mission } from './intelligence-types';
+import { collectionFocus } from './intelligence-types';
+import { RuntimeFailure } from './runtime/contracts';
+import { sourceIds, type SourceId } from './source-governance';
+
+/**
+ * Standing agent contracts. Tools and outlets may change. The medium an agent
+ * may search, the analytical features it may return, and the handoff fields
+ * do not. The Mission Conductor uses Axiom Forge to tailor expertise and task
+ * wording inside this boundary. It does not widen the boundary.
+ *
+ * Axiom Forge layers applied here: intent becomes a task boundary, evidence
+ * requirements become the handoff, uncertainty stays explicit, and the human
+ * keeps the feature, focus, scope, and deliverable selections.
+ */
+
+const social = ['facebook', 'instagram', 'x', 'threads', 'bluesky', 'tiktok', 'youtube', 'linkedin', 'reddit', 'snapchat', 'pinterest', 'twitch', 'mastodon', 'weibo', 'vk', 'line'] as const satisfies readonly SourceId[];
+const news = ['us-media', 'foreign-media', 'us-local', 'foreign-local', 'media-journals'] as const satisfies readonly SourceId[];
+const pages = ['web'] as const satisfies readonly SourceId[];
+const government = ['us-government', 'foreign-government'] as const satisfies readonly SourceId[];
+const research = ['academic', 'think-tanks', 'intelligence'] as const satisfies readonly SourceId[];
+/** Private channels have no reviewed collector. They are never assigned. */
+export const unauthorizedSources = ['whatsapp', 'signal', 'discord', 'telegram', 'wechat'] as const satisfies readonly SourceId[];
+
+export const handoffFields = ['agentId', 'task', 'sources', 'focus', 'features', 'claim', 'sourceCategory', 'sourceIdentifier', 'publisher', 'quotation', 'provenance', 'collectedAt', 'limits', 'gaps'] as const;
+
+/** Each handoff field has fixed routing destinations. Order does not change. */
+export const handoffPlacement: Record<typeof handoffFields[number], readonly Destination[]> = {
+  agentId: ['agents.current-task', 'agents.history'],
+  task: ['collection.assignments', 'agents.current-task'],
+  sources: ['collection.coverage', 'dashboard.diversity'],
+  focus: ['collection.requirements'],
+  features: ['dashboard.progress', 'validation.pipeline'],
+  claim: ['validation.assessments', 'evidence.records'],
+  sourceCategory: ['collection.coverage', 'collection.freshness', 'dashboard.diversity'],
+  sourceIdentifier: ['evidence.records'],
+  publisher: ['entities.graph'],
+  quotation: ['evidence.records', 'live-feed'],
+  provenance: ['collection.reliability', 'evidence.records'],
+  collectedAt: ['collection.freshness', 'dashboard.evidence-chart'],
+  limits: ['collection.gaps', 'live-feed'],
+  gaps: ['collection.gaps', 'live-feed', 'collection.alerts'],
+};
+
+type Focus = typeof collectionFocus[number];
+type Feature = typeof featureIds[number];
+
+export type AgentContract = {
+  id: string;
+  lane: string;
+  sources: readonly SourceId[];
+  focus: readonly Focus[];
+  features: readonly Feature[];
+};
+
+export const agentContracts: readonly AgentContract[] = [
+  { id: 'a1', lane: 'Mission Conductor', sources: [], focus: [], features: ['recommendations', 'export'] },
+  { id: 'a2', lane: 'Planning', sources: [], focus: [], features: [] },
+  { id: 'a3', lane: 'Public page collection', sources: [...news, ...pages], focus: ['News', 'Documents', 'Images'], features: ['evidence', 'discovery', 'visual'] },
+  { id: 'a4', lane: 'Public social monitoring', sources: social, focus: ['Social Media'], features: ['signals', 'discovery'] },
+  { id: 'a5', lane: 'Entity discovery', sources: ['web', 'linkedin'], focus: ['Corporate', 'Social Media'], features: ['discovery', 'attribution'] },
+  { id: 'a6', lane: 'Validation', sources: [], focus: [], features: ['validation', 'reliability'] },
+  { id: 'a7', lane: 'Entity and record research', sources: [...research, ...government, 'web', 'linkedin', 'media-journals'], focus: ['Government', 'Corporate', 'Academic', 'News'], features: ['discovery', 'attribution', 'reliability'] },
+  { id: 'a8', lane: 'Artifact extraction', sources: ['web', 'academic'], focus: ['Documents', 'Images'], features: ['evidence', 'visual', 'temporal'] },
+  { id: 'a9', lane: 'Local context', sources: ['foreign-media', 'foreign-local', 'foreign-government'], focus: ['News', 'Government'], features: ['regional', 'bias'] },
+  { id: 'a10', lane: 'Technical analysis', sources: ['web', 'academic', 'intelligence'], focus: ['Academic', 'Corporate'], features: ['risk', 'attribution'] },
+  { id: 'a11', lane: 'QA/QC', sources: [], focus: [], features: ['validation'] },
+  { id: 'a12', lane: 'Sentiment', sources: social, focus: ['Social Media', 'News'], features: ['polarization', 'bias'] },
+];
+
+const byId = new Map(agentContracts.map(contract => [contract.id, contract]));
+
+export function agentContract(agentId: string): AgentContract {
+  return byId.get(agentId) ?? { id: agentId, lane: 'Unassigned', sources: [], focus: [], features: [] };
+}
+
+export function designedAgents(source: SourceId): string[] {
+  return agentContracts.filter(contract => contract.sources.includes(source)).map(contract => contract.id);
+}
+
+export type MissionBounds = { sources: SourceId[]; focus: Focus[]; features: Feature[]; confidence: number | null; deliverable: string | null };
+
+export function missionBounds(input: Pick<ConductorInput, 'features' | 'missionRequest'>, mission?: Pick<Mission, 'focus' | 'confidence'>): MissionBounds {
+  const scope = input.missionRequest.searchScope;
+  return {
+    sources: scope?.mode === 'selected' ? [...scope.sources] : [],
+    focus: [...(mission?.focus ?? [])],
+    features: featureIds.filter(id => id !== 'export' && input.features[id]),
+    confidence: mission?.confidence ?? null,
+    deliverable: input.missionRequest.expectedDeliverable?.format ?? null,
+  };
+}
+
+export type TailoredAgent = {
+  agentId: string;
+  lane: string;
+  sources: SourceId[];
+  focus: Focus[];
+  features: Feature[];
+  expertise: string[];
+  taskBoundary: string;
+  confidenceRule: string;
+  deliverable: string | null;
+  handoff: typeof handoffFields;
+  axiom: string;
+};
+
+/** Optimize one agent for this mission without leaving its contract. */
+export function tailorAgent(agentId: string, bounds: MissionBounds): TailoredAgent {
+  const contract = agentContract(agentId);
+  const sources = contract.sources.filter(id => !bounds.sources.length || bounds.sources.includes(id));
+  const focus = contract.focus.filter(item => !bounds.focus.length || bounds.focus.includes(item));
+  const features = contract.features.filter(id => !bounds.features.length || bounds.features.includes(id));
+  return {
+    agentId,
+    lane: contract.lane,
+    sources: [...sources],
+    focus: [...focus],
+    features: [...features],
+    expertise: [contract.lane, ...features],
+    taskBoundary: sources.length ? `Search only these mediums: ${sources.join(', ')}. Return only these features: ${features.join(', ') || 'none'}. Leave every other medium to the agent designed for it.` : 'Do not search a medium. Review or plan only within the assigned task.',
+    confidenceRule: bounds.confidence == null ? 'No confidence threshold was set. Do not invent one.' : `The mission threshold is ${bounds.confidence}. Do not invent a score. State whether the return can support that threshold and what is missing.`,
+    deliverable: bounds.deliverable,
+    handoff: handoffFields,
+    axiom: 'Axiom Forge tailors this agent’s system, doctrine, and specification to the task boundary above. Mission intent, selected features, source scope, collection focus, and the expected deliverable shape the specification. They do not add mediums, features, or tools outside this contract. Preserve uncertainty instead of filling a gap.',
+  };
+}
+
+export function uncoveredGap(source: SourceId): string {
+  return `No agent is designed to search ${source}. Record it as a gap; do not assign it.`;
+}
+
+export function assertAgentAssignments(tasks: { agentId: string; sources: SourceId[] }[], gaps: string[], scope?: { mode: 'all' | 'selected'; sources: SourceId[] }) {
+  for (const task of tasks) {
+    if (!byId.has(task.agentId)) continue;
+    const allowed = new Set(agentContract(task.agentId).sources);
+    if (!allowed.size || task.sources.some(id => !allowed.has(id))) throw new RuntimeFailure('permission_denied', `Agent ${task.agentId} is not designed to search ${task.sources.filter(id => !allowed.has(id)).join(', ') || 'any medium'}.`, 403);
+  }
+  if (scope?.mode !== 'selected') return;
+  for (const source of scope.sources) {
+    const designed = designedAgents(source).length > 0;
+    const covered = tasks.some(task => task.sources.includes(source));
+    if (!designed && !gaps.some(gap => gap.includes(source))) throw new RuntimeFailure('tool_unavailable', uncoveredGap(source), 409);
+    if (designed && !covered) throw new RuntimeFailure('tool_unavailable', `The selected source ${source} has a designed agent and must be assigned. No partial scope is treated as complete.`, 409);
+  }
+}
+
+export function catalogContracts(agentIds: string[], bounds: MissionBounds) {
+  return agentIds.map(id => tailorAgent(id, bounds));
+}
+
+export function handoffDestinationsStayInRouting(): boolean {
+  return handoffFields.every(field => handoffPlacement[field].every(destination => destinations.includes(destination))) && sourceIds.length > 0;
+}
