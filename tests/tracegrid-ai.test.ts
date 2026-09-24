@@ -16,7 +16,8 @@ const originalBase = process.env.TEABLE_AI_API_BASE_URL;
 const originalKey = process.env.TEABLE_AI_API_KEY;
 const systemModel = { model: "test-system-model", label: "Teable system test model", isInstance: true };
 const byokModel = { model: "test-byok-model", label: "Personal test model", isInstance: false };
-const mission = { ...emptyMission, name: "Public filings review", description: "Review public corporate filings for ownership changes.", focus: ["Corporate" as const] };
+// Retain coverage for saved missions that predate expected-deliverable selection.
+const mission = { ...emptyMission, expectedDeliverable: undefined, name: "Public filings review", description: "Review public corporate filings for ownership changes.", focus: ["Corporate" as const] };
 const plan = {
   overview: "Review authorized public records.",
   requirements: [{ id: "IR-01", objective: "Identify ownership changes.", sourceTypes: ["Corporate"], suggestedAgent: "Planning Agent", completionCriteria: "Corroborate each change against public filings." }],

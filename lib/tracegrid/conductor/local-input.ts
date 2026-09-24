@@ -11,7 +11,7 @@ export function localMissionInput(raw:Mission):ConductorInput {
   const supporting=mission.supportingMaterial?.trim();
   const source=mission.contentSource;
   return inputSchema.parse({
-    missionRequest:{text:mission.intake?missionRequestText(mission):mission.description,objective:mission.name.length>=3?mission.name:mission.description.slice(0,2000),axiomEnabled:mission.intake?.axiomEnabled??true,searchScope:{mode:mission.sourceScope?.mode??'all',sources:mission.sourceScope?.sources??[],keywords:mission.keywords?.length?mission.keywords:undefined,...window,output:mission.outputLanguage??{mode:'original',language:'en'}}},
+    missionRequest:{expectedDeliverable:mission.expectedDeliverable,text:mission.intake?missionRequestText(mission):mission.description,objective:mission.name.length>=3?mission.name:mission.description.slice(0,2000),axiomEnabled:mission.intake?.axiomEnabled??true,searchScope:{mode:mission.sourceScope?.mode??'all',sources:mission.sourceScope?.sources??[],keywords:mission.keywords?.length?mission.keywords:undefined,...window,output:mission.outputLanguage??{mode:'original',language:'en'}}},
     contentSource:source?{...source,governance:source.governance??initialEvidenceGovernance()}: {name:supporting?'Mission supporting material':mission.name,text:supporting||mission.description,kind:'text',inputPurpose:supporting?'source-material':'mission-request',extractionMethod:'direct-entry',governance:initialEvidenceGovernance()},
     features:mission.features??defaultMissionFeatures,
   });
