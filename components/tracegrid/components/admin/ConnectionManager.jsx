@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
+import { directProviderAuth } from '@/lib/tracegrid/provider-catalog';
 import { RuntimeDependencyNotice, runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 
 
@@ -23,6 +24,7 @@ const ConnectionManager = () => {
   const [message, setMessage] = useState('');
   const selected = (selectedId === '__new__' ? null : connections.find(connection => connection.id === selectedId) || connections[0]) || { id: '', name: 'New connection', kind: 'mcp', health: 'Not configured' };
   const persisted = registry.connections.find(connection => connection.id === selected.id);
+  const directAuth = directProviderAuth(persisted?.providerId ?? '');
   const tools = registry.tools.filter(tool => tool.connectionId === selected.id);
   const pendingFunction = tools.some(tool => tool.source === 'declared-mcp-function' && !tool.available);
   const canConfigure = readiness?.canConfigure === true;
@@ -91,11 +93,11 @@ const ConnectionManager = () => {
               <div className="p-2 rounded-lg bg-purple-500/10 text-purple-300"><SafeIcon name={selected.kind === 'mcp' ? 'Cpu' : 'Link'} size={20} /></div>
               <div>
                 <div className="flex items-center gap-2"><h2 className="font-semibold text-white">{selected.name}</h2><Badge variant={selected.health === 'Connected' ? 'green' : 'warning'}>{selected.health}</Badge></div>
-                <p className="text-sm text-slate-400 mt-1">{pendingFunction ? 'Public function metadata only · Execution unavailable' : persisted ? persisted.credential.kind === 'worker' ? 'Authenticated through strats-sight · Keys stay in Netlify' : selected.kind === 'mcp' ? 'Remote MCP · OAuth access token' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
+                <p className="text-sm text-slate-400 mt-1">{pendingFunction ? 'Public function metadata only · Execution unavailable' : persisted ? directAuth ? `Direct connection · App secret ${directAuth.alias}` : persisted.credential.kind === 'worker' ? 'Authenticated through strats-sight · Keys stay in Netlify' : selected.kind === 'mcp' ? 'Remote MCP · OAuth access token' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
                 {persisted?.error && <p className="mt-2 text-xs text-amber-300">{persisted.error}</p>}
               </div>
             </div>
-            {persisted?.credential.kind === 'worker' ? <button type="button" disabled={busy || !canConfigure} onClick={() => run({ action: 'check', connectionId: selected.id })} className="rounded-lg border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{pendingFunction ? 'Inspect function' : 'Test Connection'}</button> : <button type="button" disabled={busy || !canConfigure} onClick={configure} className="px-3 py-2 rounded-lg text-xs font-medium text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 transition-colors"><SafeIcon name="Settings" size={13} className="inline mr-1.5" />{isConfigured ? 'Hide Connection' : 'Configure Connection'}</button>}
+            {(directAuth || persisted?.credential.kind === 'worker') ? <button type="button" disabled={busy || !canConfigure} onClick={() => run({ action: 'check', connectionId: selected.id })} className="rounded-lg border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{pendingFunction ? 'Inspect function' : 'Test Connection'}</button> : <button type="button" disabled={busy || !canConfigure} onClick={configure} className="px-3 py-2 rounded-lg text-xs font-medium text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 transition-colors"><SafeIcon name="Settings" size={13} className="inline mr-1.5" />{isConfigured ? 'Hide Connection' : 'Configure Connection'}</button>}
           </div>
           {isConfigured && <form onSubmit={saveConnection} autoComplete="off">
             <fieldset disabled={!canConfigure || busy} className="p-5 border-b border-slate-800 bg-slate-950/20 grid grid-cols-1 md:grid-cols-2 gap-4">

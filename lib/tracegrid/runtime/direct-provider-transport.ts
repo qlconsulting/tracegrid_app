@@ -3,7 +3,16 @@ import { RuntimeFailure, type Connection } from './contracts';
 import { createSafeTransport, type SafeTransport } from './network';
 import { validCustomJsRequest } from '../../../worker/stratsight/lib/tracegrid-tools';
 
-/** Saved worker credentials retain their identity and grants; these providers now dispatch locally. */
+/** Select the explicitly mapped app grant without changing the saved connection or its revision. */
+export function directProviderConnection(connection: Connection): Connection {
+ const credential=connection.credential;
+ if(credential.kind!=='oauth'||!directProviderAuth(connection.providerId??''))return connection;
+ const provider=providerDefinition(connection.providerId??'');
+ if(!provider||provider.kind!=='mcp'||connection.kind!=='mcp'||provider.endpoint!==connection.endpoint||credential.alias!==connection.id||credential.audience!==connection.endpoint)throw new RuntimeFailure('destination_blocked','The direct provider must match its registered endpoint and credential.',400);
+ return {...connection,credential:{kind:'worker',provider:provider.id,alias:connection.id,audience:connection.endpoint}};
+}
+
+/** Saved credentials retain their identity and grants; these providers now dispatch locally. */
 export function createDirectProviderTransport(connection:Connection,headers:Record<string,string>,allowedOrigins:readonly string[],networkFactory= createSafeTransport):SafeTransport {
  const credential=connection.credential;
  if(credential.kind!=='worker')throw new RuntimeFailure('authentication_required','A registered provider credential is required.',401);

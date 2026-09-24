@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import { runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
-import type { ProviderDefinition } from '@/lib/tracegrid/provider-catalog';
+import { DIRECT_PROVIDER_SECRETS, type ProviderDefinition } from '@/lib/tracegrid/provider-catalog';
 import type { Connection } from '@/lib/tracegrid/runtime/contracts';
 type Item = ProviderDefinition & { connection: Connection | null; toolCount: number };
-const TRACEGRID_SECRETS: Record<string, string> = { 'paperguide-api': 'PAPER_GUIDE_API_KEY', 'creator-insights-mcp': 'CREATOR_INSIGHTS_API_KEY', 'search1api-mcp': 'SEARCH_ONE_API_KEY', 'customjs-api': 'CUSTOM_JS_API_KEY', 'customjs-pages': 'CUSTOM_JS_API_KEY', 'customjs-mcp': 'CUSTOM_JS_API_KEY' };
+const TRACEGRID_SECRETS = DIRECT_PROVIDER_SECRETS;
 export default function ProviderIntegrations() {
   const runtime = useRuntimeRegistry();
   const [providers, setProviders] = useState<Item[]>([]);
@@ -49,7 +49,7 @@ export default function ProviderIntegrations() {
       <div className="grid gap-3 md:grid-cols-2">{providers.map(item => <section key={item.id} className="min-w-0 rounded-lg border border-slate-800 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium text-white">{item.name}</h3><span className="text-xs text-slate-400">{item.connection?.health ?? 'Not added'}</span></div>
         <p className="mt-2 text-xs text-slate-400">{item.description}</p><p className="mt-2 break-all font-mono text-[11px] text-slate-500">{item.endpoint}</p>
-        <p className="mt-2 text-xs text-slate-400">{TRACEGRID_SECRETS[item.id] ? `Direct connection · TraceGrid secret: ${TRACEGRID_SECRETS[item.id]}` : item.id === 'pressranger-mcp' ? 'Credential: Press Ranger access token' : item.credentialKey ? `Netlify variable: ${item.credentialKey}` : 'Credential: Paperguide OAuth access token'}</p>
+        <p className="mt-2 text-xs text-slate-400">{TRACEGRID_SECRETS[item.id] ? `Direct connection · TraceGrid secret: ${TRACEGRID_SECRETS[item.id]}` : item.id === 'pressranger-mcp' ? 'Credential: Press Ranger access token' : item.credentialKey ? `Netlify variable: ${item.credentialKey}` : 'Credential: Separate OAuth access token'}</p>
         <p className="mt-1 text-xs text-slate-500">Suggested agents: {item.agentIds.map(id => runtime.registry.agents.find(agent => agent.id === id)?.name ?? id).join(', ')}</p>
         {item.connection?.error && <p className="mt-2 text-xs text-amber-200">{item.connection.error}</p>}
         {item.connection && <p className="mt-2 text-xs text-slate-500">{item.toolCount} current tool contracts · assign permissions below</p>}

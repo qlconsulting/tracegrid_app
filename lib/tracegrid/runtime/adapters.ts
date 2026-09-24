@@ -5,8 +5,8 @@ import { compileInputContract, digest, toolIdentity, validateArguments } from ".
 import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createWorkerTransport } from './worker-transport';
-import { createDirectProviderTransport } from './direct-provider-transport';
-import { providerApiTools, providerDefinition, selectProviderTools, TEABLE_WORKER_SECRETS, directProviderAuth } from '../provider-catalog';
+import { createDirectProviderTransport, directProviderConnection } from './direct-provider-transport';
+import { providerApiTools, providerDefinition, selectProviderTools, directProviderAuth } from '../provider-catalog';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 
 type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
@@ -34,6 +34,7 @@ export function createAdapters(options: {
     return connection.credential.kind==='worker'?createDirectProviderTransport(connection,headers,origins):createSafeTransport(connection.endpoint,origins,headers);
   });
   async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    connection=directProviderConnection(connection);
     if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Use a remote MCP Streamable HTTP server URL.");
     if (!['oauth', 'worker'].includes(connection.credential.kind) || !('alias' in connection.credential) || !('audience' in connection.credential) || connection.credential.alias !== connection.id || connection.credential.audience !== connection.endpoint) throw new RuntimeFailure("authentication_required", "Configure this MCP server with its URL and OAuth access token.", 401);
     const credential = await options.vault.resolve(connection.credential);
@@ -52,7 +53,7 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
-      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? (connection.credential.provider in TEABLE_WORKER_SECRETS ? 'The MCP provider rejected the TraceGrid secret or its permissions.' : 'The MCP provider rejected the key stored in strats-sight or its permissions. Check the provider key and scopes in Netlify, then redeploy the worker.') : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
+      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? (directProviderAuth(connection.credential.provider) ? 'The MCP provider rejected the TraceGrid secret or its permissions.' : 'The MCP provider rejected the key stored in strats-sight or its permissions. Check the provider key and scopes in Netlify, then redeploy the worker.') : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
       await client.close().catch(() => undefined);
