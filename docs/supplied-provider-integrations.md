@@ -18,9 +18,12 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Rival Ads API | https://www.rivalads.io/api/v1 | `RIVAL_ADS_API_KEY`, Bearer in Netlify | 24 reviewed REST operations; workspace read is the connection check |
 | AnyToSpeech MCP | https://anytospeech.com/api/mcp | `ANYTOSPEECH_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | Tracetify MCP | https://tracetify.com/api/mcp | `TRACETIFY_API_KEY`, Bearer in Netlify | Live MCP discovery: 16 tools |
+| OpsBliss MCP | https://app.opsbliss.com/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
 | Anything API · Yorby Account Spy | https://anything.notte.cc/mcp | Future execution would use the existing `NOTTE_API_KEY`; public inspection sends no credentials | One user-declared function, unavailable pending authoritative specification and worker support; see [Yorby setup](yorby-account-spy.md) |
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other.
+
+**OpsBliss:** The hosted server is `https://app.opsbliss.com/mcp`. An unauthenticated `initialize` returned HTTP 401 with `resource_metadata` at `https://app.opsbliss.com/.well-known/oauth-protected-resource`. That document names the resource `https://app.opsbliss.com/mcp` and the authorization server `https://loyal-lullaby-37.authkit.app`. The authorization server metadata advertises authorization-code and refresh-token grants with PKCE (`S256`) and scopes `openid`, `profile`, `email`, and `offline_access`. TraceGrid does not copy an API key. Tool names were not listed because the server requires a workspace token. Entity research and narrative agents can use the connection after that token is saved. Writes and unknown-effect tools still need an approved task.
 
 ## Worker update
 
