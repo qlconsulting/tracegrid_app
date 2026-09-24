@@ -4,7 +4,7 @@ import versionOne from './packages/v1.json';
 import versionTwo from './packages/v2.json';
 import { RuntimeFailure } from '../runtime/contracts';
 
-export const ACTIVE_FOUNDATION_VERSION = '2';
+export const ACTIVE_FOUNDATION_VERSION = '1';
 export const FOUNDATION_IDS = ['mission_conductor_system_prompt', 'mission_conductor_behavioral_doctrine', 'mission_conductor_agent_specification', 'axiom_forge_methodology_rag'] as const;
 const REFERENCE_ID = 'mission_conductor_implementation_requirements';
 const releases: Record<string, { content: typeof versionOne; digest: string }> = {

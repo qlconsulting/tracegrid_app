@@ -344,11 +344,13 @@ test('governed package preserves all five originals with complete integrity meta
   assert.equal(original.documents.filter(document=>document.classification==='governing').length,4);
   assert.equal(original.documents.reduce((total,document)=>total+document.bytes,0),143083);
   for(const document of original.documents)assert.deepEqual(Buffer.from(document.text,'utf8'),readFileSync(`docs/governance/mission-conductor/v1/${document.id}.md`));
-  const active=foundationPackage();assert.equal(active.version,ACTIVE_FOUNDATION_VERSION);assert.equal(ACTIVE_FOUNDATION_VERSION,'2');
-  assert.deepEqual(Buffer.from(active.documents[0].text,'utf8'),readFileSync('docs/governance/mission-conductor/v2/mission_conductor_system_prompt.md'));
-  assert(!active.documents[0].text.includes('generating the runtime configuration'));
-  assert(active.documents[0].text.includes('applying individual Axiom Forge specifications to each assigned agent'));
-  for(const document of active.documents.slice(1))assert.equal(document.text,original.documents.find(item=>item.id===document.id)?.text);
+  const active=foundationPackage();assert.equal(active.version,ACTIVE_FOUNDATION_VERSION);assert.equal(ACTIVE_FOUNDATION_VERSION,'1');
+  assert(active.documents[0].text.includes('generating the runtime configuration for every assigned agent'));
+  assert(active.documents[0].text.includes('RETRIEVAL-AUGMENTED GENERATION GOVERNANCE'));
+  const revised=foundationPackage('2');
+  assert.deepEqual(Buffer.from(revised.documents[0].text,'utf8'),readFileSync('docs/governance/mission-conductor/v2/mission_conductor_system_prompt.md'));
+  assert(!revised.documents[0].text.includes('generating the runtime configuration'));
+  assert(revised.documents[0].text.includes('applying individual Axiom Forge specifications to each assigned agent'));
   const metadata=foundationMetadata();assert.equal(metadata.administrator.email,'quintin@leveragelab.ai');assert(metadata.reason);assert(!JSON.stringify(metadata).includes('AXIOM FORGE-GOVERNED MISSION ORCHESTRATION'));
   assert.deepEqual(verifyFoundationPackage(active,metadata.sha256),active);
   assert.deepEqual(verifyFoundationPackage(original,foundationMetadata('1').sha256),original);
@@ -381,7 +383,7 @@ test('foundation originals require authenticated administrator access and have n
   }
   const handler=createFoundationHandler(async()=>administrator);const response=await handler(request);
   assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');
-  const body=await response.json();assert.equal(body.documents.length,5);assert.equal(body.history.length,2);assert.equal(body.history.filter((item:{active:boolean})=>item.active).length,1);assert.equal(body.version,'2');
+  const body=await response.json();assert.equal(body.documents.length,5);assert.equal(body.history.length,2);assert.equal(body.history.filter((item:{active:boolean})=>item.active).length,1);assert.equal(body.version,'1');
   assert.equal((await handler(new Request(request.url,{method:'POST',body:'{}'}))).status,405);
 });
 
@@ -394,7 +396,7 @@ test('administrator field edits cannot partially replace the locked Conductor fo
 test('interactive Conductor uses a versioned foundation without generating it or exposing its contents',async()=>{
   const env=environment();const id=await beginLocal(env);const first=await interactive(env).advance(localCaller,id,randomUUID());
   assert.equal(first.step,'plan');assert.equal(env.generations.length,0);assert.equal(env.calls,0);
-  assert.equal(env.db.state.conductorRuns![0].foundationVersion,ACTIVE_FOUNDATION_VERSION);assert.match(first.run.agents[0].artifacts!.model,/locked foundation v2/);
+  assert.equal(env.db.state.conductorRuns![0].foundationVersion,ACTIVE_FOUNDATION_VERSION);assert.match(first.run.agents[0].artifacts!.model,/locked foundation v1/);
   const completed=await driveLocal(env,id);assert.equal(completed.run.status,'completed');
   assert.equal(env.generations.filter(item=>item.agentId==='a1'&&item.phase==='specify').length,0);
   for(const document of foundationPackage().documents)assert(!JSON.stringify(completed).includes(document.text.slice(0,180)));
