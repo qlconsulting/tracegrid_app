@@ -218,14 +218,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 19); assert.equal(registry.tools.length, 52); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 20); assert.equal(registry.tools.length, 52); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 19);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 20);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -237,6 +237,21 @@ test('LocalTry discovery keeps only social research and drops the rest of the CR
   assert.equal(kept[0].approvedForHarmlessTest, false);
   assert.equal(selectProviderTools('tracetify-mcp', discovered).length, 3);
   assert.throws(() => selectProviderTools('localtry-mcp', discovered.filter(tool => tool.remoteName !== 'run_social_research'), true), { code: 'tool_unavailable' });
+});
+
+test('Fuse discovery keeps the documented tools and marks the read-only ones', () => {
+  const names = ['prospect_search', 'prospect_lists', 'campaigns', 'inbox', 'agents', 'smart_actions', 'analytics', 'website_intent', 'power_dialer', 'research', 'settings', 'integrations', 'deep_research_start', 'deep_research_status', 'rest_proxy'];
+  const discovered = names.map(remoteName => ({ remoteName, title: remoteName, effect: 'unknown' as const, approvedForHarmlessTest: false }));
+  const kept = selectProviderTools('fuse-mcp', discovered);
+  assert.deepEqual(kept.map(tool => tool.remoteName), names.filter(name => name !== 'rest_proxy'));
+  assert.equal(kept.find(tool => tool.remoteName === 'analytics')!.effect, 'read');
+  assert.equal(kept.find(tool => tool.remoteName === 'website_intent')!.effect, 'read');
+  assert.equal(kept.find(tool => tool.remoteName === 'power_dialer')!.effect, 'read');
+  assert.equal(kept.find(tool => tool.remoteName === 'campaigns')!.effect, 'unknown');
+  assert.equal(kept.every(tool => tool.approvedForHarmlessTest === false), true);
+  const fuse = PROVIDERS.find(item => item.id === 'fuse-mcp')!;
+  assert.equal(fuse.endpoint, 'https://mcp.tryfuse.ai');
+  assert.equal(fuse.credentialKey, null);
 });
 
 test('Yorby registration is isolated, unavailable and grants no generic Anything API tools', async () => {

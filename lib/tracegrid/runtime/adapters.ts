@@ -69,7 +69,7 @@ export function createAdapters(options: {
         try { compileInputContract(inputSchema); } catch { available = false; }
         tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title: String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160), inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
       }
-      if (!result.nextCursor) return tools;
+      if (!result.nextCursor) return selectProviderTools(connection.providerId, tools);
       if (seen.has(result.nextCursor)) throw new RuntimeFailure("tool_unavailable", "The MCP server repeated a pagination cursor.");
       seen.add(result.nextCursor);
       cursor = result.nextCursor;
