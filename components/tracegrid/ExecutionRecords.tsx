@@ -1,5 +1,6 @@
 "use client";
 
+import { RenderedToolResult } from "./RenderedToolResult";
 import { useRuntimeRegistry } from "./runtime-state";
 
 export function ExecutionRecords({ qa = false }: { qa?: boolean }) {
@@ -20,7 +21,7 @@ export function ExecutionRecords({ qa = false }: { qa?: boolean }) {
             </dl>
             {run.learningReview && <div className="mb-3 rounded border border-purple-500/20 p-3 text-xs text-slate-400"><p className="text-purple-300">Mandatory learning review completed</p><p className="mt-1">{new Date(run.learningReview.reviewedAt).toLocaleString()} · {run.learningReview.successCount} successful and {run.learningReview.failureCount} failed methods reviewed</p><p>{run.learningReview.reusedSuccessKey ? 'Matched a proven success template.' : 'No exact success template matched.'}</p>{run.conductorReview && <p>Mission Conductor oversight reviewed.</p>}<p className="break-all">Method: {run.learningReview.methodKey}</p></div>}
             {run.error && <p className="mb-3 text-xs text-red-300">{run.error.code}: {run.error.message}</p>}
-            {run.result !== undefined && <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-slate-900 p-3 text-xs text-slate-300">{JSON.stringify(run.result, null, 2)}</pre>}
+            {run.result !== undefined && <RenderedToolResult value={run.result} />}
             {registry.evidence.filter(item => item.invocationId === run.id).map(evidence => <p key={evidence.id} className="mt-3 break-all text-xs text-slate-500">Evidence {evidence.id} · {evidence.validation} validation · SHA-256 {evidence.digest}</p>)}
           </details>;
         })}

@@ -6,6 +6,7 @@ import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createWorkerTransport } from './worker-transport';
 import { providerApiTools, providerDefinition, selectProviderTools } from '../provider-catalog';
+import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { inspectYorbyFunction, isYorbyConnection } from './yorby';
 import { YORBY_SETUP_NOTE } from '../yorby-contract';
 
@@ -13,6 +14,11 @@ type TransportFactory = (connection: Connection, headers: Record<string, string>
 export type VerifiedProviderTool = { catalogKey: string; toolSlug: string; provider: string; inputSchema: JsonObject; effect: "read" | "write"; safeCapabilityProbe: boolean };
 export type ManagedCall = (alias: string, input: { toolSlug: string; arguments: JsonObject }) => Promise<{ data: unknown; error: string | null; logId?: string }>;
 
+async function renderableBytes(response: Response, mediaType: string) {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength > 2 * 1024 * 1024) throw new RuntimeFailure('provider_error', 'The provider response was withheld.', 502);
+  return { mediaType, encoding: 'base64', body: Buffer.from(bytes).toString('base64') };
+}
 function assertSuccessfulResponse(value: unknown, reference?: string) {
   const data = value as { successful?: boolean; success?: boolean; isError?: boolean; error?: unknown; status?: string } | null;
   if (data?.successful === false || data?.success === false || data?.isError === true || data?.error || ["error", "failed", "failure"].includes(data?.status?.toLowerCase?.() ?? "")) throw new RuntimeFailure("provider_error", "The provider returned an explicit operation failure.", 502, reference);
@@ -67,6 +73,7 @@ export function createAdapters(options: {
         const inputSchema = sanitizeInputSchema(tool.inputSchema, secrets) as JsonObject;
         let available = digest(inputSchema) === digest(tool.inputSchema);
         try { compileInputContract(inputSchema); } catch { available = false; }
+        if (providerAppToolBlocked(connection.providerId, tool.name, `${tool.title ?? ''} ${tool.description ?? ''}`)) available = false;
         tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title: String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160), inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
       }
       if (!result.nextCursor) return selectProviderTools(connection.providerId, tools);
@@ -86,6 +93,7 @@ export function createAdapters(options: {
       return withMcp(connection, async (client, secrets) => {
       // Re-discover the server's current contract; stale schemas may not silently authorize a changed tool.
       const allowed = providerDefinition(connection.providerId ?? '')?.allowedRemoteNames;
+      if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
       if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed social-research tool.', 409);
       const actual = selectProviderTools(connection.providerId, await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
       if (!actual?.available || actual.schemaDigest !== tool.schemaDigest || actual.id !== tool.id) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
@@ -132,7 +140,11 @@ export function createAdapters(options: {
       const externalRequestReference = rawReference ? String(sanitize(rawReference, credential.secretValues)).slice(0, 200) : undefined;
       if (response.status === 401 || response.status === 403) throw new RuntimeFailure("authentication_required", "The API rejected this app's credential or its scopes.", 401, externalRequestReference);
       if (!response.ok) throw new RuntimeFailure("provider_error", `The API operation returned HTTP ${response.status}.`, 502, externalRequestReference);
-      const data = tool.api.method === "HEAD" ? { status: response.status } : await response.json();
+      const mediaType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+      const data = tool.api.method === "HEAD" ? { status: response.status }
+        : mediaType.startsWith('image/') || mediaType === 'application/pdf' ? await renderableBytes(response, mediaType)
+        : mediaType.startsWith('text/') ? { mediaType: 'text/plain', text: await response.text() }
+        : await response.json();
       assertSuccessfulResponse(data, externalRequestReference);
       return { data, secretValues: credential.secretValues, externalRequestReference };
     } finally { await network.close(); }

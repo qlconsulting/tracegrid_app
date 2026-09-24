@@ -4,6 +4,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createTraceGridWorker } from '../worker/stratsight/lib/tracegrid-tools';
 import { createWorkerTransport, workerSignature } from '../lib/tracegrid/runtime/worker-transport';
 import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, selectProviderTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
+import { providerAppToolBlocked } from '../lib/tracegrid/result-access';
 import { collectNetlifyProviderKeys } from '../lib/tracegrid/netlify-provider-sync';
 import type { NetlifyEnvironmentMetadata, NetlifySource } from '../lib/tracegrid/netlify-settings';
 import { createProviderSetup } from '../lib/tracegrid/runtime/provider-setup';
@@ -252,6 +253,30 @@ test('Fuse discovery keeps the documented tools and marks the read-only ones', (
   const fuse = PROVIDERS.find(item => item.id === 'fuse-mcp')!;
   assert.equal(fuse.endpoint, 'https://mcp.tryfuse.ai');
   assert.equal(fuse.credentialKey, null);
+  assert.equal(kept.every(tool => providerAppToolBlocked('fuse-mcp', tool.remoteName, tool.title)), false);
+});
+
+test('tools that only live in the provider application stay uncallable unless an API returns the result', () => {
+  const tool = (remoteName: string, title = remoteName) => ({ remoteName, title, effect: 'unknown' as const, approvedForHarmlessTest: false, available: true });
+  const rtrvr = selectProviderTools('rtrvr-mcp', ['act_on_tab', 'list_skills', 'get_skill'].map(name => tool(name)));
+  assert.equal(rtrvr.find(item => item.remoteName === 'act_on_tab')!.available, false);
+  assert.equal(rtrvr.find(item => item.remoteName === 'list_skills')!.available, true);
+  const narrate = selectProviderTools('narrateai-mcp', [tool('narrate', 'The file is only available in the provider app')]);
+  assert.equal(narrate[0].available, false);
+  const custom = selectProviderTools('customjs-mcp', [tool('screenshot', 'View the result in the provider app')]);
+  assert.equal(custom[0].available, true);
+  assert.equal(providerAppToolBlocked('fuse-mcp', 'inbox', 'Answers in plain text. Results also appear in the Fuse app.'), false);
+});
+
+test('API image responses are stored so TraceGrid can render them', async () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const f = fixture(() => new Response(png, { headers: { 'content-type': 'image/png' } }));
+  const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: conn => createWorkerTransport(conn, { signingKey, network: { close: async () => undefined, fetch: async (url, init) => f.handle(new Request(url, init)) } }) });
+  const conn = connection('customjs-api');
+  const declared = providerApiTools('customjs-api').find(tool => tool.remoteName === 'screenshot')!;
+  const tool = { ...declared, id: 'screenshot', connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: true };
+  const result = await adapters.api.execute(conn, tool, { input: { url: 'https://example.com' } }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined });
+  assert.deepEqual(result.data, { mediaType: 'image/png', encoding: 'base64', body: Buffer.from(png).toString('base64') });
 });
 
 test('Yorby registration is isolated, unavailable and grants no generic Anything API tools', async () => {

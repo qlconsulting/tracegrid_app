@@ -2,6 +2,7 @@ import { RuntimeFailure, type ApiBinding, type JsonObject } from './runtime/cont
 import { rivalAdsTools } from './rival-ads-contracts';
 import { customJsPageTools, customJsTools } from './customjs-contracts';
 import { siteBeaconTools } from './sitebeacon-contracts';
+import { providerAppToolBlocked } from './result-access';
 import { ANYTHING_ENDPOINT, YORBY_PROVIDER_ID, YORBY_SETUP_NOTE, YORBY_TEAM_NAME } from './yorby-contract';
 export const WORKER_URL = 'https://strats-sight.netlify.app/api/tracegrid-tools';
 export const WORKER_PROTOCOL = 'tracegrid-tools-v1';
@@ -32,16 +33,17 @@ export const PROVIDERS: ProviderDefinition[] = [
 ];
 export function providerDefinition(id: string) { return PROVIDERS.find(item => item.id === id); }
 /** Keep only the tools this integration is allowed to expose. A complete check must include every allowed name. */
-export function selectProviderTools<T extends { remoteName: string; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; title: string }>(providerId: string | undefined, tools: T[], requireComplete = false): T[] {
+export function selectProviderTools<T extends { remoteName: string; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; title: string; available?: boolean }>(providerId: string | undefined, tools: T[], requireComplete = false): T[] {
   const allowed = providerDefinition(providerId ?? '')?.allowedRemoteNames;
-  if (!allowed) return tools;
-  const kept = tools.filter(tool => allowed.includes(tool.remoteName));
-  if (requireComplete && allowed.some(name => !kept.some(tool => tool.remoteName === name))) throw new RuntimeFailure('tool_unavailable', 'LocalTry did not return run_social_research. No other LocalTry tool was registered.', 409);
+  const kept = allowed ? tools.filter(tool => allowed.includes(tool.remoteName)) : tools;
+  if (allowed && requireComplete && allowed.some(name => !kept.some(tool => tool.remoteName === name))) throw new RuntimeFailure('tool_unavailable', 'LocalTry did not return run_social_research. No other LocalTry tool was registered.', 409);
   const fuseRead = new Set(['analytics', 'website_intent', 'power_dialer']);
   return kept.map(tool => {
-    if (providerId === 'localtry-mcp' && tool.remoteName === 'run_social_research') return { ...tool, title: 'Run social research', effect: 'write' as const, approvedForHarmlessTest: false };
-    if (providerId === 'fuse-mcp' && fuseRead.has(tool.remoteName)) return { ...tool, effect: 'read' as const, approvedForHarmlessTest: false };
-    return tool;
+    const blocked = providerAppToolBlocked(providerId, tool.remoteName, tool.title);
+    const base = blocked ? { ...tool, available: false } : tool;
+    if (providerId === 'localtry-mcp' && tool.remoteName === 'run_social_research') return { ...base, title: 'Run social research', effect: 'write' as const, approvedForHarmlessTest: false };
+    if (providerId === 'fuse-mcp' && fuseRead.has(tool.remoteName)) return { ...base, effect: 'read' as const, approvedForHarmlessTest: false };
+    return base;
   });
 }
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FormattedReportSections } from './FormattedReportSections';
+import { RenderedToolResult } from './RenderedToolResult';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import type { SavedBriefing } from "@/lib/tracegrid/intelligence-types";
 
@@ -63,7 +64,7 @@ export function GeneratedBriefing({ briefing }: { briefing: SavedBriefing }) {
           </div>
           {selectedEvidence && <div className="mt-4 rounded-xl border border-slate-700 bg-slate-900 p-4">
             <p className="mb-2 font-mono text-xs text-cyan-400">{selectedEvidence.headline} · {selectedEvidence.date}</p>
-            <p className="font-sans text-sm text-slate-200">{selectedEvidence.summary}</p>
+            <RenderedToolResult value={registry.evidence.find(item => item.id === selectedEvidence.id)?.data} />
           </div>}
         </section>
       </div>
