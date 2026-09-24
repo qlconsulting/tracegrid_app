@@ -251,14 +251,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 20); assert.equal(registry.tools.length, 51); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 21); assert.equal(registry.tools.length, 51); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 20);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 21);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -286,6 +286,23 @@ test('Fuse discovery keeps the documented tools and marks the read-only ones', (
   assert.equal(fuse.endpoint, 'https://mcp.tryfuse.ai');
   assert.equal(fuse.credentialKey, null);
   assert.equal(kept.every(tool => providerAppToolBlocked('fuse-mcp', tool.remoteName, tool.title)), false);
+});
+
+test('Flow discovery keeps the documented tools and marks reads separately from writes', () => {
+  const names = ['flow_get_me', 'flow_list_team', 'flow_list_leads', 'flow_get_lead', 'flow_get_lead_activity', 'flow_list_lists', 'flow_get_list', 'flow_get_search_capabilities', 'flow_resolve_search_filters', 'flow_search_linkedin', 'flow_get_lead_messages', 'flow_get_lead_posts', 'flow_get_lead_scheduled_message', 'flow_get_dashboard_metrics', 'flow_get_invite_cap', 'flow_list_sent_invitations', 'flow_list_received_invitations', 'flow_send_message', 'flow_schedule_message', 'flow_cancel_scheduled_message', 'flow_send_connection_request', 'flow_withdraw_invitation', 'flow_respond_to_invitation', 'flow_react_to_post', 'flow_add_leads_to_list', 'flow_remove_lead_from_list', 'flow_update_lead', 'flow_create_lead', 'flow_create_list', 'flow_activate_list', 'flow_pause_list', 'flow_add_lead_from_url', 'flow_enrich_lead'];
+  const discovered = [...names, 'flow_admin'].map(remoteName => ({ remoteName, title: remoteName, effect: 'unknown' as const, approvedForHarmlessTest: true }));
+  const kept = selectProviderTools('chooseflow-mcp', discovered);
+  assert.deepEqual(kept.map(tool => tool.remoteName), names);
+  assert.equal(kept.find(tool => tool.remoteName === 'flow_search_linkedin')!.effect, 'read');
+  assert.equal(kept.find(tool => tool.remoteName === 'flow_get_me')!.effect, 'read');
+  assert.equal(kept.find(tool => tool.remoteName === 'flow_send_message')!.effect, 'write');
+  assert.equal(kept.find(tool => tool.remoteName === 'flow_withdraw_invitation')!.effect, 'write');
+  assert.equal(kept.every(tool => tool.approvedForHarmlessTest === false), true);
+  const provider = PROVIDERS.find(item => item.id === 'chooseflow-mcp')!;
+  assert.equal(provider.endpoint, 'https://api.chooseflow.ai/mcp');
+  assert.equal(provider.credentialKey, null);
+  assert.equal(provider.endpoint.includes('token='), false);
+  assert.deepEqual(provider.agentIds, ['a4', 'a5', 'a7']);
 });
 
 test('Press Ranger discovery keeps only the journalist-database search', () => {
