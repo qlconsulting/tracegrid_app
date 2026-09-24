@@ -48,7 +48,7 @@ export function createAgentRuntime(dependencies: {
     const store = storage();
     let context: TaskContext;
     try {
-      const loaded = await store.loadTask(taskId, actor);
+      const loaded = await store.ensureCallGrant(taskId, actor);
       if (!loaded) throw new RuntimeFailure("permission_denied", "The task is unavailable to this identity.", 403);
       context = loaded;
       authorizeTask(context, actor);

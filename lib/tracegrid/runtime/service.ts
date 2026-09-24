@@ -148,5 +148,5 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
   return { registry, command, execute: runtime.execute, identity: runtime.identity };
 }
 function validateTestScope(registry: Awaited<ReturnType<RuntimeStore["registry"]>>, task: z.infer<typeof testTaskSchema>) {
-  if (!registry.missions.some(item => item.id === task.missionId) || !registry.agents.some(item => item.id === task.agentId) || !registry.grants.some(grant => grant.enabled && grant.agentId === task.agentId && grant.connectionId === task.connectionId && grant.toolId === task.toolId)) throw new RuntimeFailure("permission_denied", "The test must reference an existing mission, assigned agent, and enabled tool grant.", 403);
+  if (!registry.missions.some(item => item.id === task.missionId) || !registry.agents.some(item => item.id === task.agentId)) throw new RuntimeFailure("permission_denied", "The test must reference an existing mission and assigned agent.", 403);
 }

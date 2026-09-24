@@ -67,6 +67,8 @@ export interface RuntimeStore {
   deleteConnection(id: string, identity: Identity): Promise<void>;
   reviewLearning(context: TaskContext, identity: Identity): Promise<{ agent: LearningReview; conductor?: LearningReview; conductorMethodology?: Methodology }>;
   loadTask(taskId: string, identity: Identity): Promise<TaskContext | null>;
+  /** Persist an enabled grant for the tool this call is about to use, unless a grant row already exists. */
+  ensureCallGrant(taskId: string, identity: Identity): Promise<TaskContext | null>;
   reserveInvocation(context: TaskContext, identity: Identity): Promise<{ acquired: true; invocation: Invocation } | { acquired: false; invocation: Invocation }>;
   finishInvocation(invocation: Invocation, evidence: Evidence[], handoff: QAHandoff): Promise<void>;
   recordRejectedAttempt(taskId: string, identity: Identity, error: NonNullable<Invocation["error"]>): Promise<void>;

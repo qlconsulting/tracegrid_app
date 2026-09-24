@@ -235,7 +235,7 @@ test('standalone execution dynamically assigns tools with no fixed grants and ex
     if(view.run.result?.qa.status==='needs-review'){sawDraft=true;assert.equal(hasReviewedMissionResult(view.run),false);}
   });
   if(process.env.TRACEGRID_BROWSER_FIXTURE_FILE)writeFileSync(process.env.TRACEGRID_BROWSER_FIXTURE_FILE,JSON.stringify(snapshots));
-  assert.equal(finished.run.status,'completed');assert(hasReviewedMissionResult(finished.run));assert(sawCollection);assert(sawDraft);assert.equal(env.calls,1);assert.deepEqual(env.db.state.grants,[]);
+  assert.equal(finished.run.status,'completed');assert(hasReviewedMissionResult(finished.run));assert(sawCollection);assert(sawDraft);assert.equal(env.calls,1);assert.equal(env.db.state.grants.length,1);assert.equal(env.db.state.grants[0].enabled,true);assert.equal(env.db.state.grants[0].agentId,'agent-1');
   assert.equal(env.db.state.workspace.activeMissionId,null);assert.equal(env.db.state.workspace.draft.description,'');assert.equal(finished.lifecycle?.status,'Complete');assert(finished.lifecycle?.workspaceResetAt);assert.equal(env.db.state.missions.find(m=>m.id===id)?.state,'closed');assert(env.db.state.workspaceHistory?.some(item=>item.missionId===id));assert(env.db.state.workspaceAudits?.some(item=>item.missionId===id&&item.type==='mission-finalized'));assert(finished.handoffs.length>0);
   const reviewed=(await env.db.store.registry(administrator)).evidence.find(item=>item.missionId===id);assert.equal(reviewed?.governance?.validationStatus,'Validated');assert.equal(reviewed?.governanceHistory?.length,1);
   assert.equal(finished.assignments.length,1);assert.equal(finished.assignments[0].agentId,'agent-1');assert(finished.run.agents.every(agent=>agent.artifacts?.appliedAt));
@@ -251,7 +251,7 @@ test('confirmed collection failure uses only the next planned alternative and re
   const env=environment({phase:phase=>phase==='plan'?{tasks:env.db.state.tools.map(tool=>({agentId:'agent-1',toolId:tool.id,task:'Collect the same scoped public report through an assigned alternative.',sources:['web']})),gaps:[],blockers:[]}:undefined});
   const first=env.db.state.tools[0];env.db.state.tools.push({...first,id:'alternate-tool',remoteName:'alternate_lookup',title:'Alternate public lookup'});const calls:string[]=[];
   const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id===first.id)throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
-  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));assert.equal(env.db.state.grants.length,0);
+  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));assert.equal(env.db.state.grants.length,2);assert(env.db.state.grants.every(grant=>grant.enabled&&grant.agentId==='agent-1'));
 });
 
 test('unknown-effect tasks pause with exact arguments and require bound approval before collection',async()=>{

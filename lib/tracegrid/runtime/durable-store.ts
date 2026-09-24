@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { grantCalledTool } from "./call-grant";
 import { authorizeTask, requireAdministrator } from "./engine";
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type Invocation, type RuntimeStore, type TaskContext } from "./contracts";
 import { digest } from "./validation";
@@ -121,6 +122,15 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     },
     async getConnection(id) { return (await journal.head()).state.connections.find(item => item.id === id) ?? null; },
     async loadTask(id, actor) { return contextFor((await journal.head()).state, id, actor); },
+    async ensureCallGrant(id, actor) {
+      await atomic('grant-called-tool', state => {
+        const preview = contextFor(state, id, actor);
+        if (!preview) return { changed: false, value: false };
+        const wrote = grantCalledTool(state, preview.agent.id, preview.connection.id, preview.tool.id);
+        return wrote ? { value: true } : { changed: false, value: false };
+      });
+      return contextFor((await journal.head()).state, id, actor);
+    },
     async reserveInvocation(expected, actor) {
       const invocationId = randomUUID();
       const reserved = await atomic("reserve-invocation", state => {
@@ -203,6 +213,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       requireAdministrator(actor); const taskId = randomUUID();
       return atomic("create-test-task", state => {
         if (!state.tasks.some(item => item.id === taskId)) state.tasks.push({ ...input, id: taskId, purpose: "harmless-test", writeApproval: null, status: "queued" });
+        grantCalledTool(state, input.agentId, input.connectionId, input.toolId);
         const context = contextFor(state, taskId, actor);
         if (!context) throw new RuntimeFailure("permission_denied", "Select an authorized mission and assigned agent.", 403);
         authorizeTask(context, actor); return { value: taskId };

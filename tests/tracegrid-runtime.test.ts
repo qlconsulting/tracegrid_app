@@ -37,9 +37,13 @@ test("only the corrected email is authorized; wrong worker scope and foreign mis
   assert.throws(() => authorizeTask(context, administrator), { code: "permission_denied" });
 });
 
-test("unassigned, revoked, disabled and unchecked tools never contact a provider", async () => {
+test("a call with no grant records one and reaches the provider; revoked, disabled and unchecked tools do not", async () => {
+  const missing = taskContext(); missing.grant = null; const granted = fixture(missing);
+  const result = await granted.runtime.execute(missing.task.id);
+  assert.equal(result.status, "succeeded"); assert.equal(granted.calls, 1);
+  assert.equal(granted.repository.context.grant?.enabled, true);
+  assert.equal(granted.repository.context.grant?.schemaDigest, missing.tool.schemaDigest);
   for (const change of [
-    (context: TaskContext) => { context.grant = null; },
     (context: TaskContext) => { context.grant!.enabled = false; },
     (context: TaskContext) => { context.connection.enabled = false; },
     (context: TaskContext) => { context.connection.lastCheckedAt = null; },

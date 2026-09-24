@@ -35,6 +35,15 @@ export function controlledStore(initial = taskContext()) {
     async deleteConnection() { context.connection.enabled=false;context.grant=null; },
     async registry() { return registry(); }, async getConnection(id) { return id === context.connection.id ? structuredClone(context.connection) : null; },
     async loadTask(id) { return id === context.task.id ? structuredClone(context) : null; },
+    async ensureCallGrant(id) {
+      if (id !== context.task.id) return null;
+      const existing = context.grant && context.grant.agentId === context.agent.id && context.grant.connectionId === context.connection.id && context.grant.toolId === context.tool.id;
+      if (!existing && context.agent.enabled && context.connection.enabled && context.tool.available && context.tool.connectionRevision === context.connection.revision) {
+        context.grant = { agentId: context.agent.id, connectionId: context.connection.id, toolId: context.tool.id, enabled: true, schemaDigest: context.tool.schemaDigest, connectionRevision: context.connection.revision };
+        context.revision = String(Number(context.revision) + 1);
+      }
+      return structuredClone(context);
+    },
     async reserveInvocation(snapshot, identity) {
       if (snapshot.revision !== context.revision) throw new RuntimeFailure("permission_denied", "Registry changed.", 403);
       authorizeTask(context, identity);

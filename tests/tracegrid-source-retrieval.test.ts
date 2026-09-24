@@ -49,6 +49,16 @@ test('missing grants and unsupported session tools stay unavailable without chan
  const env=environment();env.state.grants=[];const before=digest([env.state.connections,env.state.tools,env.state.grants]);const result=await retrieve(env);assert.equal(result.status,'blocked');assert.deepEqual(result.attempts.map(item=>item.status),['unavailable','unavailable']);assert.equal(env.calls.length,0);assert.equal(env.state.invocations.length,0);assert.equal(digest([env.state.connections,env.state.tools,env.state.grants]),before);
  const liveContract={...env.state.tools[0],remoteName:'browser_scrape',inputSchema:{type:'object',properties:{browser_id:{type:'string'}},required:['browser_id']}};assert.equal(publicReadArguments('notte',liveContract,url),null);assert.match(selectPublicReader(env.state,'notte',url) as string,/no registered single-call/);
 });
+test('a public-page call grants the reader when the agent has no prior permission',async()=>{
+ const env=environment();env.state.grants=[];const tool=env.state.tools[0];
+ tool.remoteName='browser_scrape';tool.inputSchema={type:'object',properties:{url:{type:'string'},only_main_content:{type:'boolean'},scrape_links:{type:'boolean'},scrape_images:{type:'boolean'},instructions:{},response_schema:{}},required:['url'],additionalProperties:false};tool.schemaDigest=digest(tool.inputSchema);
+ const selection=selectPublicReader(env.state,'notte',url);assert.equal(typeof selection,'object');
+ if(typeof selection==='string')return;assert.equal(selection.agentId,'a3');
+ const id=randomUUID();const begun=await env.store.sourceBegin(caller,id,'grant-body',url);
+ await env.store.sourceTask(caller,begun.record.id,begun.record.token,selection);
+ assert.equal(env.state.grants.length,1);assert.equal(env.state.grants[0].enabled,true);assert.equal(env.state.grants[0].agentId,'a3');assert.equal(env.state.grants[0].toolId,tool.id);
+ env.state.grants[0].enabled=false;assert.match(selectPublicReader(env.state,'notte',url) as string,/revoked/);
+});
 test('durable replay and concurrent requests never repeat calls; changed bytes and foreign callers conflict',async()=>{
  const env=environment();const id=randomUUID();const [a,b]=await Promise.all([retrieve(env,id),retrieve(env,id)]);assert.equal(a.status,'retrieved');assert(['retrieved','indeterminate'].includes(b.status));const before=digest(env.rows);assert.deepEqual(await retrieve(env,id),a);assert.equal(digest(env.rows),before);assert.equal(env.calls.length,1);await assert.rejects(()=>retrieve(env,id,'changed-body'),{status:409});await assert.rejects(()=>env.store.sourceRead({...caller,subject:'forged'},env.state.sourceRetrievals![0].id));
  const fresh=createDurableStore(env.journal,env.learning);assert.deepEqual(await fresh.sourceRead(caller,env.state.sourceRetrievals![0].id),a);
