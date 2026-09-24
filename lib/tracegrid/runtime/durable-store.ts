@@ -38,7 +38,8 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   const scopedMission = conductor && (terminal(conductor.run.status) || Date.now() >= Date.parse(conductor.deadline)) ? { ...mission, state: 'paused' as const } : mission;
   const grants = conductor?.toolGrants ?? state.grants;
   const denied = conductor && state.grants.some(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id && !item.enabled);
-  const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && (retrieval ? retrieval.agentIds.includes(agent.id) : agent.missionIds.includes(mission.id)), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: denied ? null : grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
+  const administratorProbe = stored.purpose === 'harmless-test' && actor.role === 'administrator' && mission.state !== 'closed';
+  const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && (administratorProbe || (retrieval ? retrieval.agentIds.includes(agent.id) : agent.missionIds.includes(mission.id))), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: denied ? null : grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
   return { ...context, revision: digest(context) };
 }
 function currentConnection(state: RuntimeState, id: string, revision: number): Connection {

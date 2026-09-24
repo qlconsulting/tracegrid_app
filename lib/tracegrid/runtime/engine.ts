@@ -18,7 +18,8 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   if (!mission.authorizedSubjects.includes(identity.subject)) throw new RuntimeFailure("permission_denied", "This identity is not assigned to the mission.", 403);
   if (identity.role === "administrator") requireAdministrator(identity);
   else if (identity.taskId !== task.id || identity.missionId !== mission.id) throw new RuntimeFailure("permission_denied", "The runtime identity is not authorized for this task.", 403);
-  if (mission.state !== "active" || !agent.enabled || agent.missionId !== mission.id || task.missionId !== mission.id || task.agentId !== agent.id) throw new RuntimeFailure("permission_denied", "The mission or assigned agent is inactive or mismatched.", 403);
+  const administratorProbe = task.purpose === "harmless-test" && identity.role === "administrator" && mission.state !== "closed";
+  if ((!administratorProbe && mission.state !== "active") || !agent.enabled || agent.missionId !== mission.id || task.missionId !== mission.id || task.agentId !== agent.id) throw new RuntimeFailure("permission_denied", "The mission or assigned agent is inactive or mismatched.", 403);
   if (!connection.enabled) throw new RuntimeFailure("connection_disabled", "This connection is disabled.");
   if (task.connectionId !== connection.id || task.toolId !== tool.id || tool.connectionId !== connection.id) throw new RuntimeFailure("permission_denied", "The task references a different connection or tool identity.", 403);
   if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure("tool_unavailable", PROVIDER_APP_BLOCK, 409);

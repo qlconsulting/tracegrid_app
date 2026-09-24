@@ -30,6 +30,14 @@ test('specialists read only their own pair; conductor reads every pair',async()=
 test('method identity ignores subjects, run IDs, whitespace and incidental values',()=>{
  const first=taskContext(),second=taskContext();second.task.id='new-task';second.mission.id='new-mission';second.task.arguments={query:'different subject'};const a=toolMethod(first),b=toolMethod(second);b.approach=` ${b.approach.toUpperCase()} `;assert.equal(methodKey(a),methodKey(b));b.steps.push('Verify an additional prerequisite');assert.notEqual(methodKey(a),methodKey(b));
 });
+test('an administrator harmless probe can use an enabled agent on a paused mission without a prior assignment',async()=>{
+ const db=database();const mission=db.rows[0].state.missions[0];mission.state='paused';const agent=db.rows[0].state.agents.find(item=>item.id==='agent-1')!;agent.missionIds=[];
+ const id=await db.store.createHarmlessTestTask({missionId:'mission-1',agentId:'agent-1',connectionId:'connection-1',toolId:taskContext().tool.id,arguments:{query:'account'}},administrator);
+ const result=await db.runtime.execute(id);assert.equal(result.status,'succeeded');assert.equal(db.calls,1);assert.deepEqual((await db.journal.head()).state.agents.find(item=>item.id==='agent-1')!.missionIds,[]);
+ await assert.rejects(()=>db.store.createHarmlessTestTask({missionId:'mission-1',agentId:'agent-1',connectionId:'connection-1',toolId:taskContext().tool.id,arguments:{query:'worker'}},{...administrator,role:'worker'}),{code:'permission_denied'});
+ const closed=database();closed.rows[0].state.missions[0].state='closed';closed.rows[0].state.agents.find(item=>item.id==='agent-1')!.missionIds=[];
+ await assert.rejects(()=>closed.store.createHarmlessTestTask({missionId:'mission-1',agentId:'agent-1',connectionId:'connection-1',toolId:taskContext().tool.id,arguments:{query:'closed'}},administrator),{code:'permission_denied'});
+});
 test('success persists reviews and deduplicates templates with conductor tasking oversight',async()=>{
  const db=database(),first=await db.runtime.execute('task-1');assert.equal(first.status,'succeeded');assert.equal(first.learningReview?.successCount,0);assert.equal(db.learning.entries.length,2);assert.equal(db.learning.entries.find(item=>item.agentId==='a1')?.sourceAgentId,'agent-1');
  const second=await db.runtime.execute(await db.nextTask());assert.equal(second.status,'succeeded');assert(second.learningReview?.reusedSuccessKey);assert.equal(db.calls,2);assert.equal(db.learning.entries.length,2);assert(db.rows.some(row=>row.state.invocations.some(run=>run.status==='running'&&run.learningReview)));
