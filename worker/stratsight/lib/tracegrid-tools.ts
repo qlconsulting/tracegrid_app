@@ -8,6 +8,7 @@ MCowBQYDK2VwAyEADY2lISvvmpPAg8kKLEqXuaQzWKuEMj8H7CMcLbqPWls=
 -----END PUBLIC KEY-----`;
 const providers = {
   'miromiro-mcp': { endpoint: 'https://miromiro.app/mcp', key: 'MIRO_MIRO_API_KEY', header: 'Authorization' },
+  'miromiro-api': { endpoint: 'https://miromiro.app', key: 'MIRO_MIRO_API_KEY', header: 'Authorization' },
   'rtrvr-mcp': { endpoint: 'https://mcp.rtrvr.ai/', key: 'RTRVR_API_KEY', header: 'Authorization' },
   'rtrvr-api': { endpoint: 'https://api.rtrvr.ai', key: 'RTRVR_API_KEY', header: 'Authorization' },
   'paperguide-api': { endpoint: 'https://api.paperguide.ai', key: 'PAPERGUIDE_API_KEY', header: 'x-api-key' },
@@ -22,7 +23,7 @@ const providers = {
   'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
 } as const;
 const envelope = z.object({
-  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp']),
+  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'miromiro-api', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
   headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
 }).strict();
@@ -58,6 +59,22 @@ function validSiteBeaconRequest(url: URL, method: string, body?: string): boolea
     '/api/outreach/aivis': z.object({ category: text(500), city: text(500), language: text(100).optional(), teamId }).strict(),
   };
   return shapes[url.pathname]?.safeParse(args).success ?? false;
+}
+function validMiroMiroRequest(url: URL, method: string, body?: string): boolean {
+  if (method !== 'GET' || body !== undefined || url.origin !== 'https://miromiro.app' || !['/api/v1/code', '/api/v1/videos'].includes(url.pathname)) return false;
+  const keys = [...url.searchParams.keys()];
+  if (keys.length !== new Set(keys).size) return false;
+  const codeOnly = ['framework', 'section', 'selector', 'name', 'theme'];
+  const shared = ['url', 'fields', 'render', 'fresh', 'screenshot'];
+  const allowed = url.pathname === '/api/v1/code' ? [...shared, ...codeOnly] : shared;
+  if (keys.some(key => !allowed.includes(key))) return false;
+  const query = Object.fromEntries(url.searchParams);
+  const flag = z.enum(['true', 'false']).optional();
+  const common = { url: z.string().min(1).max(2000), fields: z.string().min(1).max(200).regex(/^[a-z]+(,[a-z]+)*$/).optional(), render: flag, fresh: flag, screenshot: z.enum(['true', 'full', 'false']).optional() };
+  const shape = url.pathname === '/api/v1/code'
+    ? z.object({ ...common, framework: z.enum(['tailwind', 'html', 'jsx', 'vue']).optional(), section: z.enum(['hero', 'header', 'footer', 'pricing', 'features', 'testimonials', 'faq', 'cta']).optional(), selector: z.string().min(1).max(500).optional(), name: z.string().min(1).max(80).optional(), theme: z.enum(['light', 'dark']).optional() }).strict()
+    : z.object(common).strict();
+  return shape.safeParse(query).success;
 }
 function validRivalAdsRequest(url: URL, method: string, body?: string): boolean {
   if (url.origin !== 'https://www.rivalads.io' || url.username || url.password || url.hash) return false;
@@ -162,6 +179,8 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
       if (body) { let rpc; try { rpc = JSON.parse(body); } catch { return reply(400, 'Invalid MCP message.'); }
         if (!rpc || rpc.jsonrpc !== '2.0' || !['initialize', 'notifications/initialized', 'tools/list', 'tools/call', 'ping', 'notifications/cancelled'].includes(rpc.method)) return reply(400, 'Unsupported MCP method.');
       }
+    } else if (data.providerId === 'miromiro-api') {
+      if (!validMiroMiroRequest(url, method, body)) return reply(400, 'Unsupported MiroMiro operation or arguments.');
     } else if (data.providerId === 'paperguide-api') {
       if (method !== 'GET' || body !== undefined || !['/v1/search', '/v1/usage'].includes(url.pathname)) return reply(400, 'Unsupported Paperguide operation.');
       const allowed = url.pathname === '/v1/usage' ? [] : ['query', 'source', 'field_of_study', 'year', 'limit'];

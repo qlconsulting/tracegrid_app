@@ -49,6 +49,22 @@ test('worker rejects arbitrary destinations, credential names and unsupported re
   assert.equal(f.calls.length, 0); assert(!aliasSchema.safeParse('TRACEGRID_WORKER_SIGNING_KEY').success);
 });
 
+test('MiroMiro API sends the Bearer key and allows only the reviewed code and video queries', async () => {
+  const f = fixture();
+  const code = envelope({ providerId: 'miromiro-api', method: 'GET', path: '/api/v1/code?url=https%3A%2F%2Fstripe.com&framework=jsx&render=true' }); delete code.body;
+  assert.equal((await f.handle(request(code))).status, 200);
+  assert.equal(f.calls[0].url, 'https://miromiro.app/api/v1/code?url=https%3A%2F%2Fstripe.com&framework=jsx&render=true');
+  assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), `Bearer ${secret}`);
+  const videos = envelope({ providerId: 'miromiro-api', method: 'GET', path: '/api/v1/videos?url=stripe.com&fields=videos' }); delete videos.body;
+  assert.equal((await f.handle(request(videos))).status, 200);
+  for (const path of ['/api/v1/code', '/api/v1/code?framework=jsx', '/api/v1/videos?url=stripe.com&api_key=secret', '/api/v1/fonts?url=stripe.com', '/v1/code?url=stripe.com']) {
+    const data = envelope({ providerId: 'miromiro-api', method: 'GET', path }); delete data.body;
+    assert.equal((await f.handle(request(data))).status, 400);
+  }
+  assert.equal((await f.handle(request(envelope({ providerId: 'miromiro-api', method: 'POST', path: '/api/v1/code', body: JSON.stringify({ url: 'https://stripe.com' }) })))).status, 400);
+  assert.equal(f.calls.length, 2);
+});
+
 test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enforces bounded task defaults', async () => {
   const f = fixture(); const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate' }); delete paper.body;
   assert.equal((await f.handle(request(paper))).status, 200); assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret); assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);
@@ -99,14 +115,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 16); assert.equal(registry.tools.length, 43); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 17); assert.equal(registry.tools.length, 45); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 16);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 17);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -271,10 +287,10 @@ test('Netlify variable names install only catalog providers and leave platform a
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   const first = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY', 'UNMAPPED_API_TOKEN', 'NETLIFY_ACCESS_TOKEN'], administrator);
-  assert.deepEqual(first.installed, ['miromiro-mcp', 'sitebeacon-api']); assert.deepEqual(first.alreadyPresent, []); assert.deepEqual(first.unmapped, ['UNMAPPED_API_TOKEN']);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 2); assert.equal(registry.grants.length, 0);
+  assert.deepEqual(first.installed, ['miromiro-mcp', 'miromiro-api', 'sitebeacon-api']); assert.deepEqual(first.alreadyPresent, []); assert.deepEqual(first.unmapped, ['UNMAPPED_API_TOKEN']);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 3); assert.equal(registry.grants.length, 0);
   const writes = rows.length; const second = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY'], administrator);
-  assert.deepEqual(second.installed, []); assert.deepEqual(second.alreadyPresent, ['miromiro-mcp', 'sitebeacon-api']); assert.equal(rows.length, writes);
+  assert.deepEqual(second.installed, []); assert.deepEqual(second.alreadyPresent, ['miromiro-mcp', 'miromiro-api', 'sitebeacon-api']); assert.equal(rows.length, writes);
   await assert.rejects(() => setup.sync(['MIRO_MIRO_API_KEY'], { ...administrator, role: 'worker' }), { code: 'permission_denied' });
   const source: NetlifySource = { siteId: '1d77afce-570d-4309-8ec6-7ff9d0e64c47', context: 'production', scope: 'runtime' };
   const seen: string[] = [];
