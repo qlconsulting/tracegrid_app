@@ -5,7 +5,7 @@ import { runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runti
 import type { ProviderDefinition } from '@/lib/tracegrid/provider-catalog';
 import type { Connection } from '@/lib/tracegrid/runtime/contracts';
 type Item = ProviderDefinition & { connection: Connection | null; toolCount: number };
-const TRACEGRID_SECRETS: Record<string, string> = { 'paperguide-api': 'PAPER_GUIDE_API_KEY', 'creator-insights-mcp': 'CREATOR_INSIGHTS_API_KEY', 'search1api-mcp': 'SEARCH_ONE_API_KEY', 'customjs-api': 'CUSTOM_JS_API_KEY', 'customjs-pages': 'CUSTOM_JS_API_KEY', 'customjs-mcp': 'CUSTOM_JS_API_KEY' };
+const TRACEGRID_SECRETS: Record<string, string> = { 'paperguide-api': 'PAPER_GUIDE_API_KEY', 'creator-insights-mcp': 'CREATOR_INSIGHTS_API_KEY', 'search1api-mcp': 'SEARCH_ONE_API_KEY', 'customjs-api': 'CUSTOM_JS_API_KEY', 'customjs-pages': 'CUSTOM_JS_API_KEY', 'customjs-mcp': 'CUSTOM_JS_API_KEY', 'anytospeech-mcp': 'ANY_TO_SPEECH_API_KEY' };
 export default function ProviderIntegrations() {
   const runtime = useRuntimeRegistry();
   const [providers, setProviders] = useState<Item[]>([]);

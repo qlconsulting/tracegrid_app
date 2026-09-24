@@ -348,7 +348,7 @@ test('dispatch rejects changes to encoded API paths and input contracts', async 
 });
 
 test('new MCP providers pin their own origins, exact Netlify key names and authentication headers', async () => {
-  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization']]) {
+  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization']]) {
     const provider = PROVIDERS.find(item => item.id === id)!; const calls: string[] = []; const keys: string[] = [];
     const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return secret; }, fetch: async (url, init) => { calls.push(String(url)); assert.equal(new Headers(init?.headers).get(header), header === 'Authorization' ? `Bearer ${secret}` : secret); assert.equal(new Headers(init?.headers).get(header === 'Authorization' ? 'x-api-key' : 'Authorization'), null); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
     assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname })))).status, 200);
@@ -357,8 +357,8 @@ test('new MCP providers pin their own origins, exact Netlify key names and authe
   }
 });
 
-test('Search1, CustomJS, and Creator Insights use signed TraceGrid secrets and ignore Netlify variables', async () => {
-  for (const [id, alias, header] of [['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH_ONE_API_KEY', 'Authorization'], ['customjs-mcp', 'CUSTOM_JS_API_KEY', 'x-api-key']] as const) {
+test('Search1, CustomJS, Creator Insights, and AnyToSpeech use signed TraceGrid secrets and ignore Netlify variables', async () => {
+  for (const [id, alias, header] of [['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH_ONE_API_KEY', 'Authorization'], ['customjs-mcp', 'CUSTOM_JS_API_KEY', 'x-api-key'], ['anytospeech-mcp', 'ANY_TO_SPEECH_API_KEY', 'Authorization']] as const) {
     const calls: { url: string; value: string | null }[] = []; const keys: string[] = [];
     const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return 'netlify-old-key'; }, fetch: async (url, init) => { calls.push({ url: String(url), value: new Headers(init?.headers).get(header) }); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
     const provider = PROVIDERS.find(item => item.id === id)!;

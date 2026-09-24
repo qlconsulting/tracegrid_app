@@ -24,7 +24,7 @@ const providers = {
   'customjs-pages': { endpoint: 'https://api.app.customjs.io', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
   'customjs-mcp': { endpoint: 'https://mcp.customjs.space/customjs/mcp', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
 } as const;
-const teableCredentialProviders = new Set(['paperguide-api', 'creator-insights-mcp', 'search1api-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp']);
+const teableCredentialProviders = new Set(['paperguide-api', 'creator-insights-mcp', 'search1api-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'anytospeech-mcp']);
 const envelope = z.object({
   protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
