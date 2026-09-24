@@ -5,10 +5,12 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { activeConductorRun, conductorFeed, conductorIsLive } from '@/lib/tracegrid/conductor-surface';
 
 const LiveCollectionFeed = () => {
   const { registry } = useRuntimeRegistry();
-  const feed = registry.evidence.map(item => ({ id: item.id, timestamp: new Date(item.collectedAt).toLocaleString(), source: registry.connections.find(connection => connection.id === item.connectionId)?.name ?? 'Recorded collection', agent: registry.agents.find(agent => agent.id === item.agentId)?.name ?? item.agentId, summary: JSON.stringify(item.data), priority: 'Unvalidated', tags: ['Pending validation'] }));
+  const run = activeConductorRun(registry);
+  const feed = conductorFeed(run, registry.evidence, registry.agents).map(item => ({ id: item.id, timestamp: new Date(item.at).toLocaleString(), source: item.kind === 'correction' ? 'Correction from the Mission Conductor' : item.kind === 'return' ? 'Specialist return' : 'Mission status', agent: item.agentName, summary: item.summary, priority: item.kind === 'correction' ? 'High' : 'Unvalidated', tags: [item.kind === 'correction' ? 'Revised' : 'Published by Mission Conductor'] }));
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <header className="flex justify-between items-end mb-8">
@@ -18,12 +20,12 @@ const LiveCollectionFeed = () => {
         </div>
         <div className="flex items-center gap-2 text-sm text-cyan-400 bg-cyan-900/20 px-3 py-1.5 rounded-full border border-cyan-500/30">
           <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></div>
-          {registry.tasks.some(task => task.status === 'running') ? 'Collecting' : 'Idle'}
+          {conductorIsLive(run) || registry.tasks.some(task => task.status === 'running') ? 'Collecting' : 'Idle'}
         </div>
       </header>
 
       <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-700 before:to-transparent">
-        {!feed.length && <GlassPanel className="p-10 text-center text-sm text-slate-500">No collection results yet. Configure agent tools and run an authorized mission task.</GlassPanel>}
+        {!feed.length && <GlassPanel className="p-10 text-center text-sm text-slate-500">No Conductor updates yet. Specialist results appear here after the Mission Conductor publishes them.</GlassPanel>}
         {feed.map((item, i) => (
           <div key={item.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
             <div className="flex items-center justify-center w-10 h-10 rounded-full border border-white/10 bg-slate-900 text-slate-500 shadow-sm shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">

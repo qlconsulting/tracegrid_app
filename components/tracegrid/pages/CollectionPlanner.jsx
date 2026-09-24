@@ -3,6 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { activeConductorRun, conductorAssignments, conductorIsLive } from '@/lib/tracegrid/conductor-surface';
 import { GeneratedPlan } from '@/components/tracegrid/GeneratedPlan';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
@@ -36,7 +38,10 @@ const COLLECTION_BRANCHES = [
 
 const CollectionPlanner = () => {
   const { workspace } = useWorkspace();
-  if (workspace.plan) return <GeneratedPlan plan={workspace.plan} />;
+  const { registry } = useRuntimeRegistry();
+  const run = activeConductorRun(registry);
+  const assignments = conductorAssignments(run);
+  if (workspace.plan && !run) return <GeneratedPlan plan={workspace.plan} />;
 
   return (
     <div className="space-y-6 h-full flex flex-col">
@@ -49,13 +54,13 @@ const CollectionPlanner = () => {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 flex-1 min-h-0">
         <div className="lg:col-span-1 space-y-4 overflow-y-auto pr-2">
           <GlassPanel className="p-5 border-l-4 border-l-cyan-500">
-            <h3 className="font-semibold text-white mb-1">No collection plan yet</h3>
-            <p className="text-xs text-slate-400 mb-4">Define a mission to generate collection requirements and suggested agent assignments.</p>
-            <Link href="/mission" className="text-sm text-cyan-300">Create a mission</Link>
+            <h3 className="font-semibold text-white mb-1">{run ? 'Mission Conductor collection plan' : 'No collection plan yet'}</h3>
+            <p className="text-xs text-slate-400 mb-4">{run ? 'Assignments appear here only after the Mission Conductor publishes them. Specialists do not edit this page.' : 'Define a mission to generate collection requirements and suggested agent assignments.'}</p>
+            {!run && <Link href="/mission" className="text-sm text-cyan-300">Create a mission</Link>}
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between text-slate-300"><span>Collection Phase</span><Badge variant="default">Not started</Badge></div>
-              <div className="flex justify-between text-slate-300"><span>Collection Assets</span><span className="text-white">None assigned</span></div>
-              <div className="flex justify-between text-slate-300"><span>Collection Requirements</span><span className="text-white">0 defined</span></div>
+              <div className="flex justify-between text-slate-300"><span>Collection Phase</span><Badge variant="default">{run?.stages.find(stage => stage.id === 'collecting')?.status ?? (conductorIsLive(run) ? 'Planning' : 'Not started')}</Badge></div>
+              <div className="flex justify-between text-slate-300"><span>Collection Assets</span><span className="text-white">{assignments.length ? assignments.map(item => item.agentName).join(', ') : 'None assigned'}</span></div>
+              <div className="flex justify-between text-slate-300"><span>Collection Requirements</span><span className="text-white">{assignments.length} defined</span></div>
             </div>
           </GlassPanel>
 

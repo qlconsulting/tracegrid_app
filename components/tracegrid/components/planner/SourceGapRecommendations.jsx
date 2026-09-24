@@ -5,6 +5,8 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import { SOURCE_GAP_RECOMMENDATIONS } from '@/components/tracegrid/data/emptyCollections';
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { activeConductorRun } from '@/lib/tracegrid/conductor-surface';
 
 const priorityVariants = {
   High: 'red',
@@ -13,10 +15,13 @@ const priorityVariants = {
 };
 
 const SourceGapRecommendations = () => {
-  const [recommendations, setRecommendations] = useState(SOURCE_GAP_RECOMMENDATIONS);
+  const { registry } = useRuntimeRegistry();
+  const conductorGaps = (activeConductorRun(registry)?.result?.gaps ?? []).map((gap, index) => ({ id: `conductor-${index}`, priority: 'High', domain: 'Mission Conductor', action: 'Conductor limitation', detail: gap, impact: 'Published by the Mission Conductor', assignee: 'Mission Conductor' }));
+  const [dismissed, setDismissed] = useState([]);
+  const recommendations = [...conductorGaps, ...SOURCE_GAP_RECOMMENDATIONS].filter(item => !dismissed.includes(item.id));
 
   const dismissRecommendation = (id) => {
-    setRecommendations((current) => current.filter((recommendation) => recommendation.id !== id));
+    setDismissed((current) => [...current, id]);
   };
 
   return (
@@ -49,14 +54,14 @@ const SourceGapRecommendations = () => {
                   <span className="text-[11px] text-slate-300">Assign: {recommendation.assignee}</span>
                 </div>
               </div>
-              <button
+              {!String(recommendation.id).startsWith('conductor-') && <button
                 type="button"
                 onClick={() => dismissRecommendation(recommendation.id)}
                 className="text-slate-500 hover:text-slate-200 transition-colors"
                 aria-label={`Dismiss ${recommendation.action}`}
               >
                 <SafeIcon name="X" size={16} />
-              </button>
+              </button>}
             </div>
           </div>
         ))}
