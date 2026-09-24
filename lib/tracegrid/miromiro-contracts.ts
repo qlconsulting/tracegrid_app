@@ -18,7 +18,7 @@ function tool(remoteName: string, title: string, properties: JsonObject): ApiToo
 /** Reviewed GET contracts from the supplied MiroMiro API pages. Each spends credits, so none is a connection probe. */
 export function miromiroTools(): ApiTool[] {
   return [
-    tool('code', 'Extract a page section as code · 25 credits', {
+    tool('code', 'Rebuild one page section as code · 25 credits', {
       framework: { type: 'string', enum: ['tailwind', 'html', 'jsx', 'vue'] },
       section: { type: 'string', enum: ['hero', 'header', 'footer', 'pricing', 'features', 'testimonials', 'faq', 'cta'] },
       selector: { type: 'string', minLength: 1, maxLength: 500 },
@@ -26,8 +26,13 @@ export function miromiroTools(): ApiTool[] {
       theme: { type: 'string', enum: ['light', 'dark'] },
       ...shared,
     }),
+    tool('brand', 'Read brand colors, logo, and social profiles · 15 credits', shared),
+    tool('extract', 'Extract the design-token system · 10 credits', { format: { type: 'string', enum: ['json', 'css', 'tailwind', 'dtcg'] }, ...shared }),
+    tool('images', 'List images declared on a page · 1 credit', shared),
+    tool('svg', 'Extract inline and external SVGs · 1 credit', shared),
+    tool('fonts', 'List font files a page loads · 5 credits', shared),
     tool('videos', 'List videos declared on a page · 1 credit', shared),
     tool('audio', 'List audio files declared on a page · 1 credit', shared),
-    tool('images', 'List images declared on a page · 1 credit', shared),
+    tool('lottie', 'List Lottie animations declared on a page · 3 credits', shared),
   ];
 }

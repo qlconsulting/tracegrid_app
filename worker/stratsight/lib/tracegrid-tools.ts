@@ -61,19 +61,21 @@ function validSiteBeaconRequest(url: URL, method: string, body?: string): boolea
   return shapes[url.pathname]?.safeParse(args).success ?? false;
 }
 function validMiroMiroRequest(url: URL, method: string, body?: string): boolean {
-  if (method !== 'GET' || body !== undefined || url.origin !== 'https://miromiro.app' || !['/api/v1/code', '/api/v1/videos', '/api/v1/audio', '/api/v1/images'].includes(url.pathname)) return false;
+  const paths = ['/api/v1/code', '/api/v1/brand', '/api/v1/extract', '/api/v1/images', '/api/v1/svg', '/api/v1/fonts', '/api/v1/videos', '/api/v1/audio', '/api/v1/lottie'];
+  if (method !== 'GET' || body !== undefined || url.origin !== 'https://miromiro.app' || !paths.includes(url.pathname)) return false;
   const keys = [...url.searchParams.keys()];
   if (keys.length !== new Set(keys).size) return false;
-  const codeOnly = ['framework', 'section', 'selector', 'name', 'theme'];
   const shared = ['url', 'fields', 'render', 'fresh', 'screenshot'];
-  const allowed = url.pathname === '/api/v1/code' ? [...shared, ...codeOnly] : shared;
-  if (keys.some(key => !allowed.includes(key))) return false;
+  const extra = url.pathname === '/api/v1/code' ? ['framework', 'section', 'selector', 'name', 'theme'] : url.pathname === '/api/v1/extract' ? ['format'] : [];
+  if (keys.some(key => ![...shared, ...extra].includes(key))) return false;
   const query = Object.fromEntries(url.searchParams);
   const flag = z.enum(['true', 'false']).optional();
-  const common = { url: z.string().min(1).max(2000), fields: z.string().min(1).max(200).regex(/^[a-z]+(,[a-z]+)*$/).optional(), render: flag, fresh: flag, screenshot: z.enum(['true', 'full', 'false']).optional() };
+  const common = { url: z.string().min(1).max(2000), fields: z.string().min(1).max(200).regex(/^[a-z][A-Za-z0-9]*(,[a-z][A-Za-z0-9]*)*$/).optional(), render: flag, fresh: flag, screenshot: z.enum(['true', 'full', 'false']).optional() };
   const shape = url.pathname === '/api/v1/code'
     ? z.object({ ...common, framework: z.enum(['tailwind', 'html', 'jsx', 'vue']).optional(), section: z.enum(['hero', 'header', 'footer', 'pricing', 'features', 'testimonials', 'faq', 'cta']).optional(), selector: z.string().min(1).max(500).optional(), name: z.string().min(1).max(80).optional(), theme: z.enum(['light', 'dark']).optional() }).strict()
-    : z.object(common).strict();
+    : url.pathname === '/api/v1/extract'
+      ? z.object({ ...common, format: z.enum(['json', 'css', 'tailwind', 'dtcg']).optional() }).strict()
+      : z.object(common).strict();
   return shape.safeParse(query).success;
 }
 function validRivalAdsRequest(url: URL, method: string, body?: string): boolean {
