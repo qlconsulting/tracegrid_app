@@ -61,7 +61,7 @@ function validSiteBeaconRequest(url: URL, method: string, body?: string): boolea
   return shapes[url.pathname]?.safeParse(args).success ?? false;
 }
 function validMiroMiroRequest(url: URL, method: string, body?: string): boolean {
-  if (method !== 'GET' || body !== undefined || url.origin !== 'https://miromiro.app' || !['/api/v1/code', '/api/v1/videos', '/api/v1/audio'].includes(url.pathname)) return false;
+  if (method !== 'GET' || body !== undefined || url.origin !== 'https://miromiro.app' || !['/api/v1/code', '/api/v1/videos', '/api/v1/audio', '/api/v1/images'].includes(url.pathname)) return false;
   const keys = [...url.searchParams.keys()];
   if (keys.length !== new Set(keys).size) return false;
   const codeOnly = ['framework', 'section', 'selector', 'name', 'theme'];

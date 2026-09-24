@@ -28,5 +28,6 @@ export function miromiroTools(): ApiTool[] {
     }),
     tool('videos', 'List videos declared on a page · 1 credit', shared),
     tool('audio', 'List audio files declared on a page · 1 credit', shared),
+    tool('images', 'List images declared on a page · 1 credit', shared),
   ];
 }

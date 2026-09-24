@@ -49,7 +49,7 @@ test('worker rejects arbitrary destinations, credential names and unsupported re
   assert.equal(f.calls.length, 0); assert(!aliasSchema.safeParse('TRACEGRID_WORKER_SIGNING_KEY').success);
 });
 
-test('MiroMiro API sends the Bearer key and allows only the reviewed code, video, and audio queries', async () => {
+test('MiroMiro API sends the Bearer key and allows only the reviewed code, video, audio, and image queries', async () => {
   const f = fixture();
   const code = envelope({ providerId: 'miromiro-api', method: 'GET', path: '/api/v1/code?url=https%3A%2F%2Fstripe.com&framework=jsx&render=true' }); delete code.body;
   assert.equal((await f.handle(request(code))).status, 200);
@@ -60,12 +60,15 @@ test('MiroMiro API sends the Bearer key and allows only the reviewed code, video
   const audio = envelope({ providerId: 'miromiro-api', method: 'GET', path: '/api/v1/audio?url=stripe.com&fields=audio' }); delete audio.body;
   assert.equal((await f.handle(request(audio))).status, 200);
   assert.equal(f.calls[2].url, 'https://miromiro.app/api/v1/audio?url=stripe.com&fields=audio');
-  for (const path of ['/api/v1/code', '/api/v1/code?framework=jsx', '/api/v1/videos?url=stripe.com&api_key=secret', '/api/v1/audio?url=stripe.com&api_key=secret', '/api/v1/fonts?url=stripe.com', '/v1/code?url=stripe.com']) {
+  const images = envelope({ providerId: 'miromiro-api', method: 'GET', path: '/api/v1/images?url=stripe.com&fields=images' }); delete images.body;
+  assert.equal((await f.handle(request(images))).status, 200);
+  assert.equal(f.calls[3].url, 'https://miromiro.app/api/v1/images?url=stripe.com&fields=images');
+  for (const path of ['/api/v1/code', '/api/v1/code?framework=jsx', '/api/v1/videos?url=stripe.com&api_key=secret', '/api/v1/audio?url=stripe.com&api_key=secret', '/api/v1/images?url=stripe.com&api_key=secret', '/api/v1/fonts?url=stripe.com', '/v1/code?url=stripe.com']) {
     const data = envelope({ providerId: 'miromiro-api', method: 'GET', path }); delete data.body;
     assert.equal((await f.handle(request(data))).status, 400);
   }
   assert.equal((await f.handle(request(envelope({ providerId: 'miromiro-api', method: 'POST', path: '/api/v1/code', body: JSON.stringify({ url: 'https://stripe.com' }) })))).status, 400);
-  assert.equal(f.calls.length, 3);
+  assert.equal(f.calls.length, 4);
 });
 
 test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enforces bounded task defaults', async () => {
@@ -118,7 +121,7 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 17); assert.equal(registry.tools.length, 46); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 17); assert.equal(registry.tools.length, 47); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);

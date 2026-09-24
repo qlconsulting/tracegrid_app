@@ -5,7 +5,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Connection | Endpoint | Credential | Contracts |
 | --- | --- | --- | --- |
 | MiroMiro MCP | https://miromiro.app/mcp | `MIRO_MIRO_API_KEY`, Bearer in Netlify | Live MCP discovery |
-| MiroMiro API | https://miromiro.app/api/v1 | `MIRO_MIRO_API_KEY`, Bearer in Netlify | GET /api/v1/code (25 credits), /videos and /audio (1 credit each) |
+| MiroMiro API | https://miromiro.app/api/v1 | `MIRO_MIRO_API_KEY`, Bearer in Netlify | GET /api/v1/code (25 credits), /videos, /audio, and /images (1 credit each) |
 | Paperguide MCP | https://mcp.paperguide.ai/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
 | Paperguide API | https://api.paperguide.ai | `PAPERGUIDE_API_KEY`, x-api-key in Netlify | GET /v1/usage and /v1/search |
 | rtrvr MCP | https://mcp.rtrvr.ai/ | `RTRVR_API_KEY`, Bearer in Netlify | Live MCP discovery, including `list_skills` and `get_skill` |
@@ -30,7 +30,7 @@ Paperguide documents browser sign-in for MCP separately from its REST key. The A
 
 The original worker version was deployed with the user's explicit approval to matching paths in `qlconsulting/stratsight` on 2026-09-23. The current files under `worker/stratsight/` also contain the later Search1API, Rival Ads, AnyToSpeech, Tracetify, and MiroMiro API changes; those additions require a separate deployment:
 
-**MiroMiro API:** `GET /api/v1/code`, `GET /api/v1/videos`, and `GET /api/v1/audio` use the same Netlify `MIRO_MIRO_API_KEY` as the MCP connection. The worker sends `Authorization: Bearer` and rejects a key in the query string. Code extraction costs 25 credits. Video and audio listing cost 1 credit each. `render=true` adds 5 credits. Each call is unknown-effect and needs an approved task. Artifact extraction and technical analysis can use them. There is no documented free probe, so a connection check does not call the API. The production worker does not include these routes until that file is deployed.
+**MiroMiro API:** `GET /api/v1/code`, `GET /api/v1/videos`, `GET /api/v1/audio`, and `GET /api/v1/images` use the same Netlify `MIRO_MIRO_API_KEY` as the MCP connection. The worker sends `Authorization: Bearer` and rejects a key in the query string. Code extraction costs 25 credits. Video, audio, and image listing cost 1 credit each. `render=true` adds 5 credits. Each call is unknown-effect and needs an approved task. Artifact extraction and technical analysis can use them. There is no documented free probe, so a connection check does not call the API. The production worker does not include these routes until that file is deployed.
 
 
 - `app/api/tracegrid-tools/route.ts`
