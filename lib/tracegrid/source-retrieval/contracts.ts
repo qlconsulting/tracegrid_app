@@ -16,16 +16,19 @@ const attempts = z.array(browserAttemptSchema).max(2).superRefine((items, ctx) =
 });
 export const browserProvenanceSchema = z.object({ requestId: z.string().uuid(), attempts: attempts.refine(items => items.length >= 1 && items.at(-1)?.status === 'succeeded' && items.filter(item => item.status === 'succeeded').length === 1, 'Source provenance must end in one successful retrieval.') }).strict();
 export const retrievedSourceSchema = z.object({
-  name: z.string().trim().min(1).max(300), text: z.string().trim().min(100).max(60000), url: z.string().url(), resolvedUrl: z.string().url(), retrievedAt: z.string().datetime(),
+  name: z.string().trim().min(1).max(300), text: z.string().trim().min(20).max(60000), url: z.string().url(), resolvedUrl: z.string().url(), retrievedAt: z.string().datetime(),
   mimeType: z.string().max(150).optional(), publishedAt: z.string().datetime().optional(), pageType: z.enum(['article', 'collection', 'page', 'document', 'text']).optional(),
 }).strict();
 export const browserSourceResponseSchema = z.object({
   protocol: z.literal('stratsight-conductor-v1'), requestId: z.string().uuid(), status: z.enum(['retrieved', 'failed', 'blocked', 'indeterminate']),
+  direct: z.object({ status: z.enum(['retrieved', 'unreadable', 'rejected']), detail: z.string().max(1000).optional() }).strict().optional(),
   attempts, blockers: z.array(z.string().min(1).max(1000)).max(10), source: retrievedSourceSchema.optional(),
 }).strict().superRefine((result, ctx) => {
   const succeeded = result.attempts.filter(attempt => attempt.status === 'succeeded');
   if (result.status === 'retrieved') {
-    if (!result.source || succeeded.length !== 1 || result.attempts.at(-1)?.status !== 'succeeded' || result.attempts.some(attempt => attempt.status === 'indeterminate')) ctx.addIssue({ code: 'custom', message: 'Retrieved content requires one confirmed successful invocation.' });
+    if (result.direct?.status === 'retrieved') {
+      if (!result.source || result.attempts.length) ctx.addIssue({ code: 'custom', message: 'Direct retrieval requires source content and no browser invocation.' });
+    } else if (!result.source || succeeded.length !== 1 || result.attempts.at(-1)?.status !== 'succeeded' || result.attempts.some(attempt => attempt.status === 'indeterminate')) ctx.addIssue({ code: 'custom', message: 'Retrieved content requires one confirmed successful invocation.' });
   } else if (result.source || succeeded.length) ctx.addIssue({ code: 'custom', message: 'Unsuccessful retrieval cannot contain a source or successful invocation.' });
   if (result.status === 'failed' && (result.attempts.length !== 2 || result.attempts.some(attempt => attempt.status !== 'failed'))) ctx.addIssue({ code: 'custom', message: 'Final failure requires confirmed failures from both providers.' });
   if (result.status === 'blocked' && (!result.blockers.length || result.attempts.some(attempt => attempt.status === 'indeterminate'))) ctx.addIssue({ code: 'custom', message: 'Blocked retrieval needs a prerequisite; uncertain execution stays indeterminate.' });

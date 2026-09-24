@@ -8,14 +8,16 @@ import { SOURCE_BUDGET_MS, SOURCE_INVOCATION_MS, type BrowserAttempt, type Brows
 import { inspectPublicSource, publicSourceUrl } from './url';
 import { parseBrowserPage, selectPublicReader, UnreadablePage } from './readers';
 import { sourceRecord } from './store';
+import { retrievePublicSource, RecoverableSourceError } from './direct';
 
 type Store = ReturnType<typeof createDurableStore>;
-export function createSourceRetrievalService({ store, adapters, inspect = inspectPublicSource, select = selectPublicReader, parse = parseBrowserPage, invocationMs = SOURCE_INVOCATION_MS }: {
+export function createSourceRetrievalService({ store, adapters, inspect = inspectPublicSource, select = selectPublicReader, parse = parseBrowserPage, direct = retrievePublicSource, invocationMs = SOURCE_INVOCATION_MS }: {
   store: Store; adapters: Record<'mcp' | 'api' | 'managed', ToolAdapter>;
   /** Server-only injection for controlled contract tests; never supplied by a request. */
+  direct?: typeof retrievePublicSource;
   inspect?: typeof inspectPublicSource; select?: typeof selectPublicReader; parse?: typeof parseBrowserPage; invocationMs?: number;
 }) {
-  async function retrieve(caller: Caller, requestId: string, bodyDigest: string, value: string): Promise<BrowserSourceResponse> {
+  async function retrieve(caller: Caller, requestId: string, bodyDigest: string, value: string, directFirst = false): Promise<BrowserSourceResponse> {
     let normalized = ''; let urlError: unknown;
     try { normalized = publicSourceUrl(value).href; } catch (error) { urlError = error; }
     const begun = await store.sourceBegin(caller, requestId, bodyDigest, normalized);
@@ -26,6 +28,20 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
     const save = (settled: boolean) => store.sourceCheckpoint(caller, id, token, response, settled);
     if (urlError) { response.status = 'blocked'; response.blockers = [safeFailure(urlError).message.slice(0, 1000)]; return await save(true); }
     try {
+      if (directFirst) {
+        try {
+          const source = await direct(normalized, { signal });
+          response = { ...response, status: 'retrieved', source, direct: { status: 'retrieved' } };
+        } catch (error) {
+          if (!(error instanceof RecoverableSourceError)) {
+            response = { ...response, status: 'blocked', direct: { status: 'rejected' }, blockers: [safeFailure(error).message.slice(0, 1000)] };
+            return await save(true);
+          }
+          response.direct = { status: 'unreadable', detail: error.message.slice(0, 1000) };
+          await save(false);
+        }
+        if (response.source) return await save(true);
+      }
       for (const provider of ['notte', 'rtrvr'] as const) {
         signal.throwIfAborted();
         const state = await store.conductorSnapshot(caller);
@@ -103,5 +119,5 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
       try { return await save(true); } catch { return store.sourceRead(caller, id); }
     }
   }
-  return { retrieve };
+  return { retrieve, retrievePublic: (caller: Caller, requestId: string, bodyDigest: string, value: string) => retrieve(caller, requestId, bodyDigest, value, true) };
 }

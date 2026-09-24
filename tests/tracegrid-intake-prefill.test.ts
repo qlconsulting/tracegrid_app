@@ -10,6 +10,9 @@ import { createIntakeService } from '../lib/tracegrid/intake/service';
 import { createIntakeHandler } from '../lib/tracegrid/intake/handler';
 import { createMissionHandlers } from '../lib/tracegrid/conductor/local-handler';
 import { createSourceRetrievalService } from '../lib/tracegrid/source-retrieval/service';
+import { digest } from '../lib/tracegrid/runtime/validation';
+import { preparationSnapshot } from '../lib/tracegrid/intake/store';
+import { SOURCE_REVIEW_CONTRACT_VERSION } from '../lib/tracegrid/intake/prefill-contracts';
 import { administrator } from './runtime-fixtures';
 import { seedCommit } from './storage-fixtures';
 import { controlledLearning } from './learning-fixtures';
@@ -103,6 +106,26 @@ test('native submission uses the qualified human objective rather than a source-
  const handlers=createMissionHandlers({authenticate:async()=>administrator,store:db.store,service:missionService});
  const response=await handlers.POST(new Request('https://tracegrid.example/api/missions',{method:'POST',headers:{'Origin':'https://tracegrid.example','Sec-Fetch-Site':'same-origin','Content-Type':'application/json'},body:JSON.stringify({action:'start',requestId:randomUUID(),mission:{...mission,intake:{...mission.intake,qualificationId:prepared.id}},revision:0})}));
  assert.equal(response.status,200,JSON.stringify(await response.json()));const input=db.rows.at(-1)!.state.conductorRuns![0].input;assert.equal(input.missionRequest.objective,objective);assert.match(input.missionRequest.text,/Determine alternate commuter routes/);assert(!input.missionRequest.text.includes(suggested.description));assert.equal(db.rows.at(-1)!.state.invocations.length,0);
+});
+
+test('revised source-review identity preserves legacy IDs and separates only the server contract',async()=>{
+ const db=database(),mission=sourceMission(),oldId=randomUUID();
+ const legacy={id:oldId,subject:administrator.subject,digest:digest(sourceSnapshot(mission)),operation:'source-review' as const,createdAt:new Date().toISOString(),status:'indeterminate' as const,error:'Historical unknown result'};
+ db.rows.at(-1)!.state.intakeOperations=[legacy];const before=structuredClone(legacy);
+ let calls=0;const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async m=>{calls++;return groundSourceReview(modelReview(),m);}});
+ assert.deepEqual(await service.prepare(administrator,oldId,'source-review',mission),before);assert.equal(calls,0);
+ const [a,b]=await Promise.all([service.prepare(administrator,randomUUID(),'source-review',mission),service.prepare(administrator,randomUUID(),'source-review',mission)]);
+ assert.equal(a.id,b.id);assert.equal(calls,1);const saved=await db.store.intakeRead(administrator,a.id);assert.equal(saved.status,'completed');assert.equal(saved.sourceReviewContractVersion,SOURCE_REVIEW_CONTRACT_VERSION);assert.notEqual(saved.digest,before.digest);
+ assert.deepEqual(await db.store.intakeRead(administrator,oldId),before);assert.deepEqual(await service.prepare(administrator,oldId,'source-review',mission),before);
+ assert.equal((await service.prepare(administrator,randomUUID(),'source-review',{...mission,name:'Human metadata edit'})).id,a.id);assert.equal(calls,1);
+ await assert.rejects(()=>service.prepare(administrator,oldId,'source-review',{...mission,supportingMaterial:text+' Changed.'}),{status:409});
+ assert.deepEqual(preparationSnapshot('review',mission),intakeSnapshot(mission));assert.deepEqual(preparationSnapshot('prompt',mission),intakeSnapshot(mission));
+});
+test('unknown v3 source-review results never replay and version injection cannot alter reservation identity',async()=>{
+ const db=database(),mission=sourceMission();let calls=0;const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected');},prompt:async()=>{throw Error('Unexpected');},sourceReview:async()=>{calls++;throw Error('Unknown outcome');}});
+ const first=await service.prepare(administrator,randomUUID(),'source-review',mission);assert.equal(first.status,'indeterminate');assert.equal(first.sourceReviewContractVersion,3);
+ for(const id of [first.id,randomUUID(),randomUUID()])assert.equal((await service.prepare(administrator,id,'source-review',{...mission,sourceReviewContractVersion:999} as Mission)).id,first.id);
+ assert.equal(calls,1);
 });
 
 test('saved intake status enforces caller ownership and performs no review or source retrieval',async()=>{

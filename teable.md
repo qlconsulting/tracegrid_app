@@ -1,5 +1,7 @@
 # Teable Integration Guide
 
+Combatant Media (`tblcrgK1sk5tjJEqxLN`) standing instructions are preserved in [docs/combatant-media-standing-instructions.md](docs/combatant-media-standing-instructions.md). Its table description links to that full text and records the Scope 1-only restriction. Scope 2 activation and all Rival Ads account changes remain unapproved; no row values are changed by saving these instructions.
+
 ## ⚠️ Critical Rules
 
 1. **Server Actions Only**: Wrap all Teable calls in `"use server"` functions

@@ -22,4 +22,4 @@ export const intakeSettingsSchema=z.object({
 }).strict();
 export type Qualification=z.infer<typeof qualificationSchema>;
 export type PromptArtifact=z.infer<typeof promptArtifactSchema>;
-export type StoredIntakeOperation={id:string;subject:string;digest:string;preparedDigest?:string;operation:'review'|'prompt'|'source-review'|'cues';sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};
+export type StoredIntakeOperation={id:string;subject:string;digest:string;sourceReviewContractVersion?:number;preparedDigest?:string;operation:'review'|'prompt'|'source-review'|'cues';sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};

@@ -22,6 +22,7 @@ export async function resolvePublicSource(url: URL, resolver: PublicResolver = h
   try { addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await deadline(resolver(host), 5000); }
   catch { throw new RuntimeFailure('destination_blocked', 'The public source address could not be verified. No browser provider was called.', 400); }
   if (!addresses.length || addresses.some(item => !isPublicAddress(item.address))) throw new RuntimeFailure('destination_blocked', 'The source must resolve exclusively to public network addresses.', 400);
+  return addresses.find(item => item.family === 4) ?? addresses[0];
 }
 export type PageTransportFactory = (url: URL) => SafeTransport;
 export const pageTransport: PageTransportFactory = url => createSafeTransport(url.origin, [url.origin], { 'User-Agent': 'TraceGrid/1.0 (public source retrieval)', Accept: 'text/html,text/plain,application/pdf;q=0.9' }, 10000, { inspectRedirects: true });

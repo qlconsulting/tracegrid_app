@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { sourceScopeSchema } from '../source-governance';
+export const SOURCE_REVIEW_CONTRACT_VERSION=3;
 export const prefillFields=['name','description','startDate','endDate','focus','keywords','sourceScope','timeZone'] as const;
 export type PrefillField=typeof prefillFields[number];
 const quoted=<T extends z.ZodTypeAny>(value:T)=>z.object({value,quote:z.string().min(3).max(1200)}).strict().nullable();

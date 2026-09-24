@@ -36,9 +36,10 @@ export function createIntakeHandler({authenticate,store,service,retrieval}:{auth
    const caller=traceGridCaller(actor);
    return await withConductorScope(caller,async()=>{
     const sourceInput=input as {operation:'source-url';requestId:string;url:string};
-    const recovery=await retrieval.retrieve(caller,sourceInput.requestId,createHash('sha256').update(raw).digest('hex'),sourceInput.url);
-    if(recovery.status!=='retrieved'||!recovery.source)return reply({error:`Browser recovery is ${recovery.status}.`,recovery},422);
-    return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:'tracegrid-browser',inputPurpose:'source-material',browserRetrieval:{requestId:recovery.requestId,attempts:recovery.attempts}}),recovery});
+    const recovery=await retrieval.retrievePublic(caller,sourceInput.requestId,createHash('sha256').update(raw).digest('hex'),sourceInput.url);
+    if(recovery.status!=='retrieved'||!recovery.source)return reply({error:`Source retrieval is ${recovery.status}.`,recovery},422);
+    const direct=recovery.direct?.status==='retrieved';
+    return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:direct?(recovery.source.pageType==='document'?'document-text':'public-page'):'tracegrid-browser',inputPurpose:'source-material',...(!direct?{browserRetrieval:{requestId:recovery.requestId,attempts:recovery.attempts}}:{})}),recovery});
    });
   }catch(error){const failure=error instanceof z.ZodError?{message:error.issues[0]?.message??'Check the intake fields.'}:safeFailure(error);return reply({error:failure.message},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError||error instanceof SyntaxError?400:503);}
  };

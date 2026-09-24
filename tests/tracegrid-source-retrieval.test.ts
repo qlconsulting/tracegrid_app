@@ -8,6 +8,7 @@ import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contr
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { digest } from '../lib/tracegrid/runtime/validation';
 import { createSourceRetrievalService } from '../lib/tracegrid/source-retrieval/service';
+import { retrievePublicSource, RecoverableSourceError } from '../lib/tracegrid/source-retrieval/direct';
 import { browserSourceResponseSchema, type SourceProvider } from '../lib/tracegrid/source-retrieval/contracts';
 import { selectPublicReader, publicReadArguments, parseBrowserPage, extractPageHtml } from '../lib/tracegrid/source-retrieval/readers';
 import { publicSourceUrl, inspectPublicSource, resolvePublicSource } from '../lib/tracegrid/source-retrieval/url';
@@ -17,7 +18,7 @@ import type { createConductorService } from '../lib/tracegrid/conductor/service'
 const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
 const url='https://news.example.org/article';
 const text='The city transit agency published a public report about ferry service in Seattle. The report describes planned maintenance and alternate routes for residents during September 2026.';
-function environment(options:{fail?:SourceProvider[];timeout?:SourceProvider;revocation?:boolean;malformed?:unknown;realSelection?:boolean;invocationMs?:number}={}) {
+function environment(options:{direct?:typeof retrievePublicSource;fail?:SourceProvider[];timeout?:SourceProvider;revocation?:boolean;malformed?:unknown;realSelection?:boolean;invocationMs?:number}={}) {
   const initial=seedCommit();initial.state.missions=[];initial.state.tasks=[];initial.state.agents=[{id:'a1',name:'Conductor',role:'Oversight',enabled:true,missionIds:[],configuration:{}},{id:'a3',name:'Collector',role:'Collection',enabled:true,missionIds:[],configuration:{}}];
   initial.state.connections=[];initial.state.tools=[];initial.state.grants=[];
   for(const provider of ['notte','rtrvr'] as const){const connectionId=`controlled-${provider}`;const inputSchema={type:'object',properties:{url:{type:'string'}},required:['url'],additionalProperties:false};
@@ -30,7 +31,7 @@ function environment(options:{fail?:SourceProvider[];timeout?:SourceProvider;rev
   const select:typeof selectPublicReader=(state,provider,address)=>{const tool=state.tools.find(item=>item.id===`controlled-${provider}-reader`)!;const connection=state.connections.find(item=>item.id===tool.connectionId)!;if(!state.grants.some(item=>item.toolId===tool.id&&item.enabled)||tool.effect!=='read')return 'Controlled reader is not authorized.';return {provider,agentId:'a3',connectionId:connection.id,toolId:tool.id,connectionRevision:connection.revision,schemaDigest:tool.schemaDigest,arguments:{url:address}};};
   const adapter:ToolAdapter={async check(){throw Error('No discovery operation should be requested by recovery.');},async execute(connection,_tool,args,permit){if(options.revocation)rows.at(-1)!.state.grants=[];await permit.beforeDispatch();const provider=connection.providerId!.startsWith('notte')?'notte':'rtrvr';calls.push(provider);assert(permit.learning?.reviewedAt);assert.deepEqual(args,{url});if(options.timeout===provider)throw new RuntimeFailure('timeout','Controlled uncertain browser outcome',504);if(options.fail?.includes(provider))throw new RuntimeFailure('mcp_error','The MCP tool returned isError=true. The task was not successful.',502);return {data:options.malformed??{title:'Transit report',text,finalUrl:url,url}};}};
   const adapters={mcp:adapter,api:adapter,managed:adapter};
-  const service=createSourceRetrievalService({store,adapters,select:options.realSelection?selectPublicReader:select,inspect:async(value)=>({url:value,resolvedUrl:value,status:403}),parse:(data,requested,final)=>parseBrowserPage(data,requested,final,async()=>{}),invocationMs:options.invocationMs});
+  const service=createSourceRetrievalService({store,adapters,direct:options.direct,select:options.realSelection?selectPublicReader:select,inspect:async(value)=>({url:value,resolvedUrl:value,status:403}),parse:(data,requested,final)=>parseBrowserPage(data,requested,final,async()=>{}),invocationMs:options.invocationMs});
   return {store,journal,learning,rows,calls,adapters,service,get state(){return rows.at(-1)!.state;}};
 }
 const retrieve=(env:ReturnType<typeof environment>,id=randomUUID(),hash='same-body')=>env.service.retrieve(caller,id,hash,url);
@@ -100,4 +101,15 @@ test('retrieve-source uses the original raw-body signature boundary and never en
  assert.equal((await handler(new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers,body}))).status,200);assert.equal(submitted,0);
  for(const request of [new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers,body:body+' '}),new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers:{...headers,origin:'https://stratsight.example.org'},body})])assert.equal((await handler(request)).status,request.headers.has('origin')?403:401);
  assert.equal(env.calls.length,1);
+});
+
+test('direct success needs no tools or grants and replays only the saved source',async()=>{
+ let calls=0;const env=environment({direct:async()=>{calls++;return {name:'Report',text,url,resolvedUrl:url,retrievedAt:new Date().toISOString(),pageType:'article'};}});env.state.connections=[];env.state.tools=[];env.state.grants=[];
+ const id=randomUUID();const result=await env.service.retrievePublic(caller,id,'direct',url);assert.equal(result.status,'retrieved');assert.equal(result.direct?.status,'retrieved');assert.deepEqual(result.attempts,[]);assert.equal(env.state.invocations.length,0);assert.equal(env.state.tasks.length,0);assert.deepEqual(await env.service.retrievePublic(caller,id,'direct',url),result);assert.equal(calls,1);
+});
+test('oversize and unsupported direct sources cannot dispatch browser recovery',async()=>{
+ for(const status of [413,415]){const env=environment({direct:async()=>{throw new RuntimeFailure('invalid_arguments','Rejected direct source',status);}});const result=await env.service.retrievePublic(caller,randomUUID(),'reject',url);assert.equal(result.status,'blocked');assert.equal(result.direct?.status,'rejected');assert.deepEqual(result.attempts,[]);assert.equal(env.calls.length,0);assert.equal(env.state.invocations.length,0);}
+});
+test('confirmed direct unreadability permits governed recovery, uncertainty never repeats either path',async()=>{
+ let calls=0;const env=environment({timeout:'notte',direct:async()=>{calls++;throw new RecoverableSourceError('Unreadable shell');}});const id=randomUUID();const result=await env.service.retrievePublic(caller,id,'shell',url);assert.equal(result.status,'indeterminate');assert.deepEqual(env.calls,['notte']);assert.equal(calls,1);assert.deepEqual(await env.service.retrievePublic(caller,id,'shell',url),result);assert.equal(calls,1);
 });
