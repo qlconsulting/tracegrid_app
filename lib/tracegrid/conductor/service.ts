@@ -90,7 +90,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const initial=await store.conductorSnapshot(caller);const checks=registryCapabilities(initial,clients.blockers());
       if(!checks.ready)throw new RuntimeFailure('not_configured',checks.blockers.join(' ').slice(0,3500),409);
       if(input.missionRequest.searchScope?.output.mode==='translated')throw new RuntimeFailure('tool_unavailable','Translated output requires a reviewed translation tool and its exact agent grant in the TraceGrid workflow. AnyToSpeech is not configured for this stage; no translation fallback was run.',409);
-      const roles: [string,string][]=[['a1','Plan authorized collection and consolidate only the requested analytical features.'],['a6','Validate relevance, quotations, source categories, provenance and publication dates of the collected records.'],['a11','Independently review the consolidated result, citations, language, scope and limitations. Reject unsupported completion.']];
+      const roles: [string,string][]=[['a1','Plan authorized collection and consolidate only the requested analytical features.'],['a6','Validate relevance, quotations, source categories, provenance and publication dates. Search with the collector’s tools when a claim needs an independent check.'],['a11','Independently review the consolidated result, citations, language, scope and limitations. Reject unsupported completion.']];
       run.agents=roles.map(([id,task])=>{const agent=initial.agents.find(item=>item.id===id)!;return {id,name:agent.name,task,expertise:[agent.role],status:'selected',toolIds:[]};});
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');

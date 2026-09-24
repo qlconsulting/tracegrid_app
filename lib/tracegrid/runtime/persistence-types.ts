@@ -6,6 +6,7 @@ import type { NetlifySource } from '../netlify-settings';
 import type { LearningEntry, CognitiveRun } from './learning';
 import { briefingSchema, emptyMission, missionDraftSchema, missionSchema, planSchema } from "../intelligence-types";
 import type { Connection, Evidence, Invocation, QAHandoff, TaskContext, ToolDefinition, ToolGrant } from "./contracts";
+import type { ToolAccessOverride } from '../tool-access';
 const generated = { generatedAt: z.string(), modelLabel: z.string(), billing: z.enum(["tracegrid-axiomforge", "teable-credits"]) };
 export const workspaceSchema = z.object({ draft: missionDraftSchema, plan: z.object({ ...generated, result: planSchema, mission: missionSchema }).nullable(), briefing: z.object({ ...generated, result: briefingSchema, missionName: z.string(), evidenceMode: z.literal("runtime-evidence") }).nullable(), activeMissionId: z.string().max(200).nullable().default(null), activeMissionStartedAt: z.string().datetime().nullable().default(null), revision:z.number().int().nonnegative().default(0) });
 export const workspacePatchSchema=workspaceSchema.pick({draft:true,plan:true,briefing:true}).partial().strict();
@@ -21,6 +22,7 @@ export type RuntimeState = {
   workspaceHistory?: {id:string;at:string;actor:string;reason:string;missionId?:string;workspace:Workspace}[];
   netlifySource?: NetlifySource | null;
   format: 1; connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
+  toolAccess?: ToolAccessOverride[];
   agents: { id: string; name: string; role: string; enabled: boolean; missionIds: string[]; configuration: Record<string, unknown> }[];
   missions: (TaskContext["mission"] & { name: string; specification: z.infer<typeof missionSchema>; lifecycleStatus?: import('../conductor/contracts').MissionLifecycleStatus; finalizedAt?: string; persistenceStatus?: 'persisted'|'pending'|'failed' })[];
   tasks: (TaskContext["task"] & { status: "queued" | "running" | "finished" | "cancelled" })[];

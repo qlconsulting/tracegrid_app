@@ -48,6 +48,7 @@ export type QAHandoff = { invocationId: string; missionId: string; taskId: strin
 export type Registry = {
   activeMissionId?:string|null;
   connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
+  providerAccess?: { scope: string; name: string; purpose: string; toolTitles: string[]; agentIds: string[] }[];
   agents: { id: string; name: string; role: string }[]; missions: { id: string; name: string }[];
   tasks: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; status: "queued" | "running" | "finished" | "cancelled" }[];
   invocations: Invocation[]; evidence: Evidence[]; handoffs: QAHandoff[]; cognitiveRuns?: CognitiveRun[];
@@ -77,6 +78,7 @@ export interface RuntimeStore {
   setConnectionHealth(connectionId: string, expectedRevision: number, health: Pick<Connection, "health" | "lastCheckedAt" | "error">): Promise<void>;
   registerTool(tool: ToolDefinition, identity: Identity): Promise<void>;
   setGrant(grant: ToolGrant, identity: Identity): Promise<void>;
+  setToolAccess(access: { scope: string; agentId: string; enabled: boolean }, identity: Identity): Promise<void>;
   createHarmlessTestTask(input: { missionId: string; agentId: string; toolId: string; connectionId: string; arguments: JsonObject; methodology?: MethodRevision }, identity: Identity): Promise<string>;
 }
 export interface IdentitySource { authenticate(request?: Request): Promise<Identity | null> }

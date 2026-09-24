@@ -6,7 +6,6 @@ import { RuntimeFailure, publicConnection, type McpOAuthCredential, type Connect
 import { mcpConfigurationSchema, apiToolInputSchema, compileInputContract, connectionInputSchema, digest, testTaskSchema, toolGrantSchema, toolIdentity } from "./validation";
 import { safeFailure } from "./sanitize";
 import { normalizeAccessToken } from "./mcp-token";
-
 export const runtimeRequestSchema = z.discriminatedUnion("action", [
   mcpConfigurationSchema,
   z.object({ action: z.literal("approve-origin"), endpoint: z.string().url().max(1000) }).strict(),
@@ -16,6 +15,7 @@ export const runtimeRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("register-api-tool"), connectionId: z.string(), tool: apiToolInputSchema }).strict(),
   z.object({ action: z.literal("review-mcp-tool"), toolId: z.string(), effect: z.enum(["read", "write", "unknown"]), approvedForHarmlessTest: z.boolean() }).strict(),
   z.object({ action: z.literal("grant"), grant: toolGrantSchema }).strict(),
+  z.object({ action: z.literal("set-tool-access"), access: z.object({ scope: z.string().min(1).max(160), agentId: z.string().min(1).max(100), enabled: z.boolean() }).strict() }).strict(),
   z.object({ action: z.literal("harmless-test"), task: testTaskSchema }).strict(),
   z.object({ action: z.literal("execute"), taskId: z.string().min(1).max(100) }).strict(),
 ]);
@@ -29,6 +29,7 @@ type RuntimeCommand =
   | { action: "register-api-tool"; connectionId: string; tool: Pick<ToolDefinition, "remoteName" | "title" | "inputSchema" | "effect" | "approvedForHarmlessTest" | "api"> }
   | { action: "review-mcp-tool"; toolId: string; effect: ToolDefinition["effect"]; approvedForHarmlessTest: boolean }
   | { action: "grant"; grant: Pick<ToolGrant, "agentId" | "connectionId" | "toolId" | "enabled"> }
+  | { action: "set-tool-access"; access: { scope: string; agentId: string; enabled: boolean } }
   | { action: "harmless-test"; task: { missionId: string; agentId: string; connectionId: string; toolId: string; arguments: JsonObject } }
   | { action: "execute"; taskId: string };
 
@@ -86,6 +87,10 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
       const connection: Connection = { ...input.connection, id: existing?.id ?? randomUUID(), revision: (existing?.revision ?? 0) + 1, health: "Not configured", lastCheckedAt: null, error: null };
       await store.configureConnection(connection, actor);
       return { connection };
+    }
+    if (input.action === "set-tool-access") {
+      await store.setToolAccess(input.access, actor);
+      return { saved: true };
     }
     if (input.action === "grant") {
       const saved = await store.registry(actor);
