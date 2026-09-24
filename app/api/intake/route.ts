@@ -6,4 +6,6 @@ import { createSourceRetrievalService } from '@/lib/tracegrid/source-retrieval/s
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 export const maxDuration=210;
-export const POST=withIdentityScope(createIntakeHandler({authenticate:request=>platformIdentity.authenticate(request),store:durableStore,service:createIntakeService(durableStore),retrieval:createSourceRetrievalService({store:durableStore,adapters:externalAdapters})}));
+const handler=withIdentityScope(createIntakeHandler({authenticate:request=>platformIdentity.authenticate(request),store:durableStore,service:createIntakeService(durableStore),retrieval:createSourceRetrievalService({store:durableStore,adapters:externalAdapters})}));
+export const POST=handler;
+export const GET=handler;

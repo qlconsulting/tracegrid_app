@@ -14,7 +14,8 @@ function failure(error:unknown){return Response.json({error:safeFailure(error)},
 async function get(request:Request){try{const actor=await platformIdentity.authenticate();if(!actor)throw new RuntimeFailure('authentication_required','Sign in to load the workspace.',401);return Response.json(new URL(request.url).searchParams.get('view')==='history'?await durableStore.workspaceHistory(actor):await durableStore.workspace(actor),{headers});}catch(error){return failure(error);}}
 async function mutate(request:Request){try{
   assertSameOriginBrowserRequest(request);const actor=await platformIdentity.authenticate();if(!actor)throw new RuntimeFailure('authentication_required','Sign in to save the workspace.',401);
-  const text=await request.text();if(text.length>150000)throw new RuntimeFailure('invalid_arguments','The workspace update is too large.',413);
+  // Bound the full draft, including extracted text, editable source cues and optional prompt artifacts.
+  const text=await request.text();if(text.length>350000)throw new RuntimeFailure('invalid_arguments','The workspace update is too large.',413);
   let body:unknown;try{body=JSON.parse(text);}catch{throw new RuntimeFailure('invalid_arguments','Send a valid workspace update.',400);}
   if(request.method==='POST'){const input=resetSchema.parse(body);return Response.json(await durableStore.resetWorkspace(actor,input.revision),{headers});}
   const input=updateSchema.parse(body);return Response.json(await durableStore.saveWorkspace(input.patch,actor,input.revision),{headers});

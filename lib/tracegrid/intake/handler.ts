@@ -14,7 +14,7 @@ import type { createSourceRetrievalService } from '../source-retrieval/service';
 import type { createIntakeService } from './service';
 import { extractDirectText, extractReferenceFile, FILE_LIMIT } from './source-extraction';
 const command=z.discriminatedUnion('operation',[
- z.object({operation:z.enum(['review','prompt']),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
+ z.object({operation:z.enum(['review','prompt','source-review','cues']),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
  z.object({operation:z.literal('source-text'),text:z.string().min(20).max(60000)}).strict(),
  z.object({operation:z.literal('source-url'),requestId:z.string().uuid(),url:z.string().min(1).max(2048)}).strict(),
 ]);
@@ -22,7 +22,9 @@ const reply=(data:unknown,status=200)=>Response.json(sanitize(data),{status,head
 export function createIntakeHandler({authenticate,store,service,retrieval}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createIntakeService>;retrieval:ReturnType<typeof createSourceRetrievalService>}){
  return async(request:Request)=>{
   try{
-   assertSameOriginBrowserRequest(request);const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to prepare a TraceGrid mission.',401);requireAdministrator(actor);
+   const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to prepare a TraceGrid mission.',401);requireAdministrator(actor);
+   if(request.method==='GET'){const id=z.string().uuid().parse(new URL(request.url).searchParams.get('requestId'));return reply(await store.intakeRead(actor,id));}
+   assertSameOriginBrowserRequest(request);
    if(request.headers.get('content-type')?.startsWith('multipart/form-data')){
     const reader=request.body?.getReader();if(!reader)throw new RuntimeFailure('invalid_arguments','Select a reference document.',400);const chunks:Uint8Array[]=[];let bytes=0;
     try{while(true){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>FILE_LIMIT+65536){await reader.cancel();throw new RuntimeFailure('invalid_arguments','Upload a document no larger than 10 MB.',413);}chunks.push(part.value);}}finally{reader.releaseLock();}
@@ -30,7 +32,7 @@ export function createIntakeHandler({authenticate,store,service,retrieval}:{auth
    }
    const raw=await readConductorBody(request);const input=command.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));
    if(input.operation==='source-text')return reply({source:extractDirectText(input.text)});
-   if(input.operation==='review'||input.operation==='prompt'){const result=await service.prepare(actor,input.requestId,input.operation,input.mission);return reply(result);}
+   if(input.operation==='review'||input.operation==='prompt'||input.operation==='source-review'||input.operation==='cues'){const result=await service.prepare(actor,input.requestId,input.operation,input.mission);return reply(result);}
    const caller=traceGridCaller(actor);
    return await withConductorScope(caller,async()=>{
     const sourceInput=input as {operation:'source-url';requestId:string;url:string};

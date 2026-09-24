@@ -10,6 +10,22 @@ Public URL recovery is exposed to the signed `POST /api/conductor` bridge as `ac
 
 Before a mission starts, the guided intake can ground an explicit objective and at least three of Who, What, When, Where and Why. Each accepted cue keeps an exact quote and origin. Missing or vague details remain clarification requests. Optional AxiomForge prompt generation returns a supplemental master prompt, task prompt and rubric; it does not grant tools or replace the locked Mission Conductor foundation. Changing mission scope, references, features or skills invalidates the saved preparation receipt.
 
+## Request workspace and automatic suggestions
+
+The grounded-request panel follows StratSight’s request-workspace interaction in TraceGrid’s existing colors: source context, conversation, a five-point Who/What/When/Where/Why spectrum, editable details, readiness, and optional AxiomForge artifacts. The other Mission Intake controls remain available.
+
+Pasted text, extracted uploads, public URL results, and edits to supporting material automatically enter a debounced source review. URL input starts governed retrieval only after a complete HTTPS address has settled. Failed or unavailable retrieval is shown explicitly; no text or successful provider outcome is invented. An uncertain retrieval reuses its saved request ID when checked again.
+
+`POST /api/intake` supports `source-review` and `cues` in addition to explicit `review` and `prompt`. Source review and cue previews use the existing Conductor, locked governance, mandatory isolated learning, and journal. They never create a mission-readiness receipt. A saved source review is keyed to the source fingerprint and reused without another generation. `GET /api/intake?requestId=…` reads an owned operation without dispatch; uncertain operations are not replayed by giving them a new ID.
+
+Source suggestions can fill an otherwise empty mission name, proposed description, collection focus, keywords, source categories, literal coverage dates, and an explicitly stated time zone. Each suggestion retains a supporting quote. Priority, confidence, requested analytical outputs, language, skills, and tool permissions remain human choices. Date suggestions need valid literal ISO dates in the source; retrieval timestamps never supply event dates. A proposed description does not count as the user’s objective until explicitly adopted, edited, or replaced by their request.
+
+The spectrum shows each cue’s origin and supporting excerpt. Tapping a point opens its editor. Explicit edits and deliberate clears remain authoritative across later reviews and source replacements. Other edited form fields retain human ownership, including an explicit choice to leave a field empty. Late responses merge into the current draft; changed-source results and stale qualification/prompt results are discarded. Replacing a source clears its old machine-filled values while preserving human work. Editing extracted supporting text removes the old file/URL provenance from that edited draft.
+
+Every meaningful change invalidates the qualification and prompt. Readiness still requires explicit human direction plus three grounded descriptors, with exact quotations checked server-side. Native execution takes its objective from the server’s qualified request and includes the user conversation and direct descriptor edits. Source review alone never starts collection or establishes verified intelligence.
+
+Verification includes regression tests for source grounding, human ownership, deliberate blanks, uncertain-operation idempotency, caller isolation, learning prerequisites and stale receipts. Browser checks use controlled intake responses for text, URL, upload and supporting-material paths, delayed responses, prompt controls, saved-draft reload and mobile layout. Those checks do not demonstrate live provider retrieval or live AI generation.
+
 ## Run a mission
 
 The Missions screen preserves the mission objective, focus, dates, time zone, target confidence, requested outputs, supporting material and selected agent skills. **Run mission** creates a durable execution record. **Generate plan only** remains a separate Teable-credit operation and never reports intelligence collection as completed.

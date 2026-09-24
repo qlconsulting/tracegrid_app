@@ -1,0 +1,55 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import type { Mission } from '../intelligence-types';
+import { descriptorKeys } from './contracts';
+import { prefillFields,sourceReviewModelSchema,type PrefillField,type SourceReview } from './prefill-contracts';
+
+export const unknownDetail=/^(?:unknown|unsure|not sure|not provided|not specified|none|n\/?a|tbd|anywhere|no preference|unspecified|i|me|we|you|they|it|us)[.!?]?$/i;
+export const normalized=(value:string)=>value.replace(/\s+/g,' ').trim().toLowerCase();
+export function exactQuote(corpus:string,quote:string){return normalized(quote).length>=3&&normalized(corpus).includes(normalized(quote));}
+export function sourceMaterial(mission:Mission){return mission.contentSource?.inputPurpose==='mission-request'?'':mission.contentSource?.text??mission.supportingMaterial??'';}
+export function sourceSnapshot(mission:Mission){return {text:sourceMaterial(mission),name:mission.contentSource?.name??'Direct reference',kind:mission.contentSource?.kind??'text',url:mission.contentSource?.url??null,resolvedUrl:mission.contentSource?.resolvedUrl??null,retrievalId:mission.contentSource?.browserRetrieval?.requestId??null};}
+export function sourceKey(mission:Mission){return bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(sourceSnapshot(mission)))));}
+export function isAutoField(mission:Mission,field:PrefillField){return Boolean(mission.intake?.autoFields?.includes(field)&&!mission.intake?.humanFields?.includes(field));}
+export function currentSourceReview(mission:Mission){const review=mission.intake?.sourceReview;return sourceMaterial(mission).length>=20&&review?.sourceKey===sourceKey(mission)?review:undefined;}
+function realDate(value:string){const date=new Date(`${value}T00:00:00Z`);return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
+/** Source cues remain contextual suggestions; source metadata never supplies a user's objective. */
+export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
+ const parsed=sourceReviewModelSchema.parse(raw);const source=sourceMaterial(mission);
+ for(const key of descriptorKeys){const cue=parsed.descriptors[key];if(cue&&(!exactQuote(source,cue.quote)||unknownDetail.test(cue.value.trim())))parsed.descriptors[key]=null;}
+ for(const field of prefillFields){const suggestion=parsed.suggestions[field];if(suggestion&&!exactQuote(source,suggestion.quote))parsed.suggestions[field]=null;}
+ for(const field of ['startDate','endDate'] as const){const item=parsed.suggestions[field];if(item&&(!realDate(item.value)||!item.quote.includes(item.value)))parsed.suggestions[field]=null;}
+ if(parsed.suggestions.startDate&&parsed.suggestions.endDate&&parsed.suggestions.endDate.value<parsed.suggestions.startDate.value){parsed.suggestions.startDate=null;parsed.suggestions.endDate=null;}
+ const zone=parsed.suggestions.timeZone;if(zone){try{if(!zone.quote.includes(zone.value))throw Error();new Intl.DateTimeFormat('en',{timeZone:zone.value});}catch{parsed.suggestions.timeZone=null;}}
+ const keywords=parsed.suggestions.keywords;if(keywords){keywords.value=keywords.value.filter(value=>exactQuote(keywords.quote,value));if(!keywords.value.length)parsed.suggestions.keywords=null;}
+ return {...parsed,count:descriptorKeys.filter(key=>parsed.descriptors[key]).length,sourceKey:sourceKey(mission),reviewedAt:new Date().toISOString()};
+}
+const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+function emptyField(mission:Mission,field:PrefillField){const value=mission[field];return value===undefined||value===''||Array.isArray(value)&&!value.length||field==='sourceScope'&&!mission.sourceScope?.explicit&&mission.sourceScope?.mode!=='selected';}
+function clearAutoFields(mission:Mission):Mission {
+ const next=structuredClone(mission);for(const field of next.intake?.autoFields??[]){if(next.intake?.humanFields?.includes(field))continue;if(['name','description','startDate','endDate'].includes(field))(next as unknown as Record<string,unknown>)[field]='';else if(field==='keywords'||field==='focus')next[field]=[];else if(field==='sourceScope')next.sourceScope={mode:'all',sources:[],explicit:false};else delete next.timeZone;}
+ if(next.intake)next.intake={...next.intake,autoFields:[],sourceReview:undefined,sourceReviewId:undefined,qualificationId:undefined,qualification:undefined,prompt:undefined};return next;
+}
+/** Run against the latest draft, not the snapshot that began the asynchronous review. */
+export function applySourcePrefill(current:Mission,review:SourceReview,operationId:string):Mission {
+ if(sourceKey(current)!==review.sourceKey)return current;
+ const next=clearAutoFields(current);const applied:PrefillField[]=[];
+ for(const field of prefillFields){const suggestion=review.suggestions[field];if(!suggestion||next.intake?.humanFields?.includes(field)||!emptyField(next,field))continue;(next as unknown as Record<string,unknown>)[field]=structuredClone(suggestion.value);applied.push(field);}
+ next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,autoFields:applied,sourceReview:review,sourceReviewId:operationId,qualificationId:undefined,qualification:undefined,prompt:undefined};return next;
+}
+/** Every ordinary form edit owns its field, even if the user clears or restores its prior value. */
+export function humanDraftEdit(previous:Mission,proposed:Mission):Mission {
+ let next=structuredClone(proposed);const changed=prefillFields.filter(field=>!same(previous[field],next[field]));
+ const humanFields=[...new Set([...(previous.intake?.humanFields??[]),...(next.intake?.humanFields??[]),...changed])];
+ next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,humanFields,autoFields:(next.intake?.autoFields??[]).filter(field=>!humanFields.includes(field)),qualificationId:undefined,qualification:undefined,prompt:undefined};
+ // Editing supporting material turns it into explicitly edited source text rather than retaining old URL/file provenance.
+ if(previous.supportingMaterial!==next.supportingMaterial&&same(previous.contentSource,next.contentSource)){next.contentSource=undefined;next.intake.sourceRequest=undefined;}
+ if(sourceKey(previous)!==sourceKey(next))next=clearAutoFields(next);
+ return next;
+}
+export function displayedDescriptors(mission:Mission,context?:import('./contracts').Qualification){
+ const review=currentSourceReview(mission);return Object.fromEntries(descriptorKeys.map(key=>{
+  if(Object.prototype.hasOwnProperty.call(mission.intake?.details??{},key)){const value=mission.intake!.details![key]?.trim()??'';return [key,value.length>=3&&!unknownDetail.test(value)?{value,quote:value,origin:'request' as const}:null];}
+  return [key,context?context.descriptors[key]:review?.descriptors[key]??null];
+ })) as import('./contracts').Qualification['descriptors'];
+}

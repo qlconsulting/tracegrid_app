@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { prefillFields,sourceReviewSchema,type SourceReview } from './prefill-contracts';
 export const descriptorKeys = ['who','what','when','where','why'] as const;
 export const descriptorSchema = z.object({value:z.string().min(1).max(600),quote:z.string().min(1).max(1200),origin:z.enum(['request','source','scope'])}).strict().nullable();
 export const descriptorsSchema=z.object({who:descriptorSchema,what:descriptorSchema,when:descriptorSchema,where:descriptorSchema,why:descriptorSchema}).strict();
@@ -6,10 +7,16 @@ export const qualificationModelSchema=z.object({descriptors:descriptorsSchema,ob
 export const qualificationSchema=qualificationModelSchema.extend({ready:z.boolean(),count:z.number().int().min(0).max(5),missing:z.array(z.enum(descriptorKeys)),clarifications:z.array(z.string().max(600)).max(4)}).strict();
 export const promptArtifactSchema=z.object({master:z.string().min(20).max(30000),task:z.string().min(20).max(20000),rubric:z.string().min(20).max(15000),model:z.string().min(1).max(200),generatedAt:z.string().datetime()}).strict();
 export const intakeSettingsSchema=z.object({
- details:z.object({who:z.string().max(1200),what:z.string().max(1200),when:z.string().max(1200),where:z.string().max(1200),why:z.string().max(1200)}).strict().optional(),
- messages:z.array(z.object({role:z.enum(['user','assistant']),content:z.string().min(1).max(4000)}).strict()).max(30).optional(),
- axiomEnabled:z.boolean().default(false),qualificationId:z.string().uuid().optional(),prompt:promptArtifactSchema.optional(),
+ details:z.object({who:z.string().max(1200),what:z.string().max(1200),when:z.string().max(1200),where:z.string().max(1200),why:z.string().max(1200)}).partial().strict().optional(),
+ humanFields:z.array(z.enum(prefillFields)).max(8).optional(),
+ autoFields:z.array(z.enum(prefillFields)).max(8).optional(),
+ sourceReview:sourceReviewSchema.optional(),sourceReviewId:z.string().uuid().optional(),
+ sourceRequest:z.object({url:z.string().max(8000),requestId:z.string().uuid()}).strict().optional(),
+ qualification:qualificationSchema.optional(),
+ messages:z.array(z.object({role:z.enum(['user','assistant']),content:z.string().min(1).max(6000)}).strict()).max(30).optional(),
+ axiomEnabled:z.boolean().default(false),
+ draft:z.string().max(6000).optional(),qualificationId:z.string().uuid().optional(),prompt:promptArtifactSchema.optional(),
 }).strict();
 export type Qualification=z.infer<typeof qualificationSchema>;
 export type PromptArtifact=z.infer<typeof promptArtifactSchema>;
-export type StoredIntakeOperation={id:string;subject:string;digest:string;operation:'review'|'prompt';createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};
+export type StoredIntakeOperation={id:string;subject:string;digest:string;operation:'review'|'prompt'|'source-review'|'cues';sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};

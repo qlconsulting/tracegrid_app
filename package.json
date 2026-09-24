@@ -12,8 +12,8 @@
     "lint": "eslint .",
     "test:ai": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts",
     "test:runtime": "node --conditions=react-server --import tsx --test tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts",
-    "test:tracegrid": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-lifecycle.test.ts",
-    "test:conductor": "node --conditions=react-server --import tsx --test tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-lifecycle.test.ts",
+    "test:tracegrid": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-lifecycle.test.ts",
+    "test:conductor": "node --conditions=react-server --import tsx --test tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-lifecycle.test.ts",
     "test:storage-live": "node --conditions=react-server --import tsx tests/tracegrid-storage-live.ts"
   },
   "dependencies": {
@@ -21,6 +21,7 @@
     "@hookform/resolvers": "3.10.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@mozilla/readability": "^0.6.0",
+    "@noble/hashes": "^2.4.0",
     "@radix-ui/react-accordion": "1.2.2",
     "@radix-ui/react-alert-dialog": "1.1.4",
     "@radix-ui/react-aspect-ratio": "1.1.1",

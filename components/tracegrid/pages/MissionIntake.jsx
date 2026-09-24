@@ -12,7 +12,10 @@ import { WorkspaceHistory } from '@/components/tracegrid/WorkspaceHistory';
 import { MissionConsole, missionCommand } from '@/components/tracegrid/MissionConsole';
 import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
 import { featureIds } from '@/lib/tracegrid/conductor/contracts';
-import { descriptorKeys } from '@/lib/tracegrid/intake/contracts';
+import { GroundedRequest, SourceFieldHint } from '@/components/tracegrid/GroundedRequest';
+import { isAutoField } from '@/lib/tracegrid/intake/prefill';
+import { prefillFields } from '@/lib/tracegrid/intake/prefill-contracts';
+import { missionRequestText } from '@/lib/tracegrid/intake/qualification';
 import { sourceScopeGroups, sourceScopeExplanation } from '@/lib/tracegrid/source-governance';
 
 const MissionIntake = () => {
@@ -27,13 +30,11 @@ const MissionIntake = () => {
   const [history, setHistory] = useState([]);
   const [preflight, setPreflight] = useState(null);
   const [intakeBusy, setIntakeBusy] = useState(false);
-  const [intakeResult, setIntakeResult] = useState(null);
-  const [referenceType, setReferenceType] = useState('text');
-  const [referenceError, setReferenceError] = useState('');
   const [keywordText,setKeywordText]=useState((mission.keywords||[]).join(', '));
   const lastWorkspaceRevision=useRef(-1);
-  useEffect(()=>{if(lastWorkspaceRevision.current===workspace.revision)return;lastWorkspaceRevision.current=workspace.revision;setKeywordText((workspace.draft.keywords||[]).join(', '));setIntakeResult(null);setError('');setReferenceError('');setReferenceType('text');},[workspace.revision,workspace.draft.keywords]);
-  const detailLabels = {who:'Who',what:'What',when:'When',where:'Where',why:'Why'};
+  const keywordValues=JSON.stringify(mission.keywords||[]);
+  useEffect(()=>{setKeywordText(JSON.parse(keywordValues).join(', '));},[keywordValues]);
+  useEffect(()=>{if(lastWorkspaceRevision.current===workspace.revision)return;lastWorkspaceRevision.current=workspace.revision;setError('');},[workspace.revision]);
   const sourceScope = mission.sourceScope || { mode:'all', sources:[], explicit:false };
   const setSourceScope = value => updateField('sourceScope', value);
   const toggleSource = id => { const selected = sourceScope.sources.includes(id); const sources = selected ? sourceScope.sources.filter(item => item !== id) : [...sourceScope.sources, id]; setSourceScope({ mode:sources.length ? 'selected' : 'all', sources, explicit:true }); };
@@ -49,12 +50,13 @@ const MissionIntake = () => {
     return () => { cancelled = true; };
   }, [runId]);
   const openRun = (id, start = false) => { setAutoStart(start); setRunId(id); window.history.replaceState(null, '', id ? `/mission?run=${encodeURIComponent(id)}` : '/mission'); };
-  const updateField = (key, value) => updateDraft({ ...mission, [key]: value });
+  const updateField = (key, value) => updateDraft(current => ({ ...current, [key]: value, ...(prefillFields.includes(key)?{intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,humanFields:[...new Set([...(current.intake?.humanFields||[]),key])]}}:{}) }));
 
   const initializeCollection = async (event, planOnly = false) => {
     event.preventDefault();
-    if (isGenerating || !ready) return;
-    const parsed = missionSchema.safeParse(mission);
+    if (isGenerating || intakeBusy || !ready) return;
+    if(isAutoField(mission,'description')&&!missionRequestText(mission).trim()){setError('Approve the proposed objective or write your own request before continuing.');return;}
+    const parsed = missionSchema.safeParse(planOnly&&mission.intake?{...mission,description:missionRequestText(mission)}:mission);
     if (!parsed.success) {
       setError(parsed.error.issues[0].message);
       return;
@@ -62,7 +64,7 @@ const MissionIntake = () => {
     setError('');
     setIsGenerating(true);
     try {
-      if (!planOnly && !mission.intake?.qualificationId) throw new Error('Review the grounded mission details before running the mission.');
+      if (!planOnly && (!mission.intake?.qualificationId||!mission.intake?.qualification?.ready)) throw new Error('Review the grounded mission details before running the mission.');
       if (planOnly) {
         const plan = await requestIntelligence('plan', parsed.data);
         await savePlan(plan);
@@ -95,26 +97,22 @@ const MissionIntake = () => {
 
       {history.length > 0 && <section className="mb-6 rounded-xl border border-slate-800 p-5"><h2 className="mb-3 font-medium text-white">Saved missions</h2><div className="space-y-2">{history.map(run => <button key={run.id} type="button" onClick={() => openRun(run.id)} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 p-3 text-left"><span className="text-sm text-slate-200">{run.name}</span><span className="text-xs text-slate-400">{run.status} · {new Date(run.updatedAt).toLocaleString()}</span></button>)}</div></section>}
       {preflight?.blockers?.length > 0 && <div role="status" className="mb-5 rounded-lg border border-amber-500/30 p-4 text-sm text-amber-200">{preflight.blockers.map((blocker, index) => <p key={index}>{blocker}</p>)}</div>}
-      <GlassPanel className="p-8">
-        <form className="space-y-8" onSubmit={event => initializeCollection(event)}>
+      <GlassPanel className="p-3 sm:p-8">
+        <form onSubmit={event => initializeCollection(event)}>
+          <fieldset disabled={saving||isGenerating||!ready} className="min-w-0 space-y-8">
           {error && <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
-          <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-medium text-white">Ground the request</h2><p className="mt-1 text-xs text-slate-400">TraceGrid needs a clear objective and at least three grounded details across Who, What, When, Where and Why.</p></div><button type="button" disabled={intakeBusy||!ready} onClick={async()=>{setIntakeBusy(true);setReferenceError('');try{const result=await fetch('/api/intake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'review',requestId:crypto.randomUUID(),mission})});const data=await result.json();if(!result.ok||data.status!=='completed')throw new Error(data.error||data.qualification?.answer||'The request still needs clarification.');setIntakeResult(data.qualification);updateDraft({...mission,intake:{...(mission.intake||{}),qualificationId:data.id}});toast.success(data.qualification?.ready?'Request grounded.':'Add the requested clarifications.');}catch(failure){setReferenceError(failure.message)}finally{setIntakeBusy(false)}}} className="rounded-lg bg-cyan-600 px-4 py-2 text-sm text-white disabled:opacity-50">{intakeBusy?'Reviewing…':'Review request'}</button></div>
-            <div className="grid gap-3 md:grid-cols-2">{descriptorKeys.map(key=><label key={key} className="text-xs uppercase tracking-wide text-slate-400">{detailLabels[key]}<input aria-label={detailLabels[key]} value={mission.intake?.details?.[key]||''} onChange={event=>updateField('intake',{...(mission.intake||{}),details:{...(mission.intake?.details||{}),[key]:event.target.value},qualificationId:undefined})} placeholder="Optional explicit detail" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm normal-case tracking-normal text-white" /></label>)}</div>
-            {intakeResult&&<div className="mt-4 rounded-lg border border-slate-700 p-3 text-sm text-slate-300"><p>{intakeResult.answer}</p>{intakeResult.clarifications?.map(item=><p key={item} className="mt-1 text-amber-200">{item}</p>)}</div>}
-            {referenceError&&<p role="alert" className="mt-3 text-sm text-red-300">{referenceError}</p>}
-            <div className="mt-5 border-t border-slate-700/70 pt-4"><div className="mb-3 flex flex-wrap gap-2">{['text','url','file'].map(type=><button key={type} type="button" onClick={()=>setReferenceType(type)} className={`rounded-md border px-3 py-1.5 text-xs ${referenceType===type?'border-cyan-400 text-cyan-200':'border-slate-700 text-slate-400'}`}>{type==='text'?'Paste text':type==='url'?'Public URL':'Upload file'}</button>)}</div>{referenceType==='text'&&<textarea aria-label="Reference text" value={mission.supportingMaterial||''} onChange={event=>updateField('supportingMaterial',event.target.value)} maxLength={60000} rows={4} className="w-full rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-sm text-white" placeholder="Paste public reference text (20–60,000 characters)." />}{referenceType==='url'&&<div className="flex gap-2"><input aria-label="Public reference URL" value={mission.contentSource?.url||''} onChange={event=>updateField('contentSource',{name:event.target.value,kind:'url',url:event.target.value,text:'Pending public retrieval',inputPurpose:'source-material'})} className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-sm text-white" placeholder="https://example.org/public-page" /><button type="button" disabled={intakeBusy||!mission.contentSource?.url} onClick={async()=>{setIntakeBusy(true);try{const response=await fetch('/api/intake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'source-url',requestId:crypto.randomUUID(),url:mission.contentSource.url})});const data=await response.json();if(!response.ok)throw new Error(data.error||data.recovery?.blockers?.[0]);updateDraft({...mission,contentSource:data.source,supportingMaterial:data.source.text});toast.success('Reference loaded into the draft.')}catch(failure){setReferenceError(failure.message)}finally{setIntakeBusy(false)}}} className="rounded-lg border border-cyan-500/30 px-3 py-2 text-sm text-cyan-200 disabled:opacity-50">{intakeBusy?'Loading…':'Load reference'}</button></div>}{referenceType==='file'&&<input aria-label="Reference file" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.csv" onChange={async event=>{const file=event.target.files?.[0];if(!file)return;setIntakeBusy(true);try{const body=new FormData();body.append('file',file);const response=await fetch('/api/intake',{method:'POST',body});const data=await response.json();if(!response.ok)throw new Error(data.error);updateDraft({...mission,contentSource:data.source,supportingMaterial:data.source.text});toast.success('Reference extracted into the draft.')}catch(failure){setReferenceError(failure.message)}finally{setIntakeBusy(false)}}} className="block w-full text-sm text-slate-300" />}</div>
-            <label className="mt-4 flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={Boolean(mission.intake?.axiomEnabled)} onChange={event=>updateField('intake',{...(mission.intake||{}),axiomEnabled:event.target.checked,qualificationId:undefined,prompt:undefined})} />Generate optional AxiomForge master prompt, task and rubric</label>{mission.intake?.axiomEnabled&&<button type="button" disabled={!mission.intake?.qualificationId||intakeBusy} onClick={async()=>{setIntakeBusy(true);try{const response=await fetch('/api/intake',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'prompt',requestId:crypto.randomUUID(),mission})});const data=await response.json();if(!response.ok||data.status!=='completed'||!data.prompt)throw new Error(data.error||'AxiomForge did not return a prompt artifact.');updateDraft({...mission,intake:{...(mission.intake||{}),qualificationId:data.id,prompt:data.prompt}});toast.success('AxiomForge prompt ready.')}catch(failure){setReferenceError(failure.message)}finally{setIntakeBusy(false)}}} className="mt-3 rounded-lg border border-violet-400/30 px-3 py-2 text-sm text-violet-200">Generate AxiomForge prompt</button>}
-          </div>
+          <GroundedRequest disabled={isGenerating||saving} onBusyChange={setIntakeBusy} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4 md:col-span-2">
               <label className="block text-sm font-medium text-slate-300">Mission Name</label>
               <input type="text" aria-label="Mission Name" maxLength={160} value={mission.name} onChange={(event) => updateField('name', event.target.value)} className="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-hidden focus:border-cyan-500 transition-colors" placeholder="Enter a mission name" />
+              <SourceFieldHint mission={mission} field="name" />
             </div>
 
             <div className="space-y-4 md:col-span-2">
               <label className="block text-sm font-medium text-slate-300">Mission Description</label>
               <textarea aria-label="Mission Description" maxLength={6000} value={mission.description} onChange={(event) => updateField('description', event.target.value)} className="w-full h-32 bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-hidden focus:border-cyan-500 transition-colors" placeholder="Define objective boundaries and specific intelligence requirements..." />
+              <SourceFieldHint mission={mission} field="description" updateDraft={updateDraft} />
             </div>
 
             <div className="space-y-4">
@@ -129,6 +127,7 @@ const MissionIntake = () => {
 
             <div className="space-y-4">
               <label className="block text-sm font-medium text-slate-300">Time Window</label>
+              <SourceFieldHint mission={mission} field="startDate" /><SourceFieldHint mission={mission} field="endDate" />
               <div className="flex gap-2">
                 <input type="date" aria-label="Start date" value={mission.startDate} onChange={(event) => updateField('startDate', event.target.value)} className="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-3 py-2.5 text-slate-300 focus:outline-hidden focus:border-cyan-500" />
                 <span className="flex items-center text-slate-500">to</span>
@@ -138,6 +137,7 @@ const MissionIntake = () => {
 
             <div className="space-y-4 md:col-span-2">
               <label className="block text-sm font-medium text-slate-300">Collection Focus</label>
+              <SourceFieldHint mission={mission} field="focus" />
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {['News', 'Social Media', 'Government', 'Corporate', 'Academic', 'Dark Web', 'Documents', 'Images'].map(type => (
                   <label key={type} className="flex items-center gap-2 p-3 rounded-lg border border-slate-700/50 bg-slate-800/30 cursor-pointer hover:bg-slate-800/80 transition-colors">
@@ -151,6 +151,7 @@ const MissionIntake = () => {
             <div className="space-y-4 md:col-span-2 rounded-xl border border-slate-700/70 bg-slate-900/30 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3"><div><label className="block text-sm font-medium text-slate-300">Source Scope</label><p className="mt-1 max-w-3xl text-xs leading-5 text-slate-500">{sourceScopeExplanation}</p></div><div className="flex gap-2"><button type="button" onClick={selectAllSources} className={`rounded-md border px-3 py-1.5 text-xs ${sourceScope.mode==='all'&&sourceScope.explicit?'border-cyan-400 text-cyan-200':'border-slate-700 text-slate-400'}`}>All Sources</button><button type="button" onClick={clearSourceScope} className="rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-400">Clear Sources</button></div></div>
               <p className="text-xs text-slate-500">{sourceScope.mode==='selected'?`${sourceScope.sources.length} source categories selected.`:sourceScope.explicit?'All authorized and available source categories will be considered.':'No user preference; the Conductor will use authorized and available sources appropriate to the mission.'}</p>
+              <SourceFieldHint mission={mission} field="sourceScope" />
               <div className="grid gap-5 md:grid-cols-2">{sourceScopeGroups.map(group=><fieldset key={group.id}><legend className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">{group.label}</legend><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{group.items.map(([id,label])=><label key={id} className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={sourceScope.sources.includes(id)} onChange={()=>toggleSource(id)} className="rounded-sm border-slate-600 bg-slate-950 text-cyan-500" />{label}</label>)}</div></fieldset>)}</div>
             </div>
 
@@ -170,12 +171,12 @@ const MissionIntake = () => {
                 <span>High Certainty (100%)</span>
               </div>
             </div>
-            <div className="space-y-2 md:col-span-2"><label className="block text-sm font-medium text-slate-300">Optional keyword search</label><input aria-label="Optional keyword search" value={keywordText} onChange={event=>setKeywords(event.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-2.5 text-white" placeholder="Enter keywords separated by commas" /><p className="text-xs text-slate-500">Keywords guide authorized source searches and remain separate from evidence validation.</p></div>
+            <div className="space-y-2 md:col-span-2"><label className="block text-sm font-medium text-slate-300">Optional keyword search</label><input aria-label="Optional keyword search" value={keywordText} onChange={event=>setKeywords(event.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-2.5 text-white" placeholder="Enter keywords separated by commas" /><p className="text-xs text-slate-500">Keywords guide authorized source searches and remain separate from evidence validation.</p><SourceFieldHint mission={mission} field="keywords" /></div>
           </div>
 
           <div className="space-y-5">
             <label className="block text-sm text-slate-300">Output language<select aria-label="Output language" value={mission.outputLanguage?.mode==='translated'?mission.outputLanguage.language:'original'} onChange={event=>updateField('outputLanguage',{mode:event.target.value==='original'?'original':'translated',language:event.target.value==='original'?'en':event.target.value})} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900 p-3"><option value="original">Original language</option><option value="en">Translated · English</option><option value="es">Translated · Spanish</option><option value="fr">Translated · French</option><option value="ar">Translated · Arabic</option></select><span className="mt-1 block text-xs text-slate-500">Original quotations are preserved. Translated execution requires a reviewed translation integration.</span></label>
-            <label className="block text-sm text-slate-300">Time zone<input aria-label="Mission time zone" value={mission.timeZone || 'America/Los_Angeles'} onChange={event => updateField('timeZone', event.target.value)} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-2.5 text-white" /><span className="mt-1 block text-xs text-slate-500">Calendar dates use this time zone, including daylight saving time.</span></label>
+            <label className="block text-sm text-slate-300">Time zone<input aria-label="Mission time zone" value={mission.timeZone || 'America/Los_Angeles'} onChange={event => updateField('timeZone', event.target.value)} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-2.5 text-white" /><span className="mt-1 block text-xs text-slate-500">Calendar dates use this time zone, including daylight saving time.</span></label><SourceFieldHint mission={mission} field="timeZone" />
             <fieldset><legend className="mb-3 text-sm font-medium text-slate-300">Requested intelligence outputs</legend><div className="grid grid-cols-2 gap-3 md:grid-cols-3">{featureIds.filter(id => id !== 'export').map(id => <label key={id} className="flex items-center gap-2 rounded-lg border border-slate-700/50 p-3 text-sm capitalize text-slate-300"><input type="checkbox" checked={Boolean((mission.features || defaultMissionFeatures)[id])} onChange={event => updateField('features', { ...(mission.features || defaultMissionFeatures), [id]: event.target.checked })} />{id}</label>)}</div></fieldset>
             <label className="block text-sm text-slate-300">Supporting material <span className="text-slate-500">(optional)</span><textarea aria-label="Supporting material" value={mission.supportingMaterial || ''} onChange={event => updateField('supportingMaterial', event.target.value)} maxLength={60000} rows={4} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3 text-white" placeholder="Source text or context for the agents. Supporting material is not a substitute for collected evidence." /></label>
           </div>
@@ -187,12 +188,13 @@ const MissionIntake = () => {
             <button type="button" disabled={!ready || saving || isGenerating} onClick={async () => { try { await saveDraft(); toast.success('Draft saved to TraceGrid.'); } catch (failure) { setError(failure.message); } }} className="px-6 py-2.5 rounded-lg font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
               Save Draft
             </button>
-            <button type="button" disabled={isGenerating || saving || !ready} onClick={event => initializeCollection(event, true)} className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 disabled:opacity-50">Generate plan only</button>
-            <button type="submit" disabled={isGenerating || saving || !ready} className="px-6 py-2.5 rounded-lg font-medium bg-cyan-600 hover:bg-cyan-500 text-white shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait">
+            <button type="button" disabled={isGenerating || intakeBusy || saving || !ready} onClick={event => initializeCollection(event, true)} className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 disabled:opacity-50">Generate plan only</button>
+            <button type="submit" disabled={isGenerating || intakeBusy || saving || !ready} className="px-6 py-2.5 rounded-lg font-medium bg-cyan-600 hover:bg-cyan-500 text-white shadow-[0_0_15px_rgba(139,92,246,0.3)] transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-wait">
               <SafeIcon name={isGenerating ? 'Loader' : 'Play'} size={16} className={isGenerating ? 'animate-spin' : ''} />
               {isGenerating ? 'Preparing mission…' : 'Run mission'}
             </button>
           </div>
+          </fieldset>
         </form>
       </GlassPanel>
     </div>
