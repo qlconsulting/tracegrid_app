@@ -168,8 +168,33 @@ test('CustomJS HTML pages list, create, and update the documented routes', async
   assert.equal(f.calls.length, 3);
 });
 
+test('Paperguide uses the signed TraceGrid secret as x-api-key and ignores the Netlify variable', async () => {
+  const calls: { url: string; apiKey: string | null; authorization: string | null }[] = []; const keys: string[] = [];
+  const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return 'netlify-old-key'; }, fetch: async (url, init) => { calls.push({ url: String(url), apiKey: new Headers(init?.headers).get('x-api-key'), authorization: new Headers(init?.headers).get('Authorization') }); return Response.json({ ok: true }); } });
+  const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate', credential: secret }); delete paper.body;
+  assert.equal((await handle(request(paper))).status, 200);
+  assert.deepEqual(calls, [{ url: 'https://api.paperguide.ai/v1/search?query=climate', apiKey: secret, authorization: null }]);
+  assert.deepEqual(keys, []);
+  const missing = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/usage' }); delete missing.body;
+  assert.equal((await handle(request(missing))).status, 400);
+  assert.equal((await handle(request(envelope({ credential: secret })))).status, 400);
+  assert.equal(calls.length, 1);
+  const previous = process.env.PAPER_GUIDE_API_KEY;
+  process.env.PAPER_GUIDE_API_KEY = secret;
+  try {
+    let sent = '';
+    const transport = createWorkerTransport(connection('paperguide-api'), { signingKey, network: { close: async () => undefined, fetch: async (_url, init) => { sent = String(init?.body); return new Response('{}', { status: 200, headers: { 'x-tracegrid-worker': WORKER_PROTOCOL } }); } } });
+    await transport.fetch('https://api.paperguide.ai/v1/usage', { method: 'GET' });
+    const parsed = JSON.parse(sent);
+    assert.equal(parsed.credential, secret);
+    assert.equal(parsed.providerId, 'paperguide-api');
+    assert.equal(parsed.path, '/v1/usage');
+  } finally { if (previous === undefined) delete process.env.PAPER_GUIDE_API_KEY; else process.env.PAPER_GUIDE_API_KEY = previous; }
+  await assert.rejects(() => createWorkerTransport(connection('paperguide-api'), { signingKey, network: { close: async () => undefined, fetch: async () => new Response(null) } }).fetch('https://api.paperguide.ai/v1/usage', { method: 'GET' }), { code: 'authentication_required' });
+});
+
 test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enforces bounded task defaults', async () => {
-  const f = fixture(); const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate' }); delete paper.body;
+  const f = fixture(); const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate', credential: secret }); delete paper.body;
   assert.equal((await f.handle(request(paper))).status, 200); assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret); assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);
   const agent = envelope({ providerId: 'rtrvr-api', path: '/agent', body: JSON.stringify({ input: 'Read public information' }) });
   assert.equal((await f.handle(request(agent))).status, 200);

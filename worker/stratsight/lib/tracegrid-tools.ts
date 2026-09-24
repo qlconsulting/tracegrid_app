@@ -28,6 +28,7 @@ const envelope = z.object({
   protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
   headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
+  credential: z.string().min(1).max(500).optional(),
 }).strict();
 const reply = (status: number, message: string, retryAfter?: string | null) => Response.json({ error: { message } }, { status, headers: { 'Cache-Control': 'no-store', 'x-tracegrid-worker': protocol, ...(retryAfter && /^\d{1,6}$/.test(retryAfter) ? { 'Retry-After': retryAfter } : {}) } });
 
@@ -190,8 +191,10 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
     let data: z.infer<typeof envelope>;
     try { data = envelope.parse(JSON.parse(raw)); } catch { return reply(400, 'Unsupported worker request.'); }
     const provider = providers[data.providerId];
-    const key = options.env(provider.key);
-    if (!key || /[\r\n]/.test(key)) return reply(503, 'The provider credential is not available in this Netlify deployment.');
+    const teableKey = data.providerId === 'paperguide-api';
+    if (teableKey !== Boolean(data.credential)) return reply(400, 'Unsupported worker request.');
+    const key = teableKey ? data.credential! : options.env(provider.key);
+    if (!key || /[\r\n]/.test(key)) return reply(503, teableKey ? 'The Paperguide key granted to TraceGrid is not in this signed request.' : 'The provider credential is not available in this Netlify deployment.');
     let url: URL; let method: string = data.method; let body = data.body;
     try { url = new URL(data.path, provider.endpoint); } catch { return reply(400, 'Unsupported provider path.'); }
     const expected = new URL(provider.endpoint);
