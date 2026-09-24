@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import {createDurableStore as durableStore} from '../lib/tracegrid/runtime/durable-store';
 import {controlledLearning} from './learning-fixtures';
@@ -7,6 +8,7 @@ import { createAgentRuntime } from "../lib/tracegrid/runtime/engine";
 import { initialWorkspace, type Commit, type Journal } from "../lib/tracegrid/runtime/persistence-types";
 import { administrator } from "./runtime-fixtures";
 import { seedCommit } from "./storage-fixtures";
+import { decodeJournalState, encodeJournalState, JOURNAL_STATE_LIMIT, parseCommit } from "../lib/tracegrid/runtime/journal-format";
 import type { ToolAdapter } from "../lib/tracegrid/runtime/contracts";
 function controlledJournal() {
   const rows: Commit[] = [seedCommit()]; let fail = false;
@@ -60,4 +62,13 @@ test("destination approvals persist while private and credential-bearing URLs ar
   await store.approveOrigin("https://approved.example.test/mcp", administrator);
   assert((await createDurableStore(db.journal).approvedOrigins()).includes("https://approved.example.test"));
   for (const url of ["https://127.0.0.1/mcp", "http://public.example.test/mcp", "https://public.example.test/mcp?token=private"]) await assert.rejects(() => store.approveOrigin(url, administrator), { code: "destination_blocked" });
+});
+test("journal commits stay inside the durable text limit and still open", () => {
+  const commit = seedCommit();
+  const encoded = encodeJournalState(JSON.stringify(commit));
+  assert(encoded.startsWith("gz:"));
+  assert(encoded.length <= JOURNAL_STATE_LIMIT);
+  assert.equal(parseCommit(encoded).commitId, commit.commitId);
+  assert.equal(decodeJournalState(JSON.stringify(commit)), JSON.stringify(commit));
+  assert.throws(() => encodeJournalState(randomBytes(500000).toString("base64")), { code: "storage_unavailable" });
 });
