@@ -269,4 +269,5 @@ Available tables (id → name → schema file):
 - `tblAZ3kiy9z5nZammqU` → Mission Tool Map → `schema/table-tblAZ3kiy9z5nZammqU.json` (SQL: `"bsefETWqluitbiLBUXL"."tblAZ3kiy9z5nZammqU"`)
 - `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
+- `tblcrgK1sk5tjJEqxLN` → Combatant Media → `schema/table-tblcrgK1sk5tjJEqxLN.json` (SQL: `"bsefETWqluitbiLBUXL"."tblcrgK1sk5tjJEqxLN"`)
 
