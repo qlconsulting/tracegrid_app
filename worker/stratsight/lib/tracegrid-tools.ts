@@ -148,7 +148,8 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
     let data: z.infer<typeof envelope>;
     try { data = envelope.parse(JSON.parse(raw)); } catch { return reply(400, 'Unsupported worker request.'); }
     const provider = providers[data.providerId];
-    const key = options.env(provider.key);
+    const names = data.providerId === 'sitebeacon-api' ? [provider.key, 'SITEBEACON_API_KEY'] : [provider.key];
+    const key = names.map(name => options.env(name)).find(value => value && !/[\r\n]/.test(value));
     if (!key || /[\r\n]/.test(key)) return reply(503, 'The provider credential is not available in this Netlify deployment.');
     let url: URL; let method: string = data.method; let body = data.body;
     try { url = new URL(data.path, provider.endpoint); } catch { return reply(400, 'Unsupported provider path.'); }

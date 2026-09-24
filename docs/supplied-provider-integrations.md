@@ -11,7 +11,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | rtrvr Agent API | https://api.rtrvr.ai | `RTRVR_API_KEY`, Bearer in Netlify | POST /agent; check uses documented get_current_credits at rtrvr's HTTP/MCP endpoint |
 | Notte MCP | https://api.notte.cc/mcp/ | `NOTTE_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | NarrateAI MCP | https://mcp.narrateai.app/mcp | `NARRATE_AI_API_KEY`, x-api-key in Netlify | Live MCP discovery |
-| SiteBeacon API | https://sitebeacon.ai | `SITE_BEACON_API_KEY`, Bearer in Netlify | 15 reviewed REST contracts; 14 enabled, 1 awaiting longer job support |
+| SiteBeacon API | https://sitebeacon.ai | `SITE_BEACON_API_KEY` or `SITEBEACON_API_KEY`, Bearer in Netlify | 15 reviewed REST contracts; the npx MCP package is not spawned |
 | Creator Insights MCP | https://api.creatorinsights.in/mcp | `CREATOR_INSIGHTS_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | Search1API MCP | https://mcp.search1api.com/mcp | `SEARCH1API_KEY`, Bearer in Netlify | Live MCP discovery: search, news, crawl, sitemap, trending |
 | Rival Ads MCP | https://www.rivalads.io/api/mcp | `RIVAL_ADS_API_KEY`, Bearer in Netlify | Live MCP discovery |
@@ -22,6 +22,8 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Anything API · Yorby Account Spy | https://anything.notte.cc/mcp | Future execution would use the existing `NOTTE_API_KEY`; public inspection sends no credentials | One user-declared function, unavailable pending authoritative specification and worker support; see [Yorby setup](yorby-account-spy.md) |
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other.
+
+**SiteBeacon:** `@kumokodo/sitebeacon-mcp` 0.3.3 is a local stdio process (`npx -y @kumokodo/sitebeacon-mcp`) over `https://sitebeacon.ai`. TraceGrid does not spawn it. The same reviewed tools are the existing SiteBeacon API connection, which sends `Authorization: Bearer`. Netlify may hold the key as `SITE_BEACON_API_KEY` or the package name `SITEBEACON_API_KEY`; either name installs that one connection. The placeholder `sbk_your_key_here` was not stored. The website audit stays unavailable. Identity resolution and entity research can use it.
 
 **LocalTry:** The hosted server is `https://mcp.localtry.com/mcp`. TraceGrid uses it only for public social and web research. Discovery may return the rest of the CRM catalog, and those tools are dropped. The only registered tool is `run_social_research`. Its published inputs are `query` (2–500 characters) and `platform` (`web`, `instagram`, `facebook`, `tiktok`, `youtube`, `reddit`, `linkedin`, `pinterest`, `bluesky`, or `x`, default `web`). The workspace comes from the OAuth token. The server saves the search, so the tool is a write and needs an approved task. Signal monitoring, entity research, and narrative agents can use it. Health at `https://mcp.localtry.com/health` returned `{"ok":true,"crm":true}`. An unauthenticated `initialize` returned HTTP 401. The authorization server is `https://mcp.localtry.com` with PKCE (`S256`). No API key is stored.
 

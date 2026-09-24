@@ -227,6 +227,13 @@ test('SiteBeacon contracts route query, record IDs and request bodies through th
   assert.equal(dispatches, 14); assert.equal(f.calls.length, 14);
 });
 
+test('SiteBeacon accepts the package env name when the canonical Netlify name is absent', async () => {
+  const handle = createTraceGridWorker({ publicKey, env: name => name === 'SITEBEACON_API_KEY' ? secret : undefined, fetch: async () => Response.json({ ok: true }) });
+  const data = envelope({ providerId: 'sitebeacon-api', method: 'GET', path: '/api/agent/me' }); delete data.body;
+  assert.equal((await handle(request(data))).status, 200);
+  assert.equal((await createTraceGridWorker({ publicKey, env: () => undefined, fetch: async () => Response.json({ ok: true }) })(request(data))).status, 503);
+});
+
 test('SiteBeacon free account check never starts a search, enrichment or CRM mutation', async () => {
   const f = apiFixture(); await f.adapters.api.check(f.conn, f.tools);
   assert.equal(f.calls.length, 1); assert.equal(f.calls[0].url, 'https://sitebeacon.ai/api/agent/me'); assert.equal(f.calls[0].init.method, 'GET');
@@ -267,6 +274,8 @@ test('Netlify variable names install only catalog providers and leave platform a
   const classified = classifyNetlifyEnvironmentKeys(['NOTTE_API_KEY', 'RTRVR_API_KEY', 'PAPERGUIDE_API_KEY', 'CUSTOM_RESEARCH_KEY', 'TEABLE_APP_TOKEN', 'NETLIFY_ACCESS_TOKEN', 'TRACEGRID_WORKER_SIGNING_KEY', 'NEXT_PUBLIC_AUTH_PROVIDERS', 'AXIOM_FORGE_API_KEY', 'STRATSIGHT_PUBLIC_KEY', '']);
   assert.deepEqual(classified.providerIds, ['anything-yorby-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp']);
   assert.deepEqual(classified.unmapped, ['CUSTOM_RESEARCH_KEY']);
+  const sitebeaconAlias = classifyNetlifyEnvironmentKeys(['SITEBEACON_API_KEY', 'SITE_BEACON_API_KEY']);
+  assert.deepEqual(sitebeaconAlias.providerIds, ['sitebeacon-api']); assert.deepEqual(sitebeaconAlias.unmapped, []);
   const rows: Commit[] = [seedCommit()]; rows[0].state.connections = []; rows[0].state.tools = []; rows[0].state.grants = [];
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
