@@ -7,9 +7,22 @@ const table = `"${TRACEGRID_BASE_ID}"."tblxoLPeQMQt0CYUwoF"`;
 async function authorize() { if (machineCaller()) return; const { verifiedIdentity } = await import('./identity'); if (!await verifiedIdentity()) throw new RuntimeFailure("authentication_required", "Sign in with the authorized administrator account.", 401); }
 export async function readHeadRow() {
   await authorize();
-  const { rows } = await queryRuntimeRows(`SELECT "State" FROM ${table} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 1`);
-  if (!rows[0]?.State) throw new RuntimeFailure("storage_unavailable", "The runtime storage has not been initialized.", 503);
-  return String(rows[0].State);
+  // A failed write can leave a newer revision with an empty State. Keep the last intact snapshot and move the cursor past that hole so the next commit does not reuse the blank key.
+  const { rows } = await queryRuntimeRows(`SELECT "State", "Revision" FROM ${table} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`);
+  const intact = rows.find(row => typeof row.State === "string" && row.State.length > 0);
+  if (!intact?.State) throw new RuntimeFailure("storage_unavailable", "The runtime storage has not been initialized.", 503);
+  const intactRevision = Number(intact.Revision);
+  const maxRevision = Number(rows[0]?.Revision);
+  const state = String(intact.State);
+  if (!Number.isSafeInteger(maxRevision) || !Number.isSafeInteger(intactRevision) || maxRevision <= intactRevision) return state;
+  try {
+    const parsed = JSON.parse(state) as { version?: number };
+    if (Number.isSafeInteger(parsed.version) && parsed.version < maxRevision) {
+      parsed.version = maxRevision;
+      return JSON.stringify(parsed);
+    }
+  } catch { /* parseCommit reports an invalid snapshot. */ }
+  return state;
 }
 export async function appendCommitRow(version: number, operation: string, state: string, entityKey: string) {
   await authorize();
@@ -23,8 +36,8 @@ export async function readCompletionRows(invocationId?: string) {
   const results:string[]=[];let before:number|undefined;
   for(;;){
     const cursor=before===undefined?'':` AND "Revision" < ${before}`;
-    const {rows}=await queryRuntimeRows(`SELECT "State"::jsonb -> 'completion' AS "Completion", "Revision" FROM ${table} WHERE "Commit_Key" LIKE 'runtime:%' AND "Operation" IN ('finish-invocation', 'rejected-attempt')${condition}${cursor} ORDER BY "Revision" DESC LIMIT ${invocationId?1:100}`);
-    for(const row of rows)results.push(typeof row.Completion==='string'?row.Completion:JSON.stringify(row.Completion));
+    const {rows}=await queryRuntimeRows(`SELECT "State", "Revision" FROM ${table} WHERE "Commit_Key" LIKE 'runtime:%' AND "Operation" IN ('finish-invocation', 'rejected-attempt')${condition}${cursor} ORDER BY "Revision" DESC LIMIT ${invocationId?1:100}`);
+    for(const row of rows){if(typeof row.State!=='string'||!row.State)continue;let completion;try{completion=JSON.parse(row.State).completion;}catch{throw new RuntimeFailure('storage_unavailable','A saved evidence completion failed its provenance check.',503);}if(completion)results.push(JSON.stringify(completion));}
     if(invocationId||rows.length<100)return results;
     const next=Number(rows.at(-1)?.Revision);if(!Number.isSafeInteger(next)||next<1||before!==undefined&&next>=before)throw new RuntimeFailure('storage_unavailable','Evidence history pagination returned an invalid revision.',503);before=next;
   }
