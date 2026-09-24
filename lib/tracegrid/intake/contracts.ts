@@ -7,15 +7,17 @@ export const qualificationModelSchema=z.object({descriptors:descriptorsSchema,ob
 export const qualificationSchema=qualificationModelSchema.extend({ready:z.boolean(),count:z.number().int().min(0).max(5),missing:z.array(z.enum(descriptorKeys)),clarifications:z.array(z.string().max(600)).max(4)}).strict();
 export const promptArtifactSchema=z.object({master:z.string().min(20).max(30000),task:z.string().min(20).max(20000),rubric:z.string().min(20).max(15000),model:z.string().min(1).max(200),generatedAt:z.string().datetime()}).strict();
 export const intakeSettingsSchema=z.object({
+ sourceDrafts:z.object({tab:z.enum(['file','url','text']),purpose:z.enum(['source-material','mission-request']),url:z.string().max(2048),text:z.string().max(60000),request:z.string().max(16000),fileName:z.string().max(300).optional(),fileSize:z.number().nonnegative().max(10485760).optional()}).strict().optional(),
+ windowTimes:z.object({start:z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).optional(),end:z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).optional()}).strict().optional(),
  details:z.object({who:z.string().max(1200),what:z.string().max(1200),when:z.string().max(1200),where:z.string().max(1200),why:z.string().max(1200)}).partial().strict().optional(),
  humanFields:z.array(z.enum(prefillFields)).max(8).optional(),
  autoFields:z.array(z.enum(prefillFields)).max(8).optional(),
  sourceReview:sourceReviewSchema.optional(),sourceReviewId:z.string().uuid().optional(),
  sourceRequest:z.object({url:z.string().max(8000),requestId:z.string().uuid()}).strict().optional(),
  qualification:qualificationSchema.optional(),
- messages:z.array(z.object({role:z.enum(['user','assistant']),content:z.string().min(1).max(6000)}).strict()).max(30).optional(),
+ messages:z.array(z.object({role:z.enum(['user','assistant']),content:z.string().min(1).max(16000)}).strict()).max(30).optional(),
  axiomEnabled:z.boolean().default(false),
- draft:z.string().max(6000).optional(),qualificationId:z.string().uuid().optional(),prompt:promptArtifactSchema.optional(),
+ draft:z.string().max(16000).optional(),qualificationId:z.string().uuid().optional(),prompt:promptArtifactSchema.optional(),
 }).strict();
 export type Qualification=z.infer<typeof qualificationSchema>;
 export type PromptArtifact=z.infer<typeof promptArtifactSchema>;

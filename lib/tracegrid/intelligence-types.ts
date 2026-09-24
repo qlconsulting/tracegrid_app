@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
 import { featureIds, sourceSchema } from './conductor/contracts';
-import { sourceScopeSchema, type SourceScope } from './source-governance';
+import { sourceScopeSchema, sourceIds, type SourceScope } from './source-governance';
 import { intakeSettingsSchema } from './intake/contracts';
 
 export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
@@ -17,15 +17,17 @@ export const missionDraftSchema = z.object({
   confidence: z.number().min(50).max(100),
   skillAssignments: missionSkillAssignmentsSchema.optional(),
   timeZone: z.string().max(100).refine(value => { try { new Intl.DateTimeFormat('en', {timeZone:value}); return true; } catch { return false; } }, 'Choose a valid time zone.').optional(),
-  features: z.record(z.boolean()).refine(value => Object.keys(value).every(key => (featureIds as readonly string[]).includes(key)) && featureIds.some(key => key !== 'export' && value[key]), 'Select at least one analytical output.').optional(),
+  features: z.record(z.boolean()).refine(value => Object.keys(value).every(key => (featureIds as readonly string[]).includes(key)), 'Select supported analytical outputs.').optional(),
   supportingMaterial: z.string().max(60000).optional(),
   keywords: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
-  sourceScope: sourceScopeSchema.optional(),
+  sourceScope: sourceScopeSchema.or(z.object({mode:z.literal('selected'),sources:z.array(z.enum(sourceIds)).max(0),explicit:z.literal(true)}).strict()).optional(),
   outputLanguage:z.object({mode:z.enum(['original','translated']),language:z.enum(['en','es','fr','ar'])}).strict().optional(),
   contentSource: sourceSchema.optional(),
   intake: intakeSettingsSchema.optional(),
 });
 export const missionSchema = missionDraftSchema
+  .refine(value => !value.features || featureIds.some(key => key !== 'export' && value.features?.[key]), { message: 'Select at least one analytical output.', path: ['features'] })
+  .refine(value => !value.sourceScope || sourceScopeSchema.safeParse(value.sourceScope).success, { message: 'Select at least one source category or use All sources.', path: ['sourceScope'] })
   .refine(value => value.name.length > 0, { message: "Enter a mission name.", path: ["name"] })
   .refine(value => value.description.length >= 20, { message: "Describe the mission in at least 20 characters.", path: ["description"] })
   .refine(value => value.focus.length > 0, { message: "Select at least one collection focus.", path: ["focus"] })

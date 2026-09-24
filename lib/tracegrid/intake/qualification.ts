@@ -1,13 +1,15 @@
 import { descriptorKeys, qualificationModelSchema, type Qualification } from './contracts';
 import type { Mission } from '../intelligence-types';
+import { missionWindow } from './window';
 import { isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
 const clean=(value:string)=>value.replace(/\s+/g,' ').trim();
 const hasQuote=(haystack:string,quote:string)=>clean(quote).length>=3&&clean(haystack).toLowerCase().includes(clean(quote).toLowerCase());
 export function missionRequestText(mission:Mission){
- return [isAutoField(mission,'description')?'':mission.description,!isAutoField(mission,'keywords')&&mission.keywords?.length?`Keywords: ${mission.keywords.join(', ')}`:'',...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft?.trim()].filter(Boolean).join('\n\n');
+ const direct=mission.intake?.sourceDrafts;
+ return [...new Set([isAutoField(mission,'description')?'':mission.description,direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',!isAutoField(mission,'keywords')&&mission.keywords?.length?`Keywords: ${mission.keywords.join(', ')}`:'',...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft?.trim()].map(value=>value?.trim()).filter(Boolean))].join('\n\n');
 }
 export function sourceText(mission:Mission){return sourceMaterial(mission);}
-export function scopeText(mission:Mission){const start=isAutoField(mission,'startDate')?'':mission.startDate;const end=isAutoField(mission,'endDate')?'':mission.endDate;return start||end?`${start||'open start'} to ${end||'open end'} (${mission.timeZone??'America/Los_Angeles'})`:'';}
+export function scopeText(mission:Mission){try{const {start,end,timeZone}=missionWindow(mission);return start||end?`${start||'open start'} to ${end||'open end'} (${timeZone})`:'';}catch{return '';}}
 /** The server verifies every quoted cue. Unknowns, retrieval timestamps and model guesses never count. */
 export function groundQualification(value:unknown,mission:Mission):Qualification{
  const parsed=qualificationModelSchema.parse(value);const request=missionRequestText(mission);const source=sourceText(mission);const scope=scopeText(mission);const descriptors={...parsed.descriptors};
@@ -26,4 +28,4 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  return {...parsed,descriptors,objective,objectiveQuote:objective?parsed.objectiveQuote:null,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. You can refine the mission further or continue.`:clarifications.join(' ')};
 }
 /** Changes to intent, sources, scope, requested outputs or skills invalidate prior qualification/prompt receipts. */
-export function intakeSnapshot(mission:Mission){return {...mission,intake:{axiomEnabled:mission.intake?.axiomEnabled??false,draft:mission.intake?.draft??'',details:mission.intake?.details??{},autoFields:mission.intake?.autoFields??[],humanFields:mission.intake?.humanFields??[],messages:(mission.intake?.messages??[]).filter(message=>message.role==='user')},contentSource:mission.contentSource??null,supportingMaterial:mission.supportingMaterial??''};}
+export function intakeSnapshot(mission:Mission){return {...mission,intake:{axiomEnabled:mission.intake?.axiomEnabled??false,...(mission.intake?.windowTimes?{windowTimes:mission.intake.windowTimes}:{}),...(mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request'?{directRequest:mission.intake.sourceDrafts.request}:{}),draft:mission.intake?.draft??'',details:mission.intake?.details??{},autoFields:mission.intake?.autoFields??[],humanFields:mission.intake?.humanFields??[],messages:(mission.intake?.messages??[]).filter(message=>message.role==='user')},contentSource:mission.contentSource??null,supportingMaterial:mission.supportingMaterial??''};}
