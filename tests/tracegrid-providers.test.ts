@@ -72,6 +72,31 @@ test('CustomJS sends x-api-key and allows only the reviewed hosts and paths', as
   assert.equal(f.calls.length, 6);
 });
 
+test('CustomJS screenshot accepts the documented commands and crop and returns the PNG unchanged', async () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  const f = fixture(() => new Response(png, { headers: { 'content-type': 'image/png', 'x-ratelimit-limit': '500', 'x-ratelimit-used': '12', 'x-ratelimit-remaining': '488' } }));
+  const body = { input: { url: 'https://example.com', commands: [{ action: 'click', selector: '#accept-cookies' }, { action: 'type', selector: '#email', value: 'me@example.com' }, { action: 'wait', value: 1000 }, { action: 'scroll', value: 500 }], box: { x: 0, y: 0, width: 1200, height: 800 } } };
+  const screenshot = providerApiTools('customjs-api').find(tool => tool.remoteName === 'screenshot')!;
+  const validate = compileInputContract(screenshot.inputSchema);
+  assert.equal(validate(body), true);
+  assert.equal(validate({ input: { url: 'https://example.com', commands: [] } }), true);
+  assert.equal(validate({ input: { url: 'https://example.com', box: { x: 0, y: 0, width: 0, height: 800 } } }), false);
+  assert.equal(validate({ input: { url: 'https://example.com', commands: [{ action: 'click' }] } }), false);
+  const response = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify(body) })));
+  assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'image/png'); assert.equal(response.headers.get('x-ratelimit-remaining'), '488');
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), png);
+  const empty = envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify({ input: { url: 'https://example.com', commands: [] } }) });
+  assert.equal((await f.handle(request(empty))).status, 200);
+  const crop = envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify({ input: { url: 'https://example.com', box: { x: 0, y: 0, width: 0, height: 800 } } }) });
+  assert.equal((await f.handle(request(crop))).status, 400);
+  const click = envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify({ input: { url: 'https://example.com', commands: [{ action: 'click' }] } }) });
+  assert.equal((await f.handle(request(click))).status, 400);
+  const leaked = fixture(() => new Response(Uint8Array.from([...png, ...new TextEncoder().encode(secret)]), { headers: { 'content-type': 'image/png' } }));
+  const withheld = await leaked.handle(request(envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify({ input: { url: 'https://example.com' } }) })));
+  assert.equal(withheld.status, 502); assert(!(await withheld.text()).includes(secret));
+  assert.equal(f.calls.length, 2);
+});
+
 test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enforces bounded task defaults', async () => {
   const f = fixture(); const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate' }); delete paper.body;
   assert.equal((await f.handle(request(paper))).status, 200); assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret); assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);

@@ -75,7 +75,7 @@ function validCustomJsRequest(providerId: string, url: URL, method: string, body
   const shapes: Record<string, z.ZodTypeAny> = {
     '/html2pdf': z.object({ input: z.object({ html: text(12000), data: z.record(z.string(), z.unknown()).optional(), config: z.object({ pdfWidthMm: z.number().min(1).max(1000).optional(), pdfHeightMm: z.number().min(1).max(1000).optional() }).strict().optional() }).strict() }).strict(),
     '/markdown2pdf': z.object({ input: z.object({ markdown: text(12000) }).strict() }).strict(),
-    '/screenshot': z.object({ input: z.object({ url: z.string().url().max(2000), commands: z.array(z.object({ action: z.enum(['click', 'type', 'wait', 'scroll']), selector: text(300).optional(), value: z.union([text(500), z.number().min(0).max(60000)]).optional() }).strict()).max(10).optional(), box: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).strict().optional() }).strict() }).strict(),
+    '/screenshot': z.object({ input: z.object({ url: z.string().url().max(2000), commands: z.array(z.discriminatedUnion('action', [z.object({ action: z.literal('click'), selector: text(300) }).strict(), z.object({ action: z.literal('type'), selector: text(300), value: text(500) }).strict(), z.object({ action: z.literal('wait'), value: z.number().min(0).max(60000) }).strict(), z.object({ action: z.literal('scroll'), value: z.number().min(0).max(100000) }).strict()])).max(10).optional(), box: z.object({ x: z.number().min(0).max(20000), y: z.number().min(0).max(20000), width: z.number().gt(0).max(20000), height: z.number().gt(0).max(20000) }).strict().optional() }).strict() }).strict(),
     '/ai-scraper': z.object({ input: z.object({ goal: text(2000), maxSteps: z.number().min(1).max(30).optional(), output: z.enum(['ai_extract', 'text', 'html', 'markdown', 'screenshot']).optional(), url: z.string().url().max(2000).optional() }).strict() }).strict(),
     '/__js1-': z.object({ code: text(8000), input: text(8000).optional(), returnBinary: z.boolean().optional() }).strict(),
   };
@@ -213,8 +213,14 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
       const upstream = await (options.fetch ?? fetch)(url, { method, body, headers, redirect: 'manual', cache: 'no-store', signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]) });
       if (!upstream.ok) { await upstream.body?.cancel(); return reply(upstream.status >= 300 && upstream.status < 400 ? 502 : upstream.status, 'The provider rejected or could not complete this request. No automatic retry was made.', upstream.status === 429 ? upstream.headers.get('Retry-After') : null); }
       const outputHeaders = new Headers({ 'Cache-Control': 'no-store', 'x-tracegrid-worker': protocol });
-      for (const header of ['content-type', 'mcp-session-id', 'mcp-protocol-version', 'x-request-id']) { const value = upstream.headers.get(header); if (value && !value.includes(key)) outputHeaders.set(header, value); }
+      for (const header of ['content-type', 'mcp-session-id', 'mcp-protocol-version', 'x-request-id', 'x-ratelimit-limit', 'x-ratelimit-used', 'x-ratelimit-remaining']) { const value = upstream.headers.get(header); if (value && !value.includes(key)) outputHeaders.set(header, value); }
       if (!upstream.body) return new Response(null, { status: upstream.status, headers: outputHeaders });
+      const type = upstream.headers.get('content-type') ?? '';
+      if (type.startsWith('image/') || type.startsWith('application/pdf')) {
+        const bytes = new Uint8Array(await upstream.arrayBuffer());
+        if (bytes.byteLength > 2 * 1024 * 1024 || Buffer.from(bytes).includes(key)) return reply(502, 'The provider response was withheld.');
+        return new Response(bytes, { status: upstream.status, headers: outputHeaders });
+      }
       const decoder = new TextDecoder(); const encoder = new TextEncoder(); let pending = ''; let bytes = 0;
       const stream = upstream.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {

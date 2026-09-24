@@ -17,10 +17,15 @@ export function customJsTools(): ApiTool[] {
       config: { type: 'object', properties: { pdfWidthMm: { type: 'number', minimum: 1, maximum: 1000 }, pdfHeightMm: { type: 'number', minimum: 1, maximum: 1000 } }, additionalProperties: false },
     }, ['html']), 'unknown'),
     call('markdown-to-pdf', 'Convert Markdown to PDF', '/markdown2pdf', input({ markdown: text(12000) }, ['markdown']), 'unknown'),
-    call('screenshot', 'Capture a page screenshot', '/screenshot', input({
+    call('screenshot', 'Capture a page as PNG', '/screenshot', input({
       url: { type: 'string', format: 'uri', maxLength: 2000 },
-      commands: { type: 'array', maxItems: 10, items: { type: 'object', properties: { action: { type: 'string', enum: ['click', 'type', 'wait', 'scroll'] }, selector: text(300), value: { type: ['string', 'number'] } }, required: ['action'], additionalProperties: false } },
-      box: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' }, width: { type: 'number' }, height: { type: 'number' } }, required: ['x', 'y', 'width', 'height'], additionalProperties: false },
+      commands: { type: 'array', maxItems: 10, items: { oneOf: [
+        { type: 'object', properties: { action: { const: 'click' }, selector: text(300) }, required: ['action', 'selector'], additionalProperties: false },
+        { type: 'object', properties: { action: { const: 'type' }, selector: text(300), value: text(500) }, required: ['action', 'selector', 'value'], additionalProperties: false },
+        { type: 'object', properties: { action: { const: 'wait' }, value: { type: 'number', minimum: 0, maximum: 60000 } }, required: ['action', 'value'], additionalProperties: false },
+        { type: 'object', properties: { action: { const: 'scroll' }, value: { type: 'number', minimum: 0, maximum: 100000 } }, required: ['action', 'value'], additionalProperties: false },
+      ] } },
+      box: { type: 'object', properties: { x: { type: 'number', minimum: 0, maximum: 20000 }, y: { type: 'number', minimum: 0, maximum: 20000 }, width: { type: 'number', exclusiveMinimum: 0, maximum: 20000 }, height: { type: 'number', exclusiveMinimum: 0, maximum: 20000 } }, required: ['x', 'y', 'width', 'height'], additionalProperties: false },
     }, ['url']), 'unknown'),
     call('scrape', 'Scrape a page with the documented browser agent', '/ai-scraper', input({
       goal: text(2000),
