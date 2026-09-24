@@ -6,6 +6,7 @@ import { RuntimeFailure, publicConnection, type McpOAuthCredential, type Connect
 import { mcpConfigurationSchema, apiToolInputSchema, compileInputContract, connectionInputSchema, digest, testTaskSchema, toolGrantSchema, toolIdentity } from "./validation";
 import { safeFailure } from "./sanitize";
 import { normalizeAccessToken } from "./mcp-token";
+import { selectProviderTools } from "../provider-catalog";
 
 export const runtimeRequestSchema = z.discriminatedUnion("action", [
   mcpConfigurationSchema,
@@ -132,10 +133,10 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
       const saved = await store.registry(actor);
       const existingTools = saved.tools.filter(tool => tool.connectionId === connection.id && tool.connectionRevision === connection.revision);
       const checked = await dependencies.adapters[connection.kind].check(connection, existingTools);
-      const reviewedTools = checked.tools.map(tool => {
+      const reviewedTools = selectProviderTools(connection.providerId, checked.tools.map(tool => {
         const previous = existingTools.find(item => item.id === tool.id && item.connectionRevision === connection.revision && item.schemaDigest === tool.schemaDigest);
         return previous ? { ...tool, effect: previous.effect, approvedForHarmlessTest: previous.approvedForHarmlessTest } : tool;
-      });
+      }), true);
       const health = { health: "Connected" as const, lastCheckedAt: new Date().toISOString(), error: null };
       await store.replaceDiscoveredTools(connection.id, connection.revision, reviewedTools, health);
       return { ...health, tools: reviewedTools, server: checked.server };

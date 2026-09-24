@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { generateKeyPairSync } from 'node:crypto';
 import { createTraceGridWorker } from '../worker/stratsight/lib/tracegrid-tools';
 import { createWorkerTransport, workerSignature } from '../lib/tracegrid/runtime/worker-transport';
-import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
+import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, selectProviderTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
 import { collectNetlifyProviderKeys } from '../lib/tracegrid/netlify-provider-sync';
 import type { NetlifyEnvironmentMetadata, NetlifySource } from '../lib/tracegrid/netlify-settings';
 import { createProviderSetup } from '../lib/tracegrid/runtime/provider-setup';
@@ -102,12 +102,22 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const registry = await store.registry(administrator); assert.equal(registry.connections.length, 16); assert.equal(registry.tools.length, 43); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
-  const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a5', 'a7']);
+  const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
   assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 16);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
+});
+
+test('LocalTry discovery keeps only social research and drops the rest of the CRM catalog', () => {
+  const discovered = ['search_crm', 'run_social_research', 'run_localtry_command'].map(remoteName => ({ remoteName, title: remoteName, effect: 'unknown' as const, approvedForHarmlessTest: false }));
+  const kept = selectProviderTools('localtry-mcp', discovered, true);
+  assert.deepEqual(kept.map(tool => tool.remoteName), ['run_social_research']);
+  assert.equal(kept[0].effect, 'write');
+  assert.equal(kept[0].approvedForHarmlessTest, false);
+  assert.equal(selectProviderTools('tracetify-mcp', discovered).length, 3);
+  assert.throws(() => selectProviderTools('localtry-mcp', discovered.filter(tool => tool.remoteName !== 'run_social_research'), true), { code: 'tool_unavailable' });
 });
 
 test('Yorby registration is isolated, unavailable and grants no generic Anything API tools', async () => {
