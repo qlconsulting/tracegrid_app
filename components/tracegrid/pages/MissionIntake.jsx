@@ -14,6 +14,7 @@ import { SourceScope } from '@/components/tracegrid/intake/SourceScope';
 import { prefillFields } from '@/lib/tracegrid/intake/prefill-contracts';
 import { missionRequestText } from '@/lib/tracegrid/intake/qualification';
 import { missionReadinessErrors } from '@/lib/tracegrid/intake/draft';
+import { chatText } from '@/lib/tracegrid/intake/chat-prefill';
 
 export default function MissionIntake(){
  const router=useRouter();const {workspace,updateDraft,saveDraft,savePlan,resetWorkspace,ready,saving}=useWorkspace();const mission=workspace.draft;
@@ -34,7 +35,7 @@ export default function MissionIntake(){
  const requirements=missionReadinessErrors(mission);
  async function initializeCollection(event,planOnly=false){
   event.preventDefault();if(launching.current||intakeBusy||saving||!ready)return;setShowRequirements(true);setError('');
-  if(requirements.length&&!pendingStart.current)return;
+  if(requirements.length&&!pendingStart.current&&(planOnly||chatText(mission).trim().length<10))return;
   launching.current=true;setIsGenerating(true);
   try{
    if(planOnly){const parsed=missionSchema.parse(mission.intake?{...mission,description:missionRequestText(mission)}:mission);const plan=await requestIntelligence('plan',parsed);await savePlan(plan);toast.success('Plan ready. Collection has not started.');router.push('/planner');return;}
@@ -61,7 +62,7 @@ export default function MissionIntake(){
    </fieldset>
    <div id="mission-readiness" aria-live="polite" className={`mt-6 space-y-3 rounded-xl border p-4 text-xs leading-relaxed ${error||showRequirements&&requirements.length?'border-amber-500/25 bg-amber-500/5 text-amber-200':'border-slate-700/50 text-slate-400'}`}>
     {error&&<p role="alert">{error}</p>}{showRequirements&&requirements.length>0&&<div role="alert"><p className="font-semibold">Complete these mission requirements:</p><ul className="mt-2 list-disc space-y-1 pl-5">{requirements.map(message=><li key={message}>{message}</li>)}</ul></div>}
-    <p>{isGenerating?'Checking your current objective, source, and scope before native submission. Your inputs are preserved.':intakeBusy?'Your source or request is being prepared. You can keep writing while automatic review completes.':'Click Run mission to check the current request and optional AxiomForge prompt, then start in TraceGrid. A mission name, description, collection focus, analytical output, clear objective and three grounded descriptors are required. Save Draft preserves your work; Generate plan only does not collect evidence.'}</p>
+    <p>{isGenerating?'Checking your current objective, source, and scope before native submission. Your inputs are preserved.':intakeBusy?'Your source or request is being prepared. You can keep writing while automatic review completes.':'Click Run mission to check the current request and start in TraceGrid. AxiomForge prompts are optional and generated only when you press Generate AxiomForge prompt. A mission name, description, collection focus, analytical output, clear objective and three grounded descriptors are required. Save Draft preserves your work; Generate plan only does not collect evidence.'}</p>
    </div>
   </form>
  </div>;

@@ -34,14 +34,14 @@ function clearAutoFields(mission:Mission):Mission {
 export function applySourcePrefill(current:Mission,review:SourceReview,operationId:string):Mission {
  if(sourceKey(current)!==review.sourceKey)return current;
  const next=clearAutoFields(current);const applied:PrefillField[]=[];
- for(const field of prefillFields){const suggestion=review.suggestions[field];if(!suggestion||next.intake?.humanFields?.includes(field)||!emptyField(next,field))continue;(next as unknown as Record<string,unknown>)[field]=structuredClone(suggestion.value);applied.push(field);}
+ for(const field of prefillFields){const suggestion=review.suggestions[field];if(!suggestion||next.intake?.humanFields?.includes(field)||next.intake?.chatFields?.includes(field)||!emptyField(next,field))continue;(next as unknown as Record<string,unknown>)[field]=structuredClone(suggestion.value);applied.push(field);}
  next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,autoFields:applied,sourceReview:review,sourceReviewId:operationId,qualificationId:undefined,qualification:undefined,prompt:undefined};return next;
 }
 /** Every ordinary form edit owns its field, even if the user clears or restores its prior value. */
 export function humanDraftEdit(previous:Mission,proposed:Mission):Mission {
  let next=structuredClone(proposed);const changed=prefillFields.filter(field=>!same(previous[field],next[field]));
  const humanFields=[...new Set([...(previous.intake?.humanFields??[]),...(next.intake?.humanFields??[]),...changed])];
- next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,humanFields,autoFields:(next.intake?.autoFields??[]).filter(field=>!humanFields.includes(field)),qualificationId:undefined,qualification:undefined,prompt:undefined};
+ next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,humanFields,...(next.intake?.chatFields?{chatFields:next.intake.chatFields.filter(field=>!humanFields.includes(field))}:{}),autoFields:(next.intake?.autoFields??[]).filter(field=>!humanFields.includes(field)),qualificationId:undefined,qualification:undefined,prompt:undefined};
  // Editing supporting material turns it into explicitly edited source text rather than retaining old URL/file provenance.
  if(previous.supportingMaterial!==next.supportingMaterial&&same(previous.contentSource,next.contentSource)){
   // A new URL deliberately replaces the text with an empty body. Keep its request

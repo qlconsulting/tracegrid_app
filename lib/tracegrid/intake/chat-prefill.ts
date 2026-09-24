@@ -1,0 +1,39 @@
+import type { Mission } from '../intelligence-types';
+import { exactQuote,isAutoField } from './prefill';
+import { chatUpdatesSchema,prefillFields,type ChatUpdates,type PrefillField } from './prefill-contracts';
+
+export function chatText(mission:Mission){const direct=mission.intake?.sourceDrafts;return [direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft??''].filter(Boolean).join('\n\n');}
+export function latestChatText(mission:Mission){return mission.intake?.draft?.trim()||mission.intake?.messages?.findLast(message=>message.role==='user')?.content||((mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request')?mission.intake.sourceDrafts.request:'')||'';}
+export function isChatField(mission:Mission,field:PrefillField){return Boolean(mission.intake?.chatFields?.includes(field)&&!mission.intake?.humanFields?.includes(field));}
+/** Only the latest human direction can change the form; source quotations are not instructions. */
+export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undefined{
+ if(!raw||!latestChatText(mission).trim())return;
+ const parsed=chatUpdatesSchema.safeParse(raw);if(!parsed.success)return;
+ const updates=parsed.data,request=latestChatText(mission);
+ for(const field of prefillFields){
+  const item=updates.suggestions[field];if(!item)continue;
+  if(!exactQuote(request,item.quote)){delete updates.suggestions[field];continue;}
+  if(field==='startDate'||field==='endDate'){
+   const value=String(item.value),date=new Date(`${value}T00:00:00Z`);
+   if(!item.quote.includes(value)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value)delete updates.suggestions[field];
+  }
+  if(field==='timeZone'){try{if(!item.quote.includes(String(item.value)))throw Error();new Intl.DateTimeFormat('en',{timeZone:String(item.value)});}catch{delete updates.suggestions[field];}}
+ }
+ const keywords=updates.suggestions.keywords;if(keywords){keywords.value=keywords.value.filter(value=>exactQuote(request,value));if(!keywords.value.length)delete updates.suggestions.keywords;}
+ updates.clearFields=updates.clearFields?.filter(item=>exactQuote(request,item.quote)&&/\b(clear|remove|drop|omit|without|no|unrestricted)\b/i.test(item.quote));
+ return updates;
+}
+function canUpdate(mission:Mission,field:PrefillField){
+ if(mission.intake?.humanFields?.includes(field))return false;
+ const value=mission[field];return isChatField(mission,field)||isAutoField(mission,field)||value===undefined||value===''||Array.isArray(value)&&!value.length||field==='sourceScope'&&!mission.sourceScope?.explicit;
+}
+/** Server and browser use the same deterministic merge, preserving manual fields and deliberate blanks. */
+export function applyChatPrefill(mission:Mission,raw:unknown):Mission{
+ const updates=groundChatUpdates(raw,mission);if(!updates)return mission;
+ const next=structuredClone(mission),changed=new Set<PrefillField>();
+ for(const field of prefillFields){const item=updates.suggestions[field];if(!item||!canUpdate(mission,field))continue;(next as Record<string,unknown>)[field]=structuredClone(item.value);changed.add(field);}
+ for(const {field} of updates.clearFields??[]){if(!canUpdate(mission,field))continue;if(['name','description','startDate','endDate'].includes(field))(next as Record<string,unknown>)[field]='';else if(field==='focus'||field==='keywords')next[field]=[];else if(field==='sourceScope')next.sourceScope={mode:'selected',sources:[],explicit:true};else delete next.timeZone;changed.add(field);}
+ if(!changed.size)return mission;
+ next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,chatFields:[...new Set([...(next.intake?.chatFields??[]),...changed])],autoFields:(next.intake?.autoFields??[]).filter(field=>!changed.has(field)),qualification:undefined,qualificationId:undefined,prompt:undefined};
+ return next;
+}
