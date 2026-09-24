@@ -14,10 +14,11 @@ const providers = {
   'notte-mcp': { endpoint: 'https://api.notte.cc/mcp/', key: 'NOTTE_API_KEY', header: 'Authorization' },
   'narrateai-mcp': { endpoint: 'https://mcp.narrateai.app/mcp', key: 'NARRATE_AI_API_KEY', header: 'x-api-key' },
   'creator-insights-mcp': { endpoint: 'https://api.creatorinsights.in/mcp', key: 'CREATOR_INSIGHTS_API_KEY', header: 'Authorization' },
+  'search1api-mcp': { endpoint: 'https://mcp.search1api.com/mcp', key: 'SEARCH1API_API_KEY', header: 'Authorization' },
   'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
 } as const;
 const envelope = z.object({
-  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api']),
+  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
   headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
 }).strict();

@@ -97,13 +97,13 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 10); assert.equal(registry.tools.length, 19); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 11); assert.equal(registry.tools.length, 19); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 10);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 11);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -174,7 +174,7 @@ test('dispatch rejects changes to encoded API paths and input contracts', async 
 });
 
 test('new MCP providers pin their own origins, exact Netlify key names and authentication headers', async () => {
-  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization']]) {
+  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH1API_API_KEY', 'Authorization']]) {
     const provider = PROVIDERS.find(item => item.id === id)!; const calls: string[] = []; const keys: string[] = [];
     const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return secret; }, fetch: async (url, init) => { calls.push(String(url)); assert.equal(new Headers(init?.headers).get(header), header === 'Authorization' ? `Bearer ${secret}` : secret); assert.equal(new Headers(init?.headers).get(header === 'Authorization' ? 'x-api-key' : 'Authorization'), null); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
     assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname })))).status, 200);
