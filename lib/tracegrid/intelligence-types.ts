@@ -3,6 +3,7 @@ import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
 import { featureIds, sourceSchema } from './conductor/contracts';
 import { sourceScopeSchema, sourceIds, type SourceScope } from './source-governance';
 import { intakeSettingsSchema } from './intake/contracts';
+import { searchTargetsSchema } from './search-hints';
 import { expectedDeliverableSchema, formattedReportSchema, defaultDeliverable } from './deliverables';
 
 export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
@@ -20,7 +21,9 @@ export const missionDraftSchema = z.object({
   timeZone: z.string().max(100).refine(value => { try { new Intl.DateTimeFormat('en', {timeZone:value}); return true; } catch { return false; } }, 'Choose a valid time zone.').optional(),
   features: z.record(z.boolean()).refine(value => Object.keys(value).every(key => (featureIds as readonly string[]).includes(key)), 'Select supported analytical outputs.').optional(),
   supportingMaterial: z.string().max(60000).optional(),
+  // Historical lists remain readable; new preparation and writes enforce five.
   keywords: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
+  searchTargets: searchTargetsSchema.optional(),
   sourceScope: sourceScopeSchema.or(z.object({mode:z.literal('selected'),sources:z.array(z.enum(sourceIds)).max(0),explicit:z.literal(true)}).strict()).optional(),
   outputLanguage:z.object({mode:z.enum(['original','translated']),language:z.enum(['en','es','fr','ar'])}).strict().optional(),
   contentSource: sourceSchema.optional(),

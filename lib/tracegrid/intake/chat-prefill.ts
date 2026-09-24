@@ -1,4 +1,5 @@
 import type { Mission } from '../intelligence-types';
+import { proposedKeywords } from '../search-hints';
 import { exactQuote,isAutoField } from './prefill';
 import { chatUpdatesSchema,prefillFields,type ChatUpdates,type PrefillField } from './prefill-contracts';
 
@@ -19,7 +20,7 @@ export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undef
   }
   if(field==='timeZone'){try{if(!item.quote.includes(String(item.value)))throw Error();new Intl.DateTimeFormat('en',{timeZone:String(item.value)});}catch{delete updates.suggestions[field];}}
  }
- const keywords=updates.suggestions.keywords;if(keywords){keywords.value=keywords.value.filter(value=>exactQuote(request,value));if(!keywords.value.length)delete updates.suggestions.keywords;}
+ const keywords=updates.suggestions.keywords;if(keywords){keywords.value=proposedKeywords(keywords.value.filter(value=>exactQuote(request,value)));if(!keywords.value.length)delete updates.suggestions.keywords;}
  updates.clearFields=updates.clearFields?.filter(item=>exactQuote(request,item.quote)&&/\b(clear|remove|drop|omit|without|no|unrestricted)\b/i.test(item.quote));
  return updates;
 }

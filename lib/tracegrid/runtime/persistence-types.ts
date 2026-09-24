@@ -6,9 +6,10 @@ import type { NetlifySource } from '../netlify-settings';
 import type { LearningEntry, CognitiveRun } from './learning';
 import { briefingSchema, emptyMission, missionDraftSchema, missionSchema, planSchema } from "../intelligence-types";
 import type { Connection, Evidence, Invocation, QAHandoff, TaskContext, ToolDefinition, ToolGrant } from "./contracts";
+import { currentSearchHintsSchema } from '../search-hints';
 const generated = { generatedAt: z.string(), modelLabel: z.string(), billing: z.enum(["tracegrid-axiomforge", "teable-credits"]) };
 export const workspaceSchema = z.object({ draft: missionDraftSchema, plan: z.object({ ...generated, result: planSchema, mission: missionSchema }).nullable(), briefing: z.object({ ...generated, result: briefingSchema, missionName: z.string(), evidenceMode: z.literal("runtime-evidence") }).nullable(), activeMissionId: z.string().max(200).nullable().default(null), activeMissionStartedAt: z.string().datetime().nullable().default(null), revision:z.number().int().nonnegative().default(0) });
-export const workspacePatchSchema=workspaceSchema.pick({draft:true,plan:true,briefing:true}).partial().strict();
+export const workspacePatchSchema=workspaceSchema.pick({draft:true,plan:true,briefing:true}).partial().strict().superRefine((patch,ctx)=>{for(const [path,mission] of [['draft',patch.draft],['plan',patch.plan?.mission]] as const){if(!mission)continue;const hints=currentSearchHintsSchema.safeParse(mission);if(!hints.success)for(const issue of hints.error.issues)ctx.addIssue({...issue,path:[path,...(path==='plan'?['mission']:[]),...issue.path]});}});
 export type Workspace = z.infer<typeof workspaceSchema>;
 export const initialWorkspace: Workspace = { draft: emptyMission, plan: null, briefing: null, activeMissionId: null, activeMissionStartedAt: null, revision:0 };
 export type RuntimeState = {

@@ -12,8 +12,10 @@ import { groundQualification,intakeSnapshot,missionRequestText, sourceText } fro
 import { applyChatPrefill } from './chat-prefill';
 import { digest } from '../runtime/validation';
 import type { SourceReview } from './prefill-contracts';
+import { currentSearchHintsSchema } from '../search-hints';
 export function createIntakeService(store:ReturnType<typeof createDurableStore>,clients:{review:(mission:Mission,context:GenerationContext)=>Promise<Qualification>;prompt:(mission:Mission,qualification:Qualification,context:GenerationContext)=>Promise<PromptArtifact>;sourceReview?:(mission:Mission,context:GenerationContext)=>Promise<SourceReview>}={review:generateIntakeReview,prompt:generateAxiomPrompt,sourceReview:generateSourceReview}){
  return {async prepare(actor:Identity,id:string,operation:StoredIntakeOperation['operation'],mission:Mission):Promise<StoredIntakeOperation>{
+  const hints=currentSearchHintsSchema.safeParse(mission);if(!hints.success)throw new RuntimeFailure('invalid_arguments',hints.error.issues[0].message,400);
   if(operation==='source-review'&&sourceText(mission).trim().length<20)throw new RuntimeFailure('invalid_arguments','Add readable source text before source review. A URL alone is not source content.',400);
   if(operation==='prompt'&&!mission.intake?.axiomEnabled)throw new RuntimeFailure('invalid_arguments','Press Generate AxiomForge prompt to request a prompt for the current inputs.',400);
   if(operation==='prompt'&&missionRequestText(mission).trim().length<10)throw new RuntimeFailure('invalid_arguments','Describe your intended outcome or enter a mission description before generating a prompt. Chat is optional.',400);

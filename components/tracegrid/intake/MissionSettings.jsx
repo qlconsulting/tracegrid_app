@@ -1,7 +1,8 @@
 'use client';
 import { Settings2 } from 'lucide-react';
 import { SourceFieldHint } from '../GroundedRequest';
-export function MissionSettings({mission,updateField,updateDraft,keywordText,setKeywords}){
+import { SearchHints } from './SearchHints';
+export function MissionSettings({mission,updateField,updateDraft}){
  const confidence=mission.confidence;
  return <section aria-label="Mission settings" className="space-y-6 rounded-3xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-8"><div className="flex items-center gap-3"><Settings2 className="h-5 w-5 text-violet-300"/><div><h2 className="text-xs font-black uppercase tracking-[0.2em] text-white">Mission settings</h2><p className="mt-1 text-xs text-slate-400">Define objective boundaries and specific intelligence requirements.</p></div></div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -56,7 +57,7 @@ export function MissionSettings({mission,updateField,updateDraft,keywordText,set
                 <span>High Certainty (100%)</span>
               </div>
             </div>
-            <div className="space-y-2 md:col-span-2"><label className="block text-sm font-medium text-slate-300">Optional keyword search</label><input aria-label="Optional keyword search" value={keywordText} onChange={event=>setKeywords(event.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-2.5 text-white" placeholder="Enter keywords separated by commas" /><p className="text-xs text-slate-500">Keywords guide authorized source searches and remain separate from evidence validation.</p><SourceFieldHint mission={mission} field="keywords" /></div>
+            <SearchHints mission={mission} onKeywordsChange={values=>updateField('keywords',values)} onTargetsChange={values=>updateField('searchTargets',values)}/>
           </div>
 
  </section>;

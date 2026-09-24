@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import type { Mission } from '../intelligence-types';
+import { proposedKeywords } from '../search-hints';
 import { descriptorKeys } from './contracts';
 import { prefillFields,sourceReviewModelSchema,type PrefillField,type SourceReview } from './prefill-contracts';
 
@@ -21,7 +22,7 @@ export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
  for(const field of ['startDate','endDate'] as const){const item=parsed.suggestions[field];if(item&&(!realDate(item.value)||!item.quote.includes(item.value)))parsed.suggestions[field]=null;}
  if(parsed.suggestions.startDate&&parsed.suggestions.endDate&&parsed.suggestions.endDate.value<parsed.suggestions.startDate.value){parsed.suggestions.startDate=null;parsed.suggestions.endDate=null;}
  const zone=parsed.suggestions.timeZone;if(zone){try{if(!zone.quote.includes(zone.value))throw Error();new Intl.DateTimeFormat('en',{timeZone:zone.value});}catch{parsed.suggestions.timeZone=null;}}
- const keywords=parsed.suggestions.keywords;if(keywords){keywords.value=keywords.value.filter(value=>exactQuote(keywords.quote,value));if(!keywords.value.length)parsed.suggestions.keywords=null;}
+ const keywords=parsed.suggestions.keywords;if(keywords){keywords.value=proposedKeywords(keywords.value.filter(value=>exactQuote(keywords.quote,value)));if(!keywords.value.length)parsed.suggestions.keywords=null;}
  return {...parsed,count:descriptorKeys.filter(key=>parsed.descriptors[key]).length,sourceKey:sourceKey(mission),reviewedAt:new Date().toISOString()};
 }
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
@@ -34,7 +35,7 @@ function clearAutoFields(mission:Mission):Mission {
 export function applySourcePrefill(current:Mission,review:SourceReview,operationId:string):Mission {
  if(sourceKey(current)!==review.sourceKey)return current;
  const next=clearAutoFields(current);const applied:PrefillField[]=[];
- for(const field of prefillFields){const suggestion=review.suggestions[field];if(!suggestion||next.intake?.humanFields?.includes(field)||next.intake?.chatFields?.includes(field)||!emptyField(next,field))continue;(next as unknown as Record<string,unknown>)[field]=structuredClone(suggestion.value);applied.push(field);}
+ for(const field of prefillFields){const suggestion=review.suggestions[field];if(!suggestion||next.intake?.humanFields?.includes(field)||next.intake?.chatFields?.includes(field)||!emptyField(next,field))continue;(next as unknown as Record<string,unknown>)[field]=field==='keywords'?proposedKeywords(suggestion.value as string[]):structuredClone(suggestion.value);applied.push(field);}
  next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,autoFields:applied,sourceReview:review,sourceReviewId:operationId,qualificationId:undefined,qualification:undefined,prompt:undefined};return next;
 }
 /** Every ordinary form edit owns its field, even if the user clears or restores its prior value. */

@@ -2,7 +2,6 @@ import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, providerDe
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type RuntimeStore } from './contracts';
 import { requireAdministrator } from './engine';
 import { digest, toolIdentity } from './validation';
-import { pendingYorbyTool, YORBY_PROVIDER_ID } from '../yorby-contract';
 export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoint: string, actor: Identity): Promise<unknown> }) {
   const setup = {
     async list(actor: Identity) {
@@ -13,7 +12,7 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
       requireAdministrator(actor); const provider = providerDefinition(id);
       if (!provider) throw new RuntimeFailure('invalid_arguments', 'Choose a supplied provider.', 400);
       const registry = await store.registry(actor);
-      const existing = registry.connections.find(item => item.providerId === id || (id !== YORBY_PROVIDER_ID && item.endpoint === provider.endpoint && item.kind === provider.kind));
+      const existing = registry.connections.find(item => item.providerId === id || (item.endpoint === provider.endpoint && item.kind === provider.kind));
       let connection: Connection;
       if (existing?.providerId === id) connection = existing;
       else {
@@ -28,11 +27,6 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
       for (const tool of providerApiTools(id)) {
         if (registry.tools.some(item => item.id === toolIdentity(connection.id, tool.remoteName) && item.connectionRevision === connection.revision)) continue;
         await store.registerTool({ ...tool, id: toolIdentity(connection.id, tool.remoteName), connectionId: connection.id, connectionRevision: connection.revision, source: 'registered-api', available: tool.available !== false, schemaDigest: digest(tool.inputSchema) }, actor);
-      }
-      if (id === YORBY_PROVIDER_ID) {
-        const declared = pendingYorbyTool(); const toolId = toolIdentity(connection.id, declared.remoteName);
-        const previous = registry.tools.find(item => item.id === toolId && item.connectionRevision === connection.revision);
-        if (!previous || previous.schemaDigest !== digest(declared.inputSchema) || previous.available || previous.source !== declared.source || previous.effect !== declared.effect || previous.approvedForHarmlessTest) await store.registerTool({ ...declared, id: toolId, connectionId: connection.id, connectionRevision: connection.revision, schemaDigest: digest(declared.inputSchema) }, actor);
       }
       return publicConnection(connection);
     },

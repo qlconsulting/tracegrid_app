@@ -5,9 +5,10 @@ import { groundChatUpdates,isChatField } from './chat-prefill';
 import { isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
 const clean=(value:string)=>value.replace(/\s+/g,' ').trim();
 const hasQuote=(haystack:string,quote:string)=>clean(quote).length>=3&&clean(haystack).toLowerCase().includes(clean(quote).toLowerCase());
+import { searchTargetsText } from '../search-hints';
 export function missionRequestText(mission:Mission){
  const direct=mission.intake?.sourceDrafts;
- return [...new Set([isAutoField(mission,'description')||isChatField(mission,'description')?'':mission.description,direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',!isAutoField(mission,'keywords')&&!isChatField(mission,'keywords')&&mission.keywords?.length?`Keywords: ${mission.keywords.join(', ')}`:'',...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft?.trim()].map(value=>value?.trim()).filter(Boolean))].join('\n\n');
+ return [...new Set([isAutoField(mission,'description')||isChatField(mission,'description')?'':mission.description,direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',!isAutoField(mission,'keywords')&&!isChatField(mission,'keywords')&&mission.keywords?.length?`Keywords: ${mission.keywords.join(', ')}`:'',searchTargetsText(mission.searchTargets),...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft?.trim()].map(value=>value?.trim()).filter(Boolean))].join('\n\n');
 }
 export function sourceText(mission:Mission){return sourceMaterial(mission);}
 export function scopeText(mission:Mission){try{const {start,end,timeZone}=missionWindow(mission);return start||end?`${start||'open start'} to ${end||'open end'} (${timeZone})`:'';}catch{return '';}}

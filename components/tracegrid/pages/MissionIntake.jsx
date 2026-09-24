@@ -21,16 +21,12 @@ export default function MissionIntake(){
  const [pendingSubmission,setPendingSubmission]=useState(false);
  const [isGenerating,setIsGenerating]=useState(false),[error,setError]=useState(''),[showRequirements,setShowRequirements]=useState(false);
  const [runId,setRunId]=useState(''),[autoStart,setAutoStart]=useState(false),[preflight,setPreflight]=useState(null),[intakeBusy,setIntakeBusy]=useState(false);
- const [keywordText,setKeywordText]=useState((mission.keywords||[]).join(', '));
  const preparation=useRef(null),launching=useRef(false),pendingStart=useRef(null),lastWorkspaceRevision=useRef(-1);
- const keywordValues=JSON.stringify(mission.keywords||[]);
- useEffect(()=>{setKeywordText(JSON.parse(keywordValues).join(', '));},[keywordValues]);
  useEffect(()=>{if(lastWorkspaceRevision.current===workspace.revision)return;lastWorkspaceRevision.current=workspace.revision;setError('');},[workspace.revision]);
  useEffect(()=>{setRunId(new URL(window.location.href).searchParams.get('run')||'');},[]);
  useEffect(()=>{if(runId)return;let cancelled=false;fetch('/api/missions',{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'Mission readiness could not be loaded.');if(!cancelled){setPreflight(data.capabilities);}}).catch(failure=>{if(!cancelled)setError(failure.message);});return()=>{cancelled=true;};},[runId]);
  const openRun=(id,start=false)=>{setAutoStart(start);setRunId(id);window.history.replaceState(null,'',id?`/mission?run=${encodeURIComponent(id)}`:'/mission');};
  const updateField=(key,value)=>updateDraft(current=>({...current,[key]:value,...(prefillFields.includes(key)?{intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,humanFields:[...new Set([...(current.intake?.humanFields||[]),key])]}}:{})}));
- const setKeywords=value=>{setKeywordText(value);updateField('keywords',[...new Set(value.split(',').map(item=>item.trim()).filter(Boolean))]);};
  const hasDraft=Boolean(mission.name||mission.description||mission.supportingMaterial||mission.keywords?.length||mission.focus?.length||mission.sourceScope?.explicit||mission.intake);
  const requirements=missionReadinessErrors(mission);
  async function initializeCollection(event,planOnly=false){
@@ -56,7 +52,7 @@ export default function MissionIntake(){
    <fieldset disabled={saving||isGenerating||!ready} className="min-w-0 space-y-6">
     <GroundedRequest ref={preparation} disabled={isGenerating||saving} onBusyChange={setIntakeBusy}/>
     <FeatureScope mission={mission} onChange={features=>updateField('features',features)} onDeliverableChange={value=>updateField('expectedDeliverable',value)}/>
-    <MissionSettings mission={mission} updateField={updateField} updateDraft={updateDraft} keywordText={keywordText} setKeywords={setKeywords}/>
+    <MissionSettings key={workspace.revision} mission={mission} updateField={updateField} updateDraft={updateDraft}/>
     <SourceScope/>
     <div className="flex flex-wrap items-center justify-between gap-4 p-2"><div className="flex items-center gap-3"><Cpu className="h-4 w-4 text-violet-400/50"/><span className="text-[10px] font-black uppercase tracking-widest text-slate-500">TraceGrid Intelligence</span></div><div className="flex flex-wrap items-center gap-3"><button type="button" disabled={!ready||saving||isGenerating||intakeBusy} onClick={async()=>{try{await saveDraft();toast.success('Draft saved to TraceGrid.');}catch(failure){setError(failure.message);}}} className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-50">Save Draft</button><button type="button" disabled={isGenerating||intakeBusy||saving||!ready||pendingSubmission} onClick={event=>initializeCollection(event,true)} className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-300 disabled:opacity-50">Generate plan only</button><button type="submit" disabled={isGenerating||intakeBusy||saving||!ready} aria-busy={isGenerating} aria-describedby="mission-readiness" className="group flex items-center gap-3 rounded-xl bg-violet-600 px-8 py-4 font-black text-white transition-colors hover:bg-violet-500 disabled:cursor-wait disabled:opacity-50"><span className="text-xs uppercase tracking-[0.2em]">{isGenerating?'Checking mission request…':pendingSubmission?'Check original submission':'Run mission'}</span>{isGenerating?<Loader2 className="h-4 w-4 animate-spin"/>:<ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1"/>}</button></div></div>
    </fieldset>

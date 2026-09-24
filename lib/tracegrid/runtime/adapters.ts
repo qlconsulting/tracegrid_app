@@ -7,8 +7,6 @@ import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createWorkerTransport } from './worker-transport';
 import { providerApiTools, providerDefinition, selectProviderTools } from '../provider-catalog';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
-import { inspectYorbyFunction, isYorbyConnection } from './yorby';
-import { YORBY_SETUP_NOTE } from '../yorby-contract';
 
 type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
 export type VerifiedProviderTool = { catalogKey: string; toolSlug: string; provider: string; inputSchema: JsonObject; effect: "read" | "write"; safeCapabilityProbe: boolean };
@@ -84,12 +82,8 @@ export function createAdapters(options: {
     throw new RuntimeFailure("tool_unavailable", "The MCP catalog requires more than the supported 20 discovery pages.");
   }
   const mcp: ToolAdapter = {
-    check: connection => isYorbyConnection(connection)
-      ? inspectYorbyFunction(connection, options.transportFactory ? () => options.transportFactory!(connection, {}) : undefined)
-      : withMcp(connection, async (client, secrets) => ({ tools: await discover(client, connection, secrets), server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } })),
+    check: connection => withMcp(connection, async (client, secrets) => ({ tools: await discover(client, connection, secrets), server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } })),
     execute: async (connection, tool, args, permit) => {
-      // Unavailable even if a stale or forged registry snapshot enables the entry.
-      if (isYorbyConnection(connection)) throw new RuntimeFailure('tool_unavailable', YORBY_SETUP_NOTE, 409);
       return withMcp(connection, async (client, secrets) => {
       // Re-discover the server's current contract; stale schemas may not silently authorize a changed tool.
       const allowed = providerDefinition(connection.providerId ?? '')?.allowedRemoteNames;

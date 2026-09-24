@@ -1,4 +1,5 @@
 import 'server-only';
+import { currentSearchHintsSchema } from './search-hints';
 import {durableStore} from './runtime/bootstrap';
 import {generateBriefing,generatePlan,IntelligenceError} from './ai';
 import type {Mission} from './intelligence-types';
@@ -8,6 +9,7 @@ import { hasKnownSkillAgents, skillRoster } from './skills';
 export async function executeIntelligence(operation:'plan'|'briefing',mission:Mission|undefined,actor:Identity){
  const registry=await durableStore.registry(actor),workspace=await durableStore.workspace(actor);const current=operation==='briefing'?(workspace.activeMissionId?workspace.draft:undefined):mission;
  if(!current)throw new IntelligenceError('Save a mission before generating a briefing.',409);
+ const hints=currentSearchHintsSchema.safeParse(current);if(!hints.success)throw new IntelligenceError(hints.error.issues[0].message,400);
  if(!hasKnownSkillAgents(current,registry.agents))throw new IntelligenceError('Choose an existing agent for every mission skill assignment.',400);
  const savedMission=registry.missions.find(item=>item.id===workspace.activeMissionId),evidence=registry.evidence.filter(item=>item.missionId===savedMission?.id);
  if(operation==='briefing'&&!evidence.length)throw new IntelligenceError('No collected evidence is available for this mission. Complete collection first.',409);
