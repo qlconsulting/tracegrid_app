@@ -18,10 +18,12 @@ const providers = {
   'rival-ads-mcp': { endpoint: 'https://www.rivalads.io/api/mcp', key: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
   'rival-ads-api': { endpoint: 'https://www.rivalads.io', key: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
   'anytospeech-mcp': { endpoint: 'https://anytospeech.com/api/mcp', key: 'ANYTOSPEECH_API_KEY', header: 'Authorization' },
+  'viralsky-mcp': { endpoint: 'https://viralsky.ai/api/mcp', key: 'VIRALSKY_API_KEY', header: 'Authorization' },
+  'viralsky-api': { endpoint: 'https://viralsky.ai', key: 'VIRALSKY_API_KEY', header: 'Authorization' },
   'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
 } as const;
 const envelope = z.object({
-  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp']),
+  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'viralsky-mcp', 'viralsky-api']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
   headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
 }).strict();
@@ -127,6 +129,22 @@ function validRivalAdsRequest(url: URL, method: string, body?: string): boolean 
   if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'library' && parts[3] === 'ads' && id.safeParse(parts[4]).success && parts.length === 5 && method === 'DELETE') return !body && queries.length === 0;
   return false;
 }
+function validViralSkyRequest(url: URL, method: string, body?: string): boolean {
+  if (url.origin !== 'https://viralsky.ai' || url.username || url.password || url.hash || url.search) return false;
+  if (method === 'GET' && url.pathname === '/api/v1/credits') return body === undefined;
+  if (method !== 'POST' || !body) return false;
+  let value: unknown; try { value = JSON.parse(body); } catch { return false; }
+  const language = z.string().min(2).max(12).optional();
+  const topic = z.string().min(1).max(2000);
+  const source = z.object({ kind: z.enum(['web', 'url', 'document', 'note']), title: z.string().min(1).max(200).optional(), url: z.string().url().max(2000).optional(), content: z.string().min(1).max(8000).optional() }).strict();
+  const schemas: Record<string, z.ZodType> = {
+    '/api/v1/generate/thread': z.object({ topic, outputFormat: z.enum(['twitter', 'linkedin', 'facebook', 'threads']).optional(), writingStyle: z.enum(['viral', 'educational', 'storytelling', 'list', 'default']).optional(), emojiLevel: z.number().int().min(0).max(5).optional(), aiProvider: z.enum(['openai', 'claude', 'gemini', 'xai']).optional(), language, cta: z.object({ type: z.enum(['course', 'video', 'product', 'link', 'custom']), text: z.string().min(1).max(200).optional(), url: z.string().url().max(2000).optional() }).strict().optional(), sources: z.array(source).max(8).optional() }).strict(),
+    '/api/v1/generate/ideas': z.object({ niche: z.string().min(1).max(500), language }).strict(),
+    '/api/v1/generate/news': z.object({ topic, outputType: z.string().min(1).max(40).optional(), isCustomTopic: z.boolean().optional() }).strict(),
+    '/api/v1/generate/image': z.object({ prompt: z.string().min(1).max(4000), model: z.enum(['nano-banana-2', 'nano-banana-pro']), size: z.enum(['square', 'portrait', 'landscape', 'social', 'photo']).optional() }).strict(),
+  };
+  return schemas[url.pathname]?.safeParse(value).success ?? false;
+}
 async function bounded(request: Request) {
   const reader = request.body?.getReader(); if (!reader) return '';
   const chunks: Uint8Array[] = []; let length = 0;
@@ -165,6 +183,8 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
       if (method !== 'GET' || body !== undefined || !['/v1/search', '/v1/usage'].includes(url.pathname)) return reply(400, 'Unsupported Paperguide operation.');
       const allowed = url.pathname === '/v1/usage' ? [] : ['query', 'source', 'field_of_study', 'year', 'limit'];
       if ([...url.searchParams.keys()].some(key => !allowed.includes(key))) return reply(400, 'Unsupported Paperguide argument.');
+    } else if (data.providerId === 'viralsky-api') {
+      if (!validViralSkyRequest(url, method, body)) return reply(400, 'Unsupported ViralSky operation or arguments.');
     } else if (data.providerId === 'rival-ads-api') {
       if (!validRivalAdsRequest(url, method, body)) return reply(400, 'Unsupported Rival Ads operation or arguments.');
     } else if (data.providerId === 'sitebeacon-api') {

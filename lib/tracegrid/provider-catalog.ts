@@ -1,10 +1,11 @@
 import type { ApiBinding, JsonObject } from './runtime/contracts';
 import { rivalAdsTools } from './rival-ads-contracts';
+import { viralSkyTools } from './viralsky-contracts';
 import { siteBeaconTools } from './sitebeacon-contracts';
 import { ANYTHING_ENDPOINT, YORBY_PROVIDER_ID, YORBY_SETUP_NOTE, YORBY_TEAM_NAME } from './yorby-contract';
 export const WORKER_URL = 'https://strats-sight.netlify.app/api/tracegrid-tools';
 export const WORKER_PROTOCOL = 'tracegrid-tools-v1';
-export const providerIds = ['miromiro-mcp', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'anything-yorby-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp'] as const;
+export const providerIds = ['miromiro-mcp', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'anything-yorby-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'viralsky-mcp', 'viralsky-api'] as const;
 export type ProviderId = typeof providerIds[number];
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string };
 export const PROVIDERS: ProviderDefinition[] = [
@@ -22,6 +23,8 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'rival-ads-mcp', name: 'Rival Ads MCP', kind: 'mcp', endpoint: 'https://www.rivalads.io/api/mcp', credentialKey: 'RIVAL_ADS_API_KEY', docs: 'https://www.rivalads.io/api/mcp', description: 'Competitor monitors, projects, ad movement, and swipe files. The worker sends Authorization: Bearer from RIVAL_ADS_API_KEY. Tools appear after discovery.', agentIds: ['a7'] },
   { id: 'rival-ads-api', name: 'Rival Ads API', kind: 'api', endpoint: 'https://www.rivalads.io', credentialKey: 'RIVAL_ADS_API_KEY', docs: 'https://www.rivalads.io/api/openapi.json', description: 'Versioned REST API for the same workspace. The workspace read is the connection check. Writes require an approved task. Sync returns a job to poll.', agentIds: ['a7'] },
   { id: 'anytospeech-mcp', name: 'AnyToSpeech MCP', kind: 'mcp', endpoint: 'https://anytospeech.com/api/mcp', credentialKey: 'ANYTOSPEECH_API_KEY', docs: 'https://anytospeech.com/mcp', description: 'Hosted speech, transcription, and translation. The worker sends Authorization: Bearer from ANYTOSPEECH_API_KEY. Tools appear after discovery. Generation uses account credits.', agentIds: ['a8', 'a12'] },
+  { id: 'viralsky-mcp', name: 'ViralSky MCP', kind: 'mcp', endpoint: 'https://viralsky.ai/api/mcp', credentialKey: 'VIRALSKY_API_KEY', docs: 'https://viralsky.ai/docs/api.md', description: 'Threads, ideas, news, and images. The worker sends Authorization: Bearer from VIRALSKY_API_KEY. Tools appear after discovery. Generation uses plan credits.', agentIds: ['a8', 'a12'] },
+  { id: 'viralsky-api', name: 'ViralSky API', kind: 'api', endpoint: 'https://viralsky.ai', credentialKey: 'VIRALSKY_API_KEY', docs: 'https://viralsky.ai/docs/api.md', description: 'Max and AppSumo T3 generation API. The credits read is the connection check. Thread, idea, news, and image generation spend credits and require an approved task.', agentIds: ['a8', 'a12'] },
 ];
 export function providerDefinition(id: string) { return PROVIDERS.find(item => item.id === id); }
 
@@ -41,6 +44,7 @@ export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObje
 export function providerApiTools(id: string): ApiTool[] {
   if (id === 'sitebeacon-api') return siteBeaconTools();
   if (id === 'rival-ads-api') return rivalAdsTools();
+  if (id === 'viralsky-api') return viralSkyTools();
   if (id === 'paperguide-api') return [
     { remoteName: 'usage', title: 'Paperguide account usage', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, effect: 'read', approvedForHarmlessTest: true, api: { method: 'GET', path: '/v1/usage', queryKeys: [], sendJsonBody: false } },
     { remoteName: 'search', title: 'Search academic publications', inputSchema: { type: 'object', properties: { query: { type: 'string', minLength: 1, maxLength: 4000 }, source: { type: 'string', enum: ['arxiv', 'pubmed', 'semantic_scholar'] }, field_of_study: { type: 'string', enum: ['computer_science', 'medicine', 'biology', 'physics', 'chemistry', 'mathematics', 'engineering', 'economics', 'psychology', 'environmental_science'] }, year: { type: 'integer' }, limit: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['query'], additionalProperties: false }, effect: 'read', approvedForHarmlessTest: false, api: { method: 'GET', path: '/v1/search', queryKeys: ['query', 'source', 'field_of_study', 'year', 'limit'], sendJsonBody: false } },
