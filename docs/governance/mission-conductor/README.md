@@ -56,6 +56,10 @@ The foundation and its administrator inspection are implemented here. The refere
 
 The broader standalone mission work also retains its known external blockers. An authenticated AxiomForge endpoint check previously succeeded, but its Preview later expired; this document import does not establish that live provider collection or a reviewed final mission has succeeded.
 
+## Version 2
+
+Version 2 is the active release for new missions. It replaces only the Mission Conductor system prompt with the revised field-specific prompt. The behavioral doctrine, agent specification, methodology RAG, and implementation reference remain the version 1 texts. Version 1 stays in the registry so missions pinned to it continue to load that prompt. The revised prompt keeps the Axiom Forge Prompt Generator as a separate intake workflow and requires it not to silently change the objective, priority, time window, time zone, Collection Focus, confidence threshold, requested outputs, or authorization boundaries. It does not assign the Conductor to generate a replacement runtime configuration or RAG package.
+
 ## Verification for version 1
 
 - Full TraceGrid suite: 156 tests passed, including 42 Conductor tests. New checks cover original-byte preservation, release/document integrity, unavailable pinned versions, administrator access, forbidden partial edits, stable Conductor configuration, mandatory learning and omission of protected foundation bodies from execution responses.
