@@ -9,7 +9,7 @@ import { safeFailure } from '../runtime/sanitize';
 import { validateArguments } from '../runtime/validation';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { artifactsSchema, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview } from './contracts';
-import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
+import { actualText, planSchema, planningCatalog, qaDisposition, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { z } from 'zod';
 
@@ -161,11 +161,15 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         await cognitive('a11','qa',async context=>{
           const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:flow.validation},context));
           const evidence=run.result!.evidence;const cited=reportCitationIds(run.result!);
-          if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!qa.evidenceIds.includes(id))||evidence.some(item=>!qa.evidenceIds.includes(item.id))) {
-            run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+qa.issues.join(' ').slice(0,2500),409);
-          }return qa;
+          const coverage=qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!qa.evidenceIds.includes(id))||evidence.some(item=>!qa.evidenceIds.includes(item.id));
+          const verdict=coverage?'fail':qaDisposition(qa);
+          if(verdict==='conditional-pass'){run.result!.qa={status:'needs-review',reviewedAt:new Date().toISOString()};run.status='conditional';run.blockers=[...run.blockers,`QA/QC conditional pass. ${qa.issues.join(' ')}`.slice(0,4000)];return qa;}
+          if(verdict!=='pass'){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+qa.issues.join(' ').slice(0,2500),409);}
+          return qa;
         });
-        run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','Independent QA passed with recorded evidence and a reviewed result.');flow.step='done';
+        if(run.status==='conditional'){finish('qa','QA/QC returned a conditional pass. The limits stay visible and the mission is not complete.');flow.step='done';}
+        else {
+        run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','Independent QA passed with recorded evidence and a reviewed result.');flow.step='done';}
       }
     } catch(error) {
       const failure=safeFailure(error);run.status=['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)?'indeterminate':failure.code==='provider_error'?'failed':'blocked';

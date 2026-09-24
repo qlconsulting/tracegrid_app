@@ -27,7 +27,17 @@ export type ConductorClients={
 export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
 export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
-export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
+export const qaVerdicts=['pass','conditional-pass','fail'] as const;
+export const qaSchema=z.object({passed:z.boolean(),verdict:z.enum(qaVerdicts).optional(),issues:z.array(z.string().max(2000)).max(30),deficiencies:z.array(z.string().max(2000)).max(20).optional(),corrections:z.array(z.string().max(2000)).max(20).optional(),evidenceGaps:z.array(z.string().max(2000)).max(20).optional(),contradictions:z.array(z.string().max(2000)).max(20).optional(),confidence:z.enum(['High','Moderate','Low','Indeterminate']).optional(),recommendation:z.enum(['release','rework','escalation']).optional(),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
+/** Pass completes the mission. Conditional pass stays disclosed and is not completion. Fail blocks release. */
+export function qaDisposition(qa:z.infer<typeof qaSchema>):typeof qaVerdicts[number] {
+  const disclosed=qa.issues.length+(qa.deficiencies?.length??0)+(qa.evidenceGaps?.length??0)+(qa.contradictions?.length??0);
+  const verdict=qa.verdict??(qa.passed&&qa.issues.length===0?'pass':'fail');
+  if(verdict==='pass'&&(!qa.passed||qa.issues.length>0))return 'fail';
+  if(verdict==='conditional-pass'&&(qa.passed||disclosed===0))return 'fail';
+  if(verdict==='fail'&&qa.passed&&qa.issues.length===0&&disclosed===0)return 'fail';
+  return verdict;
+}
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
   const blockers=[...extra];
@@ -135,9 +145,13 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       await cognitive('a11','qa',async context=>{
         const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:reviewed},context));
         const citations=reportCitationIds(consolidated);
-        if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...citations].some(id=>!qa.evidenceIds.includes(id))){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA/QC did not pass. '+qa.issues.join(' ').slice(0,2500),409);}
+        const coverage=qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...citations].some(id=>!qa.evidenceIds.includes(id));
+        const verdict=coverage?'fail':qaDisposition(qa);
+        if(verdict==='conditional-pass'){run.result!.qa={status:'needs-review',reviewedAt:new Date().toISOString()};run.status='conditional';run.blockers=[...run.blockers,`QA/QC conditional pass. ${qa.issues.join(' ')}`.slice(0,4000)];return qa;}
+        if(verdict!=='pass'){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA/QC did not pass. '+qa.issues.join(' ').slice(0,2500),409);}
         return qa;
       });
+      if(run.status==='conditional'){completed('qa','QA/QC returned a conditional pass. The limits stay visible and the mission is not complete.');await save();return run;}
       run.result.qa={status:'passed',reviewedAt:new Date().toISOString()};completed('qa','Automated QA reviewed actual evidence, citation coverage and requested scope.');run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'completed'}));await save();return run;
     } catch(error) {
       const failure=safeFailure(error);run.status=['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)?'indeterminate':failure.code==='provider_error'?'failed':'blocked';
