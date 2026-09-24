@@ -18,9 +18,12 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Rival Ads API | https://www.rivalads.io/api/v1 | `RIVAL_ADS_API_KEY`, Bearer in Netlify | 24 reviewed REST operations; workspace read is the connection check |
 | AnyToSpeech MCP | https://anytospeech.com/api/mcp | `ANYTOSPEECH_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | Tracetify MCP | https://tracetify.com/api/mcp | `TRACETIFY_API_KEY`, Bearer in Netlify | Live MCP discovery: 16 tools |
+| LocalTry MCP | https://mcp.localtry.com/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
 | Anything API · Yorby Account Spy | https://anything.notte.cc/mcp | Future execution would use the existing `NOTTE_API_KEY`; public inspection sends no credentials | One user-declared function, unavailable pending authoritative specification and worker support; see [Yorby setup](yorby-account-spy.md) |
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other.
+
+**LocalTry:** The hosted server is `https://mcp.localtry.com/mcp`. Health at `https://mcp.localtry.com/health` returned `{"ok":true,"crm":true}`. An unauthenticated `initialize` returned HTTP 401 with OAuth resource metadata for `https://mcp.localtry.com/mcp` and scopes `crm:read`, `crm:write`, `workspace:read`, `workspace:write`, `workflows:run`, `publish:write`, and `assistant:run`. The authorization server is `https://mcp.localtry.com` with PKCE (`S256`). TraceGrid does not copy an API key and does not spawn a local package. The published tool names, which appear only after a workspace token, are `get_workspace_overview`, `search_localtry_features`, `search_crm`, `create_or_update_crm_record`, `create_workflow_agent`, `request_workspace_customization`, `get_workspace_customization_status`, `list_workspace_versions`, `restore_workspace_version`, `run_workflow`, `run_social_research`, `run_localtry_command`, and `get_recent_activity`. Identity resolution and entity research can use the read tools. Record writes, workflows, workspace changes, and commands need an approved task.
 
 ## Worker update
 
