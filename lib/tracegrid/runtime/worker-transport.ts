@@ -1,5 +1,5 @@
 import { createPrivateKey, sign } from 'node:crypto';
-import { providerDefinition, WORKER_PROTOCOL, WORKER_URL } from '../provider-catalog';
+import { providerDefinition, TEABLE_WORKER_SECRETS, WORKER_PROTOCOL, WORKER_URL } from '../provider-catalog';
 import { RuntimeFailure, type Connection } from './contracts';
 import { createSafeTransport, type SafeTransport } from './network';
 export function workerSignature(body: string, timestamp: string, key = process.env.TRACEGRID_WORKER_SIGNING_KEY) {
@@ -20,8 +20,9 @@ export function createWorkerTransport(connection: Connection, options: { network
     const forwarded: Record<string, string> = {};
     for (const key of ['accept', 'content-type', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']) { const value = headers.get(key); if (value) forwarded[key] = value; }
     if (init?.body !== undefined && typeof init.body !== 'string') throw new RuntimeFailure('invalid_arguments', 'Worker requests require a JSON text body.', 400);
-    const teableCredential = provider.id === 'paperguide-api' ? process.env.PAPER_GUIDE_API_KEY : undefined;
-    if (provider.id === 'paperguide-api' && (!teableCredential || /[\r\n]/.test(teableCredential))) throw new RuntimeFailure('authentication_required', 'The Paperguide key granted to TraceGrid is not loaded. Refresh the managed environment.', 503);
+    const alias = TEABLE_WORKER_SECRETS[provider.id];
+    const teableCredential = alias ? process.env[alias] : undefined;
+    if (alias && (!teableCredential || /[\r\n]/.test(teableCredential))) throw new RuntimeFailure('authentication_required', 'The provider key granted to TraceGrid is not loaded. Refresh the managed environment.', 503);
     const body = JSON.stringify({ protocol: WORKER_PROTOCOL, providerId: provider.id, operation: options.operation ?? 'request', method: init?.method ?? (input instanceof Request ? input.method : 'GET'), path: url.pathname + url.search, ...(init?.body !== undefined ? { body: init.body } : {}), headers: forwarded, ...(teableCredential ? { credential: teableCredential } : {}) });
     const timestamp = String(Date.now());
     const response = await network.fetch(WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tracegrid-timestamp': timestamp, 'x-tracegrid-signature': workerSignature(body, timestamp, options.signingKey) }, body, signal: init?.signal });

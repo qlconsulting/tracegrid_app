@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { generateKeyPairSync } from 'node:crypto';
 import { createTraceGridWorker } from '../worker/stratsight/lib/tracegrid-tools';
 import { createWorkerTransport, workerSignature } from '../lib/tracegrid/runtime/worker-transport';
-import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerDefinition, providerApiTools, selectProviderTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
+import { PROVIDERS, TEABLE_WORKER_SECRETS, classifyNetlifyEnvironmentKeys, providerDefinition, providerApiTools, selectProviderTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
 import { providerAppToolBlocked } from '../lib/tracegrid/result-access';
 import { collectNetlifyProviderKeys } from '../lib/tracegrid/netlify-provider-sync';
 import type { NetlifyEnvironmentMetadata, NetlifySource } from '../lib/tracegrid/netlify-settings';
@@ -19,7 +19,12 @@ const pair = generateKeyPairSync('ed25519');
 const signingKey = pair.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 const publicKey = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
 const secret = 'fixture-provider-private-key';
-function envelope(overrides: Record<string, unknown> = {}) { return { protocol: WORKER_PROTOCOL, providerId: 'miromiro-mcp', operation: 'request', method: 'POST', path: '/mcp', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }), headers: { accept: 'application/json, text/event-stream' }, ...overrides }; }
+function envelope(overrides: Record<string, unknown> = {}) {
+  const data: Record<string, unknown> = { protocol: WORKER_PROTOCOL, providerId: 'miromiro-mcp', operation: 'request', method: 'POST', path: '/mcp', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }), headers: { accept: 'application/json, text/event-stream' }, ...overrides };
+  if (TEABLE_WORKER_SECRETS[data.providerId as keyof typeof TEABLE_WORKER_SECRETS] && !Object.prototype.hasOwnProperty.call(overrides, 'credential')) data.credential = secret;
+  if (data.credential === null) delete data.credential;
+  return data;
+}
 function request(data: unknown, extra: Record<string, string> = {}, timestamp = String(Date.now())) { const body = JSON.stringify(data); return new Request(WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tracegrid-timestamp': timestamp, 'x-tracegrid-signature': workerSignature(body, timestamp, signingKey), ...extra }, body }); }
 function fixture(response?: () => Response) {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -146,6 +151,8 @@ test('CustomJS runs inline JavaScript without the key in the path and calls a st
 });
 
 test('CustomJS HTML pages list, create, and update the documented routes', async () => {
+  const previous = process.env.CUSTOM_JS_API_KEY;
+  process.env.CUSTOM_JS_API_KEY = secret;
   const f = apiFixture('customjs-pages');
   const list = f.tools.find(tool => tool.remoteName === 'list-pages')!;
   const upload = f.tools.find(tool => tool.remoteName === 'upload-page')!;
@@ -166,6 +173,7 @@ test('CustomJS HTML pages list, create, and update the documented routes', async
   const missing = envelope({ providerId: 'customjs-pages', path: '/pages/page/upsert', body: JSON.stringify({ name: 'Launch page', htmlContent: '<h1>Launch day</h1>' }) });
   assert.equal((await f.handle(request(missing))).status, 400);
   assert.equal(f.calls.length, 3);
+  if (previous === undefined) delete process.env.CUSTOM_JS_API_KEY; else process.env.CUSTOM_JS_API_KEY = previous;
 });
 
 test('Paperguide uses the signed TraceGrid secret as x-api-key and ignores the Netlify variable', async () => {
@@ -175,7 +183,7 @@ test('Paperguide uses the signed TraceGrid secret as x-api-key and ignores the N
   assert.equal((await handle(request(paper))).status, 200);
   assert.deepEqual(calls, [{ url: 'https://api.paperguide.ai/v1/search?query=climate', apiKey: secret, authorization: null }]);
   assert.deepEqual(keys, []);
-  const missing = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/usage' }); delete missing.body;
+  const missing = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/usage', credential: null }); delete missing.body;
   assert.equal((await handle(request(missing))).status, 400);
   assert.equal((await handle(request(envelope({ credential: secret })))).status, 400);
   assert.equal(calls.length, 1);
@@ -243,14 +251,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 19); assert.equal(registry.tools.length, 51); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 20); assert.equal(registry.tools.length, 51); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 19);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 20);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -280,6 +288,27 @@ test('Fuse discovery keeps the documented tools and marks the read-only ones', (
   assert.equal(kept.every(tool => providerAppToolBlocked('fuse-mcp', tool.remoteName, tool.title)), false);
 });
 
+test('Press Ranger discovery keeps only the journalist-database search', () => {
+  const provider = PROVIDERS.find(item => item.id === 'pressranger-mcp')!;
+  assert.equal(provider.endpoint, 'https://pressranger.com/mcp');
+  assert.equal(provider.credentialKey, null);
+  assert.deepEqual(provider.agentIds, ['a5', 'a7']);
+  const discovered = [
+    { remoteName: 'list_companies', title: 'List companies', detail: 'Manage company profiles', effect: 'unknown' as const, approvedForHarmlessTest: false },
+    { remoteName: 'search_journalists', title: 'Search journalists', detail: 'Search the journalist database by the articles they publish', effect: 'unknown' as const, approvedForHarmlessTest: true },
+    { remoteName: 'save_contact_list', title: 'Save a shortlist', detail: 'Save journalists to a contact list', effect: 'unknown' as const, approvedForHarmlessTest: false },
+    { remoteName: 'create_release', title: 'Create a press release', detail: 'Draft a release', effect: 'unknown' as const, approvedForHarmlessTest: false },
+  ];
+  const kept = selectProviderTools('pressranger-mcp', discovered);
+  assert.deepEqual(kept.map(tool => tool.remoteName), ['search_journalists']);
+  assert.equal(kept[0].title, 'Search the journalist database');
+  assert.equal(kept[0].effect, 'unknown');
+  assert.equal(kept[0].approvedForHarmlessTest, false);
+  assert.equal('detail' in kept[0], false);
+  assert.throws(() => selectProviderTools('pressranger-mcp', discovered.filter(tool => tool.remoteName !== 'search_journalists')), { code: 'tool_unavailable' });
+  assert.throws(() => selectProviderTools('pressranger-mcp', [...discovered, { remoteName: 'find_journalists', title: 'Find journalists', detail: 'Search the journalist database', effect: 'unknown' as const, approvedForHarmlessTest: false }]), { code: 'tool_unavailable' });
+});
+
 test('tools that only live in the provider application stay uncallable unless an API returns the result', () => {
   const tool = (remoteName: string, title = remoteName) => ({ remoteName, title, effect: 'unknown' as const, approvedForHarmlessTest: false, available: true });
   const rtrvr = selectProviderTools('rtrvr-mcp', ['act_on_tab', 'list_skills', 'get_skill'].map(name => tool(name)));
@@ -293,6 +322,8 @@ test('tools that only live in the provider application stay uncallable unless an
 });
 
 test('API image responses are stored so TraceGrid can render them', async () => {
+  const previous = process.env.CUSTOM_JS_API_KEY;
+  process.env.CUSTOM_JS_API_KEY = secret;
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
   const f = fixture(() => new Response(png, { headers: { 'content-type': 'image/png' } }));
   const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: conn => createWorkerTransport(conn, { signingKey, network: { close: async () => undefined, fetch: async (url, init) => f.handle(new Request(url, init)) } }) });
@@ -301,6 +332,7 @@ test('API image responses are stored so TraceGrid can render them', async () => 
   const tool = { ...declared, id: 'screenshot', connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: true };
   const result = await adapters.api.execute(conn, tool, { input: { url: 'https://example.com' } }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined });
   assert.deepEqual(result.data, { mediaType: 'image/png', encoding: 'base64', body: Buffer.from(png).toString('base64') });
+  if (previous === undefined) delete process.env.CUSTOM_JS_API_KEY; else process.env.CUSTOM_JS_API_KEY = previous;
 });
 
 test('the discarded Yorby integration cannot be reinstalled or dispatched by the worker', async () => {
@@ -316,12 +348,36 @@ test('dispatch rejects changes to encoded API paths and input contracts', async 
 });
 
 test('new MCP providers pin their own origins, exact Netlify key names and authentication headers', async () => {
-  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH1API_KEY', 'Authorization'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization'], ['customjs-mcp', 'CUSTOMJS_API_KEY', 'x-api-key']]) {
+  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization']]) {
     const provider = PROVIDERS.find(item => item.id === id)!; const calls: string[] = []; const keys: string[] = [];
     const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return secret; }, fetch: async (url, init) => { calls.push(String(url)); assert.equal(new Headers(init?.headers).get(header), header === 'Authorization' ? `Bearer ${secret}` : secret); assert.equal(new Headers(init?.headers).get(header === 'Authorization' ? 'x-api-key' : 'Authorization'), null); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
     assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname })))).status, 200);
     assert.deepEqual(calls, [provider.endpoint]); assert.deepEqual(keys, [expectedKey]);
     assert.equal((await handle(request(envelope({ providerId: id, path: 'https://backend.proshare.in/mcp' })))).status, 400); assert.equal(calls.length, 1);
+  }
+});
+
+test('Search1, CustomJS, and Creator Insights use signed TraceGrid secrets and ignore Netlify variables', async () => {
+  for (const [id, alias, header] of [['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH_ONE_API_KEY', 'Authorization'], ['customjs-mcp', 'CUSTOM_JS_API_KEY', 'x-api-key']] as const) {
+    const calls: { url: string; value: string | null }[] = []; const keys: string[] = [];
+    const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return 'netlify-old-key'; }, fetch: async (url, init) => { calls.push({ url: String(url), value: new Headers(init?.headers).get(header) }); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
+    const provider = PROVIDERS.find(item => item.id === id)!;
+    assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname, credential: secret })))).status, 200);
+    assert.deepEqual(calls, [{ url: provider.endpoint, value: header === 'Authorization' ? `Bearer ${secret}` : secret }]);
+    assert.deepEqual(keys, []);
+    assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname, credential: null })))).status, 400);
+    assert.equal((await handle(request(envelope({ credential: secret })))).status, 400);
+    const previous = process.env[alias];
+    process.env[alias] = secret;
+    try {
+      let sent = '';
+      const transport = createWorkerTransport(connection(id), { signingKey, network: { close: async () => undefined, fetch: async (_url, init) => { sent = String(init?.body); return new Response('{}', { status: 200, headers: { 'x-tracegrid-worker': WORKER_PROTOCOL } }); } } });
+      await transport.fetch(provider.endpoint, { method: 'POST', headers: { accept: 'application/json, text/event-stream', 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) });
+      const parsed = JSON.parse(sent);
+      assert.equal(parsed.credential, secret);
+      assert.equal(parsed.providerId, id);
+    } finally { if (previous === undefined) delete process.env[alias]; else process.env[alias] = previous; }
+    await assert.rejects(() => createWorkerTransport(connection(id), { signingKey, network: { close: async () => undefined, fetch: async () => new Response(null) } }).fetch(provider.endpoint, { method: 'POST', body: '{}' }), { code: 'authentication_required' });
   }
 });
 

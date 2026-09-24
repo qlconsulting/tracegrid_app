@@ -5,7 +5,7 @@ import { compileInputContract, digest, toolIdentity, validateArguments } from ".
 import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createWorkerTransport } from './worker-transport';
-import { providerApiTools, providerDefinition, selectProviderTools } from '../provider-catalog';
+import { providerApiTools, providerDefinition, selectProviderTools, TEABLE_WORKER_SECRETS } from '../provider-catalog';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 
 type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
@@ -47,7 +47,7 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
-      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? 'The MCP provider rejected the key stored in strats-sight or its permissions. Check the provider key and scopes in Netlify, then redeploy the worker.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
+      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? (connection.credential.provider in TEABLE_WORKER_SECRETS ? 'The MCP provider rejected the TraceGrid secret or its permissions.' : 'The MCP provider rejected the key stored in strats-sight or its permissions. Check the provider key and scopes in Netlify, then redeploy the worker.') : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
       await client.close().catch(() => undefined);
@@ -56,6 +56,7 @@ export function createAdapters(options: {
   }
   async function discover(client: Client, connection: Connection, secrets: string[], signal?: AbortSignal): Promise<ToolDefinition[]> {
     const tools: ToolDefinition[] = [];
+    const details = new Map<string, string>();
     const seen = new Set<string>();
     const names = new Set<string>();
     let cursor: string | undefined;
@@ -72,9 +73,12 @@ export function createAdapters(options: {
         let available = digest(inputSchema) === digest(tool.inputSchema);
         try { compileInputContract(inputSchema); } catch { available = false; }
         if (providerAppToolBlocked(connection.providerId, tool.name, `${tool.title ?? ''} ${tool.description ?? ''}`)) available = false;
-        tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title: String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160), inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
+        const title = String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160);
+        const detail = String(sanitize(tool.description ?? '', secrets)).slice(0, 500);
+        if (detail) details.set(tool.name, detail);
+        tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title, inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
       }
-      if (!result.nextCursor) return selectProviderTools(connection.providerId, tools);
+      if (!result.nextCursor) return selectProviderTools(connection.providerId, tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
       if (seen.has(result.nextCursor)) throw new RuntimeFailure("tool_unavailable", "The MCP server repeated a pagination cursor.");
       seen.add(result.nextCursor);
       cursor = result.nextCursor;

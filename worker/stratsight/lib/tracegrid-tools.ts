@@ -24,6 +24,7 @@ const providers = {
   'customjs-pages': { endpoint: 'https://api.app.customjs.io', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
   'customjs-mcp': { endpoint: 'https://mcp.customjs.space/customjs/mcp', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
 } as const;
+const teableCredentialProviders = new Set(['paperguide-api', 'creator-insights-mcp', 'search1api-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp']);
 const envelope = z.object({
   protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
@@ -191,10 +192,10 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
     let data: z.infer<typeof envelope>;
     try { data = envelope.parse(JSON.parse(raw)); } catch { return reply(400, 'Unsupported worker request.'); }
     const provider = providers[data.providerId];
-    const teableKey = data.providerId === 'paperguide-api';
+    const teableKey = teableCredentialProviders.has(data.providerId);
     if (teableKey !== Boolean(data.credential)) return reply(400, 'Unsupported worker request.');
     const key = teableKey ? data.credential! : options.env(provider.key);
-    if (!key || /[\r\n]/.test(key)) return reply(503, teableKey ? 'The Paperguide key granted to TraceGrid is not in this signed request.' : 'The provider credential is not available in this Netlify deployment.');
+    if (!key || /[\r\n]/.test(key)) return reply(503, teableKey ? 'The TraceGrid secret is not in this signed request.' : 'The provider credential is not available in this Netlify deployment.');
     let url: URL; let method: string = data.method; let body = data.body;
     try { url = new URL(data.path, provider.endpoint); } catch { return reply(400, 'Unsupported provider path.'); }
     const expected = new URL(provider.endpoint);

@@ -8,7 +8,7 @@ import { aliasSchema } from "./validation";
 import { deadline } from "./sanitize";
 import { createMcpTokenCipher } from "./mcp-token";
 import { workerSignature } from './worker-transport';
-import { providerDefinition } from '../provider-catalog';
+import { providerDefinition, TEABLE_WORKER_SECRETS, type ProviderId } from '../provider-catalog';
 
 const bindingsSchema = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.enum(["secret", "connection"]) }).passthrough()) });
 
@@ -33,10 +33,11 @@ export class TeableCredentialVault implements CredentialVault {
     if (credential.kind === "none") return { headers: {}, secretValues: [] };
     if (credential.kind === 'worker') {
       if (!providerDefinition(credential.provider)?.credentialKey) throw new RuntimeFailure('authentication_required', 'Choose a supported worker provider.', 401);
-      if (credential.provider === 'paperguide-api') {
-        await this.assertGrant({ kind: 'secret', alias: 'PAPER_GUIDE_API_KEY' });
-        const value = process.env.PAPER_GUIDE_API_KEY;
-        if (!value || /[\r\n]/.test(value)) throw new RuntimeFailure('authentication_required', 'The granted Paperguide secret is not available in this app runtime. Refresh the managed environment.', 401);
+      const alias = TEABLE_WORKER_SECRETS[credential.provider as ProviderId];
+      if (alias) {
+        await this.assertGrant({ kind: 'secret', alias });
+        const value = process.env[alias];
+        if (!value || /[\r\n]/.test(value)) throw new RuntimeFailure('authentication_required', 'The granted secret is not available in this app runtime. Refresh the managed environment.', 401);
         workerSignature('', String(Date.now()));
         return { headers: {}, secretValues: [value] };
       }
