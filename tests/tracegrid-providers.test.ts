@@ -99,14 +99,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 16); assert.equal(registry.tools.length, 43); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 17); assert.equal(registry.tools.length, 43); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 16);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 17);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -187,12 +187,14 @@ test('dispatch rejects changes to encoded API paths and input contracts', async 
 });
 
 test('new MCP providers pin their own origins, exact Netlify key names and authentication headers', async () => {
-  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH1API_KEY', 'Authorization'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization']]) {
+  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH1API_KEY', 'Authorization'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization'], ['flow-ai-mcp', 'FLOW_AI_API_KEY', 'Authorization']]) {
     const provider = PROVIDERS.find(item => item.id === id)!; const calls: string[] = []; const keys: string[] = [];
     const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return secret; }, fetch: async (url, init) => { calls.push(String(url)); assert.equal(new Headers(init?.headers).get(header), header === 'Authorization' ? `Bearer ${secret}` : secret); assert.equal(new Headers(init?.headers).get(header === 'Authorization' ? 'x-api-key' : 'Authorization'), null); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
     assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname })))).status, 200);
-    assert.deepEqual(calls, [provider.endpoint]); assert.deepEqual(keys, [expectedKey]);
-    assert.equal((await handle(request(envelope({ providerId: id, path: 'https://backend.proshare.in/mcp' })))).status, 400); assert.equal(calls.length, 1);
+    assert.deepEqual(calls, [provider.endpoint]); assert.deepEqual(keys, [expectedKey]); assert.equal(new URL(calls[0]).search, '');
+    assert.equal((await handle(request(envelope({ providerId: id, path: 'https://backend.proshare.in/mcp' })))).status, 400);
+    if (id === 'flow-ai-mcp') assert.equal((await handle(request(envelope({ providerId: id, path: '/mcp?token=flow_live_secret' })))).status, 400);
+    assert.equal(calls.length, 1);
   }
 });
 
