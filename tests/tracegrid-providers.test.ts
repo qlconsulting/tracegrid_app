@@ -218,14 +218,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 19); assert.equal(registry.tools.length, 51); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 20); assert.equal(registry.tools.length, 51); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 19);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 20);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -253,6 +253,18 @@ test('Fuse discovery keeps the documented tools and marks the read-only ones', (
   assert.equal(fuse.endpoint, 'https://mcp.tryfuse.ai');
   assert.equal(fuse.credentialKey, null);
   assert.equal(kept.every(tool => providerAppToolBlocked('fuse-mcp', tool.remoteName, tool.title)), false);
+});
+
+test('Press Ranger stays on the supplied OAuth endpoint and keeps discovered tools unnamed until authorization', () => {
+  const provider = PROVIDERS.find(item => item.id === 'pressranger-mcp')!;
+  assert.equal(provider.endpoint, 'https://pressranger.com/mcp');
+  assert.equal(provider.credentialKey, null);
+  assert.equal(provider.allowedRemoteNames, undefined);
+  assert.match(provider.setupNote ?? '', /Press Ranger access token/);
+  const discovered = ['list_companies', 'create_release'].map(remoteName => ({ remoteName, title: remoteName, effect: 'unknown' as const, approvedForHarmlessTest: false }));
+  const kept = selectProviderTools('pressranger-mcp', discovered);
+  assert.deepEqual(kept.map(tool => tool.remoteName), ['list_companies', 'create_release']);
+  assert.equal(kept.every(tool => tool.effect === 'unknown' && tool.approvedForHarmlessTest === false), true);
 });
 
 test('tools that only live in the provider application stay uncallable unless an API returns the result', () => {
