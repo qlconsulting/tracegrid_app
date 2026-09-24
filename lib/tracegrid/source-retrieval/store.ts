@@ -7,7 +7,8 @@ import type { Journal, RuntimeState } from '../runtime/persistence-types';
 import { grantCalledTool } from '../runtime/call-grant';
 import { RuntimeFailure } from '../runtime/contracts';
 import { digest, validateArguments } from '../runtime/validation';
-import { browserSourceResponseSchema, SOURCE_BUDGET_MS, type BrowserSourceResponse, type RetrievalSelection, type StoredSourceRetrieval } from './contracts';
+import { browserSourceResponseSchema, SOURCE_BUDGET_MS, sourceProviders, type BrowserSourceResponse, type RetrievalSelection, type StoredSourceRetrieval } from './contracts';
+import { isReviewedPublicRead } from './readers';
 
 export function sourceRecord(state: RuntimeState, caller: Caller, id: string) {
   assertCaller(caller);
@@ -20,7 +21,8 @@ export function assertSourceSelection(state: RuntimeState, selection: RetrievalS
   const tool = state.tools.find(item => item.id === selection.toolId);
   const agent = state.agents.find(item => item.id === selection.agentId);
   const grant = state.grants.find(item => item.agentId === selection.agentId && item.connectionId === selection.connectionId && item.toolId === selection.toolId && item.enabled);
-  if (!connection?.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt || !tool?.available || tool.effect !== 'read' || !agent?.enabled || !grant || state.grants.some(item => item.agentId === selection.agentId && item.connectionId === selection.connectionId && item.toolId === selection.toolId && !item.enabled) || connection.revision !== selection.connectionRevision || tool.connectionId !== connection.id || tool.connectionRevision !== connection.revision || tool.schemaDigest !== selection.schemaDigest || digest(tool.inputSchema) !== selection.schemaDigest || grant.connectionRevision !== connection.revision || grant.schemaDigest !== tool.schemaDigest) throw new RuntimeFailure('permission_denied', 'The existing public-page grant, read contract, agent or connection is unavailable or changed.', 403);
+  const pageRead = tool?.effect === 'read' || tool?.effect === 'unknown' && isReviewedPublicRead(selection.provider, tool, selection.arguments);
+  if (!connection?.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt || !tool?.available || !pageRead || !agent?.enabled || !grant || state.grants.some(item => item.agentId === selection.agentId && item.connectionId === selection.connectionId && item.toolId === selection.toolId && !item.enabled) || connection.revision !== selection.connectionRevision || tool.connectionId !== connection.id || tool.connectionRevision !== connection.revision || tool.schemaDigest !== selection.schemaDigest || digest(tool.inputSchema) !== selection.schemaDigest || grant.connectionRevision !== connection.revision || grant.schemaDigest !== tool.schemaDigest) throw new RuntimeFailure('permission_denied', 'The existing public-page grant, read contract, agent or connection is unavailable or changed.', 403);
   validateArguments(tool.inputSchema, selection.arguments);
 }
 function active(record: StoredSourceRetrieval, token: string) {
@@ -65,7 +67,8 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
       const taskId = randomUUID();
       return atomic('source-retrieval-task', state => {
         const record = sourceRecord(state, caller, id); active(record, token); grantCalledTool(state, selection.agentId, selection.connectionId, selection.toolId); assertSourceSelection(state, selection);
-        if (record.activeTask || record.response.attempts.length >= 2 || selection.provider !== ['notte', 'rtrvr'][record.response.attempts.length] || record.response.attempts.some(item => ['succeeded', 'indeterminate'].includes(item.status))) throw new RuntimeFailure('permission_denied', 'Source recovery cannot replay, reorder or extend its provider attempts.', 409);
+        const order = record.response.attempts[0]?.provider === 'notte' ? ['notte', 'rtrvr'] as const : sourceProviders;
+        if (record.activeTask || record.response.attempts.length >= order.length || selection.provider !== order[record.response.attempts.length] || record.response.attempts.some(item => ['succeeded', 'indeterminate'].includes(item.status))) throw new RuntimeFailure('permission_denied', 'Source recovery cannot replay, reorder or extend its provider attempts.', 409);
         state.tasks.push({ id: taskId, missionId: id, agentId: selection.agentId, connectionId: selection.connectionId, toolId: selection.toolId, arguments: selection.arguments, purpose: 'source-retrieval', writeApproval: null, status: 'queued' });
         record.activeTask = { ...selection, taskId }; record.taskIds.push(taskId); record.agentIds = [...new Set([...record.agentIds, selection.agentId, 'a1'])];
         return { value: taskId, entityKey: taskId };

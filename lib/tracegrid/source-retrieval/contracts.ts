@@ -2,8 +2,10 @@ import { z } from 'zod';
 import type { Caller } from '../conductor/contracts';
 
 const id = z.string().min(1).max(200);
+export const sourceProviders = ['rtrvr', 'customjs', 'search1', 'notte'] as const;
+const legacyProviders = ['notte', 'rtrvr'] as const;
 export const browserAttemptSchema = z.object({
-  provider: z.enum(['notte', 'rtrvr']), status: z.enum(['succeeded', 'failed', 'unavailable', 'indeterminate']),
+  provider: z.enum(sourceProviders), status: z.enum(['succeeded', 'failed', 'unavailable', 'indeterminate']),
   detail: z.string().max(1000).optional(), connectionId: id.optional(), toolId: id.optional(), agentId: id.optional(), taskId: id.optional(), invocationId: id.optional(),
   startedAt: z.string().datetime().optional(), finishedAt: z.string().datetime().optional(),
 }).strict().superRefine((attempt, ctx) => {
@@ -11,8 +13,10 @@ export const browserAttemptSchema = z.object({
   if (['succeeded', 'failed'].includes(attempt.status) && !attempt.finishedAt) ctx.addIssue({ code: 'custom', message: 'A finished invocation requires its completion time.' });
   if (attempt.status === 'unavailable' && (attempt.invocationId || attempt.startedAt || attempt.finishedAt)) ctx.addIssue({ code: 'custom', message: 'An unavailable provider was not executed.' });
 });
-const attempts = z.array(browserAttemptSchema).max(2).superRefine((items, ctx) => {
-  if (items.some((item, index) => item.provider !== ['notte', 'rtrvr'][index]) || items.slice(0, -1).some(item => ['succeeded', 'indeterminate'].includes(item.status))) ctx.addIssue({ code: 'custom', message: 'Providers run once in order; success or uncertainty stops recovery.' });
+const providerOrder = (items: { provider: string }[]) => items[0]?.provider === 'notte' ? legacyProviders : sourceProviders;
+const attempts = z.array(browserAttemptSchema).max(sourceProviders.length).superRefine((items, ctx) => {
+  const order = providerOrder(items);
+  if (items.some((item, index) => item.provider !== order[index]) || items.slice(0, -1).some(item => ['succeeded', 'indeterminate'].includes(item.status))) ctx.addIssue({ code: 'custom', message: 'Providers run once in order; success or uncertainty stops recovery.' });
 });
 export const browserProvenanceSchema = z.object({ requestId: z.string().uuid(), attempts: attempts.refine(items => items.length >= 1 && items.at(-1)?.status === 'succeeded' && items.filter(item => item.status === 'succeeded').length === 1, 'Source provenance must end in one successful retrieval.') }).strict();
 export const retrievedSourceSchema = z.object({
@@ -27,7 +31,8 @@ export const browserSourceResponseSchema = z.object({
   if (result.status === 'retrieved') {
     if (!result.source || succeeded.length !== 1 || result.attempts.at(-1)?.status !== 'succeeded' || result.attempts.some(attempt => attempt.status === 'indeterminate')) ctx.addIssue({ code: 'custom', message: 'Retrieved content requires one confirmed successful invocation.' });
   } else if (result.source || succeeded.length) ctx.addIssue({ code: 'custom', message: 'Unsuccessful retrieval cannot contain a source or successful invocation.' });
-  if (result.status === 'failed' && (result.attempts.length !== 2 || result.attempts.some(attempt => attempt.status !== 'failed'))) ctx.addIssue({ code: 'custom', message: 'Final failure requires confirmed failures from both providers.' });
+  const order = providerOrder(result.attempts);
+  if (result.status === 'failed' && (result.attempts.length !== order.length || result.attempts.some(attempt => attempt.status !== 'failed'))) ctx.addIssue({ code: 'custom', message: 'Final failure requires a confirmed failure from every provider in this recovery.' });
   if (result.status === 'blocked' && (!result.blockers.length || result.attempts.some(attempt => attempt.status === 'indeterminate'))) ctx.addIssue({ code: 'custom', message: 'Blocked retrieval needs a prerequisite; uncertain execution stays indeterminate.' });
 });
 export type BrowserSourceResponse = z.infer<typeof browserSourceResponseSchema>;

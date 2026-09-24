@@ -11,21 +11,32 @@ import { publicSourceUrl, resolvePublicSource } from './url';
 export class UnreadablePage extends RuntimeFailure {
   constructor(message: string) { super('provider_error', message, 422); }
 }
+const readerEndpoints: Record<SourceProvider, { providerId: string; endpoint: string }> = {
+  rtrvr: { providerId: 'rtrvr-mcp', endpoint: 'https://mcp.rtrvr.ai/' },
+  customjs: { providerId: 'customjs-mcp', endpoint: 'https://mcp.customjs.space/customjs/mcp' },
+  search1: { providerId: 'search1api-mcp', endpoint: 'https://mcp.search1api.com/mcp' },
+  notte: { providerId: 'notte-mcp', endpoint: 'https://api.notte.cc/mcp/' },
+};
 export function isPublicReaderConnection(connection: Connection, provider: SourceProvider) {
-  return connection.kind === 'mcp' && connection.providerId === `${provider}-mcp` && connection.endpoint === (provider === 'notte' ? 'https://api.notte.cc/mcp/' : 'https://mcp.rtrvr.ai/');
+  const reader = readerEndpoints[provider];
+  return connection.kind === 'mcp' && connection.providerId === reader.providerId && connection.endpoint === reader.endpoint;
 }
-/** No agent instructions, account state, login, saved sessions, crawl or agent tools. */
+/** Page text only. No agent goal, login, session, or mission-field extraction. */
 export function publicReadArguments(provider: SourceProvider, tool: ToolDefinition, url: string): Record<string, unknown> | null {
   const properties = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
-  if (provider === 'notte' && tool.remoteName === 'browser_scrape' && properties.url && !(tool.inputSchema.required as string[] | undefined)?.includes('browser_id')) {
-    const args = { url, only_main_content: true, scrape_links: false, scrape_images: false, instructions: null, response_schema: null };
-    try { validateArguments(tool.inputSchema, args); return args; } catch { return null; }
-  }
-  if (provider === 'rtrvr' && tool.remoteName === 'cloud_scrape') {
-    const args = { urls: [url], timeoutMs: 20000, settings: { extractionConfig: { onlyTextContent: true } }, response: { inlineOutputMaxBytes: 300000 } };
-    try { validateArguments(tool.inputSchema, args); return args; } catch { return null; }
-  }
-  return null;
+  const required = (tool.inputSchema.required as string[] | undefined) ?? [];
+  let args: Record<string, unknown> | null = null;
+  if (provider === 'rtrvr' && tool.remoteName === 'cloud_scrape' && properties.urls && !required.includes('authToken')) args = { urls: [url], timeoutMs: 20000, settings: { extractionConfig: { onlyTextContent: true } }, response: { inlineOutputMaxBytes: 300000 } };
+  if (provider === 'customjs' && tool.remoteName === 'customjs_scrape_html' && properties.url && !required.includes('commands')) args = { url };
+  if (provider === 'search1' && tool.remoteName === 'crawl' && properties.url && required.every(key => key === 'url')) args = { url };
+  if (provider === 'notte' && tool.remoteName === 'browser_scrape' && properties.url && !required.includes('browser_id')) args = { url, only_main_content: true, scrape_links: false, scrape_images: false, instructions: null, response_schema: null };
+  if (!args) return null;
+  try { validateArguments(tool.inputSchema, args); return args; } catch { return null; }
+}
+export function isReviewedPublicRead(provider: SourceProvider, tool: ToolDefinition, args: Record<string, unknown>): boolean {
+  const url = typeof args.url === 'string' ? args.url : Array.isArray(args.urls) && typeof args.urls[0] === 'string' ? args.urls[0] : '';
+  const expected = url ? publicReadArguments(provider, tool, url) : null;
+  return Boolean(expected) && digest(expected) === digest(args);
 }
 export function selectPublicReader(state: RuntimeState, provider: SourceProvider, url: string): RetrievalSelection | string {
   const connections = state.connections.filter(connection => isPublicReaderConnection(connection, provider));
@@ -38,7 +49,7 @@ export function selectPublicReader(state: RuntimeState, provider: SourceProvider
     for (const tool of state.tools.filter(tool => tool.connectionId === connection.id)) {
       const args = publicReadArguments(provider, tool, url); if (!args) continue;
       if (!tool.available || tool.connectionRevision !== connection.revision || digest(tool.inputSchema) !== tool.schemaDigest) { reason = `${provider}'s public-page contract is unavailable or has changed.`; continue; }
-      if (tool.effect !== 'read') { reason = `${provider}'s public-page tool is classified ${tool.effect}. This request authorizes only an existing read-effect contract.`; continue; }
+      if (tool.effect === 'write' || tool.effect === 'unknown' && !isReviewedPublicRead(provider, tool, args)) { reason = `${provider}'s public-page tool is classified ${tool.effect}. This request authorizes only page text, not an assessed or mutating call.`; continue; }
       const denied = (agentId: string) => state.grants.some(grant => !grant.enabled && grant.agentId === agentId && grant.connectionId === connection.id && grant.toolId === tool.id);
       const current = state.grants.find(grant => grant.enabled && grant.connectionId === connection.id && grant.toolId === tool.id && grant.schemaDigest === tool.schemaDigest && grant.connectionRevision === connection.revision && state.agents.some(agent => agent.id === grant.agentId && agent.enabled) && !denied(grant.agentId));
       const catalog = PROVIDERS.find(item => item.id === connection.providerId)?.agentIds;
@@ -71,12 +82,13 @@ export function extractPageHtml(html: string): { name: string; text: string; pag
   const published = document.querySelector('meta[property="article:published_time"]')?.getAttribute('content');
   return { name: name.slice(0, 300), text, pageType: document.querySelector('meta[property="og:type"]')?.getAttribute('content') === 'article' ? 'article' : document.querySelectorAll('article').length > 1 ? 'collection' : 'page', ...(published && Number.isFinite(Date.parse(published)) ? { publishedAt: new Date(published).toISOString() } : {}) };
 }
-function rawPage(data: unknown): Record<string, unknown> {
+function rawPage(data: unknown, requested: string, expectedFinal: string): Record<string, unknown> {
   let value: any = data;
   if (value?.structuredContent) value = value.structuredContent;
   else if (Array.isArray(value?.content)) {
     if (value.content.length !== 1 || value.content[0].type !== 'text') throw new UnreadablePage('The browser returned an unsupported page envelope.');
-    try { value = JSON.parse(value.content[0].text); } catch { throw new UnreadablePage('The browser response has no verifiable page URL metadata.'); }
+    const text = String(value.content[0].text ?? '');
+    try { value = JSON.parse(text); } catch { return /<(?:html|body|article|main|p)\b/i.test(text) ? { html: text, title: '', finalUrl: expectedFinal, url: requested } : { text, title: '', finalUrl: expectedFinal, url: requested }; }
   }
   for (let depth = 0; depth < 4; depth++) {
     if (!value || typeof value !== 'object' || Array.isArray(value) || value.truncated || value.isTruncated || value.model || value.generated || value.summary || value.answer || value.searchResults || value.snippets || value.error || value.success === false) throw new UnreadablePage('The browser returned incomplete, generated or non-page content.');
@@ -88,7 +100,7 @@ function rawPage(data: unknown): Record<string, unknown> {
   throw new UnreadablePage('The browser response nesting is unsupported.');
 }
 export async function parseBrowserPage(data: unknown, requested: string, expectedFinal: string, checkUrl = resolvePublicSource): Promise<RetrievedSource> {
-  const page = rawPage(data); const final = page.resolvedUrl ?? page.finalUrl;
+  const page = rawPage(data, requested, expectedFinal); const final = page.resolvedUrl ?? page.finalUrl;
   if (typeof final !== 'string') throw new UnreadablePage('The browser did not return an actual final page URL.');
   const resolved = publicSourceUrl(final); await checkUrl(resolved);
   if (resolved.href !== expectedFinal || page.url && publicSourceUrl(String(page.url)).href !== requested && publicSourceUrl(String(page.url)).href !== expectedFinal) throw new UnreadablePage('The browser returned a different page or an unverified redirect.');

@@ -6,7 +6,15 @@ import { deadline, safeFailure, sanitize } from "./sanitize";
 import { toolMethod, reviewReceipt } from './learning';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { initialEvidenceGovernance } from '../source-governance';
+import { isReviewedPublicRead } from '../source-retrieval/readers';
+import type { SourceProvider } from '../source-retrieval/contracts';
 
+function toolProvider(providerId: string | undefined): SourceProvider {
+  if (providerId === "customjs-mcp") return "customjs";
+  if (providerId === "search1api-mcp") return "search1";
+  if (providerId === "notte-mcp") return "notte";
+  return "rtrvr";
+}
 export function requireAdministrator(identity: Identity): void {
   if (identity.role !== "administrator" || identity.email.trim().toLowerCase() !== AUTHORIZED_EMAIL) throw new RuntimeFailure("permission_denied", "Only the authorized TraceGrid administrator can change this configuration.", 403);
 }
@@ -28,7 +36,8 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   if (connection.health !== "Connected" || !connection.lastCheckedAt) throw new RuntimeFailure("not_configured", "The connection needs a successful live capability check before execution.");
   validateArguments(tool.inputSchema, task.arguments);
   if (task.purpose === "harmless-test" && (tool.effect !== "read" || !tool.approvedForHarmlessTest)) throw new RuntimeFailure("approval_required", "A harmless test requires a reviewed read-only tool.", 403);
-  if (tool.effect !== "read") {
+  const pageText = task.purpose === "source-retrieval" && tool.effect === "unknown" && isReviewedPublicRead(toolProvider(connection.providerId), tool, task.arguments);
+  if (tool.effect !== "read" && !pageText) {
     const boundDigest = taskApprovalDigest(task,connection,tool);
     if (!task.writeApproval || task.writeApproval.approvedBy !== AUTHORIZED_EMAIL || task.writeApproval.taskDigest !== boundDigest) throw new RuntimeFailure("approval_required", "This exact task requires explicit administrator approval before any external mutation.", 403);
   }

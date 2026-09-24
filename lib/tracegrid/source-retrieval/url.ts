@@ -49,3 +49,21 @@ export async function inspectPublicSource(value: string, signal: AbortSignal, de
   }
   throw new RuntimeFailure('destination_blocked', 'The source destination could not be verified.', 400);
 }
+/** Read a public page body. A block, challenge, or transport failure returns null so a page scraper can try. */
+export async function fetchPublicPage(value: string, signal: AbortSignal, dependencies: { resolver?: PublicResolver; transport?: PageTransportFactory } = {}): Promise<{ url: string; resolvedUrl: string; contentType: string; body: string } | null> {
+  const inspected = await inspectPublicSource(value, signal, dependencies);
+  if (inspected.status === 401 || inspected.status === 403 || inspected.status === 429 || inspected.status >= 500) return null;
+  if (inspected.status !== 200) throw new RuntimeFailure('destination_blocked', 'The public page did not return readable content.', 400);
+  const current = publicSourceUrl(inspected.resolvedUrl);
+  const transport = (dependencies.transport ?? pageTransport)(current);
+  try {
+    const response = await transport.fetch(current.href, { method: 'GET', signal });
+    const body = await response.text();
+    if (response.status === 401 || response.status === 403 || response.status === 429 || response.status >= 500) return null;
+    if (response.status !== 200) throw new RuntimeFailure('destination_blocked', 'The public page did not return readable content.', 400);
+    return { url: inspected.url, resolvedUrl: inspected.resolvedUrl, contentType: response.headers.get('content-type') ?? '', body };
+  } catch (error) {
+    if (error instanceof RuntimeFailure && error.code === 'destination_blocked') throw error;
+    return null;
+  } finally { await transport.close(); }
+}

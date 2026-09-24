@@ -4,7 +4,7 @@ import { createAgentRuntime } from '../runtime/engine';
 import { RuntimeFailure, type Identity, type ToolAdapter } from '../runtime/contracts';
 import { deadline, safeFailure, sanitize } from '../runtime/sanitize';
 import type { Caller } from '../conductor/contracts';
-import { SOURCE_BUDGET_MS, SOURCE_INVOCATION_MS, type BrowserAttempt, type BrowserSourceResponse, type RetrievedSource } from './contracts';
+import { SOURCE_BUDGET_MS, SOURCE_INVOCATION_MS, sourceProviders, type BrowserAttempt, type BrowserSourceResponse, type RetrievedSource } from './contracts';
 import { inspectPublicSource, publicSourceUrl } from './url';
 import { parseBrowserPage, selectPublicReader, UnreadablePage } from './readers';
 import { sourceRecord } from './store';
@@ -26,7 +26,7 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
     const save = (settled: boolean) => store.sourceCheckpoint(caller, id, token, response, settled);
     if (urlError) { response.status = 'blocked'; response.blockers = [safeFailure(urlError).message.slice(0, 1000)]; return await save(true); }
     try {
-      for (const provider of ['notte', 'rtrvr'] as const) {
+      for (const provider of sourceProviders) {
         signal.throwIfAborted();
         const state = await store.conductorSnapshot(caller);
         let selection = select(state, provider, normalized);
@@ -92,7 +92,7 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
         }
         await save(false);
       }
-      response.status = response.attempts.length === 2 && response.attempts.every(item => item.status === 'failed') ? 'failed' : 'blocked';
+      response.status = response.attempts.length === sourceProviders.length && response.attempts.every(item => item.status === 'failed') ? 'failed' : 'blocked';
       if (response.status === 'blocked' && !response.blockers.length) response.blockers = ['No authorized public-page reader could complete recovery.'];
       return await save(true);
     } catch (error) {

@@ -13,6 +13,8 @@ import type { createDurableStore } from '../runtime/durable-store';
 import type { createSourceRetrievalService } from '../source-retrieval/service';
 import type { createIntakeService } from './service';
 import { extractDirectText, extractReferenceFile, FILE_LIMIT } from './source-extraction';
+import { fetchPublicPage } from '../source-retrieval/url';
+import { extractPageHtml, readablePageText, UnreadablePage } from '../source-retrieval/readers';
 const command=z.discriminatedUnion('operation',[
  z.object({operation:z.enum(['review','prompt','source-review','cues']),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
  z.object({operation:z.literal('source-text'),text:z.string().min(20).max(60000)}).strict(),
@@ -36,6 +38,7 @@ export function createIntakeHandler({authenticate,store,service,retrieval}:{auth
    const caller=traceGridCaller(actor);
    return await withConductorScope(caller,async()=>{
     const sourceInput=input as {operation:'source-url';requestId:string;url:string};
+    try{const page=await fetchPublicPage(sourceInput.url,AbortSignal.timeout(20000));if(page){const extracted=page.contentType.includes('html')||page.body.trim().startsWith('<')?extractPageHtml(page.body):{name:new URL(page.resolvedUrl).hostname,text:readablePageText(page.body),pageType:'text' as const};return reply({source:sourceSchema.parse({...extracted,url:page.url,resolvedUrl:page.resolvedUrl,retrievedAt:new Date().toISOString(),kind:'url',extractionMethod:'public-page',inputPurpose:'source-material'})});}}catch(error){if(!(error instanceof UnreadablePage))throw error;}
     const recovery=await retrieval.retrieve(caller,sourceInput.requestId,createHash('sha256').update(raw).digest('hex'),sourceInput.url);
     if(recovery.status!=='retrieved'||!recovery.source)return reply({error:`Browser recovery is ${recovery.status}.`,recovery},422);
     return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:'tracegrid-browser',inputPurpose:'source-material',browserRetrieval:{requestId:recovery.requestId,attempts:recovery.attempts}}),recovery});
