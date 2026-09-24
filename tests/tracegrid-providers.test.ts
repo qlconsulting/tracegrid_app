@@ -59,6 +59,15 @@ test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enf
   assert.equal(f.calls.length, 2);
 });
 
+test('rtrvr HTTP tool envelopes cannot target the signed-in browser or place the key in the URL', async () => {
+  const f = fixture();
+  for (const tool of ['planner', 'agent', 'scrape', 'take_page_action', 'schedule', 'user_function', 'upload_file']) {
+    assert.equal((await f.handle(request(envelope({ body: JSON.stringify({ tool, params: { user_input: 'open the inbox' } }) })))).status, 400);
+  }
+  assert.equal((await f.handle(request(envelope({ path: '/?apiKey=rtrvr_secret&deviceId=device' })))).status, 400);
+  assert.equal(f.calls.length, 0);
+});
+
 test('rtrvr capability checking reads account metadata without running an agent', async () => {
   const f = fixture(); const probe = envelope({ providerId: 'rtrvr-api', method: 'GET', path: '/agent', operation: 'probe' }); delete probe.body;
   assert.equal((await f.handle(request(probe))).status, 200); assert.equal(f.calls[0].url, 'https://mcp.rtrvr.ai/'); assert.deepEqual(JSON.parse(String(f.calls[0].init.body)), { tool: 'get_current_credits', params: {} });
@@ -90,13 +99,13 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 10); assert.equal(registry.tools.length, 19); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 14); assert.equal(registry.tools.length, 43); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 10);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 14);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -167,7 +176,7 @@ test('dispatch rejects changes to encoded API paths and input contracts', async 
 });
 
 test('new MCP providers pin their own origins, exact Netlify key names and authentication headers', async () => {
-  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization']]) {
+  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH1API_KEY', 'Authorization'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization']]) {
     const provider = PROVIDERS.find(item => item.id === id)!; const calls: string[] = []; const keys: string[] = [];
     const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return secret; }, fetch: async (url, init) => { calls.push(String(url)); assert.equal(new Headers(init?.headers).get(header), header === 'Authorization' ? `Bearer ${secret}` : secret); assert.equal(new Headers(init?.headers).get(header === 'Authorization' ? 'x-api-key' : 'Authorization'), null); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
     assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname })))).status, 200);
@@ -183,11 +192,11 @@ const siteBeaconExamples: Record<string, Record<string, unknown>> = {
   'find-contact': { leadId: 'lead1' }, 'set-lead-status': { leadId: 'lead1', action: 'no-thanks' }, 'ai-visibility': { category: 'plumbers', city: 'Trieste', language: 'Italian' },
   'website-audit': { websiteUrl: 'https://example.com', businessName: 'Example', selectedContextId: 'individual' },
 };
-function apiFixture() {
+function apiFixture(providerId = 'sitebeacon-api') {
   const f = fixture();
   const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: conn => createWorkerTransport(conn, { signingKey, network: { close: async () => undefined, fetch: async (url, init) => f.handle(new Request(url, init)) } }) });
-  const conn = connection('sitebeacon-api');
-  const tools = providerApiTools('sitebeacon-api').map(declared => ({ ...declared, id: declared.remoteName, connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: declared.available !== false }));
+  const conn = connection(providerId);
+  const tools = providerApiTools(providerId).map(declared => ({ ...declared, id: declared.remoteName, connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: declared.available !== false }));
   return { ...f, adapters, conn, tools };
 }
 
@@ -268,4 +277,67 @@ test('Netlify variable names install only catalog providers and leave platform a
   assert.deepEqual(seen, ['builds', 'functions', 'runtime']);
   assert.deepEqual(collected.keys, ['CREATOR_INSIGHTS_API_KEY', 'NARRATE_AI_API_KEY']);
   assert.equal(collected.sharedVariablesAvailable, false);
+});
+
+test('Rival Ads accepts the workspace read and rejects keys in URLs or unknown routes', async () => {
+  const f = fixture();
+  const workspace = envelope({ providerId: 'rival-ads-api', method: 'GET', path: '/api/v1/workspace' }); delete workspace.body;
+  assert.equal((await f.handle(request(workspace))).status, 200);
+  assert.equal(f.calls[0].url, 'https://www.rivalads.io/api/v1/workspace');
+  assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), `Bearer ${secret}`);
+  for (const path of ['/api/v1/workspace?apiKey=ra_live_secret', '/api/v1/other']) {
+    const data = envelope({ providerId: 'rival-ads-api', method: 'GET', path }); delete data.body; assert.equal((await f.handle(request(data))).status, 400);
+  }
+  assert.equal((await f.handle(request(envelope({ providerId: 'rival-ads-api', method: 'POST', path: '/api/v1/monitors', body: JSON.stringify({ name: 'Weekly', facebookPageUrl: 'https://facebook.com/example', apiKey: 'injected' }) })))).status, 400);
+  assert.equal(f.calls.length, 1);
+});
+
+const rivalAdsExamples: Record<string, Record<string, unknown>> = {
+  workspace: {}, 'list-monitors': { limit: 10, cursor: 'next-page' },
+  'create-monitor': { name: 'Weekly', facebookPageUrl: 'https://facebook.com/example' },
+  'get-monitor': { monitorId: 'monitor-1' }, 'update-monitor': { monitorId: 'monitor-1', isActive: false },
+  'delete-monitor': { monitorId: 'monitor-1' }, 'monitor-ads': { monitorId: 'monitor-1', period: 'week', region: 'US' },
+  'monitor-analyses': { monitorId: 'monitor-1', limit: 10 }, 'request-sync': { monitorId: 'monitor-1' },
+  'get-sync': { monitorId: 'monitor-1', jobId: 'job-1' }, 'list-projects': {},
+  'create-project': { name: 'Review' }, 'get-project': { projectId: 'project-1' },
+  'update-project': { projectId: 'project-1', name: 'Updated' }, 'delete-project': { projectId: 'project-1' },
+  'list-folders': {}, 'create-folder': { name: 'Reviewed' }, 'update-folder': { folderId: 'folder-1', name: 'Renamed' },
+  'delete-folder': { folderId: 'folder-1' }, 'list-saved-ads': { folderId: 'folder-1', limit: 10 },
+  'save-ad': { adId: 'ad-1', folderId: 'folder-1', note: 'Reviewed' }, 'unsave-ad': { adId: 'ad-1' },
+  'get-report-share': { monitorId: 'monitor-1' }, 'update-report-share': { monitorId: 'monitor-1', enabled: false },
+};
+
+test('all Rival Ads contracts reach their exact worker routes, including PUT saved ads', async () => {
+  const f = apiFixture('rival-ads-api'); let dispatches = 0;
+  for (const tool of f.tools) {
+    const args = rivalAdsExamples[tool.remoteName]; assert(args, tool.remoteName);
+    assert(compileInputContract(tool.inputSchema)(args), tool.remoteName);
+    await f.adapters.api.execute(f.conn, tool, args, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => { dispatches++; } });
+    const call = f.calls.at(-1)!; const url = new URL(call.url);
+    assert.equal(url.origin, 'https://www.rivalads.io'); assert.equal(new Headers(call.init.headers).get('Authorization'), `Bearer ${secret}`);
+    if (tool.remoteName === 'save-ad') {
+      assert.equal(call.init.method, 'PUT'); assert.equal(url.pathname, '/api/v1/library/ads/ad-1');
+      assert.deepEqual(JSON.parse(String(call.init.body)), { folderId: 'folder-1', note: 'Reviewed' });
+    }
+    if (tool.remoteName === 'request-sync') { assert.equal(call.init.method, 'POST'); assert.equal(call.init.body, undefined); }
+    if (tool.remoteName === 'get-sync') { assert.equal(url.searchParams.get('jobId'), 'job-1'); assert.equal(call.init.method, 'GET'); }
+  }
+  assert.equal(dispatches, 24); assert.equal(f.calls.length, 24);
+});
+
+test('Rival Ads connectivity checks stay read-only and rejected dispatch never reaches the worker', async () => {
+  const f = apiFixture('rival-ads-api'); await f.adapters.api.check(f.conn, f.tools);
+  assert.equal(f.calls.length, 1); assert.equal(f.calls[0].url, 'https://www.rivalads.io/api/v1/workspace');
+  assert.equal(f.calls[0].init.method, 'GET');
+  const save = f.tools.find(tool => tool.remoteName === 'save-ad')!;
+  assert.equal(save.effect, 'write'); assert.equal(save.approvedForHarmlessTest, false);
+  const beforeDispatch = async () => { throw new Error('Approval revoked'); };
+  await assert.rejects(() => f.adapters.api.execute(f.conn, save, rivalAdsExamples['save-ad'], { signal: AbortSignal.timeout(1000), beforeDispatch }), /Approval revoked/);
+  assert.equal(f.calls.length, 1);
+  const share = f.tools.find(tool => tool.remoteName === 'update-report-share')!;
+  await assert.rejects(() => f.adapters.api.execute(f.conn, share, { monitorId: 'monitor-1', password: 'must-not-dispatch' }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined }), { code: 'invalid_arguments' });
+  for (const adId of ['../workspace', 'a/b', '%2e%2e', 'a?apiKey=key']) await assert.rejects(() => f.adapters.api.execute(f.conn, save, { adId }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined }), { code: 'invalid_arguments' });
+  assert.equal(f.calls.length, 1);
+  const forbidden = envelope({ method: 'PUT' });
+  assert.equal((await f.handle(request(forbidden))).status, 400); assert.equal(f.calls.length, 1);
 });

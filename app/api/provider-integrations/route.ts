@@ -30,6 +30,7 @@ export const POST = withIdentityScope(async (request: Request) => {
       const collected = await collectNetlifyProviderKeys(source, input => netlifyClient.metadata(input));
       return json({ ...await setup.sync(collected.keys, actor), sharedVariablesAvailable: collected.sharedVariablesAvailable });
     }
-    return json({ connection: await setup.install(parsed.data.providerId, actor) });
+    if ('providerId' in parsed.data) return json({ connection: await setup.install(parsed.data.providerId, actor) });
+    throw new RuntimeFailure('invalid_arguments', 'Choose a supplied provider or sync Netlify connections.', 400);
   } catch (error) { return fail(error); }
 });

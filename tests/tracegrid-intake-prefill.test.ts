@@ -47,6 +47,16 @@ test('replacing or editing an attachment drops stale machine values and old prov
  assert.equal(changed.contentSource,undefined);assert.equal(changed.intake?.sourceRequest,undefined);assert.equal(changed.name,'Keep my name');assert.equal(changed.description,'');assert.deepEqual(changed.focus,[]);assert.equal(currentSourceReview(changed),undefined);assert.equal(applySourcePrefill(changed,review,randomUUID()),changed);
  const refreshed=groundSourceReview({...modelReview(),descriptors:{...modelReview().descriptors,who:cue('Portland'),where:cue('Portland')},suggestions:Object.fromEntries(Object.entries(modelReview().suggestions).map(([key,value])=>[key,{...value,quote:changed.supportingMaterial}]))},changed);const next=applySourcePrefill(changed,refreshed,randomUUID());assert.equal(next.name,'Keep my name');assert.equal(displayedDescriptors(next).where?.value,'Portland');
 });
+test('switching from reviewed text to a public URL retains the new retrieval request',()=>{
+ const source=sourceMission();const reviewed=applySourcePrefill(source,groundSourceReview(modelReview(),source),randomUUID());
+ const previous=humanDraftEdit(reviewed,{...reviewed,name:'My mission'});
+ const sourceRequest={url:'https://example.org/new-public-source',requestId:randomUUID()};
+ const next=humanDraftEdit(previous,{...previous,contentSource:undefined,supportingMaterial:'',intake:{...previous.intake!,sourceRequest}});
+ assert.deepEqual(next.intake?.sourceRequest,sourceRequest);assert.equal(next.supportingMaterial,'');assert.equal(next.contentSource,undefined);
+ assert.equal(currentSourceReview(next),undefined);assert.equal(next.description,'');assert.equal(next.name,'My mission');
+ const edited=humanDraftEdit(next,{...next,supportingMaterial:'A replacement source entered as text.'});
+ assert.equal(edited.intake?.sourceRequest,undefined);assert.equal(edited.name,'My mission');
+});
 test('ungrounded details, invalid dates, invented keywords and metadata-only timestamps do not become suggestions',()=>{
  const mission={...sourceMission(),contentSource:{name:'Private executive',kind:'text' as const,text,extractionMethod:'direct-entry' as const,retrievedAt:'2030-01-01T00:00:00Z'}};
  const raw=modelReview();raw.descriptors.who=cue('Private executive');raw.descriptors.when=cue('2030-01-01');raw.suggestions.startDate=suggestion('2026-02-30');raw.suggestions.keywords=suggestion(['ferry maintenance','secret acquisition']);raw.suggestions.timeZone=suggestion('Europe/London');

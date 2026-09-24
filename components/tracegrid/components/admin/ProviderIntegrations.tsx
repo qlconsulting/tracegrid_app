@@ -23,7 +23,8 @@ export default function ProviderIntegrations() {
       const added = data.installed?.length ?? 0;
       const present = data.alreadyPresent?.length ?? 0;
       const unmapped = Array.isArray(data.unmapped) ? data.unmapped as string[] : [];
-      setMessage(`Synced ${added + present} supplied connections (${added} added). ${unmapped.length ? `No supplied endpoint for: ${unmapped.join(', ')}.` : 'Every non-platform variable matches a supplied connection.'}`);
+      const coverage = data.sharedVariablesAvailable === false ? ' Shared Netlify variable names were unavailable; this sync covers accessible variables only.' : '';
+      setMessage(`Synced ${added + present} supplied connections (${added} added). ${unmapped.length ? `No supplied endpoint for: ${unmapped.join(', ')}.` : 'All accessible non-platform variable names match supplied connections.'}${coverage}`);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'The Netlify sync failed.'); }
     finally { await Promise.all([load().catch(() => undefined), runtime.refresh()]); setBusy(''); }
   }

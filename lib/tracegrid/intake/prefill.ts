@@ -43,7 +43,12 @@ export function humanDraftEdit(previous:Mission,proposed:Mission):Mission {
  const humanFields=[...new Set([...(previous.intake?.humanFields??[]),...(next.intake?.humanFields??[]),...changed])];
  next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,humanFields,autoFields:(next.intake?.autoFields??[]).filter(field=>!humanFields.includes(field)),qualificationId:undefined,qualification:undefined,prompt:undefined};
  // Editing supporting material turns it into explicitly edited source text rather than retaining old URL/file provenance.
- if(previous.supportingMaterial!==next.supportingMaterial&&same(previous.contentSource,next.contentSource)){next.contentSource=undefined;next.intake.sourceRequest=undefined;}
+ if(previous.supportingMaterial!==next.supportingMaterial&&same(previous.contentSource,next.contentSource)){
+  // A new URL deliberately replaces the text with an empty body. Keep its request
+  // while discarding unchanged retrieval metadata when the user edits source text.
+  const replacingWithUrl=!next.supportingMaterial&&Boolean(next.intake.sourceRequest?.url)&&!same(previous.intake?.sourceRequest,next.intake.sourceRequest);
+  next.contentSource=undefined;if(!replacingWithUrl)next.intake.sourceRequest=undefined;
+ }
  if(sourceKey(previous)!==sourceKey(next))next=clearAutoFields(next);
  return next;
 }
