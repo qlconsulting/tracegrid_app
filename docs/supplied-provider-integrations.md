@@ -13,7 +13,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | NarrateAI MCP | https://mcp.narrateai.app/mcp | `NARRATE_AI_API_KEY`, x-api-key in Netlify | Live MCP discovery |
 | SiteBeacon API | https://sitebeacon.ai | `SITE_BEACON_API_KEY`, Bearer in Netlify | 15 reviewed REST contracts; 14 enabled, 1 awaiting longer job support |
 | Creator Insights MCP | https://api.creatorinsights.in/mcp | `CREATOR_INSIGHTS_API_KEY`, Bearer in Netlify | Live MCP discovery |
-| Search1API MCP | https://mcp.search1api.com/mcp | `SEARCH1API_API_KEY`, Bearer in Netlify | Live MCP discovery |
+| Search1API MCP | https://mcp.search1api.com/mcp | `SEARCH1API_KEY`, Bearer in Netlify | Live MCP discovery: search, news, crawl, sitemap, trending |
 | Anything API · Yorby Account Spy | https://anything.notte.cc/mcp | Future execution would use the existing `NOTTE_API_KEY`; public inspection sends no credentials | One user-declared function, unavailable pending authoritative specification and worker support; see [Yorby setup](yorby-account-spy.md) |
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other.
@@ -49,7 +49,7 @@ rtrvr's reserved `general` skill is injected into every rtrvr task. The tool-cal
 
 **Creator Insights:** The hosted Netlify key remains uppercase `CREATOR_INSIGHTS_API_KEY`. Use `https://api.creatorinsights.in/mcp`; neither `https://backend.proshare.in/mcp` nor the separately advertised OAuth/SSE service is an automatic fallback. A later client snippet configures a local stdio server with `npx -y radix-creator-insights-mcp` and `CREATOR_INSIGHTS_TOKEN`. That package name is not in the public npm registry, so TraceGrid does not spawn it and does not substitute `CREATOR_INSIGHTS_TOKEN` for the hosted key. The token value from that snippet was not stored. Both supplied API URLs returned HTTP 401 without a key. After deployment, the canonical endpoint also returned HTTP 401 with the Netlify-held credential. Its registry status is Authentication required; no tools were invented or granted. The hosted key or its permissions need correction before discovery can succeed.
 
-**Search1API:** The supplied client config is `https://mcp.search1api.com/mcp` with `Authorization: Bearer`. TraceGrid stores no token. The Netlify variable is `SEARCH1API_API_KEY`. Tools are discovered live and are not granted automatically. The production worker does not include this provider until that route is deployed.
+**Search1API:** The hosted server is `https://mcp.search1api.com/mcp`. OAuth 2.1 is the preferred client flow. TraceGrid’s worker uses the documented API-key fallback: `Authorization: Bearer` from Netlify `SEARCH1API_KEY`. The key is not placed in `?apiKey=`. The local `npx search1api-mcp` package is not spawned. Documented tools are `search` and `news` (`query`), `crawl` and `sitemap` (`url`), and `trending` (`search_service`). They appear through live discovery, including the existing `initialize` handshake, and are not granted automatically. The production worker does not include this provider until that route is deployed.
 
 **SiteBeacon:** Contracts were reviewed against the official developer page and `@kumokodo/sitebeacon-mcp` 0.3.3 (package shasum `5e2ddb6376692d44acbaf2b45dfdb0198522384f`). The prepared worker calls the REST API directly; no stdio package runs in production.
 

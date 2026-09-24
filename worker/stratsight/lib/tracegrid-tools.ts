@@ -14,7 +14,7 @@ const providers = {
   'notte-mcp': { endpoint: 'https://api.notte.cc/mcp/', key: 'NOTTE_API_KEY', header: 'Authorization' },
   'narrateai-mcp': { endpoint: 'https://mcp.narrateai.app/mcp', key: 'NARRATE_AI_API_KEY', header: 'x-api-key' },
   'creator-insights-mcp': { endpoint: 'https://api.creatorinsights.in/mcp', key: 'CREATOR_INSIGHTS_API_KEY', header: 'Authorization' },
-  'search1api-mcp': { endpoint: 'https://mcp.search1api.com/mcp', key: 'SEARCH1API_API_KEY', header: 'Authorization' },
+  'search1api-mcp': { endpoint: 'https://mcp.search1api.com/mcp', key: 'SEARCH1API_KEY', header: 'Authorization' },
   'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
 } as const;
 const envelope = z.object({
