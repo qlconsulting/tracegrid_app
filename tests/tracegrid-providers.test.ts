@@ -4,6 +4,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createTraceGridWorker } from '../worker/stratsight/lib/tracegrid-tools';
 import { createWorkerTransport, workerSignature } from '../lib/tracegrid/runtime/worker-transport';
 import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, selectProviderTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
+import { providerAppToolBlocked } from '../lib/tracegrid/result-access';
 import { collectNetlifyProviderKeys } from '../lib/tracegrid/netlify-provider-sync';
 import type { NetlifyEnvironmentMetadata, NetlifySource } from '../lib/tracegrid/netlify-settings';
 import { createProviderSetup } from '../lib/tracegrid/runtime/provider-setup';
@@ -218,14 +219,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 19); assert.equal(registry.tools.length, 52); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 20); assert.equal(registry.tools.length, 52); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 19);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 20);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
@@ -237,6 +238,45 @@ test('LocalTry discovery keeps only social research and drops the rest of the CR
   assert.equal(kept[0].approvedForHarmlessTest, false);
   assert.equal(selectProviderTools('tracetify-mcp', discovered).length, 3);
   assert.throws(() => selectProviderTools('localtry-mcp', discovered.filter(tool => tool.remoteName !== 'run_social_research'), true), { code: 'tool_unavailable' });
+});
+
+test('Fuse discovery keeps the documented tools and marks the read-only ones', () => {
+  const names = ['prospect_search', 'prospect_lists', 'campaigns', 'inbox', 'agents', 'smart_actions', 'analytics', 'website_intent', 'power_dialer', 'research', 'settings', 'integrations', 'deep_research_start', 'deep_research_status', 'rest_proxy'];
+  const discovered = names.map(remoteName => ({ remoteName, title: remoteName, effect: 'unknown' as const, approvedForHarmlessTest: false }));
+  const kept = selectProviderTools('fuse-mcp', discovered);
+  assert.deepEqual(kept.map(tool => tool.remoteName), names.filter(name => name !== 'rest_proxy'));
+  assert.equal(kept.find(tool => tool.remoteName === 'analytics')!.effect, 'read');
+  assert.equal(kept.find(tool => tool.remoteName === 'website_intent')!.effect, 'read');
+  assert.equal(kept.find(tool => tool.remoteName === 'power_dialer')!.effect, 'read');
+  assert.equal(kept.find(tool => tool.remoteName === 'campaigns')!.effect, 'unknown');
+  assert.equal(kept.every(tool => tool.approvedForHarmlessTest === false), true);
+  const fuse = PROVIDERS.find(item => item.id === 'fuse-mcp')!;
+  assert.equal(fuse.endpoint, 'https://mcp.tryfuse.ai');
+  assert.equal(fuse.credentialKey, null);
+  assert.equal(kept.every(tool => providerAppToolBlocked('fuse-mcp', tool.remoteName, tool.title)), false);
+});
+
+test('tools that only live in the provider application stay uncallable unless an API returns the result', () => {
+  const tool = (remoteName: string, title = remoteName) => ({ remoteName, title, effect: 'unknown' as const, approvedForHarmlessTest: false, available: true });
+  const rtrvr = selectProviderTools('rtrvr-mcp', ['act_on_tab', 'list_skills', 'get_skill'].map(name => tool(name)));
+  assert.equal(rtrvr.find(item => item.remoteName === 'act_on_tab')!.available, false);
+  assert.equal(rtrvr.find(item => item.remoteName === 'list_skills')!.available, true);
+  const narrate = selectProviderTools('narrateai-mcp', [tool('narrate', 'The file is only available in the provider app')]);
+  assert.equal(narrate[0].available, false);
+  const custom = selectProviderTools('customjs-mcp', [tool('screenshot', 'View the result in the provider app')]);
+  assert.equal(custom[0].available, true);
+  assert.equal(providerAppToolBlocked('fuse-mcp', 'inbox', 'Answers in plain text. Results also appear in the Fuse app.'), false);
+});
+
+test('API image responses are stored so TraceGrid can render them', async () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const f = fixture(() => new Response(png, { headers: { 'content-type': 'image/png' } }));
+  const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: conn => createWorkerTransport(conn, { signingKey, network: { close: async () => undefined, fetch: async (url, init) => f.handle(new Request(url, init)) } }) });
+  const conn = connection('customjs-api');
+  const declared = providerApiTools('customjs-api').find(tool => tool.remoteName === 'screenshot')!;
+  const tool = { ...declared, id: 'screenshot', connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: true };
+  const result = await adapters.api.execute(conn, tool, { input: { url: 'https://example.com' } }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined });
+  assert.deepEqual(result.data, { mediaType: 'image/png', encoding: 'base64', body: Buffer.from(png).toString('base64') });
 });
 
 test('Yorby registration is isolated, unavailable and grants no generic Anything API tools', async () => {

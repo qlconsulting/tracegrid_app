@@ -2,10 +2,11 @@ import { RuntimeFailure, type ApiBinding, type JsonObject } from './runtime/cont
 import { rivalAdsTools } from './rival-ads-contracts';
 import { customJsPageTools, customJsTools } from './customjs-contracts';
 import { siteBeaconTools } from './sitebeacon-contracts';
+import { providerAppToolBlocked } from './result-access';
 import { ANYTHING_ENDPOINT, YORBY_PROVIDER_ID, YORBY_SETUP_NOTE, YORBY_TEAM_NAME } from './yorby-contract';
 export const WORKER_URL = 'https://strats-sight.netlify.app/api/tracegrid-tools';
 export const WORKER_PROTOCOL = 'tracegrid-tools-v1';
-export const providerIds = ['miromiro-mcp', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'anything-yorby-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp'] as const;
+export const providerIds = ['miromiro-mcp', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'anything-yorby-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp'] as const;
 export type ProviderId = typeof providerIds[number];
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[] };
 export const PROVIDERS: ProviderDefinition[] = [
@@ -28,15 +29,22 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'customjs-api', name: 'CustomJS API', kind: 'api', endpoint: 'https://e.customjs.io', credentialKey: 'CUSTOMJS_API_KEY', docs: 'https://www.customjs.space/integration/native-api/documentation/', description: 'HTML and Markdown to PDF, screenshots, the documented browser scraper, inline JavaScript, and saved functions. Inline code uses POST /__js1- and a saved function uses an alphanumeric script ID. The scraper takes either a goal or exact browser commands. The worker sends x-api-key from CUSTOMJS_API_KEY. The key is not placed in the URL. There is no free probe on this host, so Test connection does not call it. Each call needs an approved task.', agentIds: ['a3', 'a8'] },
   { id: 'customjs-pages', name: 'CustomJS HTML pages', kind: 'api', endpoint: 'https://api.app.customjs.io', credentialKey: 'CUSTOMJS_API_KEY', docs: 'https://www.customjs.space/integration/native-api/html-pages/', description: 'List, host, and replace HTML pages at api.app.customjs.io. The worker sends x-api-key from CUSTOMJS_API_KEY. Listing pages is the connection check. Uploads and replacements need an approved task. Publishing again lists pages, matches the name, then updates or creates. There is no upsert route.', agentIds: ['a8'] },
   { id: 'customjs-mcp', name: 'CustomJS MCP', kind: 'mcp', endpoint: 'https://mcp.customjs.space/customjs/mcp', credentialKey: 'CUSTOMJS_API_KEY', docs: 'https://mcp.customjs.space/customjs/mcp', description: 'Remote MCP for PDFs, screenshots, scraping, and JavaScript. The worker sends x-api-key from CUSTOMJS_API_KEY. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.', agentIds: ['a3', 'a8'] },
+  { id: 'fuse-mcp', name: 'Fuse MCP', kind: 'mcp', endpoint: 'https://mcp.tryfuse.ai', credentialKey: null, docs: 'https://docs.fuseai.com/mcp/connect', description: 'Fuse prospecting, lists, campaigns, inbox, signal agents, research, and read-only analytics through one natural-language request per tool. Sign in with Fuse OAuth. There is no API key. Tools appear after that sign-in. Campaigns stay drafts until a request explicitly launches them. Deep Research start and status return immediately; a run itself takes minutes.', agentIds: ['a4', 'a5', 'a7', 'a12'], setupNote: 'Add a Fuse OAuth access token using Configure Connection. Sign in at Fuse and approve mcp:tools. There is no API key for this server.', allowedRemoteNames: ['prospect_search', 'prospect_lists', 'campaigns', 'inbox', 'agents', 'smart_actions', 'analytics', 'website_intent', 'power_dialer', 'research', 'settings', 'integrations', 'deep_research_start', 'deep_research_status'] },
 ];
 export function providerDefinition(id: string) { return PROVIDERS.find(item => item.id === id); }
 /** Keep only the tools this integration is allowed to expose. A complete check must include every allowed name. */
-export function selectProviderTools<T extends { remoteName: string; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; title: string }>(providerId: string | undefined, tools: T[], requireComplete = false): T[] {
+export function selectProviderTools<T extends { remoteName: string; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; title: string; available?: boolean }>(providerId: string | undefined, tools: T[], requireComplete = false): T[] {
   const allowed = providerDefinition(providerId ?? '')?.allowedRemoteNames;
-  if (!allowed) return tools;
-  const kept = tools.filter(tool => allowed.includes(tool.remoteName));
-  if (requireComplete && allowed.some(name => !kept.some(tool => tool.remoteName === name))) throw new RuntimeFailure('tool_unavailable', 'LocalTry did not return run_social_research. No other LocalTry tool was registered.', 409);
-  return kept.map(tool => providerId === 'localtry-mcp' && tool.remoteName === 'run_social_research' ? { ...tool, title: 'Run social research', effect: 'write' as const, approvedForHarmlessTest: false } : tool);
+  const kept = allowed ? tools.filter(tool => allowed.includes(tool.remoteName)) : tools;
+  if (allowed && requireComplete && allowed.some(name => !kept.some(tool => tool.remoteName === name))) throw new RuntimeFailure('tool_unavailable', 'LocalTry did not return run_social_research. No other LocalTry tool was registered.', 409);
+  const fuseRead = new Set(['analytics', 'website_intent', 'power_dialer']);
+  return kept.map(tool => {
+    const blocked = providerAppToolBlocked(providerId, tool.remoteName, tool.title);
+    const base = blocked ? { ...tool, available: false } : tool;
+    if (providerId === 'localtry-mcp' && tool.remoteName === 'run_social_research') return { ...base, title: 'Run social research', effect: 'write' as const, approvedForHarmlessTest: false };
+    if (providerId === 'fuse-mcp' && fuseRead.has(tool.remoteName)) return { ...base, effect: 'read' as const, approvedForHarmlessTest: false };
+    return base;
+  });
 }
 
 /** App and worker infrastructure. These names are not MCP or REST provider credentials. */

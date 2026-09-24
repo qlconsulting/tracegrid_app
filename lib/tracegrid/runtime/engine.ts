@@ -4,6 +4,7 @@ import { RuntimeFailure, type Identity, type IdentitySource, type Invocation, ty
 import { digest, validateArguments } from "./validation";
 import { deadline, safeFailure, sanitize } from "./sanitize";
 import { toolMethod, reviewReceipt } from './learning';
+import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { initialEvidenceGovernance } from '../source-governance';
 
 export function requireAdministrator(identity: Identity): void {
@@ -20,6 +21,7 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   if (mission.state !== "active" || !agent.enabled || agent.missionId !== mission.id || task.missionId !== mission.id || task.agentId !== agent.id) throw new RuntimeFailure("permission_denied", "The mission or assigned agent is inactive or mismatched.", 403);
   if (!connection.enabled) throw new RuntimeFailure("connection_disabled", "This connection is disabled.");
   if (task.connectionId !== connection.id || task.toolId !== tool.id || tool.connectionId !== connection.id) throw new RuntimeFailure("permission_denied", "The task references a different connection or tool identity.", 403);
+  if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure("tool_unavailable", PROVIDER_APP_BLOCK, 409);
   if (!tool.available || tool.connectionRevision !== connection.revision) throw new RuntimeFailure("tool_unavailable", "This tool is unavailable. Check discovery and its input contract.");
   if (!grant?.enabled || grant.agentId !== agent.id || grant.connectionId !== connection.id || grant.toolId !== tool.id || grant.schemaDigest !== tool.schemaDigest || grant.connectionRevision !== connection.revision) throw new RuntimeFailure("permission_denied", "The assigned agent does not have this tool grant, or it was revoked.", 403);
   if (connection.health !== "Connected" || !connection.lastCheckedAt) throw new RuntimeFailure("not_configured", "The connection needs a successful live capability check before execution.");
