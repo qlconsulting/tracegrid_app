@@ -18,12 +18,9 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Rival Ads API | https://www.rivalads.io/api/v1 | `RIVAL_ADS_API_KEY`, Bearer in Netlify | 24 reviewed REST operations; workspace read is the connection check |
 | AnyToSpeech MCP | https://anytospeech.com/api/mcp | `ANYTOSPEECH_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | Tracetify MCP | https://tracetify.com/api/mcp | `TRACETIFY_API_KEY`, Bearer in Netlify | Live MCP discovery: 16 tools |
-| LocalTry MCP | https://mcp.localtry.com/mcp | OAuth access token in Configure Connection | Only `run_social_research` |
 | Anything API · Yorby Account Spy | https://anything.notte.cc/mcp | Future execution would use the existing `NOTTE_API_KEY`; public inspection sends no credentials | One user-declared function, unavailable pending authoritative specification and worker support; see [Yorby setup](yorby-account-spy.md) |
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other.
-
-**LocalTry:** The hosted server is `https://mcp.localtry.com/mcp`. TraceGrid uses it only for public social and web research. Discovery may return the rest of the CRM catalog, and those tools are dropped. The only registered tool is `run_social_research`. Its published inputs are `query` (2–500 characters) and `platform` (`web`, `instagram`, `facebook`, `tiktok`, `youtube`, `reddit`, `linkedin`, `pinterest`, `bluesky`, or `x`, default `web`). The workspace comes from the OAuth token. The server saves the search, so the tool is a write and needs an approved task. Signal monitoring, entity research, and narrative agents can use it. Health at `https://mcp.localtry.com/health` returned `{"ok":true,"crm":true}`. An unauthenticated `initialize` returned HTTP 401. The authorization server is `https://mcp.localtry.com` with PKCE (`S256`). No API key is stored.
 
 ## Worker update
 

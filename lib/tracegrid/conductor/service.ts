@@ -17,6 +17,7 @@ import { evidenceGovernanceSchema } from '../source-governance';
 type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
 export type CognitiveContext={delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
+import { formattedReportSchema, validateFormattedReport, reportCitationIds } from '../deliverables';
 export type ConductorClients={
   blockers():string[];
   preflight?():Promise<string[]>;
@@ -25,7 +26,7 @@ export type ConductorClients={
 };
 export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
 export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
-const consolidationSchema=z.object({summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
+const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
@@ -62,7 +63,8 @@ export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[]
 }
 export function verifyConsolidation(input:ConductorInput,evidence:{id:string}[],raw:unknown) {
   const result=consolidationSchema.parse(raw);const expected=featureIds.filter(id=>id!=='export'&&input.features[id]);const ids=new Set(evidence.map(item=>item.id));
-  if(result.sections.length!==expected.length||new Set(result.sections.map(item=>item.feature)).size!==expected.length||result.sections.some(section=>!expected.includes(section.feature)||section.evidenceIds.some(id=>!ids.has(id))))throw new RuntimeFailure('unavailable','Consolidation must cover exactly the selected features with actual evidence references.',409);return result;
+  if(result.sections.length!==expected.length||new Set(result.sections.map(item=>item.feature)).size!==expected.length||result.sections.some(section=>!expected.includes(section.feature)||section.evidenceIds.some(id=>!ids.has(id))))throw new RuntimeFailure('unavailable','Consolidation must cover exactly the selected features with actual evidence references.',409);
+  try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids);}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
 }
 export function createConductorService({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>}) {
   const capabilities=async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers());
@@ -132,7 +134,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run.result={...consolidated,gaps:[...new Set([...consolidated.gaps,...checkedPlan.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()};run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'consolidated'}:agent);completed('consolidating');await stage('qa','validating');
       await cognitive('a11','qa',async context=>{
         const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:reviewed},context));
-        const citations:Set<string>=new Set((consolidated as ReturnType<typeof verifyConsolidation>).sections.flatMap(section=>section.evidenceIds as string[]));
+        const citations=reportCitationIds(consolidated);
         if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...citations].some(id=>!qa.evidenceIds.includes(id))){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA/QC did not pass. '+qa.issues.join(' ').slice(0,2500),409);}
         return qa;
       });

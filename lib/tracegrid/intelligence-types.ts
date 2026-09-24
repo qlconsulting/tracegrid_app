@@ -3,6 +3,7 @@ import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
 import { featureIds, sourceSchema } from './conductor/contracts';
 import { sourceScopeSchema, sourceIds, type SourceScope } from './source-governance';
 import { intakeSettingsSchema } from './intake/contracts';
+import { expectedDeliverableSchema, formattedReportSchema, defaultDeliverable } from './deliverables';
 
 export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
 
@@ -23,6 +24,7 @@ export const missionDraftSchema = z.object({
   sourceScope: sourceScopeSchema.or(z.object({mode:z.literal('selected'),sources:z.array(z.enum(sourceIds)).max(0),explicit:z.literal(true)}).strict()).optional(),
   outputLanguage:z.object({mode:z.enum(['original','translated']),language:z.enum(['en','es','fr','ar'])}).strict().optional(),
   contentSource: sourceSchema.optional(),
+  expectedDeliverable: expectedDeliverableSchema.optional(),
   intake: intakeSettingsSchema.optional(),
 });
 export const missionSchema = missionDraftSchema
@@ -50,6 +52,7 @@ export const planSchema = z.object({
 });
 
 export const briefingSchema = z.object({
+  formattedReport: formattedReportSchema.optional(),
   title: z.string().min(1).max(200),
   summary: z.string().min(1).max(4000),
   findings: z.array(z.object({
@@ -76,5 +79,6 @@ export type SavedPlan = Generated<CollectionPlan> & { mission: Mission };
 export type SavedBriefing = Generated<Briefing> & { missionName: string; evidenceMode: "runtime-evidence" };
 
 export const emptyMission = {
+  expectedDeliverable: defaultDeliverable,
   name: "", description: "", priority: "Low", startDate: "", endDate: "", focus: [], confidence: 80, keywords: [], sourceScope: { mode: 'all', sources: [], explicit: false },
 } satisfies Mission;

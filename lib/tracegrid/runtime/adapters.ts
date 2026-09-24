@@ -5,7 +5,7 @@ import { compileInputContract, digest, toolIdentity, validateArguments } from ".
 import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createWorkerTransport } from './worker-transport';
-import { providerApiTools, providerDefinition, selectProviderTools } from '../provider-catalog';
+import { providerApiTools } from '../provider-catalog';
 import { inspectYorbyFunction, isYorbyConnection } from './yorby';
 import { YORBY_SETUP_NOTE } from '../yorby-contract';
 
@@ -85,9 +85,7 @@ export function createAdapters(options: {
       if (isYorbyConnection(connection)) throw new RuntimeFailure('tool_unavailable', YORBY_SETUP_NOTE, 409);
       return withMcp(connection, async (client, secrets) => {
       // Re-discover the server's current contract; stale schemas may not silently authorize a changed tool.
-      const allowed = providerDefinition(connection.providerId ?? '')?.allowedRemoteNames;
-      if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed social-research tool.', 409);
-      const actual = selectProviderTools(connection.providerId, await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
+      const actual = (await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
       if (!actual?.available || actual.schemaDigest !== tool.schemaDigest || actual.id !== tool.id) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
       validateArguments(actual.inputSchema, args);
       // Discovery may take time; re-check both the app credential and task grant at dispatch.

@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { FormattedReportSections } from './FormattedReportSections';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import type { SavedBriefing } from "@/lib/tracegrid/intelligence-types";
 
 export function GeneratedBriefing({ briefing }: { briefing: SavedBriefing }) {
   const {registry}=useRuntimeRegistry();
-  const cited=new Set(briefing.result.findings.flatMap(finding=>finding.evidenceIds));
+  const cited=new Set([...briefing.result.findings,...(briefing.result.formattedReport?.sections??[])].flatMap(finding=>finding.evidenceIds));
   const evidenceRecords=registry.evidence.filter(item=>cited.has(item.id)).map(item=>({id:item.id,headline:registry.tools.find(tool=>tool.id===item.toolId)?.title??item.toolId,date:item.collectedAt,summary:JSON.stringify(item.data,null,2)}));
   const [selectedId,setSelectedId]=useState('');
   const selectedEvidence=evidenceRecords.find(evidence=>evidence.id===selectedId);
@@ -23,6 +24,7 @@ export function GeneratedBriefing({ briefing }: { briefing: SavedBriefing }) {
         <p className="mt-2 text-xs text-slate-500">{briefing.modelLabel} · Cites {cited.size} recorded evidence items. Analyst review required.</p>
       </div>
       <div className="space-y-8 font-serif leading-relaxed">
+        {report.formattedReport?<FormattedReportSections report={report.formattedReport} citation={id=><button key={id} onClick={()=>setSelectedId(id)} aria-label={`View generated evidence citation ${id}`} className="break-all rounded bg-violet-500/15 px-2 py-1 font-sans text-xs text-violet-300">{id}</button>}/>:<>
         <section>
           <h3 className="mb-3 text-xl font-bold text-slate-200">1. Executive Summary</h3>
           <p className="whitespace-pre-line">{report.summary}</p>
@@ -49,6 +51,8 @@ export function GeneratedBriefing({ briefing }: { briefing: SavedBriefing }) {
           <h3 className="mb-3 text-xl font-bold text-slate-200">5. Intelligence Gaps</h3>
           <ul className="list-disc space-y-2 pl-5">{report.gaps.map((gap, index) => <li key={index}>{gap}</li>)}</ul>
         </section>
+        </>}
+        {report.formattedReport&&report.gaps.length>0&&<section><h3 className="mb-3 text-lg font-bold text-amber-200">Recorded intelligence gaps</h3><ul className="list-disc space-y-2 pl-5">{report.gaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul></section>}
         <section className="border-t border-slate-700 pt-6">
           <h3 className="mb-3 text-xl font-bold text-slate-200">Evidence Citations</h3>
           <div className="grid gap-3">
