@@ -15,7 +15,7 @@ function tool(remoteName: string, title: string, properties: JsonObject): ApiToo
   };
 }
 
-/** Reviewed GET contracts from the supplied MiroMiro API pages. Both spend credits, so neither is a connection probe. */
+/** Reviewed GET contracts from the supplied MiroMiro API pages. Each spends credits, so none is a connection probe. */
 export function miromiroTools(): ApiTool[] {
   return [
     tool('code', 'Extract a page section as code · 25 credits', {
@@ -27,5 +27,6 @@ export function miromiroTools(): ApiTool[] {
       ...shared,
     }),
     tool('videos', 'List videos declared on a page · 1 credit', shared),
+    tool('audio', 'List audio files declared on a page · 1 credit', shared),
   ];
 }
