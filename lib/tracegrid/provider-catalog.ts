@@ -19,6 +19,19 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'creator-insights-mcp', name: 'Creator Insights MCP', kind: 'mcp', endpoint: 'https://api.creatorinsights.in/mcp', credentialKey: 'CREATOR_INSIGHTS_API_KEY', docs: 'https://creatorinsights.in/product/mcp', description: 'Creator and social intelligence through the supplied MCP API endpoint. Tools and schemas appear after authenticated discovery.', agentIds: ['a4', 'a7', 'a12'] },
 ];
 export function providerDefinition(id: string) { return PROVIDERS.find(item => item.id === id); }
+
+/** App and worker infrastructure. These names are not MCP or REST provider credentials. */
+const PLATFORM_ENVIRONMENT_KEY = /^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_|NETLIFY_|TRACEGRID_|STRATSIGHT_|AXIOMFORGE_|AXIOM_FORGE_|MCP_TOKEN_VAULT_KEY$)/;
+
+export function classifyNetlifyEnvironmentKeys(keys: readonly string[]) {
+  const present = [...new Set(keys.filter(key => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key)))].sort();
+  const providerIds = PROVIDERS.filter(provider => provider.credentialKey && present.includes(provider.credentialKey)).map(provider => provider.id);
+  const catalogKeys = new Set(PROVIDERS.flatMap(provider => provider.credentialKey ? [provider.credentialKey] : []));
+  return {
+    providerIds,
+    unmapped: present.filter(key => !catalogKeys.has(key) && !PLATFORM_ENVIRONMENT_KEY.test(key)),
+  };
+}
 export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };
 export function providerApiTools(id: string): ApiTool[] {
   if (id === 'sitebeacon-api') return siteBeaconTools();

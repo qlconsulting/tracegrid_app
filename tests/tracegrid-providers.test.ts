@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { generateKeyPairSync } from 'node:crypto';
 import { createTraceGridWorker } from '../worker/stratsight/lib/tracegrid-tools';
 import { createWorkerTransport, workerSignature } from '../lib/tracegrid/runtime/worker-transport';
-import { PROVIDERS, providerApiTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
+import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
+import { collectNetlifyProviderKeys } from '../lib/tracegrid/netlify-provider-sync';
+import type { NetlifyEnvironmentMetadata, NetlifySource } from '../lib/tracegrid/netlify-settings';
 import { createProviderSetup } from '../lib/tracegrid/runtime/provider-setup';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import { createAdapters } from '../lib/tracegrid/runtime/adapters';
@@ -239,4 +241,31 @@ test('provider rate limits preserve numeric Retry-After without forwarding respo
   const f = fixture(() => new Response(secret, { status: 429, headers: { 'Retry-After': '60' } }));
   const data = envelope({ providerId: 'sitebeacon-api', method: 'GET', path: '/api/agent/me' }); delete data.body;
   const result = await f.handle(request(data)); assert.equal(result.status, 429); assert.equal(result.headers.get('Retry-After'), '60'); assert(!(await result.text()).includes(secret)); assert.equal(f.calls.length, 1);
+});
+
+test('Netlify variable names install only catalog providers and leave platform and unknown keys unmapped', async () => {
+  const classified = classifyNetlifyEnvironmentKeys(['NOTTE_API_KEY', 'RTRVR_API_KEY', 'PAPERGUIDE_API_KEY', 'CUSTOM_RESEARCH_KEY', 'TEABLE_APP_TOKEN', 'NETLIFY_ACCESS_TOKEN', 'TRACEGRID_WORKER_SIGNING_KEY', 'NEXT_PUBLIC_AUTH_PROVIDERS', 'AXIOM_FORGE_API_KEY', 'STRATSIGHT_PUBLIC_KEY', '']);
+  assert.deepEqual(classified.providerIds, ['anything-yorby-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp']);
+  assert.deepEqual(classified.unmapped, ['CUSTOM_RESEARCH_KEY']);
+  const rows: Commit[] = [seedCommit()]; rows[0].state.connections = []; rows[0].state.tools = []; rows[0].state.grants = [];
+  const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
+  const store = createDurableStore(journal); const setup = createProviderSetup(store);
+  const first = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY', 'UNMAPPED_API_TOKEN', 'NETLIFY_ACCESS_TOKEN'], administrator);
+  assert.deepEqual(first.installed, ['miromiro-mcp', 'sitebeacon-api']); assert.deepEqual(first.alreadyPresent, []); assert.deepEqual(first.unmapped, ['UNMAPPED_API_TOKEN']);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 2); assert.equal(registry.grants.length, 0);
+  const writes = rows.length; const second = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY'], administrator);
+  assert.deepEqual(second.installed, []); assert.deepEqual(second.alreadyPresent, ['miromiro-mcp', 'sitebeacon-api']); assert.equal(rows.length, writes);
+  await assert.rejects(() => setup.sync(['MIRO_MIRO_API_KEY'], { ...administrator, role: 'worker' }), { code: 'permission_denied' });
+  const source: NetlifySource = { siteId: '1d77afce-570d-4309-8ec6-7ff9d0e64c47', context: 'production', scope: 'runtime' };
+  const seen: string[] = [];
+  const collected = await collectNetlifyProviderKeys(source, async input => {
+    seen.push(input.scope);
+    const variables = input.scope === 'functions'
+      ? [{ key: 'NARRATE_AI_API_KEY', source: 'site' as const, scopes: ['functions'], contexts: ['production'], availability: 'netlify-only' as const }, { key: 'UNUSED_KEY', source: 'site' as const, scopes: ['functions'], contexts: ['production'], availability: 'not-set' as const }]
+      : [{ key: 'CREATOR_INSIGHTS_API_KEY', source: 'site' as const, scopes: [input.scope], contexts: ['production'], availability: 'available' as const }];
+    return { site: { id: source.siteId, name: 'strats-sight', accountId: 'account' }, variables, sharedVariablesAvailable: input.scope !== 'builds' } satisfies NetlifyEnvironmentMetadata;
+  });
+  assert.deepEqual(seen, ['builds', 'functions', 'runtime']);
+  assert.deepEqual(collected.keys, ['CREATOR_INSIGHTS_API_KEY', 'NARRATE_AI_API_KEY']);
+  assert.equal(collected.sharedVariablesAvailable, false);
 });
