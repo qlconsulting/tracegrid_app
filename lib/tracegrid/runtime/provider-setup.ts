@@ -1,10 +1,10 @@
-import { PROVIDERS, providerApiTools, providerDefinition, type ProviderId } from '../provider-catalog';
+import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, providerDefinition, type ProviderId } from '../provider-catalog';
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type RuntimeStore } from './contracts';
 import { requireAdministrator } from './engine';
 import { digest, toolIdentity } from './validation';
 import { pendingYorbyTool, YORBY_PROVIDER_ID } from '../yorby-contract';
 export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoint: string, actor: Identity): Promise<unknown> }) {
-  return {
+  const setup = {
     async list(actor: Identity) {
       requireAdministrator(actor); const registry = await store.registry(actor);
       return PROVIDERS.map(provider => { const connection = registry.connections.find(item => item.providerId === provider.id); return { ...provider, connection: connection ? publicConnection(connection) : null, toolCount: registry.tools.filter(tool => tool.connectionId === connection?.id && tool.connectionRevision === connection?.revision).length }; });
@@ -36,5 +36,19 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
       }
       return publicConnection(connection);
     },
+    async sync(keys: readonly string[], actor: Identity) {
+      requireAdministrator(actor);
+      const { providerIds, unmapped } = classifyNetlifyEnvironmentKeys(keys);
+      const registry = await store.registry(actor);
+      const installed: ProviderId[] = [];
+      const alreadyPresent: ProviderId[] = [];
+      for (const id of providerIds) {
+        const existed = registry.connections.some(item => item.providerId === id);
+        await setup.install(id, actor);
+        (existed ? alreadyPresent : installed).push(id);
+      }
+      return { installed, alreadyPresent, unmapped };
+    },
   };
+  return setup;
 }
