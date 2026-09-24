@@ -33,6 +33,13 @@ export class TeableCredentialVault implements CredentialVault {
     if (credential.kind === "none") return { headers: {}, secretValues: [] };
     if (credential.kind === 'worker') {
       if (!providerDefinition(credential.provider)?.credentialKey) throw new RuntimeFailure('authentication_required', 'Choose a supported worker provider.', 401);
+      if (credential.provider === 'creator-insights-mcp') {
+        await this.assertGrant({ kind: 'secret', alias: 'CREATOR_INSIGHTS_API_KEY' });
+        const value = process.env.CREATOR_INSIGHTS_API_KEY;
+        if (!value || /[\r\n]/.test(value)) throw new RuntimeFailure('authentication_required', 'The granted Creator Insights secret is not available in this app runtime. Refresh the managed environment.', 401);
+        workerSignature('', String(Date.now()));
+        return { headers: {}, secretValues: [value] };
+      }
       workerSignature('', String(Date.now()));
       return { headers: {}, secretValues: [] };
     }

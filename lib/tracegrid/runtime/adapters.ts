@@ -47,7 +47,7 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
-      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? 'The MCP provider rejected the key stored in strats-sight or its permissions. Check the provider key and scopes in Netlify, then redeploy the worker.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
+      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? (connection.credential.provider === 'creator-insights-mcp' ? 'Creator Insights rejected the TraceGrid secret or its permissions.' : 'The MCP provider rejected the key stored in strats-sight or its permissions. Check the provider key and scopes in Netlify, then redeploy the worker.') : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
       await client.close().catch(() => undefined);

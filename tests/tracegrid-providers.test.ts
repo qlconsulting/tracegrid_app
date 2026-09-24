@@ -291,13 +291,40 @@ test('dispatch rejects changes to encoded API paths and input contracts', async 
 });
 
 test('new MCP providers pin their own origins, exact Netlify key names and authentication headers', async () => {
-  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH1API_KEY', 'Authorization'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization'], ['customjs-mcp', 'CUSTOMJS_API_KEY', 'x-api-key']]) {
+  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['search1api-mcp', 'SEARCH1API_KEY', 'Authorization'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization'], ['customjs-mcp', 'CUSTOMJS_API_KEY', 'x-api-key']]) {
     const provider = PROVIDERS.find(item => item.id === id)!; const calls: string[] = []; const keys: string[] = [];
     const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return secret; }, fetch: async (url, init) => { calls.push(String(url)); assert.equal(new Headers(init?.headers).get(header), header === 'Authorization' ? `Bearer ${secret}` : secret); assert.equal(new Headers(init?.headers).get(header === 'Authorization' ? 'x-api-key' : 'Authorization'), null); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
     assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname })))).status, 200);
     assert.deepEqual(calls, [provider.endpoint]); assert.deepEqual(keys, [expectedKey]);
     assert.equal((await handle(request(envelope({ providerId: id, path: 'https://backend.proshare.in/mcp' })))).status, 400); assert.equal(calls.length, 1);
   }
+});
+
+test('Creator Insights uses the signed TraceGrid secret and ignores the Netlify variable', async () => {
+  const calls: { url: string; authorization: string | null }[] = []; const keys: string[] = [];
+  const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return 'netlify-old-key'; }, fetch: async (url, init) => { calls.push({ url: String(url), authorization: new Headers(init?.headers).get('Authorization') }); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
+  const provider = PROVIDERS.find(item => item.id === 'creator-insights-mcp')!;
+  const data = envelope({ providerId: 'creator-insights-mcp', path: new URL(provider.endpoint).pathname, credential: secret });
+  assert.equal((await handle(request(data))).status, 200);
+  assert.deepEqual(calls, [{ url: provider.endpoint, authorization: `Bearer ${secret}` }]);
+  assert.deepEqual(keys, []);
+  const missing = envelope({ providerId: 'creator-insights-mcp', path: new URL(provider.endpoint).pathname });
+  assert.equal((await handle(request(missing))).status, 400);
+  const injected = envelope({ credential: secret });
+  assert.equal((await handle(request(injected))).status, 400);
+  assert.equal(calls.length, 1);
+  const previous = process.env.CREATOR_INSIGHTS_API_KEY;
+  process.env.CREATOR_INSIGHTS_API_KEY = secret;
+  try {
+    let sent = '';
+    const transport = createWorkerTransport(connection('creator-insights-mcp'), { signingKey, network: { close: async () => undefined, fetch: async (_url, init) => { sent = String(init?.body); return new Response('{}', { status: 200, headers: { 'x-tracegrid-worker': WORKER_PROTOCOL } }); } } });
+    await transport.fetch(provider.endpoint, { method: 'POST', headers: { accept: 'application/json, text/event-stream', 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) });
+    const parsed = JSON.parse(sent);
+    assert.equal(parsed.credential, secret);
+    assert.equal(parsed.providerId, 'creator-insights-mcp');
+    assert.equal(JSON.parse(parsed.body).method, 'initialize');
+  } finally { if (previous === undefined) delete process.env.CREATOR_INSIGHTS_API_KEY; else process.env.CREATOR_INSIGHTS_API_KEY = previous; }
+  await assert.rejects(() => createWorkerTransport(connection('creator-insights-mcp'), { signingKey, network: { close: async () => undefined, fetch: async () => new Response(null) } }).fetch(provider.endpoint, { method: 'POST', body: '{}' }), { code: 'authentication_required' });
 });
 
 const siteBeaconExamples: Record<string, Record<string, unknown>> = {
