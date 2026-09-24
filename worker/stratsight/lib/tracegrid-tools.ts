@@ -17,10 +17,11 @@ const providers = {
   'search1api-mcp': { endpoint: 'https://mcp.search1api.com/mcp', key: 'SEARCH1API_KEY', header: 'Authorization' },
   'rival-ads-mcp': { endpoint: 'https://www.rivalads.io/api/mcp', key: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
   'rival-ads-api': { endpoint: 'https://www.rivalads.io', key: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
+  'anytospeech-mcp': { endpoint: 'https://anytospeech.com/api/mcp', key: 'ANYTOSPEECH_API_KEY', header: 'Authorization' },
   'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
 } as const;
 const envelope = z.object({
-  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api']),
+  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
   headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
 }).strict();

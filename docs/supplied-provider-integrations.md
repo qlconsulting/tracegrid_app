@@ -16,6 +16,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Search1API MCP | https://mcp.search1api.com/mcp | `SEARCH1API_KEY`, Bearer in Netlify | Live MCP discovery: search, news, crawl, sitemap, trending |
 | Rival Ads MCP | https://www.rivalads.io/api/mcp | `RIVAL_ADS_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | Rival Ads API | https://www.rivalads.io/api/v1 | `RIVAL_ADS_API_KEY`, Bearer in Netlify | 24 reviewed REST operations; workspace read is the connection check |
+| AnyToSpeech MCP | https://anytospeech.com/api/mcp | `ANYTOSPEECH_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | Anything API · Yorby Account Spy | https://anything.notte.cc/mcp | Future execution would use the existing `NOTTE_API_KEY`; public inspection sends no credentials | One user-declared function, unavailable pending authoritative specification and worker support; see [Yorby setup](yorby-account-spy.md) |
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other.
@@ -54,6 +55,8 @@ rtrvr's reserved `general` skill is injected into every rtrvr task. The tool-cal
 **Search1API:** The hosted server is `https://mcp.search1api.com/mcp`. OAuth 2.1 is the preferred client flow. TraceGrid’s worker uses the documented API-key fallback: `Authorization: Bearer` from Netlify `SEARCH1API_KEY`. The key is not placed in `?apiKey=`. The local `npx search1api-mcp` package is not spawned. Documented tools are `search` and `news` (`query`), `crawl` and `sitemap` (`url`), and `trending` (`search_service`). They appear through live discovery, including the existing `initialize` handshake, and are not granted automatically. The production worker does not include this provider until that route is deployed.
 
 **Rival Ads:** REST is `https://www.rivalads.io/api/v1` and MCP is `https://www.rivalads.io/api/mcp`. Both use `Authorization: Bearer` from `RIVAL_ADS_API_KEY`. The key is not placed in a URL. OAuth remains available for interactive clients; the worker uses the API-key path. `GET /api/v1/workspace` is the only harmless connection check. The other 23 operations match the published OpenAPI document, including cursor pagination with `limit` from 1 to 100. Monitor sync is enqueued and then polled. Writes, deletions, and public report-link changes require an approved task. The production worker does not include Rival Ads until that route is deployed.
+
+**AnyToSpeech:** The supplied server is `https://anytospeech.com/api/mcp`. An unauthenticated call returns HTTP 401 with a Bearer challenge. The worker sends `Authorization: Bearer` from `ANYTOSPEECH_API_KEY`. OAuth scopes remain available for interactive clients. The separate upload route `/api/mcp/uploads` is not enabled. Tools appear through live discovery and are not granted automatically. Speech generation uses account credits. The production worker does not include AnyToSpeech until that route is deployed.
 
 **SiteBeacon:** Contracts were reviewed against the official developer page and `@kumokodo/sitebeacon-mcp` 0.3.3 (package shasum `5e2ddb6376692d44acbaf2b45dfdb0198522384f`). The prepared worker calls the REST API directly; no stdio package runs in production.
 
