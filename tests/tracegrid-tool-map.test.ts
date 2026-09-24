@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { renderableMcpTools } from '../lib/tracegrid/tool-map';
+import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
+import { planningCatalog } from '../lib/tracegrid/conductor/service';
+
+const state = {
+  agents: [{ id: 'a3', name: 'Browser Collector', role: 'Collection', enabled: true, missionIds: [], configuration: {} }, { id: 'a7', name: 'Entity Research', role: 'Research', enabled: true, missionIds: [], configuration: {} }],
+  connections: [
+    { id: 'provider_rtrvr-mcp', providerId: 'rtrvr-mcp', name: 'rtrvr MCP', kind: 'mcp', transport: 'streamable-http', endpoint: 'https://mcp.rtrvr.ai/', enabled: true, revision: 1, credential: { kind: 'worker', alias: 'RTRVR_API_KEY', audience: 'https://mcp.rtrvr.ai/', provider: 'rtrvr-mcp' }, health: 'Connected', lastCheckedAt: '2026-09-24T00:00:00.000Z', error: null },
+    { id: 'provider_search1api-mcp', providerId: 'search1api-mcp', name: 'Search1API MCP', kind: 'mcp', transport: 'streamable-http', endpoint: 'https://mcp.search1api.com/mcp', enabled: true, revision: 1, credential: { kind: 'worker', alias: 'SEARCH1API_KEY', audience: 'https://mcp.search1api.com/mcp', provider: 'search1api-mcp' }, health: 'Connected', lastCheckedAt: '2026-09-24T00:00:00.000Z', error: null },
+  ],
+  tools: [
+    { id: 'cloud', connectionId: 'provider_rtrvr-mcp', connectionRevision: 1, remoteName: 'cloud_scrape', title: 'Cloud scrape', inputSchema: { type: 'object', properties: { urls: { type: 'array' } } }, schemaDigest: 'a', effect: 'unknown', approvedForHarmlessTest: false, available: true, source: 'mcp-discovery' },
+    { id: 'chrome', connectionId: 'provider_rtrvr-mcp', connectionRevision: 1, remoteName: 'act_on_tab', title: 'Act on the signed-in tab', inputSchema: { type: 'object', properties: { user_input: { type: 'string' } } }, schemaDigest: 'b', effect: 'unknown', approvedForHarmlessTest: false, available: false, source: 'mcp-discovery' },
+    { id: 'crawl', connectionId: 'provider_search1api-mcp', connectionRevision: 1, remoteName: 'crawl', title: 'Read a page', inputSchema: { type: 'object', properties: { url: { type: 'string' } } }, schemaDigest: 'c', effect: 'unknown', approvedForHarmlessTest: false, available: true, source: 'mcp-discovery' },
+  ],
+  grants: [],
+} as unknown as RuntimeState;
+
+test('the mission tool map keeps renderable MCP tools and drops provider-app tools', () => {
+  const rows = renderableMcpTools(state);
+  assert.deepEqual(rows.map(row => row.remoteName).sort(), ['cloud_scrape', 'crawl']);
+  assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a3'), true);
+  assert.equal(rows.some(row => row.remoteName === 'act_on_tab'), false);
+  const catalog = planningCatalog(state, 8, rows);
+  assert.deepEqual(catalog.tools.map(tool => tool.id).sort(), ['cloud', 'crawl']);
+  assert.equal(catalog.agents.find(agent => agent.id === 'a3')?.toolIds.includes('chrome'), false);
+});
