@@ -76,7 +76,19 @@ function validCustomJsRequest(providerId: string, url: URL, method: string, body
     '/html2pdf': z.object({ input: z.object({ html: text(12000), data: z.record(z.string(), z.unknown()).optional(), config: z.object({ pdfWidthMm: z.number().min(1).max(1000).optional(), pdfHeightMm: z.number().min(1).max(1000).optional() }).strict().optional() }).strict() }).strict(),
     '/markdown2pdf': z.object({ input: z.object({ markdown: text(12000) }).strict() }).strict(),
     '/screenshot': z.object({ input: z.object({ url: z.string().url().max(2000), commands: z.array(z.discriminatedUnion('action', [z.object({ action: z.literal('click'), selector: text(300) }).strict(), z.object({ action: z.literal('type'), selector: text(300), value: text(500) }).strict(), z.object({ action: z.literal('wait'), value: z.number().min(0).max(60000) }).strict(), z.object({ action: z.literal('scroll'), value: z.number().min(0).max(100000) }).strict()])).max(10).optional(), box: z.object({ x: z.number().min(0).max(20000), y: z.number().min(0).max(20000), width: z.number().gt(0).max(20000), height: z.number().gt(0).max(20000) }).strict().optional() }).strict() }).strict(),
-    '/ai-scraper': z.object({ input: z.object({ goal: text(2000), maxSteps: z.number().min(1).max(30).optional(), output: z.enum(['ai_extract', 'text', 'html', 'markdown', 'screenshot']).optional(), url: z.string().url().max(2000).optional() }).strict() }).strict(),
+    '/ai-scraper': z.union([
+      z.object({ input: z.object({ goal: text(2000), maxSteps: z.number().min(1).max(30).optional(), output: z.enum(['ai_extract', 'text', 'html', 'markdown', 'screenshot']).optional(), url: z.string().url().max(2000).optional() }).strict() }).strict(),
+      z.object({ input: z.object({ url: z.string().url().max(2000).optional(), commands: z.array(z.discriminatedUnion('action', [
+        z.object({ action: z.literal('navigate'), url: z.string().url().max(2000) }).strict(),
+        z.object({ action: z.literal('click'), selector: text(300) }).strict(),
+        z.object({ action: z.literal('type'), selector: text(300), value: text(500) }).strict(),
+        z.object({ action: z.literal('wait'), ms: z.number().min(0).max(60000) }).strict(),
+        z.object({ action: z.literal('extract'), selector: text(300), multiple: z.boolean().optional(), attribute: text(200).optional(), as: text(80).optional() }).strict(),
+        z.object({ action: z.literal('screenshot'), as: text(80).optional() }).strict(),
+        z.object({ action: z.literal('scroll'), direction: z.enum(['up', 'down']).optional(), amount: z.number().min(0).max(100000).optional() }).strict(),
+        z.object({ action: z.literal('evaluate'), expression: text(4000), as: text(80).optional() }).strict(),
+      ])).min(1).max(20), returnType: z.enum(['json', 'text', 'html', 'markdown', 'screenshot']).optional() }).strict() }).strict(),
+    ]),
     '/__js1-': z.object({ code: text(8000), input: text(8000).optional(), returnBinary: z.boolean().optional() }).strict(),
   };
   return customJsBody(body, shapes[url.pathname]);

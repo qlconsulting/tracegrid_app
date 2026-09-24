@@ -97,6 +97,27 @@ test('CustomJS screenshot accepts the documented commands and crop and returns t
   assert.equal(f.calls.length, 2);
 });
 
+test('CustomJS scraper accepts an agent goal or exact commands and returns JSON', async () => {
+  const body = { status: 'success', extractions: { titles: ['Product A'], prices: ['$12.99'], final: 'https://example.s3.amazonaws.com/step.png' }, note: secret };
+  const f = fixture(() => Response.json(body, { headers: { 'x-ratelimit-limit': '500', 'x-ratelimit-used': '12', 'x-ratelimit-remaining': '488' } }));
+  const goal = { input: { goal: 'Go to shop.example.com/products and extract all product names and prices' } };
+  const shot = { input: { goal: 'Go to dashboard.example.com, wait for the charts to load, and take a screenshot', output: 'screenshot' } };
+  const commands = { input: { url: 'https://example.com', commands: [{ action: 'navigate', url: 'https://example.com/search' }, { action: 'type', selector: 'input[name=q]', value: 'customjs' }, { action: 'wait', ms: 1500 }, { action: 'extract', selector: 'h3.result-title', multiple: true, as: 'titles' }, { action: 'extract', selector: '.price', multiple: true, as: 'prices' }, { action: 'click', selector: 'button' }, { action: 'scroll', direction: 'down', amount: 400 }, { action: 'evaluate', expression: 'document.title', as: 'title' }, { action: 'screenshot', as: 'final' }], returnType: 'json' } };
+  const scrape = providerApiTools('customjs-api').find(tool => tool.remoteName === 'scrape')!;
+  const validate = compileInputContract(scrape.inputSchema);
+  for (const args of [goal, shot, commands]) assert.equal(validate(args), true, JSON.stringify(args.input));
+  assert.equal(validate({ input: { goal: 'Log in', credentials: { username: 'me', password: 'secret' } } }), false);
+  assert.equal(validate({ input: { goal: 'Extract', commands: [{ action: 'click', selector: 'a' }] } }), false);
+  const response = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify(commands) })));
+  assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'application/json'); assert.equal(response.headers.get('x-ratelimit-remaining'), '488');
+  const text = await response.text(); assert.equal(text.includes(secret), false); assert.match(text, /\[redacted\]/); assert.match(text, /Product A/);
+  assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify(goal) })))).status, 200);
+  for (const rejected of [{ input: { url: 'https://example.com', commands: [] } }, { input: { url: 'https://example.com', commands: [{ action: 'wait', value: 1500 }] } }, { input: { goal: 'Log in', credentials: { password: 'secret' } } }, { input: { goal: 'Extract', commands: [{ action: 'click', selector: 'a' }] } }]) {
+    assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify(rejected) })))).status, 400);
+  }
+  assert.equal(f.calls.length, 2);
+});
+
 test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enforces bounded task defaults', async () => {
   const f = fixture(); const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate' }); delete paper.body;
   assert.equal((await f.handle(request(paper))).status, 200); assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret); assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);

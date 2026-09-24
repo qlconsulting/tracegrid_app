@@ -27,16 +27,31 @@ export function customJsTools(): ApiTool[] {
       ] } },
       box: { type: 'object', properties: { x: { type: 'number', minimum: 0, maximum: 20000 }, y: { type: 'number', minimum: 0, maximum: 20000 }, width: { type: 'number', exclusiveMinimum: 0, maximum: 20000 }, height: { type: 'number', exclusiveMinimum: 0, maximum: 20000 } }, required: ['x', 'y', 'width', 'height'], additionalProperties: false },
     }, ['url']), 'unknown'),
-    call('scrape', 'Scrape a page with the documented browser agent', '/ai-scraper', input({
-      goal: text(2000),
-      maxSteps: { type: 'number', minimum: 1, maximum: 30 },
-      output: { type: 'string', enum: ['ai_extract', 'text', 'html', 'markdown', 'screenshot'] },
-      url: { type: 'string', format: 'uri', maxLength: 2000 },
-    }, ['goal']), 'unknown'),
+    call('scrape', 'Scrape a page with an agent prompt or exact browser steps', '/ai-scraper', scrapeInput(), 'unknown'),
     call('run-javascript', 'Run reviewed JavaScript on CustomJS', '/__js1-', {
       type: 'object', properties: { code: text(8000), input: text(8000), returnBinary: { type: 'boolean' } }, required: ['code'], additionalProperties: false,
     }, 'unknown'),
   ];
+}
+
+function scrapeInput(): JsonObject {
+  const uri = { type: 'string', format: 'uri', maxLength: 2000 };
+  const label = text(80);
+  const commands = { type: 'array', minItems: 1, maxItems: 20, items: { oneOf: [
+    { type: 'object', properties: { action: { const: 'navigate' }, url: uri }, required: ['action', 'url'], additionalProperties: false },
+    { type: 'object', properties: { action: { const: 'click' }, selector: text(300) }, required: ['action', 'selector'], additionalProperties: false },
+    { type: 'object', properties: { action: { const: 'type' }, selector: text(300), value: text(500) }, required: ['action', 'selector', 'value'], additionalProperties: false },
+    { type: 'object', properties: { action: { const: 'wait' }, ms: { type: 'number', minimum: 0, maximum: 60000 } }, required: ['action', 'ms'], additionalProperties: false },
+    { type: 'object', properties: { action: { const: 'extract' }, selector: text(300), multiple: { type: 'boolean' }, attribute: text(200), as: label }, required: ['action', 'selector'], additionalProperties: false },
+    { type: 'object', properties: { action: { const: 'screenshot' }, as: label }, required: ['action'], additionalProperties: false },
+    { type: 'object', properties: { action: { const: 'scroll' }, direction: { type: 'string', enum: ['up', 'down'] }, amount: { type: 'number', minimum: 0, maximum: 100000 } }, required: ['action'], additionalProperties: false },
+    { type: 'object', properties: { action: { const: 'evaluate' }, expression: text(4000), as: label }, required: ['action', 'expression'], additionalProperties: false },
+  ] } };
+  const wrap = (properties: JsonObject, required: string[]): JsonObject => ({ type: 'object', properties: { input: { type: 'object', properties, required, additionalProperties: false } }, required: ['input'], additionalProperties: false });
+  return { type: 'object', oneOf: [
+    wrap({ goal: text(2000), maxSteps: { type: 'number', minimum: 1, maximum: 30 }, output: { type: 'string', enum: ['ai_extract', 'text', 'html', 'markdown', 'screenshot'] }, url: uri }, ['goal']),
+    wrap({ url: uri, commands, returnType: { type: 'string', enum: ['json', 'text', 'html', 'markdown', 'screenshot'] } }, ['commands']),
+  ] };
 }
 
 export function customJsPageTools(): ApiTool[] {
