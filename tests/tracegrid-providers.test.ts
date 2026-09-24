@@ -255,16 +255,25 @@ test('Fuse discovery keeps the documented tools and marks the read-only ones', (
   assert.equal(kept.every(tool => providerAppToolBlocked('fuse-mcp', tool.remoteName, tool.title)), false);
 });
 
-test('Press Ranger stays on the supplied OAuth endpoint and keeps discovered tools unnamed until authorization', () => {
+test('Press Ranger discovery keeps only the journalist-database search', () => {
   const provider = PROVIDERS.find(item => item.id === 'pressranger-mcp')!;
   assert.equal(provider.endpoint, 'https://pressranger.com/mcp');
   assert.equal(provider.credentialKey, null);
-  assert.equal(provider.allowedRemoteNames, undefined);
-  assert.match(provider.setupNote ?? '', /Press Ranger access token/);
-  const discovered = ['list_companies', 'create_release'].map(remoteName => ({ remoteName, title: remoteName, effect: 'unknown' as const, approvedForHarmlessTest: false }));
+  assert.deepEqual(provider.agentIds, ['a5', 'a7']);
+  const discovered = [
+    { remoteName: 'list_companies', title: 'List companies', detail: 'Manage company profiles', effect: 'unknown' as const, approvedForHarmlessTest: false },
+    { remoteName: 'search_journalists', title: 'Search journalists', detail: 'Search the journalist database by the articles they publish', effect: 'unknown' as const, approvedForHarmlessTest: true },
+    { remoteName: 'save_contact_list', title: 'Save a shortlist', detail: 'Save journalists to a contact list', effect: 'unknown' as const, approvedForHarmlessTest: false },
+    { remoteName: 'create_release', title: 'Create a press release', detail: 'Draft a release', effect: 'unknown' as const, approvedForHarmlessTest: false },
+  ];
   const kept = selectProviderTools('pressranger-mcp', discovered);
-  assert.deepEqual(kept.map(tool => tool.remoteName), ['list_companies', 'create_release']);
-  assert.equal(kept.every(tool => tool.effect === 'unknown' && tool.approvedForHarmlessTest === false), true);
+  assert.deepEqual(kept.map(tool => tool.remoteName), ['search_journalists']);
+  assert.equal(kept[0].title, 'Search the journalist database');
+  assert.equal(kept[0].effect, 'unknown');
+  assert.equal(kept[0].approvedForHarmlessTest, false);
+  assert.equal('detail' in kept[0], false);
+  assert.throws(() => selectProviderTools('pressranger-mcp', discovered.filter(tool => tool.remoteName !== 'search_journalists')), { code: 'tool_unavailable' });
+  assert.throws(() => selectProviderTools('pressranger-mcp', [...discovered, { remoteName: 'find_journalists', title: 'Find journalists', detail: 'Search the journalist database', effect: 'unknown' as const, approvedForHarmlessTest: false }]), { code: 'tool_unavailable' });
 });
 
 test('tools that only live in the provider application stay uncallable unless an API returns the result', () => {

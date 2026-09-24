@@ -56,6 +56,7 @@ export function createAdapters(options: {
   }
   async function discover(client: Client, connection: Connection, secrets: string[], signal?: AbortSignal): Promise<ToolDefinition[]> {
     const tools: ToolDefinition[] = [];
+    const details = new Map<string, string>();
     const seen = new Set<string>();
     const names = new Set<string>();
     let cursor: string | undefined;
@@ -72,9 +73,12 @@ export function createAdapters(options: {
         let available = digest(inputSchema) === digest(tool.inputSchema);
         try { compileInputContract(inputSchema); } catch { available = false; }
         if (providerAppToolBlocked(connection.providerId, tool.name, `${tool.title ?? ''} ${tool.description ?? ''}`)) available = false;
-        tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title: String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160), inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
+        const title = String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160);
+        const detail = String(sanitize(tool.description ?? '', secrets)).slice(0, 500);
+        if (detail) details.set(tool.name, detail);
+        tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title, inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
       }
-      if (!result.nextCursor) return selectProviderTools(connection.providerId, tools);
+      if (!result.nextCursor) return selectProviderTools(connection.providerId, tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
       if (seen.has(result.nextCursor)) throw new RuntimeFailure("tool_unavailable", "The MCP server repeated a pagination cursor.");
       seen.add(result.nextCursor);
       cursor = result.nextCursor;
