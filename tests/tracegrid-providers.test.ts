@@ -118,6 +118,29 @@ test('CustomJS scraper accepts an agent goal or exact commands and returns JSON'
   assert.equal(f.calls.length, 2);
 });
 
+test('CustomJS HTML pages list, create, and update the documented routes', async () => {
+  const f = apiFixture('customjs-pages');
+  const list = f.tools.find(tool => tool.remoteName === 'list-pages')!;
+  const upload = f.tools.find(tool => tool.remoteName === 'upload-page')!;
+  const update = f.tools.find(tool => tool.remoteName === 'update-page')!;
+  assert.equal(list.approvedForHarmlessTest, true); assert.equal(upload.effect, 'write'); assert.equal(update.effect, 'write');
+  const permit = { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined };
+  await f.adapters.api.execute(f.conn, list, {}, permit);
+  assert.equal(f.calls[0].url, 'https://api.app.customjs.io/pages/api/page'); assert.equal(f.calls[0].init.method, 'GET');
+  assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret);
+  await f.adapters.api.execute(f.conn, upload, { name: 'Launch page', htmlContent: '<h1>Launch day</h1>' }, permit);
+  assert.equal(f.calls[1].url, 'https://api.app.customjs.io/pages/page/upload-html'); assert.equal(f.calls[1].init.method, 'POST');
+  assert.deepEqual(JSON.parse(String(f.calls[1].init.body)), { name: 'Launch page', htmlContent: '<h1>Launch day</h1>' });
+  await f.adapters.api.execute(f.conn, update, { pageId: 'pg_8f21', name: 'Launch page', htmlContent: '<h1>Launch day v2</h1>' }, permit);
+  assert.equal(f.calls[2].url, 'https://api.app.customjs.io/pages/api/page/id/pg_8f21/update-html'); assert.equal(f.calls[2].init.method, 'PUT');
+  assert.deepEqual(JSON.parse(String(f.calls[2].init.body)), { name: 'Launch page', htmlContent: '<h1>Launch day v2</h1>' });
+  await assert.rejects(() => f.adapters.api.execute(f.conn, upload, { name: 'Launch page' }, permit), { code: 'invalid_arguments' });
+  await assert.rejects(() => f.adapters.api.execute(f.conn, update, { pageId: 'pg/8f21', htmlContent: '<h1>Launch day</h1>' }, permit), { code: 'invalid_arguments' });
+  const missing = envelope({ providerId: 'customjs-pages', path: '/pages/page/upsert', body: JSON.stringify({ name: 'Launch page', htmlContent: '<h1>Launch day</h1>' }) });
+  assert.equal((await f.handle(request(missing))).status, 400);
+  assert.equal(f.calls.length, 3);
+});
+
 test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enforces bounded task defaults', async () => {
   const f = fixture(); const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate' }); delete paper.body;
   assert.equal((await f.handle(request(paper))).status, 200); assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret); assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);
