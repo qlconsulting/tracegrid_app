@@ -57,6 +57,15 @@ test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enf
   assert.equal(f.calls.length, 2);
 });
 
+test('rtrvr HTTP tool envelopes cannot target the signed-in browser or place the key in the URL', async () => {
+  const f = fixture();
+  for (const tool of ['planner', 'agent', 'scrape', 'take_page_action', 'schedule', 'user_function', 'upload_file']) {
+    assert.equal((await f.handle(request(envelope({ body: JSON.stringify({ tool, params: { user_input: 'open the inbox' } }) })))).status, 400);
+  }
+  assert.equal((await f.handle(request(envelope({ path: '/?apiKey=rtrvr_secret&deviceId=device' })))).status, 400);
+  assert.equal(f.calls.length, 0);
+});
+
 test('rtrvr capability checking reads account metadata without running an agent', async () => {
   const f = fixture(); const probe = envelope({ providerId: 'rtrvr-api', method: 'GET', path: '/agent', operation: 'probe' }); delete probe.body;
   assert.equal((await f.handle(request(probe))).status, 200); assert.equal(f.calls[0].url, 'https://mcp.rtrvr.ai/'); assert.deepEqual(JSON.parse(String(f.calls[0].init.body)), { tool: 'get_current_credits', params: {} });
