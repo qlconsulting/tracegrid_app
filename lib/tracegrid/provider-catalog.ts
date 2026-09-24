@@ -1,10 +1,11 @@
 import { RuntimeFailure, type ApiBinding, type JsonObject } from './runtime/contracts';
 import { rivalAdsTools } from './rival-ads-contracts';
+import { customJsPageTools, customJsTools } from './customjs-contracts';
 import { siteBeaconTools } from './sitebeacon-contracts';
 import { ANYTHING_ENDPOINT, YORBY_PROVIDER_ID, YORBY_SETUP_NOTE, YORBY_TEAM_NAME } from './yorby-contract';
 export const WORKER_URL = 'https://strats-sight.netlify.app/api/tracegrid-tools';
 export const WORKER_PROTOCOL = 'tracegrid-tools-v1';
-export const providerIds = ['miromiro-mcp', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'anything-yorby-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp'] as const;
+export const providerIds = ['miromiro-mcp', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'anything-yorby-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages'] as const;
 export type ProviderId = typeof providerIds[number];
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[] };
 export const PROVIDERS: ProviderDefinition[] = [
@@ -24,6 +25,8 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'anytospeech-mcp', name: 'AnyToSpeech MCP', kind: 'mcp', endpoint: 'https://anytospeech.com/api/mcp', credentialKey: 'ANYTOSPEECH_API_KEY', docs: 'https://anytospeech.com/mcp', description: 'Hosted speech, transcription, and translation. The worker sends Authorization: Bearer from ANYTOSPEECH_API_KEY. Tools appear after discovery. Generation uses account credits.', agentIds: ['a8', 'a12'] },
   { id: 'tracetify-mcp', name: 'Tracetify MCP', kind: 'mcp', endpoint: 'https://tracetify.com/api/mcp', credentialKey: 'TRACETIFY_API_KEY', docs: 'https://tracetify.com/mcp', description: 'Growth reports, Search Console, audits, and SEO research. The worker sends Authorization: Bearer from TRACETIFY_API_KEY. The npx package is not spawned. Reading reports is free. Traces, unlocks, audits, and research spend credits and need an approved task.', agentIds: ['a7'] },
   { id: 'localtry-mcp', name: 'LocalTry MCP', kind: 'mcp', endpoint: 'https://mcp.localtry.com/mcp', credentialKey: null, docs: 'https://github.com/philly88r/localtry-mcp', description: 'Public social and web research through LocalTry run_social_research. TraceGrid keeps only that tool. The workspace comes from the OAuth token. The search is saved in that workspace, so it needs an approved task. CRM, workflow, and customization tools are not registered.', agentIds: ['a4', 'a7', 'a12'], setupNote: 'Add a LocalTry OAuth access token using Configure Connection. Sign in at LocalTry and approve one workspace. There is no API key for this server.', allowedRemoteNames: ['run_social_research'] },
+  { id: 'customjs-api', name: 'CustomJS API', kind: 'api', endpoint: 'https://e.customjs.io', credentialKey: 'CUSTOMJS_API_KEY', docs: 'https://www.customjs.space/integration/native-api/documentation/', description: 'HTML and Markdown to PDF, screenshots, the documented browser scraper, and inline JavaScript. The worker sends x-api-key from CUSTOMJS_API_KEY. The key is not placed in the URL. There is no free probe on this host, so Test connection does not call it. Each call needs an approved task.', agentIds: ['a3', 'a8'] },
+  { id: 'customjs-pages', name: 'CustomJS HTML pages', kind: 'api', endpoint: 'https://api.app.customjs.io', credentialKey: 'CUSTOMJS_API_KEY', docs: 'https://www.customjs.space/integration/native-api/html-pages/', description: 'List, host, and replace HTML pages. The worker sends x-api-key from CUSTOMJS_API_KEY. Listing pages is the connection check. Uploads and replacements need an approved task.', agentIds: ['a8'] },
 ];
 export function providerDefinition(id: string) { return PROVIDERS.find(item => item.id === id); }
 /** Keep only the tools this integration is allowed to expose. A complete check must include every allowed name. */
@@ -49,6 +52,8 @@ export function classifyNetlifyEnvironmentKeys(keys: readonly string[]) {
 }
 export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };
 export function providerApiTools(id: string): ApiTool[] {
+  if (id === 'customjs-api') return customJsTools();
+  if (id === 'customjs-pages') return customJsPageTools();
   if (id === 'sitebeacon-api') return siteBeaconTools();
   if (id === 'rival-ads-api') return rivalAdsTools();
   if (id === 'paperguide-api') return [

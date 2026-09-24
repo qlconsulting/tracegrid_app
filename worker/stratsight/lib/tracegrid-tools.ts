@@ -20,9 +20,11 @@ const providers = {
   'anytospeech-mcp': { endpoint: 'https://anytospeech.com/api/mcp', key: 'ANYTOSPEECH_API_KEY', header: 'Authorization' },
   'tracetify-mcp': { endpoint: 'https://tracetify.com/api/mcp', key: 'TRACETIFY_API_KEY', header: 'Authorization' },
   'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
+  'customjs-api': { endpoint: 'https://e.customjs.io', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
+  'customjs-pages': { endpoint: 'https://api.app.customjs.io', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
 } as const;
 const envelope = z.object({
-  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp']),
+  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'customjs-api', 'customjs-pages']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
   headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
 }).strict();
@@ -58,6 +60,31 @@ function validSiteBeaconRequest(url: URL, method: string, body?: string): boolea
     '/api/outreach/aivis': z.object({ category: text(500), city: text(500), language: text(100).optional(), teamId }).strict(),
   };
   return shapes[url.pathname]?.safeParse(args).success ?? false;
+}
+function validCustomJsRequest(providerId: string, url: URL, method: string, body?: string): boolean {
+  if (url.username || url.password || url.hash || url.search) return false;
+  if (providerId === 'customjs-pages') {
+    if (method === 'GET' && url.pathname === '/pages/api/page') return body === undefined;
+    const pageId = /^\/pages\/api\/page\/id\/([A-Za-z0-9_-]{1,80})\/update-html$/.exec(url.pathname)?.[1];
+    if (method === 'PUT' && pageId) return customJsBody(body, z.object({ htmlContent: z.string().min(1).max(12000), name: z.string().min(1).max(120).optional() }).strict());
+    if (method === 'POST' && url.pathname === '/pages/page/upload-html') return customJsBody(body, z.object({ name: z.string().min(1).max(120), htmlContent: z.string().min(1).max(12000), slug: z.string().min(1).max(80).optional() }).strict());
+    return false;
+  }
+  if (providerId !== 'customjs-api' || method !== 'POST' || !body) return false;
+  const text = (max: number) => z.string().min(1).max(max);
+  const shapes: Record<string, z.ZodTypeAny> = {
+    '/html2pdf': z.object({ input: z.object({ html: text(12000), data: z.record(z.string(), z.unknown()).optional(), config: z.object({ pdfWidthMm: z.number().min(1).max(1000).optional(), pdfHeightMm: z.number().min(1).max(1000).optional() }).strict().optional() }).strict() }).strict(),
+    '/markdown2pdf': z.object({ input: z.object({ markdown: text(12000) }).strict() }).strict(),
+    '/screenshot': z.object({ input: z.object({ url: z.string().url().max(2000), commands: z.array(z.object({ action: z.enum(['click', 'type', 'wait', 'scroll']), selector: text(300).optional(), value: z.union([text(500), z.number().min(0).max(60000)]).optional() }).strict()).max(10).optional(), box: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).strict().optional() }).strict() }).strict(),
+    '/ai-scraper': z.object({ input: z.object({ goal: text(2000), maxSteps: z.number().min(1).max(30).optional(), output: z.enum(['ai_extract', 'text', 'html', 'markdown', 'screenshot']).optional(), url: z.string().url().max(2000).optional() }).strict() }).strict(),
+    '/__js1-': z.object({ code: text(8000), input: text(8000).optional(), returnBinary: z.boolean().optional() }).strict(),
+  };
+  return customJsBody(body, shapes[url.pathname]);
+}
+function customJsBody(body: string | undefined, shape?: z.ZodTypeAny): boolean {
+  if (!body || !shape) return false;
+  let value: unknown; try { value = JSON.parse(body); } catch { return false; }
+  return shape.safeParse(value).success;
 }
 function validRivalAdsRequest(url: URL, method: string, body?: string): boolean {
   if (url.origin !== 'https://www.rivalads.io' || url.username || url.password || url.hash) return false;
@@ -168,6 +195,8 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
       if ([...url.searchParams.keys()].some(key => !allowed.includes(key))) return reply(400, 'Unsupported Paperguide argument.');
     } else if (data.providerId === 'rival-ads-api') {
       if (!validRivalAdsRequest(url, method, body)) return reply(400, 'Unsupported Rival Ads operation or arguments.');
+    } else if (data.providerId === 'customjs-api' || data.providerId === 'customjs-pages') {
+      if (!validCustomJsRequest(data.providerId, url, method, body)) return reply(400, 'Unsupported CustomJS operation or arguments.');
     } else if (data.providerId === 'sitebeacon-api') {
       if (url.pathname === '/api/ai/website-audit') return reply(409, 'Website audits require a longer-running job worker and are not enabled.');
       if (!validSiteBeaconRequest(url, method, body)) return reply(400, 'Unsupported SiteBeacon operation or arguments.');

@@ -49,6 +49,29 @@ test('worker rejects arbitrary destinations, credential names and unsupported re
   assert.equal(f.calls.length, 0); assert(!aliasSchema.safeParse('TRACEGRID_WORKER_SIGNING_KEY').success);
 });
 
+test('CustomJS sends x-api-key and allows only the reviewed hosts and paths', async () => {
+  const f = fixture();
+  const html = envelope({ providerId: 'customjs-api', path: '/html2pdf', body: JSON.stringify({ input: { html: '<h1>Hello</h1>' } }) });
+  assert.equal((await f.handle(request(html))).status, 200);
+  assert.equal(f.calls[0].url, 'https://e.customjs.io/html2pdf');
+  assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret);
+  assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);
+  for (const [path, body] of [['/markdown2pdf', { input: { markdown: '# Hello' } }], ['/screenshot', { input: { url: 'https://example.com', commands: [{ action: 'wait', value: 1000 }] } }], ['/ai-scraper', { input: { goal: 'Extract the title from https://example.com', output: 'html' } }], ['/__js1-', { code: 'return input.name', input: '{"name":"Ada"}' }]] as const) {
+    const data = envelope({ providerId: 'customjs-api', path, body: JSON.stringify(body) });
+    assert.equal((await f.handle(request(data))).status, 200);
+  }
+  const pages = envelope({ providerId: 'customjs-pages', method: 'GET', path: '/pages/api/page' }); delete pages.body;
+  assert.equal((await f.handle(request(pages))).status, 200);
+  assert.equal(f.calls.at(-1)!.url, 'https://api.app.customjs.io/pages/api/page');
+  for (const path of ['/scraper', '/__js1-' + secret, '/html2pdf?x-api-key=secret']) {
+    const data = envelope({ providerId: 'customjs-api', path, body: JSON.stringify({ input: { html: '<h1>Hello</h1>' } }) });
+    assert.equal((await f.handle(request(data))).status, 400);
+  }
+  const credentials = envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify({ input: { goal: 'Log in', credentials: { password: 'secret' } } }) });
+  assert.equal((await f.handle(request(credentials))).status, 400);
+  assert.equal(f.calls.length, 6);
+});
+
 test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enforces bounded task defaults', async () => {
   const f = fixture(); const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate' }); delete paper.body;
   assert.equal((await f.handle(request(paper))).status, 200); assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret); assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);
@@ -99,14 +122,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 16); assert.equal(registry.tools.length, 43); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 18); assert.equal(registry.tools.length, 51); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
-  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 16);
+  assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, 18);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 
