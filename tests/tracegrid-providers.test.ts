@@ -56,7 +56,7 @@ test('CustomJS sends x-api-key and allows only the reviewed hosts and paths', as
   assert.equal(f.calls[0].url, 'https://e.customjs.io/html2pdf');
   assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret);
   assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);
-  for (const [path, body] of [['/markdown2pdf', { input: { markdown: '# Hello' } }], ['/screenshot', { input: { url: 'https://example.com', commands: [{ action: 'wait', value: 1000 }] } }], ['/ai-scraper', { input: { goal: 'Extract the title from https://example.com', output: 'html' } }], ['/__js1-', { code: 'return input.name', input: '{"name":"Ada"}' }]] as const) {
+  for (const [path, body] of [['/markdown2pdf', { input: { markdown: '# Hello' } }], ['/screenshot', { input: { url: 'https://example.com', commands: [{ action: 'wait', value: 1000 }] } }], ['/ai-scraper', { input: { goal: 'Extract the title from https://example.com', output: 'html' } }], ['/__js1-', { code: 'const { HTML2PDF } = require("./utils"); return HTML2PDF(input.html);', input: { html: '<h1>Hello World</h1>' }, returnBinary: 'true' }]] as const) {
     const data = envelope({ providerId: 'customjs-api', path, body: JSON.stringify(body) });
     assert.equal((await f.handle(request(data))).status, 200);
   }
@@ -115,6 +115,30 @@ test('CustomJS scraper accepts an agent goal or exact commands and returns JSON'
   for (const rejected of [{ input: { url: 'https://example.com', commands: [] } }, { input: { url: 'https://example.com', commands: [{ action: 'wait', value: 1500 }] } }, { input: { goal: 'Log in', credentials: { password: 'secret' } } }, { input: { goal: 'Extract', commands: [{ action: 'click', selector: 'a' }] } }]) {
     assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify(rejected) })))).status, 400);
   }
+  assert.equal(f.calls.length, 2);
+});
+
+test('CustomJS runs inline JavaScript without the key in the path and calls a stored function by ID', async () => {
+  const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 1, 2, 3]);
+  const f = fixture(() => new Response(pdf, { headers: { 'content-type': 'application/pdf' } }));
+  const inline = { input: { html: '<h1>Hello World</h1>' }, code: 'const { HTML2PDF } = require("./utils"); return HTML2PDF(input.html);', returnBinary: 'true' };
+  const tool = providerApiTools('customjs-api').find(item => item.remoteName === 'run-javascript')!;
+  assert.equal(compileInputContract(tool.inputSchema)(inline), true);
+  const response = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/__js1-', body: JSON.stringify(inline) })));
+  assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'application/pdf');
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), pdf);
+  assert.equal(f.calls[0].url, 'https://e.customjs.io/__js1-');
+  assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret);
+  const stored = providerApiTools('customjs-api').find(item => item.remoteName === 'call-stored-function')!;
+  const args = { scriptId: '5CbuoC', Users: '[{"name":"John","lastName":"Doe"}]' };
+  assert.equal(compileInputContract(stored.inputSchema)(args), true);
+  const called = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/5CbuoC', body: JSON.stringify({ Users: args.Users }) })));
+  assert.equal(called.status, 200); assert.equal(f.calls[1].url, 'https://e.customjs.io/5CbuoC');
+  for (const path of ['/' + secret, '/__js1-' + secret, '/not-an-id']) {
+    assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path, body: JSON.stringify({ Users: '[]' }) })))).status, 400);
+  }
+  const coded = envelope({ providerId: 'customjs-api', path: '/5CbuoC', body: JSON.stringify({ code: 'return 1' }) });
+  assert.equal((await f.handle(request(coded))).status, 400);
   assert.equal(f.calls.length, 2);
 });
 
@@ -191,7 +215,7 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 18); assert.equal(registry.tools.length, 51); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 18); assert.equal(registry.tools.length, 52); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);

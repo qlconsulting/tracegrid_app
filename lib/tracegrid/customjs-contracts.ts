@@ -28,9 +28,14 @@ export function customJsTools(): ApiTool[] {
       box: { type: 'object', properties: { x: { type: 'number', minimum: 0, maximum: 20000 }, y: { type: 'number', minimum: 0, maximum: 20000 }, width: { type: 'number', exclusiveMinimum: 0, maximum: 20000 }, height: { type: 'number', exclusiveMinimum: 0, maximum: 20000 } }, required: ['x', 'y', 'width', 'height'], additionalProperties: false },
     }, ['url']), 'unknown'),
     call('scrape', 'Scrape a page with an agent prompt or exact browser steps', '/ai-scraper', scrapeInput(), 'unknown'),
-    call('run-javascript', 'Run reviewed JavaScript on CustomJS', '/__js1-', {
-      type: 'object', properties: { code: text(8000), input: text(8000), returnBinary: { type: 'boolean' } }, required: ['code'], additionalProperties: false,
+    call('run-javascript', 'Run inline JavaScript on CustomJS', '/__js1-', {
+      type: 'object', properties: {
+        code: text(8000),
+        input: { type: 'object', maxProperties: 20, additionalProperties: { type: 'string', maxLength: 8000 } },
+        returnBinary: { oneOf: [{ type: 'boolean' }, { type: 'string', enum: ['true', 'false'] }] },
+      }, required: ['code'], additionalProperties: false,
     }, 'unknown'),
+    { remoteName: 'call-stored-function', title: 'Call a saved CustomJS function', inputSchema: { type: 'object', maxProperties: 21, properties: { scriptId: text(80) }, required: ['scriptId'], additionalProperties: { type: 'string', maxLength: 8000 } }, effect: 'unknown', approvedForHarmlessTest: false, api: { method: 'POST', path: '/{scriptId}', queryKeys: [], sendJsonBody: true, pathKeys: ['scriptId'] } },
   ];
 }
 
