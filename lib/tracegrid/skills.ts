@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 export const builtInSkillIds = ['notte', 'refract', 'human-touch', 'clientflow', 'noah-kagan'] as const;
 export type BuiltInSkillId = typeof builtInSkillIds[number];
+export const requiredBuiltInSkillIds: readonly BuiltInSkillId[] = ['refract'];
+/** Required guidance applies to every agent, including legacy and empty overrides. */
+export function withRequiredSkills(ids: readonly BuiltInSkillId[] = []): BuiltInSkillId[] {
+  return [...new Set([...requiredBuiltInSkillIds, ...ids])];
+}
 export type BuiltInSkill = { id: BuiltInSkillId; name: string; description: string; bestFor: string; source: string; version: string; instructions: string };
 export const BUILT_IN_SKILLS: BuiltInSkill[] = [
   { id: 'notte', name: 'Notte', description: 'Navigate and inspect websites with an authorized cloud browser.', bestFor: 'Browser collection, page inspection and structured extraction', source: 'https://notte.cc/SKILL.md', version: '2026-09-23.1', instructions: `Use Notte for authorized browser work when page interaction or rendering is required. Check that the Notte connection and exact tool grants are available before proposing execution. TraceGrid uses TypeScript and the existing authenticated MCP transport; credentials stay in the strats-sight worker. Do not request raw keys in prompts, install software in an agent run, or assume shell access.
@@ -28,7 +33,7 @@ export type SkillScope = { skillAssignments?: MissionSkillAssignment[] };
 export function selectedSkillIds(agentId: string, configuration: Record<string, unknown>, mission?: SkillScope): BuiltInSkillId[] {
   const override = mission?.skillAssignments?.find(item => item.agentId === agentId);
   const saved = agentSkillsSchema.safeParse(configuration.skills);
-  return override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : []);
+  return withRequiredSkills(override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : []));
 }
 export function resolveAgentConfiguration(agentId: string, configuration: Record<string, unknown>, mission?: SkillScope): Record<string, unknown> {
   const selected = selectedSkillIds(agentId, configuration, mission);

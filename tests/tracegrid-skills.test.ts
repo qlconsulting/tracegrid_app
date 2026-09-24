@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { BUILT_IN_SKILLS, agentSkillsSchema, missionSkillAssignmentsSchema, resolveAgentConfiguration, selectedSkillIds, skillRoster } from '../lib/tracegrid/skills';
+import { BUILT_IN_SKILLS, agentSkillsSchema, missionSkillAssignmentsSchema, resolveAgentConfiguration, selectedSkillIds, skillRoster, withRequiredSkills } from '../lib/tracegrid/skills';
 import sources from '../lib/tracegrid/skill-sources.json';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
@@ -9,9 +9,9 @@ import { seedCommit } from './storage-fixtures';
 import { administrator } from './runtime-fixtures';
 import { controlledLearning } from './learning-fixtures';
 import { toolMethod } from '../lib/tracegrid/runtime/learning';
-function database() {
+function database(agentIds?: string[]) {
   const rows: Commit[] = [seedCommit()];
-  const learning = controlledLearning();
+  const learning = controlledLearning(agentIds);
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   return { rows, learning, journal, store: createDurableStore(journal, learning) };
 }
@@ -25,9 +25,9 @@ test('all five built-in skills ship real source documents with matching checksum
   }
 });
 
-test('old custom skills remain valid; no built-in skill is silently enabled', () => {
+test('old custom skills remain valid and Refract is always included', () => {
   assert(agentSkillsSchema.safeParse({ skills: ['Custom'], details: { Custom: { markdown: 'Original instructions' } } }).success);
-  assert.deepEqual(selectedSkillIds('a1', {}), []);
+  assert.deepEqual(selectedSkillIds('a1', {}), ['refract']);
   assert(!agentSkillsSchema.safeParse({ skills: [], details: {}, builtinSkillIds: ['invented'] }).success);
   assert(!missionSkillAssignmentsSchema.safeParse([{ agentId: 'a1', skillIds: ['refract', 'refract'] }]).success);
   assert(!missionSkillAssignmentsSchema.safeParse([{ agentId: 'a1', skillIds: [] }, { agentId: 'a1', skillIds: ['notte'] }]).success);
@@ -36,20 +36,61 @@ test('old custom skills remain valid; no built-in skill is silently enabled', ()
 test('mission overrides and clearing are isolated from other agents and agent defaults', () => {
   const mission = { skillAssignments: [{ agentId: 'a1', skillIds: ['refract' as const] }, { agentId: 'a3', skillIds: [] }] };
   assert.deepEqual(selectedSkillIds('a1', config, mission), ['refract']);
-  assert.deepEqual(selectedSkillIds('a2', config, mission), ['human-touch']);
-  assert.deepEqual(selectedSkillIds('a3', config, mission), []);
-  assert.deepEqual(selectedSkillIds('a1', config), ['human-touch']);
+  assert.deepEqual(selectedSkillIds('a2', config, mission), ['refract', 'human-touch']);
+  assert.deepEqual(selectedSkillIds('a3', config, mission), ['refract']);
+  assert.deepEqual(selectedSkillIds('a1', config), ['refract', 'human-touch']);
   const resolved = resolveAgentConfiguration('a1', { ...config, resolvedSkills: [{ instructions: 'FORGED_INSTRUCTIONS' }] }, mission);
   assert(JSON.stringify(resolved).includes('Refract')); assert(!JSON.stringify(resolved).includes('UNASSIGNED_DRAFT')); assert(!JSON.stringify(resolved).includes('UNSELECTED_CUSTOM_SKILL')); assert(!JSON.stringify(resolved).includes('FORGED_INSTRUCTIONS'));
   const roster = skillRoster([{ id: 'a1', name: 'Conductor', role: 'Orchestration' }, { id: 'a2', name: 'Writer', role: 'Writing' }], [{ id: 'a1', configuration: config }, { id: 'a2', configuration: config }], mission);
-  assert.deepEqual(roster.map(agent => agent.skills.map(skill => skill.id)), [['refract'], ['human-touch']]);
+  assert.deepEqual(roster.map(agent => agent.skills.map(skill => skill.id)), [['refract'], ['refract', 'human-touch']]);
+});
+
+test('Refract cannot be removed by empty overrides, old defaults or forged instructions', () => {
+  const original = structuredClone(config);
+  const { id, name, version, instructions } = BUILT_IN_SKILLS.find(skill => skill.id === 'refract')!;
+  for (const agentId of [...Array.from({ length: 12 }, (_, index) => `a${index + 1}`), 'future-agent']) {
+    for (const configuration of [{}, config, { skills: { skills: [], details: {}, builtinSkillIds: [] } }]) {
+      const mission = { skillAssignments: [{ agentId, skillIds: [] }] };
+      const resolved = resolveAgentConfiguration(agentId, { ...configuration, resolvedSkills: [{ id: 'refract', instructions: 'FORGED' }] }, mission);
+      assert.deepEqual(resolved.resolvedSkills, [{ id, name, version, instructions }]);
+    }
+  }
+  assert.deepEqual(config, original);
+  assert.deepEqual(withRequiredSkills(['refract', 'notte', 'refract']), ['refract', 'notte']);
+});
+
+test('all twelve agents receive Refract in both mission and preparation runs with empty overrides', async () => {
+  const agentIds = Array.from({ length: 12 }, (_, index) => `a${index + 1}`);
+  const db = database(agentIds); const state = db.rows[0].state;
+  const scope = { skillAssignments: agentIds.map(agentId => ({ agentId, skillIds: [] })) };
+  state.agents = agentIds.map(id => ({ id, name: id, role: 'Controlled agent', enabled: true, missionIds: [state.missions[0].id], configuration: structuredClone(config) }));
+  state.missions[0].specification.skillAssignments = scope.skillAssignments;
+  const grants = structuredClone(state.grants);
+  const procedure = { family: 'skills:required', approach: 'Verify required agent guidance', steps: ['Read isolated learning', 'Inspect resolved execution instructions'], validation: ['Refract is applied exactly once'], contract: { version: 1 }, parameterShape: {}, revisionReason: '', addressesFailures: [] };
+  for (const agentId of agentIds) {
+    for (const preparation of [false, true]) {
+      await db.store.runCognitive(agentId, preparation ? `intake:controlled:${agentId}` : state.missions[0].id, procedure, administrator, async (review, configuration) => {
+        assert.equal(review.agentId, agentId);
+        assert(db.learning.reads.includes(`${agentId}:success`)); assert(db.learning.reads.includes(`${agentId}:failure`));
+        const resolved = configuration.resolvedSkills as { id: string; instructions: string }[];
+        assert.deepEqual(resolved.map(skill => skill.id), ['refract']);
+        assert.match(resolved[0].instructions, /eight valid candidates/);
+        assert.equal(Boolean(configuration.lockedFoundation), agentId === 'a1');
+        return { verified: true };
+      }, preparation ? scope : undefined);
+    }
+  }
+  assert.equal(db.rows.at(-1)!.state.cognitiveRuns?.length, 24);
+  assert.deepEqual(db.rows.at(-1)!.state.grants, grants);
+  assert.equal(db.rows.at(-1)!.state.invocations.length, 0);
+  assert(db.rows.at(-1)!.state.agents.every(agent => JSON.stringify(agent.configuration) === JSON.stringify(config)));
 });
 
 test('agent selections persist across store instances without changing grants or mandatory learning', async () => {
   const db = database(); const agentId = db.rows[0].state.agents[0].id; const before = structuredClone(db.rows[0].state.grants);
   await db.store.saveAgentConfiguration(agentId, 'skills', { ...config.skills, builtinSkillIds: ['notte', 'clientflow'] }, administrator);
   const restored = createDurableStore(db.journal, db.learning); const saved = await restored.agentConfigurations(administrator);
-  assert.deepEqual(selectedSkillIds(agentId, saved[0].configuration), ['notte', 'clientflow']);
+  assert.deepEqual(selectedSkillIds(agentId, saved[0].configuration), ['refract', 'notte', 'clientflow']);
   assert.deepEqual((await restored.registry(administrator)).grants, before);
   await assert.rejects(() => restored.saveAgentConfiguration(agentId, 'skills', { skills: [], details: {}, builtinSkillIds: ['unknown'] }, administrator), { code: 'invalid_arguments' });
   await assert.rejects(() => restored.saveAgentConfiguration(agentId, 'skills', config.skills, { ...administrator, role: 'worker' }), { code: 'permission_denied' });
