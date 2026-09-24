@@ -1,4 +1,4 @@
-import { PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, providerDefinition, type ProviderId } from '../provider-catalog';
+import { directProviderAuth, PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, providerDefinition, type ProviderId } from '../provider-catalog';
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type RuntimeStore } from './contracts';
 import { requireAdministrator } from './engine';
 import { digest, toolIdentity } from './validation';
@@ -20,7 +20,7 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
         connection = { id: connectionId, providerId: id, name: provider.name, kind: provider.kind, transport: provider.kind === 'mcp' ? 'streamable-http' : 'https-json', endpoint: provider.endpoint, enabled: true,
           credential: existing?.credential.kind === 'oauth' && existing.credential.hasAccessToken ? (await store.getConnection(existing.id))!.credential : provider.credentialKey ? { kind: 'worker', alias: connectionId, audience: provider.endpoint, provider: id } : { kind: 'oauth', alias: connectionId, audience: provider.endpoint },
           revision: (existing?.revision ?? 0) + 1, health: 'Not configured', lastCheckedAt: null,
-          error: provider.setupNote ?? (provider.credentialKey ? 'The signed tools route must be deployed to strats-sight before connection testing.' : 'Add a Paperguide OAuth access token using Configure Connection. The REST API key does not authorize this MCP server.') };
+          error: provider.setupNote ?? (directProviderAuth(id)?'Uses the app-granted key directly. Test the connection to verify authentication and available tools.':provider.credentialKey ? 'The signed tools route must be deployed to strats-sight before connection testing.' : 'Add a Paperguide OAuth access token using Configure Connection. The REST API key does not authorize this MCP server.') };
         await store.approveOrigin(connection.endpoint, actor); await store.configureConnection(connection, actor);
       }
       // Repair partial registration on retry without changing an existing connection or its grants.

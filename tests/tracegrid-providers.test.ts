@@ -234,7 +234,7 @@ test('streamed credential echoes are redacted across chunks; error bodies and re
 test('transport signs requests without forwarding provider keys, cookies or administrative tokens', async () => {
   const f = fixture(); let sent = '';
   const transport = createWorkerTransport(connection(), { signingKey, network: { close: async () => undefined, fetch: async (url, init) => { assert.equal(String(url), WORKER_URL); sent = String(init?.body); return f.handle(new Request(url, init)); } } });
-  assert.equal((await transport.fetch('https://miromiro.app/mcp', { method: 'POST', headers: { Cookie: 'private-cookie', Authorization: 'admin-token' }, body: envelope().body })).status, 200);
+  assert.equal((await transport.fetch('https://miromiro.app/mcp', { method: 'POST', headers: { Cookie: 'private-cookie', Authorization: 'admin-token' }, body: String(envelope().body) })).status, 200);
   for (const hidden of [secret, 'private-cookie', 'admin-token']) assert(!sent.includes(hidden));
   await assert.rejects(() => transport.fetch('https://evil.example/mcp'), { code: 'destination_blocked' }); assert.equal(f.calls.length, 1);
   assert.throws(() => createWorkerTransport({ ...connection(), endpoint: 'https://evil.example' }), { code: 'destination_blocked' });

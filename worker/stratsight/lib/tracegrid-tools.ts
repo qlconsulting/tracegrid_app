@@ -64,7 +64,7 @@ function validSiteBeaconRequest(url: URL, method: string, body?: string): boolea
   };
   return shapes[url.pathname]?.safeParse(args).success ?? false;
 }
-function validCustomJsRequest(providerId: string, url: URL, method: string, body: string | undefined, key: string): boolean {
+export function validCustomJsRequest(providerId: string, url: URL, method: string, body: string | undefined, key: string): boolean {
   if (url.username || url.password || url.hash || url.search) return false;
   if (providerId === 'customjs-pages') {
     if (method === 'GET' && url.pathname === '/pages/api/page') return body === undefined;

@@ -5,16 +5,17 @@ import { compileInputContract, digest, toolIdentity, validateArguments } from ".
 import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createWorkerTransport } from './worker-transport';
-import { providerApiTools, providerDefinition, selectProviderTools, TEABLE_WORKER_SECRETS } from '../provider-catalog';
+import { createDirectProviderTransport } from './direct-provider-transport';
+import { providerApiTools, providerDefinition, selectProviderTools, TEABLE_WORKER_SECRETS, directProviderAuth } from '../provider-catalog';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 
 type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
 export type VerifiedProviderTool = { catalogKey: string; toolSlug: string; provider: string; inputSchema: JsonObject; effect: "read" | "write"; safeCapabilityProbe: boolean };
 export type ManagedCall = (alias: string, input: { toolSlug: string; arguments: JsonObject }) => Promise<{ data: unknown; error: string | null; logId?: string }>;
 
-async function renderableBytes(response: Response, mediaType: string) {
+async function renderableBytes(response: Response, mediaType: string, secrets:string[]) {
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > 2 * 1024 * 1024) throw new RuntimeFailure('provider_error', 'The provider response was withheld.', 502);
+  if (bytes.byteLength > 2 * 1024 * 1024 || secrets.some(secret=>secret&&Buffer.from(bytes).includes(Buffer.from(secret)))) throw new RuntimeFailure('provider_error', 'The provider response was withheld.', 502);
   return { mediaType, encoding: 'base64', body: Buffer.from(bytes).toString('base64') };
 }
 function assertSuccessfulResponse(value: unknown, reference?: string) {
@@ -27,7 +28,11 @@ export function createAdapters(options: {
   /** Injection is only available to server composition/tests, never an HTTP request. */
   transportFactory?: TransportFactory;
 }): Record<"mcp" | "api" | "managed", ToolAdapter> {
-  const transportFor = options.transportFactory ?? (async (connection, headers) => connection.credential.kind === 'worker' ? createWorkerTransport(connection) : createSafeTransport(connection.endpoint, typeof options.allowedOrigins === "function" ? await options.allowedOrigins() : options.allowedOrigins, headers));
+  const transportFor = options.transportFactory ?? (async (connection, headers) => {
+    if(connection.credential.kind==='worker'&&!directProviderAuth(connection.credential.provider))return createWorkerTransport(connection);
+    const origins=typeof options.allowedOrigins==='function'?await options.allowedOrigins():options.allowedOrigins;
+    return connection.credential.kind==='worker'?createDirectProviderTransport(connection,headers,origins):createSafeTransport(connection.endpoint,origins,headers);
+  });
   async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal): Promise<T> {
     if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Use a remote MCP Streamable HTTP server URL.");
     if (!['oauth', 'worker'].includes(connection.credential.kind) || !('alias' in connection.credential) || !('audience' in connection.credential) || connection.credential.alias !== connection.id || connection.credential.audience !== connection.endpoint) throw new RuntimeFailure("authentication_required", "Configure this MCP server with its URL and OAuth access token.", 401);
@@ -140,7 +145,7 @@ export function createAdapters(options: {
       if (!response.ok) throw new RuntimeFailure("provider_error", `The API operation returned HTTP ${response.status}.`, 502, externalRequestReference);
       const mediaType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
       const data = tool.api.method === "HEAD" ? { status: response.status }
-        : mediaType.startsWith('image/') || mediaType === 'application/pdf' ? await renderableBytes(response, mediaType)
+        : mediaType.startsWith('image/') || mediaType === 'application/pdf' ? await renderableBytes(response, mediaType, credential.secretValues)
         : mediaType.startsWith('text/') ? { mediaType: 'text/plain', text: await response.text() }
         : await response.json();
       assertSuccessfulResponse(data, externalRequestReference);
