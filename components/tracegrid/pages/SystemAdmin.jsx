@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import { toast } from 'sonner';
+import { MissionSkills } from '@/components/tracegrid/MissionSkills';
+import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { PersistenceGovernance } from '@/components/tracegrid/components/admin/PersistenceGovernance';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
@@ -11,6 +14,8 @@ import { RuntimeDependencyNotice, useRuntimeRegistry } from '@/components/traceg
 const SystemAdmin = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const runtime = useRuntimeRegistry();
+  const { workspace, updateDraft, saveDraft, ready, saving } = useWorkspace();
+  const skillsLocked = !ready || saving || Boolean(workspace.activeMissionId);
   const tools = runtime.registry.connections.map(connection => ({ name: connection.name, status: connection.health, checked: connection.lastCheckedAt ? new Date(connection.lastCheckedAt).toLocaleString() : 'Never checked' }));
 
   return (
@@ -44,7 +49,27 @@ const SystemAdmin = () => {
       </div>
 
       {activeTab === 'integrations' ? (
-        <IntegrationAccessManager />
+        <div className="space-y-6">
+          <section aria-label="Mission agent skills" className="space-y-3">
+            <MissionSkills
+              value={workspace.draft.skillAssignments}
+              onChange={skillAssignments => updateDraft(current => ({ ...current, skillAssignments }))}
+              disabled={skillsLocked}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-slate-400">{workspace.activeMissionId ? 'Finish the active mission before changing the next draft’s skills.' : `These selections apply to ${workspace.draft.name ? `the mission draft “${workspace.draft.name}”` : 'the current mission draft'}.`}</p>
+              <button
+                type="button"
+                disabled={skillsLocked}
+                onClick={async () => { try { await saveDraft(); toast.success('Mission skill selections saved with the draft.'); } catch (failure) { toast.error(failure.message); } }}
+                className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-50"
+              >
+                {saving ? 'Saving…' : 'Save Draft'}
+              </button>
+            </div>
+          </section>
+          <IntegrationAccessManager />
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">

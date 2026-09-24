@@ -229,8 +229,6 @@ const results = await Promise.allSettled([...]);
 
 Keep `<ErrorReporter />` in `app/layout.tsx`.
 
-Mission lifecycle, workspace revision/history, execution handoffs and source assessments reuse the existing `TraceGrid Runtime` journal JSON. Terminal outcomes and active reset commit together; failed saves retain the previous state. Completion reads project `"State"::jsonb -> 'completion'` and paginate by `"Revision"`, retaining older evidence access without reading whole historical state snapshots. Persistence reconciliation preserves the original operation and entity key so recovered evidence remains discoverable. Deployment policies and approved local reconciliation settings are documented in `docs/governance/agent-execution/README.md`; no table or field changes are required.
-
 ## Teable Resources Context
 
 ### Current Teable Project

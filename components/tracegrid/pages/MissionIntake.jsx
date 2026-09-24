@@ -7,7 +7,6 @@ import { requestIntelligence, useWorkspace } from '@/components/tracegrid/Worksp
 import { missionSchema } from '@/lib/tracegrid/intelligence-types';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
-import { MissionSkills } from '@/components/tracegrid/MissionSkills';
 import { WorkspaceHistory } from '@/components/tracegrid/WorkspaceHistory';
 import { MissionConsole, missionCommand } from '@/components/tracegrid/MissionConsole';
 import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
@@ -180,8 +179,6 @@ const MissionIntake = () => {
             <fieldset><legend className="mb-3 text-sm font-medium text-slate-300">Requested intelligence outputs</legend><div className="grid grid-cols-2 gap-3 md:grid-cols-3">{featureIds.filter(id => id !== 'export').map(id => <label key={id} className="flex items-center gap-2 rounded-lg border border-slate-700/50 p-3 text-sm capitalize text-slate-300"><input type="checkbox" checked={Boolean((mission.features || defaultMissionFeatures)[id])} onChange={event => updateField('features', { ...(mission.features || defaultMissionFeatures), [id]: event.target.checked })} />{id}</label>)}</div></fieldset>
             <label className="block text-sm text-slate-300">Supporting material <span className="text-slate-500">(optional)</span><textarea aria-label="Supporting material" value={mission.supportingMaterial || ''} onChange={event => updateField('supportingMaterial', event.target.value)} maxLength={60000} rows={4} className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3 text-white" placeholder="Source text or context for the agents. Supporting material is not a substitute for collected evidence." /></label>
           </div>
-
-          <MissionSkills value={mission.skillAssignments} onChange={value => updateField('skillAssignments', value)} disabled={!ready || isGenerating || saving} />
 
           <div className="pt-6 border-t border-slate-700/50 flex flex-wrap items-center justify-end gap-4">
             <p className="mr-auto max-w-xs text-xs text-slate-500">TraceGrid intelligence can prepare a plan and optional AxiomForge prompt. Tools are assigned per mission; write or unknown effects pause for exact approval.</p>
