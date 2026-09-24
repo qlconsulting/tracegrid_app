@@ -18,6 +18,7 @@ type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
 export type CognitiveContext={delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
 import { formattedReportSchema, validateFormattedReport, reportCitationIds } from '../deliverables';
+import { promoteMissionIntelligence } from './promotion';
 export type ConductorClients={
   blockers():string[];
   preflight?():Promise<string[]>;
@@ -129,9 +130,11 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const collected=await store.conductorEvidence(caller,run.id);if(!collected.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. Source-only analysis cannot complete a mission.',409);
       const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
       const reviewed=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(input,collected,checked,record.governanceVersion==='1');return checked;});
-      const evidence=verifyCollectedEvidence(input,collected,reviewed,record.governanceVersion==='1');run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'validated'}:agent);completed('validating');await stage('consolidating','consolidating');
+      const evidence=verifyCollectedEvidence(input,collected,reviewed,record.governanceVersion==='1');run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'validated'}:agent);
+      const features=featureIds.filter(id=>id!=='export'&&input.features[id]);
+      run.result=promoteMissionIntelligence({findings:reviewed.findings,evidence,features,generatedAt:new Date().toISOString()});await save();completed('validating');await stage('consolidating','consolidating');
       const consolidated=await cognitive<ReturnType<typeof verifyConsolidation>>('a1','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,collectionGaps:checkedPlan.gaps},context)));
-      run.result={...consolidated,gaps:[...new Set([...consolidated.gaps,...checkedPlan.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()};run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'consolidated'}:agent);completed('consolidating');await stage('qa','validating');
+      run.result=promoteMissionIntelligence({result:{...consolidated,gaps:[...new Set([...consolidated.gaps,...checkedPlan.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()},findings:reviewed.findings,evidence,features,generatedAt:new Date().toISOString()});run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'consolidated'}:agent);await save();completed('consolidating');await stage('qa','validating');
       await cognitive('a11','qa',async context=>{
         const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:reviewed},context));
         const citations=reportCitationIds(consolidated);

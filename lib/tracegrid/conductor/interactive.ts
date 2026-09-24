@@ -8,7 +8,8 @@ import type { MethodRevision } from '../runtime/learning';
 import { safeFailure } from '../runtime/sanitize';
 import { validateArguments } from '../runtime/validation';
 import type { RuntimeState } from '../runtime/persistence-types';
-import { artifactsSchema, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview } from './contracts';
+import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview } from './contracts';
+import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { z } from 'zod';
@@ -149,12 +150,17 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         if(!collection.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. A mission cannot complete with a plan alone.',409);
         const material=collection.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
         flow.validation=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(record.input,collection,checked,record.governanceVersion==='1');assertMissionCoverage(record.mission,checked.findings.map(finding=>finding.sourceCategory));return checked as EvidenceReview;});
+        const reviewedEvidence=verifyCollectedEvidence(record.input,collection,flow.validation,record.governanceVersion==='1');
+        run.result=promoteMissionIntelligence({result:run.result,findings:flow.validation.findings,evidence:reviewedEvidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
+        await save();
         run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'Evidence validated'}:agent);finish('validating','Collected evidence passed source and scope validation.');flow.step='consolidate';
       } else if(flow.step==='consolidate') {
         await stage('consolidating','consolidating','Turning validated agent intelligence into the requested mission outputs.');
         const evidence=verifyCollectedEvidence(record.input,collection,flow.validation!,record.governanceVersion==='1');
         const consolidated=await cognitive('a1','consolidate',async context=>verifyConsolidation(record.input,evidence,await clients.generate('consolidate',{evidence,validation:flow.validation,collectionGaps:flow.plan!.gaps},context)));
-        run.result={...consolidated,gaps:[...new Set([...consolidated.gaps,...flow.plan!.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()};run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'Intelligence consolidated'}:agent);
+        run.result=promoteMissionIntelligence({result:{...consolidated,gaps:[...new Set([...consolidated.gaps,...flow.plan!.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()},findings:flow.validation!.findings,evidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
+        await save();
+        run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'Intelligence consolidated'}:agent);
         finish('consolidating','Draft intelligence is available; independent QA is pending.');flow.step='qa';
       } else if(flow.step==='qa') {
         await stage('qa','validating','Independently reviewing the result and its evidence before completion.');
