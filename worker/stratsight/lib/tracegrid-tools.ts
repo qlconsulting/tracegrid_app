@@ -15,10 +15,12 @@ const providers = {
   'narrateai-mcp': { endpoint: 'https://mcp.narrateai.app/mcp', key: 'NARRATE_AI_API_KEY', header: 'x-api-key' },
   'creator-insights-mcp': { endpoint: 'https://api.creatorinsights.in/mcp', key: 'CREATOR_INSIGHTS_API_KEY', header: 'Authorization' },
   'search1api-mcp': { endpoint: 'https://mcp.search1api.com/mcp', key: 'SEARCH1API_KEY', header: 'Authorization' },
+  'rival-ads-mcp': { endpoint: 'https://www.rivalads.io/api/mcp', key: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
+  'rival-ads-api': { endpoint: 'https://www.rivalads.io', key: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
   'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
 } as const;
 const envelope = z.object({
-  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp']),
+  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api']),
   operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
   headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
 }).strict();
@@ -54,6 +56,75 @@ function validSiteBeaconRequest(url: URL, method: string, body?: string): boolea
     '/api/outreach/aivis': z.object({ category: text(500), city: text(500), language: text(100).optional(), teamId }).strict(),
   };
   return shapes[url.pathname]?.safeParse(args).success ?? false;
+}
+function validRivalAdsRequest(url: URL, method: string, body?: string): boolean {
+  if (url.origin !== 'https://www.rivalads.io' || url.username || url.password || url.hash) return false;
+  const id = z.string().regex(/^[A-Za-z0-9_-]{1,200}$/);
+  const region = z.string().regex(/^[A-Za-z]{2}$/);
+  const regions = z.array(region).min(1).max(5);
+  const limit = z.number().int().min(1).max(100);
+  const cursor = z.string().min(1).max(500);
+  const shared = { regions: regions.optional(), defaultRegion: region.optional(), projectId: id.optional() };
+  const parts = url.pathname.split('/').filter(Boolean);
+  const queries = [...url.searchParams.keys()];
+  const only = (allowed: string[]) => queries.every(key => allowed.includes(key)) && queries.length === new Set(queries).size;
+  const args = Object.fromEntries([...url.searchParams].map(([key, value]) => [key, value]));
+  const json = () => { try { return body ? JSON.parse(body) : undefined; } catch { return null; } };
+  if (method === 'GET' && url.pathname === '/api/v1/workspace') return !body && queries.length === 0;
+  if (method === 'GET' && url.pathname === '/api/v1/monitors') return !body && only(['cursor', 'limit']) && z.object({ cursor: cursor.optional(), limit: z.coerce.number().pipe(limit).optional() }).strict().safeParse(args).success;
+  if (method === 'GET' && url.pathname === '/api/v1/projects') return !body && queries.length === 0;
+  if (method === 'GET' && url.pathname === '/api/v1/library/folders') return !body && queries.length === 0;
+  if (method === 'GET' && url.pathname === '/api/v1/library/ads') return !body && only(['folderId', 'cursor', 'limit']) && z.object({ folderId: id.optional(), cursor: cursor.optional(), limit: z.coerce.number().pipe(limit).optional() }).strict().safeParse(args).success;
+  if (parts.length === 3 && parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'monitors' && method === 'POST') {
+    if (queries.length || !body) return false;
+    const value = json(); if (value === null) return false;
+    const base = { name: z.string().min(1).max(100), ...shared };
+    return z.union([
+      z.object({ ...base, channel: z.literal('META').optional(), facebookPageUrl: z.string().min(1).max(2000), metaRegion: region.optional() }).strict(),
+      z.object({ ...base, channel: z.literal('GOOGLE'), googleDomain: z.string().min(1).max(253), googleRegion: region.optional() }).strict(),
+      z.object({ ...base, channel: z.literal('TIKTOK'), tiktokAdvertiser: z.string().min(1).max(200), tiktokAdvertiserId: z.string().min(1).max(200), tiktokRegion: region.optional() }).strict(),
+      z.object({ ...base, channel: z.literal('LINKEDIN'), linkedinAdvertiser: z.string().min(1).max(200), linkedinCountry: region.optional() }).strict(),
+    ]).safeParse(value).success;
+  }
+  const monitor = parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'monitors' && id.safeParse(parts[3]).success ? parts[3] : undefined;
+  if (monitor && parts.length === 4 && method === 'GET') return !body && queries.length === 0;
+  if (monitor && parts.length === 4 && method === 'DELETE') return !body && queries.length === 0;
+  if (monitor && parts.length === 4 && method === 'PATCH') {
+    if (queries.length || !body) return false;
+    const value = json(); if (!value || typeof value !== 'object' || Array.isArray(value) || !Object.keys(value).length) return false;
+    return z.object({ regions: regions.optional(), defaultRegion: region.optional(), name: z.string().min(1).max(100).optional(), facebookPageUrl: z.string().min(1).max(2000).optional(), googleDomain: z.string().min(1).max(253).optional(), tiktokAdvertiser: z.string().min(1).max(200).optional(), linkedinAdvertiser: z.string().min(1).max(200).optional(), isActive: z.boolean().optional(), alertsEnabled: z.boolean().optional(), projectId: id.optional(), clearHistory: z.boolean().optional() }).strict().safeParse(value).success;
+  }
+  if (monitor && parts[4] === 'ads' && parts.length === 5 && method === 'GET') return !body && only(['period', 'region']) && z.object({ period: z.enum(['day', 'week', 'month']).optional(), region: region.optional() }).strict().safeParse(args).success;
+  if (monitor && parts[4] === 'analyses' && parts.length === 5 && method === 'GET') return !body && only(['limit']) && z.object({ limit: z.coerce.number().pipe(limit).optional() }).strict().safeParse(args).success;
+  if (monitor && parts[4] === 'sync' && parts.length === 5 && method === 'POST') return !body && queries.length === 0;
+  if (monitor && parts[4] === 'sync' && parts.length === 5 && method === 'GET') return !body && only(['jobId']) && z.object({ jobId: id }).strict().safeParse(args).success;
+  if (monitor && parts[4] === 'report-share' && parts.length === 5 && method === 'GET') return !body && queries.length === 0;
+  if (monitor && parts[4] === 'report-share' && parts.length === 5 && method === 'PATCH') {
+    if (queries.length || !body) return false;
+    const value = json(); if (!value || typeof value !== 'object' || !Object.keys(value).length) return false;
+    return z.object({ enabled: z.boolean().optional(), password: z.string().min(4).max(72).optional(), rotate: z.boolean().optional(), locale: z.string().min(1).max(35).optional() }).strict().safeParse(value).success;
+  }
+  if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'projects' && parts.length === 3 && method === 'POST') {
+    if (queries.length || !body) return false;
+    return z.object({ name: z.string().min(1).max(60), locale: z.string().min(1).max(35).optional() }).strict().safeParse(json()).success;
+  }
+  if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'projects' && id.safeParse(parts[3]).success && parts.length === 4 && method === 'GET') return !body && queries.length === 0;
+  if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'projects' && id.safeParse(parts[3]).success && parts.length === 4 && method === 'DELETE') return !body && queries.length === 0;
+  if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'projects' && id.safeParse(parts[3]).success && parts.length === 4 && method === 'PATCH') {
+    if (queries.length || !body) return false;
+    const value = json(); if (!value || typeof value !== 'object' || !Object.keys(value).length) return false;
+    return z.object({ name: z.string().min(1).max(60).optional(), locale: z.string().min(1).max(35).optional() }).strict().safeParse(value).success;
+  }
+  if (method === 'POST' && url.pathname === '/api/v1/library/folders') return queries.length === 0 && z.object({ name: z.string().min(1).max(60) }).strict().safeParse(json()).success;
+  if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'library' && parts[3] === 'folders' && id.safeParse(parts[4]).success && parts.length === 5 && method === 'PATCH') return queries.length === 0 && z.object({ name: z.string().min(1).max(60) }).strict().safeParse(json()).success;
+  if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'library' && parts[3] === 'folders' && id.safeParse(parts[4]).success && parts.length === 5 && method === 'DELETE') return !body && queries.length === 0;
+  if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'library' && parts[3] === 'ads' && id.safeParse(parts[4]).success && parts.length === 5 && method === 'PUT') {
+    if (queries.length || !body) return false;
+    const value = json(); if (!value || typeof value !== 'object') return false;
+    return z.object({ folderId: id.optional(), note: z.string().max(1000).optional() }).strict().safeParse(value).success;
+  }
+  if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'library' && parts[3] === 'ads' && id.safeParse(parts[4]).success && parts.length === 5 && method === 'DELETE') return !body && queries.length === 0;
+  return false;
 }
 async function bounded(request: Request) {
   const reader = request.body?.getReader(); if (!reader) return '';
@@ -93,6 +164,8 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
       if (method !== 'GET' || body !== undefined || !['/v1/search', '/v1/usage'].includes(url.pathname)) return reply(400, 'Unsupported Paperguide operation.');
       const allowed = url.pathname === '/v1/usage' ? [] : ['query', 'source', 'field_of_study', 'year', 'limit'];
       if ([...url.searchParams.keys()].some(key => !allowed.includes(key))) return reply(400, 'Unsupported Paperguide argument.');
+    } else if (data.providerId === 'rival-ads-api') {
+      if (!validRivalAdsRequest(url, method, body)) return reply(400, 'Unsupported Rival Ads operation or arguments.');
     } else if (data.providerId === 'sitebeacon-api') {
       if (url.pathname === '/api/ai/website-audit') return reply(409, 'Website audits require a longer-running job worker and are not enabled.');
       if (!validSiteBeaconRequest(url, method, body)) return reply(400, 'Unsupported SiteBeacon operation or arguments.');
