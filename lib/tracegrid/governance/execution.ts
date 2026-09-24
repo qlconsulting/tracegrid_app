@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import packageData from './execution-v1.json';
+import { PROVIDERS } from '../provider-catalog';
 import { RuntimeFailure } from '../runtime/contracts';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -30,13 +31,14 @@ const roleAddenda: Record<string,string> = {
   a11: 'Independently inspect scope, evidence sufficiency, shared-origin dependence, identity, contradictions, confidence, output contract and release readiness.',
   a12: 'Assess sample, population, language, geography, duplication and coordination. Sentiment volume is not factual confirmation or public consensus.',
 };
-export const toolSelectionMandate = 'Compare the mission and this agent’s exact task with every connected tool from every integration before choosing. Suggested provider pairings are examples, not limits. An entity or company mission can use a research agent with growth-report, search, page, and competitor tools, including Tracetify search_reports and read_report when those tools are connected. Prefer an existing free read before a credit-spending call. Write, unknown-effect, and credit-spending tools may be proposed only for later exact approval. Do not invent tools, skip a capable connected tool because of an old specialty label, or call a revoked tool.';
+export const toolSelectionMandate = 'Compare the mission and this agent’s exact task only with the tools listed for this agent. Agents do not share one tool list. Use a listed tool when it can complete the task: a research agent with Tracetify can read an existing growth report for a named company before spending credits. Prefer a free read before a credit-spending call. Write, unknown-effect, and credit-spending tools may be proposed only for later exact approval. Do not invent tools, assign a tool to an agent who is not listed for it, or call a revoked tool.';
 export function executionGuidance(agentId:string) {
   const pack=executionGovernancePackage();
   return { version:pack.version, references:pack.documents.map(({id,sha256})=>({id,sha256})), loop:agentLoop,
     contextOrder:['Current task','Mission-specific RAG','Agent specification','Behavioral documentation','System prompt','Skills','Assigned tools','Authorized conduits and sources'],
     role:roleAddenda[agentId]??'Follow the assigned capability lane; report evidence, uncertainty, limitations and downstream requirements.',
     toolSelection:toolSelectionMandate,
+    tools:PROVIDERS.filter(provider=>provider.agentIds.includes(agentId)).map(provider=>({id:provider.id,name:provider.name,purpose:provider.description})),
     sourceRules:'Scope guides collection, never permission or weight. Assess each claim by relevance, authority, directness, independence, corroboration, recency, completeness, provenance, authenticity, context, transparency, incentives, manipulation and translation. Shared-origin repetition is one evidentiary chain. Preserve original quotations and separate event/publication/retrieval dates. Distinguish source, conduit and artifact. Preserve contradictions and explain weight and confidence contribution independently. Collection, extraction, analysis, validation and synthesis are separate stages.',
     domainRules:'Official sources support stated position, not automatic implementation or intent. Breaking news is provisional. Conflict research needs primary, local and independent evidence with propaganda/access caveats. Academic work needs methods and temporal fit. Technical work distinguishes claims from tests. Corporate research prioritizes filings and accounts for incentives. Social data needs sampling and representativeness checks. Attribution requires stronger evidence than association. Local context may outweigh distant prestige.',
     recoveryRules:'Review reasonable authorized alternatives after a confirmed failure. Never automatically replay ambiguous or paid work, broaden grants, bypass approval, or assume unavailable data was reviewed. Escalate unresolved dependencies and document recovery attempts. Only explicit commands advance durable steps; this guidance does not create a background scheduler.',

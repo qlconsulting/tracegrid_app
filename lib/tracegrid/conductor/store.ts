@@ -7,6 +7,7 @@ import { executionGuidance } from '../governance/execution';
 import { RuntimeFailure, type Identity, type JsonObject } from '../runtime/contracts';
 import { validateArguments } from '../runtime/validation';
 import type { Mission } from '../intelligence-types';
+import { providerDefinition } from '../provider-catalog';
 import { requireAdministrator, taskApprovalDigest } from '../runtime/engine';
 import { hasKnownSkillAgents, resolveAgentConfiguration } from '../skills';
 import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
@@ -46,7 +47,8 @@ export function assertConductorCognitive(state:RuntimeState,agentId:string,missi
 }
 export function validGrant(state:RuntimeState,agentId:string,toolId:string,missionId?:string) {
   const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
-  if(!tool?.available||!connection?.enabled||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||!state.agents.some(item=>item.id===agentId&&item.enabled)||state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled))return false;
+  const allowed=providerDefinition(connection?.providerId??'')?.agentIds;
+  if(!tool?.available||!connection?.enabled||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||!state.agents.some(item=>item.id===agentId&&item.enabled)||(allowed&&!allowed.includes(agentId))||state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled))return false;
   if(!missionId)return true; // Eligibility for the Conductor's mission-specific assignment.
   const record=state.conductorRuns?.find(item=>item.run.id===missionId);
   return Boolean(record?.toolGrants?.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&grant.enabled&&grant.connectionRevision===connection.revision&&grant.schemaDigest===tool.schemaDigest));

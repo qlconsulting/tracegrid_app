@@ -38,7 +38,8 @@ export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
 }
 export function planningCatalog(state:RuntimeState,maxTasks=8) {
   const agents=state.agents.filter(agent=>agent.enabled&&!['a1','a6','a11'].includes(agent.id));
-  return {maxTasks,selectionRule:toolSelectionMandate,agents:agents.map(({id,name,role})=>({id,name,role})),tools:state.tools.filter(tool=>!tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id))).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const purpose=providerDefinition(connection?.providerId??'')?.description??tool.title;return {id:tool.id,name:tool.title,provider:connection?.name,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds:agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};})};
+  const tools=state.tools.filter(tool=>!tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id))).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const purpose=providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
+  return {maxTasks,selectionRule:toolSelectionMandate,agents:agents.map(({id,name,role})=>({id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id)})),tools};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
