@@ -9,6 +9,8 @@ import type { LearningReview, MethodRevision } from '../runtime/learning';
 import { validateArguments } from '../runtime/validation';
 import { safeFailure, sanitize } from '../runtime/sanitize';
 import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, type Caller, type ConductorInput, type ConductorRun, type StoredRun } from './contracts';
+import { toolSelectionMandate } from '../governance/execution';
+import { providerDefinition } from '../provider-catalog';
 import { projectedRun, validGrant } from './store';
 import { evidenceGovernanceSchema } from '../source-governance';
 
@@ -36,7 +38,7 @@ export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
 }
 export function planningCatalog(state:RuntimeState,maxTasks=8) {
   const agents=state.agents.filter(agent=>agent.enabled&&!['a1','a6','a11'].includes(agent.id));
-  return {maxTasks,agents:agents.map(({id,name,role})=>({id,name,role})),tools:state.tools.filter(tool=>!tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id))).map(tool=>({id:tool.id,name:tool.title,provider:state.connections.find(connection=>connection.id===tool.connectionId)?.name,effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds:agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)}))};
+  return {maxTasks,selectionRule:toolSelectionMandate,agents:agents.map(({id,name,role})=>({id,name,role})),tools:state.tools.filter(tool=>!tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id))).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const purpose=providerDefinition(connection?.providerId??'')?.description??tool.title;return {id:tool.id,name:tool.title,provider:connection?.name,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds:agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};})};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
@@ -94,7 +96,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       await stage('planning','planning');
       const catalog=initial.tools.filter(tool=>checks.tools.some(publicTool=>publicTool.id===tool.id&&publicTool.agentIds.some(id=>!roles.some(([role])=>role===id)))).map(tool=>({id:tool.id,name:tool.title,effect:tool.effect,agentIds:checks.tools.find(item=>item.id===tool.id)!.agentIds.filter(id=>!roles.some(([role])=>role===id))}));
       const planned=await cognitive<z.infer<typeof planSchema>>('a1','plan',async context=>{
-        const candidate=planSchema.parse(await clients.generate('plan',{tools:catalog},context));
+        const candidate=planSchema.parse(await clients.generate('plan',{tools:catalog,selectionRule:toolSelectionMandate},context));
         if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
         for(const task of candidate.tasks){if(!catalog.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
         if(!candidate.blockers.length&&input.missionRequest.searchScope?.mode==='selected'&&input.missionRequest.searchScope.sources.some(id=>!candidate.tasks.some(task=>task.sources.includes(id))))throw new RuntimeFailure('tool_unavailable','The current plan cannot cover every selected source category with authorized tools.',409);
