@@ -98,6 +98,7 @@ export function createTraceGridWorker(options: { env: (key: string) => string | 
     } else {
       if (method !== 'POST' || url.pathname !== '/agent' || url.search || !body) return reply(400, 'Unsupported rtrvr operation.');
       let task; try { task = z.object({ input: z.string().min(1).max(8000), urls: z.array(z.string().url().max(2000)).max(10).optional() }).strict().parse(JSON.parse(body)); } catch { return reply(400, 'Invalid rtrvr agent arguments.'); }
+      // Tool mode stays off. rtrvr would otherwise run the account's MCP servers, custom tools, sheets, and recordings. The provider still injects the reserved general skill; this API has no per-request switch for it.
       body = JSON.stringify({ ...task, continuePlanning: false, tools: { mode: 'none' }, reuseArtifacts: { mode: 'off' }, settings: { cookieSync: { enabled: false } }, response: { verbosity: 'final', inlineOutputMaxBytes: 200000 }, options: { ui: { enableVnc: false, emitEvents: false }, limits: { creditCeiling: { credits: 5, onExceed: 'stop' } } } });
     }
     const headers = new Headers(data.headers as Record<string, string>);

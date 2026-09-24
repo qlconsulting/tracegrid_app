@@ -7,7 +7,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | MiroMiro MCP | https://miromiro.app/mcp | `MIRO_MIRO_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | Paperguide MCP | https://mcp.paperguide.ai/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
 | Paperguide API | https://api.paperguide.ai | `PAPERGUIDE_API_KEY`, x-api-key in Netlify | GET /v1/usage and /v1/search |
-| rtrvr MCP | https://mcp.rtrvr.ai/ | `RTRVR_API_KEY`, Bearer in Netlify | Live MCP discovery |
+| rtrvr MCP | https://mcp.rtrvr.ai/ | `RTRVR_API_KEY`, Bearer in Netlify | Live MCP discovery, including `list_skills` and `get_skill` |
 | rtrvr Agent API | https://api.rtrvr.ai | `RTRVR_API_KEY`, Bearer in Netlify | POST /agent; check uses documented get_current_credits at rtrvr's HTTP/MCP endpoint |
 | Notte MCP | https://api.notte.cc/mcp/ | `NOTTE_API_KEY`, Bearer in Netlify | Live MCP discovery |
 | NarrateAI MCP | https://mcp.narrateai.app/mcp | `NARRATE_AI_API_KEY`, x-api-key in Netlify | Live MCP discovery |
@@ -36,7 +36,7 @@ Provider installation is explicit, durable and idempotent. Installation does not
 
 rtrvr /agent is an unknown-effect operation requiring exact-task approval. It is never a harmless connectivity test. Its wrapper accepts only input and optional URLs; forces final response verbosity; disables continuation, saved custom tools, artifact reuse, cookie sync and event/VNC output; caps inline output at 200 KB; and sets a five-credit stop ceiling. This provider ceiling is not a promise that calls are free. Account usage checks can also be subject to provider limits/billing.
 
-rtrvr's reserved general skill is account-wide. The supplied documents do not establish a per-request memory-disable switch. TraceGrid does not load external account skills into its specialists or replace their mandatory isolated Success and Failure tables. If general contains cross-agent history, use a dedicated provider account before giving a siloed specialist access to rtrvr's planner. TraceGrid sends only explicit task arguments, not other agents' configurations or learning records.
+rtrvr's reserved `general` skill is injected into every rtrvr task. The tool-calling and skills documents confirm there is no per-request switch to turn it off. Named skills are read on demand through the MCP tools `list_skills` and `get_skill`. The same memory is also published as MCP resources at `rtrvr-skill://{id}`; TraceGrid does not open arbitrary `resources/read` calls. Skill writes, custom JavaScript tools, recordings, and Sheets workflows stay in the rtrvr account. The Agent API wrapper keeps tool mode off so a TraceGrid task cannot call the account's other MCP servers, custom tools, or sheets. TraceGrid does not copy rtrvr skills into its specialists or replace their mandatory Success and Failure tables. If `general` contains cross-agent history, use a dedicated provider account before giving a siloed specialist access to rtrvr's planner. TraceGrid sends only explicit task arguments, not other agents' configurations or learning records.
 
 ## Additional provider details
 
