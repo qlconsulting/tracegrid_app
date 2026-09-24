@@ -31,7 +31,7 @@ export function customJsTools(): ApiTool[] {
     call('run-javascript', 'Run inline JavaScript on CustomJS', '/__js1-', {
       type: 'object', properties: {
         code: text(8000),
-        input: { type: 'object', maxProperties: 20, additionalProperties: { type: 'string', maxLength: 8000 } },
+        input: { oneOf: [{ type: 'string', minLength: 1, maxLength: 8000 }, { type: 'object', maxProperties: 20, additionalProperties: { type: 'string', maxLength: 8000 } }] },
         returnBinary: { oneOf: [{ type: 'boolean' }, { type: 'string', enum: ['true', 'false'] }] },
       }, required: ['code'], additionalProperties: false,
     }, 'unknown'),

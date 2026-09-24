@@ -123,23 +123,26 @@ test('CustomJS runs inline JavaScript without the key in the path and calls a st
   const f = fixture(() => new Response(pdf, { headers: { 'content-type': 'application/pdf' } }));
   const inline = { input: { html: '<h1>Hello World</h1>' }, code: 'const { HTML2PDF } = require("./utils"); return HTML2PDF(input.html);', returnBinary: 'true' };
   const tool = providerApiTools('customjs-api').find(item => item.remoteName === 'run-javascript')!;
+  const indexed = { input: '{"name":"Jon Doe"}', code: 'return input.name' };
   assert.equal(compileInputContract(tool.inputSchema)(inline), true);
+  assert.equal(compileInputContract(tool.inputSchema)(indexed), true);
   const response = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/__js1-', body: JSON.stringify(inline) })));
   assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'application/pdf');
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), pdf);
+  assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path: '/__js1-', body: JSON.stringify(indexed) })))).status, 200);
   assert.equal(f.calls[0].url, 'https://e.customjs.io/__js1-');
   assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret);
   const stored = providerApiTools('customjs-api').find(item => item.remoteName === 'call-stored-function')!;
   const args = { scriptId: '5CbuoC', Users: '[{"name":"John","lastName":"Doe"}]' };
   assert.equal(compileInputContract(stored.inputSchema)(args), true);
   const called = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/5CbuoC', body: JSON.stringify({ Users: args.Users }) })));
-  assert.equal(called.status, 200); assert.equal(f.calls[1].url, 'https://e.customjs.io/5CbuoC');
+  assert.equal(called.status, 200); assert.equal(f.calls[2].url, 'https://e.customjs.io/5CbuoC');
   for (const path of ['/' + secret, '/__js1-' + secret, '/not-an-id']) {
     assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path, body: JSON.stringify({ Users: '[]' }) })))).status, 400);
   }
   const coded = envelope({ providerId: 'customjs-api', path: '/5CbuoC', body: JSON.stringify({ code: 'return 1' }) });
   assert.equal((await f.handle(request(coded))).status, 400);
-  assert.equal(f.calls.length, 2);
+  assert.equal(f.calls.length, 3);
 });
 
 test('CustomJS HTML pages list, create, and update the documented routes', async () => {

@@ -90,7 +90,7 @@ function validCustomJsRequest(providerId: string, url: URL, method: string, body
         z.object({ action: z.literal('evaluate'), expression: text(4000), as: text(80).optional() }).strict(),
       ])).min(1).max(20), returnType: z.enum(['json', 'text', 'html', 'markdown', 'screenshot']).optional() }).strict() }).strict(),
     ]),
-    '/__js1-': z.object({ code: text(8000), input: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,79}$/), z.string().max(8000)).refine(value => Object.keys(value).length <= 20).optional(), returnBinary: z.union([z.boolean(), z.enum(['true', 'false'])]).optional() }).strict(),
+    '/__js1-': z.object({ code: text(8000), input: z.union([z.string().min(1).max(8000), z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,79}$/), z.string().max(8000)).refine(value => Object.keys(value).length <= 20)]).optional(), returnBinary: z.union([z.boolean(), z.enum(['true', 'false'])]).optional() }).strict(),
   };
   if (shapes[url.pathname]) return customJsBody(body, shapes[url.pathname]);
   if (!/^\/[A-Za-z0-9]{1,80}$/.test(url.pathname)) return false;
