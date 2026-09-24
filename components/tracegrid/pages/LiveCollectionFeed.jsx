@@ -5,12 +5,13 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
-import { activeConductorRun, conductorFeed, conductorIsLive } from '@/lib/tracegrid/conductor-surface';
+import { activeConductorRun, conductorIsLive } from '@/lib/tracegrid/conductor-surface';
+import { recordsFor, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 
 const LiveCollectionFeed = () => {
   const { registry } = useRuntimeRegistry();
   const run = activeConductorRun(registry);
-  const feed = conductorFeed(run, registry.evidence, registry.agents).map(item => ({ id: item.id, timestamp: new Date(item.at).toLocaleString(), source: item.kind === 'correction' ? 'Correction from the Mission Conductor' : item.kind === 'return' ? 'Specialist return' : 'Mission status', agent: item.agentName, summary: item.summary, priority: item.kind === 'correction' ? 'High' : 'Unvalidated', tags: [item.kind === 'correction' ? 'Revised' : 'Published by Mission Conductor'] }));
+  const feed = recordsFor(routeRegistry(registry), 'live-feed').map(item => ({ id: item.id, timestamp: new Date(item.at).toLocaleString(), source: item.kind === 'contradiction' || item.kind === 'gap' ? 'Correction from the Mission Conductor' : item.kind === 'collection-return' ? 'Specialist return' : 'Mission status', agent: 'Mission Conductor', summary: item.summary, priority: item.kind === 'contradiction' || item.kind === 'gap' ? 'High' : 'Unvalidated', tags: [item.kind === 'contradiction' || item.kind === 'gap' ? 'Revised' : 'Published by Mission Conductor'] }));
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <header className="flex justify-between items-end mb-8">

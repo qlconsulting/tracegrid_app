@@ -7,6 +7,8 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import SignalEntityLinking from '@/components/tracegrid/components/SignalEntityLinking';
 import EntityRelationshipAudit from '@/components/tracegrid/components/EntityRelationshipAudit';
 import EntityWatchlistSubscriptions from '@/components/tracegrid/components/EntityWatchlistSubscriptions';
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { entityGraph, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 
 const ENTITY_DETAILS = {};
 
@@ -18,7 +20,6 @@ const TIME_FILTERS = [
 ];
 
 const NODE_AGE_HOURS = {};
-const LINK_AGE_HOURS = [];
 
 const EntityGraph = () => {
   const [selectedEntity, setSelectedEntity] = useState(null);
@@ -31,10 +32,11 @@ const EntityGraph = () => {
   const [entityEdits, setEntityEdits] = useState({});
   const [removedRelationships, setRemovedRelationships] = useState([]);
   const [addedRelationships, setAddedRelationships] = useState([]);
+  const published = entityGraph(routeRegistry(useRuntimeRegistry().registry));
   const graphData = useMemo(() => {
     const data = {
-      nodes: [],
-      links: []
+      nodes: published.nodes.map(node => ({ ...node })),
+      links: published.links.map(link => ({ ...link, ageHours: 0 }))
     };
 
     Object.entries(entityEdits).forEach(([id, edit]) => {
@@ -42,11 +44,11 @@ const EntityGraph = () => {
       if (node) node.name = edit.name;
     });
     data.links = data.links
-      .map((link, index) => ({ ...link, ageHours: LINK_AGE_HOURS[index] }))
+      .map((link) => ({ ...link, ageHours: link.ageHours ?? 0 }))
       .filter((link) => !removedRelationships.includes(`${link.source}-${link.target}`))
       .concat(addedRelationships.map((link) => ({ ...link, ageHours: 0 })));
     return data;
-  }, [entityEdits, removedRelationships, addedRelationships]);
+  }, [entityEdits, removedRelationships, addedRelationships, published]);
 
   useEffect(() => {
     if (!selectedEntity) setIsEditing(false);
@@ -55,11 +57,11 @@ const EntityGraph = () => {
   const filteredGraphData = useMemo(() => {
     const selectedFilter = TIME_FILTERS.find((filter) => filter.value === timeFilter);
     const links = graphData.links.filter(
-      (link) => link.ageHours <= selectedFilter.hours
+      (link) => (link.ageHours ?? 0) <= selectedFilter.hours
     );
     const connectedIds = new Set(links.flatMap((link) => [link.source, link.target]));
     const nodes = graphData.nodes.filter(
-      (node) => NODE_AGE_HOURS[node.id] <= selectedFilter.hours || connectedIds.has(node.id)
+      (node) => (NODE_AGE_HOURS[node.id] ?? 0) <= selectedFilter.hours || connectedIds.has(node.id)
     );
 
     return { nodes, links };
@@ -125,7 +127,7 @@ const EntityGraph = () => {
     ]
   }), [filteredGraphData]);
 
-  const detail = selectedEntity ? entityDetails[selectedEntity.id] : null;
+  const detail = selectedEntity ? entityDetails[selectedEntity.id] ?? (String(selectedEntity.id).startsWith('publisher:') || String(selectedEntity.id).startsWith('evidence:') ? { type: selectedEntity.category === 1 ? 'Organization' : 'Event/Project', summary: 'Recorded by the Mission Conductor from a published source name. This page does not rename conductor entities.', confidence: 'Not measured', status: 'Published', sources: published.links.filter(link => link.source === selectedEntity.id || link.target === selectedEntity.id).length } : null) : null;
 
   const addAuditEntry = (action, title, detailText) => {
     setAuditEntries((current) => [
@@ -307,7 +309,7 @@ const EntityGraph = () => {
               </div>
             </div>
 
-            {!isEditing && (
+            {!isEditing && !String(selectedEntity.id).startsWith('publisher:') && !String(selectedEntity.id).startsWith('evidence:') && (
               <button onClick={beginEditing} className="mt-5 flex w-full items-center justify-center gap-2 rounded-md border border-cyan-500/50 px-3 py-2 text-sm font-semibold text-cyan-300 transition-colors hover:bg-cyan-500/10">
                 <SafeIcon name="Edit3" size={15} /> Edit entity
               </button>

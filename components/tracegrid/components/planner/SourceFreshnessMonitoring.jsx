@@ -5,7 +5,8 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 
-const FRESHNESS_SOURCES = [];
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { freshnessRows, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 
 const statusStyles = {
   Current: { badge: 'green', bar: 'bg-green-400', icon: 'CheckCircle' },
@@ -14,9 +15,11 @@ const statusStyles = {
 };
 
 const SourceFreshnessMonitoring = () => {
-  const [selectedSource, setSelectedSource] = useState(FRESHNESS_SOURCES[0]);
+  const sources = freshnessRows(routeRegistry(useRuntimeRegistry().registry));
+  const [selectedId, setSelectedId] = useState(sources[0]?.id ?? '');
+  const selectedSource = sources.find(source => source.id === selectedId) ?? sources[0];
   if (!selectedSource) return <GlassPanel className="p-5"><h3 className="text-base font-medium text-white">Source Freshness Monitoring</h3><p className="mt-3 text-xs text-slate-500">No collection source refresh history is available.</p></GlassPanel>;
-  const staleCount = FRESHNESS_SOURCES.filter((source) => source.status === 'Stale').length;
+  const staleCount = sources.filter((source) => source.status === 'Stale').length;
 
   return (
     <GlassPanel className="p-5">
@@ -35,16 +38,16 @@ const SourceFreshnessMonitoring = () => {
       </div>
 
       <div className="space-y-3">
-        {FRESHNESS_SOURCES.map((source) => {
+        {sources.map((source) => {
           const style = statusStyles[source.status];
 
           return (
             <button
               type="button"
               key={source.id}
-              onClick={() => setSelectedSource(source)}
+              onClick={() => setSelectedId(source.id)}
               className={`w-full text-left rounded-lg border p-4 transition-colors ${
-                selectedSource.id === source.id
+                selectedSource?.id === source.id
                   ? 'border-cyan-500/60 bg-cyan-950/20'
                   : 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
               }`}

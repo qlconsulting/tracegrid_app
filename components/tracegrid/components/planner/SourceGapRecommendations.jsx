@@ -6,7 +6,7 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import { SOURCE_GAP_RECOMMENDATIONS } from '@/components/tracegrid/data/emptyCollections';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
-import { activeConductorRun } from '@/lib/tracegrid/conductor-surface';
+import { recordsFor, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 
 const priorityVariants = {
   High: 'red',
@@ -16,7 +16,7 @@ const priorityVariants = {
 
 const SourceGapRecommendations = () => {
   const { registry } = useRuntimeRegistry();
-  const conductorGaps = (activeConductorRun(registry)?.result?.gaps ?? []).map((gap, index) => ({ id: `conductor-${index}`, priority: 'High', domain: 'Mission Conductor', action: 'Conductor limitation', detail: gap, impact: 'Published by the Mission Conductor', assignee: 'Mission Conductor' }));
+  const conductorGaps = recordsFor(routeRegistry(registry), 'collection.gaps').map(gap => ({ id: gap.id, priority: 'High', domain: 'Mission Conductor', action: gap.title, detail: gap.summary, impact: 'Published by the Mission Conductor', assignee: 'Mission Conductor', locked: true }));
   const [dismissed, setDismissed] = useState([]);
   const recommendations = [...conductorGaps, ...SOURCE_GAP_RECOMMENDATIONS].filter(item => !dismissed.includes(item.id));
 
@@ -54,7 +54,7 @@ const SourceGapRecommendations = () => {
                   <span className="text-[11px] text-slate-300">Assign: {recommendation.assignee}</span>
                 </div>
               </div>
-              {!String(recommendation.id).startsWith('conductor-') && <button
+              {!recommendation.locked && <button
                 type="button"
                 onClick={() => dismissRecommendation(recommendation.id)}
                 className="text-slate-500 hover:text-slate-200 transition-colors"

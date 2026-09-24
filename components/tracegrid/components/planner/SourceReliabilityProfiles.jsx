@@ -5,7 +5,8 @@ import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 
-const RELIABILITY_PROFILES = [];
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { reliabilityRows, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 
 const profileStyles = {
   'High Confidence': { badge: 'green', icon: 'Shield', color: 'text-green-400', bar: 'bg-green-400' },
@@ -14,11 +15,12 @@ const profileStyles = {
 };
 
 const SourceReliabilityProfiles = () => {
-  const [selectedProfile, setSelectedProfile] = useState(RELIABILITY_PROFILES[0]);
+  const profiles = reliabilityRows(routeRegistry(useRuntimeRegistry().registry));
+  const [selectedId, setSelectedId] = useState(profiles[0]?.id ?? '');
+  const selectedProfile = profiles.find(profile => profile.id === selectedId) ?? profiles[0];
   if (!selectedProfile) return <GlassPanel className="p-5"><h3 className="text-base font-medium text-white">Source Reliability Profiles</h3><p className="mt-3 text-xs text-slate-500">No measured source reliability or validation history is available.</p></GlassPanel>;
-  const averageScore = Math.round(
-    RELIABILITY_PROFILES.reduce((total, profile) => total + profile.score, 0) / RELIABILITY_PROFILES.length
-  );
+  const measured = profiles.filter(profile => profile.measured);
+  const averageScore = measured.length ? Math.round(measured.reduce((total, profile) => total + profile.score, 0) / measured.length) : null;
   const selectedStyle = profileStyles[selectedProfile.rating];
 
   return (
@@ -32,22 +34,22 @@ const SourceReliabilityProfiles = () => {
           <p className="text-xs text-slate-400 mt-1">Evaluate source trustworthiness using provenance, corroboration, and validation history.</p>
         </div>
         <div className="text-right shrink-0">
-          <div className="text-lg font-semibold text-white">{averageScore}%</div>
+          <div className="text-lg font-semibold text-white">{averageScore == null ? 'Not measured' : `${averageScore}%`}</div>
           <div className="text-[11px] text-slate-500">average reliability</div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
-        {RELIABILITY_PROFILES.map((profile) => {
+        {profiles.map((profile) => {
           const style = profileStyles[profile.rating];
 
           return (
             <button
               type="button"
               key={profile.id}
-              onClick={() => setSelectedProfile(profile)}
+              onClick={() => setSelectedId(profile.id)}
               className={`text-left rounded-lg border p-4 transition-colors ${
-                selectedProfile.id === profile.id
+                selectedProfile?.id === profile.id
                   ? 'border-cyan-500/60 bg-cyan-950/20'
                   : 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
               }`}
@@ -57,7 +59,7 @@ const SourceReliabilityProfiles = () => {
                 <SafeIcon name={style.icon} size={16} className={style.color} />
               </div>
               <div className="flex items-end justify-between mt-4">
-                <span className="text-2xl font-semibold text-white">{profile.score}%</span>
+                <span className="text-2xl font-semibold text-white">{profile.measured ? `${profile.score}%` : 'Not measured'}</span>
                 <Badge variant={style.badge}>{profile.rating}</Badge>
               </div>
               <div className="h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden">
