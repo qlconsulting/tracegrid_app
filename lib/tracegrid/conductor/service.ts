@@ -11,6 +11,8 @@ import { safeFailure, sanitize } from '../runtime/sanitize';
 import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, type Caller, type ConductorInput, type ConductorRun, type StoredRun } from './contracts';
 import { toolSelectionMandate } from '../governance/execution';
 import { providerDefinition } from '../provider-catalog';
+import { providerAppToolBlocked } from '../result-access';
+import { missionToolMap, type ToolMapRow } from '../tool-map';
 import { projectedRun, validGrant } from './store';
 import { evidenceGovernanceSchema } from '../source-governance';
 
@@ -38,10 +40,17 @@ export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   if(state.tools.length>500)blockers.push('The registry exceeds this bridge’s 500-tool contract; narrow the reviewed catalog before dispatch.');
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
 }
-export function planningCatalog(state:RuntimeState,maxTasks=8) {
+export function planningCatalog(state:RuntimeState,maxTasks=8,toolMap?:ToolMapRow[]) {
   const agents=state.agents.filter(agent=>agent.enabled&&!['a1','a6','a11'].includes(agent.id));
-  const tools=state.tools.filter(tool=>!tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id))).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const purpose=providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
-  return {maxTasks,selectionRule:toolSelectionMandate,agents:agents.map(({id,name,role})=>({id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id)})),tools};
+  const mapped=new Map((toolMap??[]).map(row=>[row.toolId,new Set(row.agentIds)]));
+  const tools=state.tools.filter(tool=>{
+    const connection=state.connections.find(item=>item.id===tool.connectionId);
+    if(providerAppToolBlocked(connection?.providerId,tool.remoteName,tool.title)||!tool.available)return false;
+    if(connection?.kind==='mcp'&&toolMap&&!mapped.has(tool.id))return false;
+    const listed=mapped.get(tool.id);
+    return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
+  }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const listed=mapped.get(tool.id);const purpose=toolMap?.find(row=>row.toolId===tool.id)?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
+  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned.`,agents:agents.map(({id,name,role})=>({id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id)})),tools};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
@@ -83,7 +92,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const agent=run.agents.find(item=>item.id===agentId);if(!agent)throw new RuntimeFailure('permission_denied','The agent is not selected for this run.',403);
       const state=await store.conductorSnapshot(caller);const revision=state.agents.find(item=>item.id===agentId)?.configuration.learningMethod as MethodRevision|undefined;
       const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId:`cognitive:${run.id}:${agentId}`};
-      return store.runCognitive(agentId,run.id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect exact grants and approval requirements','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:1},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,(review,configuration)=>execute({agent,input,review,configuration,delegationCatalog:agentId==='a1'?planningCatalog(state,3):undefined,signal:signal()}));
+      return store.runCognitive(agentId,run.id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect exact grants and approval requirements','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:1},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,async(review,configuration)=>execute({agent,input,review,configuration,delegationCatalog:agentId==='a1'?planningCatalog(state,phase==='plan'?3:8,phase==='plan'?await missionToolMap(state):undefined):undefined,signal:signal()}));
     }
     async function define(agentId:string) {
       const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts(context)));
@@ -98,11 +107,11 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');
       await stage('planning','planning');
-      const catalog=initial.tools.filter(tool=>checks.tools.some(publicTool=>publicTool.id===tool.id&&publicTool.agentIds.some(id=>!roles.some(([role])=>role===id)))).map(tool=>({id:tool.id,name:tool.title,effect:tool.effect,agentIds:checks.tools.find(item=>item.id===tool.id)!.agentIds.filter(id=>!roles.some(([role])=>role===id))}));
+      const catalog=planningCatalog(initial,3,await missionToolMap(initial));
       const planned=await cognitive<z.infer<typeof planSchema>>('a1','plan',async context=>{
-        const candidate=planSchema.parse(await clients.generate('plan',{tools:catalog,selectionRule:toolSelectionMandate},context));
+        const candidate=planSchema.parse(await clients.generate('plan',catalog,context));
         if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
-        for(const task of candidate.tasks){if(!catalog.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
+        for(const task of candidate.tasks){if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
         if(!candidate.blockers.length&&input.missionRequest.searchScope?.mode==='selected'&&input.missionRequest.searchScope.sources.some(id=>!candidate.tasks.some(task=>task.sources.includes(id))))throw new RuntimeFailure('tool_unavailable','The current plan cannot cover every selected source category with authorized tools.',409);
         return candidate;
       });

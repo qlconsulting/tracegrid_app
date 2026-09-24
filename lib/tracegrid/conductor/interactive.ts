@@ -11,6 +11,7 @@ import type { RuntimeState } from '../runtime/persistence-types';
 import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview } from './contracts';
 import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
+import { missionToolMap } from '../tool-map';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { z } from 'zod';
 
@@ -72,7 +73,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const failures=(await store.conductorLearning(agentId,id,actor)).failure.filter(entry=>entry.method.family==='conductor:specify');
         if(failures.length&&failures.every(entry=>entry.result==='AxiomForge agent generation failed (HTTP 404); no retry was made.')&&!(await clients.preflight()).length)revision={approach:'Generate per-run AxiomForge definitions after verifying the standalone agent API',steps:['Review scoped Success and Failure records','Resolve the current AxiomForge endpoint and verify its nonbillable readiness before every generation','Generate and validate the assigned agent’s system, doctrine and specification'],validation:['Block on an unavailable endpoint before generation','Require the exact agent artifact schema','Apply the artifacts only to the selected agent and mission'],revisionReason:'A previous generation request returned HTTP 404; its dispatch is not being replayed. This separately authorized attempt now verifies the standalone agent API before each POST, and its readiness check has passed.',addressesFailures:failures.map(entry=>entry.key)};
       }
-      return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:4},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,delegationCatalog:agentId==='a1'?planningCatalog(state):undefined,signal:signal()}));
+      return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:4},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,async(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,delegationCatalog:agentId==='a1'?planningCatalog(state,8,phase==='plan'?await missionToolMap(state):undefined):undefined,signal:signal()}));
     }
     async function define(agentId:string) {
       const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts(context)));
@@ -88,7 +89,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         await stage('specifying','specifying','Verifying and applying the Mission Conductor’s locked foundation.');await define('a1');flow.step='plan';
       } else if(flow.step==='plan') {
         await stage('planning','planning','Analyzing mission requirements and assigning agents and tools for this mission.');
-        const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state);
+        const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state,8,await missionToolMap(state));
         const planned=await cognitive('a1','plan',async context=>{
           const result=planSchema.parse(await clients.generate('plan',catalog,context));
           for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
