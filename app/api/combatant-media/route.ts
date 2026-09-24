@@ -23,7 +23,7 @@ async function POST(request: Request) {
       const rows = await readCombatantMedia();
       const assigned = new Map(rows.filter(row => row.monitorId).map(row => [row.key, row.monitorId]));
       const prepared = await prepareMediaMonitors(rows.length ? rows : COMBATANT_MEDIA, client, assigned);
-      await saveMonitorIds(prepared.created);
+      await saveMonitorIds([...prepared.created, ...prepared.cleared.map(key => ({ key, monitorId: '' }))]);
       return Response.json(prepared);
     }
     if (body.operation === 'review') return Response.json({ limit: MONITOR_LIMIT, ...(await reviewCombatantMedia(rivalAdsClient() ?? undefined)) });

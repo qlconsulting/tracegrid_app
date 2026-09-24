@@ -9,7 +9,8 @@ export function rivalAdsClient(env: NodeJS.ProcessEnv = process.env): RivalAdsCl
   const call = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${origin}${path}`, { ...init, headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers }, redirect: 'error' });
     if (!response.ok) throw new Error(`Rival Ads ${response.status}`);
-    return response.json();
+    const text = await response.text();
+    return text ? JSON.parse(text) : {};
   };
   return {
     async listMonitors() {
@@ -22,6 +23,9 @@ export function rivalAdsClient(env: NodeJS.ProcessEnv = process.env): RivalAdsCl
       const id = body.id ?? body.data?.id;
       if (!id) throw new Error('Rival Ads did not return a monitor id');
       return { id };
+    },
+    async deleteMonitor(monitorId) {
+      await call(`/api/v1/monitors/${encodeURIComponent(monitorId)}`, { method: 'DELETE' });
     },
     async monitorAds(monitorId) {
       return call(`/api/v1/monitors/${encodeURIComponent(monitorId)}/ads?period=day`);

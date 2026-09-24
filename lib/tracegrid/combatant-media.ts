@@ -1,4 +1,4 @@
-import { sqlQuery, createRecords, updateRecords } from '@/lib/teable';
+import { sqlQuery, createRecords, updateRecords, deleteRecord } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
 
 /** Geographic commands with a published country focus. Functional commands have no separate country list. */
@@ -33,71 +33,85 @@ const source = (command: MediaSource['command'], country: string, outlet: string
   command, country, outlet, domain, region, homepage: `https://${domain}/`,
 });
 
-/** One primary public outlet per priority country. The daily check confirms the homepage still answers. */
+/** Seventy-seven outlets, one per plan slot. Homeland, the Western Hemisphere, and China get more outlets than Europe, the Middle East, or Africa. Within a command the first country gets the most. */
 export const COMBATANT_MEDIA: MediaSource[] = [
   source('USNORTHCOM', 'United States', 'Associated Press', 'apnews.com', 'US'),
-  source('USNORTHCOM', 'Canada', 'CBC News', 'cbc.ca', 'CA'),
+  source('USNORTHCOM', 'United States', 'Reuters', 'reuters.com', 'US'),
+  source('USNORTHCOM', 'United States', 'New York Times', 'nytimes.com', 'US'),
+  source('USNORTHCOM', 'United States', 'Washington Post', 'washingtonpost.com', 'US'),
+  source('USNORTHCOM', 'United States', 'Wall Street Journal', 'wsj.com', 'US'),
+  source('USNORTHCOM', 'United States', 'CNN', 'cnn.com', 'US'),
   source('USNORTHCOM', 'Mexico', 'El Universal', 'eluniversal.com.mx', 'MX'),
-  source('USSOUTHCOM', 'Colombia', 'El Tiempo', 'eltiempo.com', 'CO'),
+  source('USNORTHCOM', 'Mexico', 'Reforma', 'reforma.com', 'MX'),
+  source('USNORTHCOM', 'Mexico', 'Milenio', 'milenio.com', 'MX'),
+  source('USNORTHCOM', 'Mexico', 'La Jornada', 'jornada.com.mx', 'MX'),
+  source('USNORTHCOM', 'Canada', 'CBC News', 'cbc.ca', 'CA'),
+  source('USNORTHCOM', 'Canada', 'The Globe and Mail', 'theglobeandmail.com', 'CA'),
+  source('USNORTHCOM', 'Canada', 'CTV News', 'ctvnews.ca', 'CA'),
+  source('USNORTHCOM', 'Bahamas', 'The Nassau Guardian', 'thenassauguardian.com', 'BS'),
+  source('USNORTHCOM', 'Bahamas', 'The Tribune', 'tribune242.com', 'BS'),
+  source('USNORTHCOM', 'Greenland', 'Sermitsiaq', 'sermitsiaq.ag', 'GL'),
   source('USSOUTHCOM', 'Venezuela', 'El Nacional', 'elnacional.com', 'VE'),
-  source('USSOUTHCOM', 'Brazil', 'Folha de S.Paulo', 'folha.uol.com.br', 'BR'),
+  source('USSOUTHCOM', 'Venezuela', 'Efecto Cocuyo', 'efectococuyo.com', 'VE'),
+  source('USSOUTHCOM', 'Venezuela', 'Tal Cual', 'talcualdigital.com', 'VE'),
+  source('USSOUTHCOM', 'Venezuela', 'Armando Info', 'armando.info', 'VE'),
+  source('USSOUTHCOM', 'Venezuela', 'El Pitazo', 'elpitazo.net', 'VE'),
   source('USSOUTHCOM', 'Haiti', 'Le Nouvelliste', 'lenouvelliste.com', 'HT'),
+  source('USSOUTHCOM', 'Haiti', 'Haiti Libre', 'haitilibre.com', 'HT'),
+  source('USSOUTHCOM', 'Haiti', 'AlterPresse', 'alterpresse.org', 'HT'),
+  source('USSOUTHCOM', 'Colombia', 'El Tiempo', 'eltiempo.com', 'CO'),
+  source('USSOUTHCOM', 'Colombia', 'El Espectador', 'elespectador.com', 'CO'),
+  source('USSOUTHCOM', 'Colombia', 'Semana', 'semana.com', 'CO'),
   source('USSOUTHCOM', 'Panama', 'La Prensa', 'prensa.com', 'PA'),
+  source('USSOUTHCOM', 'Panama', 'La Estrella', 'laestrella.com.pa', 'PA'),
   source('USSOUTHCOM', 'Cuba', 'Granma', 'en.granma.cu', 'CU'),
-  source('USSOUTHCOM', 'Ecuador', 'El Comercio', 'elcomercio.com', 'EC'),
-  source('USSOUTHCOM', 'Peru', 'El Comercio', 'elcomercio.pe', 'PE'),
-  source('USSOUTHCOM', 'Argentina', 'Clarín', 'clarin.com', 'AR'),
-  source('USSOUTHCOM', 'Chile', 'El Mercurio', 'emol.com', 'CL'),
   source('USEUCOM', 'Ukraine', 'Ukrinform', 'ukrinform.net', 'UA'),
+  source('USEUCOM', 'Ukraine', 'Ukrainska Pravda', 'pravda.com.ua', 'UA'),
+  source('USEUCOM', 'Ukraine', 'Kyiv Independent', 'kyivindependent.com', 'UA'),
+  source('USEUCOM', 'Ukraine', 'Suspilne', 'suspilne.media', 'UA'),
   source('USEUCOM', 'Russia', 'TASS', 'tass.com', 'RU'),
+  source('USEUCOM', 'Russia', 'Meduza', 'meduza.io', 'RU'),
+  source('USEUCOM', 'Russia', 'RIA Novosti', 'ria.ru', 'RU'),
   source('USEUCOM', 'Poland', 'Polish Press Agency', 'pap.pl', 'PL'),
+  source('USEUCOM', 'Poland', 'Rzeczpospolita', 'rp.pl', 'PL'),
   source('USEUCOM', 'Germany', 'Deutsche Welle', 'dw.com', 'DE'),
+  source('USEUCOM', 'Germany', 'Der Spiegel', 'spiegel.de', 'DE'),
   source('USEUCOM', 'United Kingdom', 'BBC', 'bbc.com', 'GB'),
-  source('USEUCOM', 'France', 'France 24', 'france24.com', 'FR'),
-  source('USEUCOM', 'Estonia', 'ERR', 'err.ee', 'EE'),
-  source('USEUCOM', 'Latvia', 'LSM', 'eng.lsm.lv', 'LV'),
-  source('USEUCOM', 'Lithuania', 'LRT', 'lrt.lt', 'LT'),
-  source('USEUCOM', 'Finland', 'Yle', 'yle.fi', 'FI'),
-  source('USEUCOM', 'Sweden', 'SVT', 'svt.se', 'SE'),
-  source('USEUCOM', 'Romania', 'Agerpres', 'agerpres.ro', 'RO'),
-  source('USEUCOM', 'Turkey', 'Anadolu Agency', 'aa.com.tr', 'TR'),
-  source('USEUCOM', 'Norway', 'NRK', 'nrk.no', 'NO'),
-  source('USAFRICOM', 'Nigeria', 'Premium Times', 'premiumtimesng.com', 'NG'),
-  source('USAFRICOM', 'Kenya', 'Nation', 'nation.africa', 'KE'),
-  source('USAFRICOM', 'South Africa', 'News24', 'news24.com', 'ZA'),
-  source('USAFRICOM', 'Ethiopia', 'ENA', 'ena.et', 'ET'),
   source('USAFRICOM', 'Somalia', 'Hiiraan', 'hiiraan.com', 'SO'),
-  source('USAFRICOM', 'Sudan', 'Sudan Tribune', 'sudantribune.com', 'SD'),
+  source('USAFRICOM', 'Somalia', 'Garowe Online', 'garoweonline.com', 'SO'),
+  source('USAFRICOM', 'Somalia', 'Radio Ergo', 'radioergo.org', 'SO'),
+  source('USAFRICOM', 'Nigeria', 'Premium Times', 'premiumtimesng.com', 'NG'),
+  source('USAFRICOM', 'Nigeria', 'Punch', 'punchng.com', 'NG'),
   source('USAFRICOM', 'Libya', 'Libya Observer', 'libyaobserver.ly', 'LY'),
-  source('USAFRICOM', 'Mozambique', 'AIM', 'aimnews.org', 'MZ'),
-  source('USAFRICOM', 'Ghana', 'Graphic Online', 'graphic.com.gh', 'GH'),
-  source('USAFRICOM', 'Democratic Republic of the Congo', 'Radio Okapi', 'radiookapi.net', 'CD'),
-  source('USCENTCOM', 'Israel', 'Haaretz', 'haaretz.com', 'IL'),
+  source('USAFRICOM', 'Sudan', 'Sudan Tribune', 'sudantribune.com', 'SD'),
+  source('USAFRICOM', 'Kenya', 'Nation', 'nation.africa', 'KE'),
   source('USCENTCOM', 'Iran', 'IRNA', 'en.irna.ir', 'IR'),
+  source('USCENTCOM', 'Iran', 'Tehran Times', 'tehrantimes.com', 'IR'),
+  source('USCENTCOM', 'Iran', 'Iran International', 'iranintl.com', 'IR'),
+  source('USCENTCOM', 'Iran', 'ISNA', 'isna.ir', 'IR'),
+  source('USCENTCOM', 'Israel', 'Haaretz', 'haaretz.com', 'IL'),
+  source('USCENTCOM', 'Israel', 'Times of Israel', 'timesofisrael.com', 'IL'),
+  source('USCENTCOM', 'Israel', 'Ynet', 'ynetnews.com', 'IL'),
+  source('USCENTCOM', 'Yemen', 'Saba', 'saba.ye', 'YE'),
+  source('USCENTCOM', 'Yemen', 'Al-Masdar Online', 'almasdaronline.com', 'YE'),
   source('USCENTCOM', 'Iraq', 'Rudaw', 'rudaw.net', 'IQ'),
   source('USCENTCOM', 'Syria', 'SANA', 'sana.sy', 'SY'),
-  source('USCENTCOM', 'Yemen', 'Saba', 'saba.ye', 'YE'),
-  source('USCENTCOM', 'Saudi Arabia', 'SPA', 'spa.gov.sa', 'SA'),
-  source('USCENTCOM', 'Egypt', 'Ahram Online', 'english.ahram.org.eg', 'EG'),
-  source('USCENTCOM', 'Jordan', 'Petra', 'petra.gov.jo', 'JO'),
-  source('USCENTCOM', 'Lebanon', 'Naharnet', 'naharnet.com', 'LB'),
-  source('USCENTCOM', 'United Arab Emirates', 'WAM', 'wam.ae', 'AE'),
-  source('USCENTCOM', 'Afghanistan', 'TOLOnews', 'tolonews.com', 'AF'),
-  source('USCENTCOM', 'Pakistan', 'Dawn', 'dawn.com', 'PK'),
-  source('USCENTCOM', 'Qatar', 'Al Jazeera', 'aljazeera.com', 'QA'),
   source('USINDOPACOM', 'China', 'Xinhua', 'english.news.cn', 'CN'),
+  source('USINDOPACOM', 'China', 'Global Times', 'globaltimes.cn', 'CN'),
+  source('USINDOPACOM', 'China', 'CGTN', 'cgtn.com', 'CN'),
+  source('USINDOPACOM', 'China', 'China Daily', 'chinadaily.com.cn', 'CN'),
+  source('USINDOPACOM', 'China', 'People\'s Daily', 'en.people.cn', 'CN'),
+  source('USINDOPACOM', 'China', 'South China Morning Post', 'scmp.com', 'CN'),
   source('USINDOPACOM', 'Taiwan', 'Focus Taiwan', 'focustaiwan.tw', 'TW'),
-  source('USINDOPACOM', 'Japan', 'NHK', 'www3.nhk.or.jp', 'JP'),
-  source('USINDOPACOM', 'South Korea', 'Yonhap', 'en.yna.co.kr', 'KR'),
+  source('USINDOPACOM', 'Taiwan', 'Taipei Times', 'taipeitimes.com', 'TW'),
+  source('USINDOPACOM', 'Taiwan', 'Taiwan News', 'taiwannews.com.tw', 'TW'),
+  source('USINDOPACOM', 'Taiwan', 'Liberty Times', 'ltn.com.tw', 'TW'),
   source('USINDOPACOM', 'North Korea', 'KCNA', 'kcna.kp', 'KP'),
+  source('USINDOPACOM', 'North Korea', 'Rodong Sinmun', 'rodong.rep.kp', 'KP'),
+  source('USINDOPACOM', 'North Korea', 'Uriminzokkiri', 'uriminzokkiri.com', 'KP'),
   source('USINDOPACOM', 'Philippines', 'Inquirer', 'inquirer.net', 'PH'),
-  source('USINDOPACOM', 'India', 'The Hindu', 'thehindu.com', 'IN'),
-  source('USINDOPACOM', 'Australia', 'ABC News', 'abc.net.au', 'AU'),
-  source('USINDOPACOM', 'Vietnam', 'VnExpress', 'e.vnexpress.net', 'VN'),
-  source('USINDOPACOM', 'Indonesia', 'Kompas', 'kompas.com', 'ID'),
-  source('USINDOPACOM', 'Thailand', 'Bangkok Post', 'bangkokpost.com', 'TH'),
-  source('USINDOPACOM', 'Malaysia', 'Bernama', 'bernama.com', 'MY'),
-  source('USINDOPACOM', 'Singapore', 'CNA', 'channelnewsasia.com', 'SG'),
+  source('USINDOPACOM', 'Philippines', 'Philstar', 'philstar.com', 'PH'),
+  source('USINDOPACOM', 'Japan', 'NHK', 'www3.nhk.or.jp', 'JP'),
 ];
 
 const boundary = (value: string) => new RegExp(`(?:^|[^a-z0-9])${value.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:[^a-z0-9]|$)`, 'i');
@@ -105,7 +119,7 @@ const boundary = (value: string) => new RegExp(`(?:^|[^a-z0-9])${value.toLowerCa
 /** Outlets whose country, command, or name appears in the mission. Functional commands do not invent a country list. */
 export function relevantMedia(text: string, sources = COMBATANT_MEDIA): MediaSource[] {
   const haystack = text.toLowerCase();
-  return sources.filter(item => [item.country, item.command, item.outlet, item.domain].some(value => value.length > 3 && boundary(value).test(haystack))).slice(0, 12);
+  return sources.filter(item => [item.country, item.command, item.outlet, item.domain].some(value => value.length > 3 && boundary(value).test(haystack))).slice(0, 24);
 }
 
 export type PageCheck = { key: string; ok: boolean; status: number | null };
@@ -124,26 +138,35 @@ export type RivalMonitor = { id: string; name: string; domain?: string };
 export type RivalAdsClient = {
   listMonitors(): Promise<RivalMonitor[]>;
   createMonitor(input: { name: string; googleDomain: string; googleRegion: string }): Promise<{ id: string }>;
+  deleteMonitor(monitorId: string): Promise<void>;
   monitorAds(monitorId: string): Promise<unknown>;
 };
 
-/** Create Google-domain monitors for outlets that do not already have one, without passing the plan limit. */
+export const monitorName = (item: MediaSource) => `${item.outlet} (${item.country})`.slice(0, 100);
+const matches = (item: MediaSource, monitor: RivalMonitor) => monitor.domain?.toLowerCase() === item.domain.toLowerCase() || monitor.name.toLowerCase() === monitorName(item).toLowerCase();
+
+/** Fill every plan slot from the current priority list, and remove monitors that are no longer on it. */
 export async function prepareMediaMonitors(sources: MediaSource[], client: RivalAdsClient, assigned = new Map<string, string>()) {
+  const desired = sources.slice(0, MONITOR_LIMIT);
   const existing = await client.listMonitors();
-  const used = new Set(existing.flatMap(item => [item.name.toLowerCase(), item.domain?.toLowerCase() ?? '']));
-  let slots = MONITOR_LIMIT - existing.length;
+  const retired: { id: string; name: string }[] = [];
+  const cleared = [...assigned.keys()].filter(key => !desired.some(item => item.key === key));
+  for (const key of cleared) assigned.delete(key);
+  for (const monitor of existing) {
+    if (desired.some(item => matches(item, monitor))) continue;
+    await client.deleteMonitor(monitor.id);
+    retired.push({ id: monitor.id, name: monitor.name });
+  }
+  const kept = existing.filter(monitor => desired.some(item => matches(item, monitor)));
   const created: { key: string; monitorId: string }[] = [];
-  const skipped: string[] = [];
-  for (const item of sources) {
-    if (assigned.has(item.key) || used.has(item.domain.toLowerCase()) || used.has(`${item.outlet} (${item.country})`.toLowerCase())) continue;
-    if (slots <= 0) { skipped.push(item.key); continue; }
-    const monitor = await client.createMonitor({ name: `${item.outlet} (${item.country})`.slice(0, 100), googleDomain: item.domain, googleRegion: item.region });
+  for (const item of desired) {
+    const found = kept.find(monitor => matches(item, monitor));
+    if (found) { assigned.set(item.key, found.id); continue; }
+    const monitor = await client.createMonitor({ name: monitorName(item), googleDomain: item.domain, googleRegion: item.region });
     assigned.set(item.key, monitor.id);
-    used.add(item.domain.toLowerCase());
-    slots -= 1;
     created.push({ key: item.key, monitorId: monitor.id });
   }
-  return { created, skipped, remaining: slots, existing: existing.length };
+  return { created, retired, cleared, remaining: MONITOR_LIMIT - (kept.length + created.length) };
 }
 
 export async function saveMonitorIds(created: { key: string; monitorId: string }[]) {
@@ -170,11 +193,14 @@ const recordFields = (item: MediaSource, extra: { monitorId?: string; pageCheck?
 export async function syncCombatantMedia() {
   const existing = await sqlQuery(TRACEGRID_BASE_ID, `SELECT "__id", "Source_Key" FROM "${TRACEGRID_BASE_ID}"."${MEDIA_TABLE}" LIMIT 200`);
   const saved = new Map(existing.rows.map(row => [String(row.Source_Key), String(row.__id)]));
+  const current = new Set(COMBATANT_MEDIA.map(item => item.key));
   const creating = COMBATANT_MEDIA.filter(item => !saved.has(item.key));
+  const stale = [...saved.entries()].filter(([key]) => !current.has(key)).map(([, id]) => id);
   for (let index = 0; index < creating.length; index += 20) {
     await createRecords(MEDIA_TABLE, creating.slice(index, index + 20).map(item => ({ fields: recordFields(item) })));
   }
-  return { count: COMBATANT_MEDIA.length, created: creating.length };
+  for (const id of stale) await deleteRecord(MEDIA_TABLE, id);
+  return { count: COMBATANT_MEDIA.length, created: creating.length, removed: stale.length };
 }
 
 export async function readCombatantMedia(): Promise<Array<MediaSource & { monitorId: string; pageCheck: string; adActivity: string }>> {
