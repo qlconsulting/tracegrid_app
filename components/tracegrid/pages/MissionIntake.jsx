@@ -19,14 +19,14 @@ export default function MissionIntake(){
  const router=useRouter();const {workspace,updateDraft,saveDraft,savePlan,resetWorkspace,ready,saving}=useWorkspace();const mission=workspace.draft;
  const [pendingSubmission,setPendingSubmission]=useState(false);
  const [isGenerating,setIsGenerating]=useState(false),[error,setError]=useState(''),[showRequirements,setShowRequirements]=useState(false);
- const [runId,setRunId]=useState(''),[autoStart,setAutoStart]=useState(false),[history,setHistory]=useState([]),[preflight,setPreflight]=useState(null),[intakeBusy,setIntakeBusy]=useState(false);
+ const [runId,setRunId]=useState(''),[autoStart,setAutoStart]=useState(false),[preflight,setPreflight]=useState(null),[intakeBusy,setIntakeBusy]=useState(false);
  const [keywordText,setKeywordText]=useState((mission.keywords||[]).join(', '));
  const preparation=useRef(null),launching=useRef(false),pendingStart=useRef(null),lastWorkspaceRevision=useRef(-1);
  const keywordValues=JSON.stringify(mission.keywords||[]);
  useEffect(()=>{setKeywordText(JSON.parse(keywordValues).join(', '));},[keywordValues]);
  useEffect(()=>{if(lastWorkspaceRevision.current===workspace.revision)return;lastWorkspaceRevision.current=workspace.revision;setError('');},[workspace.revision]);
  useEffect(()=>{setRunId(new URL(window.location.href).searchParams.get('run')||'');},[]);
- useEffect(()=>{if(runId)return;let cancelled=false;fetch('/api/missions',{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'Saved missions could not be loaded.');if(!cancelled){setHistory(data.missions);setPreflight(data.capabilities);}}).catch(failure=>{if(!cancelled)setError(failure.message);});return()=>{cancelled=true;};},[runId]);
+ useEffect(()=>{if(runId)return;let cancelled=false;fetch('/api/missions',{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'Mission readiness could not be loaded.');if(!cancelled){setPreflight(data.capabilities);}}).catch(failure=>{if(!cancelled)setError(failure.message);});return()=>{cancelled=true;};},[runId]);
  const openRun=(id,start=false)=>{setAutoStart(start);setRunId(id);window.history.replaceState(null,'',id?`/mission?run=${encodeURIComponent(id)}`:'/mission');};
  const updateField=(key,value)=>updateDraft(current=>({...current,[key]:value,...(prefillFields.includes(key)?{intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,humanFields:[...new Set([...(current.intake?.humanFields||[]),key])]}}:{})}));
  const setKeywords=value=>{setKeywordText(value);updateField('keywords',[...new Set(value.split(',').map(item=>item.trim()).filter(Boolean))]);};
@@ -50,7 +50,6 @@ export default function MissionIntake(){
  return <div className="mx-auto max-w-5xl space-y-6">
   <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="mb-2 text-2xl font-bold text-white">Mission Conductor</h1><p className="text-sm text-slate-400">Run a mission directly in TraceGrid. The Conductor selects agents and tools, applies individual AxiomForge specifications, and returns reviewed intelligence.</p></div>{hasDraft&&<button type="button" onClick={async()=>{try{await resetWorkspace();pendingStart.current=null;setPendingSubmission(false);setShowRequirements(false);toast.success('New mission workspace ready.');}catch(failure){setError(failure.message);}}} disabled={!ready||saving||isGenerating||intakeBusy} className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 disabled:opacity-50">New mission</button>}</header>
   <WorkspaceHistory/>
-  {history.length>0&&<section className="rounded-3xl border border-slate-700/50 bg-slate-950/40 p-5"><h2 className="mb-3 font-medium text-white">Saved missions</h2><div className="space-y-2">{history.map(run=><button key={run.id} type="button" onClick={()=>openRun(run.id)} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 p-3 text-left"><span className="text-sm text-slate-200">{run.name}</span><span className="text-xs text-slate-400">{run.status} · {new Date(run.updatedAt).toLocaleString()}</span></button>)}</div></section>}
   {preflight?.blockers?.length>0&&<div role="status" className="rounded-xl border border-amber-500/30 p-4 text-sm text-amber-200">{preflight.blockers.map((blocker,index)=><p key={index}>{blocker}</p>)}</div>}
   <form onSubmit={initializeCollection}>
    <fieldset disabled={saving||isGenerating||!ready} className="min-w-0 space-y-6">

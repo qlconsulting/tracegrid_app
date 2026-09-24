@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { MissionSkills } from '@/components/tracegrid/MissionSkills';
+import { MissionHistory } from '@/components/tracegrid/components/admin/MissionHistory';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { PersistenceGovernance } from '@/components/tracegrid/components/admin/PersistenceGovernance';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
@@ -27,10 +28,11 @@ const SystemAdmin = () => {
 
       <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
       <PersistenceGovernance />
-      <div className="flex items-center gap-1 border-b border-slate-800">
+      <div className="flex flex-wrap items-center gap-1 border-b border-slate-800">
         {[
           { id: 'overview', label: 'Overview', icon: 'Activity' },
-          { id: 'integrations', label: 'Integrations', icon: 'Link' }
+          { id: 'integrations', label: 'Integrations', icon: 'Link' },
+          { id: 'history', label: 'Mission history', icon: 'History' }
         ].map((tab) => (
           <button
             key={tab.id}
@@ -48,7 +50,7 @@ const SystemAdmin = () => {
         ))}
       </div>
 
-      {activeTab === 'integrations' ? (
+      {activeTab === 'history' ? <MissionHistory /> : activeTab === 'integrations' ? (
         <div className="space-y-6">
           <section aria-label="Mission agent skills" className="space-y-3">
             <MissionSkills
