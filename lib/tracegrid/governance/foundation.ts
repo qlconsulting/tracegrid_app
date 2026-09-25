@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import versionOne from './packages/v1.json';
+import versionTwo from './packages/v2.json';
 import { RuntimeFailure } from '../runtime/contracts';
 
 export const ACTIVE_FOUNDATION_VERSION = '1';
@@ -8,6 +9,7 @@ export const FOUNDATION_IDS = ['mission_conductor_system_prompt', 'mission_condu
 const REFERENCE_ID = 'mission_conductor_implementation_requirements';
 const releases: Record<string, { content: typeof versionOne; digest: string }> = {
   '1': { content: versionOne, digest: '3c66ffef17a250f546d48a416e46655b8ae265eaca1dfdb5fa739490cb44198e' },
+  '2': { content: versionTwo, digest: '153bd0f1f1d892afd42453b45e15afa35f26ff724b693cd67d1a5199758680ec' },
 };
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 const unavailable = () => new RuntimeFailure('not_configured', 'The locked Mission Conductor foundation is missing or failed its integrity check. An authorized application administrator must restore the approved package before execution.', 503);

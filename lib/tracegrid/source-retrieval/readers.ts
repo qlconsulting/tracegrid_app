@@ -1,7 +1,7 @@
 import 'server-only';
 import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
-import { PROVIDERS } from '../provider-catalog';
+import { preferredAgents } from '../tool-access';
 import { RuntimeFailure, type Connection, type ToolDefinition } from '../runtime/contracts';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { digest, validateArguments } from '../runtime/validation';
@@ -41,7 +41,7 @@ export function selectPublicReader(state: RuntimeState, provider: SourceProvider
       if (tool.effect !== 'read') { reason = `${provider}'s public-page tool is classified ${tool.effect}. This request authorizes only an existing read-effect contract.`; continue; }
       const denied = (agentId: string) => state.grants.some(grant => !grant.enabled && grant.agentId === agentId && grant.connectionId === connection.id && grant.toolId === tool.id);
       const current = state.grants.find(grant => grant.enabled && grant.connectionId === connection.id && grant.toolId === tool.id && grant.schemaDigest === tool.schemaDigest && grant.connectionRevision === connection.revision && state.agents.some(agent => agent.id === grant.agentId && agent.enabled) && !denied(grant.agentId));
-      const catalog = PROVIDERS.find(item => item.id === connection.providerId)?.agentIds;
+      const catalog = connection.providerId ? preferredAgents(connection.providerId, state.agents.map(agent => agent.id), state.toolAccess).filter(id => id !== 'a1') : undefined;
       const preferred = catalog?.length ? catalog : state.agents.map(agent => agent.id).filter(id => id !== 'a1');
       const agentId = current?.agentId ?? preferred.find(id => state.agents.some(agent => agent.id === id && agent.enabled) && !denied(id) && !state.grants.some(grant => grant.agentId === id && grant.connectionId === connection.id && grant.toolId === tool.id));
       if (!agentId) { reason = `${provider}'s public-page reader is revoked or has no enabled agent. No tool permission was added.`; continue; }

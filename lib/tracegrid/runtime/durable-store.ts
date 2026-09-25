@@ -10,6 +10,7 @@ import { safeFailure, sanitize } from './sanitize';
 import { netlifySourceSchema, type NetlifySource } from '../netlify-settings';
 import { agentSkillsSchema, hasKnownSkillAgents, resolveAgentConfiguration, type SkillScope } from '../skills';
 import { applyConductorFoundation } from '../governance/foundation';
+import { providerAccessView } from '../tool-access';
 import { createSourceStore, projectedSource } from '../source-retrieval/store';
 import { createIntakeStore } from '../intake/store';
 import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace } from './lifecycle';
@@ -88,7 +89,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       for(const retrieval of state.sourceRetrievals??[])missionIds.add(retrieval.id);
       const visible = completed.filter(item => missionIds.has(item.invocation.missionId));
       const running = state.invocations.filter(item => item.status === "running" && missionIds.has(item.missionId));
-      return { activeMissionId:state.workspace.activeMissionId??null, connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: (state.conductorRuns ?? []).slice(-100).reverse().map(projectedRun), sourceRetrievals: (state.sourceRetrievals??[]).slice(-100).reverse().map(record=>projectedSource(state,record)),
+      return { activeMissionId:state.workspace.activeMissionId??null, connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, providerAccess: providerAccessView(state), cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: (state.conductorRuns ?? []).slice(-100).reverse().map(projectedRun), sourceRetrievals: (state.sourceRetrievals??[]).slice(-100).reverse().map(record=>projectedSource(state,record)),
         agents: state.agents.map(({ id, name, role }) => ({ id, name, role })),
         missions: state.missions.filter(item => missionIds.has(item.id)).map(({ id, name }) => ({ id, name })),
         tasks: state.tasks.filter(item => missionIds.has(item.missionId)).map(({ id, missionId, agentId, connectionId, toolId, status }) => ({ id, missionId, agentId, connectionId, toolId, status })),
@@ -210,6 +211,17 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
         replace(state.grants, grant, item => item.agentId === grant.agentId && item.connectionId === grant.connectionId && item.toolId === grant.toolId); return { value: undefined };
       });
     },
+    async setToolAccess(access, actor) {
+      requireAdministrator(actor);
+      await atomic('set-tool-access', state => {
+        if (!state.agents.some(agent => agent.id === access.agentId)) throw new RuntimeFailure('invalid_arguments', 'Choose an existing agent.', 400);
+        const known = providerAccessView(state).some(item => item.scope === access.scope);
+        if (!known) throw new RuntimeFailure('invalid_arguments', 'Choose a supplied integration or a connected tool source.', 400);
+        const next = { scope: access.scope, agentId: access.agentId, enabled: access.enabled };
+        state.toolAccess = [...(state.toolAccess ?? []).filter(item => !(item.scope === next.scope && item.agentId === next.agentId)), next];
+        return { value: undefined };
+      });
+    },
     async createHarmlessTestTask(input, actor) {
       requireAdministrator(actor); const taskId = randomUUID();
       return atomic("create-test-task", state => {
@@ -234,12 +246,12 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       if(!agent)throw new RuntimeFailure('permission_denied','The assigned agent is unavailable.',403);
       const scope = missionScope ?? initial.missions.find(item => item.id === missionId)?.specification;
       if(scope && !hasKnownSkillAgents(scope, initial.agents)) throw new RuntimeFailure('invalid_arguments','Choose an existing agent for every mission skill assignment.',400);
-      const effective = missionScope ? applyConductorFoundation(agentId, {...resolveAgentConfiguration(agentId, agent.configuration, scope),executionGovernance:executionGuidance(agentId)}) : runConfiguration(initial,agentId,missionId);
+      const effective = missionScope ? applyConductorFoundation(agentId, {...resolveAgentConfiguration(agentId, agent.configuration, scope),executionGovernance:executionGuidance(agentId,initial)}) : runConfiguration(initial,agentId,missionId);
       const method={...procedure,configurationDigest:configurationDigest(effective)};const review=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));
       const run:CognitiveRun={id:randomUUID(),subject:actor.subject,agentId,missionId,method,review:reviewReceipt(review),status:'running',startedAt:new Date().toISOString()};
       await atomic('reserve-cognitive-run',state=>{if(state.cognitiveRuns?.some(item=>item.agentId===agentId&&item.status==='running'))throw new RuntimeFailure('task_busy','This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
       let result:T;let failure:unknown;
-      try {const latest=(await journal.head()).state;if(actor.role!=='administrator')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));result=await execute(refreshed,effective);}catch(error){failure=error;}
+      try {const latest=(await journal.head()).state;if(actor.role!=='administrator')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId,latest)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));result=await execute(refreshed,effective);}catch(error){failure=error;}
       await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;saved.status=failure?'failed':'succeeded';saved.finishedAt=new Date().toISOString();(state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId,taskId:run.id,agentId,phase:method.family,status:saved.status,output:sanitize(result),error:failure?safeFailure(failure).message:undefined}));if(failure)saved.error=safeFailure(failure).message;const missionRun=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);if(missionRun)(missionRun.diagnostics??=[]).push({agentId,phase:method.family,cognitiveRunId:run.id,at:saved.finishedAt,status:saved.status,...(failure?{error:safeFailure(failure).message}:{output:sanitize(result)})});(state.pendingLearning??=[]).push(learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`}));return {value:undefined};});
       await flushLearning();if(failure)throw failure;return result!;
     },

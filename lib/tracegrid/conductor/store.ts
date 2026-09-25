@@ -7,7 +7,7 @@ import { executionGuidance } from '../governance/execution';
 import { RuntimeFailure, type Identity, type JsonObject } from '../runtime/contracts';
 import { validateArguments } from '../runtime/validation';
 import type { Mission } from '../intelligence-types';
-import { providerDefinition } from '../provider-catalog';
+import { agentMayUse, connectionScope } from '../tool-access';
 import { requireAdministrator, taskApprovalDigest } from '../runtime/engine';
 import { hasKnownSkillAgents, resolveAgentConfiguration } from '../skills';
 import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
@@ -32,7 +32,7 @@ export function projectedRun(record:StoredRun):ConductorRun {
 }
 export function runConfiguration(state:RuntimeState,agentId:string,missionId:string):Record<string,unknown> {
   const agent=state.agents.find(item=>item.id===agentId);if(!agent)throw new RuntimeFailure('permission_denied','The selected agent is unavailable.',403);
-  const mission=state.missions.find(item=>item.id===missionId);const config={...resolveAgentConfiguration(agentId,agent.configuration,mission?.specification),executionGovernance:executionGuidance(agentId)};
+  const mission=state.missions.find(item=>item.id===missionId);const config={...resolveAgentConfiguration(agentId,agent.configuration,mission?.specification),executionGovernance:executionGuidance(agentId,state)};
   const record=state.conductorRuns?.find(item=>item.run.id===missionId);
   const assigned=record?.run.agents.find(item=>item.id===agentId);
   // Existing runs adopt the initial approved release; later releases cannot silently replace it.
@@ -47,8 +47,8 @@ export function assertConductorCognitive(state:RuntimeState,agentId:string,missi
 }
 export function validGrant(state:RuntimeState,agentId:string,toolId:string,missionId?:string) {
   const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
-  const allowed=providerDefinition(connection?.providerId??'')?.agentIds;
-  if(!tool?.available||!connection?.enabled||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||!state.agents.some(item=>item.id===agentId&&item.enabled)||(allowed&&!allowed.includes(agentId))||state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled))return false;
+  const allowed=connection?agentMayUse(connectionScope(connection),agentId,state.toolAccess):false;
+  if(!tool?.available||!connection?.enabled||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||!state.agents.some(item=>item.id===agentId&&item.enabled)||!allowed||state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled))return false;
   if(!missionId)return true; // Eligibility for the Conductor's mission-specific assignment.
   const record=state.conductorRuns?.find(item=>item.run.id===missionId);
   return Boolean(record?.toolGrants?.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&grant.enabled&&grant.connectionRevision===connection.revision&&grant.schemaDigest===tool.schemaDigest));

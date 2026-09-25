@@ -62,6 +62,7 @@ export function controlledStore(initial = taskContext()) {
     async setConnectionHealth(id, revision, health) { assert.equal(id, context.connection.id); assert.equal(revision, context.connection.revision); Object.assign(context.connection, health); },
     async registerTool(tool) { context.tool = tool; },
     async setGrant(grant) { context.grant = grant; context.revision = String(Number(context.revision) + 1); },
+    async setToolAccess() { context.revision = String(Number(context.revision) + 1); },
     async createHarmlessTestTask(input) { context.task = { ...context.task, ...input, id: randomUUID(), purpose: "harmless-test", writeApproval: null }; record = null; return context.task.id; },
   };
   return { store, completed, rejected, get context() { return context; }, update(change: (context: TaskContext) => void) { change(context); context.revision = String(Number(context.revision) + 1); }, afterReservation(callback: () => void) { afterReservation = callback; }, failCommit() { failCommit = true; } };

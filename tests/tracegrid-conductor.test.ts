@@ -418,7 +418,11 @@ test('foundation originals require authenticated administrator access and have n
   }
   const handler=createFoundationHandler(async()=>administrator);const response=await handler(request);
   assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');
-  const body=await response.json();assert.equal(body.documents.length,5);assert.equal(body.history.length,1);assert(body.history[0].active);
+  const body=await response.json();assert.equal(body.documents.length,5);assert.equal(body.version,'1');assert.equal(body.history.length,2);
+  assert.equal(body.history.filter((release:{active:boolean})=>release.active).length,1);
+  assert.equal(body.history.find((release:{version:string;active:boolean})=>release.version==='1')?.active,true);
+  assert.equal(body.history.find((release:{version:string;active:boolean})=>release.version==='2')?.active,false);
+  assert(!JSON.stringify(body.history).includes('AXIOM FORGE-GOVERNED MISSION ORCHESTRATION'));
   assert.equal((await handler(new Request(request.url,{method:'POST',body:'{}'}))).status,405);
 });
 
