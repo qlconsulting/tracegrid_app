@@ -18,7 +18,7 @@ function database(agentIds?: string[]) {
 const config = { skills: { skills: ['Case notes'], builtinSkillIds: ['human-touch'], details: { 'Case notes': { markdown: 'Preserve the source dates.' }, draft: { markdown: 'UNASSIGNED_DRAFT' }, Unselected: { markdown: 'UNSELECTED_CUSTOM_SKILL' } } } };
 
 test('all built-in skills ship real source documents with matching checksums', () => {
-  assert.deepEqual(BUILT_IN_SKILLS.map(skill => skill.id), ['notte', 'refract', 'human-touch', 'clientflow', 'noah-kagan', 'tiktok-creator-research', 'tiktok-transcript-content-brief']);
+  assert.deepEqual(BUILT_IN_SKILLS.map(skill => skill.id), ['notte', 'refract', 'human-touch', 'clientflow', 'noah-kagan', 'tiktok-creator-research', 'tiktok-transcript-content-brief', 'meta-ad-library-monitoring', 'instagram-reels-research']);
   for (const skill of BUILT_IN_SKILLS) {
     assert(skill.instructions.length > 400); assert(sources[skill.id].some(document => document.name === 'SKILL.md'));
     for (const document of sources[skill.id]) assert.equal(createHash('sha256').update(document.content).digest('hex'), document.sha256);
