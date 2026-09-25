@@ -11,6 +11,7 @@ import { agentMayUse, connectionScope } from '../tool-access';
 import { requireAdministrator, taskApprovalDigest } from '../runtime/engine';
 import { hasKnownSkillAgents, resolveAgentConfiguration } from '../skills';
 import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
+import { recoverablePlanningDraft } from './planning-recovery';
 import { MAX_RUN_MS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type MissionLifecycleStatus, type StoredRun } from './contracts';
 export function ownedRun(state:RuntimeState,caller:Caller,id:string) {
   assertCaller(caller);const record=state.conductorRuns?.find(item=>item.run.id===id&&item.caller.subject===caller.subject&&item.caller.appId===caller.appId&&item.caller.baseId===caller.baseId);
@@ -60,7 +61,7 @@ export function assertCompleted(state:RuntimeState,record:StoredRun,checked:Cond
   if(!checked.result?.summary.trim()||!checked.result.sections.length||!state.cognitiveRuns?.some(item=>item.id===qa?.cognitiveRunId&&item.missionId===id&&item.agentId==='a11'&&item.status==='succeeded')||verdict?.passed!==true||!checked.result.evidence.length||checked.result.evidence.some(item=>!verdict.evidenceIds?.includes(item.id)||!state.invocations.some(invocation=>invocation.id===item.invocationId&&invocation.missionId===id&&invocation.agentId===item.agentId&&invocation.taskId===item.taskId&&invocation.status==='succeeded'))||checked.agents.some(agent=>!agent.artifacts))throw new RuntimeFailure('permission_denied','Completion requires nonempty intelligence, applied definitions, recorded collection and the assigned QA agent’s passing review.',409);
 }
 export function canReplan(state:RuntimeState,record:StoredRun) {
-  return Boolean(!record.lifecycle?.ended&&record.mission&&record.workflow?.step==='plan'&&!record.workflow.activeCommand&&record.run.status==='blocked'&&record.run.agents.some(agent=>agent.id==='a1'&&agent.artifacts)&&!record.taskIds.length&&!record.collection?.length&&!state.tasks.some(task=>task.missionId===record.run.id)&&!state.invocations.some(invocation=>invocation.missionId===record.run.id)&&!state.cognitiveRuns?.some(run=>run.missionId===record.run.id&&run.status==='running'));
+  return Boolean(recoverablePlanningDraft(state,record)||!record.lifecycle?.ended&&record.mission&&record.workflow?.step==='plan'&&!record.workflow.activeCommand&&record.run.status==='blocked'&&record.run.agents.some(agent=>agent.id==='a1'&&agent.artifacts)&&!record.taskIds.length&&!record.collection?.length&&!state.tasks.some(task=>task.missionId===record.run.id)&&!state.invocations.some(invocation=>invocation.missionId===record.run.id)&&!state.cognitiveRuns?.some(run=>run.missionId===record.run.id&&run.status==='running'));
 }
 export function createConductorStore(journal:Journal,atomic:AtomicStore) {
   return {
@@ -120,11 +121,12 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-replan',state=>{
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(flow?.commands.includes(commandId))return {changed:false,value:record};
-        if(!canReplan(state,record)||!flow||flow.commands.length>=100)throw new RuntimeFailure('permission_denied','Replanning is available only after a settled planning blocker, before any provider task exists. Interrupted work must be reconciled separately.',409);
+        const recovery=recoverablePlanningDraft(state,record);
+        if(!canReplan(state,record)||!flow||flow.commands.length>=100)throw new RuntimeFailure('permission_denied','Replanning is available only after a settled planning blocker or verified pre-dispatch pause, before any provider task exists. Interrupted work must be reconciled separately.',409);
         (record.planningRevisions??=[]).push({at:new Date().toISOString(),actor:actor.email,previousBlockers:[...record.run.blockers]});
         const mission=state.missions.find(item=>item.id===id);if(mission)mission.state='active';record.lifecycle=undefined;
-        flow.commands.push(commandId);flow.plan=undefined;flow.index=0;record.toolGrants=[];
-        record.run.agents=record.run.agents.filter(agent=>['a1','a6','a11'].includes(agent.id)).map(agent=>({...agent,status:agent.artifacts?'Specification applied':'Selected'}));
+        flow.commands.push(commandId);flow.plan=undefined;flow.plannerDraft=recovery;if(!recovery)flow.planningContext=undefined;flow.index=0;record.toolGrants=[];
+        record.run.agents=record.run.agents.filter(agent=>['a1','a6','a11',...(recovery?['a2']:[])].includes(agent.id)).map(agent=>({...agent,status:recovery&&agent.id==='a2'?'Saved draft retained':agent.artifacts?'Specification applied':'Selected'}));
         record.run.status='planning';record.run.blockers=[];record.run.updatedAt=new Date().toISOString();record.run.stages=record.run.stages.map(stage=>({...stage,status:'pending',detail:undefined}));
         return {value:record};
       });
@@ -156,7 +158,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
     async conductorReconcile(caller:Caller,id:string,reason:string,actor:Identity) {
       requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may reconcile this mission.',403);
       return atomic('conductor-conclude',state=>{const record=ownedRun(state,caller,id);if(record.lifecycle?.ended)return {changed:false,value:record};
-        if(record.run.status==='indeterminate'||Date.now()<Date.parse(record.deadline)||state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))||state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'))throw new RuntimeFailure('task_busy','Reconciliation cannot close a live lease or an uncertain provider/model outcome. Confirm those records first.',409);
+        if(record.run.status==='indeterminate'&&!recoverablePlanningDraft(state,record)||Date.now()<Date.parse(record.deadline)||state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))||state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'))throw new RuntimeFailure('task_busy','Reconciliation cannot close a live lease or an uncertain provider/model outcome. Confirm those records first.',409);
         record.run.status='escalated';record.run.updatedAt=new Date().toISOString();record.run.blockers.push(`Owner reconciled the expired execution after all recorded operations settled: ${reason}`);if(record.workflow){record.workflow.activeCommand=undefined;record.workflow.awaitingApproval=false;record.workflow.step='done';}finalizeMission(state,record,'Escalated',true);return {value:record};});
     },
     async conductorConclude(caller:Caller,id:string,status:'conditional'|'escalated'|'blocked',reason:string,actor:Identity) {

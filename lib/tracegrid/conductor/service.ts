@@ -37,7 +37,8 @@ export type ConductorClients={
   artifacts(context:CognitiveContext):Promise<z.infer<typeof artifactsSchema>>;
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };
-export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32),duty:z.enum(['search','extract']).optional(),sourceRef:z.string().max(300).optional()}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
+export { planSchema } from './contracts';
+import { planSchema } from './contracts';
 const validationAssessmentSchema=z.object({sourceAccuracy:z.enum(['pass','fail']),relevance:z.enum(['pass','fail']),scope:z.enum(['in','out']),confidence:z.enum(confidenceContributionValues)}).strict();
 export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional(),assessment:validationAssessmentSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();

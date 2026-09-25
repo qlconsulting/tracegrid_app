@@ -15,6 +15,7 @@ import { authenticateConductor } from '../lib/tracegrid/conductor/auth';
 import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, PROTOCOL, inputSchema, requestSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
+import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from '../lib/tracegrid/conductor/planning-recovery';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applyConductorFoundation, foundationMetadata, foundationPackage, verifyFoundationPackage } from '../lib/tracegrid/governance/foundation';
 import { createFoundationHandler } from '../lib/tracegrid/governance/handler';
@@ -323,7 +324,8 @@ test('changed task arguments invalidate prior approval in the standalone workflo
 
 test('concurrent execution commands cannot duplicate a generation and status observes the running agent',async()=>{
   const env=environment();const id=await beginLocal(env);const service=interactive(env);const original=env.clients.artifacts;
-  await service.advance(localCaller,id,randomUUID());await service.advance(localCaller,id,randomUUID());
+  for(let index=0;index<8&&(await service.view(localCaller,id)).step!=='define-agents';index++)await service.advance(localCaller,id,randomUUID());
+  assert.equal((await service.view(localCaller,id)).step,'define-agents');
   let release!:()=>void;let entered!:()=>void;const started=new Promise<void>(resolve=>{entered=resolve;});const gate=new Promise<void>(resolve=>{release=resolve;});
   env.clients.artifacts=async context=>{entered();await gate;return original(context);};
   const commandId=randomUUID();const pending=service.advance(localCaller,id,commandId);await started;
@@ -344,6 +346,87 @@ test('failed QA and empty provider metadata never produce a completed standalone
   const qa=environment({phase:(phase,payload:any)=>phase==='qa'?{passed:false,issues:['Unsubstantiated finding'],evidenceIds:payload.result.evidence.map((item:any)=>item.id)}:undefined});
   const reviewed=await driveLocal(qa,await beginLocal(qa));assert.equal(reviewed.run.status,'blocked');assert.equal(reviewed.run.result?.qa.status,'failed');assert(!hasReviewedMissionResult(reviewed.run));
   const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'blocked');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
+});
+
+test('planning checkpoints give context, definition, draft and review separate leases without replay',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const env=environment();enableCollector(env,'a2','Planning Agent');const id=await beginLocal(env);
+  env.db.state.conductorRuns![0].input.missionRequest.objective='Assess Iran public research findings.';
+  const originalArtifacts=env.clients.artifacts,originalGenerate=env.clients.generate;
+  env.clients.artifacts=async context=>{t.mock.timers.tick(45000);return originalArtifacts(context);};
+  env.clients.generate=async(phase,payload,context)=>{t.mock.timers.tick(40000);return originalGenerate(phase,payload,context);};
+  const reads:string[]=[];
+  const service=()=>createInteractiveConductor({store:env.store,clients:env.clients,adapters:env.adapters,readCommandPage:async url=>{reads.push(url);t.mock.timers.tick(10000);return {text:'Controlled planning context, not mission evidence.'};}});
+  const commands:string[]=[];
+  for(let index=0;index<5;index++){
+    const before=env.generations.length;const command=randomUUID();commands.push(command);
+    const next=await service().advance(localCaller,id,command);
+    assert.equal(next.execution,'ready');assert(env.generations.length-before<=1,'At most one generation per durable step');
+  }
+  const saved=env.db.state.conductorRuns![0];
+  assert.equal(saved.workflow?.step,'define-agents');assert.equal(reads.length,3);
+  assert(saved.workflow?.planningContext);assert(saved.workflow?.plannerDraft?.tasks.length);
+  assert.deepEqual(env.generations.map(item=>`${item.agentId}:${item.phase}`),['a2:specify','a2:plan','a1:plan']);
+  assert.equal(env.calls,0);assert.equal(saved.run.agents.find(agent=>agent.id==='a2')?.status,'Draft saved for Conductor review');
+  const before=digest(env.db.rows);
+  for(const command of commands)await service().advance(localCaller,id,command);
+  await service().view(localCaller,id);
+  assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,3);assert.equal(reads.length,3);
+});
+
+test('verified pre-dispatch planning pauses recover the saved draft but unknown outcomes cannot resume',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const env=environment();enableCollector(env,'a2','Planning Agent');const id=await beginLocal(env);const service=interactive(env);
+  for(let index=0;index<4;index++)await service.advance(localCaller,id,randomUUID());
+  const original=env.store.runCognitive;
+  env.store.runCognitive=async(agentId,missionId,procedure,actor,execute,scope)=>original(agentId,missionId,procedure,actor,async(review,configuration)=>{if(agentId==='a1'&&procedure.family==='conductor:plan')t.mock.timers.tick(101000);return execute(review,configuration);},scope);
+  const paused=await service.advance(localCaller,id,randomUUID());env.store.runCognitive=original;
+  assert.equal(paused.run.status,'blocked');assert.equal(paused.canResumePlanning,true);
+  assert.equal(paused.run.blockers[0],PLANNING_STEP_NOT_STARTED);
+  assert.equal(env.generations.filter(item=>item.agentId==='a1').length,0);
+  const state=env.db.state,record=state.conductorRuns![0];
+  const failure=state.cognitiveRuns!.findLast(item=>item.missionId===id&&item.status==='failed')!;
+  // Reproduce the persisted v4 shape observed in Iran test 2, which predates checkpoints.
+  failure.error=LEGACY_STEP_NOT_STARTED;(failure.method.contract as {version:number}).version=4;
+  record.diagnostics!.at(-1)!.error=LEGACY_STEP_NOT_STARTED;
+  record.run.status='indeterminate';record.run.blockers=[LEGACY_STEP_NOT_STARTED];
+  record.deadline=new Date(Date.now()-1000).toISOString();record.workflow!.planningContext=undefined;record.workflow!.plannerDraft=undefined;
+  const expected=record.diagnostics!.find(item=>item.agentId==='a2'&&item.phase==='conductor:plan')!.output;
+  assert.deepEqual(recoverablePlanningDraft(state,record),expected);
+  const variants:((s:typeof state)=>void)[]=[
+    s=>{s.conductorRuns![0].workflow!.activeCommand={id:randomUUID(),until:new Date(Date.now()+10000).toISOString()};},
+    s=>{s.conductorRuns![0].deadline=new Date(Date.now()+10000).toISOString();},
+    s=>{s.conductorRuns![0].lifecycle={status:'Escalated',persistedAt:new Date().toISOString(),completedAt:new Date().toISOString(),workspaceResetAt:null,ended:true};},
+    s=>{s.workspace.activeMissionId='another-run';},
+    s=>{s.conductorRuns![0].taskIds.push('unexpected-task');},
+    s=>{s.tasks.push({...s.tasks[0],missionId:id});},
+    s=>{s.invocations.push({missionId:id,status:'indeterminate'} as typeof s.invocations[number]);},
+    s=>{s.cognitiveRuns!.at(-1)!.status='running';},
+    s=>{s.cognitiveRuns!.at(-1)!.error='The model request timed out after dispatch.';},
+    s=>{s.cognitiveRuns!.at(-1)!.method.contract={phase:'plan',version:3};},
+    s=>{s.conductorRuns![0].diagnostics!.at(-1)!.cognitiveRunId='unmatched-receipt';},
+    s=>{s.conductorRuns![0].diagnostics!.find(item=>item.agentId==='a2'&&item.phase==='conductor:plan')!.output={tasks:[],gaps:[],blockers:[]};},
+    s=>{s.conductorRuns![0].run.agents.find(agent=>agent.id==='a2')!.artifacts!.system='Changed after the saved generation';},
+  ];
+  for(const mutate of variants){const changed=structuredClone(state);mutate(changed);assert.equal(recoverablePlanningDraft(changed,changed.conductorRuns![0]),undefined);}
+  const before=digest(env.db.rows);const visible=await service.view(localCaller,id);assert.equal(visible.canResumePlanning,true);assert.equal(visible.canReconcile,true);assert.equal(digest(env.db.rows),before);
+  const closureEnv=environment();closureEnv.rows[0].state=structuredClone(state);
+  await closureEnv.store.conductorReconcile(localCaller,id,'Close the verified undispatched planning pause without replaying its saved work.',administrator);
+  assert.equal(closureEnv.db.state.conductorRuns![0].lifecycle?.ended,true);assert.equal(closureEnv.db.state.workspace.activeMissionId,null);assert.equal(closureEnv.calls,0);assert.equal(closureEnv.generations.length,0);assert.deepEqual(closureEnv.db.state.conductorRuns![0].diagnostics,record.diagnostics);
+  await assert.rejects(()=>env.store.conductorReplan(localCaller,id,randomUUID(),{...administrator,role:'worker'}),{status:403});
+  const artifacts=structuredClone(record.run.agents.find(agent=>agent.id==='a2')!.artifacts);
+  const diagnostics=structuredClone(record.diagnostics);const command=randomUUID();
+  await env.store.conductorReplan(localCaller,id,command,administrator);
+  const checkpoint=digest(env.db.rows);await env.store.conductorReplan(localCaller,id,command,administrator);assert.equal(digest(env.db.rows),checkpoint);
+  assert.deepEqual(env.db.state.conductorRuns![0].diagnostics,diagnostics);
+  assert.deepEqual(env.db.state.conductorRuns![0].run.agents.find(agent=>agent.id==='a2')!.artifacts,artifacts);
+  assert.equal(env.generations.length,2);assert.equal(env.calls,0);
+  await service.advance(localCaller,id,randomUUID());
+  const resumed=await service.advance(localCaller,id,randomUUID());
+  assert.equal(resumed.step,'define-agents');assert.equal(resumed.execution,'ready');
+  assert.deepEqual(env.generations.map(item=>`${item.agentId}:${item.phase}`),['a2:specify','a2:plan','a1:plan']);
+  const review=env.db.state.cognitiveRuns!.at(-1)!;assert.equal(review.status,'succeeded');assert(review.method.revisionReason.includes('separate durable steps'));assert.equal(review.method.addressesFailures.length,1);
+  assert.equal(resumed.planningRevisions[0].previousBlockers[0],LEGACY_STEP_NOT_STARTED);
 });
 
 test('explicit planning revision reuses the applied definition and never replays provider work',async()=>{
@@ -452,6 +535,6 @@ test('plan-only cognitive runs also load the Conductor foundation after mandator
 test('unavailable pinned foundation blocks an existing mission before another model or provider operation',async()=>{
   const env=environment();const id=await beginLocal(env);await interactive(env).advance(localCaller,id,randomUUID());
   env.db.state.conductorRuns![0].foundationVersion='missing';
-  const stopped=await interactive(env).advance(localCaller,id,randomUUID());assert.equal(stopped.run.status,'blocked');
+  const stopped=await driveLocal(env,id);assert.equal(stopped.run.status,'blocked');
   assert.match(stopped.run.blockers.join(' '),/foundation/);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
 });
