@@ -14,7 +14,7 @@
       "computedHash": "208db958f2f42bfdfffb6d8b35e4a8438c6d8e49d6959f7d5233fd8679a6b02d"
     },
     "comment-mining": {
-      "source": "ScrapeCreators/social-media-research-skills",
+      "source": "scrapecreators/social-media-research-skills",
       "sourceType": "github",
       "skillPath": "skills/comment-mining/SKILL.md",
       "computedHash": "0c91de55510904aca412f85b85d06a2b270eab3609135004435913c474ad7631"
