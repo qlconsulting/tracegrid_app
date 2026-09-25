@@ -1,6 +1,6 @@
 # Teable Integration Guide
 
-Combatant Media (`tblcrgK1sk5tjJEqxLN`) standing instructions are preserved in [docs/combatant-media-standing-instructions.md](docs/combatant-media-standing-instructions.md). Its table description links to that full text and records the Scope 1-only restriction. Scope 2 activation and all Rival Ads account changes remain unapproved; no row values are changed by saving these instructions.
+Combatant Media (`tblcrgK1sk5tjJEqxLN`) has 77 active Rival Ads monitor assignments under the user's activation and next-supported-country instructions. See [activation status](docs/verification/rival-ads-activation.md) and the [original standing instructions](docs/combatant-media-standing-instructions.md). The daily nine-a.m. Los Angeles workflow is prepared but awaits its own `RIVAL_ADDS_API_KEY` credential grant before activation.
 
 ## ⚠️ Critical Rules
 

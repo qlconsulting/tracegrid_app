@@ -1,5 +1,6 @@
 import { sqlQuery, createRecords, updateRecords, deleteRecord } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
+import { pageTransport, publicSourceUrl, resolvePublicSource } from './source-retrieval/url';
 
 /** Geographic commands with a published country focus. Functional commands have no separate country list. */
 export const COMBATANT_COMMANDS = ['USNORTHCOM', 'USSOUTHCOM', 'USEUCOM', 'USAFRICOM', 'USCENTCOM', 'USINDOPACOM'] as const;
@@ -64,14 +65,14 @@ export const COMBATANT_MEDIA: MediaSource[] = [
   source('USSOUTHCOM', 'Colombia', 'Semana', 'semana.com', 'CO'),
   source('USSOUTHCOM', 'Panama', 'La Prensa', 'prensa.com', 'PA'),
   source('USSOUTHCOM', 'Panama', 'La Estrella', 'laestrella.com.pa', 'PA'),
-  source('USSOUTHCOM', 'Cuba', 'Granma', 'en.granma.cu', 'CU'),
+  source('USEUCOM', 'Ukraine', 'Kyiv Post', 'kyivpost.com', 'UA'), // Replaces Cuba: provider rejected serving region CU.
   source('USEUCOM', 'Ukraine', 'Ukrinform', 'ukrinform.net', 'UA'),
   source('USEUCOM', 'Ukraine', 'Ukrainska Pravda', 'pravda.com.ua', 'UA'),
   source('USEUCOM', 'Ukraine', 'Kyiv Independent', 'kyivindependent.com', 'UA'),
   source('USEUCOM', 'Ukraine', 'Suspilne', 'suspilne.media', 'UA'),
-  source('USEUCOM', 'Russia', 'TASS', 'tass.com', 'RU'),
-  source('USEUCOM', 'Russia', 'Meduza', 'meduza.io', 'RU'),
-  source('USEUCOM', 'Russia', 'RIA Novosti', 'ria.ru', 'RU'),
+  source('USEUCOM', 'Poland', 'TVN24', 'tvn24.pl', 'PL'), // Replaces a Russia slot: RU rejected.
+  source('USEUCOM', 'Poland', 'Onet', 'onet.pl', 'PL'),
+  source('USEUCOM', 'Poland', 'Gazeta Wyborcza', 'wyborcza.pl', 'PL'),
   source('USEUCOM', 'Poland', 'Polish Press Agency', 'pap.pl', 'PL'),
   source('USEUCOM', 'Poland', 'Rzeczpospolita', 'rp.pl', 'PL'),
   source('USEUCOM', 'Germany', 'Deutsche Welle', 'dw.com', 'DE'),
@@ -85,10 +86,10 @@ export const COMBATANT_MEDIA: MediaSource[] = [
   source('USAFRICOM', 'Libya', 'Libya Observer', 'libyaobserver.ly', 'LY'),
   source('USAFRICOM', 'Sudan', 'Sudan Tribune', 'sudantribune.com', 'SD'),
   source('USAFRICOM', 'Kenya', 'Nation', 'nation.africa', 'KE'),
-  source('USCENTCOM', 'Iran', 'IRNA', 'en.irna.ir', 'IR'),
-  source('USCENTCOM', 'Iran', 'Tehran Times', 'tehrantimes.com', 'IR'),
-  source('USCENTCOM', 'Iran', 'Iran International', 'iranintl.com', 'IR'),
-  source('USCENTCOM', 'Iran', 'ISNA', 'isna.ir', 'IR'),
+  source('USCENTCOM', 'Israel', 'Jerusalem Post', 'jpost.com', 'IL'), // Iran serving region IR rejected; advance to Israel.
+  source('USCENTCOM', 'Israel', 'i24NEWS', 'i24news.tv', 'IL'),
+  source('USCENTCOM', 'Israel', 'Israel Hayom', 'israelhayom.com', 'IL'),
+  source('USCENTCOM', 'Israel', 'Israel National News', 'israelnationalnews.com', 'IL'),
   source('USCENTCOM', 'Israel', 'Haaretz', 'haaretz.com', 'IL'),
   source('USCENTCOM', 'Israel', 'Times of Israel', 'timesofisrael.com', 'IL'),
   source('USCENTCOM', 'Israel', 'Ynet', 'ynetnews.com', 'IL'),
@@ -100,15 +101,15 @@ export const COMBATANT_MEDIA: MediaSource[] = [
   source('USINDOPACOM', 'China', 'Global Times', 'globaltimes.cn', 'CN'),
   source('USINDOPACOM', 'China', 'CGTN', 'cgtn.com', 'CN'),
   source('USINDOPACOM', 'China', 'China Daily', 'chinadaily.com.cn', 'CN'),
-  source('USINDOPACOM', 'China', 'People\'s Daily', 'en.people.cn', 'CN'),
+  source('USINDOPACOM', 'China', 'People\'s Daily', 'people.cn', 'CN'), // Rival Ads canonicalizes en.people.cn to this root domain.
   source('USINDOPACOM', 'China', 'South China Morning Post', 'scmp.com', 'CN'),
   source('USINDOPACOM', 'Taiwan', 'Focus Taiwan', 'focustaiwan.tw', 'TW'),
   source('USINDOPACOM', 'Taiwan', 'Taipei Times', 'taipeitimes.com', 'TW'),
   source('USINDOPACOM', 'Taiwan', 'Taiwan News', 'taiwannews.com.tw', 'TW'),
   source('USINDOPACOM', 'Taiwan', 'Liberty Times', 'ltn.com.tw', 'TW'),
-  source('USINDOPACOM', 'North Korea', 'KCNA', 'kcna.kp', 'KP'),
-  source('USINDOPACOM', 'North Korea', 'Rodong Sinmun', 'rodong.rep.kp', 'KP'),
-  source('USINDOPACOM', 'North Korea', 'Uriminzokkiri', 'uriminzokkiri.com', 'KP'),
+  source('USINDOPACOM', 'Philippines', 'Rappler', 'rappler.com', 'PH'), // North Korea serving region KP rejected; advance to Philippines.
+  source('USINDOPACOM', 'Philippines', 'ABS-CBN News', 'abs-cbn.com', 'PH'),
+  source('USINDOPACOM', 'Philippines', 'GMA News', 'gmanetwork.com', 'PH'),
   source('USINDOPACOM', 'Philippines', 'Inquirer', 'inquirer.net', 'PH'),
   source('USINDOPACOM', 'Philippines', 'Philstar', 'philstar.com', 'PH'),
   source('USINDOPACOM', 'Japan', 'NHK', 'www3.nhk.or.jp', 'JP'),
@@ -123,7 +124,16 @@ export function relevantMedia(text: string, sources = COMBATANT_MEDIA): MediaSou
 }
 
 export type PageCheck = { key: string; ok: boolean; status: number | null };
-export async function checkOutletPage(item: MediaSource, fetchPage: typeof fetch = fetch): Promise<PageCheck> {
+export const safeHomepageFetch: typeof fetch = async (input, init) => {
+  let url=publicSourceUrl(String(input));const seen=new Set<string>();
+  for(let hop=0;hop<=4;hop++){
+    if(seen.has(url.href))throw new Error('Homepage redirect loop');seen.add(url.href);await resolvePublicSource(url);
+    const transport=pageTransport(url);
+    try{const response=await transport.fetch(url.href,{...init,redirect:'manual'});await response.body?.cancel();if([301,302,303,307,308].includes(response.status)){const location=response.headers.get('location');if(!location||hop===4)throw new Error('Homepage redirect limit');url=publicSourceUrl(new URL(location,url).href);continue;}return new Response(null,{status:response.status,headers:response.headers});}finally{await transport.close();}
+  }
+  throw new Error('Homepage could not be checked');
+};
+export async function checkOutletPage(item: MediaSource, fetchPage: typeof fetch = safeHomepageFetch): Promise<PageCheck> {
   try {
     const response = await fetchPage(item.homepage, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(8000), headers: { Accept: 'text/html,text/plain', 'User-Agent': 'TraceGrid/1.0 (public media check)' } });
     const type = response.headers.get('content-type') ?? '';
@@ -134,8 +144,10 @@ export async function checkOutletPage(item: MediaSource, fetchPage: typeof fetch
   }
 }
 
-export type RivalMonitor = { id: string; name: string; domain?: string };
+export type RivalMonitor = { id: string; name: string; domain?: string; channel?: string; regions?: string[]; active?: boolean };
 export type RivalAdsClient = {
+  workspace?(): Promise<{ id: string; name: string; timezone: string }>;
+  activateMonitor?(monitorId: string, region: string): Promise<void>;
   listMonitors(): Promise<RivalMonitor[]>;
   createMonitor(input: { name: string; googleDomain: string; googleRegion: string }): Promise<{ id: string }>;
   deleteMonitor(monitorId: string): Promise<void>;
@@ -143,30 +155,39 @@ export type RivalAdsClient = {
 };
 
 export const monitorName = (item: MediaSource) => `${item.outlet} (${item.country})`.slice(0, 100);
-const matches = (item: MediaSource, monitor: RivalMonitor) => monitor.domain?.toLowerCase() === item.domain.toLowerCase() || monitor.name.toLowerCase() === monitorName(item).toLowerCase();
+const matches = (item: MediaSource, monitor: RivalMonitor) => monitor.channel === 'GOOGLE' && monitor.domain?.toLowerCase() === item.domain.toLowerCase();
 
-/** Fill every plan slot from the current priority list, and remove monitors that are no longer on it. */
-export async function prepareMediaMonitors(sources: MediaSource[], client: RivalAdsClient, assigned = new Map<string, string>()) {
-  const desired = sources.slice(0, MONITOR_LIMIT);
-  const existing = await client.listMonitors();
-  const retired: { id: string; name: string }[] = [];
-  const cleared = [...assigned.keys()].filter(key => !desired.some(item => item.key === key));
-  for (const key of cleared) assigned.delete(key);
+export function mediaMonitorPlan(sources: MediaSource[], existing: RivalMonitor[]) {
+  if (sources.length !== MONITOR_LIMIT || new Set(sources.map(item=>item.key)).size !== MONITOR_LIMIT || sources.some(item=>!COMBATANT_MEDIA.some(approved=>Object.entries(approved).every(([key,value])=>item[key as keyof MediaSource]===value)))) throw new Error('Sync the exact 77 approved outlets before changing monitors.');
+  const kept = new Map<string, RivalMonitor>();
+  const retired: RivalMonitor[] = [];
   for (const monitor of existing) {
-    if (desired.some(item => matches(item, monitor))) continue;
-    await client.deleteMonitor(monitor.id);
-    retired.push({ id: monitor.id, name: monitor.name });
+    const item = sources.find(source => matches(source, monitor));
+    if (!item || kept.has(item.key)) retired.push(monitor); else kept.set(item.key, monitor);
   }
-  const kept = existing.filter(monitor => desired.some(item => matches(item, monitor)));
-  const created: { key: string; monitorId: string }[] = [];
-  for (const item of desired) {
-    const found = kept.find(monitor => matches(item, monitor));
-    if (found) { assigned.set(item.key, found.id); continue; }
-    const monitor = await client.createMonitor({ name: monitorName(item), googleDomain: item.domain, googleRegion: item.region });
-    assigned.set(item.key, monitor.id);
-    created.push({ key: item.key, monitorId: monitor.id });
+  return { kept, retired, missing: sources.filter(item=>!kept.has(item.key)), inactive: [...kept.entries()].filter(([key,monitor])=>monitor.active === false || !monitor.regions?.includes(sources.find(item=>item.key===key)!.region)) };
+}
+
+/** Bounded activation batches; confirmed IDs are saved before the next external change. */
+export async function prepareMediaMonitors(sources: MediaSource[], client: RivalAdsClient, assigned = new Map<string, string>(), persist = saveMonitorIds) {
+  const existing = await client.listMonitors();
+  const plan = mediaMonitorPlan(sources, existing);
+  const known = [...plan.kept.entries()].map(([key, monitor])=>({key, monitorId:monitor.id}));
+  await persist(known);
+  for(const item of known)assigned.set(item.key,item.monitorId);
+  const retired: {id:string;name:string}[] = [], created: {key:string;monitorId:string}[] = [], activated: string[] = [];
+  let budget=8, count=existing.length;
+  for(const [key,monitor] of plan.inactive){if(budget<=0)break;if(!client.activateMonitor)throw new Error('Monitor activation is unavailable.');await client.activateMonitor(monitor.id,sources.find(item=>item.key===key)!.region);activated.push(monitor.id);assigned.set(key,monitor.id);budget--;}
+  const retiring=[...plan.retired];
+  for(const item of plan.missing){
+    if(budget<=0)break;
+    while(count>=MONITOR_LIMIT&&retiring.length&&budget>0){const monitor=retiring.shift()!;await client.deleteMonitor(monitor.id);retired.push({id:monitor.id,name:monitor.name});count--;budget--;}
+    if(budget<=0||count>=MONITOR_LIMIT)break;
+    const monitor=await client.createMonitor({name:monitorName(item),googleDomain:item.domain,googleRegion:item.region});const saved={key:item.key,monitorId:monitor.id};await persist([saved]);assigned.set(item.key,monitor.id);created.push(saved);budget--;count++;
   }
-  return { created, retired, cleared, remaining: MONITOR_LIMIT - (kept.length + created.length) };
+  if(created.length===plan.missing.length){for(const monitor of retiring){if(budget<=0)break;await client.deleteMonitor(monitor.id);retired.push({id:monitor.id,name:monitor.name});budget--;}}
+  const remainingChanges=plan.retired.length-retired.length+plan.inactive.length-activated.length+plan.missing.length-created.length;
+  return {created,retired,activated,remainingChanges,complete:remainingChanges===0,matched:plan.kept.size+created.length};
 }
 
 export async function saveMonitorIds(created: { key: string; monitorId: string }[]) {
@@ -219,7 +240,8 @@ export async function readCombatantMedia(): Promise<Array<MediaSource & { monito
 const DAILY_BATCH = 8;
 
 /** Check a small batch of homepages, then read Rival Ads movement for outlets that already have a monitor. */
-export async function reviewCombatantMedia(client?: RivalAdsClient, fetchPage: typeof fetch = fetch) {
+export async function reviewCombatantMedia(client?: RivalAdsClient, fetchPage: typeof fetch = safeHomepageFetch) {
+  if(!client)throw new Error('Rival Ads must be configured before daily review.');
   const rows = await readCombatantMedia();
   const batch = [...rows].sort((a, b) => a.pageCheck.localeCompare(b.pageCheck)).slice(0, DAILY_BATCH);
   const checks = await Promise.all(batch.map(item => checkOutletPage(item, fetchPage)));
@@ -228,7 +250,7 @@ export async function reviewCombatantMedia(client?: RivalAdsClient, fetchPage: t
   const ads = new Map<string, string>();
   if (client) {
     for (const item of batch.filter(row => row.monitorId)) {
-      try { ads.set(item.key, JSON.stringify(await client.monitorAds(item.monitorId)).slice(0, 2000)); }
+      try { ads.set(item.key, JSON.stringify({checkedAt:new Date().toISOString(),...await client.monitorAds(item.monitorId) as object})); }
       catch { ads.set(item.key, 'Rival Ads ad movement could not be read.'); }
     }
   }
