@@ -1,7 +1,5 @@
 # Teable Integration Guide
 
-Combatant Media (`tblcrgK1sk5tjJEqxLN`) has 77 active Rival Ads monitor assignments. Workflow `wflybxTsaURIh58b0cY` is active and reviews up to eight oldest rows daily at 09:00 America/Los_Angeles, using its own `RIVAL_ADDS_API_KEY` grant. It never changes monitor allocation. See [verified activation](docs/verification/rival-ads-activation.md).
-
 ## ⚠️ Critical Rules
 
 1. **Server Actions Only**: Wrap all Teable calls in `"use server"` functions
