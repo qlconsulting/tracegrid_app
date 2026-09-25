@@ -20,7 +20,7 @@ import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
-import { duplicateSources, rescopeTaskText, scopeKickbacks, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { duplicateSources, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { z } from 'zod';
 
 const roles = [
@@ -234,7 +234,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         if(!collection.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. A mission cannot complete with a plan alone.',409);
         const material=collection.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt,sourceUrl:typeof item.data==='object'&&item.data&&'url' in item.data&&typeof (item.data as {url?:unknown}).url==='string'?(item.data as {url:string}).url:''}));
         const findings=[];const issues:string[]=[];let passed=true;
-        for(const item of material){
+        for(const item of validationReplicaQueue(material)){
           const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
           const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1');return parsed;});
           findings.push(...checked.findings);issues.push(...checked.issues);if(!checked.passed)passed=false;

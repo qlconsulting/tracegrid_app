@@ -21,7 +21,7 @@ import { projectedRun, validGrant } from './store';
 import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
-import { duplicateSources, rescopeTaskText, scopeKickbacks, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { duplicateSources, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { NO_CREDIBLE_SOURCE, SEARCH_AGAIN_LIMIT } from './search-policy';
 
 type Store=ReturnType<typeof createDurableStore>;
@@ -189,7 +189,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt,sourceUrl:typeof item.data==='object'&&item.data&&'url' in item.data&&typeof (item.data as {url?:unknown}).url==='string'?(item.data as {url:string}).url:''}));
       const duplicates=duplicateSources(validationUnits(material,item=>item.sourceUrl));
       const reviewedFindings=[];const reviewedIssues:string[]=[];let reviewPassed=true;
-      for(const item of material){
+      for(const item of validationReplicaQueue(material)){
         const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
         const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(input,collected.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1');return parsed;});
         reviewedFindings.push(...checked.findings);reviewedIssues.push(...checked.issues);if(!checked.passed)reviewPassed=false;

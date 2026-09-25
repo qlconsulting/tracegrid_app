@@ -6,7 +6,23 @@ type Feature = typeof featureIds[number];
 export const ANALYTIC_AGENT_IDS = ['a9', 'a10', 'a12'] as const;
 export const EXTRACTION_AGENT_ID = 'a8';
 
-export const VALIDATION_DIRECTIVE = 'Review only this one piece of information. Assess source accuracy, relevance, scope, and confidence. Source accuracy checks that the information matches the listed source, that the source is verifiable rather than fabricated, and that another collector has not already brought this same source. Relevance checks that it matches the mission and the conductor’s task. Scope checks the user’s requested boundary. Confidence uses the Axiom Forge scale. Return scope out when the source is broader than requested.';
+/** How many validation replicas may be open at once. A finished replica takes the next piece. */
+export const VALIDATION_REPLICA_LIMIT = 32;
+
+export const VALIDATION_DIRECTIVE = 'Review only this one piece of information. Up to 32 replicas may be open. When a replica finishes, give it the next piece still waiting. Assess source accuracy, relevance, scope, and confidence. Source accuracy checks that the information matches the listed source, that the source is verifiable rather than fabricated, and that another collector has not already brought this same source. Relevance checks that it matches the mission and the conductor’s task. Scope checks the user’s requested boundary. Confidence uses the Axiom Forge scale. Return scope out when the source is broader than requested.';
+
+/** Open at most 32 replicas. Each finished replica takes the next waiting piece until every item is assigned. */
+export function validationReplicaQueue<T>(items: readonly T[]): T[] {
+  const open = items.slice(0, VALIDATION_REPLICA_LIMIT);
+  const waiting = items.slice(VALIDATION_REPLICA_LIMIT);
+  const order: T[] = [];
+  while (open.length) {
+    const item = open.shift()!;
+    order.push(item);
+    if (waiting.length) open.push(waiting.shift()!);
+  }
+  return order;
+}
 
 export type ValidationAssessment = { sourceAccuracy: 'pass' | 'fail'; relevance: 'pass' | 'fail'; scope: 'in' | 'out'; confidence: string };
 

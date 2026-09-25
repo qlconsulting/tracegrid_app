@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyticAgentsFor, duplicateSources, extractionRequired, rescopeTaskText, scopeKickbacks, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
+import { analyticAgentsFor, duplicateSources, extractionRequired, rescopeTaskText, scopeKickbacks, VALIDATION_REPLICA_LIMIT, validationReplicaQueue, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
 
 test('validation replicas keep one source per review and route by mission need', () => {
   const units = validationUnits([
@@ -20,4 +20,8 @@ test('validation replicas keep one source per review and route by mission need',
   assert.equal(kicks.length, 1);
   assert.match(rescopeTaskText(kicks[0].sourceUrl), /same source/);
   assert.equal(scopeKickbacks(kicks, new Set([kicks[0].sourceUrl])).length, 0);
+  const batch = validationReplicaQueue(Array.from({ length: VALIDATION_REPLICA_LIMIT + 3 }, (_, index) => index));
+  assert.equal(batch.length, VALIDATION_REPLICA_LIMIT + 3);
+  assert.deepEqual(batch.slice(0, 3), [0, 1, 2]);
+  assert.equal(batch.at(-1), VALIDATION_REPLICA_LIMIT + 2);
 });
