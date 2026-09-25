@@ -60,6 +60,24 @@ test('switching from reviewed text to a public URL retains the new retrieval req
  const edited=humanDraftEdit(next,{...next,supportingMaterial:'A replacement source entered as text.'});
  assert.equal(edited.intake?.sourceRequest,undefined);assert.equal(edited.name,'My mission');
 });
+test('supported evidence fills empty intake fields from the same quotations',()=>{
+ const body='Northwind Foods reported a recall of frozen meals after a supplier found a packaging defect. The company filing names a government report. The notice is dated 2026-03-02 and coverage runs through 2026-03-18. The announced time zone is America/Chicago.';
+ const mission=missionDraftSchema.parse({...structuredClone(initialWorkspace.draft),supportingMaterial:body});
+ const blank={name:null,description:null,startDate:null,endDate:null,focus:null,keywords:null,sourceScope:null,timeZone:null};
+ const findings={who:cue('Northwind Foods'),what:cue('recall of frozen meals'),when:null,where:null,why:null};
+ const raw={summary:'The source describes a packaged-meal recall.',descriptors:{who:null,what:null,when:null,where:null,why:null},suggestions:blank,ingestion:{domain:'packaging defect',domainQuote:'a supplier found a packaging defect',findings}};
+ const review=groundSourceReview(raw,mission);const again=groundSourceReview(structuredClone(raw),mission);
+ assert.equal(review.analysis?.status,'supported');assert.deepEqual(review.suggestions,again.suggestions);
+ assert.equal(review.suggestions.name?.value,'packaging defect');assert.match(review.suggestions.description?.value??'',/Northwind Foods/);assert.match(review.suggestions.description?.value??'',/recall of frozen meals/);assert.equal(review.suggestions.description?.value.includes('secret program'),false);
+ assert.ok(review.suggestions.keywords?.value.includes('packaging defect'));assert.ok(review.suggestions.focus?.value.includes('Corporate'));assert.ok(review.suggestions.focus?.value.includes('Government'));assert.ok(review.suggestions.focus?.value.includes('Documents'));
+ assert.equal(review.suggestions.sourceScope?.value.explicit,false);assert.ok(review.suggestions.sourceScope?.value.sources.includes('us-government'));assert.ok(review.suggestions.sourceScope?.value.sources.includes('media-journals'));
+ assert.equal(review.suggestions.startDate?.value,'2026-03-02');assert.equal(review.suggestions.endDate?.value,'2026-03-18');assert.equal(review.suggestions.timeZone?.value,'America/Chicago');assert.equal(review.descriptors.who?.value,'Northwind Foods');
+ const filled=applySourcePrefill(mission,review,randomUUID());assert.equal(filled.name,'packaging defect');assert.match(filled.description,/packaging defect/);assert.ok(filled.sourceScope?.sources.includes('us-government'));assert.equal(filled.timeZone,'America/Chicago');
+ const owned=humanDraftEdit(mission,{...mission,name:'Human title',intake:{axiomEnabled:false,humanFields:['name','sourceScope']}});const kept=applySourcePrefill(owned,review,randomUUID());
+ assert.equal(kept.name,'Human title');assert.equal(kept.sourceScope?.mode,'all');assert.match(kept.description,/recall of frozen meals/);
+ const thin=groundSourceReview({...raw,ingestion:{...raw.ingestion,findings:{...findings,who:null}}},mission);
+ assert.equal(thin.analysis?.status,'withheld');assert.equal(thin.suggestions.name,null);assert.equal(thin.suggestions.focus,null);assert.equal(thin.suggestions.sourceScope,null);assert.equal(thin.suggestions.startDate,null);
+});
 test('ungrounded details, invalid dates, invented keywords and metadata-only timestamps do not become suggestions',()=>{
  const mission={...sourceMission(),contentSource:{name:'Private executive',kind:'text' as const,text,extractionMethod:'direct-entry' as const,retrievedAt:'2030-01-01T00:00:00Z'}};
  const raw=modelReview();raw.descriptors.who=cue('Private executive');raw.descriptors.when=cue('2030-01-01');raw.suggestions.startDate=suggestion('2026-02-30');raw.suggestions.keywords=suggestion(['ferry maintenance','secret acquisition']);raw.suggestions.timeZone=suggestion('Europe/London');
