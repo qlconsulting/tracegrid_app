@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { sourceScopeSchema } from '../source-governance';
 import { ingestionAnalysisSchema, ingestionProposalSchema } from './ingestion-analysis';
-export const SOURCE_REVIEW_CONTRACT_VERSION=4;
+export const SOURCE_REVIEW_CONTRACT_VERSION=5;
+export const INTAKE_REVIEW_CONTRACT_VERSION=4;
 export const prefillFields=['name','description','startDate','endDate','focus','keywords','sourceScope','timeZone'] as const;
 export type PrefillField=typeof prefillFields[number];
 const quoted=<T extends z.ZodTypeAny>(value:T)=>z.object({value,quote:z.string().min(3).max(1200)}).strict().nullable();

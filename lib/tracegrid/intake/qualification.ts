@@ -1,7 +1,8 @@
 import { descriptorKeys, qualificationModelSchema, type Qualification } from './contracts';
 import type { Mission } from '../intelligence-types';
 import { missionWindow } from './window';
-import { groundChatUpdates,isChatField } from './chat-prefill';
+import { groundChatUpdates,isChatField,requestSuggestionText } from './chat-prefill';
+import { completeCoreSuggestions } from './suggestion-completion';
 import { isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
 const clean=(value:string)=>value.replace(/\s+/g,' ').trim();
 const hasQuote=(haystack:string,quote:string)=>clean(quote).length>=3&&clean(haystack).toLowerCase().includes(clean(quote).toLowerCase());
@@ -19,7 +20,7 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
   const explicit=mission.intake?.details?.[key]?.trim();
   if(Object.prototype.hasOwnProperty.call(mission.intake?.details??{},key)){descriptors[key]=!explicit||explicit.length<3||unknown.test(explicit)?null:{value:explicit.slice(0,600),quote:explicit,origin:'request'};continue;}
   const item=descriptors[key];if(!item)continue;
-  const corpus=item.origin==='request'?request:item.origin==='source'?source:key==='when'?scope:'';
+  const corpus=item.origin==='request'?[request,requestSuggestionText(mission)].join('\n\n'):item.origin==='source'?source:key==='when'?scope:'';
   if(unknown.test(item.value.trim())||!hasQuote(corpus,item.quote))descriptors[key]=null;
  }
  if(!Object.prototype.hasOwnProperty.call(mission.intake?.details??{},'when')&&scope&&!descriptors.when)descriptors.when={value:scope,quote:scope,origin:'scope'};
@@ -27,7 +28,10 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  const count=descriptorKeys.filter(key=>descriptors[key]).length;const missing=descriptorKeys.filter(key=>!descriptors[key]);const ready=Boolean(objective)&&count>=3;
  const questions:Record<typeof descriptorKeys[number],string>={who:'Who should this mission examine?',what:'What activity, issue or change should be examined?',when:'What time period matters?',where:'Which location or market should the mission cover?',why:'Which decision or outcome should this inform?'};
  const clarifications=[...(!objective?['What should TraceGrid investigate or produce for you?']:[]),...missing.slice(0,Math.max(0,3-count)).map(key=>questions[key])];
- return {...parsed,...(parsed.chatUpdates?{chatUpdates:groundChatUpdates(parsed.chatUpdates,mission)}:{}),descriptors,objective,objectiveQuote:objective?parsed.objectiveQuote:null,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. You can refine the mission further or continue.`:clarifications.join(' ')};
+ const suggestions=groundChatUpdates(parsed.chatUpdates,mission)??{suggestions:{}};
+ completeCoreSuggestions(requestSuggestionText(mission),suggestions.suggestions,descriptors,'request');
+ const chatUpdates=Object.keys(suggestions.suggestions).length||suggestions.clearFields?.length?suggestions:undefined;
+ return {...parsed,chatUpdates,descriptors,objective,objectiveQuote:objective?parsed.objectiveQuote:null,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. You can refine the mission further or continue.`:clarifications.join(' ')};
 }
 /** Changes to intent, sources, scope, requested outputs or skills invalidate prior qualification/prompt receipts. */
 export function intakeSnapshot(mission:Mission){return {...mission,intake:{axiomEnabled:mission.intake?.axiomEnabled??false,...(mission.intake?.windowTimes?{windowTimes:mission.intake.windowTimes}:{}),...(mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request'?{directRequest:mission.intake.sourceDrafts.request}:{}),draft:mission.intake?.draft??'',details:mission.intake?.details??{},autoFields:mission.intake?.autoFields??[],...(mission.intake?.chatFields?{chatFields:mission.intake.chatFields}:{}),humanFields:mission.intake?.humanFields??[],messages:(mission.intake?.messages??[]).filter(message=>message.role==='user')},contentSource:mission.contentSource??null,supportingMaterial:mission.supportingMaterial??''};}

@@ -4,6 +4,7 @@ import { randomUUID,createHash } from 'node:crypto';
 import { missionDraftSchema,type Mission } from '../lib/tracegrid/intelligence-types';
 import { initialWorkspace,type Commit,type Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { applySourcePrefill,currentSourceReview,displayedDescriptors,groundSourceReview,humanDraftEdit,sourceKey,sourceSnapshot } from '../lib/tracegrid/intake/prefill';
+import { applyChatPrefill } from '../lib/tracegrid/intake/chat-prefill';
 import { groundQualification,intakeSnapshot,missionRequestText,scopeText } from '../lib/tracegrid/intake/qualification';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import { createIntakeService } from '../lib/tracegrid/intake/service';
@@ -104,7 +105,7 @@ test('native submission uses the qualified human objective rather than a source-
  const prepared=await service.prepare(administrator,randomUUID(),'review',mission);assert.equal(prepared.qualification?.ready,true);
  const missionService={view:async()=>({accepted:true})} as unknown as Parameters<typeof createMissionHandlers>[0]['service'];
  const handlers=createMissionHandlers({authenticate:async()=>administrator,store:db.store,service:missionService});
- const response=await handlers.POST(new Request('https://tracegrid.example/api/missions',{method:'POST',headers:{'Origin':'https://tracegrid.example','Sec-Fetch-Site':'same-origin','Content-Type':'application/json'},body:JSON.stringify({action:'start',requestId:randomUUID(),mission:{...mission,intake:{...mission.intake,qualificationId:prepared.id}},revision:0})}));
+ const response=await handlers.POST(new Request('https://tracegrid.example/api/missions',{method:'POST',headers:{'Origin':'https://tracegrid.example','Sec-Fetch-Site':'same-origin','Content-Type':'application/json'},body:JSON.stringify({action:'start',requestId:randomUUID(),mission:{...applyChatPrefill(mission,prepared.qualification?.chatUpdates),intake:{...applyChatPrefill(mission,prepared.qualification?.chatUpdates).intake,qualificationId:prepared.id}},revision:0})}));
  assert.equal(response.status,200,JSON.stringify(await response.json()));const input=db.rows.at(-1)!.state.conductorRuns![0].input;assert.equal(input.missionRequest.objective,objective);assert.match(input.missionRequest.text,/Determine alternate commuter routes/);assert(!input.missionRequest.text.includes(suggested.description));assert.equal(db.rows.at(-1)!.state.invocations.length,0);
 });
 

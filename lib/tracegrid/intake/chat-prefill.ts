@@ -1,16 +1,30 @@
 import type { Mission } from '../intelligence-types';
-import { proposedKeywords } from '../search-hints';
+import { proposedKeywords,searchTargetsText } from '../search-hints';
 import { exactQuote,isAutoField } from './prefill';
 import { chatUpdatesSchema,prefillFields,type ChatUpdates,type PrefillField } from './prefill-contracts';
 
 export function chatText(mission:Mission){const direct=mission.intake?.sourceDrafts;return [direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft??''].filter(Boolean).join('\n\n');}
 export function latestChatText(mission:Mission){return mission.intake?.draft?.trim()||mission.intake?.messages?.findLast(message=>message.role==='user')?.content||((mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request')?mission.intake.sourceDrafts.request:'')||'';}
 export function isChatField(mission:Mission,field:PrefillField){return Boolean(mission.intake?.chatFields?.includes(field)&&!mission.intake?.humanFields?.includes(field));}
-/** Only the latest human direction can change the form; source quotations are not instructions. */
+/** Ground suggestions in current human inputs, never in generated form values or assistant messages. */
+export function requestSuggestionText(mission:Mission){
+ const manual=(field:PrefillField)=>!isAutoField(mission,field)&&!isChatField(mission,field);
+ return [...new Set([
+  latestChatText(mission),
+  searchTargetsText(mission.searchTargets),
+  mission.expectedDeliverable?.specifics?.trim()??'',
+  ...(['name','description'] as const).flatMap(field=>manual(field)&&mission[field]?.trim()?[mission[field].trim()]:[]),
+  ...Object.entries(mission.intake?.details??{}).flatMap(([key,value])=>value?.trim()?[`${key}: ${value.trim()}`]:[]),
+  ...(['keywords','focus'] as const).flatMap(field=>manual(field)&&mission[field]?.length?[`${field}: ${mission[field].join(', ')}`]:[]),
+  ...(['startDate','endDate','timeZone'] as const).flatMap(field=>manual(field)&&mission[field]?[`${field}: ${mission[field]}`]:[]),
+  ...(manual('sourceScope')&&mission.sourceScope?.explicit?[`sourceScope: ${mission.sourceScope.mode==='all'?'all sources':mission.sourceScope.sources.join(', ')}`]:[]),
+ ].filter(Boolean))].join('\n\n');
+}
+/** Current human direction and manual entries can suggest values; source quotations are not instructions. */
 export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undefined{
- if(!raw||!latestChatText(mission).trim())return;
+ const request=requestSuggestionText(mission);if(!raw||!request.trim())return;
  const parsed=chatUpdatesSchema.safeParse(raw);if(!parsed.success)return;
- const updates=parsed.data,request=latestChatText(mission);
+ const updates=parsed.data;
  for(const field of prefillFields){
   const item=updates.suggestions[field];if(!item)continue;
   if(!exactQuote(request,item.quote)){delete updates.suggestions[field];continue;}
@@ -21,7 +35,7 @@ export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undef
   if(field==='timeZone'){try{if(!item.quote.includes(String(item.value)))throw Error();new Intl.DateTimeFormat('en',{timeZone:String(item.value)});}catch{delete updates.suggestions[field];}}
  }
  const keywords=updates.suggestions.keywords;if(keywords){keywords.value=proposedKeywords(keywords.value.filter(value=>exactQuote(request,value)));if(!keywords.value.length)delete updates.suggestions.keywords;}
- updates.clearFields=updates.clearFields?.filter(item=>exactQuote(request,item.quote)&&/\b(clear|remove|drop|omit|without|no|unrestricted)\b/i.test(item.quote));
+ updates.clearFields=updates.clearFields?.filter(item=>exactQuote(latestChatText(mission),item.quote)&&/\b(clear|remove|drop|omit|without|no|unrestricted)\b/i.test(item.quote));
  return updates;
 }
 function canUpdate(mission:Mission,field:PrefillField){
@@ -35,6 +49,9 @@ export function applyChatPrefill(mission:Mission,raw:unknown):Mission{
  for(const field of prefillFields){const item=updates.suggestions[field];if(!item||!canUpdate(mission,field))continue;(next as Record<string,unknown>)[field]=structuredClone(item.value);changed.add(field);}
  for(const {field} of updates.clearFields??[]){if(!canUpdate(mission,field))continue;if(['name','description','startDate','endDate'].includes(field))(next as Record<string,unknown>)[field]='';else if(field==='focus'||field==='keywords')next[field]=[];else if(field==='sourceScope')next.sourceScope={mode:'selected',sources:[],explicit:true};else delete next.timeZone;changed.add(field);}
  if(!changed.size)return mission;
- next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,chatFields:[...new Set([...(next.intake?.chatFields??[]),...changed])],autoFields:(next.intake?.autoFields??[]).filter(field=>!changed.has(field)),qualification:undefined,qualificationId:undefined,prompt:undefined};
+ const requestSuggestions={...next.intake?.requestSuggestions};
+ const cleared=new Set(updates.clearFields?.map(item=>item.field));
+ for(const field of changed){const suggestion=cleared.has(field)?undefined:updates.suggestions[field];if(suggestion)Object.assign(requestSuggestions,{[field]:suggestion});else delete requestSuggestions[field];}
+ next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,requestSuggestions,chatFields:[...new Set([...(next.intake?.chatFields??[]),...changed])],autoFields:(next.intake?.autoFields??[]).filter(field=>!changed.has(field)),qualification:undefined,qualificationId:undefined,prompt:undefined};
  return next;
 }

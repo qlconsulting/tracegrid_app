@@ -5,7 +5,7 @@ import { missionDraftSchema,type Mission } from '../lib/tracegrid/intelligence-t
 import { initialWorkspace,type Commit,type Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import { createIntakeService } from '../lib/tracegrid/intake/service';
-import { applyChatPrefill,groundChatUpdates } from '../lib/tracegrid/intake/chat-prefill';
+import { applyChatPrefill,groundChatUpdates,requestSuggestionText } from '../lib/tracegrid/intake/chat-prefill';
 import { applySourcePrefill,humanDraftEdit,sourceKey } from '../lib/tracegrid/intake/prefill';
 import { groundQualification,intakeSnapshot,missionRequestText } from '../lib/tracegrid/intake/qualification';
 import { generateIntakeReview,type GenerationContext } from '../lib/tracegrid/ai';
@@ -54,7 +54,7 @@ test('3/5 prompt uses the governed Conductor, preserves a receipt for the filled
 });
 
 test('mission-description entry generates a prompt without requiring a chat conversation',async()=>{
- const db=database();let calls=0;const mission=missionDraftSchema.parse({...initialWorkspace.draft,name:'Manual mission',description:request,intake:{axiomEnabled:true}});const service=createIntakeService(db.store,{review:async value=>groundQualification(model(value),value),prompt:async value=>{assert.equal(value.name,'Manual mission');calls++;return prompt;}});const result=await service.prepare(administrator,randomUUID(),'prompt',mission);assert.equal(result.status,'completed',result.error);assert.equal(calls,1);assert.equal(result.qualification?.chatUpdates,undefined);
+ const db=database();let calls=0;const mission=missionDraftSchema.parse({...initialWorkspace.draft,name:'Manual mission',description:request,intake:{axiomEnabled:true}});const service=createIntakeService(db.store,{review:async value=>groundQualification(model(value),value),prompt:async value=>{assert.equal(value.name,'Manual mission');calls++;return prompt;}});const result=await service.prepare(administrator,randomUUID(),'prompt',mission);assert.equal(result.status,'completed',result.error);assert.equal(calls,1);assert.equal(result.qualification?.chatUpdates?.suggestions.name?.value,'Seattle ferry assessment');const filled=applyChatPrefill(mission,result.qualification?.chatUpdates);assert.equal(filled.name,'Manual mission');assert.equal(filled.description,request);assert.deepEqual(filled.keywords,['ferry maintenance']);
 });
 
 test('removing a chat-owned date window rechecks 3/5 before prompt generation',async()=>{
