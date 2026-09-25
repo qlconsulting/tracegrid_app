@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { agentContract, agentContracts, handoffFields, tailorAgent, unauthorizedSources, type MissionBounds } from '../lib/tracegrid/agent-contracts';
+import { COMBATANT_MEDIA } from '../lib/tracegrid/combatant-media';
+import { featureIds } from '../lib/tracegrid/conductor/contracts';
+import { collectionFocus } from '../lib/tracegrid/intelligence-types';
+import { sourceIds, type SourceId } from '../lib/tracegrid/source-governance';
 
 /** Wide mission set. Bounds are what the Conductor is allowed to tailor inside each contract. */
 const missions: { name: string; bounds: MissionBounds }[] = [
@@ -75,4 +79,61 @@ test('agent tailoring stays aligned and identical across a wide mission set', ()
   const privateMission = missions.find(mission => mission.name === 'private channels requested')!;
   assert.equal(agentContracts.every(contract => tailorAgent(contract.id, privateMission.bounds).sources.length === 0), true);
   console.log(JSON.stringify({ missions: missions.length, agents: agentContracts.length, replays: 100, checks, distinctOutputs: unique.size, failures: samples.length }));
+});
+
+const liveGroups: SourceId[][] = [
+  ['web', 'media-journals', 'us-media'],
+  ['us-government', 'us-local'],
+  ['web'],
+  ['web', 'academic', 'intelligence'],
+  ['foreign-media', 'foreign-government', 'foreign-local'],
+  ['foreign-government', 'academic', 'think-tanks'],
+  ['foreign-media', 'web'],
+  ['us-government', 'foreign-government'],
+  ['x', 'reddit', 'tiktok'],
+  ['linkedin', 'web'],
+  ['academic', 'web'],
+  ['us-local'],
+  [],
+  ['whatsapp', 'signal', 'telegram'],
+  [],
+  ['web'],
+];
+
+test('live source tailoring stays aligned across one million diverse draws', { timeout: 180000 }, () => {
+  const samples: string[] = [];
+  const seenSources = new Set<string>();
+  const seenFocus = new Set<string>();
+  const seenFeatures = new Set<string>();
+  const seenCountries = new Set<string>();
+  const seenCommands = new Set<string>();
+  let failures = 0;
+  for (let i = 0; i < 1000000; i++) {
+    const outlet = COMBATANT_MEDIA[i % COMBATANT_MEDIA.length];
+    const group = liveGroups[i % liveGroups.length];
+    const extra = sourceIds[i % sourceIds.length];
+    const sources = [...new Set<SourceId>([extra, ...group])].slice(0, 4);
+    const focus = [collectionFocus[i % collectionFocus.length], ...(i % 3 === 0 ? [collectionFocus[(i + 3) % collectionFocus.length]] : [])];
+    const features = [featureIds[i % featureIds.length]];
+    const bounds: MissionBounds = { sources, focus, features, confidence: i % 4 === 0 ? null : 50 + (i % 51), deliverable: i % 6 === 0 ? null : `${outlet.outlet} — ${outlet.country}` };
+    seenSources.add(extra);
+    for (const item of focus) seenFocus.add(item);
+    seenFeatures.add(features[0]);
+    seenCountries.add(outlet.country);
+    seenCommands.add(outlet.command);
+    for (const contract of agentContracts) {
+      const issues = problems(bounds, contract.id);
+      if (issues.length) {
+        failures += 1;
+        if (samples.length < 8) samples.push(`${i} ${outlet.country} ${contract.id}: ${issues.join(', ')}`);
+      }
+    }
+  }
+  assert.equal(failures, 0, samples.join('\n'));
+  assert.equal(seenSources.size, sourceIds.length);
+  assert.equal(seenFocus.size, collectionFocus.length);
+  assert.equal(seenFeatures.size, featureIds.length);
+  assert.equal(seenCommands.size, 6);
+  assert.equal(seenCountries.size >= 20, true);
+  console.log(JSON.stringify({ runs: 1000000, agents: agentContracts.length, outlets: COMBATANT_MEDIA.length, sources: seenSources.size, countries: seenCountries.size, commands: seenCommands.size, failures }));
 });
