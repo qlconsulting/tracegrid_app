@@ -21,10 +21,10 @@ const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('reconcile'),runId,reason:z.string().trim().min(10).max(2000)}).strict(),
   z.object({action:z.literal('conclude'),runId,status:z.enum(['blocked','escalated','conditional']),reason:z.string().trim().min(10).max(2000)}).strict(),
   z.object({action:z.literal('advance'),runId,commandId:z.string().uuid()}).strict(),
+  z.object({action:z.literal('accept-plan'),runId,commandId:z.string().uuid(),revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),accepted:z.literal(true)}).strict(),
+  z.object({action:z.literal('discuss-plan'),runId,commandId:z.string().uuid(),revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),message:z.string().trim().min(1).max(2000)}).strict(),
   z.object({action:z.literal('replan'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('approve'),runId,taskId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),approved:z.literal(true)}).strict(),
-  z.object({action:z.literal('plan-message'),runId,commandId:z.string().uuid(),message:z.string().trim().min(1).max(4000)}).strict(),
-  z.object({action:z.literal('accept-plan'),runId}).strict(),
 ]);
 function reply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
 function failed(error:unknown) {return reply({error:safeFailure(error)},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError?400:503);}
@@ -69,10 +69,10 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
+        if(action.action==='accept-plan'){await store.conductorAcceptPlan(caller,action.runId,action.commandId,action.revision,action.digest,actor);return reply(await service.view(caller,action.runId));}
+        if(action.action==='discuss-plan')return reply(await service.discuss(caller,action.runId,action.commandId,action.revision,action.digest,action.message,actor));
         if(action.action==='replan'){await store.conductorReplan(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='approve') {await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
-        if(action.action==='plan-message')return reply(await service.discussPlan(caller,action.runId,action.commandId,action.message,actor));
-        if(action.action==='accept-plan')return reply(await service.acceptPlan(caller,action.runId,actor));
         return reply(await service.advance(caller,action.runId,action.commandId));
       });
     }catch(error){return failed(error);}

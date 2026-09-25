@@ -34,7 +34,7 @@ const input:ConductorInput={missionRequest:{text:'Assess public research finding
 const source={url:'https://evidence.example.org/report',publishedAt:'2026-09-20T00:00:00Z',text:'The source reports that the program launched in September.'};
 function database() {
   const rows:Commit[]=[seedCommit()];const state=rows[0].state;state.tools[0].approvedForHarmlessTest=false;
-  for(const id of ['a1','a6','a11'])state.agents.push({id,name:`Controlled ${id}`,role:id==='a11'?'QA':'Reasoning',enabled:true,missionIds:[],configuration:{skills:{skills:[],details:{},builtinSkillIds:id==='a1'?['refract']:[]}}});
+  for(const id of ['a1','a2','a6','a11'])state.agents.push({id,name:`Controlled ${id}`,role:id==='a11'?'QA':'Reasoning',enabled:true,missionIds:[],configuration:{skills:{skills:[],details:{},builtinSkillIds:id==='a1'?['refract']:[]}}});
   const learning=controlledLearning(state.agents.map(agent=>agent.id));
   const journal:Journal={async head(){return structuredClone(rows.at(-1)!);},async append(commit){if(commit.version!==rows.at(-1)!.version+1)throw Error('CAS collision');rows.push(structuredClone(commit));},async completions(id){return structuredClone(rows.flatMap(row=>row.completion&&(!id||row.completion.invocation.id===id)?[row.completion]:[]));}};
   const store=createDurableStore(journal,learning);return {store,journal,rows,learning,get state(){return rows.at(-1)!.state;}};
@@ -90,10 +90,10 @@ test('unauthenticated, browser-origin, oversized and invalid signed requests can
   assert.equal(env.db.rows.length,1);assert.equal(env.calls,0);
 });
 
-test('bounded mission execution uses isolated definitions, current adapters, real provenance and reviewed QA',async()=>{
+test('owner-accepted mission execution uses isolated definitions, current adapters, real provenance and reviewed QA',async()=>{
   const env=environment();const defaults=structuredClone(env.db.state.agents.map(agent=>agent.configuration));const grants=structuredClone(env.db.state.grants);
-  const response=await env.handler(signed(submitBody()));assert.equal(response.status,200);const {run}=await response.json();assert.equal(run.status,'completed');assert(run.result.qa.reviewedAt);assert.equal(run.result.qa.status,'passed');assert.equal(env.calls,1);
-  assert.deepEqual(run.agents.map((agent:any)=>agent.id).sort(),['a1','a11','a6','agent-1']);assert(run.agents.every((agent:any)=>agent.artifacts.system.includes(agent.id)&&agent.artifacts.appliedAt));
+  const run=await runAcceptedMission(env,randomUUID(),'accepted-intelligence',input);assert.equal(run.status,'completed');assert(run.result.qa.reviewedAt);assert.equal(run.result.qa.status,'passed');assert.equal(env.calls,1);
+  assert.deepEqual(run.agents.map((agent:any)=>agent.id).sort(),['a1','a11','a2','a6','agent-1']);assert(run.agents.every((agent:any)=>agent.artifacts.system.includes(agent.id)&&agent.artifacts.appliedAt));
   assert(run.result.evidence[0].invocationId);assert(run.result.evidence[0].taskId);assert.equal(run.result.evidence[0].agentId,'agent-1');assert.equal(run.result.evidence[0].sourceUrl,source.url);
   assert.deepEqual(env.db.state.agents.map(agent=>agent.configuration),defaults);assert.deepEqual(env.db.state.grants,grants);assert.equal(env.db.state.conductorRuns![0].input.missionRequest.searchScope?.timeZone,input.missionRequest.searchScope?.timeZone);
   for(const generation of env.generations){assert.equal(generation.context.review.agentId,generation.agentId);if(generation.phase!=='specify'){const artifacts=generation.context.configuration.runArtifacts as {system:string};assert(generation.agentId==='a1'?artifacts.system===foundationPackage().documents[0].text:artifacts.system.includes(generation.agentId));}}
@@ -102,14 +102,14 @@ test('bounded mission execution uses isolated definitions, current adapters, rea
 });
 
 test('durable caller/request idempotency survives a new service instance and concurrent submissions',async()=>{
-  const env=environment();const body=submitBody();const [first,second]=await Promise.all([env.handler(signed(body)),env.handler(signed(body))]);assert.equal(first.status,200);assert.equal(second.status,200);const run=(await first.json()).run;assert.equal((await second.json()).run.id,run.id);assert.equal(env.calls,1);assert.equal(env.db.state.conductorRuns?.length,1);
-  const fresh=createConductorService({store:createDurableStore(env.db.journal,env.db.learning),clients:env.clients,adapters:env.adapters});const handler=createConductorHandler(fresh,()=>publicKey);const replay=await handler(signed(body));assert.equal((await replay.json()).run.id,run.id);assert.equal(env.calls,1);
+  const env=environment();const body=submitBody();const [first,second]=await Promise.all([env.handler(signed(body)),env.handler(signed(body))]);assert.equal(first.status,200);assert.equal(second.status,200);const run=(await first.json()).run;assert.equal((await second.json()).run.id,run.id);assert.equal(env.calls,0);assert.equal(run.status,'planning');assert.equal(env.db.state.conductorRuns?.length,1);
+  const fresh=createConductorService({store:createDurableStore(env.db.journal,env.db.learning),clients:env.clients,adapters:env.adapters});const handler=createConductorHandler(fresh,()=>publicKey);const replay=await handler(signed(body));assert.equal((await replay.json()).run.id,run.id);assert.equal(env.calls,0);
   const changed=await handler(signed({...body,input:{...input,features:{evidence:true,risk:true}}}));assert.equal(changed.status,409);
   const whitespace=await handler(signed(body,{},String(Date.now()),JSON.stringify(body,null,2)));assert.equal(whitespace.status,409,'Exact body digest includes byte changes');
 });
 
 test('status is caller-owned, read-only and never resumes expired or incomplete work',async()=>{
-  const env=environment();const requestId=randomUUID();const saved=await env.db.store.conductorBegin(caller,requestId,'digest',input);env.db.state.conductorRuns![0].deadline=new Date(Date.now()-1000).toISOString();const before=digest(env.db.rows);
+  const env=environment();const requestId=randomUUID();const saved=await env.db.store.conductorBegin(caller,requestId,'digest',input);env.db.state.conductorRuns![0].deadline=new Date(Date.now()-1000).toISOString();env.db.state.conductorRuns![0].workflow!.activeCommand={id:randomUUID(),until:env.db.state.conductorRuns![0].deadline};const before=digest(env.db.rows);
   const status=await env.service.status(caller,saved.record.run.id);assert.equal(status.status,'indeterminate');assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
   const repeated=await env.service.submit(caller,requestId,'digest',input);assert.equal(repeated.status,'indeterminate');assert.equal(digest(env.db.rows),before);
   await assert.rejects(()=>env.service.status({...caller,subject:'someone-else'},saved.record.run.id),{status:403});await assert.rejects(()=>env.service.status(caller,'missing'),{status:404});
@@ -126,7 +126,7 @@ test('the machine identity never becomes an administrator or gains configuration
 test('missing tools and translation bindings produce explicit blocked stages without generated fallback',async()=>{
   for(const mode of ['tools','translation']){const env=environment();if(mode==='tools')env.db.state.tools=[];
     const mission=mode==='translation'?{...input,missionRequest:{...input.missionRequest,searchScope:{...input.missionRequest.searchScope!,output:{mode:'translated' as const,language:'es' as const}}}}:input;
-    const run=await env.service.submit(caller,randomUUID(),digest(mission),mission);assert.equal(run.status,'blocked');assert(run.stages.some(stage=>stage.status==='blocked'));assert.equal(run.result,undefined);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),mode==='tools'?/tool/:/AnyToSpeech/);
+    const run=await env.service.submit(caller,randomUUID(),digest(mission),mission);assert.equal(run.status,'blocked');assert(run.stages.some(stage=>stage.status==='blocked'));assert.equal(run.result,undefined);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),mode==='tools'?/tool/:/translation/i);
   }
 });
 
@@ -134,12 +134,12 @@ test('unknown effects require exact-task approval and never dispatch through exi
   const env=environment();env.db.state.tools[0].effect='unknown';
   // A separate read grant allows planning; the selected unknown-effect tool still requires approval.
   const readTool={...env.db.state.tools[0],id:'another-read-tool',effect:'read' as const};env.db.state.tools.push(readTool);env.db.state.grants.push({...env.db.state.grants[0],toolId:readTool.id});
-  const run=await env.service.submit(caller,randomUUID(),'approved-transport-not-approved-task',input);assert.equal(run.status,'blocked');assert.match(run.blockers.join(' '),/explicit administrator approval/);assert.equal(env.calls,0);assert.equal(env.db.state.tasks.at(-1)!.writeApproval,null);
+  const run=await runAcceptedMission(env,randomUUID(),'approved-transport-not-approved-task',input);assert.equal(run.status,'blocked');assert.match(run.blockers.join(' '),/Approve this exact task/);assert.equal(env.calls,0);assert.equal(env.db.state.tasks.at(-1)!.writeApproval,null);
 });
 
 test('revoked grants immediately before dispatch block the request and preserve diagnostics',async()=>{
   let env:ReturnType<typeof environment>;env=environment({dispatch:async()=>{env.db.state.grants[0].enabled=false;}});
-  const run=await env.service.submit(caller,randomUUID(),'revoked-grant',input);assert.equal(run.status,'blocked');assert.equal(env.calls,0);assert(run.blockers.some(message=>/grant|permissions/.test(message)));
+  const run=await runAcceptedMission(env,randomUUID(),'revoked-grant',input);assert.equal(run.status,'blocked');assert.equal(env.calls,0);assert(run.blockers.some(message=>/grant|permissions/.test(message)));
 });
 
 test('mandatory learning failure blocks AxiomForge and provider execution',async()=>{
@@ -148,12 +148,12 @@ test('mandatory learning failure blocks AxiomForge and provider execution',async
 
 test('a planner can report missing collection tools without inventing a task',async()=>{
   const env=environment({phase:phase=>phase==='plan'?{tasks:[],gaps:['The selected source is unavailable.'],blockers:['No authorized tool can cover this source requirement.']}:undefined});
-  const run=await env.service.submit(caller,randomUUID(),'no-valid-plan',input);assert.equal(run.status,'blocked');assert.equal(env.calls,0);assert.equal(env.db.state.conductorRuns![0].taskIds.length,0);assert.match(run.blockers.join(' '),/No authorized tool/);
+  const run=await env.service.submit(caller,randomUUID(),'no-valid-plan',input);assert.equal(run.status,'planning');assert.equal(env.calls,0);assert.equal(env.db.state.conductorRuns![0].taskIds.length,0);assert.match(env.db.state.conductorRuns![0].workflow!.review!.plan.blockers.join(' '),/No authorized tool/);
 });
 
 test('invented assignments and malformed tool arguments enter the responsible agent’s Failure learning',async()=>{
   const planner=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'invented-agent',toolId:'invented-tool',task:'Collect the requested scoped records.',sources:['web']}],gaps:[],blockers:[]}:undefined});assert.equal((await planner.service.submit(caller,randomUUID(),'bad-assignment',input)).status,'blocked');assert.equal(planner.calls,0);assert(planner.db.learning.entries.some(entry=>entry.agentId==='a1'&&entry.outcome==='failure'));
-  const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await specialist.service.submit(caller,randomUUID(),'bad-arguments',input)).status,'blocked');assert.equal(specialist.calls,0);assert(specialist.db.learning.entries.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));
+  const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await runAcceptedMission(specialist,randomUUID(),'bad-arguments',input)).status,'blocked');assert.equal(specialist.calls,0);assert(specialist.db.learning.entries.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));
 });
 
 test('a timed-out generation is indeterminate and never restarted by submit or polling',async()=>{
@@ -161,17 +161,17 @@ test('a timed-out generation is indeterminate and never restarted by submit or p
 });
 
 test('input source text and successful account metadata cannot substitute for actual collected evidence',async()=>{
-  const env=environment({output:{credits:100,status:'connected'}});const run=await env.service.submit(caller,randomUUID(),'not-evidence',input);assert.equal(run.status,'blocked');assert.equal(run.result,undefined);assert.equal(env.calls,1);assert(env.db.learning.entries.some(entry=>entry.agentId==='a6'&&entry.outcome==='failure'));
+  const env=environment({output:{credits:100,status:'connected'}});const run=await runAcceptedMission(env,randomUUID(),'not-evidence',input);assert.equal(run.status,'blocked');assert.equal(run.result,undefined);assert.equal(env.calls,1);assert(env.db.learning.entries.some(entry=>entry.agentId==='a6'&&entry.outcome==='failure'));
 });
 
 test('requested publication dates, selected features and QA failures block completion',async()=>{
-  const dateEnv=environment();const dated={...input,missionRequest:{...input.missionRequest,searchScope:{...input.missionRequest.searchScope!,start:'2026-09-22T00:00:00Z'}}};assert.equal((await dateEnv.service.submit(caller,randomUUID(),'old-publication',dated)).status,'blocked');
-  const featureEnv=environment({phase:(phase,payload:any)=>phase==='consolidate'?{summary:'Incorrect scope',sections:[{feature:'risk',title:'Risk',content:source.text,evidenceIds:payload.evidence.map((item:any)=>item.id)}],gaps:[]}:undefined});assert.equal((await featureEnv.service.submit(caller,randomUUID(),'disabled-feature',input)).status,'blocked');
-  const qaEnv=environment({phase:(phase,payload:any)=>phase==='qa'?{passed:false,issues:['The result needs substantive revision.'],evidenceIds:payload.result.evidence.map((item:any)=>item.id)}:undefined});const run=await qaEnv.service.submit(caller,randomUUID(),'qa-failure',input);assert.equal(run.status,'blocked');assert.equal(run.result?.qa.status,'failed');assert(qaEnv.db.learning.entries.some(entry=>entry.agentId==='a11'&&entry.outcome==='failure'));assert(!runSchema.safeParse({...run,status:'completed'}).success);
+  const dateEnv=environment();const dated={...input,missionRequest:{...input.missionRequest,searchScope:{...input.missionRequest.searchScope!,start:'2026-09-22T00:00:00Z'}}};assert.equal((await runAcceptedMission(dateEnv,randomUUID(),'old-publication',dated)).status,'blocked');
+  const featureEnv=environment({phase:(phase,payload:any)=>phase==='consolidate'?{summary:'Incorrect scope',sections:[{feature:'risk',title:'Risk',content:source.text,evidenceIds:payload.evidence.map((item:any)=>item.id)}],gaps:[]}:undefined});assert.equal((await runAcceptedMission(featureEnv,randomUUID(),'disabled-feature',input)).status,'blocked');
+  const qaEnv=environment({phase:(phase,payload:any)=>phase==='qa'?{passed:false,issues:['The result needs substantive revision.'],evidenceIds:payload.result.evidence.map((item:any)=>item.id)}:undefined});const run=await runAcceptedMission(qaEnv,randomUUID(),'qa-failure',input);assert.equal(run.status,'blocked');assert.equal(run.result?.qa.status,'failed');assert(qaEnv.db.learning.entries.some(entry=>entry.agentId==='a11'&&entry.outcome==='failure'));assert(!runSchema.safeParse({...run,status:'completed'}).success);
 });
 
 test('per-run definitions affect task fingerprints without overwriting saved skills and defaults',async()=>{
-  const env=environment();const run=await env.service.submit(caller,randomUUID(),'configuration-scope',input);const config=runConfiguration(env.db.state,'agent-1',run.id);assert(config.runArtifacts);assert.equal(env.db.state.agents[0].configuration.runArtifacts,undefined);assert.deepEqual((runConfiguration(env.db.state,'a1',run.id).resolvedSkills as {id:string}[]).map(skill=>skill.id),['refract']);
+  const env=environment();const run=await runAcceptedMission(env,randomUUID(),'configuration-scope',input);const config=runConfiguration(env.db.state,'agent-1',run.id);assert(config.runArtifacts);assert.equal(env.db.state.agents[0].configuration.runArtifacts,undefined);assert.deepEqual((runConfiguration(env.db.state,'a1',run.id).resolvedSkills as {id:string}[]).map(skill=>skill.id),['refract']);
 });
 
 test('the shared middleware and signature path policy excludes adjacent or encoded routes',()=>{
@@ -203,6 +203,7 @@ test('TraceGrid administrators can inspect machine mission diagnostics without c
 const localCaller=traceGridCaller(administrator);
 const localMission:Mission={name:'Controlled standalone mission',description:input.missionRequest.text,priority:'High',focus:['Documents'],startDate:'',endDate:'',confidence:85,features:{evidence:true},timeZone:'America/Los_Angeles',skillAssignments:[{agentId:'agent-1',skillIds:['refract']}]};
 function enableCollector(env:ReturnType<typeof environment>,id:string,name:string) {
+  if(env.db.state.agents.some(agent=>agent.id===id))return;
   env.db.state.agents.push({id,name,role:'Collection',enabled:true,missionIds:[],configuration:{skills:{skills:[],details:{},builtinSkillIds:[]}}});
   (env.db.learning.agentIds as string[]).push(id);
 }
@@ -210,28 +211,21 @@ function interactive(env:ReturnType<typeof environment>) {return createInteracti
 async function beginLocal(env:ReturnType<typeof environment>) {env.db.state.grants=[];return (await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(localMission),localMission)).record.run.id;}
 async function driveLocal(env:ReturnType<typeof environment>,id:string,observe?:(view:Awaited<ReturnType<ReturnType<typeof interactive>['view']>>)=>void) {
   const service=interactive(env);let view=await service.view(localCaller,id);
-  for(let index=0;index<40;index++){
-    if(view.execution==='plan-review'){view=await service.acceptPlan(localCaller,id,administrator);observe?.(view);continue;}
-    if(view.execution!=='ready')break;
-    view=await service.advance(localCaller,id,randomUUID());observe?.(view);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){
+      const review=view.planReview!;if(!review.plan.tasks.length)break;
+      await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);
+      view=await service.view(localCaller,id);
+    }else view=await service.advance(localCaller,id,randomUUID());
+    observe?.(view);
   }
   return view;
 }
+async function runAcceptedMission(env:ReturnType<typeof environment>,requestId:string,bodyDigest:string,missionInput:ConductorInput) {
+  const reservation=await env.store.conductorBegin(localCaller,requestId,bodyDigest,missionInput,{...localMission,features:missionInput.features});
+  return (await driveLocal(env,reservation.record.run.id)).run;
+}
 function localRequest(body:unknown,headers:Record<string,string>={}) {return new Request('https://tracegrid.example.org/api/missions',{method:'POST',headers:{'Content-Type':'application/json','sec-fetch-site':'same-origin',...headers},body:JSON.stringify(body)});}
-
-test('human plan review holds collector tasking until the collection plan is accepted',async()=>{
-  const env=environment({phase:(phase,payload:any)=>phase==='plan-review'?{reply:'I narrowed the task to the public report you named.',revise:true,tasks:[{agentId:'agent-1',toolId:env.db.state.tools[0].id,task:payload.message,sources:['web']}],gaps:['Human asked for a narrower task.'],blockers:[]}:undefined});
-  const id=await beginLocal(env);const service=interactive(env);
-  let view=await service.view(localCaller,id);
-  for(let index=0;index<6&&view.execution==='ready';index++)view=await service.advance(localCaller,id,randomUUID());
-  assert.equal(view.execution,'plan-review');assert.equal(view.run.status,'planning');assert(view.plan?.tasks.length);assert.equal(env.calls,0);assert.equal(env.db.state.tasks.length,1);
-  assert.equal(view.run.agents.some(agent=>agent.id==='agent-1'),false);
-  const discussed=await service.discussPlan(localCaller,id,randomUUID(),'Collect only the named public report.',administrator);
-  assert.equal(discussed.execution,'plan-review');assert.match(discussed.planChat.at(-1)?.content??'',/narrowed/);assert.match(discussed.plan?.tasks[0].task??'',/named public report/);
-  const accepted=await service.acceptPlan(localCaller,id,administrator);
-  assert.equal(accepted.execution,'ready');assert(accepted.run.agents.some(agent=>agent.id==='agent-1'&&agent.status==='Assigned for this mission'));
-  const finished=await driveLocal(env,id);assert.equal(finished.run.status,'completed');assert.equal(env.calls,1);
-});
 
 test('standalone intake authenticates locally, preserves mission scope and never executes on start, status or replay',async()=>{
   const env=environment();env.db.state.grants=[];const service=interactive(env);
@@ -342,15 +336,15 @@ test('changed task arguments invalidate prior approval in the standalone workflo
 
 test('concurrent execution commands cannot duplicate a generation and status observes the running agent',async()=>{
   const env=environment();const id=await beginLocal(env);const service=interactive(env);const original=env.clients.artifacts;
-  for(let index=0;index<12&&(await service.view(localCaller,id)).step!=='plan-review';index++)await service.advance(localCaller,id,randomUUID());
-  await service.acceptPlan(localCaller,id,administrator);
-  assert.equal((await service.view(localCaller,id)).step,'define-agents');
+  for(let index=0;index<8&&(await service.view(localCaller,id)).execution==='ready';index++)await service.advance(localCaller,id,randomUUID());
+  const review=(await service.view(localCaller,id)).planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);await service.advance(localCaller,id,randomUUID());
+  assert.equal((await service.view(localCaller,id)).step,'define-agents');const beforeGenerations=env.generations.length;
   let release!:()=>void;let entered!:()=>void;const started=new Promise<void>(resolve=>{entered=resolve;});const gate=new Promise<void>(resolve=>{release=resolve;});
   env.clients.artifacts=async context=>{entered();await gate;return original(context);};
   const commandId=randomUUID();const pending=service.advance(localCaller,id,commandId);await started;
   const live=await service.view(localCaller,id);assert.equal(live.execution,'running');assert(live.run.agents.some(agent=>/Generating AxiomForge/.test(agent.status)));
   const duplicate=await service.advance(localCaller,id,commandId);const competing=await service.advance(localCaller,id,randomUUID());assert.equal(duplicate.execution,'running');assert.equal(competing.execution,'running');
-  release();await pending;assert.equal(env.generations.length,2);assert.equal(env.calls,0);assert.equal((await service.view(localCaller,id)).execution,'ready');
+  release();await pending;assert.equal(env.generations.length,beforeGenerations+1);assert.equal(env.calls,0);assert.equal((await service.view(localCaller,id)).execution,'ready');
 });
 
 test('expired active steps are indeterminate while idle checkpoints resume only on an explicit command',async()=>{
@@ -382,16 +376,15 @@ test('planning checkpoints give context, definition, draft and review separate l
     const next=await service().advance(localCaller,id,command);
     assert.equal(next.execution,index===4?'plan-review':'ready');assert(env.generations.length-before<=1,'At most one generation per durable step');
   }
-  await service().acceptPlan(localCaller,id,administrator);
   const saved=env.db.state.conductorRuns![0];
-  assert.equal(saved.workflow?.step,'define-agents');assert.equal(reads.length,3);
+  assert.equal(saved.workflow?.step,'plan-review');assert.equal(reads.length,0);
   assert(saved.workflow?.planningContext);assert(saved.workflow?.plannerDraft?.tasks.length);
   assert.deepEqual(env.generations.map(item=>`${item.agentId}:${item.phase}`),['a2:specify','a2:plan','a1:plan']);
-  assert.equal(env.calls,0);assert.equal(saved.run.agents.find(agent=>agent.id==='a2')?.status,'Draft saved for Conductor review');
+  assert.equal(env.calls,0);assert.equal(saved.run.agents.find(agent=>agent.id==='a2')?.status,'Draft reviewed by the Conductor');
   const before=digest(env.db.rows);
   for(const command of commands)await service().advance(localCaller,id,command);
   await service().view(localCaller,id);
-  assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,3);assert.equal(reads.length,3);
+  assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,3);assert.equal(reads.length,0);
 });
 
 test('verified pre-dispatch planning pauses recover the saved draft but unknown outcomes cannot resume',async t=>{
@@ -442,19 +435,18 @@ test('verified pre-dispatch planning pauses recover the saved draft but unknown 
   assert.deepEqual(env.db.state.conductorRuns![0].run.agents.find(agent=>agent.id==='a2')!.artifacts,artifacts);
   assert.equal(env.generations.length,2);assert.equal(env.calls,0);
   await service.advance(localCaller,id,randomUUID());
-  const reviewed=await service.advance(localCaller,id,randomUUID());
-  assert.equal(reviewed.step,'plan-review');
-  const resumed=await service.acceptPlan(localCaller,id,administrator);
-  assert.equal(resumed.step,'define-agents');assert.equal(resumed.execution,'ready');
+  const resumed=await service.advance(localCaller,id,randomUUID());
+  assert.equal(resumed.step,'plan-review');assert.equal(resumed.execution,'plan-review');
   assert.deepEqual(env.generations.map(item=>`${item.agentId}:${item.phase}`),['a2:specify','a2:plan','a1:plan']);
   const review=env.db.state.cognitiveRuns!.at(-1)!;assert.equal(review.status,'succeeded');assert(review.method.revisionReason.includes('separate durable steps'));assert.equal(review.method.addressesFailures.length,1);
   assert.equal(resumed.planningRevisions[0].previousBlockers[0],LEGACY_STEP_NOT_STARTED);
 });
 
-test('explicit planning revision reuses the applied definition and never replays provider work',async()=>{
-  let blocked=true;const env=environment({phase:phase=>phase==='plan'&&blocked?{tasks:[],gaps:[],blockers:['Controlled source prerequisite is not ready']}:undefined});const id=await beginLocal(env);const first=await driveLocal(env,id);assert.equal(first.run.status,'blocked');assert(first.canReplan);const definitions=env.generations.filter(item=>item.phase==='specify'&&item.agentId==='a1').length;
-  const commandId=randomUUID();await env.store.conductorReplan(localCaller,id,commandId,administrator);assert.equal(env.calls,0);assert.equal((await interactive(env).view(localCaller,id)).execution,'ready');blocked=false;const done=await driveLocal(env,id);assert.equal(done.run.status,'completed');assert.equal(done.planningRevisions.length,1);assert.equal(env.generations.filter(item=>item.phase==='specify'&&item.agentId==='a1').length,definitions);
-  await env.store.conductorReplan(localCaller,id,commandId,administrator);assert.equal((await interactive(env).view(localCaller,id)).run.status,'completed');assert.equal(env.calls,1);await assert.rejects(()=>env.store.conductorReplan(localCaller,id,randomUUID(),administrator),{status:409});
+test('an empty proposal is revised through chat and returns to explicit acceptance',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[],gaps:[],blockers:['Controlled source prerequisite is not ready']}:phase==='plan-review'?{action:'revise',scope:'within',message:'The reviewed source is now available.',plan:{tasks:[{agentId:'agent-1',toolId:env.db.state.tools[0].id,task:'Collect the scoped original public research report.',sources:['web']}],gaps:[],blockers:[]}}:undefined});
+  const id=await beginLocal(env),first=await driveLocal(env,id);assert.equal(first.run.status,'planning');assert.equal(first.execution,'plan-review');assert.equal(env.calls,0);
+  const review=first.planReview!,commandId=randomUUID();const revised=await interactive(env).discuss(localCaller,id,commandId,review.revision,review.digest,'Refresh the proposal using the available reviewed source.',administrator);assert.equal(revised.execution,'plan-review');assert.equal(revised.planReview?.revision,2);
+  const done=await driveLocal(env,id);assert.equal(done.run.status,'completed');assert.equal(env.calls,1);assert(done.planReview?.accepted);
 });
 
 test('planning revision cannot reopen ambiguous work or cross the administrator boundary',async()=>{
