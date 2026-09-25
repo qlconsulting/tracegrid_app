@@ -64,7 +64,7 @@ export function extractionRequired(features: Partial<Record<Feature, boolean>>) 
   return on.has('visual') || on.has('temporal');
 }
 
-const artifactRequest = /\b(images?|videos?|audio|recordings?|code|source code|photographs?|screenshots?|diagrams?|pdfs?|documents?)\b/i;
+const artifactRequest = /\b(visual evidence|images?|videos?|audio|recordings?|code|source code|photographs?|screenshots?|diagrams?|pdfs?|documents?)\b/i;
 
 /** Images, video, audio, code, and similar requested artifacts require Artifact Extraction. */
 export function extractionRequested(request: string, features: Partial<Record<Feature, boolean>> = {}) {
@@ -77,7 +77,7 @@ export function decideAnalyticAgents(features: Partial<Record<Feature, boolean>>
   if (extractionRequested(request, features)) recommendation.push(EXTRACTION_AGENT_ID);
   const declined: string[] = [];
   const assigned = recommendation.filter(agentId => {
-    const notNeeded = past.some(note => note.text.includes(agentId) && /not needed|unnecessary/i.test(note.text));
+    const notNeeded = agentId!==EXTRACTION_AGENT_ID&&past.some(note => note.text.includes(agentId) && /not needed|unnecessary/i.test(note.text));
     if (notNeeded) declined.push(agentId);
     return !notNeeded;
   });

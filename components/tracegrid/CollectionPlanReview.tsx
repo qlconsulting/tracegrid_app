@@ -1,0 +1,45 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, LoaderCircle, MessageSquare, Send } from 'lucide-react';
+import type { MissionView } from '@/lib/tracegrid/conductor/interactive';
+import { sourceScopeGroups } from '@/lib/tracegrid/source-governance';
+import { useRuntimeRegistry } from './runtime-state';
+import { MissionConsole, missionCommand } from './MissionConsole';
+const sourceNames=new Map<string,string>(sourceScopeGroups.flatMap(group=>[...group.items].map(([id,label])=>[id,label] as [string,string])));
+
+export function CollectionPlanReview({runId,updatedAt}:{runId:string;updatedAt:string}) {
+  const {registry,refresh:refreshRegistry}=useRuntimeRegistry();
+  const [view,setView]=useState<MissionView|null>(null),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[executing,setExecuting]=useState(false);
+  const load=useCallback(async()=>{const response=await fetch(`/api/missions?runId=${encodeURIComponent(runId)}`,{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error?.message??'This plan is available only to its signed-in owner.');setView(current=>current&&current.run.updatedAt>data.run.updatedAt?current:data);return data as MissionView;},[runId]);
+  useEffect(()=>{let disposed=false;void load().catch(failure=>{if(!disposed)setError(failure.message);});return()=>{disposed=true;};},[load,updatedAt]);
+  const review=view?.planReview;
+  async function send() {
+    if(!review||busy||!message.trim())return;setBusy(true);setError('');
+    try{setView(await missionCommand({action:'discuss-plan',runId,commandId:crypto.randomUUID(),revision:review.revision,digest:review.digest,message:message.trim()}));setMessage('');await refreshRegistry();}
+    catch(failure){setError(failure instanceof Error?failure.message:'The discussion could not be confirmed. Refresh to inspect its saved response.');await load().catch(()=>undefined);}
+    finally{setBusy(false);}
+  }
+  async function accept() {
+    if(!review||busy)return;setBusy(true);setError('');
+    try{const next=await missionCommand({action:'accept-plan',runId,commandId:crypto.randomUUID(),revision:review.revision,digest:review.digest,accepted:true});setView(next);setExecuting(true);await refreshRegistry();}
+    catch(failure){setError(failure instanceof Error?failure.message:'Plan acceptance could not be confirmed.');await load().catch(()=>undefined);}
+    finally{setBusy(false);}
+  }
+  if(!review)return error?<p role="alert" className="rounded-xl border border-amber-500/30 p-4 text-sm text-amber-200">{error}</p>:null;
+  const waiting=!review.accepted;const locked=busy||view.execution==='running';
+  const agentName=(id:string)=>registry.agents.find(agent=>agent.id===id)?.name??id;
+  const toolName=(id:string)=>registry.tools.find(tool=>tool.id===id)?.title??id;
+  const gaps=[...review.plan.gaps,...review.plan.blockers];
+  return <section aria-label="Human collection plan review" className="space-y-5 rounded-xl border border-violet-500/30 bg-slate-950/40 p-5 sm:p-6">
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="mb-1 text-xs font-medium text-violet-300">Mission Conductor · plan version {review.revision}</p><h2 className="text-lg font-semibold text-white">{waiting?'Review your collection plan':'Accepted collection plan'}</h2><p role="status" className="mt-2 text-sm text-slate-300">{waiting?'Planning · waiting for your explicit acceptance':`Accepted by ${review.accepted!.email} · ${new Date(review.accepted!.at).toLocaleString()}`}</p></div>{review.accepted&&<CheckCircle2 className="text-green-400" size={21}/>}</header>
+    <p className="text-sm leading-6 text-slate-400">{waiting?'Discuss changes with the Mission Conductor below. Chat never approves the plan. Collection agents receive tasks only after you accept this version.':'This accepted version is retained with the mission. External tasks that can change data or spend credits still require their own exact-task approval.'}</p>
+    <dl className="grid gap-4 rounded-lg border border-slate-800 p-4 text-xs sm:grid-cols-3"><div><dt className="text-slate-500">Selected sources</dt><dd className="mt-1 leading-5 text-slate-200">{view.missionScope.sourceScope?.mode==='selected'?view.missionScope.sourceScope.sources.map(id=>sourceNames.get(id)??id).join(', '):'All authorized public source categories'}</dd></div><div><dt className="text-slate-500">Requested features</dt><dd className="mt-1 capitalize leading-5 text-slate-200">{Object.entries(view.missionScope.features).filter(([,enabled])=>enabled).map(([feature])=>feature).join(', ')}</dd></div><div><dt className="text-slate-500">Deliverable</dt><dd className="mt-1 leading-5 text-slate-200">{view.missionScope.deliverable?.format??'Mission report'}{view.missionScope.deliverable?.specifics&&<p className="mt-1 text-slate-400">{view.missionScope.deliverable.specifics}</p>}</dd></div></dl>
+    <div className="space-y-3"><h3 className="text-sm font-medium text-white">Proposed collection tasks · {review.plan.tasks.length}</h3>{review.plan.tasks.map((task,index)=><article key={`${index}:${task.agentId}`} className="min-w-0 rounded-lg border border-slate-800 p-4"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><h4 className="font-medium text-slate-200">{index+1}. {agentName(task.agentId)}</h4><span className="text-xs text-violet-300">{toolName(task.toolId)}</span></div><p className="mt-2 whitespace-pre-wrap break-words text-xs leading-6 text-slate-300">{task.task}</p><p className="mt-2 text-xs leading-5 text-slate-500">Sources: {task.sources.map(id=>sourceNames.get(id)??id).join(', ')}</p></article>)}</div>
+    <div className="rounded-lg border border-slate-800 p-4"><h3 className="text-sm font-medium text-white">Analysis and artifact extraction</h3><p className="mt-2 text-xs leading-5 text-slate-300">{review.analyticAssignment.length?review.analyticAssignment.map(agentName).join(' · '):'No additional analytic or extraction specialist requested. Validated collection goes to QA.'}</p></div>
+    <div className="rounded-lg border border-slate-800 p-4"><h3 className="text-sm font-medium text-white">Coverage gaps and Conductor decisions</h3>{gaps.length?<ul className="mt-2 list-disc space-y-2 pl-4 text-xs leading-5 text-slate-400">{gaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul>:<p className="mt-2 text-xs text-slate-400">No planning gaps reported. Evidence and final coverage still require validation and QA.</p>}</div>
+    <div className="space-y-3"><h3 className="flex items-center gap-2 text-sm font-medium text-white"><MessageSquare size={16}/>Discuss this plan with the Mission Conductor</h3><div aria-live="polite" className="max-h-96 space-y-3 overflow-y-auto">{review.messages.map((item,index)=><div key={`${item.commandId}:${index}`} className={`rounded-lg border p-3 text-sm ${item.role==='user'?'border-slate-700 bg-slate-900':'border-violet-500/20 bg-violet-500/5'}`}><p className="mb-1 text-xs text-slate-500">{item.role==='user'?'You':'Mission Conductor'} · version {item.revision}</p><p className="whitespace-pre-wrap break-words leading-6 text-slate-300">{item.text}</p></div>)}</div>{waiting&&<form onSubmit={event=>{event.preventDefault();void send();}} className="space-y-3"><label htmlFor="plan-discussion" className="block text-xs text-slate-400">Ask about the proposal or request a change within the selected sources and authorized tools.</label><textarea id="plan-discussion" value={message} disabled={locked} onChange={event=>setMessage(event.target.value)} maxLength={2000} rows={3} placeholder="What would you like the Conductor to change or explain?" className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-white placeholder:text-slate-500 disabled:opacity-50"/><button disabled={locked||!message.trim()} className="flex items-center gap-2 rounded-lg border border-violet-500/40 px-4 py-2 text-sm text-violet-200 disabled:opacity-50">{busy?<LoaderCircle size={15} className="animate-spin"/>:<Send size={15}/>}Send to Conductor</button></form>}</div>
+    {error&&<p role="alert" className="text-sm text-amber-200">{error}</p>}
+    {waiting?<div className="border-t border-slate-800 pt-4"><button onClick={()=>void accept()} disabled={locked||!review.plan.tasks.length||Boolean(review.plan.blockers.length)} className="rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-500 disabled:opacity-40">Accept plan and begin execution</button><p className="mt-2 text-xs text-slate-500">Only the signed-in mission owner can accept. Changes require review of the new version.</p></div>:!executing&&view.execution==='ready'?<button onClick={()=>setExecuting(true)} className="rounded-lg border border-violet-500/40 px-4 py-2 text-sm text-violet-200">Continue accepted mission</button>:null}
+    {executing&&<MissionConsole runId={runId} autoStart onClose={()=>setExecuting(false)} closeLabel="Back to collection plan"/>}
+  </section>;
+}

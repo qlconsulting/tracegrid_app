@@ -266,6 +266,7 @@ Available tables (id → name → schema file):
 - `tblfi4HjzZPtyegFzH4` → Sentiment Analysis Agent — Failure → `schema/table-tblfi4HjzZPtyegFzH4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblfi4HjzZPtyegFzH4"`)
 - `tblJuD9N3rLLnbtoGW6` → Mission Conductor — Failure → `schema/table-tblJuD9N3rLLnbtoGW6.json` (SQL: `"bsefETWqluitbiLBUXL"."tblJuD9N3rLLnbtoGW6"`)
 - `tblflXbmIg47zylRcZv` → Planning Agent — Success → `schema/table-tblflXbmIg47zylRcZv.json` (SQL: `"bsefETWqluitbiLBUXL"."tblflXbmIg47zylRcZv"`)
+- `tblxJ17aow4CuFJ7xCT` → Command Source Reference → `schema/table-tblxJ17aow4CuFJ7xCT.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxJ17aow4CuFJ7xCT"`)
 - `tblAZ3kiy9z5nZammqU` → Mission Tool Map → `schema/table-tblAZ3kiy9z5nZammqU.json` (SQL: `"bsefETWqluitbiLBUXL"."tblAZ3kiy9z5nZammqU"`)
 - `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
