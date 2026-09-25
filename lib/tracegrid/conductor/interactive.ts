@@ -19,6 +19,7 @@ import { publishMissionRepository, readMissionRepository } from '../mission-repo
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
+import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { z } from 'zod';
 
 const roles = [
@@ -105,7 +106,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);
           if(!result.blockers.length){
             const widened=widenCollectionPlan(result.tasks,result.gaps,scope,catalog.tools);
-            result.tasks=widened.tasks;result.gaps=widened.gaps;
+            result.tasks=applyExternalSearchDirective(widened.tasks);result.gaps=widened.gaps;
             assertAgentAssignments(result.tasks,result.gaps,scope,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));
           }
           return result;
@@ -174,7 +175,20 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const key=`${task.agentId}:${flow.index}`;
         const attempts=(flow.searchAgain??= {})[key]??0;
         const decision=decisions.includes(NO_CREDIBLE_SOURCE)?'no-credible-source':decisions.includes('search-again')?'search-again':'keep';
-        if(switchedTool){/* The same task is prepared again with the replacement tool. */}
+        let repeatSearch=false;
+        if(!switchedTool&&invocation.status==='succeeded'&&task.duty!=='extract'){
+          const queued=queueSourceReplicas(flow.plan!.tasks,flow.index,returned.flatMap(item=>identifiedSources(item.data)));
+          flow.plan!.tasks=queued.tasks;
+          if(queued.overflow)flow.plan!.gaps.push(`${task.agentId} found more sources than the replica limit. Remaining sources were not assigned.`.slice(0,2000));
+          const continuationKey=`${task.agentId}:${flow.index}`;
+          const continuations=(flow.searchContinuations??= {})[continuationKey]??0;
+          if(returned.some(item=>searchShouldContinue(item.data))&&continuations<SEARCH_CONTINUE_LIMIT){
+            flow.searchContinuations![continuationKey]=continuations+1;
+            repeatSearch=true;flow.taskId=undefined;flow.step='prepare-task';
+            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Continuing the source search.'}:agent);
+          }
+        }
+        if(switchedTool||repeatSearch){/* The same task is prepared again. */}
         else if(invocation.status==='succeeded'&&collectionSearchStep(attempts,decision)==='search-again'){
           flow.searchAgain[key]=attempts+1;
           if(!task.task.includes(SEARCH_AGAIN_DIRECTIVE))task.task=`${task.task} ${SEARCH_AGAIN_DIRECTIVE}`.slice(0,3000);
@@ -183,7 +197,9 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         } else {
           if(decision==='no-credible-source')flow.plan!.gaps.push(`Task ${flow.taskId}: No credible source remains.`.slice(0,2000));
           else if(decision==='search-again')flow.plan!.gaps.push(`Task ${flow.taskId}: Repeated a source another agent already provided. ${NO_FAILURE_NOTE}`.slice(0,2000));
-          run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:invocation.status==='succeeded'?(decision==='search-again'?'New source still required. Failure was not recorded.':'Intelligence collected · validation pending'):'Collection gap recorded; reviewing remaining assignments'}:agent);
+          const next=flow.plan!.tasks[flow.index+1];
+          const disseminated=task.duty==='extract'&&!(next&&next.duty==='extract'&&next.agentId===task.agentId);
+          run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:invocation.status==='succeeded'?(disseminated?'Disseminated source extracts from replica collectors.':decision==='search-again'?'New source still required. Failure was not recorded.':'Intelligence collected · validation pending'):'Collection gap recorded; reviewing remaining assignments'}:agent);
           flow.index++;flow.taskId=undefined;
         }
         if(flow.index<flow.plan!.tasks.length)flow.step='prepare-task';

@@ -254,6 +254,16 @@ test('confirmed collection failure uses only the next planned alternative and re
   env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));assert.equal(env.db.state.grants.length,2);assert(env.db.state.grants.every(grant=>grant.enabled&&grant.agentId==='agent-1'));
 });
 
+test('an external collector queues a replica extract for each source it finds',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'agent-1',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?{passed:true,findings:payload.evidence.map((item:{id:string;text:string})=>{const url=item.text.includes(source.url)?source.url:'https://evidence.example.org/a';const quote=item.text.includes(source.text)?source.text:url;return {evidenceId:item.id,relevant:true,quote,sourceUrl:url,sourceCategory:'web',publishedAt:null,publishedAtQuote:null,governance:{claim:quote.slice(0,2000),sourceWeight:'Moderate',weightingRationale:'The original report directly documents its own program announcement; independent operational verification is not available.',evidenceStatus:'Validated',independenceStatus:'Unknown',validationStatus:'Validated',confidenceContribution:'Slightly Increases'}};}),issues:[]}:undefined});
+  let calls=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();calls++;return {data:calls===1?{signals:['https://evidence.example.org/a','https://evidence.example.org/b']}:source};}};
+  const view=await driveLocal(env,await beginLocal(env));
+  assert.equal(view.run.status,'completed');assert.equal(calls,3);
+  const tasks=env.db.state.conductorRuns![0].workflow!.plan!.tasks;
+  assert.deepEqual(tasks.filter(task=>task.duty==='extract').map(task=>task.sourceRef),['https://evidence.example.org/a','https://evidence.example.org/b']);
+  assert.equal(tasks.filter(task=>task.duty==='extract').every(task=>task.agentId==='agent-1'&&task.toolId===env.db.state.tools[0].id),true);
+});
+
 test('a failed collector runs once more with a different tool',async()=>{
   const env=environment();
   const first=env.db.state.tools[0];env.db.state.tools.push({...first,id:'alternate-tool',remoteName:'alternate_lookup',title:'Alternate public lookup'});const calls:string[]=[];

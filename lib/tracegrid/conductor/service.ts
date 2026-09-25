@@ -20,6 +20,7 @@ import { missionToolMap, type ToolMapRow } from '../tool-map';
 import { projectedRun, validGrant } from './store';
 import { evidenceGovernanceSchema } from '../source-governance';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
+import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 
 type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
@@ -32,7 +33,7 @@ export type ConductorClients={
   artifacts(context:CognitiveContext):Promise<z.infer<typeof artifactsSchema>>;
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };
-export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
+export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32),duty:z.enum(['search','extract']).optional(),sourceRef:z.string().max(300).optional()}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
 export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
@@ -122,7 +123,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
         for(const task of candidate.tasks){if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
         if(!candidate.blockers.length){
           const widened=widenCollectionPlan(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,catalog.tools);
-          candidate.tasks=widened.tasks;candidate.gaps=widened.gaps;
+          candidate.tasks=applyExternalSearchDirective(widened.tasks);candidate.gaps=widened.gaps;
           assertAgentAssignments(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,agentReference);
         }
         return candidate;
@@ -133,6 +134,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',checkedPlan.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
       for(const agent of run.agents.filter(item=>!item.artifacts))await define(agent.id);
       completed('specifying');await stage('collecting','collecting');
+      const searchContinuations:Record<string,number>={};
       for(let index=0;index<checkedPlan.tasks.length;index++){
         const task=checkedPlan.tasks[index];let switched=false;
         while(true){
@@ -146,7 +148,23 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
           const invocation=await runtime.execute(taskId);
           if(invocation.status==='indeterminate'||invocation.status==='running')throw new RuntimeFailure('timeout','Collection outcome is uncertain. No alternative or retry was dispatched.',409);
           if(invocation.status==='blocked')throw new RuntimeFailure(invocation.error?.code??'permission_denied',invocation.error?.message??'The task is blocked by current authorization.',409);
-          if(invocation.status==='succeeded'){run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'collected'}:agent);await save();break;}
+          if(invocation.status==='succeeded'){
+            const collected=await store.conductorEvidence(caller,run.id);
+            const returned=collected.filter(item=>item.invocationId===invocation.id);
+            const queued=queueSourceReplicas(checkedPlan.tasks,index,returned.flatMap(item=>identifiedSources(item.data)));
+            checkedPlan.tasks=queued.tasks;
+            if(queued.overflow)checkedPlan.gaps.push(`${task.agentId} found more sources than the replica limit. Remaining sources were not assigned.`.slice(0,2000));
+            const continuationKey=`${task.agentId}:${index}`;
+            const continuations=searchContinuations[continuationKey]??0;
+            const again=task.duty!=='extract'&&returned.some(item=>searchShouldContinue(item.data))&&continuations<SEARCH_CONTINUE_LIMIT;
+            if(again)searchContinuations[continuationKey]=continuations+1;
+            const next=checkedPlan.tasks[index+1];
+            const disseminated=task.duty==='extract'&&!(next&&next.duty==='extract'&&next.agentId===task.agentId);
+            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:again?'Continuing the source search.':disseminated?'Disseminated source extracts from replica collectors.':'collected'}:agent);
+            await save();
+            if(again)index--;
+            break;
+          }
           checkedPlan.gaps.push(`Task ${taskId}: ${invocation.error?.message??'Confirmed collection failure'}`.slice(0,2000));
           const next=checkedPlan.tasks[index+1];
           const plannedAlternate=Boolean(next&&next.agentId===task.agentId&&next.toolId!==task.toolId);
