@@ -68,7 +68,7 @@
       "computedHash": "eebeb4157c04844a6fefcea178e510b8f271b65ded99af259a81b037883be609"
     },
     "transcript-intelligence": {
-      "source": "ScrapeCreators/social-media-research-skills",
+      "source": "scrapecreators/social-media-research-skills",
       "sourceType": "github",
       "skillPath": "skills/transcript-intelligence/SKILL.md",
       "computedHash": "df51dbcd37c57fda737e1577a376e52cb1a8e203ba9094a467960c7cba50ed6b"
