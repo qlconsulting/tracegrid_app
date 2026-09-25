@@ -1,5 +1,5 @@
 # Optimized VADER lexicon extension for TraceGrid.
-# Auto-calibrated by src/simulation.py on 2026-09-25T23:37:19.674937+00:00.
+# Auto-calibrated by src/simulation.py on 2026-09-25T23:56:04.930796+00:00.
 # Format: token<TAB>valence<TAB>std<TAB>category.
 
 # bias
@@ -22,10 +22,10 @@ supposedly	-0.900	0.500	deception
 
 # disinformation
 astroturf	-2.500	0.600	disinformation
-conspiracy	-2.800	0.700	disinformation
+conspiracy	-2.300	0.700	disinformation
 disinformation	-2.700	0.600	disinformation
 propaganda	-2.600	0.600	disinformation
-pseudoscience	-2.900	0.600	disinformation
+pseudoscience	-2.400	0.600	disinformation
 state-controlled	-1.900	0.600	disinformation
 
 # misinformation

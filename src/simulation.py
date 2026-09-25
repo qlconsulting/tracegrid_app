@@ -143,6 +143,9 @@ class StressConfig:
     validation_rows: int = 300_000
     bootstrap_ci_iterations: int = 400
     bootstrap_ci_sample: int = 15_000
+    min_margin_fraction: float = 0.0
+    exclude_template_terms: bool = True
+    proportional_calibration: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -456,12 +459,19 @@ _worker_pools: TokenPools | None = None
 _worker_tailored: set[str] = set()
 
 
-def worker_init(features_path: str, lexicon_paths: list[str]) -> None:
+def worker_init(
+    features_path: str,
+    lexicon_paths: list[str],
+    min_margin_fraction: float = 0.0,
+    exclude_template_terms: bool = False,
+) -> None:
     global _worker_engine, _worker_pools, _worker_tailored
     _worker_engine = TailoredLexiconEngine(
         config=EngineConfig(
             lexicon_paths=[Path(p) for p in lexicon_paths],
             features_path=Path(features_path),
+            min_margin_fraction=min_margin_fraction,
+            exclude_template_terms=exclude_template_terms,
         )
     )
     _worker_pools = load_token_pools(Path(features_path))
@@ -675,12 +685,15 @@ def run_batches(
     lexicon_paths: list[Path],
     base_seed: int,
     label: str = "stress",
+    min_margin_fraction: float = 0.0,
+    exclude_template_terms: bool = False,
 ) -> tuple[dict, dict]:
     plan = _plan_batches(iterations, batch_size, workers, base_seed)
     total_target = sum(size for size, _ in plan)
     start = time.time()
     print(
-        f"[{label}] {total_target} rows | {workers} workers | {len(plan)} batches | batch_size={batch_size}",
+        f"[{label}] {total_target} rows | {workers} workers | {len(plan)} batches | batch_size={batch_size}"
+        f" | min_margin={min_margin_fraction} exclude_templates={exclude_template_terms}",
         file=sys.stderr,
     )
     batches: list[dict] = []
@@ -689,7 +702,12 @@ def run_batches(
     with ProcessPoolExecutor(
         max_workers=workers,
         initializer=worker_init,
-        initargs=(str(features_path), [str(p) for p in lexicon_paths]),
+        initargs=(
+            str(features_path),
+            [str(p) for p in lexicon_paths],
+            min_margin_fraction,
+            exclude_template_terms,
+        ),
     ) as pool:
         futures = {
             pool.submit(worker_batch, size, seed): size
@@ -899,6 +917,7 @@ def calibration_step(
     token_stats: dict[str, dict],
     tailored_entries: dict[str, TailoredEntry],
     min_appearances: int,
+    proportional: bool = False,
 ) -> list[dict]:
     adjustments: list[dict] = []
     for token, entry in tailored_entries.items():
@@ -917,24 +936,29 @@ def calibration_step(
         current = entry.valence
         proposed = current
         reason = None
-        # Under-firing: token is meant to steer toward its category but the
-        # classifier picks something else more often than it picks the
-        # intended category.
         if agreement < 0.35 and gt_alignment > 0.20 and current != 0:
             direction = 1 if current > 0 else -1
-            proposed = current + direction * 0.5
+            if proportional:
+                gap = 0.5 - agreement
+                magnitude = min(1.5, max(0.3, gap * 3.0))
+            else:
+                magnitude = 0.5
+            proposed = current + direction * magnitude
             reason = (
                 f"under-firing agreement={agreement:.2f} correct_rate={correct_rate:.2f}; "
-                f"intensified valence toward {'+' if direction > 0 else '-'}"
+                f"intensified valence by {magnitude:+.2f}"
             )
-        # Over-firing: token pulls toward its category even when ground truth is
-        # something else, dragging accuracy down.
         elif agreement > 0.75 and correct_rate < 0.50:
             direction = -1 if current > 0 else 1
-            proposed = current + direction * 0.5
+            if proportional:
+                gap = agreement - 0.5
+                magnitude = min(1.5, max(0.3, gap * 3.0))
+            else:
+                magnitude = 0.5
+            proposed = current + direction * magnitude
             reason = (
                 f"over-firing agreement={agreement:.2f} correct_rate={correct_rate:.2f}; "
-                f"dampened toward zero"
+                f"dampened toward zero by {magnitude:+.2f}"
             )
         else:
             continue
@@ -1224,6 +1248,8 @@ def run_pipeline(config: StressConfig) -> dict:
         lexicon_paths=list(config.lexicon_paths),
         base_seed=config.seed,
         label="baseline",
+        min_margin_fraction=config.min_margin_fraction,
+        exclude_template_terms=config.exclude_template_terms,
     )
     baseline_bootstrap = bootstrap_macro_f1(
         baseline_aggregate["confusion"],
@@ -1251,7 +1277,10 @@ def run_pipeline(config: StressConfig) -> dict:
     calibration_stats = baseline_aggregate["token_stats"]
     for pass_index in range(config.calibration_iterations):
         pass_adjustments = calibration_step(
-            calibration_stats, tailored_entries, config.calibration_min_appearances
+            calibration_stats,
+            tailored_entries,
+            config.calibration_min_appearances,
+            proportional=config.proportional_calibration,
         )
         if not pass_adjustments:
             break
@@ -1284,6 +1313,8 @@ def run_pipeline(config: StressConfig) -> dict:
         lexicon_paths=[OPTIMIZED_LEXICON],
         base_seed=config.seed + 5000,
         label="validation",
+        min_margin_fraction=config.min_margin_fraction,
+        exclude_template_terms=config.exclude_template_terms,
     )
     validation_bootstrap = bootstrap_macro_f1(
         validation_aggregate["confusion"],
@@ -1304,7 +1335,10 @@ def run_pipeline(config: StressConfig) -> dict:
     # Classification stability probe (single-process; uses the calibrated lexicon)
     stability_engine = TailoredLexiconEngine(
         config=EngineConfig(
-            lexicon_paths=[OPTIMIZED_LEXICON], features_path=config.features_path
+            lexicon_paths=[OPTIMIZED_LEXICON],
+            features_path=config.features_path,
+            min_margin_fraction=config.min_margin_fraction,
+            exclude_template_terms=config.exclude_template_terms,
         )
     )
     stability_pools = load_token_pools(config.features_path)
@@ -1411,6 +1445,19 @@ def parse_args(argv: list[str] | None = None) -> StressConfig:
     parser.add_argument("--validation-rows", type=int, default=300_000)
     parser.add_argument("--bootstrap-ci-iterations", type=int, default=400)
     parser.add_argument("--bootstrap-ci-sample", type=int, default=15_000)
+    parser.add_argument("--min-margin", type=float, default=0.0,
+                        help="Fraction of the top framework score the runner-up must trail by; "
+                             "otherwise the classifier falls back to neutral. 0 disables.")
+    parser.add_argument("--exclude-templates", dest="exclude_templates",
+                        action="store_true", default=True,
+                        help="Filter MBFC template tokens out of the framework classifier "
+                             "(on by default; validated to add +2.6 F1 points).")
+    parser.add_argument("--keep-templates", dest="exclude_templates",
+                        action="store_false",
+                        help="Keep MBFC template tokens in the framework classifier "
+                             "(restores the pre-tuning behaviour).")
+    parser.add_argument("--proportional-calibration", action="store_true",
+                        help="Scale calibration nudge proportionally to the agreement gap.")
     args = parser.parse_args(argv)
     return StressConfig(
         iterations=args.iterations,
@@ -1426,6 +1473,9 @@ def parse_args(argv: list[str] | None = None) -> StressConfig:
         validation_rows=args.validation_rows,
         bootstrap_ci_iterations=args.bootstrap_ci_iterations,
         bootstrap_ci_sample=args.bootstrap_ci_sample,
+        min_margin_fraction=args.min_margin,
+        exclude_template_terms=args.exclude_templates,
+        proportional_calibration=args.proportional_calibration,
     )
 
 

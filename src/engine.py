@@ -51,12 +51,50 @@ MEDIUM_THRESHOLDS = {
 TOKEN_PATTERN = re.compile(r"[A-Za-z][A-Za-z']+")
 
 
+TEMPLATE_EXCLUDE_TERMS: frozenset[str] = frozenset({
+    "outlet",
+    "rated",
+    "factual",
+    "reporting",
+    "label",
+    "website",
+    "press",
+    "freedom",
+    "mixed",
+    "factual reporting",
+    "bias right",
+    "bias left",
+    "rated bias",
+    "press freedom",
+    "reporting label",
+    "website rated",
+    "com factual",
+    "com factual reporting",
+    "usa website",
+    "factual reporting label",
+    "rated bias right",
+    "rated bias left",
+    "bias factual reporting",
+    "website rated bias",
+    "com factual reporting",
+    "usa website rated",
+    "reporting low press",
+    "factual reporting low",
+    "center factual reporting",
+    "right factual reporting",
+    "left factual reporting",
+})
+
+
 @dataclass
 class EngineConfig:
     lexicon_paths: list[Path] = field(default_factory=list)
     features_path: Path | None = None
     thresholds: dict = field(default_factory=lambda: deepcopy(MEDIUM_THRESHOLDS))
     max_text_length: int = 20_000
+    min_margin_fraction: float = 0.0
+    exclude_template_terms: bool = False
+    template_exclude: frozenset[str] = field(default_factory=lambda: TEMPLATE_EXCLUDE_TERMS)
 
 
 class TailoredLexiconEngine:
@@ -265,7 +303,7 @@ class TailoredLexiconEngine:
         polarity = self.analyzer.polarity_scores(clipped)
         sentiment = self._sentiment_label(polarity["compound"], medium)
         framework_scores = self._framework_scores(clipped)
-        framework_category = self._pick_framework(framework_scores, medium)
+        framework_category, confidence = self._pick_framework(framework_scores, medium)
         return {
             "valid": True,
             "medium": medium,
@@ -273,6 +311,7 @@ class TailoredLexiconEngine:
             "sentiment": sentiment,
             "framework_category": framework_category,
             "framework_scores": framework_scores,
+            "confidence": confidence,
         }
 
     def _sentiment_label(self, compound: float, medium: str) -> str:
@@ -288,8 +327,11 @@ class TailoredLexiconEngine:
         bigrams = [f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)]
         trigrams = [f"{tokens[i]} {tokens[i + 1]} {tokens[i + 2]}" for i in range(len(tokens) - 2)]
         seen = tokens + bigrams + trigrams
+        exclude = self.config.template_exclude if self.config.exclude_template_terms else None
         scores: dict[str, float] = {c: 0.0 for c in FRAMEWORK_CATEGORIES}
         for term in seen:
+            if exclude and term in exclude:
+                continue
             cats = self._token_to_categories.get(term)
             if not cats:
                 continue
@@ -297,12 +339,23 @@ class TailoredLexiconEngine:
                 scores[category] += weight
         return {cat: round(score, 6) for cat, score in scores.items()}
 
-    def _pick_framework(self, scores: dict[str, float], medium: str) -> str:
+    def _pick_framework(self, scores: dict[str, float], medium: str) -> tuple[str, float]:
         threshold = self.config.thresholds[medium]["framework_min_score"]
-        best = max(scores.items(), key=lambda item: (item[1], -FRAMEWORK_CATEGORIES.index(item[0])))
-        if best[1] < threshold:
-            return "neutral"
-        return best[0]
+        ranked = sorted(
+            scores.items(),
+            key=lambda item: (-item[1], FRAMEWORK_CATEGORIES.index(item[0])),
+        )
+        top_cat, top_score = ranked[0]
+        second_score = ranked[1][1] if len(ranked) > 1 else 0.0
+        confidence = 0.0
+        if top_score > 0:
+            confidence = round((top_score - second_score) / top_score, 6)
+        if top_score < threshold:
+            return "neutral", confidence
+        margin_needed = self.config.min_margin_fraction * top_score
+        if margin_needed > 0 and (top_score - second_score) < margin_needed:
+            return "neutral", confidence
+        return top_cat, confidence
 
     # ------------------------------------------------------------------
     # Introspection
