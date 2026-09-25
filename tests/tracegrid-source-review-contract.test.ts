@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+import Ajv from 'ajv';
+import { generateSourceReview, type GenerationContext } from '../lib/tracegrid/ai';
+import { emptyMission } from '../lib/tracegrid/intelligence-types';
+import { groundSourceReview } from '../lib/tracegrid/intake/prefill';
+import { sourceReviewModelSchema, sourceReviewSchema } from '../lib/tracegrid/intake/prefill-contracts';
+
+const source='NASA launched Apollo 11 on July 16, 1969. Neil Armstrong commanded Apollo 11. The crew explored the Moon.';
+const mission={...emptyMission,supportingMaterial:source};
+const cue=(value:string)=>({value,quote:value,origin:'source' as const});
+const output=()=>({summary:'NASA describes the Apollo 11 mission.',descriptors:{who:cue('NASA'),what:cue('Apollo 11'),when:cue('July 16, 1969'),where:cue('Moon'),why:null},suggestions:{name:null,description:null,startDate:null,endDate:null,focus:null,keywords:null,sourceScope:null,timeZone:null},ingestion:{domain:'Apollo 11',domainQuote:'NASA launched Apollo 11 on July 16, 1969.',findings:{who:cue('NASA'),what:cue('Apollo 11'),when:null,where:null,why:null}}});
+const context:GenerationContext={review:{agentId:'a1',reviewedAt:new Date().toISOString(),successCount:0,failureCount:0,repositoryDigest:'test',methodKey:'test',reusedSuccessKey:null,matchedFailureKeys:[],relevantSuccesses:[],relevantFailures:[]},configuration:{},agents:[],evidence:[]};
+const originalFetch=globalThis.fetch,originalBase=process.env.TEABLE_AI_API_BASE_URL,originalKey=process.env.TEABLE_AI_API_KEY;
+afterEach(()=>{globalThis.fetch=originalFetch;if(originalBase===undefined)delete process.env.TEABLE_AI_API_BASE_URL;else process.env.TEABLE_AI_API_BASE_URL=originalBase;if(originalKey===undefined)delete process.env.TEABLE_AI_API_KEY;else process.env.TEABLE_AI_API_KEY=originalKey;});
+function wire(value:unknown){const calls:Record<string,any>[]=[];process.env.TEABLE_AI_API_BASE_URL='https://source-review.test';process.env.TEABLE_AI_API_KEY='controlled-key';globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled-model',label:'Controlled model',isInstance:true}]});assert.equal(url,'https://source-review.test/v1/messages');calls.push(JSON.parse(String(init?.body)));return Response.json({id:'controlled-response',type:'message',role:'assistant',model:'controlled-model',content:[{type:'tool_use',id:'controlled-tool',name:'review_intake_source',input:value}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:1,output_tokens:1}});};return calls;}
+
+test('the actual model wire accepts grounded output and null dates using the runtime contract',async()=>{
+ const raw=output(),calls=wire(raw);const result=await generateSourceReview(mission,context);assert.equal(result.count,4);assert(sourceReviewSchema.safeParse(result).success);assert.equal(calls.length,1);
+ const tool=calls[0].tools[0],validate=new Ajv({strict:false}).compile(tool.input_schema);assert(validate(raw),JSON.stringify(validate.errors));assert(sourceReviewModelSchema.safeParse(raw).success);
+ assert(!validate({...raw,reviewedAt:'model-invented'}));assert(!validate({...raw,suggestions:{...raw.suggestions,startDate:{value:'July 16, 1969',quote:'July 16, 1969'}}}));
+ assert(!validate({...raw,suggestions:{...raw.suggestions,timeZone:{value:null,quote:null}}}));
+ assert(!JSON.stringify(result).includes('controlled-key'));
+});
+
+test('malformed optional date and zone envelopes are withheld without another model call',async()=>{
+ for(const invalid of ['null',{value:null,quote:null},{value:'',quote:''},undefined]){
+  const raw={...output(),suggestions:{...output().suggestions,startDate:invalid,endDate:invalid,timeZone:invalid}};
+  const calls=wire(raw),result=await generateSourceReview(mission,context);assert.equal(calls.length,1);assert.equal(result.count,4);
+  for(const field of ['startDate','endDate','timeZone'] as const)assert.equal(result.suggestions[field],null);
+  assert(sourceReviewSchema.safeParse(result).success);assert.equal(raw.suggestions.startDate,invalid);
+ }
+});
+
+test('withheld candidates cannot smuggle unsupported dates or time zones into a source review',()=>{
+ const raw={...output(),suggestions:{...output().suggestions,startDate:{value:'1969-07-16',quote:'July 16, 1969'},endDate:{value:'1969-02-30',quote:source},timeZone:{value:'Europe/London',quote:source}}};
+ const result=groundSourceReview(raw,mission);assert.equal(result.suggestions.startDate,null);assert.equal(result.suggestions.endDate,null);assert.equal(result.suggestions.timeZone,null);
+});
+
+test('unexpected root fields and malformed required source content remain terminal schema errors',async()=>{
+ for(const raw of [{...output(),ready:true},{...output(),descriptors:null},{...output(),suggestions:[]},{...output(),summary:''}]){
+  const calls=wire(raw);await assert.rejects(()=>generateSourceReview(mission,context),/invalid response schema/);assert.equal(calls.length,1);
+ }
+});

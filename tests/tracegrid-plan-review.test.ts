@@ -29,6 +29,13 @@ test('incoming saved proposals retain their discussion and migrate only on an ex
   const review=view.planReview!;await env.store.conductorAcceptPlan(ownerCaller,id,randomUUID(),review.revision,review.digest,owner);assert.equal(env.state.conductorRuns![0].workflow?.review?.accepted?.subject,ownerCaller.subject);assert.equal(env.calls,0);
 });
 
+test('native mission names remain consistent in review and historical registry projections',async()=>{
+ const env=planEnvironment(),id=await beginReview(env),saved=env.state.missions.find(item=>item.id===id)!;
+ assert.equal(saved.name,reviewMission.name);assert.equal((await env.service.view(ownerCaller,id)).name,reviewMission.name);
+ saved.name='Historical objective used as a label';const before=digest(env.rows);
+ const registry=await env.store.registry(owner);assert.equal(registry.missions.find(item=>item.id===id)!.name,reviewMission.name);assert.equal(digest(env.rows),before);
+});
+
 test('intake and planning stop at durable human review without collectors, grants, provider calls or page reads',async()=>{
   const env=planEnvironment();const id=await beginReview(env);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
   const view=await toReview(env,id);assert.equal(view.execution,'plan-review');assert.equal(view.run.status,'planning');assert.equal(view.step,'plan-review');assert(view.planReview);assert.equal(view.lifecycle,null);

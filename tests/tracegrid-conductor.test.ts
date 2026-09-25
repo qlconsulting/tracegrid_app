@@ -361,6 +361,22 @@ test('failed QA and empty provider metadata never produce a completed standalone
   const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'blocked');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
 });
 
+test('a repaired AxiomForge endpoint permits a new definition only for known availability failures',async()=>{
+ for(const scenario of ['ready','unavailable','unknown-failure']){
+  const env=environment();env.clients.preflight=async()=>[];
+  const failure={key:'17d6e0b8acec923719f7c39a82097adf21b3397f4523b1af1b3bf63d05538ec8',agentId:'a6',sourceAgentId:'a6',outcome:'failure' as const,method:{family:'conductor:specify',approach:'Historical definition',steps:[],validation:[],contract:{phase:'specify',version:4},configurationDigest:'historical',parameterShape:{},revisionReason:'',addressesFailures:[]},runId:'historical',taskId:'historical',missionId:'historical',recordedAt:'2026-09-23T20:41:45.100Z',result:scenario==='unknown-failure'?'Unknown generation outcome':'AxiomForge’s agent API is not available. Restore its standalone app and authenticated agent route before generating specifications.',lesson:'Check the standalone API.',status:'failed'};
+  env.learning.entries.push(failure);const id=await beginLocal(env),service=interactive(env);
+  for(let i=0;i<5;i++)await service.advance(localCaller,id,randomUUID());
+  assert.equal((await service.view(localCaller,id)).execution,'plan-review');
+  if(scenario==='unavailable')env.clients.preflight=async()=>['The standalone API is unavailable'];
+  const result=await driveLocal(env,id);
+  assert.equal(result.run.status,scenario==='ready'?'completed':'blocked');
+  assert.equal(env.generations.filter(item=>item.agentId==='a6'&&item.phase==='specify').length,scenario==='ready'?1:0);
+  assert.deepEqual(env.learning.entries.find(item=>item.key===failure.key),failure);
+  if(scenario!=='ready')assert.equal(env.calls,0);
+ }
+});
+
 test('planning checkpoints give context, definition, draft and review separate leases without replay',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.now()});
   const env=environment();enableCollector(env,'a2','Planning Agent');const id=await beginLocal(env);
@@ -385,6 +401,32 @@ test('planning checkpoints give context, definition, draft and review separate l
   for(const command of commands)await service().advance(localCaller,id,command);
   await service().view(localCaller,id);
   assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,3);assert.equal(reads.length,0);
+});
+
+test('a learning gate before Conductor dispatch preserves the completed planner draft on resume',async()=>{
+ const env=environment();enableCollector(env,'a2','Planning Agent');const id=await beginLocal(env);const service=interactive(env);
+ for(let index=0;index<4;index++)await service.advance(localCaller,id,randomUUID());
+ const original=env.store.runCognitive;
+ env.store.runCognitive=async(agentId,missionId,procedure,actor,execute,scope)=>{if(agentId==='a1'&&procedure.family==='conductor:plan')throw new RuntimeFailure('learning_conflict','Review related failures and save a substantive revision addressing every failure key before running.',409);return original(agentId,missionId,procedure,actor,execute,scope);};
+ const stopped=await service.advance(localCaller,id,randomUUID());env.store.runCognitive=original;
+ assert.equal(stopped.run.status,'blocked');assert.equal(stopped.canResumePlanning,true);assert.equal(env.calls,0);
+ const state=env.db.state,record=state.conductorRuns![0];const saved=structuredClone(record.workflow!.plannerDraft);
+ assert.deepEqual(recoverablePlanningDraft(state,record),saved);
+ const changes:((changed:typeof state)=>void)[]=[
+  s=>{s.conductorRuns![0].run.blockers=['Unknown provider outcome'];},
+  s=>{s.conductorRuns![0].workflow!.plannerDraft!.tasks[0].task='Changed proposal after generation';},
+  s=>{s.conductorRuns![0].diagnostics!.at(-1)!.cognitiveRunId='unmatched';},
+  s=>{s.cognitiveRuns!.push({...s.cognitiveRuns!.at(-1)!,id:'a1-result',agentId:'a1',method:{...s.cognitiveRuns!.at(-1)!.method,family:'conductor:plan'}});},
+  s=>{s.cognitiveRuns!.at(-1)!.status='running';},
+  s=>{s.invocations.push({missionId:id,status:'indeterminate'} as typeof s.invocations[number]);},
+  s=>{s.conductorRuns![0].workflow!.activeCommand={id:'live',until:new Date(Date.now()+10000).toISOString()};},
+ ];
+ for(const mutate of changes){const changed=structuredClone(state);mutate(changed);assert.equal(recoverablePlanningDraft(changed,changed.conductorRuns![0]),undefined);}
+ const before=structuredClone(record.diagnostics),command=randomUUID();await env.store.conductorReplan(localCaller,id,command,administrator);
+ const count=env.generations.length;const resumed=await service.advance(localCaller,id,randomUUID());
+ assert.equal(resumed.execution,'plan-review');assert.equal(env.generations.length,count+1);assert.equal(env.generations.at(-1)!.agentId,'a1');assert.equal(env.calls,0);
+ assert.deepEqual(env.db.state.conductorRuns![0].diagnostics!.slice(0,before!.length),before);
+ assert.deepEqual(env.db.state.conductorRuns![0].workflow!.plannerDraft,saved);
 });
 
 test('verified pre-dispatch planning pauses recover the saved draft but unknown outcomes cannot resume',async t=>{

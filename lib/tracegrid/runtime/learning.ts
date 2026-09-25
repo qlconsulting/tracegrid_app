@@ -2,6 +2,7 @@ import { digest } from './validation';
 import { RuntimeFailure, type TaskContext } from './contracts';
 import { sanitize } from './sanitize';
 export const CONDUCTOR_ID = 'a1';
+export const LEARNING_REVISION_REQUIRED = 'Review related failures and save a substantive revision addressing every failure key before running.';
 export type MethodRevision = { approach: string; steps: string[]; validation: string[]; revisionReason: string; addressesFailures: string[] };
 export type Methodology = MethodRevision & { family: string; contract: unknown; configurationDigest: string; parameterShape: unknown };
 export type LearningEntry = { key: string; agentId: string; sourceAgentId: string; outcome: 'success' | 'failure'; method: Methodology; runId: string; taskId: string; missionId: string; recordedAt: string; result: string; lesson: string; status: string };
@@ -42,7 +43,7 @@ export async function reviewMethod(repository:LearningRepository,agentId:string,
   const {success,failure}=await readLearningScope(repository,agentId);const key=methodKey(method);
   const relevantSuccesses=success.filter(entry=>entry.method.family===method.family),relevantFailures=failure.filter(entry=>entry.method.family===method.family);
   if(relevantFailures.some(entry=>entry.key===key))throw new RuntimeFailure('learning_conflict','This method has a documented failure. Change the procedure, contract or configuration and document how the revision addresses it.',409);
-  if(relevantFailures.length&&(!method.revisionReason.trim()||relevantFailures.some(entry=>!method.addressesFailures.includes(entry.key))))throw new RuntimeFailure('learning_conflict','Review related failures and save a substantive revision addressing every failure key before running.',409);
+  if(relevantFailures.length&&(!method.revisionReason.trim()||relevantFailures.some(entry=>!method.addressesFailures.includes(entry.key))))throw new RuntimeFailure('learning_conflict',LEARNING_REVISION_REQUIRED,409);
   return {agentId,reviewedAt:new Date().toISOString(),successCount:success.length,failureCount:failure.length,repositoryDigest:digest({success:success.map(entry=>[entry.agentId,entry.key]),failure:failure.map(entry=>[entry.agentId,entry.key])}),methodKey:key,reusedSuccessKey:relevantSuccesses.find(entry=>entry.key===key)?.key??null,matchedFailureKeys:relevantFailures.map(entry=>entry.key),relevantSuccesses:agentId===CONDUCTOR_ID?success:relevantSuccesses,relevantFailures:agentId===CONDUCTOR_ID?failure:relevantFailures};
 }
 export function reviewReceipt(review:LearningReview):LearningReview {return {...review,relevantSuccesses:[],relevantFailures:[]};}

@@ -97,7 +97,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         (state.conductorRuns??=[]).push(record);
         if(mission){archiveWorkspace(state,caller.subject,'New mission started');state.workspace={...cleanWorkspace(state.workspace),draft:mission,activeMissionId:id,activeMissionStartedAt:now};}
         const objective=input.missionRequest.objective??input.missionRequest.text;
-        state.missions.push({id,name:objective.slice(0,160),state:'active',authorizedSubjects:[caller.subject],specification:mission??{name:objective.slice(0,160),description:input.missionRequest.text.slice(0,6000),priority:'Medium',startDate:'',endDate:'',focus:[],confidence:80}});
+        state.missions.push({id,name:(mission?.name||objective).slice(0,160),state:'active',authorizedSubjects:[caller.subject],specification:mission??{name:objective.slice(0,160),description:input.missionRequest.text.slice(0,6000),priority:'Medium',startDate:'',endDate:'',focus:[],confidence:80}});
         return {value:{acquired:true,record},entityKey:`${caller.subject}:${requestId}`};
       });
     },

@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { sourceScopeSchema } from '../source-governance';
+import { sourceIds,sourceScopeSchema } from '../source-governance';
+import { KEYWORD_LIMIT } from '../search-hints';
 import { ingestionAnalysisSchema, ingestionProposalSchema } from './ingestion-analysis';
-export const SOURCE_REVIEW_CONTRACT_VERSION=5;
+export const SOURCE_REVIEW_CONTRACT_VERSION=6;
 export const INTAKE_REVIEW_CONTRACT_VERSION=4;
 export const prefillFields=['name','description','startDate','endDate','focus','keywords','sourceScope','timeZone'] as const;
 export type PrefillField=typeof prefillFields[number];
@@ -20,5 +21,20 @@ export const chatUpdatesSchema=z.object({suggestions:sourceSuggestionsSchema.par
 export type ChatUpdates=z.infer<typeof chatUpdatesSchema>;
 export const sourceCueSchema=z.object({value:z.string().min(1).max(600),quote:z.string().min(3).max(1200),origin:z.literal('source')}).strict().nullable();
 export const sourceReviewModelSchema=z.object({summary:z.string().min(1).max(1800),descriptors:z.object({who:sourceCueSchema,what:sourceCueSchema,when:sourceCueSchema,where:sourceCueSchema,why:sourceCueSchema}).strict(),suggestions:sourceSuggestionsSchema,ingestion:ingestionProposalSchema.optional()}).strict();
+export const sourceReviewGenerationSchema=sourceReviewModelSchema.required({ingestion:true}).extend({suggestions:sourceSuggestionsSchema.extend({
+ keywords:quoted(z.array(z.string().min(1).max(120)).min(1).max(KEYWORD_LIMIT)),
+ sourceScope:quoted(z.object({mode:z.literal('selected'),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()),
+})});
+/** Optional date/zone candidates never make an otherwise valid source review fail. */
+export const sourceReviewInputSchema=z.preprocess(raw=>{
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return raw;
+ const input=raw as Record<string,unknown>,values=input.suggestions;
+ if(!values||typeof values!=='object'||Array.isArray(values))return raw;
+ const suggestions={...values} as Record<string,unknown>;
+ for(const field of ['startDate','endDate','timeZone'] as const){
+  if(!sourceSuggestionsSchema.shape[field].safeParse(suggestions[field]).success)suggestions[field]=null;
+ }
+ return {...input,suggestions};
+},sourceReviewModelSchema);
 export const sourceReviewSchema=sourceReviewModelSchema.extend({count:z.number().int().min(0).max(5),sourceKey:z.string().min(1).max(100),reviewedAt:z.string().datetime(),analysis:ingestionAnalysisSchema.optional()}).strict();
 export type SourceReview=z.infer<typeof sourceReviewSchema>;

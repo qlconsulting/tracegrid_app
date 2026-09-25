@@ -3,7 +3,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import type { Mission } from '../intelligence-types';
 import { proposedKeywords } from '../search-hints';
 import { descriptorKeys } from './contracts';
-import { prefillFields,sourceReviewModelSchema,type PrefillField,type SourceReview } from './prefill-contracts';
+import { prefillFields,sourceReviewInputSchema,type PrefillField,type SourceReview } from './prefill-contracts';
 import { governIngestion } from './ingestion-analysis';
 import { completeCoreSuggestions } from './suggestion-completion';
 
@@ -18,7 +18,7 @@ export function currentSourceReview(mission:Mission){const review=mission.intake
 function realDate(value:string){const date=new Date(`${value}T00:00:00Z`);return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;}
 /** Source cues remain contextual suggestions; source metadata never supplies a user's objective. */
 export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
- const parsed=sourceReviewModelSchema.parse(raw);const source=sourceMaterial(mission);
+ const parsed=sourceReviewInputSchema.parse(raw);const source=sourceMaterial(mission);
  for(const key of descriptorKeys){const cue=parsed.descriptors[key];if(cue&&(!exactQuote(source,cue.quote)||unknownDetail.test(cue.value.trim())))parsed.descriptors[key]=null;}
  for(const field of prefillFields){const suggestion=parsed.suggestions[field];if(suggestion&&!exactQuote(source,suggestion.quote))parsed.suggestions[field]=null;}
  for(const field of ['startDate','endDate'] as const){const item=parsed.suggestions[field];if(item&&(!realDate(item.value)||!item.quote.includes(item.value)))parsed.suggestions[field]=null;}
