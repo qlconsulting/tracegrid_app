@@ -38,7 +38,7 @@
       "computedHash": "7ec49b5355d9ec6a94d9d171dbb25048d5da479e4928326eb5e4c935ddfe79ab"
     },
     "influencer-prospecting": {
-      "source": "ScrapeCreators/social-media-research-skills",
+      "source": "scrapecreators/social-media-research-skills",
       "sourceType": "github",
       "skillPath": "skills/influencer-prospecting/SKILL.md",
       "computedHash": "3574ed3dce7ff1d05a08ea374971cc80aaae950844108d877d764af3747f57d1"
