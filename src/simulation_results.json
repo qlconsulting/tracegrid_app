@@ -1,0 +1,408 @@
+{
+  "run_metadata": {
+    "iterations": 100000,
+    "seed": 20260925,
+    "generated_at": "2026-09-25T23:29:08.732931+00:00",
+    "total_elapsed_seconds": 19.3,
+    "engine_summary": {
+      "lexicon_size": 7553,
+      "tailored_added": 62,
+      "framework_term_counts": {
+        "neutral": 5,
+        "polarization": 71,
+        "deception": 68,
+        "bias": 61,
+        "misinformation": 65,
+        "disinformation": 64,
+        "threat_or_defense": 66
+      },
+      "thresholds": {
+        "news": {
+          "positive": 0.3,
+          "negative": -0.3,
+          "framework_min_score": 1.0
+        },
+        "social_media": {
+          "positive": 0.05,
+          "negative": -0.05,
+          "framework_min_score": 0.5
+        },
+        "documents": {
+          "positive": 0.5,
+          "negative": -0.5,
+          "framework_min_score": 1.5
+        }
+      }
+    },
+    "perturbation": {
+      "probability": 0.2,
+      "std": 0.35,
+      "fraction": 0.05,
+      "actual_ratio": 0.2004
+    }
+  },
+  "overall_accuracy": 0.39584,
+  "macro_f1": {
+    "per_category": {
+      "neutral": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 14171
+      },
+      "polarization": {
+        "precision": 0.247897,
+        "recall": 0.875942,
+        "f1": 0.386431,
+        "support": 14332
+      },
+      "deception": {
+        "precision": 0.457059,
+        "recall": 0.671919,
+        "f1": 0.544043,
+        "support": 14344
+      },
+      "bias": {
+        "precision": 0.314005,
+        "recall": 0.224686,
+        "f1": 0.26194,
+        "support": 14389
+      },
+      "misinformation": {
+        "precision": 0.897856,
+        "recall": 0.737382,
+        "f1": 0.809745,
+        "support": 14424
+      },
+      "disinformation": {
+        "precision": 0.471136,
+        "recall": 0.15667,
+        "f1": 0.235145,
+        "support": 14221
+      },
+      "threat_or_defense": {
+        "precision": 0.925,
+        "recall": 0.09172,
+        "f1": 0.166892,
+        "support": 14119
+      }
+    },
+    "macro": 0.343457
+  },
+  "confusion_matrix": {
+    "neutral": {
+      "bias": 433,
+      "deception": 6137,
+      "disinformation": 753,
+      "misinformation": 170,
+      "polarization": 6664,
+      "threat_or_defense": 14
+    },
+    "polarization": {
+      "bias": 238,
+      "deception": 952,
+      "disinformation": 494,
+      "misinformation": 66,
+      "polarization": 12554,
+      "threat_or_defense": 28
+    },
+    "deception": {
+      "bias": 1201,
+      "deception": 9638,
+      "disinformation": 175,
+      "misinformation": 30,
+      "polarization": 3241,
+      "threat_or_defense": 59
+    },
+    "bias": {
+      "bias": 3233,
+      "deception": 412,
+      "disinformation": 493,
+      "misinformation": 8,
+      "polarization": 10243
+    },
+    "misinformation": {
+      "bias": 1039,
+      "deception": 597,
+      "disinformation": 33,
+      "misinformation": 10636,
+      "polarization": 2116,
+      "threat_or_defense": 3
+    },
+    "disinformation": {
+      "bias": 2023,
+      "deception": 935,
+      "disinformation": 2228,
+      "misinformation": 27,
+      "polarization": 9007,
+      "threat_or_defense": 1
+    },
+    "threat_or_defense": {
+      "bias": 2129,
+      "deception": 2416,
+      "disinformation": 553,
+      "misinformation": 909,
+      "polarization": 6817,
+      "threat_or_defense": 1295
+    }
+  },
+  "per_medium": {
+    "news": {
+      "total": 33589,
+      "accuracy": 0.398494,
+      "macro_f1": 0.344613,
+      "compound_mean": 0.095877,
+      "compound_std": 0.577862
+    },
+    "social_media": {
+      "total": 33097,
+      "accuracy": 0.397921,
+      "macro_f1": 0.344201,
+      "compound_mean": 0.088618,
+      "compound_std": 0.577468
+    },
+    "documents": {
+      "total": 33314,
+      "accuracy": 0.391097,
+      "macro_f1": 0.341524,
+      "compound_mean": 0.090206,
+      "compound_std": 0.57961
+    }
+  },
+  "compound_by_category": {
+    "neutral": {
+      "count": 14171,
+      "mean": 0.409434,
+      "std": 0.441822,
+      "min": -0.9139,
+      "max": 0.9694
+    },
+    "polarization": {
+      "count": 14332,
+      "mean": 0.111156,
+      "std": 0.568031,
+      "min": -0.9557,
+      "max": 0.9686
+    },
+    "deception": {
+      "count": 14344,
+      "mean": 0.002605,
+      "std": 0.528541,
+      "min": -0.9571,
+      "max": 0.9531
+    },
+    "bias": {
+      "count": 14389,
+      "mean": 0.41607,
+      "std": 0.453685,
+      "min": -0.9169,
+      "max": 0.969
+    },
+    "misinformation": {
+      "count": 14424,
+      "mean": -0.020566,
+      "std": 0.549991,
+      "min": -0.969,
+      "max": 0.9609
+    },
+    "disinformation": {
+      "count": 14221,
+      "mean": 0.077921,
+      "std": 0.580851,
+      "min": -0.9646,
+      "max": 0.9709
+    },
+    "threat_or_defense": {
+      "count": 14119,
+      "mean": -0.359253,
+      "std": 0.519239,
+      "min": -0.9794,
+      "max": 0.9483
+    }
+  },
+  "classification_stability": {
+    "samples": 500,
+    "bootstraps_per_sample": 20,
+    "mean_stability": 0.9133,
+    "std_stability": 0.111503,
+    "per_category": {
+      "bias": {
+        "samples": 72,
+        "mean_stability": 0.920139,
+        "std_stability": 0.120053
+      },
+      "deception": {
+        "samples": 64,
+        "mean_stability": 0.895312,
+        "std_stability": 0.139363
+      },
+      "disinformation": {
+        "samples": 87,
+        "mean_stability": 0.917241,
+        "std_stability": 0.1045
+      },
+      "misinformation": {
+        "samples": 80,
+        "mean_stability": 0.910625,
+        "std_stability": 0.11738
+      },
+      "neutral": {
+        "samples": 69,
+        "mean_stability": 0.923913,
+        "std_stability": 0.092993
+      },
+      "polarization": {
+        "samples": 62,
+        "mean_stability": 0.922581,
+        "std_stability": 0.110393
+      },
+      "threat_or_defense": {
+        "samples": 66,
+        "mean_stability": 0.901515,
+        "std_stability": 0.091974
+      }
+    }
+  },
+  "progress_log": [
+    {
+      "iteration": 5000,
+      "accuracy_so_far": 0.391,
+      "elapsed_seconds": 0.74,
+      "iterations_per_second": 6745.44,
+      "perturbed_ratio": 0.1918
+    },
+    {
+      "iteration": 10000,
+      "accuracy_so_far": 0.3896,
+      "elapsed_seconds": 1.5,
+      "iterations_per_second": 6647.92,
+      "perturbed_ratio": 0.1975
+    },
+    {
+      "iteration": 15000,
+      "accuracy_so_far": 0.3932,
+      "elapsed_seconds": 2.28,
+      "iterations_per_second": 6592.97,
+      "perturbed_ratio": 0.2014
+    },
+    {
+      "iteration": 20000,
+      "accuracy_so_far": 0.39295,
+      "elapsed_seconds": 3.03,
+      "iterations_per_second": 6591.19,
+      "perturbed_ratio": 0.20225
+    },
+    {
+      "iteration": 25000,
+      "accuracy_so_far": 0.39608,
+      "elapsed_seconds": 3.81,
+      "iterations_per_second": 6563.53,
+      "perturbed_ratio": 0.20288
+    },
+    {
+      "iteration": 30000,
+      "accuracy_so_far": 0.398867,
+      "elapsed_seconds": 4.57,
+      "iterations_per_second": 6564.74,
+      "perturbed_ratio": 0.202267
+    },
+    {
+      "iteration": 35000,
+      "accuracy_so_far": 0.397943,
+      "elapsed_seconds": 5.33,
+      "iterations_per_second": 6570.08,
+      "perturbed_ratio": 0.202486
+    },
+    {
+      "iteration": 40000,
+      "accuracy_so_far": 0.396925,
+      "elapsed_seconds": 6.09,
+      "iterations_per_second": 6566.31,
+      "perturbed_ratio": 0.20195
+    },
+    {
+      "iteration": 45000,
+      "accuracy_so_far": 0.396911,
+      "elapsed_seconds": 6.82,
+      "iterations_per_second": 6602.72,
+      "perturbed_ratio": 0.2002
+    },
+    {
+      "iteration": 50000,
+      "accuracy_so_far": 0.39576,
+      "elapsed_seconds": 7.57,
+      "iterations_per_second": 6608.54,
+      "perturbed_ratio": 0.2001
+    },
+    {
+      "iteration": 55000,
+      "accuracy_so_far": 0.395255,
+      "elapsed_seconds": 8.3,
+      "iterations_per_second": 6624.15,
+      "perturbed_ratio": 0.199582
+    },
+    {
+      "iteration": 60000,
+      "accuracy_so_far": 0.395367,
+      "elapsed_seconds": 9.06,
+      "iterations_per_second": 6622.91,
+      "perturbed_ratio": 0.199833
+    },
+    {
+      "iteration": 65000,
+      "accuracy_so_far": 0.395662,
+      "elapsed_seconds": 9.83,
+      "iterations_per_second": 6610.85,
+      "perturbed_ratio": 0.200754
+    },
+    {
+      "iteration": 70000,
+      "accuracy_so_far": 0.395257,
+      "elapsed_seconds": 10.6,
+      "iterations_per_second": 6604.72,
+      "perturbed_ratio": 0.2008
+    },
+    {
+      "iteration": 75000,
+      "accuracy_so_far": 0.395653,
+      "elapsed_seconds": 11.34,
+      "iterations_per_second": 6612.95,
+      "perturbed_ratio": 0.2006
+    },
+    {
+      "iteration": 80000,
+      "accuracy_so_far": 0.395738,
+      "elapsed_seconds": 12.12,
+      "iterations_per_second": 6601.41,
+      "perturbed_ratio": 0.200387
+    },
+    {
+      "iteration": 85000,
+      "accuracy_so_far": 0.395494,
+      "elapsed_seconds": 12.89,
+      "iterations_per_second": 6596.43,
+      "perturbed_ratio": 0.200671
+    },
+    {
+      "iteration": 90000,
+      "accuracy_so_far": 0.395089,
+      "elapsed_seconds": 13.64,
+      "iterations_per_second": 6597.94,
+      "perturbed_ratio": 0.200422
+    },
+    {
+      "iteration": 95000,
+      "accuracy_so_far": 0.395526,
+      "elapsed_seconds": 14.41,
+      "iterations_per_second": 6592.58,
+      "perturbed_ratio": 0.200884
+    },
+    {
+      "iteration": 100000,
+      "accuracy_so_far": 0.39584,
+      "elapsed_seconds": 15.15,
+      "iterations_per_second": 6602.83,
+      "perturbed_ratio": 0.2004
+    }
+  ]
+}
