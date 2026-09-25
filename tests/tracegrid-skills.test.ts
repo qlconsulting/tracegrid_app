@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { BUILT_IN_SKILLS, agentSkillsSchema, missionSkillAssignmentsSchema, resolveAgentConfiguration, selectedSkillIds, skillRoster, withRequiredSkills } from '../lib/tracegrid/skills';
+import { BUILT_IN_SKILLS, agentSkillsSchema, builtInSkillIds, intakeSkillIds, missionSkillAssignmentsSchema, resolveAgentConfiguration, selectedSkillIds, skillRoster, withRequiredSkills } from '../lib/tracegrid/skills';
 import sources from '../lib/tracegrid/skill-sources.json';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
@@ -17,12 +17,24 @@ function database(agentIds?: string[]) {
 }
 const config = { skills: { skills: ['Case notes'], builtinSkillIds: ['human-touch'], details: { 'Case notes': { markdown: 'Preserve the source dates.' }, draft: { markdown: 'UNASSIGNED_DRAFT' }, Unselected: { markdown: 'UNSELECTED_CUSTOM_SKILL' } } } };
 
-test('all five built-in skills ship real source documents with matching checksums', () => {
-  assert.deepEqual(BUILT_IN_SKILLS.map(skill => skill.id), ['notte', 'refract', 'human-touch', 'clientflow', 'noah-kagan']);
+test('all built-in skills ship real source documents with matching checksums', () => {
+  assert.deepEqual(BUILT_IN_SKILLS.map(skill => skill.id), [...builtInSkillIds]);
   for (const skill of BUILT_IN_SKILLS) {
     assert(skill.instructions.length > 400); assert(sources[skill.id].some(document => document.name === 'SKILL.md'));
     for (const document of sources[skill.id]) assert.equal(createHash('sha256').update(document.content).digest('hex'), document.sha256);
   }
+});
+
+test('intake source buttons assign the matching social skills to the agents that search them', () => {
+  const tiktok = { sourceScope: { mode: 'selected' as const, sources: ['tiktok'] } };
+  assert.deepEqual(intakeSkillIds('a4', tiktok), ['tiktok-creator-research', 'tiktok-transcript-content-brief', 'trend-discovery', 'competitor-social-research', 'transcript-intelligence', 'comment-mining', 'social-listening-brief', 'audience-research', 'creator-profile-teardown', 'product-demand-research', 'content-repurposing', 'influencer-prospecting']);
+  assert.deepEqual(intakeSkillIds('a5', tiktok), []);
+  assert.deepEqual(intakeSkillIds('a5', { sourceScope: { mode: 'selected', sources: ['linkedin'] } }), ['ad-library-teardown', 'competitor-social-research', 'transcript-intelligence', 'social-listening-brief', 'creator-profile-teardown', 'content-repurposing']);
+  assert.deepEqual(selectedSkillIds('a4', {}, tiktok)[0], 'refract');
+  assert.deepEqual(selectedSkillIds('a1', config, { sourceScope: { mode: 'all', sources: [] } }), ['refract', 'human-touch']);
+  const resolved = resolveAgentConfiguration('a4', {}, { sourceScope: { mode: 'selected', sources: ['facebook'] } });
+  assert((resolved.resolvedSkills as { id: string }[]).some(skill => skill.id === 'meta-ad-library-monitoring'));
+  assert(!(resolved.resolvedSkills as { id: string }[]).some(skill => skill.id === 'instagram-reels-research'));
 });
 
 test('old custom skills remain valid and Refract is always included', () => {
@@ -73,7 +85,8 @@ test('all twelve agents receive Refract in both mission and preparation runs wit
         assert.equal(review.agentId, agentId);
         assert(db.learning.reads.includes(`${agentId}:success`)); assert(db.learning.reads.includes(`${agentId}:failure`));
         const resolved = configuration.resolvedSkills as { id: string; instructions: string }[];
-        assert.deepEqual(resolved.map(skill => skill.id), ['refract']);
+        const scopeForRun = preparation ? scope : state.missions[0].specification;
+        assert.deepEqual(resolved.map(skill => skill.id), ['refract', ...intakeSkillIds(agentId, scopeForRun)]);
         assert.match(resolved[0].instructions, /eight valid candidates/);
         assert.equal(Boolean(configuration.lockedFoundation), agentId === 'a1');
         return { verified: true };
