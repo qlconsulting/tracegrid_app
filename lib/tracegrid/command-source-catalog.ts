@@ -388,7 +388,7 @@ const row = (command: CommandName, country: string, category: ReferenceCategory,
   command, country, category, side, name: item.name, url: item.url, note: item.note ?? lead, origin: 'seed',
 });
 
-const asList = (value: Page | readonly Page[] | undefined): Page[] => !value ? [] : Array.isArray(value) ? [...value] : [value];
+const asList = (value: Page | readonly Page[] | undefined): Page[] => !value ? [] : 'url' in value ? [value] : [...value];
 
 function build(): SourceReference[] {
   const us = usCategories.flatMap(category => [...asList(usPages[category]), ...(addedUs[category] ?? [])].map(item => row('USNORTHCOM', 'United States', category, 'us-equivalent', item)));

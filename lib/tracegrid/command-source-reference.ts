@@ -1,7 +1,8 @@
 import { sqlQuery, createRecords, updateRecords, deleteRecord } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
 import { commandsForText } from './combatant-command-sites';
-import { COMBATANT_COMMANDS } from './combatant-media';
+import { COMBATANT_COMMANDS, safeHomepageFetch } from './combatant-media';
+import { publicSourceUrl } from './source-retrieval/url';
 import {
   COMMAND_SOURCE_REFERENCE, referenceCategories, referenceCountryCommand, usEquivalentCategory,
   type CommandName, type ReferenceCategory, type SourceReference,
@@ -129,7 +130,9 @@ export function outletsToRemember(text: string, evidence: readonly { url: string
     const foreign = country !== 'United States';
     if (foreign && category.startsWith('us-')) continue;
     if (!foreign && category.startsWith('foreign-')) continue;
-    const host = hostOf(item.url);
+    let publicUrl: URL;
+    try { publicUrl = publicSourceUrl(item.url); } catch { continue; }
+    const host = hostOf(publicUrl.href);
     if (!host || blocked(host) || known.some(current => sameHost(current, host)) || seen.has(`${category}:${host}`)) continue;
     seen.add(`${category}:${host}`);
     found.push({
@@ -216,10 +219,10 @@ export async function rememberDiscoveredOutlets(text: string, evidence: readonly
   return { created: creating.length };
 }
 
-export async function scrubReferenceUrl(url: string, fetchPage: typeof fetch = fetch): Promise<{ ok: boolean; status: number | null }> {
+export async function scrubReferenceUrl(url: string, fetchPage: typeof fetch = safeHomepageFetch): Promise<{ ok: boolean; status: number | null }> {
   try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || blocked(hostOf(url))) return { ok: false, status: null };
+    const parsed = publicSourceUrl(url);
+    if (blocked(hostOf(parsed.href))) return { ok: false, status: null };
     const response = await fetchPage(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(8000), headers: { Accept: 'text/html,text/plain', 'User-Agent': 'TraceGrid/1.0 (source reference check)' } });
     await response.body?.cancel();
     const type = response.headers.get('content-type') ?? '';
@@ -229,11 +232,13 @@ export async function scrubReferenceUrl(url: string, fetchPage: typeof fetch = f
   }
 }
 
-export async function scrubSourceReference(fetchPage: typeof fetch = fetch, limit = COMMAND_SOURCE_REFERENCE.length + 500) {
+export async function scrubSourceReference(fetchPage: typeof fetch = safeHomepageFetch, limit = 40) {
+  const deadline = Date.now() + 30000;
   const rows = await readSourceReference();
   const batch = [...rows].sort((a, b) => a.lastScrub.localeCompare(b.lastScrub)).slice(0, limit);
   const updates: { id: string; fields: Record<string, string> }[] = [];
   for (const row of batch) {
+    if (deadline - Date.now() < 9000) break;
     const checked = await scrubReferenceUrl(row.url, fetchPage);
     const at = new Date().toISOString();
     updates.push({ id: row.id, fields: { [fields.lastScrub]: `${at} ${checked.ok ? 'reachable' : 'unreachable'} ${checked.status ?? 'no-status'}`, [fields.scrubStatus]: checked.ok ? 'reachable' : 'unreachable' } });

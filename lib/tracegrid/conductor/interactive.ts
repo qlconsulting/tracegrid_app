@@ -8,7 +8,7 @@ import type { MethodRevision } from '../runtime/learning';
 import { safeFailure } from '../runtime/sanitize';
 import { validateArguments } from '../runtime/validation';
 import type { RuntimeState } from '../runtime/persistence-types';
-import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview } from './contracts';
+import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview, type StoredRun } from './contracts';
 import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
 import { missionToolMap } from '../tool-map';
@@ -74,7 +74,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
   async function advance(caller:Caller,id:string,commandId:string) {
     const claimed=await store.conductorClaimStep(caller,id,commandId);
     if(!claimed.acquired)return view(caller,id);
-    const record=claimed.record;const flow=structuredClone(record.workflow!);let run=record.run;
+    const record:StoredRun=claimed.record;const flow=structuredClone(record.workflow!);let run=record.run;
     let collection=record.collection??[];let activeAgent:string|undefined;let activeStage='planning';
     const remaining=()=>Date.parse(record.deadline)-Date.now();
     const signal=()=>{if(remaining()<10000)throw new RuntimeFailure(flow.step==='plan'?'unavailable':'timeout',flow.step==='plan'?PLANNING_STEP_NOT_STARTED:LEGACY_STEP_NOT_STARTED,flow.step==='plan'?409:504);return AbortSignal.timeout(Math.min(60000,remaining()-8000));};
@@ -159,7 +159,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           if(!result.blockers.length){
             const widened=widenCollectionPlan(result.tasks,result.gaps,scope,catalog.tools);
             result.tasks=applyExternalSearchDirective(widened.tasks);result.gaps=widened.gaps;
-            try{assertAgentAssignments(result.tasks,result.gaps,scope,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));}catch(error){if(!(error instanceof RuntimeFailure)||error.code!=='tool_unavailable')throw error;result.gaps.push(error.message.slice(0,2000));}
+            try{assertAgentAssignments(result.tasks,result.gaps,scope?{mode:scope.mode??'all',sources:scope.sources??[]}:undefined,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));}catch(error){if(!(error instanceof RuntimeFailure)||error.code!=='tool_unavailable')throw error;result.gaps.push(error.message.slice(0,2000));}
           }
           const automation=missionAutomationTailoring(`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}`);
           if(automation)for(const agent of automation.agents)if(['a3','a4','a5','a7'].includes(agent.agentId)&&!result.tasks.some(task=>task.agentId===agent.agentId)&&result.gaps.length<30)result.gaps.push(`Automation tailoring still needs ${agent.agentId} for ${automation.country} on ${automation.table}.`);
@@ -370,14 +370,14 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         }
         const qaIssues=qaFindings.flatMap(item=>item.issues);
         const qaEvidenceIds=[...new Set(qaFindings.flatMap(item=>item.evidenceIds))];
-        const cited=reportCitationIds(run.result!);
+        const cited=reportCitationIds({sections:run.result!.sections.map(section=>({evidenceIds:section.evidenceIds??[]})),formattedReport:run.result!.formattedReport});
         if(qaFindings.some(item=>!item.passed)||qaIssues.length||qaEvidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!qaEvidenceIds.includes(id))||evidence.some(item=>!qaEvidenceIds.includes(item.id))) {
           run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+qaIssues.join(' ').slice(0,2500),409);
         }
         const packaged=conductorPackage({intelligence:run.result,sources:evidence,artifacts:flow.analysisReports??[],reports:flow.analysisReports??[],deliverable:record.input.missionRequest.expectedDeliverable});
         await cognitive('a1','report',async context=>{
           const review:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('report',packaged,context));
-          if(!review.passed||review.issues.length){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','The conductor did not accept the QA package. '+review.issues.join(' ').slice(0,2500),409);}
+          if(!review.passed||review.issues.length||review.evidenceIds.some(evidenceId=>!evidence.some(item=>item.id===evidenceId))){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','The conductor did not accept the QA package. '+(review.issues.length?review.issues.join(' '):review.passed?'The report review cites evidence outside this package.':'The package was rejected.').slice(0,2500),409);}
           return review;
         });
         run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','QA sent the package to the conductor, and the conductor accepted it for reporting.');flow.step='done';

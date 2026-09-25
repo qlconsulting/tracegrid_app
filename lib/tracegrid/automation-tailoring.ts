@@ -54,7 +54,7 @@ export type AutomationRun = {
   agents: AutomationAgent[];
 };
 
-const use = 'The Mission Conductor tasks every listed agent for this country and this automation table. Axiom Forge tailors each agent from this expertise and task, inside the standing contract. The conductor is not regenerated.';
+const use = 'Country-specific planning proposal. The owner must explicitly accept the current mission plan before agent tasking; this metadata grants no access or approval. The Mission Conductor proposes the listed roles within the selected sources and authorized catalog. Axiom Forge tailors assigned specialists inside their standing contracts. The conductor is not regenerated.';
 
 export function tailorAutomationRun(country: string, table: AutomationTable): AutomationRun | null {
   const command = referenceCountryCommand.get(country);

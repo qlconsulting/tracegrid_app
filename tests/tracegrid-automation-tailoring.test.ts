@@ -33,13 +33,14 @@ test('every country is tailored on every automation table', () => {
   assert.equal(automationMissionBounds(emptyInput).posture, undefined);
 });
 
-test('scheduled automations hand each due country to the conductor', () => {
+test('scheduled automations prepare country proposals without submitting missions', () => {
   for (const file of ['command-source-reference-weekly.mjs', 'country-pmesii-weekly.mjs']) {
     const code = readFileSync(new URL(`../automation/${file}`, import.meta.url), 'utf8');
     assert.equal(/rival|RIVAL|monitor/i.test(code), false);
     assert.match(code, /Automation table:/);
     assert.match(code, /country expert/);
     assert.match(code, /a3/);
+    assert.doesNotMatch(code, /\/api\/(missions|conductor)|\/api\/agents\/specifications/);
   }
   const daily = readFileSync(new URL('../automation/combatant-media-daily.mjs', import.meta.url), 'utf8');
   assert.match(daily, /Automation table: combatant-media/);

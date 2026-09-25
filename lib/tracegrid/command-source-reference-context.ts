@@ -1,6 +1,9 @@
 import 'server-only';
 import { readSourceReference, referenceForMission, referenceSlice, activeReferenceCategories } from './command-source-reference';
 import type { SourceReference } from './command-source-catalog';
+import { cachedReferenceRead } from './reference-cache';
+
+const savedReference = cachedReferenceRead(readSourceReference);
 
 export type MissionSourceScope = {
   phase: string;
@@ -20,7 +23,7 @@ export type MissionSourceReference = Pick<SourceReference, 'key' | 'command' | '
 
 const use = 'Open directory of known public outlets and official pages for the named country and the U.S. equivalents. It is not the Rival Ads monitor list. Search the relevant category, including outlets beyond this short lead list. A row is a lead until the page is collected and reviewed. Newly uncovered public outlets should be collected so they can be added.';
 
-export async function missionSourceReference(scope: MissionSourceScope, readRows: typeof readSourceReference = readSourceReference): Promise<{ sourceReference?: MissionSourceReference[]; sourceReferenceStatus?: 'available' | 'catalog' }> {
+export async function missionSourceReference(scope: MissionSourceScope, readRows: typeof readSourceReference = savedReference): Promise<{ sourceReference?: MissionSourceReference[]; sourceReferenceStatus?: 'available' | 'catalog' }> {
   if (!phases.has(scope.phase)) return {};
   const text = `${scope.missionText}\n${scope.objective ?? ''}\n${scope.task}`;
   const wanted = referenceSlice(referenceForMission(text, activeReferenceCategories(scope.sourceScope)));

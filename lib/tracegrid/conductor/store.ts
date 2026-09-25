@@ -62,11 +62,18 @@ export function validGrant(state:RuntimeState,agentId:string,toolId:string,missi
 export function assertCompleted(state:RuntimeState,record:StoredRun,checked:ConductorRun) {
   if(checked.status!=='completed')return;
   assertAcceptedPlan(record);
-  const report=record.diagnostics?.findLast(item=>item.agentId==='a1'&&item.phase==='conductor:report'&&item.status==='succeeded');
-  if((report?.output as {passed?:boolean;issues?:string[]}|undefined)?.passed!==true||(report?.output as {issues?:string[]})?.issues?.length||!state.cognitiveRuns?.some(item=>item.id===report?.cognitiveRunId&&item.status==='succeeded'))throw new RuntimeFailure('permission_denied','Completion requires the Mission Conductor to accept the QA package.',409);
-  const id=record.run.id;const qa=record.diagnostics?.findLast(item=>item.agentId==='a11'&&item.phase==='conductor:qa'&&item.status==='succeeded');
-  const verdict=qa?.output as {passed?:boolean;evidenceIds?:string[]}|undefined;
-  if(!checked.result?.summary.trim()||!checked.result.sections.length||!state.cognitiveRuns?.some(item=>item.id===qa?.cognitiveRunId&&item.missionId===id&&item.agentId==='a11'&&item.status==='succeeded')||verdict?.passed!==true||!checked.result.evidence.length||checked.result.evidence.some(item=>!verdict.evidenceIds?.includes(item.id)||!state.invocations.some(invocation=>invocation.id===item.invocationId&&invocation.missionId===id&&invocation.agentId===item.agentId&&invocation.taskId===item.taskId&&invocation.status==='succeeded'))||checked.agents.some(agent=>!agent.artifacts))throw new RuntimeFailure('permission_denied','Completion requires nonempty intelligence, applied definitions, recorded collection and the assigned QA agent’s passing review.',409);
+  const id=record.run.id,diagnostics=record.diagnostics??[];
+  const consolidated=diagnostics.findLastIndex(item=>item.agentId==='a11'&&item.phase==='conductor:consolidate'&&item.status==='succeeded');
+  const current=diagnostics.slice(consolidated+1);
+  const qa=current.filter(item=>item.agentId==='a11'&&item.phase==='conductor:qa');
+  const report=current.findLast(item=>item.agentId==='a1'&&item.phase==='conductor:report');
+  const passing=(receipt:typeof report,agentId:string)=>{
+    const verdict=receipt?.output as {passed?:boolean;issues?:unknown[];evidenceIds?:string[]}|undefined;
+    return receipt?.status==='succeeded'&&verdict?.passed===true&&Array.isArray(verdict.issues)&&!verdict.issues.length&&Array.isArray(verdict.evidenceIds)&&verdict.evidenceIds.length>0&&verdict.evidenceIds.every(evidenceId=>checked.result?.evidence.some(item=>item.id===evidenceId))&&state.cognitiveRuns?.some(item=>item.id===receipt.cognitiveRunId&&item.missionId===id&&item.agentId===agentId&&item.status==='succeeded');
+  };
+  if(!passing(report,'a1')||current.indexOf(report!)<current.indexOf(qa.at(-1)!))throw new RuntimeFailure('permission_denied','Completion requires the Mission Conductor to accept the QA package.',409);
+  const reviewed=new Set(qa.flatMap(item=>(item.output as {evidenceIds?:string[]}|undefined)?.evidenceIds??[]));
+  if(consolidated<0||!checked.result?.summary.trim()||!checked.result.sections.length||!qa.length||qa.some(item=>!passing(item,'a11'))||!checked.result.evidence.length||checked.result.evidence.some(item=>!reviewed.has(item.id)||!state.invocations.some(invocation=>invocation.id===item.invocationId&&invocation.missionId===id&&invocation.agentId===item.agentId&&invocation.taskId===item.taskId&&invocation.status==='succeeded'))||checked.agents.some(agent=>!agent.artifacts))throw new RuntimeFailure('permission_denied','Completion requires nonempty intelligence, applied definitions, recorded collection and the assigned QA agent’s passing review.',409);
 }
 export function canReplan(state:RuntimeState,record:StoredRun) {
   return Boolean(recoverablePlanningDraft(state,record)||!record.lifecycle?.ended&&record.mission&&record.workflow?.step==='plan'&&!record.workflow.activeCommand&&record.run.status==='blocked'&&record.run.agents.some(agent=>agent.id==='a1'&&agent.artifacts)&&!record.taskIds.length&&!record.collection?.length&&!state.tasks.some(task=>task.missionId===record.run.id)&&!state.invocations.some(invocation=>invocation.missionId===record.run.id)&&!state.cognitiveRuns?.some(run=>run.missionId===record.run.id&&run.status==='running'));

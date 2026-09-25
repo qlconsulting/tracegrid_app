@@ -31,7 +31,7 @@ async function post(request: Request) {
     changing = true;
     lock = true;
     if (body.operation === 'sync') return Response.json(await syncSourceReference());
-    return Response.json(await scrubSourceReference(fetch, 40));
+    return Response.json(await scrubSourceReference(undefined, 40));
   } catch (error) {
     return Response.json({ error: error instanceof z.ZodError ? { code: 'invalid_arguments', message: 'Choose a supported source-directory operation.' } : safeFailure(error) }, { status: error instanceof RuntimeFailure ? error.status : error instanceof z.ZodError || error instanceof SyntaxError ? 400 : 503 });
   } finally { if (lock) changing = false; }

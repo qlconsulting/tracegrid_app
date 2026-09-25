@@ -2,6 +2,7 @@ import { sqlQuery, createRecords, updateRecords } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
 import { COMMAND_SOURCE_REFERENCE, referenceCountryCommand, type CommandName } from './command-source-catalog';
 import { countriesInReference } from './command-source-reference';
+import { publicSourceUrl } from './source-retrieval/url';
 
 /** PMESII for each covered country. The guideline on a cell is the input rule from the ASCOPE crosswalk. This directory is separate from Rival Ads. */
 export const COUNTRY_PMESII_TABLE = 'tblXUbv1nuRZxla9LFy';
@@ -180,7 +181,7 @@ const blockedHosts = ['facebook.com', 'instagram.com', 'tiktok.com', 'twitter.co
 
 function allowedSource(value: string): string {
   try {
-    const url = new URL(value);
+    const url = publicSourceUrl(value);
     const host = url.hostname.replace(/^www\./, '').toLowerCase();
     if (url.protocol !== 'https:' || url.username || url.password) return '';
     if (blockedHosts.some(item => host === item || host.endsWith(`.${item}`))) return '';
@@ -207,6 +208,8 @@ export function pmesiiCorrections(text: string, findings: readonly PmesiiFinding
     if (corrections.length >= 6) break;
     const sourceUrl = allowedSource(finding.sourceUrl);
     const quote = finding.quote.replace(/\s+/g, ' ').trim();
+    const quotedCountries = countriesInReference(quote);
+    if (quotedCountries.length && !quotedCountries.includes(country)) continue;
     const cell = sourceUrl && quote.length >= 40 ? pmesiiCellForQuote(quote) : null;
     if (!cell) continue;
     const row = rows.find(item => item.country === country && item.variable === cell.variable && item.factor === cell.factor);
@@ -214,6 +217,7 @@ export function pmesiiCorrections(text: string, findings: readonly PmesiiFinding
     const published = Date.parse(finding.publishedAt ?? '');
     const asOf = Date.parse(row.asOf);
     const hasDate = Number.isFinite(published);
+    if (hasDate && published > now.getTime()) continue;
     const newer = hasDate && (!Number.isFinite(asOf) || published > asOf);
     const assessment = quote.slice(0, 700);
     const current = row.assessment.trim();

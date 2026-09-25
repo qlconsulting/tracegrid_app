@@ -1,5 +1,8 @@
 import 'server-only';
 import { pmesiiForMission, readCountryPmesii, type CountryPmesii } from './country-pmesii';
+import { cachedReferenceRead } from './reference-cache';
+
+const savedPmesii = cachedReferenceRead(readCountryPmesii);
 
 const phases = new Set(['plan', 'plan-review', 'arguments', 'validate', 'consolidate', 'analyze']);
 
@@ -7,7 +10,7 @@ const use = 'Supplemental PMESII reference for the named country. Each guideline
 
 export type MissionPmesii = Pick<CountryPmesii, 'country' | 'command' | 'variable' | 'factor' | 'guideline' | 'assessment' | 'previous' | 'sourceUrl' | 'asOf' | 'status'> & { use: string };
 
-export async function missionCountryPmesii(scope: { phase: string; missionText: string; objective?: string; task: string }, readRows: typeof readCountryPmesii = readCountryPmesii): Promise<{ countryPmesii?: MissionPmesii[]; countryPmesiiStatus?: 'available' | 'catalog' }> {
+export async function missionCountryPmesii(scope: { phase: string; missionText: string; objective?: string; task: string }, readRows: typeof readCountryPmesii = savedPmesii): Promise<{ countryPmesii?: MissionPmesii[]; countryPmesiiStatus?: 'available' | 'catalog' }> {
   if (!phases.has(scope.phase)) return {};
   const text = `${scope.missionText}\n${scope.objective ?? ''}\n${scope.task}`;
   const wanted = pmesiiForMission(text);

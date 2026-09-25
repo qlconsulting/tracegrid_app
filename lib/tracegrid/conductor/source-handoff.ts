@@ -51,7 +51,9 @@ export function searchShouldContinue(data: unknown) {
   return Boolean(data && typeof data === 'object' && (data as Record<string, unknown>).continueSearch === true);
 }
 
-export function applyExternalSearchDirective<T extends HandoffTask>(tasks: T[]): T[] {
+type UpdatedTask<T extends HandoffTask> = Omit<T, 'duty' | 'sourceRef'> & HandoffTask;
+
+export function applyExternalSearchDirective<T extends HandoffTask>(tasks: T[]): UpdatedTask<T>[] {
   return tasks.map(task => {
     if (!isExternalCollector(task.agentId) || !searchesExternal(task.sources) || task.duty === 'extract' || task.task.includes(EXTERNAL_SEARCH_DIRECTIVE)) return task;
     return { ...task, duty: 'search' as const, task: `${task.task} ${EXTERNAL_SEARCH_DIRECTIVE}`.slice(0, 3000) };
@@ -63,7 +65,7 @@ export function extractTaskText(sourceRef: string) {
 }
 
 /** Open at most 32 replicas. Sources beyond that wait until a replica finishes and is re-tasked. */
-export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[], claimed: ReadonlySet<string> = new Set()) {
+export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[], claimed: ReadonlySet<string> = new Set()): { tasks: UpdatedTask<T>[]; added: number; waiting: string[] } {
   const task = tasks[index];
   if (!task || task.duty === 'extract' || !isExternalCollector(task.agentId) || !searchesExternal(task.sources)) return { tasks, added: 0, waiting: [] as string[] };
   const owned = new Set<string>([...claimed, ...tasks.filter(item => item.duty === 'extract').map(item => item.sourceRef).filter((id): id is string => Boolean(id))]);
@@ -71,12 +73,12 @@ export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: nu
   const room = Math.max(0, SOURCE_REPLICA_LIMIT - owned.size);
   const accepted = fresh.slice(0, room);
   const replicas = accepted.map(sourceRef => ({ ...task, duty: 'extract' as const, sourceRef, task: extractTaskText(sourceRef) }));
-  const next = tasks.slice();
-  next.splice(index + 1, 0, ...replicas as T[]);
+  const next: UpdatedTask<T>[] = tasks.slice();
+  next.splice(index + 1, 0, ...replicas);
   return { tasks: next, added: replicas.length, waiting: fresh.slice(room) };
 }
 
 /** The replica that just finished takes the next waiting source. The same tools and specification stay in place. */
-export function retaskReplica<T extends HandoffTask>(task: T, sourceRef: string): T {
+export function retaskReplica<T extends HandoffTask>(task: T, sourceRef: string): UpdatedTask<T> & { duty: 'extract'; sourceRef: string } {
   return { ...task, duty: 'extract', sourceRef, task: extractTaskText(sourceRef) };
 }

@@ -41,11 +41,15 @@ for (let skip = 0; skip < 20000; skip += 1000) {
   if (page.length < 1000) break;
 }
 const now = Date.now();
+const dailyLimit = Math.min(120, Math.max(80, Math.ceil(rows.length / 7)));
 const due = rows.filter(row => {
   const stamp = String(row.fields?.[fields.checked] || '').split(' ')[0];
   const parsed = Date.parse(stamp);
   return !Number.isFinite(parsed) || now - parsed >= week;
-}).slice(0, 80);
+}).sort((left, right) => {
+  const checkedAt = row => Date.parse(String(row.fields?.[fields.checked] || '').split(' ')[0]) || 0;
+  return checkedAt(left) - checkedAt(right);
+}).slice(0, dailyLimit);
 const updates = [];
 await Promise.all(due.map(async row => {
   const url = String(row.fields?.[fields.url] || '');
