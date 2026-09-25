@@ -8,10 +8,12 @@ import type { RuntimeState } from '../runtime/persistence-types';
 import type { LearningReview, MethodRevision } from '../runtime/learning';
 import { validateArguments } from '../runtime/validation';
 import { safeFailure, sanitize } from '../runtime/sanitize';
-import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, type Caller, type ConductorInput, type ConductorRun, type StoredRun } from './contracts';
+import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller, type ConductorInput, type ConductorRun, type StoredRun } from './contracts';
 import { toolSelectionMandate } from '../governance/execution';
 import { agentContract, assertAgentAssignments, handoffFields, tailorAgent, missionBounds } from '../agent-contracts';
 import { readAgentContractReference } from '../agent-contract-table';
+import { relevantRepository, repositoryFromRun } from '../mission-repository';
+import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { providerDefinition } from '../provider-catalog';
 import { providerAppToolBlocked } from '../result-access';
 import { missionToolMap, type ToolMapRow } from '../tool-map';
@@ -86,7 +88,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
     const record:StoredRun=reservation.record;let run=record.run;let activeStage='planning';let activeAgent:string|undefined;
     const remaining=()=>Date.parse(record.deadline)-Date.now();
     const signal=()=>{if(remaining()<8000)throw new RuntimeFailure('timeout','The bounded submission cannot safely start another stage. Existing calls require reconciliation; polling will not resume execution.',504);return AbortSignal.timeout(Math.min(30000,remaining()-5000));};
-    const save=async()=>{run=await store.conductorSave(caller,run.id,record.token,run);};
+    const save=async()=>{run=await store.conductorSave(caller,run.id,record.token,run);if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,input));}catch{/* A missed repository write does not erase the saved mission. */}}};
     async function stage(id:string,status:ConductorRun['status']) {activeStage=id;run.status=status;run.stages=run.stages.map(item=>item.id===id?{...item,status:'running'}:item);await save();}
     function completed(id:string,detail?:string) {run.stages=run.stages.map(item=>item.id===id?{...item,status:'completed',...(detail?{detail}: {})}:item);}
     async function cognitive<T>(agentId:string,phase:string,execute:(context:CognitiveContext)=>Promise<T>) {
@@ -112,7 +114,9 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const catalog=planningCatalog(initial,3,await missionToolMap(initial));
       const planned=await cognitive<z.infer<typeof planSchema>>('a1','plan',async context=>{
         const agentReference = await readAgentContractReference();
-        const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference},context));
+        const scope=input.missionRequest.searchScope;
+        const missionRepository=relevantRepository(await readMissionRepository(),{missionId:run.id,objective:`${input.missionRequest.objective??''} ${input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(id=>input.features[id])});
+        const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
         if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
         for(const task of candidate.tasks){if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
         if(!candidate.blockers.length)assertAgentAssignments(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,agentReference);

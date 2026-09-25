@@ -9,6 +9,9 @@ import { readConductorBody, traceGridCaller } from './auth';
 import { withConductorScope } from './scope';
 import { localMissionInput } from './local-input';
 import { projectedRun } from './store';
+import { terminal } from './contracts';
+import { repositoryFromRun } from '../mission-repository';
+import { publishMissionRepository } from '../mission-repository-table';
 import type { createInteractiveConductor } from './interactive';
 
 const runId=z.string().min(1).max(160);
@@ -24,6 +27,15 @@ const command=z.discriminatedUnion('action',[
 function reply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
 function failed(error:unknown) {return reply({error:safeFailure(error)},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError?400:503);}
 export function createMissionHandlers({authenticate,store,service}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createInteractiveConductor>}) {
+  async function remember(caller: ReturnType<typeof traceGridCaller>, id: string) {
+    try {
+      const state = await store.conductorSnapshot(caller);
+      const record = state.conductorRuns?.find(item => item.run.id === id);
+      if (!record || !terminal(record.run.status)) return;
+      const gathered = (record.collection ?? []).map(item => ({ id: item.id, text: typeof item.data === 'string' ? item.data : JSON.stringify(item.data ?? '') }));
+      await publishMissionRepository(repositoryFromRun(record.run, record.input, gathered));
+    } catch { /* A missed repository write does not erase the saved mission. */ }
+  }
   async function GET(request:Request) {
     try {
       const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to view missions.',401);
@@ -52,9 +64,9 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
           const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,action.mission,action.revision);
           return reply(await service.view(caller,reservation.record.run.id));
         }
-        if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);return reply(await service.view(caller,action.runId));}
-        if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);return reply(await service.view(caller,action.runId));}
-        if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);return reply(await service.view(caller,action.runId));}
+        if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
+        if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
+        if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='replan'){await store.conductorReplan(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='approve') {await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
         return reply(await service.advance(caller,action.runId,action.commandId));

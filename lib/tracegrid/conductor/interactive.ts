@@ -14,6 +14,8 @@ import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities
 import { missionToolMap } from '../tool-map';
 import { assertAgentAssignments, missionBounds, tailorAgent } from '../agent-contracts';
 import { readAgentContractReference } from '../agent-contract-table';
+import { relevantRepository, repositoryFromRun } from '../mission-repository';
+import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { z } from 'zod';
 
@@ -94,9 +96,10 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state,8,await missionToolMap(state));
         const planned=await cognitive('a1','plan',async context=>{
           const agentReference = await readAgentContractReference();
-          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference},context));
-          for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
           const scope=record.input.missionRequest.searchScope;
+          const missionRepository=relevantRepository(await readMissionRepository(),{missionId:id,objective:`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(feature=>record.input.features[feature])});
+          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
+          for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
           if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);
           if(!result.blockers.length){assertAgentAssignments(result.tasks,result.gaps,scope,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));}
           return result;
@@ -185,6 +188,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       run.stages=run.stages.map(stage=>stage.id===activeStage||stage.status==='running'?{...stage,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:stage);
     }
     await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection});
+    if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,record.input,collection.map(item=>({id:item.id,text:typeof item.data==='string'?item.data:JSON.stringify(item.data??'')}))));}catch{/* A missed repository write does not erase the saved mission. */}}
     return view(caller,id);
   }
   return {view,advance,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
