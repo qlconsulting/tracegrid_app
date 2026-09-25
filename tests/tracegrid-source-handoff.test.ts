@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, searchesExternal, SOURCE_REPLICA_LIMIT } from '../lib/tracegrid/conductor/source-handoff';
+import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, searchesExternal, SOURCE_REPLICA_LIMIT } from '../lib/tracegrid/conductor/source-handoff';
 
 test('web and social searches queue a replica for each new source and leave other work unchanged', () => {
   assert.equal(searchesExternal(['web']), true);
@@ -21,7 +21,13 @@ test('web and social searches queue a replica for each new source and leave othe
   assert.equal(again.added, 0);
   const academic = queueSourceReplicas([{ agentId: 'a7', toolId: 'paper', task: 'Search academic records for the named report.', sources: ['academic'] }], 0, found);
   assert.equal(academic.added, 0);
-  const overflow = queueSourceReplicas([parent], 0, Array.from({ length: SOURCE_REPLICA_LIMIT + 2 }, (_, index) => `https://example.org/${index}`));
-  assert.equal(overflow.added, SOURCE_REPLICA_LIMIT);
-  assert.equal(overflow.overflow, 2);
+  const pooled = queueSourceReplicas([parent], 0, Array.from({ length: SOURCE_REPLICA_LIMIT + 2 }, (_, index) => `https://example.org/${index}`));
+  assert.equal(pooled.added, SOURCE_REPLICA_LIMIT);
+  assert.deepEqual(pooled.waiting, ['https://example.org/32', 'https://example.org/33']);
+  const finished = pooled.tasks.find(task => task.duty === 'extract')!;
+  const againAssigned = retaskReplica(finished, pooled.waiting[0]);
+  assert.equal(againAssigned.agentId, finished.agentId);
+  assert.equal(againAssigned.toolId, finished.toolId);
+  assert.equal(againAssigned.sourceRef, 'https://example.org/32');
+  assert.match(againAssigned.task, /next source still waiting/);
 });
