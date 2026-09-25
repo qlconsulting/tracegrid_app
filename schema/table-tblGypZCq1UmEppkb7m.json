@@ -1,17 +1,116 @@
 {
   "id": "tblGypZCq1UmEppkb7m",
   "name": "Mission Repository",
-  "description": "Maps each Mission ID to the data gathered on that run. The Mission Conductor retrieves matching rows when planning a later mission. Rows are prior lessons, not evidence.",
+  "description": null,
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblGypZCq1UmEppkb7m\"",
   "fields": [
-    { "id": "fldMHQ0L296QlaCvdVb", "name": "Mission ID", "dbFieldName": "Mission_ID", "type": "singleLineText" },
-    { "id": "fldT5dBsQA7rEox0DBe", "name": "Recorded At", "dbFieldName": "Recorded_At", "type": "singleLineText" },
-    { "id": "flde1Ef3w24DsLQcNtE", "name": "Status", "dbFieldName": "Status", "type": "singleLineText" },
-    { "id": "fldeE5Le3QWJMEPcVIH", "name": "Objective", "dbFieldName": "Objective", "type": "longText" },
-    { "id": "fldAZs20jak4c9Y6LNv", "name": "Sources", "dbFieldName": "Sources", "type": "longText" },
-    { "id": "flds6xPgSQ7v4Mo1gXf", "name": "Features", "dbFieldName": "Features", "type": "longText" },
-    { "id": "fld11bKFwEeXPeceYP2", "name": "Gathered Data", "dbFieldName": "Gathered_Data", "type": "longText" },
-    { "id": "fldxFwBbmR0vGUCTfsq", "name": "Gaps", "dbFieldName": "Gaps", "type": "longText" },
-    { "id": "fldcHaMJiJpCWGifMou", "name": "Outcome", "dbFieldName": "Outcome", "type": "longText" }
+    {
+      "id": "fldMHQ0L296QlaCvdVb",
+      "name": "Mission ID",
+      "dbFieldName": "Mission_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldT5dBsQA7rEox0DBe",
+      "name": "Recorded At",
+      "dbFieldName": "Recorded_At",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flde1Ef3w24DsLQcNtE",
+      "name": "Status",
+      "dbFieldName": "Status",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeE5Le3QWJMEPcVIH",
+      "name": "Objective",
+      "dbFieldName": "Objective",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAZs20jak4c9Y6LNv",
+      "name": "Sources",
+      "dbFieldName": "Sources",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flds6xPgSQ7v4Mo1gXf",
+      "name": "Features",
+      "dbFieldName": "Features",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld11bKFwEeXPeceYP2",
+      "name": "Gathered Data",
+      "dbFieldName": "Gathered_Data",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxFwBbmR0vGUCTfsq",
+      "name": "Gaps",
+      "dbFieldName": "Gaps",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcHaMJiJpCWGifMou",
+      "name": "Outcome",
+      "dbFieldName": "Outcome",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
   ]
 }

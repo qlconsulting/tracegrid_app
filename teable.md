@@ -1,7 +1,5 @@
 # Teable Integration Guide
 
-Combatant Media (`tblcrgK1sk5tjJEqxLN`) has 77 active Rival Ads monitor assignments under the user's activation and next-supported-country instructions. See [activation status](docs/verification/rival-ads-activation.md) and the [original standing instructions](docs/combatant-media-standing-instructions.md). The daily nine-a.m. Los Angeles workflow is prepared but awaits its own `RIVAL_ADDS_API_KEY` credential grant before activation.
-
 ## ⚠️ Critical Rules
 
 1. **Server Actions Only**: Wrap all Teable calls in `"use server"` functions
@@ -271,5 +269,7 @@ Available tables (id → name → schema file):
 - `tblAZ3kiy9z5nZammqU` → Mission Tool Map → `schema/table-tblAZ3kiy9z5nZammqU.json` (SQL: `"bsefETWqluitbiLBUXL"."tblAZ3kiy9z5nZammqU"`)
 - `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
+- `tble94fROeKDSeuBvtH` → Agent Contracts → `schema/table-tble94fROeKDSeuBvtH.json` (SQL: `"bsefETWqluitbiLBUXL"."tble94fROeKDSeuBvtH"`)
+- `tblGypZCq1UmEppkb7m` → Mission Repository → `schema/table-tblGypZCq1UmEppkb7m.json` (SQL: `"bsefETWqluitbiLBUXL"."tblGypZCq1UmEppkb7m"`)
 - `tblcrgK1sk5tjJEqxLN` → Combatant Media → `schema/table-tblcrgK1sk5tjJEqxLN.json` (SQL: `"bsefETWqluitbiLBUXL"."tblcrgK1sk5tjJEqxLN"`)
 
