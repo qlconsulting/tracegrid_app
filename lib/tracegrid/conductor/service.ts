@@ -14,6 +14,7 @@ import { agentContract, assertAgentAssignments, handoffFields, tailorAgent, miss
 import { readAgentContractReference } from '../agent-contract-table';
 import { liveCommandPage, readPlanningContext } from '../combatant-command-sites';
 import { referenceCoverageGap, rememberDiscoveredOutlets } from '../command-source-reference';
+import { applyCountryPmesii } from '../country-pmesii';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { providerDefinition } from '../provider-catalog';
@@ -240,6 +241,7 @@ export function createConductorService({store,clients,adapters,readCommandPage=l
       const referenceGap=referenceCoverageGap(referenceText,evidence.map(item=>item.sourceUrl),input.missionRequest.searchScope);
       if(referenceGap&&checkedPlan.gaps.length<30&&!checkedPlan.gaps.some(item=>item.startsWith('Source reference coverage')))checkedPlan.gaps.push(referenceGap);
       try{await rememberDiscoveredOutlets(referenceText,reviewed.findings.map(finding=>({url:finding.sourceUrl,category:finding.sourceCategory})));}catch{/* A missed directory update does not reject collected evidence. */}
+      try{const pmesii=await applyCountryPmesii(referenceText,reviewed.findings.map(finding=>({quote:finding.quote,sourceUrl:finding.sourceUrl,publishedAt:finding.publishedAt})));if(pmesii.updated&&checkedPlan.gaps.length<30&&!checkedPlan.gaps.some(item=>item.startsWith('Country PMESII')))checkedPlan.gaps.push(`Country PMESII recorded ${pmesii.updated} sourced update(s) for ${pmesii.country}. Prior statements stay on the row when a newer finding replaces them.`);}catch{/* A missed PMESII update does not reject collected evidence. */}
       const route=validationRoute(input.features,analyticAssignment,`${input.missionRequest.objective??''} ${input.missionRequest.text}`);const analysisReports:unknown[]=[];
       const validationStatus=route.destination==='qa'?'Evidence validated. Passing sources to QA.':`Evidence validated. Passing sources to ${route.agents.join(', ')}.`;
       run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:validationStatus}:agent);

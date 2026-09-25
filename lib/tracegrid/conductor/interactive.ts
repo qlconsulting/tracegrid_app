@@ -16,6 +16,7 @@ import { assertAgentAssignments, missionBounds, tailorAgent } from '../agent-con
 import { readAgentContractReference } from '../agent-contract-table';
 import { liveCommandPage, readPlanningContext } from '../combatant-command-sites';
 import { referenceCoverageGap, rememberDiscoveredOutlets } from '../command-source-reference';
+import { applyCountryPmesii } from '../country-pmesii';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
@@ -309,6 +310,7 @@ export function createInteractiveConductor({store,clients,adapters,readCommandPa
         const referenceGap=referenceCoverageGap(referenceText,flow.validation.findings.map(finding=>finding.sourceUrl),record.input.missionRequest.searchScope);
         if(referenceGap&&flow.plan!.gaps.length<30&&!flow.plan!.gaps.some(item=>item.startsWith('Source reference coverage')))flow.plan!.gaps.push(referenceGap);
         try{await rememberDiscoveredOutlets(referenceText,flow.validation.findings.map(finding=>({url:finding.sourceUrl,category:finding.sourceCategory})));}catch{/* A missed directory update does not reject collected evidence. */}
+        try{const pmesii=await applyCountryPmesii(referenceText,flow.validation.findings.map(finding=>({quote:finding.quote,sourceUrl:finding.sourceUrl,publishedAt:finding.publishedAt})));if(pmesii.updated&&flow.plan!.gaps.length<30&&!flow.plan!.gaps.some(item=>item.startsWith('Country PMESII')))flow.plan!.gaps.push(`Country PMESII recorded ${pmesii.updated} sourced update(s) for ${pmesii.country}. Prior statements stay on the row when a newer finding replaces them.`);}catch{/* A missed PMESII update does not reject collected evidence. */}
         const reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');
         const route=validationRoute(record.input.features,flow.analyticAssignment,`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`);flow.supportAgents=route.agents;
         const analysisReports:unknown[]=flow.analysisReports??[];
