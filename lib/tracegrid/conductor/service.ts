@@ -19,7 +19,7 @@ import { providerAppToolBlocked } from '../result-access';
 import { missionToolMap, type ToolMapRow } from '../tool-map';
 import { projectedRun, validGrant } from './store';
 import { evidenceGovernanceSchema } from '../source-governance';
-import { widenCollectionPlan } from './wide-net';
+import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 
 type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
@@ -55,7 +55,7 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,toolMap?:ToolMapRo
     const listed=mapped.get(tool.id);
     return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
   }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const listed=mapped.get(tool.id);const purpose=toolMap?.find(row=>row.toolId===tool.id)?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,providerId:connection?.providerId,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
-  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Assign one task to every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not assign an agent with no overlap. More in-scope sources and signals are better. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
+  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Assign one task to every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not assign an agent with no overlap. More in-scope sources and signals are better. If a collector's tool fails, its second run uses a different reviewed tool for that same agent. Do not repeat the failed tool. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
@@ -133,19 +133,29 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',checkedPlan.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
       for(const agent of run.agents.filter(item=>!item.artifacts))await define(agent.id);
       completed('specifying');await stage('collecting','collecting');
-      for(const task of checkedPlan.tasks){
-        const current=await store.conductorSnapshot(caller);const tool=current.tools.find(item=>item.id===task.toolId);
-        if(!tool||!validGrant(current,task.agentId,task.toolId,run.id))throw new RuntimeFailure('permission_denied','The exact collection grant changed before execution.',403);
-        const args=await cognitive(task.agentId,'arguments',async context=>{const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;validateArguments(tool.inputSchema,proposed);return proposed;});
-        const taskId=await store.conductorTask(caller,run.id,record.token,task.agentId,task.toolId,args);
-        // The signed caller gets only this server-created task identity, never administrator access.
-        const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId};
-        const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},timeoutMs:Math.min(25000,remaining()-5000)});signal();
-        const invocation=await runtime.execute(taskId);
-        if(invocation.status==='indeterminate'||invocation.status==='running')throw new RuntimeFailure('timeout','Collection outcome is uncertain. No alternative or retry was dispatched.',409);
-        if(invocation.status==='blocked')throw new RuntimeFailure(invocation.error?.code??'permission_denied',invocation.error?.message??'The task is blocked by current authorization.',409);
-        if(invocation.status!=='succeeded'){checkedPlan.gaps.push(`Task ${taskId}: ${invocation.error?.message??'Confirmed collection failure'}`.slice(0,2000));run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap; reviewing remaining assigned tasks'}:agent);await save();continue;}
-        run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'collected'}:agent);await save();
+      for(let index=0;index<checkedPlan.tasks.length;index++){
+        const task=checkedPlan.tasks[index];let switched=false;
+        while(true){
+          const current=await store.conductorSnapshot(caller);const tool=current.tools.find(item=>item.id===task.toolId);
+          if(!tool||!validGrant(current,task.agentId,task.toolId,run.id))throw new RuntimeFailure('permission_denied','The exact collection grant changed before execution.',403);
+          const args=await cognitive(task.agentId,'arguments',async context=>{const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;validateArguments(tool.inputSchema,proposed);return proposed;});
+          const taskId=await store.conductorTask(caller,run.id,record.token,task.agentId,task.toolId,args);
+          // The signed caller gets only this server-created task identity, never administrator access.
+          const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId};
+          const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},timeoutMs:Math.min(25000,remaining()-5000)});signal();
+          const invocation=await runtime.execute(taskId);
+          if(invocation.status==='indeterminate'||invocation.status==='running')throw new RuntimeFailure('timeout','Collection outcome is uncertain. No alternative or retry was dispatched.',409);
+          if(invocation.status==='blocked')throw new RuntimeFailure(invocation.error?.code??'permission_denied',invocation.error?.message??'The task is blocked by current authorization.',409);
+          if(invocation.status==='succeeded'){run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'collected'}:agent);await save();break;}
+          checkedPlan.gaps.push(`Task ${taskId}: ${invocation.error?.message??'Confirmed collection failure'}`.slice(0,2000));
+          const next=checkedPlan.tasks[index+1];
+          const plannedAlternate=Boolean(next&&next.agentId===task.agentId&&next.toolId!==task.toolId);
+          const alternate=!switched&&!plannedAlternate?alternateCollectorTool(planningCatalog(current,8,await missionToolMap(current)).tools,task.agentId,task.toolId):undefined;
+          if(!alternate){run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap; reviewing remaining assigned tasks'}:agent);await save();break;}
+          switched=true;task.toolId=alternate.id;
+          run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,toolIds:[...new Set([...agent.toolIds,alternate.id])],status:'Collection failed. Running again with a different tool.'}:agent);
+          run=await store.conductorAssign(caller,run.id,record.token,run.agents);
+        }
       }
       completed('collecting');await stage('validating','validating');
       const collected=await store.conductorEvidence(caller,run.id);if(!collected.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. Source-only analysis cannot complete a mission.',409);

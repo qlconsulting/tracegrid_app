@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { eligibleCollectors, widenCollectionPlan } from '../lib/tracegrid/conductor/wide-net';
+import { alternateCollectorTool, eligibleCollectors, widenCollectionPlan } from '../lib/tracegrid/conductor/wide-net';
 
 const tools = [
   { id: 'pages', agentIds: ['a3'] },
@@ -42,6 +42,15 @@ test('a mission activates every in-scope collector and leaves the others out', (
   assert.equal(cloud.tasks.find(task => task.agentId === 'a3')?.toolId, 'cloud');
   const sites = widenCollectionPlan([{ agentId: 'a3', toolId: 'cloud', task: 'Open these sensitive sites.', sources: ['web'] }], [], { mode: 'selected', sources: ['web'] }, cloudFirst);
   assert.equal(sites.tasks[0].toolId, 'notte-mcp');
+  const failed = alternateCollectorTool([
+    { id: 'rtrvr-mcp', providerId: 'rtrvr-mcp', agentIds: ['a3'] },
+    { id: 'notte-mcp', providerId: 'notte-mcp', agentIds: ['a3'] },
+    { id: 'customjs-api', providerId: 'customjs-api', agentIds: ['a3'] },
+    { id: 'social', agentIds: ['a4'] },
+  ], 'a3', 'rtrvr-mcp');
+  assert.equal(failed?.id, 'notte-mcp');
+  assert.equal(alternateCollectorTool([{ id: 'only', agentIds: ['a4'] }], 'a4', 'only'), undefined);
+  assert.equal(alternateCollectorTool([{ id: 'first', agentIds: ['a4'] }, { id: 'second', agentIds: ['a4'] }], 'a4', 'first')?.id, 'second');
   const open = eligibleCollectors({ mode: 'all', sources: [] });
   assert.equal(open.length, 8);
   assert.equal(open.some(agent => ['a1', 'a6', 'a11'].includes(agent.id)), false);

@@ -18,7 +18,7 @@ import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE } from './search-policy';
-import { widenCollectionPlan } from './wide-net';
+import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { z } from 'zod';
 
 const roles = [
@@ -148,10 +148,24 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const invocation=await runtime.execute(flow.taskId!);
         if(invocation.status==='indeterminate'||invocation.status==='running')throw new RuntimeFailure('timeout','The provider outcome is uncertain. Reconcile it before any alternative or retry.',409);
         if(invocation.status==='blocked')throw new RuntimeFailure(invocation.error?.code??'permission_denied',invocation.error?.message??'The task is blocked by current authorization.',409);
+        let switchedTool=false;
         if(invocation.status!=='succeeded'){
           const reason=invocation.error?.message??'The assigned collection task returned a confirmed failure.';
+          const retryKey=`${task.agentId}:${flow.index}`;
+          const next=flow.plan!.tasks[flow.index+1];
+          const plannedAlternate=Boolean(next&&next.agentId===task.agentId&&next.toolId!==task.toolId);
+          const retried=(flow.toolRetry??= {})[retryKey]??0;
+          const state=await store.conductorSnapshot(caller);
+          const alternate=retried<1&&!plannedAlternate?alternateCollectorTool(planningCatalog(state,8,await missionToolMap(state)).tools,task.agentId,task.toolId):undefined;
+          switchedTool=Boolean(alternate);
           flow.plan!.gaps.push(`Task ${flow.taskId}: ${reason}`.slice(0,2000));
-          (flow.recoveryActions??=[]).push({taskId:flow.taskId!,invocationId:invocation.id,at:new Date().toISOString(),reason,nextAction:flow.index+1<flow.plan!.tasks.length?'Continue only with the next independently planned and authorized task.':'No remaining assigned collection task; disclose coverage limits and escalate if validation cannot pass.'});
+          (flow.recoveryActions??=[]).push({taskId:flow.taskId!,invocationId:invocation.id,at:new Date().toISOString(),reason,nextAction:alternate?'Run the same collector again with a different reviewed tool.':flow.index+1<flow.plan!.tasks.length?'Continue only with the next independently planned and authorized task.':'No remaining assigned collection task; disclose coverage limits and escalate if validation cannot pass.'});
+          if(alternate){
+            flow.toolRetry![retryKey]=retried+1;task.toolId=alternate.id;
+            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,toolIds:[...new Set([...agent.toolIds,alternate.id])],status:'Collection failed. Running again with a different tool.'}:agent);
+            run=await store.conductorAssign(caller,id,record.token,run.agents);
+            flow.taskId=undefined;flow.step='prepare-task';
+          }
         }
         collection=await store.conductorEvidence(caller,id);for(const evidence of collection)actualText(evidence.data);
         const prior=collection.filter(item=>item.invocationId!==invocation.id);
@@ -160,7 +174,8 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const key=`${task.agentId}:${flow.index}`;
         const attempts=(flow.searchAgain??= {})[key]??0;
         const decision=decisions.includes(NO_CREDIBLE_SOURCE)?'no-credible-source':decisions.includes('search-again')?'search-again':'keep';
-        if(invocation.status==='succeeded'&&collectionSearchStep(attempts,decision)==='search-again'){
+        if(switchedTool){/* The same task is prepared again with the replacement tool. */}
+        else if(invocation.status==='succeeded'&&collectionSearchStep(attempts,decision)==='search-again'){
           flow.searchAgain[key]=attempts+1;
           if(!task.task.includes(SEARCH_AGAIN_DIRECTIVE))task.task=`${task.task} ${SEARCH_AGAIN_DIRECTIVE}`.slice(0,3000);
           run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Repeated another agent’s source. Searching again for a new source.'}:agent);

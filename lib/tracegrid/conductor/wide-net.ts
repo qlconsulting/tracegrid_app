@@ -28,6 +28,17 @@ export function primaryWebTool<T extends WebTool>(tools: T[], text = ''): T | un
   return rtrvr ?? listed.find(tool => !matches(tool, 'notte')) ?? notte;
 }
 
+/** The failed tool is not used again. A web failure prefers the other of rtrvr and Notte. */
+export function alternateCollectorTool<T extends WebTool>(tools: T[], agentId: string, failedToolId: string): T | undefined {
+  const listed = tools.filter(tool => tool.agentIds.includes(agentId) && tool.id !== failedToolId);
+  if (!listed.length) return undefined;
+  if (agentId !== 'a3') return listed[0];
+  const failed = tools.find(tool => tool.id === failedToolId);
+  if (failed && matches(failed, 'rtrvr')) return listed.find(tool => matches(tool, 'notte')) ?? listed[0];
+  if (failed && matches(failed, 'notte')) return listed.find(tool => matches(tool, 'rtrvr')) ?? listed[0];
+  return listed[0];
+}
+
 export function eligibleCollectors(scope?: { mode?: 'all' | 'selected'; sources?: readonly SourceId[] }) {
   const selected = scope?.mode === 'selected' ? new Set(scope.sources ?? []) : null;
   return collectors.filter(agent => !selected || agent.sources.some(id => selected.has(id)));
