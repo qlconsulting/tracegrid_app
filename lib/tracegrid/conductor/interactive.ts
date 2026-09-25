@@ -44,7 +44,9 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
   const tool=state.tools.find(tool=>tool.id===task?.toolId);const connection=state.connections.find(connection=>connection.id===task?.connectionId);
   return {
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:record.mission?'TraceGrid':'StratSight',
-    execution:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    execution:flow?.awaitingPlanApproval?'plan-review' as const:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    plan:flow?.plan?{tasks:flow.plan.tasks.map(task=>({agentId:task.agentId,toolId:task.toolId,task:task.task,sources:task.sources})),gaps:flow.plan.gaps}:null,
+    planChat:flow?.planChat??[],
     step:flow?.step,interactive:Boolean(flow),canReplan:canReplan(state,record),planningRevisions:record.planningRevisions??[],
     handoffs:(state.agentHandoffs??[]).filter(item=>item.missionId===id),
     recoveryActions:flow?.recoveryActions??[],
@@ -141,13 +143,10 @@ export function createInteractiveConductor({store,clients,adapters,readCommandPa
         });
         flow.plan=planned as MissionPlan;
         if(planned.blockers.length)throw new RuntimeFailure('tool_unavailable',planned.blockers.join(' ').slice(0,3500),409);
-        const agentReference = await readAgentContractReference();
-        for(const agentId of new Set(planned.tasks.map(task=>task.agentId))) {
-          const agent=state.agents.find(item=>item.id===agentId)!;const tasks=planned.tasks.filter(task=>task.agentId===agentId);
-          run.agents.push({id:agentId,name:agent.name,task:tasks.map(task=>task.task).join('\n'),expertise:tailorAgent(agentId,missionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:[...new Set(tasks.map(task=>task.toolId))],status:'Assigned for this mission'});
-        }
-        run=await store.conductorAssign(caller,id,record.token,run.agents);
-        finish('planning',`${planned.tasks.length} collection tasks assigned. ${planned.gaps.join(' ')}`.slice(0,4000));flow.step='define-agents';
+        flow.awaitingPlanApproval=true;flow.step='plan-review';flow.planChat=[{role:'conductor',content:`The planning agent drafted this collection plan and I reviewed it. ${planned.tasks.length} collection tasks are ready. Tell me what to change, or accept the plan to task the agents.`,at:new Date().toISOString()}];
+        run.status='planning';run.blockers=['Review the collection plan with the Mission Conductor, then accept it before agents are tasked.'];
+        run.stages=run.stages.map(stage=>stage.id==='planning'?{...stage,status:'blocked',detail:`Planning agent drafted the plan. Mission Conductor reviewed ${planned.tasks.length} tasks. Awaiting your acceptance before agents are tasked.`.slice(0,4000)}:stage);
+        run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'Collection plan ready for your review'}:agent);
       } else if(flow.step==='define-agents') {
         const agent=run.agents.find(agent=>!agent.artifacts);
         await stage('specifying','specifying',agent?`Generating and applying ${agent.name}’s AxiomForge definition.`:'All selected agents have applied definitions.');
@@ -349,5 +348,54 @@ export function createInteractiveConductor({store,clients,adapters,readCommandPa
     if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,record.input,collection.map(item=>({id:item.id,text:typeof item.data==='string'?item.data:JSON.stringify(item.data??'')}))));}catch{/* A missed repository write does not erase the saved mission. */}}
     return view(caller,id);
   }
-  return {view,advance,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
+  const reviewSchema=z.object({reply:z.string().min(1).max(4000),revise:z.boolean(),tasks:z.array(z.unknown()).max(8).optional(),gaps:z.array(z.string().max(2000)).max(30).optional(),blockers:z.array(z.string().max(2000)).max(30).optional()}).strict();
+  async function discussPlan(caller:Caller,id:string,commandId:string,message:string,actor:Identity) {
+    const claimed=await store.conductorClaimPlanDiscussion(caller,id,commandId);
+    if(!claimed.acquired)return view(caller,id);
+    const record=claimed.record;const flow=structuredClone(record.workflow!);let run=record.run;
+    const collection=record.collection??[];
+    const signal=()=>AbortSignal.timeout(Math.min(60000,Math.max(1000,Date.parse(record.deadline)-Date.now()-8000)));
+    try {
+      (flow.planChat??=[]).push({role:'user',content:message,at:new Date().toISOString()});
+      const reply=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Review the human collection-plan change inside the authorized mission scope',steps:['Read the current plan and the human message','Revise only when the change stays inside scope','Explain the decision'],validation:['Do not task agents or call providers','Keep selected sources and authorized tools','Leave the prior plan in place when the change cannot be made'],contract:{protocol:PROTOCOL,phase:'plan-review',version:1},parameterShape:{input:'qualified-mission',records:'collection-plan'},revisionReason:'',addressesFailures:[]},{subject:caller.subject,email:actor.email,role:'worker',missionId:id,taskId:`cognitive:${id}:a1`},async(review,configuration)=>{
+        const state=await store.conductorSnapshot(caller);
+        const proposed=reviewSchema.parse(await clients.generate('plan-review',{plan:flow.plan,message,catalog:planningCatalog(state,8,await missionToolMap(state))},{agent:run.agents.find(agent=>agent.id==='a1')!,input:record.input,mission:record.mission,review,configuration,delegationCatalog:planningCatalog(state,8,await missionToolMap(state)),signal:signal()}));
+        if(!proposed.revise)return {reply:proposed.reply,plan:flow.plan};
+        const parsed=planSchema.parse({tasks:proposed.tasks??[],gaps:proposed.gaps??[],blockers:proposed.blockers??[]});
+        if(parsed.blockers.length)return {reply:proposed.reply,plan:flow.plan};
+        const scope=record.input.missionRequest.searchScope;const catalog=planningCatalog(state,8,await missionToolMap(state));
+        for(const task of parsed.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The revised plan selected a tool or agent outside the available mission catalog.',403);
+        if(scope?.mode==='selected'&&parsed.tasks.some(task=>task.sources.some(source=>!scope.sources.includes(source))))throw new RuntimeFailure('permission_denied','The revised plan must stay within the selected Source Scope.',403);
+        const agentReference=await readAgentContractReference();
+        const widened=widenCollectionPlan(parsed.tasks,parsed.gaps,scope,catalog.tools);
+        const tasks=applyExternalSearchDirective(widened.tasks);
+        assertAgentAssignments(tasks,widened.gaps,scope,agentReference);assertMissionCoverage(record.mission,tasks.flatMap(task=>task.sources));
+        return {reply:proposed.reply,plan:{tasks,gaps:widened.gaps,blockers:[]} as MissionPlan};
+      });
+      flow.plan=reply.plan;flow.awaitingPlanApproval=true;flow.step='plan-review';
+      flow.planChat.push({role:'conductor',content:reply.reply,at:new Date().toISOString()});
+      run.status='planning';run.blockers=['Review the collection plan with the Mission Conductor, then accept it before agents are tasked.'];
+      run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'Collection plan ready for your review'}:agent);
+    } catch(error) {
+      const failure=safeFailure(error);
+      if(['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)){run.status='indeterminate';run.blockers=[...run.blockers,failure.message.slice(0,4000)];}
+      else {(flow.planChat??=[]).push({role:'conductor',content:failure.message.slice(0,4000),at:new Date().toISOString()});run.status='planning';flow.awaitingPlanApproval=true;flow.step='plan-review';}
+    }
+    await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection});
+    return view(caller,id);
+  }
+  async function acceptPlan(caller:Caller,id:string,actor:Identity) {
+    const state=await store.conductorSnapshot(caller);const record=ownedRun(state,caller,id);const planned=record.workflow?.plan;
+    if(!record.workflow?.awaitingPlanApproval||!planned?.tasks.length)throw new RuntimeFailure('permission_denied','This collection plan is not awaiting acceptance.',409);
+    const agentReference=await readAgentContractReference();const agents=[...record.run.agents];
+    for(const agentId of new Set(planned.tasks.map(task=>task.agentId))) {
+      if(agents.some(agent=>agent.id===agentId))continue;
+      const agent=state.agents.find(item=>item.id===agentId);if(!agent)throw new RuntimeFailure('permission_denied','A planned collector is not enabled.',403);
+      const tasks=planned.tasks.filter(task=>task.agentId===agentId);
+      agents.push({id:agentId,name:agent.name,task:tasks.map(task=>task.task).join('\n'),expertise:tailorAgent(agentId,missionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:[...new Set(tasks.map(task=>task.toolId))],status:'Assigned for this mission'});
+    }
+    await store.conductorAcceptPlan(caller,id,agents,actor);
+    return view(caller,id);
+  }
+  return {view,advance,discussPlan,acceptPlan,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
 }

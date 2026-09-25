@@ -20,6 +20,7 @@ import RequirementDependencyMapping from '@/components/tracegrid/components/plan
 import RequirementCompletionGates from '@/components/tracegrid/components/planner/RequirementCompletionGates';
 import SourceFreshnessMonitoring from '@/components/tracegrid/components/planner/SourceFreshnessMonitoring';
 import SourceReliabilityProfiles from '@/components/tracegrid/components/planner/SourceReliabilityProfiles';
+import { PlanReviewChat } from '@/components/tracegrid/PlanReviewChat';
 
 const COLLECTION_BRANCHES = [
   {
@@ -73,6 +74,7 @@ const CollectionPlanner = () => {
         </div>
 
         <div className="lg:col-span-3 space-y-6 flex flex-col min-h-0">
+          <PlanReviewChat runId={run?.id} />
           <GlassPanel className="p-6 flex flex-col flex-1">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-medium text-white">Information Conduit Map</h3>

@@ -27,7 +27,7 @@ import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
 import { NO_CREDIBLE_SOURCE, SEARCH_AGAIN_LIMIT } from './search-policy';
 
 type Store=ReturnType<typeof createDurableStore>;
-export type Phase='plan'|'arguments'|'validate'|'consolidate'|'analyze'|'qa'|'report';
+export type Phase='plan'|'plan-review'|'arguments'|'validate'|'consolidate'|'analyze'|'qa'|'report';
 export type CognitiveContext={delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
 import { formattedReportSchema, validateFormattedReport, reportCitationIds } from '../deliverables';
 import { promoteMissionIntelligence } from './promotion';
