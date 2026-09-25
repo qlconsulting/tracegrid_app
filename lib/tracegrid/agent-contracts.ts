@@ -123,7 +123,7 @@ export function designedAgents(source: SourceId): string[] {
   return agentContracts.filter(contract => contract.sources.includes(source)).map(contract => contract.id);
 }
 
-export type MissionBounds = { sources: SourceId[]; focus: Focus[]; features: Feature[]; confidence: number | null; deliverable: string | null };
+export type MissionBounds = { sources: SourceId[]; focus: Focus[]; features: Feature[]; confidence: number | null; deliverable: string | null; posture?: readonly string[] };
 
 export function missionBounds(input: Pick<ConductorInput, 'features' | 'missionRequest'>, mission?: Pick<Mission, 'focus' | 'confidence'>): MissionBounds {
   const scope = input.missionRequest.searchScope;
@@ -165,7 +165,7 @@ export function tailorAgent(agentId: string, bounds: MissionBounds, reference?: 
     sources: [...sources],
     focus: [...focus],
     features: [...features],
-    expertise: [contract.lane, ...features],
+    expertise: [...new Set([contract.lane, ...features, ...(bounds.posture ?? []).map(item => item.trim()).filter(Boolean)])].slice(0, 40),
     taskBoundary: sources.length ? `Search only these mediums: ${sources.join(', ')}. Return only these features: ${features.join(', ') || 'none'}. Leave every other medium to the agent designed for it.` : 'Do not search a medium. Review or plan only within the assigned task.',
     confidenceRule: bounds.confidence == null ? 'No confidence threshold was set. Do not invent one.' : `The mission threshold is ${bounds.confidence}. Do not invent a score. State whether the return can support that threshold and what is missing.`,
     deliverable: bounds.deliverable,

@@ -3,7 +3,8 @@
 // Schedule it daily. Each run checks the rows that have not been confirmed in the last seven days,
 // so the open directory is fully scrubbed every week without holding one long request open.
 const table = 'tblxJ17aow4CuFJ7xCT';
-const fields = { url: 'fldB5jikVGqtPQRy3Gg', checked: 'fldsC3fh4kWyRSVtowd', status: 'fldOPEDN1enc25qEtjy' };
+const fields = { url: 'fldB5jikVGqtPQRy3Gg', checked: 'fldsC3fh4kWyRSVtowd', status: 'fldOPEDN1enc25qEtjy', country: 'fldI10Y07cuwtTcf1uf' };
+const conductorAgents = ['a2', 'a3', 'a4', 'a5', 'a7', 'a8', 'a9', 'a10', 'a6', 'a11', 'a12'];
 const week = 7 * 24 * 60 * 60 * 1000;
 const blocked = ['facebook.com', 'instagram.com', 'tiktok.com', 'twitter.com', 'x.com', 'youtube.com', 'youtu.be', 'google.com', 'wikipedia.org', 'reddit.com', 'linkedin.com', 'apple.com', 'microsoft.com', 'amazonaws.com', 'cloudfront.net', 't.co', 'bit.ly'];
 function hostOf(value) {
@@ -63,8 +64,23 @@ await Promise.all(due.map(async row => {
 for (let index = 0; index < updates.length; index += 20) {
   await json(`${origin}/api/table/${table}/record`, { method: 'PATCH', headers, body: JSON.stringify({ fieldKeyType: 'id', typecast: true, records: updates.slice(index, index + 20) }) });
 }
+const oldest = new Map();
+for (const row of rows) {
+  const country = String(row.fields?.[fields.country] || '');
+  if (!country) continue;
+  const stamp = Date.parse(String(row.fields?.[fields.checked] || '').split(' ')[0]);
+  const age = Number.isFinite(stamp) ? stamp : 0;
+  const prior = oldest.get(country);
+  if (prior === undefined || age < prior) oldest.set(country, age);
+}
+const conductor = [...oldest.entries()].sort((a, b) => a[1] - b[1]).slice(0, 5).map(([country]) => ({
+  country,
+  table: 'command-source-reference',
+  agents: conductorAgents,
+  mission: `Automation table: command-source-reference\nUpdate ${country} from public sources. The Mission Conductor tailors each assigned agent as a ${country} country expert and a strategic intelligence agent through Axiom Forge, inside that agent's standing contract.`,
+}));
 output.set('review', { checked: updates.length, waiting: Math.max(0, rows.filter(row => {
   const stamp = String(row.fields?.[fields.checked] || '').split(' ')[0];
   const parsed = Date.parse(stamp);
   return !Number.isFinite(parsed) || now - parsed >= week;
-}).length - updates.length), directory: rows.length, advertisingAccount: false });
+}).length - updates.length), directory: rows.length, advertisingAccount: false, conductor });

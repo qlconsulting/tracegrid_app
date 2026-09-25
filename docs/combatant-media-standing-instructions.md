@@ -19,6 +19,8 @@ The table holds exactly 77 rows, one per Rival Ads Max-plan slot. Six geographic
 What the daily review is, once activation has already been done
 A daily review checks the 8 rows with the oldest Page Check, records whether each homepage still answers, and, only if that row already has a Monitor ID, reads that day’s ad movement into Ad Activity. A full pass of 77 rows takes about 10 days. The daily review does not create or delete monitors. Do not start the daily review until Scope 2 has been explicitly requested and has finished.
 
+The same daily run names the countries on the rows it checked. For each of those countries the Mission Conductor tasks the planning, collection, research, analytic, validation, and QA agents. Axiom Forge tailors every one of them as that country's expert and as a strategic intelligence agent, inside the agent's standing contract. That tailoring does not create, edit, or delete monitors and does not call Rival Ads.
+
 SCOPE 2 — CHANGE THE RIVAL ADS ACCOUNT. RUN THIS ONLY AFTER A SEPARATE, EXPLICIT REQUEST TO ACTIVATE OR REALLOCATE MONITORS.
 
 Do not enter this scope while saving instructions. Do not enter it on a daily schedule. Wait until an administrator says to activate the monitors or to apply a priority change.

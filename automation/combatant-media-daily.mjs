@@ -23,7 +23,8 @@ const result=await json(`${origin}/api/table/${table}/record?fieldKeyType=id&tak
 const rows=result.records;
 if(!Array.isArray(rows)||rows.length!==77||new Set(rows.map(row=>row.fields[fields.monitor]).filter(Boolean)).size!==77)throw new Error('Daily review requires exactly 77 unique saved monitor assignments. No checks were dispatched.');
 const already=rows.filter(row=>{const value=String(row.fields[fields.checked]||'').split(' ')[0];return Number.isFinite(Date.parse(value))&&day(value)===today;}).length;
-if(already>=8){output.set('review',{status:'already-reviewed',date:today,rows:already});}else{
+const conductorFor=list=>[...new Set(list.map(row=>{const parts=String(row.fields[fields.key]||'').split(':');return parts.length<3?'':parts.slice(1,-1).join(':');}).filter(Boolean))].map(country=>({country,table:'combatant-media',agents:['a2','a3','a4','a5','a7','a8','a9','a10','a6','a11','a12'],mission:`Automation table: combatant-media\nUpdate ${country} from public sources. The Mission Conductor tailors each assigned agent as a ${country} country expert and a strategic intelligence agent through Axiom Forge, inside that agent's standing contract. Do not create, edit, or delete monitors and do not call the advertising account.`}));
+if(already>=8){output.set('review',{status:'already-reviewed',date:today,rows:already,conductor:conductorFor(rows.filter(row=>{const value=String(row.fields[fields.checked]||'').split(' ')[0];return Number.isFinite(Date.parse(value))&&day(value)===today;}))});}else{
   const batch=[...rows].sort((a,b)=>String(a.fields[fields.checked]||'').localeCompare(String(b.fields[fields.checked]||''))).slice(0,8-already);
   async function homepage(value,domain){
     const url=new URL(value);
@@ -48,5 +49,5 @@ if(already>=8){output.set('review',{status:'already-reviewed',date:today,rows:al
     summary.push({sourceKey:row.fields[fields.key],homepage:page.reachable?'reachable':'unreachable',status:page.status,ads:JSON.parse(note).status||'read'});
   }));
   if(updates.length)await json(`${origin}/api/table/${table}/record`,{method:'PATCH',headers:teableHeaders,body:JSON.stringify({fieldKeyType:'id',typecast:true,records:updates})});
-  output.set('review',{date:today,checked:updates.length,summary,monitorChanges:0});
+  output.set('review',{date:today,checked:updates.length,summary,monitorChanges:0,conductor:conductorFor(batch)});
 }

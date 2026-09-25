@@ -3,7 +3,8 @@
 // Schedule it daily. Each run reviews cells that have not been checked in seven days.
 // A sourced cell older than seven days is marked stale. The guideline and the assessment text stay in place.
 const table = 'tblXUbv1nuRZxla9LFy';
-const fields = { assessment: 'fld5whfbz8bswQZbF8e', asOf: 'fldJPeBYmlS1PbZOd2M', reviewed: 'fldPaOAqc7PMymAhKh4', status: 'fldXHaV3ag3M2Bg3gfp' };
+const fields = { assessment: 'fld5whfbz8bswQZbF8e', asOf: 'fldJPeBYmlS1PbZOd2M', reviewed: 'fldPaOAqc7PMymAhKh4', status: 'fldXHaV3ag3M2Bg3gfp', country: 'fldq531em7EI62xFosR' };
+const conductorAgents = ['a2', 'a3', 'a4', 'a5', 'a7', 'a8', 'a9', 'a10', 'a6', 'a11', 'a12'];
 const week = 7 * 24 * 60 * 60 * 1000;
 async function json(url, init = {}) {
   const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(20000) });
@@ -52,4 +53,21 @@ output.set('review', {
   }).length - updates.length),
   directory: rows.length,
   advertisingAccount: false,
+  conductor: (() => {
+    const oldest = new Map();
+    for (const row of rows) {
+      const country = String(row.fields?.[fields.country] || '');
+      if (!country) continue;
+      const stamp = Date.parse(String(row.fields?.[fields.reviewed] || '').split(' ')[0]);
+      const age = Number.isFinite(stamp) ? stamp : 0;
+      const prior = oldest.get(country);
+      if (prior === undefined || age < prior) oldest.set(country, age);
+    }
+    return [...oldest.entries()].sort((a, b) => a[1] - b[1]).slice(0, 5).map(([country]) => ({
+      country,
+      table: 'country-pmesii',
+      agents: conductorAgents,
+      mission: `Automation table: country-pmesii\nUpdate ${country} from public sources. The Mission Conductor tailors each assigned agent as a ${country} country expert and a strategic intelligence agent through Axiom Forge, inside that agent's standing contract.`,
+    }));
+  })(),
 });

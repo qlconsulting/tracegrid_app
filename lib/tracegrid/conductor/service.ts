@@ -10,7 +10,8 @@ import { validateArguments } from '../runtime/validation';
 import { safeFailure, sanitize } from '../runtime/sanitize';
 import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller, type ConductorInput, type ConductorRun, type StoredRun } from './contracts';
 import { toolSelectionMandate } from '../governance/execution';
-import { agentContract, assertAgentAssignments, handoffFields, tailorAgent, missionBounds } from '../agent-contracts';
+import { agentContract, assertAgentAssignments, handoffFields, tailorAgent } from '../agent-contracts';
+import { automationMissionBounds, missionAutomationTailoring } from '../automation-tailoring';
 import { readAgentContractReference } from '../agent-contract-table';
 import { liveCommandPage, readPlanningContext } from '../combatant-command-sites';
 import { referenceCoverageGap, rememberDiscoveredOutlets } from '../command-source-reference';
@@ -163,7 +164,8 @@ export function createConductorService({store,clients,adapters,readCommandPage=l
       });
       const checkedPlan=planned as z.infer<typeof planSchema>;
       if(checkedPlan.blockers.length)throw new RuntimeFailure('tool_unavailable',checkedPlan.blockers.join(' ').slice(0,3500),409);
-      const bounds=missionBounds(input,record.mission);const agentReference=await readAgentContractReference();for(const id of new Set(checkedPlan.tasks.map(task=>task.agentId))){const agent=initial.agents.find(item=>item.id===id)!;run.agents.push({id,name:agent.name,task:checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.task).join('\n'),expertise:tailorAgent(id,bounds,agentReference.find(row=>row.agentId===id)).expertise,toolIds:[...new Set(checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.toolId))],status:'selected'});}
+      const bounds=automationMissionBounds(input,record.mission);const agentReference=await readAgentContractReference();for(const id of new Set(checkedPlan.tasks.map(task=>task.agentId))){const agent=initial.agents.find(item=>item.id===id)!;run.agents.push({id,name:agent.name,task:checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.task).join('\n'),expertise:tailorAgent(id,bounds,agentReference.find(row=>row.agentId===id)).expertise,toolIds:[...new Set(checkedPlan.tasks.filter(task=>task.agentId===id).map(task=>task.toolId))],status:'selected'});}
+      const automation=missionAutomationTailoring(`${input.missionRequest.text}\n${input.missionRequest.objective??''}`);if(automation)for(const agent of automation.agents)if(['a3','a4','a5','a7'].includes(agent.agentId)&&!checkedPlan.tasks.some(task=>task.agentId===agent.agentId)&&checkedPlan.gaps.length<30)checkedPlan.gaps.push(`Automation tailoring still needs ${agent.agentId} for ${automation.country} on ${automation.table}.`);
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',checkedPlan.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
       for(const agent of run.agents.filter(item=>!item.artifacts))await define(agent.id);
       completed('specifying');await stage('collecting','collecting');

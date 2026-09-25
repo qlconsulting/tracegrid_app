@@ -12,7 +12,8 @@ import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller
 import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
 import { missionToolMap } from '../tool-map';
-import { assertAgentAssignments, missionBounds, tailorAgent } from '../agent-contracts';
+import { assertAgentAssignments, tailorAgent } from '../agent-contracts';
+import { automationMissionBounds } from '../automation-tailoring';
 import { readAgentContractReference } from '../agent-contract-table';
 import { liveCommandPage, readPlanningContext } from '../combatant-command-sites';
 import { referenceCoverageGap, rememberDiscoveredOutlets } from '../command-source-reference';
@@ -417,7 +418,7 @@ export function createInteractiveConductor({store,clients,adapters,readCommandPa
       if(agents.some(agent=>agent.id===agentId))continue;
       const agent=state.agents.find(item=>item.id===agentId);if(!agent)throw new RuntimeFailure('permission_denied','A planned collector is not enabled.',403);
       const tasks=planned.tasks.filter(task=>task.agentId===agentId);
-      agents.push({id:agentId,name:agent.name,task:tasks.map(task=>task.task).join('\n'),expertise:tailorAgent(agentId,missionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:[...new Set(tasks.map(task=>task.toolId))],status:'Assigned for this mission'});
+      agents.push({id:agentId,name:agent.name,task:tasks.map(task=>task.task).join('\n'),expertise:tailorAgent(agentId,automationMissionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:[...new Set(tasks.map(task=>task.toolId))],status:'Assigned for this mission'});
     }
     await store.conductorAcceptPlan(caller,id,agents,actor);
     return view(caller,id);

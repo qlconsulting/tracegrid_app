@@ -9,6 +9,9 @@ A new cell starts unassessed. The source link on that row is a public page alrea
 How mission work uses it
 On planning, collection, validation, and analysis, a mission that names a covered country receives that country's matrix. Agents use it as a supplemental reference. An assessment is not evidence. When validation accepts a newer public finding that fits one cell and disagrees with the statement already there, the conductor stores the old statement in Previous and writes the newer statement, with its source and date. An older finding does not replace a newer statement. A mission that names more than one country does not write, so a statement is not filed against the wrong country.
 
+Conductor tailoring
+A scheduled run does not leave the search to a date check. Each day the job names up to five countries whose cells are oldest. For each of those countries the Mission Conductor tasks the planning, collection, research, analytic, validation, and QA agents. Axiom Forge tailors every one of them as that country's expert and as a strategic intelligence agent, inside the agent's standing contract. The same roster is used for every covered country. The conductor itself keeps its locked foundation. Validated findings still update a cell only when they fit that cell's guideline.
+
 The weekly review
 `automation/country-pmesii-weekly.mjs` is the Teable automation. Schedule it daily. Each run reviews up to 180 cells that have not been checked in seven days, so the full set is reviewed every week. A sourced cell whose date is older than seven days is marked stale. The review leaves the guideline and the assessment text in place. Grant `AUTOMATION_TOKEN` and `PUBLIC_ORIGIN` only.
 
