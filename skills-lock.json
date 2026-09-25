@@ -20,7 +20,7 @@
       "computedHash": "0c91de55510904aca412f85b85d06a2b270eab3609135004435913c474ad7631"
     },
     "competitor-social-research": {
-      "source": "ScrapeCreators/social-media-research-skills",
+      "source": "scrapecreators/social-media-research-skills",
       "sourceType": "github",
       "skillPath": "skills/competitor-social-research/SKILL.md",
       "computedHash": "639c2996ce779630a935d1fba6b3486bd8254beddebe36c9ab206e29514791ba"
