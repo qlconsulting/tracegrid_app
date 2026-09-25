@@ -19,6 +19,7 @@ import { providerAppToolBlocked } from '../result-access';
 import { missionToolMap, type ToolMapRow } from '../tool-map';
 import { projectedRun, validGrant } from './store';
 import { evidenceGovernanceSchema } from '../source-governance';
+import { widenCollectionPlan } from './wide-net';
 
 type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
@@ -54,7 +55,7 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,toolMap?:ToolMapRo
     const listed=mapped.get(tool.id);
     return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
   }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const listed=mapped.get(tool.id);const purpose=toolMap?.find(row=>row.toolId===tool.id)?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
-  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
+  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Assign one task to every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not assign an agent with no overlap. More in-scope sources and signals are better. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
@@ -111,15 +112,19 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');
       await stage('planning','planning');
-      const catalog=planningCatalog(initial,3,await missionToolMap(initial));
+      const catalog=planningCatalog(initial,8,await missionToolMap(initial));
       const planned=await cognitive<z.infer<typeof planSchema>>('a1','plan',async context=>{
         const agentReference = await readAgentContractReference();
         const scope=input.missionRequest.searchScope;
         const missionRepository=relevantRepository(await readMissionRepository(),{missionId:run.id,objective:`${input.missionRequest.objective??''} ${input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(id=>input.features[id])});
         const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
-        if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
+        if(candidate.tasks.length>8)throw new RuntimeFailure('tool_unavailable','The bounded submission supports at most eight collection tasks, one for each collector or signal agent in scope.',409);
         for(const task of candidate.tasks){if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
-        if(!candidate.blockers.length)assertAgentAssignments(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,agentReference);
+        if(!candidate.blockers.length){
+          const widened=widenCollectionPlan(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,catalog.tools);
+          candidate.tasks=widened.tasks;candidate.gaps=widened.gaps;
+          assertAgentAssignments(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,agentReference);
+        }
         return candidate;
       });
       const checkedPlan=planned as z.infer<typeof planSchema>;

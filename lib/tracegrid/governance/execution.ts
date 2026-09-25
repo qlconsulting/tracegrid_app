@@ -18,7 +18,7 @@ export const agentLoop = [
   'Perform the AxiomForge self-check', 'Complete the structured handoff', 'Record learning and remain available',
 ] as const;
 const roleAddenda: Record<string,string> = {
-  a1: 'Own the baseline, selective activation, scoped RAG, assignments, dependencies, synthesis, rework and release readiness. Do not activate every agent. Require independent QA.',
+  a1: 'Own the baseline, selective activation, scoped RAG, assignments, dependencies, synthesis, rework and release readiness. Activate every collector and signal agent whose medium is in this mission. Do not activate an agent the mission does not require. Require independent QA.',
   a2: 'Plan decomposition, sequencing, dependencies, evidence burden, stopping conditions, recovery and escalation.',
   a3: 'Collect diverse sources with provenance and shared-origin disclosure. Separate collected leads from validated findings.',
   a4: 'Monitor baselines, indicators, anomalies, recurrence and false positives. Volume alone is not significance.',

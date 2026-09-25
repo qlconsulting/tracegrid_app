@@ -18,6 +18,7 @@ import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE } from './search-policy';
+import { widenCollectionPlan } from './wide-net';
 import { z } from 'zod';
 
 const roles = [
@@ -102,7 +103,11 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
           for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
           if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);
-          if(!result.blockers.length){assertAgentAssignments(result.tasks,result.gaps,scope,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));}
+          if(!result.blockers.length){
+            const widened=widenCollectionPlan(result.tasks,result.gaps,scope,catalog.tools);
+            result.tasks=widened.tasks;result.gaps=widened.gaps;
+            assertAgentAssignments(result.tasks,result.gaps,scope,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));
+          }
           return result;
         });
         flow.plan=planned as MissionPlan;
