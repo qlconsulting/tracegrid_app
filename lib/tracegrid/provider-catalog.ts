@@ -7,7 +7,7 @@ import { viralSkyTools } from './viralsky-contracts';
 import { providerAppToolBlocked } from './result-access';
 export const WORKER_URL = 'https://strats-sight.netlify.app/api/tracegrid-tools';
 export const WORKER_PROTOCOL = 'tracegrid-tools-v1';
-export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp'] as const;
+export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp'] as const;
 export type ProviderId = typeof providerIds[number];
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; credentialAliases?: readonly string[]; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[] };
 export const PROVIDERS: ProviderDefinition[] = [
@@ -38,6 +38,7 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'viralsky-mcp', name: 'ViralSky MCP', kind: 'mcp', endpoint: 'https://viralsky.ai/api/mcp', credentialKey: 'VIRALSKY_API_KEY', docs: 'https://viralsky.ai/docs/api.md', description: 'Threads, ideas, news, and images for the authorized ViralSky account. TraceGrid keeps the five documented tools. Reading credits is free. Generation spends plan credits and needs an approved task.', agentIds: ['a8', 'a12'], setupNote: 'Add a ViralSky API key using Configure Connection. TraceGrid sends it as Authorization: Bearer and does not put the key in the URL. The local npx package is not spawned.', allowedRemoteNames: ['generate_thread', 'generate_ideas', 'generate_news', 'generate_image', 'get_credits'] },
   { id: 'viralsky-api', name: 'ViralSky API', kind: 'api', endpoint: 'https://viralsky.ai', credentialKey: 'VIRALSKY_API_KEY', docs: 'https://viralsky.ai/docs/api.md', description: 'Reviewed ViralSky REST calls for credits, threads, ideas, news, and images. Credit reads are free. Generation spends plan credits and needs an approved task.', agentIds: ['a8', 'a12'] },
   { id: 'opsbliss-mcp', name: 'OpsBliss MCP', kind: 'mcp', endpoint: 'https://app.opsbliss.com/mcp', credentialKey: null, docs: 'https://opsbliss.com/mcp', description: 'Hosted OpsBliss workspace tools. TraceGrid uses an OAuth access token from Configure Connection. No API key is stored. Tools appear after an authorized connection check. Writes and unknown-effect actions need an approved task.', agentIds: ['a7', 'a12'], setupNote: 'Add an OpsBliss OAuth access token using Configure Connection. Sign in through OpsBliss and approve access. There is no API key for this server.' },
+  { id: 'scrapecreators-mcp', name: 'ScrapeCreators MCP', kind: 'mcp', endpoint: 'https://api.scrapecreators.com/mcp', credentialKey: 'SCRAPE_CREATORS_API_KEY', docs: 'https://scrapecreators.com', description: 'Hosted social and creator collection. TraceGrid connects directly using its granted SCRAPE_CREATORS_API_KEY as x-api-key. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.', agentIds: ['a3', 'a4'] },
 ];
 /** Legacy envelope aliases retained for the worker snapshot; runtime uses DIRECT_PROVIDER_SECRETS. */
 export const TEABLE_WORKER_SECRETS: Partial<Record<ProviderId, string>> = {
@@ -55,10 +56,11 @@ export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
   'anytospeech-mcp': 'ANY_TO_SPEECH_API_KEY',
   'chooseflow-mcp': 'CHOOSE_FLOW_API_KEY',
   'toughtongue-mcp': 'TOUGH_TOUNGE_API_KEY',
+  'scrapecreators-mcp': 'SCRAPE_CREATORS_API_KEY',
 };
 export function directProviderAuth(providerId:string) {
   const alias=DIRECT_PROVIDER_SECRETS[providerId as ProviderId];
-  return alias?{alias,header:providerId==='paperguide-api'||providerId==='narrateai-mcp'||providerId.startsWith('customjs-')?'x-api-key':'Authorization'}:undefined;
+  return alias?{alias,header:providerId==='paperguide-api'||providerId==='narrateai-mcp'||providerId==='scrapecreators-mcp'||providerId.startsWith('customjs-')?'x-api-key':'Authorization'}:undefined;
 }
 export function providerDefinition(id: string) { return PROVIDERS.find(item => item.id === id); }
 function pressRangerJournalistSearch(tool: { remoteName: string; title: string; detail?: string }) {
