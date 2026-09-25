@@ -20,7 +20,7 @@ import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
-import { analyticDecisionNote, decideAnalyticAgents, duplicateSources, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { z } from 'zod';
 
 const roles = [
@@ -96,15 +96,35 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         run=await store.conductorAssign(caller,id,record.token,run.agents);
         await stage('specifying','specifying','Verifying and applying the Mission Conductor’s locked foundation.');await define('a1');flow.step='plan';
       } else if(flow.step==='plan') {
-        await stage('planning','planning','Analyzing mission requirements and assigning agents and tools for this mission.');
+        await stage('planning','planning','The planning agent drafts the plan. The Mission Conductor decides the final plan.');
         const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state,8,await missionToolMap(state));
+        const planner=state.agents.find(agent=>agent.id==='a2'&&agent.enabled);
+        let plannerDraft:MissionPlan['tasks']|undefined;
+        if(planner){
+          if(!run.agents.some(agent=>agent.id==='a2'))run.agents.push({id:'a2',name:planner.name,task:'Draft the mission plan for the Mission Conductor to decide.',expertise:[planner.role],status:'Selected',toolIds:[]});
+          run=await store.conductorAssign(caller,id,record.token,run.agents);
+          if(!run.agents.find(agent=>agent.id==='a2')?.artifacts)await define('a2');
+          const drafted=await cognitive('a2','plan',async context=>{
+            const agentReference=await readAgentContractReference();
+            const scope=record.input.missionRequest.searchScope;
+            const missionRepository=relevantRepository(await readMissionRepository(),{missionId:id,objective:`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(feature=>record.input.features[feature])});
+            return planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,role:'planner-draft'},context));
+          });
+          if(!drafted.blockers.length)plannerDraft=drafted.tasks;
+        }
         const planned=await cognitive('a1','plan',async context=>{
           const agentReference = await readAgentContractReference();
           const scope=record.input.missionRequest.searchScope;
           const missionRepository=relevantRepository(await readMissionRepository(),{missionId:id,objective:`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(feature=>record.input.features[feature])});
           const past=[...missionRepository.map(row=>({text:`${row.outcome} ${row.gaps}`})),...context.review.relevantSuccesses.map(entry=>({text:`${entry.lesson} ${entry.result}`})),...context.review.relevantFailures.map(entry=>({text:`${entry.lesson} ${entry.result}`}))];
           const analyticDecision=decideAnalyticAgents(record.input.features,past);flow.analyticAssignment=analyticDecision.assigned;
-          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
+          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,plannerDraft},context));
+          if(plannerDraft&&!result.blockers.length){
+            const adopted=adoptPlannerDraft(plannerDraft,result.tasks,past);
+            result.tasks=adopted.tasks;
+            const departure=adopted.dropped.length||adopted.added.length?`Conductor departed from the planner draft. Dropped ${adopted.dropped.join(', ')||'none'}. Added ${adopted.added.join(', ')||'none'}.`:'Conductor adopted the planner draft.';
+            if(result.gaps.length<30)result.gaps.push(departure.slice(0,2000));
+          }
           const note=analyticDecisionNote(analyticDecision);if(!result.blockers.length&&note&&result.gaps.length<30)result.gaps.push(note);
           for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
           if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);

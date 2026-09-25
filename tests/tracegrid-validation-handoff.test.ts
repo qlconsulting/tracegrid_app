@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyticAgentsFor, decideAnalyticAgents, duplicateSources, extractionRequired, rescopeTaskText, scopeKickbacks, VALIDATION_REPLICA_LIMIT, validationReplicaQueue, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
+import { adoptPlannerDraft, analyticAgentsFor, decideAnalyticAgents, duplicateSources, extractionRequired, rescopeTaskText, scopeKickbacks, VALIDATION_REPLICA_LIMIT, validationReplicaQueue, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
 
 test('validation replicas keep one source per review and route by mission need', () => {
   const units = validationUnits([
@@ -20,6 +20,13 @@ test('validation replicas keep one source per review and route by mission need',
   assert.deepEqual(declined.assigned, ['a9', 'a12']);
   assert.deepEqual(declined.declined, ['a10']);
   assert.deepEqual(validationRoute({ polarization: true, risk: true }, declined.assigned).agents, ['a9', 'a12']);
+  const draft = [{ agentId: 'a3', toolId: 'rtrvr' }, { agentId: 'a10', toolId: 'tech' }];
+  const same = adoptPlannerDraft(draft, [{ agentId: 'a9', toolId: 'local' }], []);
+  assert.deepEqual(same.tasks, draft);
+  assert.deepEqual(same.added, []);
+  const differed = adoptPlannerDraft(draft, [{ agentId: 'a9', toolId: 'local' }], [{ text: 'Past runs show a10 is not needed.' }, { text: 'Conductor knowledge the planner lacks: a9 is more likely to succeed.' }]);
+  assert.deepEqual(differed.dropped, ['a10']);
+  assert.deepEqual(differed.added, ['a9']);
   assert.deepEqual(analyticAgentsFor({ risk: true }), ['a10']);
   assert.equal(extractionRequired({ visual: true }), true);
   assert.equal(validationRoute({ temporal: true }).destination, 'extraction');

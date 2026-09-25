@@ -78,8 +78,24 @@ export function decideAnalyticAgents(features: Partial<Record<Feature, boolean>>
 
 export function analyticDecisionNote(decision: ReturnType<typeof decideAnalyticAgents>) {
   if (!decision.analysisRequired) return '';
-  const declined = decision.declined.length ? ` Conductor declined ${decision.declined.join(', ')} because past runs assessed that agent was not needed.` : '';
+  const declined = decision.declined.length ? ` Conductor declined ${decision.declined.join(', ')} because past runs assessed that agent was not needed.` : ' Conductor adopted the planner’s recommendation.';
   return `Planning recommends ${decision.recommendation.join(', ')}. Conductor assigned ${decision.assigned.join(', ') || 'none'}.${declined}`.slice(0, 2000);
+}
+
+const dropBasis = /not needed|unnecessary|unlikely to succeed|lower likelihood of success/i;
+const addBasis = /required for success|higher likelihood of success|more likely to succeed/i;
+
+/** A departure is factual only when the note names the agent and states why success changes or why the agent is not needed. */
+export function factualBasis(agentId: string, notes: readonly { text: string }[], change: 'drop' | 'add') {
+  const basis = change === 'drop' ? dropBasis : addBasis;
+  return notes.some(note => note.text.includes(agentId) && basis.test(note.text));
+}
+
+/** The conductor adopts the planner’s draft. A task leaves or joins only with a factual basis. */
+export function adoptPlannerDraft<T extends { agentId: string; toolId: string }>(draft: readonly T[], conductor: readonly T[], factual: readonly { text: string }[]) {
+  const kept = draft.filter(task => !factualBasis(task.agentId, factual, 'drop'));
+  const added = conductor.filter(task => !draft.some(item => item.agentId === task.agentId && item.toolId === task.toolId) && factualBasis(task.agentId, factual, 'add'));
+  return { tasks: [...kept, ...added], dropped: draft.filter(task => !kept.includes(task)).map(task => task.agentId), added: added.map(task => task.agentId) };
 }
 
 /** Data-centric missions go to QA. Analysis or extraction receives the validated sources first. */
