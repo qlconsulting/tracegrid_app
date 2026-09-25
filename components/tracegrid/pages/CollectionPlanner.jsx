@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { activeConductorRun, conductorAssignments, conductorIsLive } from '@/lib/tracegrid/conductor-surface';
+import { CollectionPlanReview } from '@/components/tracegrid/CollectionPlanReview';
 import { GeneratedPlan } from '@/components/tracegrid/GeneratedPlan';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
@@ -20,7 +21,6 @@ import RequirementDependencyMapping from '@/components/tracegrid/components/plan
 import RequirementCompletionGates from '@/components/tracegrid/components/planner/RequirementCompletionGates';
 import SourceFreshnessMonitoring from '@/components/tracegrid/components/planner/SourceFreshnessMonitoring';
 import SourceReliabilityProfiles from '@/components/tracegrid/components/planner/SourceReliabilityProfiles';
-import { PlanReviewChat } from '@/components/tracegrid/PlanReviewChat';
 
 const COLLECTION_BRANCHES = [
   {
@@ -52,11 +52,12 @@ const CollectionPlanner = () => {
         <p className="text-slate-400 text-sm">Defining information requirements, source conduits, and web acquisition priorities for the active mission.</p>
       </header>
 
+      {run && <CollectionPlanReview key={run.id} runId={run.id} updatedAt={run.updatedAt} />}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 flex-1 min-h-0">
         <div className="lg:col-span-1 space-y-4 overflow-y-auto pr-2">
           <GlassPanel className="p-5 border-l-4 border-l-cyan-500">
             <h3 className="font-semibold text-white mb-1">{run ? 'Mission Conductor collection plan' : 'No collection plan yet'}</h3>
-            <p className="text-xs text-slate-400 mb-4">{run ? 'Assignments appear here only after the Mission Conductor publishes them. Specialists do not edit this page.' : 'Define a mission to generate collection requirements and suggested agent assignments.'}</p>
+            <p className="text-xs text-slate-400 mb-4">{run ? 'Proposals and owner review appear above. Assignments appear below only after explicit plan acceptance. Specialists do not edit this page.' : 'Define a mission to generate collection requirements and suggested agent assignments.'}</p>
             {!run && <Link href="/mission" className="text-sm text-cyan-300">Create a mission</Link>}
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-slate-300"><span>Collection Phase</span><Badge variant="default">{run?.stages.find(stage => stage.id === 'collecting')?.status ?? (conductorIsLive(run) ? 'Planning' : 'Not started')}</Badge></div>
@@ -74,7 +75,6 @@ const CollectionPlanner = () => {
         </div>
 
         <div className="lg:col-span-3 space-y-6 flex flex-col min-h-0">
-          <PlanReviewChat runId={run?.id} />
           <GlassPanel className="p-6 flex flex-col flex-1">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-medium text-white">Information Conduit Map</h3>

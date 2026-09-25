@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, featureIds, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
-import { createConductorService, type ConductorClients, type Phase } from '../lib/tracegrid/conductor/service';
+import { featureIds, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
+import { type ConductorClients, type Phase } from '../lib/tracegrid/conductor/service';
 import { deliverableProfiles } from '../lib/tracegrid/deliverables';
 import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
@@ -10,7 +10,10 @@ import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types
 import { controlledLearning } from './learning-fixtures';
 import { seedCommit } from './storage-fixtures';
 
-const caller = { appId: CALLER_APP, baseId: CALLER_BASE, subject: CALLER_SUBJECT };
+import {createInteractiveConductor} from '../lib/tracegrid/conductor/interactive';
+import {traceGridCaller} from '../lib/tracegrid/conductor/auth';
+import {administrator} from './runtime-fixtures';
+const caller = traceGridCaller(administrator);
 const source = { url: 'https://evidence.example.org/report', publishedAt: '2026-09-20T00:00:00Z', text: 'The source reports that the program launched in September.' };
 const runs = Number(process.env.WORKFLOW_RUNS ?? 1000);
 
@@ -30,7 +33,7 @@ function environment(mission: ConductorInput) {
   const rows: Commit[] = [seedCommit()];
   const state = rows[0].state;
   state.tools[0].approvedForHarmlessTest = false;
-  const support = ['a1', 'a6', 'a8', 'a9', 'a10', 'a11', 'a12'];
+  const support = ['a1', 'a2', 'a6', 'a8', 'a9', 'a10', 'a11', 'a12'];
   for (const id of support) state.agents.push({ id, name: `Controlled ${id}`, role: id === 'a11' ? 'QA' : 'Reasoning', enabled: true, missionIds: [], configuration: { skills: { skills: [], details: {}, builtinSkillIds: id === 'a1' ? ['refract'] : [] } } });
   const learning = controlledLearning(state.agents.map(agent => agent.id));
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { if (commit.version !== rows.at(-1)!.version + 1) throw Error('CAS collision'); rows.push(structuredClone(commit)); }, async completions(id) { return structuredClone(rows.flatMap(row => row.completion && (!id || row.completion.invocation.id === id) ? [row.completion] : [])); } };
@@ -58,11 +61,11 @@ function environment(mission: ConductorInput) {
     },
   };
   const adapter: ToolAdapter = { async check() { throw new RuntimeFailure('tool_unavailable', 'Discovery must not be called', 409); }, async execute(_connection, _tool, _args, permit) { await permit.beforeDispatch(); return { data: source }; } };
-  const service = createConductorService({ store, clients, adapters: { mcp: adapter, api: adapter, managed: adapter } });
-  return { service, generations };
+  const service = createInteractiveConductor({ store, clients, adapters: { mcp: adapter, api: adapter, managed: adapter } });
+  return { service, store, generations };
 }
 
-test('the full mission workflow completes one thousand times', { timeout: 1800000 }, async () => {
+test('the owner-reviewed mission workflow completes the configured replay count', { timeout: 1800000 }, async () => {
   const started = Date.now();
   let failures = 0;
   let completed = 0;
@@ -77,7 +80,15 @@ test('the full mission workflow completes one thousand times', { timeout: 180000
     const mission = missionAt(index);
     const env = environment(mission);
     try {
-      const run = await env.service.submit(caller, randomUUID(), `workflow-${index}`, mission);
+      const {record}=await env.store.conductorBegin(caller,randomUUID(),`workflow-${index}`,mission,{name:'Controlled reviewed mission',description:mission.missionRequest.text,priority:'High',focus:[],startDate:'',endDate:'',confidence:85,features:mission.features});
+      let view=await env.service.view(caller,record.run.id);
+      for(let step=0;step<60&&['ready','plan-review'].includes(view.execution);step++){
+        if(view.execution==='plan-review'){
+          assert.equal(view.assignments.length,0);assert.equal(view.collection.length,0);
+          const review=view.planReview!;await env.store.conductorAcceptPlan(caller,view.run.id,randomUUID(),review.revision,review.digest,administrator);view=await env.service.view(caller,view.run.id);
+        }else view=await env.service.advance(caller,view.run.id,randomUUID());
+      }
+      const run=view.run;
       if (run.status !== 'completed' || run.result?.qa.status !== 'passed') {
         failures += 1;
         if (samples.length < 8) samples.push(`${index}: ${run.status} ${run.blockers.join(' ')}`.slice(0, 300));

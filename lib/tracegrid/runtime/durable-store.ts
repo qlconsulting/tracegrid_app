@@ -10,7 +10,7 @@ import { safeFailure, sanitize } from './sanitize';
 import { netlifySourceSchema, type NetlifySource } from '../netlify-settings';
 import { agentSkillsSchema, hasKnownSkillAgents, resolveAgentConfiguration, type SkillScope } from '../skills';
 import { applyConductorFoundation } from '../governance/foundation';
-import { providerAccessView } from '../tool-access';
+import { agentMayUse, connectionScope, providerAccessView } from '../tool-access';
 import { createSourceStore, projectedSource } from '../source-retrieval/store';
 import { createIntakeStore } from '../intake/store';
 import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace } from './lifecycle';
@@ -20,6 +20,7 @@ import { executionGuidance } from '../governance/execution';
 
 import { assertConductorCognitive, createConductorStore, projectedRun, runConfiguration } from '../conductor/store';
 import { terminal } from '../conductor/contracts';
+import { acceptedPlan, needsHumanPlan } from '../conductor/plan-review';
 import { machineCaller, withAgentLearningScope } from '../conductor/scope';
 export type AtomicStore = <T>(operation:string, change:(state:RuntimeState)=>AtomicMutation<T>)=>Promise<T>;
 export type AtomicMutation<T> = { value: T; changed?: boolean; completion?: Completion; entityKey?: string; rejection?: Commit["rejection"] };
@@ -36,6 +37,7 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   const { status: _status, ...task } = stored;
   if (!task.methodology && agent.configuration.learningMethod) task.methodology = agent.configuration.learningMethod as TaskContext['task']['methodology'];
   const conductor = state.conductorRuns?.find(item => item.run.id === mission.id);
+  if(conductor&&(!agentMayUse(connectionScope(connection),agent.id,state.toolAccess)||needsHumanPlan(conductor)&&!acceptedPlan(conductor)))return null;
   const scopedMission = conductor && (terminal(conductor.run.status) || Date.now() >= Date.parse(conductor.deadline)) ? { ...mission, state: 'paused' as const } : mission;
   const grants = conductor?.toolGrants ?? state.grants;
   const denied = conductor && state.grants.some(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id && !item.enabled);

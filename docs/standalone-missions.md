@@ -30,17 +30,17 @@ Verification includes regression tests for source grounding, human ownership, de
 
 The Missions screen preserves the mission objective, focus, dates, time zone, target confidence, requested outputs, supporting material and selected agent skills. **Run mission** creates a durable execution record. **Generate plan only** remains a separate Teable-credit operation and never reports intelligence collection as completed.
 
-The Mission Conductor analyzes the requirements and selects enabled agents and connected, available tools. Its cognitive context receives the locked foundation, eligible delegation catalog and explicit assignment authority; an empty list of direct collection tools does not prohibit delegation. Permanent agent/tool grants are not prerequisites. Assignments create narrow permissions for that mission. Explicit disabled permissions, unavailable tools, stale connection revisions and changed schemas remain blocking conditions. Mission assignments do not change saved agent defaults or permanent permissions.
+The Planning Agent is the first specialist configured. It proposes a plan from the intake, the eligible agent/tool catalog and scoped prior lessons. The Mission Conductor reviews that proposal and retains every eligible in-scope collector. It records analytic and Artifact Extraction assignments before presenting the plan. No collector task, mission tool grant, provider evidence or live planning-page retrieval is created during proposal development. Mission assignments begin only after explicit owner acceptance; disabled permissions, stale schemas and changed connections remain blocking conditions.
 
 The execution sequence is:
 
-1. Check prerequisites, verify the pinned foundation package and apply the Mission Conductor’s four stable governing documents without regenerating them.
-2. Generate a mission-specific agent and tool plan.
-3. Generate and apply separate AxiomForge definitions for every selected specialist, Validation and QA/QC.
-4. Prepare validated arguments and execute each independent collection task.
-5. Validate actual provider evidence and mission coverage.
-6. Consolidate the requested analytical outputs.
-7. Obtain independent, recorded QA before reporting completion.
+1. Record the submitted request, source scope, features and deliverable without tasking collectors.
+2. Apply the pinned Conductor foundation, configure the Planning Agent, and save its draft in separate bounded steps.
+3. Have the Conductor review the draft and publish the proposed tasks, sources, gaps, analytic work and artifact extraction assignments.
+4. Stop at **Planning · waiting for human plan review**. The owner discusses changes on **Collection**. In-scope revisions replace the proposal and increment its version; outside-scope changes are declined and leave it intact. Chat never approves a plan.
+5. Only the signed-in mission owner can click **Accept plan and begin execution**. Acceptance binds the exact version, intake boundary, tasks, specialist assignments and tool revisions. A stale tab, changed tool or concurrent discussion cannot approve a different plan.
+6. Assign agents and narrow mission tool grants, generate per-agent definitions, and prepare collection tasks. Each write or credit-spending/unknown-effect task still needs separate exact-task approval.
+7. Collect, validate, analyze and extract original-source artifacts. QA consolidates, reviews and packages the deliverable. Completion requires both passing QA and the Mission Conductor's recorded acceptance of that package.
 
 Every cognitive and provider operation still reviews mandatory Success and Failure learning. A separately authorized specification attempt after a historical HTTP 404 can use a revised procedure only after the new nonbillable endpoint check passes. A POST response of HTTP 404 does not prove that nothing was dispatched and never authorizes replay of an interrupted operation. That revision names the related failed method keys. Other failed methods retain their existing revision requirements.
 
@@ -48,7 +48,7 @@ Every cognitive and provider operation still reviews mandatory Success and Failu
 
 The console displays persisted stages, selected agents, applied definitions, cognitive reports and each collected result as it becomes available. Draft consolidation is visible before QA and is labeled incomplete. Final intelligence includes its citations, coverage gaps, evidence identifiers and review status. The complete saved record can be downloaded as JSON.
 
-Each explicit `POST /api/missions` advances one bounded step. Keep the mission page open to drive subsequent steps. Closing it does not create a background scheduler: the current request may finish, and completed work remains saved. Reopening the mission loads its state; **Continue mission** advances an idle checkpoint. GET/status requests and duplicate command IDs never execute or retry work. Expired active steps are indeterminate and require reconciliation.
+Each explicit `advance` POST to `/api/missions` advances one bounded step, and the browser stops automatically at human plan review. Waiting for acceptance has no execution lease to expire. The Collection review, discussion and acceptance record survive refreshes. After acceptance, keeping the execution console open drives subsequent steps. Closing it does not create a background scheduler: the current request may finish, and completed work remains saved. Reopening the mission loads its state; **Continue mission** advances an idle checkpoint. GET/status requests and duplicate command IDs never execute or retry work. Expired active steps are indeterminate and require reconciliation.
 
 **Revise collection plan** is an explicit owner action for a settled planning blocker before any provider task or invocation exists. It preserves the applied Conductor definition, previous diagnostics and revision history. The action only prepares the next planning step; it does not execute generation or collection itself. Repeated command IDs are read-only, and interrupted or indeterminate work cannot be reopened through it.
 
@@ -60,7 +60,7 @@ The native workflow currently supports up to eight independent collection tasks.
 
 Write and unknown-effect tools pause before dispatch. The approval screen shows the exact task, tool and arguments. Approval is tied to the mission, agent, task, connection revision, schema and argument digest. An approval command does not itself dispatch the task. Changed arguments or permission changes invalidate execution.
 
-Completion requires actual successful invocation-backed evidence, validated source coverage, nonempty requested output sections, applied definitions for all selected agents, passed independent QA and `reviewedAt`. The browser applies its own completion check before showing a completion notification. A plan, empty provider output, account metadata, failed QA or missing result cannot qualify.
+Completion requires actual successful invocation-backed evidence, validated source coverage, nonempty requested output sections, applied definitions for all selected agents, passed independent QA, the Conductor's recorded acceptance of the package, and `reviewedAt`. The browser applies its own completion check before showing a completion notification. A plan, empty provider output, account metadata, failed QA or missing result cannot qualify.
 
 ## AxiomForge connection
 
@@ -74,6 +74,6 @@ An explicit execution step performs a nonbillable agent-endpoint check before ge
 
 ## Storage and authority
 
-`GET /api/missions` lists the authenticated administrator’s missions and current registry prerequisites. `GET /api/missions?runId=...` reads one owned mission. POST accepts `start`, `advance`, pre-collection `replan` and exact-task `approve`. Browser mutations require same-origin validation and the existing administrator identity. Native caller identities are isolated from the signed StratSight caller.
+`GET /api/missions` lists the authenticated administrator’s missions and current registry prerequisites. `GET /api/missions?runId=...` reads one owned mission. POST accepts `start`, `advance`, version-bound `discuss-plan` and explicit `accept-plan`, pre-collection recovery `replan`, and exact-task `approve`. Browser mutations require same-origin validation and the existing administrator identity. Native caller identities are isolated from the signed StratSight caller.
 
 The existing journal stores input, checkpoint state, command reservations, mission tool grants, diagnostics, evidence and results. Existing per-agent Success and Failure tables retain learning. No new operational or learning tables are required. `/api/conductor` retains its signed machine contract and caller isolation.
