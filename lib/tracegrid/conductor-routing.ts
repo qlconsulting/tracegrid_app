@@ -2,6 +2,7 @@ import type { ConductorRun } from './conductor/contracts';
 import type { Evidence, Invocation, Registry } from './runtime/contracts';
 import type { EvidenceGovernance } from './source-governance';
 import { activeConductorRun } from './conductor-surface';
+import { sourceIdentity } from './conductor/search-policy';
 
 /**
  * Closed routing contract for the Mission Conductor.
@@ -122,29 +123,6 @@ function requirementStatus(status: string): string {
 
 function category(item: Evidence): string {
   return item.governance?.sourceCategory || 'unspecified';
-}
-
-/** Publisher, source id, or page URL. A missing identity is not a second source. */
-function sourceIdentity(item: Evidence): string | null {
-  const identifier = item.governance?.sourceIdentifier?.trim();
-  if (identifier) return `id:${identifier.toLowerCase()}`;
-  const data = item.data;
-  if (data && typeof data === 'object') {
-    const record = data as Record<string, unknown>;
-    for (const key of ['sourceUrl', 'url', 'resolvedUrl']) {
-      const value = record[key];
-      if (typeof value === 'string' && /^https?:\/\//i.test(value)) {
-        try {
-          const url = new URL(value);
-          url.search = '';
-          url.hash = '';
-          return `url:${url.href.toLowerCase()}`;
-        } catch { /* An unreadable URL is not a second source. */ }
-      }
-    }
-  }
-  const publisher = item.governance?.publisher?.trim();
-  return publisher ? `publisher:${publisher.toLowerCase()}` : null;
 }
 
 /** Same digest and same source collapses. A named different source stays. */

@@ -17,6 +17,7 @@ import { readAgentContractReference } from '../agent-contract-table';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
+import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE } from './search-policy';
 import { z } from 'zod';
 
 const roles = [
@@ -148,8 +149,23 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           (flow.recoveryActions??=[]).push({taskId:flow.taskId!,invocationId:invocation.id,at:new Date().toISOString(),reason,nextAction:flow.index+1<flow.plan!.tasks.length?'Continue only with the next independently planned and authorized task.':'No remaining assigned collection task; disclose coverage limits and escalate if validation cannot pass.'});
         }
         collection=await store.conductorEvidence(caller,id);for(const evidence of collection)actualText(evidence.data);
-        run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:invocation.status==='succeeded'?'Intelligence collected · validation pending':'Collection gap recorded; reviewing remaining assignments'}:agent);
-        flow.index++;flow.taskId=undefined;
+        const prior=collection.filter(item=>item.invocationId!==invocation.id);
+        const returned=collection.filter(item=>item.invocationId===invocation.id);
+        const decisions=returned.map(item=>collectionSearchDecision(prior,item));
+        const key=`${task.agentId}:${flow.index}`;
+        const attempts=(flow.searchAgain??= {})[key]??0;
+        const decision=decisions.includes(NO_CREDIBLE_SOURCE)?'no-credible-source':decisions.includes('search-again')?'search-again':'keep';
+        if(invocation.status==='succeeded'&&collectionSearchStep(attempts,decision)==='search-again'){
+          flow.searchAgain[key]=attempts+1;
+          if(!task.task.includes(SEARCH_AGAIN_DIRECTIVE))task.task=`${task.task} ${SEARCH_AGAIN_DIRECTIVE}`.slice(0,3000);
+          run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Repeated another agent’s source. Searching again for a new source.'}:agent);
+          flow.taskId=undefined;flow.step='prepare-task';
+        } else {
+          if(decision==='no-credible-source')flow.plan!.gaps.push(`Task ${flow.taskId}: No credible source remains.`.slice(0,2000));
+          else if(decision==='search-again')flow.plan!.gaps.push(`Task ${flow.taskId}: Repeated a source another agent already provided. ${NO_FAILURE_NOTE}`.slice(0,2000));
+          run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:invocation.status==='succeeded'?(decision==='search-again'?'New source still required. Failure was not recorded.':'Intelligence collected · validation pending'):'Collection gap recorded; reviewing remaining assignments'}:agent);
+          flow.index++;flow.taskId=undefined;
+        }
         if(flow.index<flow.plan!.tasks.length)flow.step='prepare-task';
         else if(!collection.length){run.status='escalated';run.blockers.push('Assigned collection tasks produced no usable evidence. Their failures and available recovery limits are recorded; additional work needs a revised authorized mission.');flow.step='done';}
         else {finish('collecting',`${collection.length} actual provider evidence records collected. ${flow.recoveryActions?.length??0} collection gaps require review.`);flow.step='validate';}
