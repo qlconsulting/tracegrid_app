@@ -8,6 +8,7 @@ The owner explicitly requested a developer bypass on 2026-09-23. The administrat
 
 - `lib/tracegrid/preview-session.ts` permits issuance and verification only in `NODE_ENV === "development"`. Production builds hide the entry button and reject these sessions.
 - `app/login/actions.ts` enters the enabled administrator account through `startDeveloperPreviewSession`; callers do not choose an identity or role.
+- Keep the preview-only entry above the normal sign-in controls on both the email and verification-code steps. The authorization screen must scroll within short preview panels so every control stays reachable.
 - `lib/auth.ts` and `proxy.ts` recognize the signed, one-hour preview cookies. The existing `UserMenu` logout clears standalone and embedded cookie variants.
 - Actual API authorization still checks the current Users record. The bypass supplies no provider credential, grant, or task approval.
 

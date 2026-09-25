@@ -224,6 +224,16 @@ export default function LoginPage() {
             </div>
           )}
 
+          {process.env.NODE_ENV === "development" && (
+            <div className="mb-4 space-y-2 border-b border-border pb-4">
+              <Button type="button" variant="outline" className="w-full gap-2" disabled={previewLoading || emailLoading || Boolean(oauthLoadingProvider)} onClick={handleDeveloperPreview}>
+                {previewLoading && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+                {previewLoading ? "Opening preview…" : "Developer bypass"}
+              </Button>
+              <p className="text-center text-xs leading-relaxed text-muted-foreground">Preview only · Open the administrator workspace without an email code. Disabled after deployment.</p>
+            </div>
+          )}
+
           {step === "email" ? (
             <div className="space-y-4">
               {HAS_EMAIL_OTP && (
@@ -246,16 +256,6 @@ export default function LoginPage() {
                 </form>
               )}
 
-              {process.env.NODE_ENV === "development" && (
-                <div className="space-y-2 border-t border-border pt-4">
-                  <Button type="button" variant="outline" className="w-full gap-2" disabled={previewLoading || emailLoading || Boolean(oauthLoadingProvider)} onClick={handleDeveloperPreview}>
-                    {previewLoading && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-                    {previewLoading ? "Opening preview…" : "Developer bypass"}
-                  </Button>
-                  <p className="text-center text-xs leading-relaxed text-muted-foreground">Preview only · Open the administrator workspace without an email code. Disabled after deployment.</p>
-                </div>
-              )}
-
               {HAS_EMAIL_OTP && (HAS_TEABLE || HAS_GOOGLE) && (
                 <div className="my-4 flex items-center gap-3">
                   <div className="h-px flex-1 bg-border" />
@@ -271,7 +271,7 @@ export default function LoginPage() {
                       type="button"
                       variant="outline"
                       className="w-full gap-2"
-                      disabled={Boolean(oauthLoadingProvider) || emailLoading}
+                      disabled={Boolean(oauthLoadingProvider) || emailLoading || previewLoading}
                       onClick={() => handleOAuthSignIn("teable")}
                     >
                       {oauthLoadingProvider === "teable" ? (
@@ -288,7 +288,7 @@ export default function LoginPage() {
                       type="button"
                       variant="outline"
                       className="w-full gap-2"
-                      disabled={Boolean(oauthLoadingProvider) || emailLoading}
+                      disabled={Boolean(oauthLoadingProvider) || emailLoading || previewLoading}
                       onClick={() => handleOAuthSignIn("google")}
                     >
                       {oauthLoadingProvider === "google" ? (
@@ -331,14 +331,14 @@ export default function LoginPage() {
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={emailLoading || code.length !== 6}>
+              <Button type="submit" className="w-full" disabled={emailLoading || previewLoading || code.length !== 6}>
                 {emailLoading ? "Verifying..." : "Sign in"}
               </Button>
               <div className="text-center">
                 <button
                   type="button"
                   className="text-sm text-muted-foreground hover:text-primary disabled:opacity-50"
-                  disabled={countdown > 0 || emailLoading}
+                  disabled={countdown > 0 || emailLoading || previewLoading}
                   onClick={handleResend}
                 >
                   {countdown > 0 ? `Resend code in ${countdown}s` : "Resend code"}

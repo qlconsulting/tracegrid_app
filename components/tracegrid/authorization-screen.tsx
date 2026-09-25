@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { TraceGridLogo } from "./brand";
 const IntelligenceGlobe = dynamic(() => import("./authorization-globe"), { ssr: false });
 export function AuthorizationFrame({ children, description }: { children: ReactNode; description: string }) {
-  return <main className="relative isolate min-h-[100svh] overflow-hidden bg-[#050507]">
+  return <main className="relative isolate h-[100svh] overflow-x-hidden overflow-y-auto bg-[#050507]">
     <IntelligenceGlobe />
     <div className="relative z-10 flex min-h-[100svh] w-full items-center justify-center px-4 py-6 sm:px-6">
       <Card className="w-full max-w-sm border-white/[0.12] bg-[#0b0c11]/[0.86] shadow-[0_24px_80px_rgba(0,0,0,0.68),0_0_42px_rgba(139,92,246,0.12)] backdrop-blur-xl">
