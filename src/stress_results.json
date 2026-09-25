@@ -1,0 +1,695 @@
+{
+  "generated_at": "2026-09-25T23:35:29.041679+00:00",
+  "iterations": 2000000,
+  "validation_rows": 300000,
+  "workers": 4,
+  "batch_size": 25000,
+  "seed": 20260925,
+  "total_elapsed_seconds": 132.58,
+  "baseline": {
+    "summary": {
+      "label": "baseline",
+      "target_rows": 2000000,
+      "actual_rows": 2000000,
+      "workers": 4,
+      "batches": 80,
+      "elapsed_seconds": 107.89,
+      "rows_per_second": 18538.03
+    },
+    "overall_accuracy": 0.352849,
+    "macro_f1": {
+      "macro": 0.315075,
+      "per_category": {
+        "neutral": {
+          "precision": 0.225163,
+          "recall": 0.032518,
+          "f1": 0.056828,
+          "support": 286183
+        },
+        "polarization": {
+          "precision": 0.233821,
+          "recall": 0.758096,
+          "f1": 0.357406,
+          "support": 285692
+        },
+        "deception": {
+          "precision": 0.394774,
+          "recall": 0.589524,
+          "f1": 0.472883,
+          "support": 285839
+        },
+        "bias": {
+          "precision": 0.296337,
+          "recall": 0.194017,
+          "f1": 0.234501,
+          "support": 285563
+        },
+        "misinformation": {
+          "precision": 0.771127,
+          "recall": 0.639661,
+          "f1": 0.699268,
+          "support": 284740
+        },
+        "disinformation": {
+          "precision": 0.322428,
+          "recall": 0.162192,
+          "f1": 0.215819,
+          "support": 285471
+        },
+        "threat_or_defense": {
+          "precision": 0.707925,
+          "recall": 0.095839,
+          "f1": 0.168823,
+          "support": 286512
+        }
+      }
+    },
+    "per_mode": {
+      "none": {
+        "total": 400316,
+        "accuracy": 0.393821,
+        "macro_f1": 0.343682,
+        "compound_mean": 0.090996,
+        "compound_std": 0.575944
+      },
+      "typos": {
+        "total": 319993,
+        "accuracy": 0.262003,
+        "macro_f1": 0.251027,
+        "compound_mean": 0.030529,
+        "compound_std": 0.340953
+      },
+      "contradictions": {
+        "total": 320684,
+        "accuracy": 0.381329,
+        "macro_f1": 0.331298,
+        "compound_mean": -0.0081,
+        "compound_std": 0.547198
+      },
+      "allcaps_mask": {
+        "total": 320495,
+        "accuracy": 0.394611,
+        "macro_f1": 0.344444,
+        "compound_mean": 0.084794,
+        "compound_std": 0.586633
+      },
+      "extreme_negations": {
+        "total": 319171,
+        "accuracy": 0.393864,
+        "macro_f1": 0.341965,
+        "compound_mean": 0.067437,
+        "compound_std": 0.572027
+      },
+      "combined": {
+        "total": 319341,
+        "accuracy": 0.281013,
+        "macro_f1": 0.248803,
+        "compound_mean": -0.049319,
+        "compound_std": 0.460258
+      }
+    },
+    "per_medium": {
+      "news": {
+        "total": 667066,
+        "accuracy": 0.352773,
+        "macro_f1": 0.314965,
+        "compound_mean": 0.038381,
+        "compound_std": 0.525678
+      },
+      "social_media": {
+        "total": 666695,
+        "accuracy": 0.352617,
+        "macro_f1": 0.315009,
+        "compound_mean": 0.037307,
+        "compound_std": 0.526525
+      },
+      "documents": {
+        "total": 666239,
+        "accuracy": 0.353157,
+        "macro_f1": 0.315251,
+        "compound_mean": 0.039136,
+        "compound_std": 0.526189
+      }
+    },
+    "compound_by_category": {
+      "neutral": {
+        "count": 286183,
+        "mean": 0.260295,
+        "std": 0.458486,
+        "min": -0.946,
+        "max": 0.9773
+      },
+      "polarization": {
+        "count": 285692,
+        "mean": 0.04692,
+        "std": 0.525338,
+        "min": -0.9723,
+        "max": 0.9759
+      },
+      "deception": {
+        "count": 285839,
+        "mean": -0.024602,
+        "std": 0.487796,
+        "min": -0.9712,
+        "max": 0.9582
+      },
+      "bias": {
+        "count": 285563,
+        "mean": 0.260042,
+        "std": 0.472662,
+        "min": -0.9641,
+        "max": 0.9821
+      },
+      "misinformation": {
+        "count": 284740,
+        "mean": -0.038308,
+        "std": 0.502282,
+        "min": -0.9766,
+        "max": 0.9666
+      },
+      "disinformation": {
+        "count": 285471,
+        "mean": 0.032064,
+        "std": 0.528105,
+        "min": -0.9746,
+        "max": 0.98
+      },
+      "threat_or_defense": {
+        "count": 286512,
+        "mean": -0.268119,
+        "std": 0.506423,
+        "min": -0.9863,
+        "max": 0.9702
+      }
+    },
+    "confusion": {
+      "neutral": {
+        "polarization": 121189,
+        "misinformation": 9576,
+        "bias": 8785,
+        "disinformation": 22642,
+        "deception": 113200,
+        "neutral": 9306,
+        "threat_or_defense": 1485
+      },
+      "polarization": {
+        "polarization": 216582,
+        "deception": 28711,
+        "neutral": 4800,
+        "bias": 6337,
+        "disinformation": 18991,
+        "misinformation": 6675,
+        "threat_or_defense": 3596
+      },
+      "deception": {
+        "polarization": 68147,
+        "deception": 168509,
+        "neutral": 5264,
+        "disinformation": 10836,
+        "bias": 24204,
+        "misinformation": 5056,
+        "threat_or_defense": 3823
+      },
+      "bias": {
+        "polarization": 182603,
+        "deception": 16990,
+        "bias": 55404,
+        "disinformation": 21481,
+        "neutral": 5376,
+        "misinformation": 3036,
+        "threat_or_defense": 673
+      },
+      "misinformation": {
+        "misinformation": 182137,
+        "disinformation": 5896,
+        "polarization": 50575,
+        "deception": 20015,
+        "neutral": 5838,
+        "bias": 19347,
+        "threat_or_defense": 932
+      },
+      "disinformation": {
+        "polarization": 164689,
+        "deception": 28106,
+        "disinformation": 46301,
+        "bias": 35281,
+        "neutral": 5361,
+        "misinformation": 4913,
+        "threat_or_defense": 820
+      },
+      "threat_or_defense": {
+        "bias": 37605,
+        "polarization": 122488,
+        "misinformation": 24803,
+        "deception": 51318,
+        "threat_or_defense": 27459,
+        "disinformation": 17454,
+        "neutral": 5385
+      }
+    },
+    "perturbed_ratio": 0.200045,
+    "bootstrap": {
+      "iterations": 400,
+      "sample_size": 15000,
+      "macro_f1_mean": 0.314822,
+      "macro_f1_ci_lo": 0.30874,
+      "macro_f1_ci_hi": 0.3221,
+      "accuracy_mean": 0.352627,
+      "accuracy_ci_lo": 0.3454,
+      "accuracy_ci_hi": 0.360733
+    },
+    "per_category_ci": {
+      "neutral": {
+        "mean": 0.057174,
+        "ci_lo": 0.044591,
+        "ci_hi": 0.070259
+      },
+      "polarization": {
+        "mean": 0.357122,
+        "ci_lo": 0.343969,
+        "ci_hi": 0.369735
+      },
+      "deception": {
+        "mean": 0.4723,
+        "ci_lo": 0.455272,
+        "ci_hi": 0.491022
+      },
+      "bias": {
+        "mean": 0.233767,
+        "ci_lo": 0.214166,
+        "ci_hi": 0.252448
+      },
+      "misinformation": {
+        "mean": 0.699639,
+        "ci_lo": 0.684543,
+        "ci_hi": 0.7149
+      },
+      "disinformation": {
+        "mean": 0.21566,
+        "ci_lo": 0.195786,
+        "ci_hi": 0.236353
+      },
+      "threat_or_defense": {
+        "mean": 0.168648,
+        "ci_lo": 0.149688,
+        "ci_hi": 0.188511
+      }
+    }
+  },
+  "validation": {
+    "summary": {
+      "label": "validation",
+      "target_rows": 300000,
+      "actual_rows": 300000,
+      "workers": 4,
+      "batches": 12,
+      "elapsed_seconds": 16.59,
+      "rows_per_second": 18087.05
+    },
+    "overall_accuracy": 0.353157,
+    "macro_f1": {
+      "macro": 0.315887,
+      "per_category": {
+        "neutral": {
+          "precision": 0.233035,
+          "recall": 0.033117,
+          "f1": 0.057992,
+          "support": 43241
+        },
+        "polarization": {
+          "precision": 0.233286,
+          "recall": 0.759131,
+          "f1": 0.356896,
+          "support": 42712
+        },
+        "deception": {
+          "precision": 0.392724,
+          "recall": 0.586485,
+          "f1": 0.470434,
+          "support": 42886
+        },
+        "bias": {
+          "precision": 0.298828,
+          "recall": 0.195391,
+          "f1": 0.236285,
+          "support": 42786
+        },
+        "misinformation": {
+          "precision": 0.771468,
+          "recall": 0.63792,
+          "f1": 0.698367,
+          "support": 42869
+        },
+        "disinformation": {
+          "precision": 0.32775,
+          "recall": 0.165139,
+          "f1": 0.219621,
+          "support": 42776
+        },
+        "threat_or_defense": {
+          "precision": 0.713088,
+          "recall": 0.097543,
+          "f1": 0.171611,
+          "support": 42730
+        }
+      }
+    },
+    "per_mode": {
+      "none": {
+        "total": 60229,
+        "accuracy": 0.397084,
+        "macro_f1": 0.346828,
+        "compound_mean": 0.074673,
+        "compound_std": 0.58355
+      },
+      "typos": {
+        "total": 47972,
+        "accuracy": 0.262966,
+        "macro_f1": 0.251801,
+        "compound_mean": 0.030373,
+        "compound_std": 0.344062
+      },
+      "contradictions": {
+        "total": 48131,
+        "accuracy": 0.377054,
+        "macro_f1": 0.326574,
+        "compound_mean": -0.024665,
+        "compound_std": 0.554767
+      },
+      "allcaps_mask": {
+        "total": 47901,
+        "accuracy": 0.395169,
+        "macro_f1": 0.345573,
+        "compound_mean": 0.066771,
+        "compound_std": 0.592997
+      },
+      "extreme_negations": {
+        "total": 47659,
+        "accuracy": 0.392979,
+        "macro_f1": 0.342516,
+        "compound_mean": 0.056334,
+        "compound_std": 0.580034
+      },
+      "combined": {
+        "total": 48108,
+        "accuracy": 0.282905,
+        "macro_f1": 0.25169,
+        "compound_mean": -0.053855,
+        "compound_std": 0.466546
+      }
+    },
+    "per_medium": {
+      "news": {
+        "total": 99626,
+        "accuracy": 0.354636,
+        "macro_f1": 0.316834,
+        "compound_mean": 0.027512,
+        "compound_std": 0.532471
+      },
+      "social_media": {
+        "total": 100075,
+        "accuracy": 0.352895,
+        "macro_f1": 0.316507,
+        "compound_mean": 0.024268,
+        "compound_std": 0.533149
+      },
+      "documents": {
+        "total": 100299,
+        "accuracy": 0.351948,
+        "macro_f1": 0.314289,
+        "compound_mean": 0.028817,
+        "compound_std": 0.531711
+      }
+    },
+    "compound_by_category": {
+      "neutral": {
+        "count": 43241,
+        "mean": 0.256939,
+        "std": 0.463505,
+        "min": -0.9395,
+        "max": 0.9746
+      },
+      "polarization": {
+        "count": 42712,
+        "mean": 0.034344,
+        "std": 0.531355,
+        "min": -0.9569,
+        "max": 0.9794
+      },
+      "deception": {
+        "count": 42886,
+        "mean": -0.034595,
+        "std": 0.493711,
+        "min": -0.9744,
+        "max": 0.9567
+      },
+      "bias": {
+        "count": 42786,
+        "mean": 0.25159,
+        "std": 0.476931,
+        "min": -0.9541,
+        "max": 0.9698
+      },
+      "misinformation": {
+        "count": 42869,
+        "mean": -0.042953,
+        "std": 0.505161,
+        "min": -0.9729,
+        "max": 0.9648
+      },
+      "disinformation": {
+        "count": 42776,
+        "mean": 0.007038,
+        "std": 0.539103,
+        "min": -0.9768,
+        "max": 0.9678
+      },
+      "threat_or_defense": {
+        "count": 42730,
+        "mean": -0.286872,
+        "std": 0.509643,
+        "min": -0.9858,
+        "max": 0.9618
+      }
+    },
+    "confusion": {
+      "neutral": {
+        "neutral": 1432,
+        "polarization": 18314,
+        "deception": 17124,
+        "disinformation": 3373,
+        "misinformation": 1422,
+        "bias": 1338,
+        "threat_or_defense": 238
+      },
+      "polarization": {
+        "disinformation": 2837,
+        "polarization": 32424,
+        "bias": 950,
+        "misinformation": 1019,
+        "neutral": 685,
+        "deception": 4294,
+        "threat_or_defense": 503
+      },
+      "deception": {
+        "polarization": 10454,
+        "disinformation": 1609,
+        "deception": 25152,
+        "bias": 3590,
+        "threat_or_defense": 548,
+        "neutral": 777,
+        "misinformation": 756
+      },
+      "bias": {
+        "polarization": 27211,
+        "bias": 8360,
+        "disinformation": 3288,
+        "deception": 2544,
+        "neutral": 820,
+        "misinformation": 466,
+        "threat_or_defense": 97
+      },
+      "misinformation": {
+        "misinformation": 27347,
+        "neutral": 861,
+        "bias": 2904,
+        "polarization": 7659,
+        "deception": 3079,
+        "disinformation": 857,
+        "threat_or_defense": 162
+      },
+      "disinformation": {
+        "polarization": 24529,
+        "disinformation": 7064,
+        "deception": 4210,
+        "bias": 5270,
+        "neutral": 799,
+        "misinformation": 775,
+        "threat_or_defense": 129
+      },
+      "threat_or_defense": {
+        "bias": 5564,
+        "deception": 7642,
+        "polarization": 18397,
+        "disinformation": 2525,
+        "threat_or_defense": 4168,
+        "misinformation": 3663,
+        "neutral": 771
+      }
+    },
+    "perturbed_ratio": 0.20044,
+    "bootstrap": {
+      "iterations": 400,
+      "sample_size": 15000,
+      "macro_f1_mean": 0.315932,
+      "macro_f1_ci_lo": 0.308833,
+      "macro_f1_ci_hi": 0.322629,
+      "accuracy_mean": 0.353237,
+      "accuracy_ci_lo": 0.345267,
+      "accuracy_ci_hi": 0.360133
+    },
+    "per_category_ci": {
+      "neutral": {
+        "mean": 0.057919,
+        "ci_lo": 0.046531,
+        "ci_hi": 0.071693
+      },
+      "polarization": {
+        "mean": 0.357014,
+        "ci_lo": 0.343966,
+        "ci_hi": 0.369537
+      },
+      "deception": {
+        "mean": 0.470064,
+        "ci_lo": 0.451958,
+        "ci_hi": 0.487523
+      },
+      "bias": {
+        "mean": 0.236548,
+        "ci_lo": 0.219037,
+        "ci_hi": 0.256353
+      },
+      "misinformation": {
+        "mean": 0.698464,
+        "ci_lo": 0.681638,
+        "ci_hi": 0.715816
+      },
+      "disinformation": {
+        "mean": 0.220184,
+        "ci_lo": 0.20156,
+        "ci_hi": 0.241228
+      },
+      "threat_or_defense": {
+        "mean": 0.170531,
+        "ci_lo": 0.150105,
+        "ci_hi": 0.188938
+      }
+    }
+  },
+  "calibration": {
+    "iterations": 1,
+    "adjustments_total": 5,
+    "adjustments": [
+      {
+        "token": "conspiracy",
+        "category": "disinformation",
+        "appearances": 65050,
+        "agreement": 0.2647,
+        "correct_rate": 0.32,
+        "gt_alignment": 0.8241,
+        "baseline_valence": -2.3,
+        "optimized_valence": -2.8,
+        "reason": "under-firing agreement=0.26 correct_rate=0.32; intensified valence toward -"
+      },
+      {
+        "token": "pseudoscience",
+        "category": "disinformation",
+        "appearances": 63849,
+        "agreement": 0.2626,
+        "correct_rate": 0.3177,
+        "gt_alignment": 0.8261,
+        "baseline_valence": -2.4,
+        "optimized_valence": -2.9,
+        "reason": "under-firing agreement=0.26 correct_rate=0.32; intensified valence toward -"
+      },
+      {
+        "token": "threat",
+        "category": "threat_or_defense",
+        "appearances": 161255,
+        "agreement": 0.1495,
+        "correct_rate": 0.5325,
+        "gt_alignment": 0.2722,
+        "baseline_valence": -2.6,
+        "optimized_valence": -3.1,
+        "reason": "under-firing agreement=0.15 correct_rate=0.53; intensified valence toward -"
+      },
+      {
+        "token": "kill",
+        "category": "threat_or_defense",
+        "appearances": 56530,
+        "agreement": 0.0796,
+        "correct_rate": 0.2313,
+        "gt_alignment": 0.6185,
+        "baseline_valence": -3.4,
+        "optimized_valence": -3.9,
+        "reason": "under-firing agreement=0.08 correct_rate=0.23; intensified valence toward -"
+      },
+      {
+        "token": "terror",
+        "category": "threat_or_defense",
+        "appearances": 53798,
+        "agreement": 0.0694,
+        "correct_rate": 0.2245,
+        "gt_alignment": 0.6224,
+        "baseline_valence": -3.0,
+        "optimized_valence": -3.5,
+        "reason": "under-firing agreement=0.07 correct_rate=0.22; intensified valence toward -"
+      }
+    ],
+    "baseline_lexicon_size": 62,
+    "optimized_lexicon_size": 62
+  },
+  "stability": {
+    "samples": 400,
+    "bootstraps_per_sample": 16,
+    "mean_stability": 0.91875,
+    "std_stability": 0.107755,
+    "per_category": {
+      "bias": {
+        "samples": 64,
+        "mean_stability": 0.935547,
+        "std_stability": 0.109091
+      },
+      "deception": {
+        "samples": 56,
+        "mean_stability": 0.924107,
+        "std_stability": 0.112256
+      },
+      "disinformation": {
+        "samples": 60,
+        "mean_stability": 0.896875,
+        "std_stability": 0.147734
+      },
+      "misinformation": {
+        "samples": 58,
+        "mean_stability": 0.912716,
+        "std_stability": 0.098606
+      },
+      "neutral": {
+        "samples": 64,
+        "mean_stability": 0.901367,
+        "std_stability": 0.097593
+      },
+      "polarization": {
+        "samples": 43,
+        "mean_stability": 0.957849,
+        "std_stability": 0.06501
+      },
+      "threat_or_defense": {
+        "samples": 55,
+        "mean_stability": 0.913636,
+        "std_stability": 0.0896
+      }
+    }
+  }
+}
