@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { adoptPlannerDraft, analyticAgentsFor, decideAnalyticAgents, duplicateSources, extractionRequired, rescopeTaskText, scopeKickbacks, VALIDATION_REPLICA_LIMIT, validationReplicaQueue, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
+import { adoptPlannerDraft, analyticAgentsFor, decideAnalyticAgents, duplicateSources, extractionRequested, extractionRequired, rescopeTaskText, scopeKickbacks, VALIDATION_REPLICA_LIMIT, validationReplicaQueue, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
 
 test('validation replicas keep one source per review and route by mission need', () => {
   const units = validationUnits([
@@ -29,6 +29,10 @@ test('validation replicas keep one source per review and route by mission need',
   assert.deepEqual(differed.added, ['a9']);
   assert.deepEqual(analyticAgentsFor({ risk: true }), ['a10']);
   assert.equal(extractionRequired({ visual: true }), true);
+  assert.equal(extractionRequested('Collect images, video, audio, and code from the incident.'), true);
+  const withArtifacts = decideAnalyticAgents({ polarization: true }, [], 'Collect images and the source code.');
+  assert.deepEqual(withArtifacts.recommendation, ['a9', 'a12', 'a8']);
+  assert.deepEqual(validationRoute({ polarization: true }, withArtifacts.assigned).agents, ['a9', 'a12', 'a8']);
   assert.equal(validationRoute({ temporal: true }).destination, 'extraction');
   const kicks = scopeKickbacks([{ evidenceId: 'e3', sourceUrl: 'https://example.org/other', assessment: { sourceAccuracy: 'pass', relevance: 'pass', scope: 'out', confidence: 'Neutral' } }], new Set());
   assert.equal(kicks.length, 1);

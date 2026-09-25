@@ -64,9 +64,17 @@ export function extractionRequired(features: Partial<Record<Feature, boolean>>) 
   return on.has('visual') || on.has('temporal');
 }
 
+const artifactRequest = /\b(images?|videos?|audio|recordings?|code|source code|photographs?|screenshots?|diagrams?|pdfs?|documents?)\b/i;
+
+/** Images, video, audio, code, and similar requested artifacts require Artifact Extraction. */
+export function extractionRequested(request: string, features: Partial<Record<Feature, boolean>> = {}) {
+  return extractionRequired(features) || artifactRequest.test(request);
+}
+
 /** The planner recommends. The conductor keeps that set unless a past run says an agent is not needed. */
-export function decideAnalyticAgents(features: Partial<Record<Feature, boolean>>, past: readonly { text: string }[] = []) {
+export function decideAnalyticAgents(features: Partial<Record<Feature, boolean>>, past: readonly { text: string }[] = [], request = '') {
   const recommendation = analyticAgentsFor(features);
+  if (extractionRequested(request, features)) recommendation.push(EXTRACTION_AGENT_ID);
   const declined: string[] = [];
   const assigned = recommendation.filter(agentId => {
     const notNeeded = past.some(note => note.text.includes(agentId) && /not needed|unnecessary/i.test(note.text));
@@ -99,12 +107,15 @@ export function adoptPlannerDraft<T extends { agentId: string; toolId: string }>
 }
 
 /** Data-centric missions go to QA. Analysis or extraction receives the validated sources first. */
-export function validationRoute(features: Partial<Record<Feature, boolean>>, assigned?: readonly string[]): { destination: 'qa' | 'analysis' | 'extraction'; agents: string[] } {
-  const analytic = assigned ? [...assigned] : analyticAgentsFor(features);
-  const extraction = extractionRequired(features);
-  if (!analytic.length && !extraction) return { destination: 'qa', agents: [] };
-  return { destination: analytic.length ? 'analysis' : 'extraction', agents: [...analytic, ...(extraction ? [EXTRACTION_AGENT_ID] : [])] };
+export function validationRoute(features: Partial<Record<Feature, boolean>>, assigned?: readonly string[], request = ''): { destination: 'qa' | 'analysis' | 'extraction'; agents: string[] } {
+  const chosen = assigned ? [...assigned] : [...analyticAgentsFor(features), ...(extractionRequested(request, features) ? [EXTRACTION_AGENT_ID] : [])];
+  const analytic = chosen.filter(id => id !== EXTRACTION_AGENT_ID);
+  const agents = [...analytic, ...(chosen.includes(EXTRACTION_AGENT_ID) ? [EXTRACTION_AGENT_ID] : [])];
+  if (!agents.length) return { destination: 'qa', agents: [] };
+  return { destination: analytic.length ? 'analysis' : 'extraction', agents };
 }
+
+export const EXTRACTION_DIRECTIVE = 'Own only this one source. Extract the requested artifacts, including images, video, audio, code, and other requested files. You are one replica of Artifact Extraction. When you finish, take the next source still waiting. Report the extract before QA.';
 
 export function scopeKickbacks<T extends { evidenceId: string; sourceUrl: string; assessment?: ValidationAssessment }>(findings: readonly T[], returned: ReadonlySet<string>) {
   return findings.filter(finding => finding.assessment?.scope === 'out' && !returned.has(finding.sourceUrl));
