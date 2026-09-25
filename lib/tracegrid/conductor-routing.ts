@@ -16,9 +16,9 @@ import { activeConductorRun } from './conductor-surface';
  * 1. A later copy of the same digest from the same source is omitted.
  * 2. The same digest from a different source is kept. It is not a duplicate.
  * 3. The earliest copy from a source is a collection return.
- * 3. Governance on that copy is a validation record.
- * 4. A Contradicted status, including a revision into Contradicted, is a contradiction.
- * 5. A non-empty governance.publisher is an organization entity.
+ * 4. Governance on that copy is a validation record.
+ * 5. A Contradicted status, including a revision into Contradicted, is a contradiction.
+ * 6. A non-empty governance.publisher is an organization entity.
  * Nothing in this module reads claim prose to invent people, places, or events.
  */
 
