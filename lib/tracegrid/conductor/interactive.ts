@@ -14,6 +14,7 @@ import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities
 import { missionToolMap } from '../tool-map';
 import { assertAgentAssignments, missionBounds, tailorAgent } from '../agent-contracts';
 import { readAgentContractReference } from '../agent-contract-table';
+import { liveCommandPage, readPlanningContext } from '../combatant-command-sites';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
@@ -58,7 +59,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
 export type MissionView=ReturnType<typeof missionView>;
 
 /** One explicit POST advances one durable step. GET, replay and polling do no work. */
-export function createInteractiveConductor({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>}) {
+export function createInteractiveConductor({store,clients,adapters,readCommandPage=liveCommandPage}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage}) {
   const view=async(caller:Caller,id:string)=>missionView(await store.conductorSnapshot(caller),caller,id);
   async function advance(caller:Caller,id:string,commandId:string) {
     const claimed=await store.conductorClaimStep(caller,id,commandId);
@@ -96,6 +97,8 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         run=await store.conductorAssign(caller,id,record.token,run.agents);
         await stage('specifying','specifying','Verifying and applying the Mission Conductor’s locked foundation.');await define('a1');flow.step='plan';
       } else if(flow.step==='plan') {
+        const place=[record.input.missionRequest.objective,record.input.missionRequest.text,record.mission?.intake?.details?.where].filter(Boolean).join('\n');
+        const planningContext=await readPlanningContext(place,readCommandPage);
         await stage('planning','planning','The planning agent drafts the plan. The Mission Conductor decides the final plan.');
         const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state,8,await missionToolMap(state));
         const planner=state.agents.find(agent=>agent.id==='a2'&&agent.enabled);
@@ -108,7 +111,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
             const agentReference=await readAgentContractReference();
             const scope=record.input.missionRequest.searchScope;
             const missionRepository=relevantRepository(await readMissionRepository(),{missionId:id,objective:`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(feature=>record.input.features[feature])});
-            return planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,role:'planner-draft'},context));
+            return planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,role:'planner-draft',frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context));
           });
           if(!drafted.blockers.length)plannerDraft=drafted.tasks;
         }
@@ -118,7 +121,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const missionRepository=relevantRepository(await readMissionRepository(),{missionId:id,objective:`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(feature=>record.input.features[feature])});
           const past=[...missionRepository.map(row=>({text:`${row.outcome} ${row.gaps}`})),...context.review.relevantSuccesses.map(entry=>({text:`${entry.lesson} ${entry.result}`})),...context.review.relevantFailures.map(entry=>({text:`${entry.lesson} ${entry.result}`}))];
           const analyticDecision=decideAnalyticAgents(record.input.features,past,`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`);flow.analyticAssignment=analyticDecision.assigned;
-          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,plannerDraft},context));
+          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,plannerDraft,frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context));
           if(plannerDraft&&!result.blockers.length){
             const adopted=adoptPlannerDraft(plannerDraft,result.tasks,past);
             result.tasks=adopted.tasks;

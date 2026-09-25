@@ -12,6 +12,7 @@ import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, t
 import { toolSelectionMandate } from '../governance/execution';
 import { agentContract, assertAgentAssignments, handoffFields, tailorAgent, missionBounds } from '../agent-contracts';
 import { readAgentContractReference } from '../agent-contract-table';
+import { liveCommandPage, readPlanningContext } from '../combatant-command-sites';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { providerDefinition } from '../provider-catalog';
@@ -85,7 +86,7 @@ export function verifyConsolidation(input:ConductorInput,evidence:{id:string}[],
   if(result.sections.length!==expected.length||new Set(result.sections.map(item=>item.feature)).size!==expected.length||result.sections.some(section=>!expected.includes(section.feature)||section.evidenceIds.some(id=>!ids.has(id))))throw new RuntimeFailure('unavailable','Consolidation must cover exactly the selected features with actual evidence references.',409);
   try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids);}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
 }
-export function createConductorService({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>}) {
+export function createConductorService({store,clients,adapters,readCommandPage=liveCommandPage}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage}) {
   const capabilities=async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers());
   async function submit(caller:Caller,requestId:string,bodyDigest:string,input:ConductorInput) {
     const reservation=await store.conductorBegin(caller,requestId,bodyDigest,input);
@@ -115,6 +116,8 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run.agents=roles.map(([id,task])=>{const agent=initial.agents.find(item=>item.id===id)!;return {id,name:agent.name,task,expertise:[agent.role],status:'selected',toolIds:[]};});
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');
+      const place=[input.missionRequest.objective,input.missionRequest.text,record.mission?.intake?.details?.where].filter(Boolean).join('\n');
+      const planningContext=await readPlanningContext(place,readCommandPage);
       await stage('planning','planning');
       const catalog=planningCatalog(initial,8,await missionToolMap(initial));let analyticAssignment:string[]=[];
       const planner=initial.agents.find(agent=>agent.id==='a2'&&agent.enabled);
@@ -127,7 +130,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
           const agentReference=await readAgentContractReference();
           const scope=input.missionRequest.searchScope;
           const missionRepository=relevantRepository(await readMissionRepository(),{missionId:run.id,objective:`${input.missionRequest.objective??''} ${input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(id=>input.features[id])});
-          return planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,role:'planner-draft'},context));
+          return planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,role:'planner-draft',frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context));
         });
         if(!drafted.blockers.length)plannerDraft=drafted.tasks;
       }
@@ -137,7 +140,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
         const missionRepository=relevantRepository(await readMissionRepository(),{missionId:run.id,objective:`${input.missionRequest.objective??''} ${input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(id=>input.features[id])});
         const past=[...missionRepository.map(row=>({text:`${row.outcome} ${row.gaps}`})),...context.review.relevantSuccesses.map(entry=>({text:`${entry.lesson} ${entry.result}`})),...context.review.relevantFailures.map(entry=>({text:`${entry.lesson} ${entry.result}`}))];
         const analyticDecision=decideAnalyticAgents(input.features,past,`${input.missionRequest.objective??''} ${input.missionRequest.text}`);analyticAssignment=analyticDecision.assigned;
-        const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,plannerDraft},context));
+        const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,plannerDraft,frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context));
         if(plannerDraft&&!candidate.blockers.length){
           const adopted=adoptPlannerDraft(plannerDraft,candidate.tasks,past);
           candidate.tasks=adopted.tasks as typeof candidate.tasks;
