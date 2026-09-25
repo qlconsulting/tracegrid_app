@@ -32,7 +32,7 @@
       "computedHash": "bf942e3997eb3fdbbac289ddd1d92e39b4e0862db1651996eed632410485c93d"
     },
     "creator-profile-teardown": {
-      "source": "ScrapeCreators/social-media-research-skills",
+      "source": "scrapecreators/social-media-research-skills",
       "sourceType": "github",
       "skillPath": "skills/creator-profile-teardown/SKILL.md",
       "computedHash": "7ec49b5355d9ec6a94d9d171dbb25048d5da479e4928326eb5e4c935ddfe79ab"
