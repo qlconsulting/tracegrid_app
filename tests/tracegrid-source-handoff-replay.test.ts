@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { agentContracts } from '../lib/tracegrid/agent-contracts';
-import { applyExternalSearchDirective, EXTERNAL_SEARCH_DIRECTIVE, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchesExternal, searchShouldContinue, SOURCE_REPLICA_LIMIT, type HandoffTask } from '../lib/tracegrid/conductor/source-handoff';
+import { applyExternalSearchDirective, EXTERNAL_SEARCH_DIRECTIVE, identifiedSources, isExternalCollector, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue, SOURCE_REPLICA_LIMIT, type HandoffTask } from '../lib/tracegrid/conductor/source-handoff';
 import type { SourceId } from '../lib/tracegrid/source-governance';
 
-const externalAgents = agentContracts.filter(agent => searchesExternal(agent.sources));
-const internalAgents = agentContracts.filter(agent => agent.sources.length && !searchesExternal(agent.sources));
+const externalAgents = agentContracts.filter(agent => isExternalCollector(agent.id));
+const internalAgents = agentContracts.filter(agent => agent.sources.length && !isExternalCollector(agent.id));
 
 test('source handoff stays consistent across one hundred thousand missions', { timeout: 120000 }, () => {
   const started = Date.now();
@@ -50,7 +50,7 @@ test('source handoff stays consistent across one hundred thousand missions', { t
       if (new Set(found).size !== found.length) note(`${i}: duplicate source identities were kept`);
       if (i % 6 === 0 && found.length !== batchSize) note(`${i}: a repeated signal was counted twice`);
       else if (i % 6 === 0) duplicateSources += 1;
-      const queued = queueSourceReplicas(tasks, 0, found);
+      const queued = queueSourceReplicas(tasks, 0, found, foundAlready);
       tasks = queued.tasks;
       const fresh = found.filter(id => !foundAlready.has(id));
       found.forEach(id => foundAlready.add(id));

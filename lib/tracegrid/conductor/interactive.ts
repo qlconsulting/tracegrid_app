@@ -17,7 +17,7 @@ import { readAgentContractReference } from '../agent-contract-table';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
-import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE } from './search-policy';
+import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { z } from 'zod';
@@ -176,11 +176,21 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const attempts=(flow.searchAgain??= {})[key]??0;
         const decision=decisions.includes(NO_CREDIBLE_SOURCE)?'no-credible-source':decisions.includes('search-again')?'search-again':'keep';
         let repeatSearch=false;
-        if(!switchedTool&&invocation.status==='succeeded'&&task.duty!=='extract'){
-          const queued=queueSourceReplicas(flow.plan!.tasks,flow.index,returned.flatMap(item=>identifiedSources(item.data)));
+        if(!switchedTool&&invocation.status==='succeeded'&&task.duty==='search'){
+          const claimed=new Set(flow.claimedSources??[]);
+          const queued=queueSourceReplicas(flow.plan!.tasks,flow.index,returned.flatMap(item=>identifiedSources(item.data)),claimed);
           flow.plan!.tasks=queued.tasks;
+          const opened=queued.tasks.filter(item=>item.duty==='extract').map(item=>item.sourceRef).filter((id):id is string=>Boolean(id));
+          flow.claimedSources=[...new Set([...(flow.claimedSources??[]),...opened])];
           const waiting=(flow.pendingSources??= {})[task.agentId]??[];
-          flow.pendingSources[task.agentId]=[...waiting,...queued.waiting];
+          flow.pendingSources[task.agentId]=[...waiting,...queued.waiting.filter(id=>!waiting.includes(id))];
+          if(queued.added+queued.waiting.length===0){
+            const empties=(flow.emptySearches??= {})[task.agentId]??0;
+            if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>item.data&&typeof item.data==='object'&&(item.data as {outcome?:string}).outcome===NO_CREDIBLE_SOURCE)){
+              flow.emptySearches[task.agentId]=empties+1;repeatSearch=true;flow.taskId=undefined;flow.step='prepare-task';
+              run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'No new source. Searching again.'}:agent);
+            }
+          }
           const continuationKey=`${task.agentId}:${flow.index}`;
           const continuations=(flow.searchContinuations??= {})[continuationKey]??0;
           if(queued.added+queued.waiting.length>0&&returned.some(item=>searchShouldContinue(item.data))&&continuations<SEARCH_CONTINUE_LIMIT){
@@ -192,9 +202,10 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         let retasked=false;
         if(!switchedTool&&!repeatSearch&&invocation.status==='succeeded'&&task.duty==='extract'){
           const waiting=flow.pendingSources?.[task.agentId]??[];
-          const sourceRef=waiting.shift();
+          const sourceRef=waiting.find(id=>!(flow.claimedSources??[]).includes(id));
           if(sourceRef){
-            if(flow.pendingSources)flow.pendingSources[task.agentId]=waiting;
+            if(flow.pendingSources)flow.pendingSources[task.agentId]=waiting.filter(id=>id!==sourceRef);
+            flow.claimedSources=[...new Set([...(flow.claimedSources??[]),sourceRef])];
             Object.assign(task,retaskReplica(task,sourceRef));
             retasked=true;flow.taskId=undefined;flow.step='prepare-task';
             run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Replica finished. Taking the next waiting source.'}:agent);

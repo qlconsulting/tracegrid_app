@@ -1,8 +1,9 @@
 import { agentContracts } from '../agent-contracts';
+import { isExternalCollector } from './source-handoff';
 import type { SourceId } from '../source-governance';
 
 /** Collectors and signal agents. Validation, planning, and QA are not sent to gather. */
-const collectors = agentContracts.filter(contract => contract.sources.length);
+const collectors = agentContracts.filter(contract => isExternalCollector(contract.id) && contract.sources.length);
 
 export const WIDE_NET_DIRECTIVE = 'Assign one task to every collector or signal agent that can search a source in this mission, and include every in-scope source that agent is designed to search. Do not activate an agent with no overlap. More in-scope sources and signals are better. Gather widely so validation can vet what was collected.';
 

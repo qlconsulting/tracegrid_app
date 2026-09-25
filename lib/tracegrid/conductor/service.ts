@@ -21,6 +21,7 @@ import { projectedRun, validGrant } from './store';
 import { evidenceGovernanceSchema } from '../source-governance';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
+import { NO_CREDIBLE_SOURCE, SEARCH_AGAIN_LIMIT } from './search-policy';
 
 type Store=ReturnType<typeof createDurableStore>;
 export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
@@ -134,7 +135,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',checkedPlan.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
       for(const agent of run.agents.filter(item=>!item.artifacts))await define(agent.id);
       completed('specifying');await stage('collecting','collecting');
-      const searchContinuations:Record<string,number>={};const pendingSources:Record<string,string[]>={};
+      const searchContinuations:Record<string,number>={};const pendingSources:Record<string,string[]>={};const claimedSources=new Set<string>();const emptySearches:Record<string,number>={};
       for(let index=0;index<checkedPlan.tasks.length;index++){
         const task=checkedPlan.tasks[index];let switched=false;
         while(true){
@@ -151,21 +152,24 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
           if(invocation.status==='succeeded'){
             const collected=await store.conductorEvidence(caller,run.id);
             const returned=collected.filter(item=>item.invocationId===invocation.id);
-            const queued=queueSourceReplicas(checkedPlan.tasks,index,returned.flatMap(item=>identifiedSources(item.data)));
+            const queued=queueSourceReplicas(checkedPlan.tasks,index,returned.flatMap(item=>identifiedSources(item.data)),claimedSources);
             checkedPlan.tasks=queued.tasks;
-            pendingSources[task.agentId]=[...(pendingSources[task.agentId]??[]),...queued.waiting];
+            queued.tasks.filter(item=>item.duty==='extract'&&item.sourceRef).forEach(item=>claimedSources.add(item.sourceRef!));
+            pendingSources[task.agentId]=[...(pendingSources[task.agentId]??[]),...queued.waiting.filter(id=>!(pendingSources[task.agentId]??[]).includes(id))];
             const continuationKey=`${task.agentId}:${index}`;
             const continuations=searchContinuations[continuationKey]??0;
             const fresh=queued.added+queued.waiting.length;
-            const again=task.duty!=='extract'&&fresh>0&&returned.some(item=>searchShouldContinue(item.data))&&continuations<SEARCH_CONTINUE_LIMIT;
+            const again=task.duty==='search'&&fresh>0&&returned.some(item=>searchShouldContinue(item.data))&&continuations<SEARCH_CONTINUE_LIMIT;
             if(again)searchContinuations[continuationKey]=continuations+1;
-            const sourceRef=task.duty==='extract'?pendingSources[task.agentId]?.shift():undefined;
-            if(sourceRef)Object.assign(task,retaskReplica(task,sourceRef));
+            const empty=task.duty==='search'&&fresh===0&&!returned.some(item=>item.data&&typeof item.data==='object'&&(item.data as {outcome?:string}).outcome===NO_CREDIBLE_SOURCE)&&(emptySearches[task.agentId]??0)<SEARCH_AGAIN_LIMIT;
+            if(empty)emptySearches[task.agentId]=(emptySearches[task.agentId]??0)+1;
+            const sourceRef=task.duty==='extract'?pendingSources[task.agentId]?.find(id=>!claimedSources.has(id)):undefined;
+            if(sourceRef){pendingSources[task.agentId]=pendingSources[task.agentId].filter(id=>id!==sourceRef);claimedSources.add(sourceRef);Object.assign(task,retaskReplica(task,sourceRef));}
             const next=checkedPlan.tasks[index+1];
             const disseminated=task.duty==='extract'&&!pendingSources[task.agentId]?.length&&!(next&&next.duty==='extract'&&next.agentId===task.agentId);
-            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:sourceRef?'Replica finished. Taking the next waiting source.':again?'Continuing the source search.':disseminated?'Disseminated source extracts from replica collectors.':'collected'}:agent);
+            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:sourceRef?'Replica finished. Taking the next waiting source.':empty?'No new source. Searching again.':again?'Continuing the source search.':disseminated?'Disseminated source extracts from replica collectors.':'collected'}:agent);
             await save();
-            if(again||sourceRef)index--;
+            if(again||empty||sourceRef)index--;
             break;
           }
           checkedPlan.gaps.push(`Task ${taskId}: ${invocation.error?.message??'Confirmed collection failure'}`.slice(0,2000));

@@ -78,18 +78,18 @@ export function agentContract(agentId: string): AgentContract {
 }
 
 export const agentCapabilities: Record<string, string> = {
-  a1: 'Own the baseline, selective activation, scoped retrieval, assignments, dependencies, synthesis, rework, and release readiness. Activate every collector and signal agent whose medium is in this mission. Do not activate an agent the mission does not require. Require independent QA.',
-  a2: 'Plan decomposition, sequencing, dependencies, evidence burden, stopping conditions, recovery, and escalation.',
-  a3: 'Collect diverse public pages with rtrvr. Use Notte only after rtrvr fails, or when the page needs a proxy or is hard to navigate. Separate collected leads from validated findings.',
-  a4: 'Monitor baselines, indicators, anomalies, recurrence, and false positives. Volume alone is not significance.',
-  a5: 'Discover aliases and resolve duplicates. Identity and relationships require evidence beyond co-occurrence.',
-  a6: 'Validate exact claims, original sources, independent corroboration, identity, dates, authenticity, contradictions, and confidence requirements.',
-  a7: 'Research identity, ownership, affiliation, history, and activity separately. Preserve unresolved identity conflicts.',
-  a8: 'Extract exact text, dates, quotations, and locations. Preserve unreadable portions and extraction limits.',
-  a9: 'Evaluate local language, culture, and institutional context. Context does not substitute for evidence.',
-  a10: 'Distinguish claimed, documented, tested, observed, inferred, and theoretical capability. Marketing is not independent technical validation.',
+  a1: 'Own the baseline, selective activation, scoped retrieval, assignments, dependencies, synthesis, rework, and release readiness. Activate Browser Collector, Signal Monitor, Entity Discovery, and Entity Research when their medium is in this mission. Support agents start when those collectors report. Require independent QA.',
+  a2: 'Start when an external collector reports. Do not run a separate external search. Plan decomposition, sequencing, dependencies, evidence burden, stopping conditions, recovery, and escalation.',
+  a3: 'On every mission and every run, search public pages for sources only, then give each new source to one replica. Use rtrvr. Use Notte only after rtrvr fails, or when the page needs a proxy or is hard to navigate. Never task a source already tasked on this mission. Keep the same information from a different source. If no source is found, search again up to three times and record failure only when no credible source remains.',
+  a4: 'On every mission and every run, search social mediums for signals only, then give each new signal to one replica. Never task a source already tasked on this mission. Keep the same information from a different source so recurrence can substantiate the evidence. Volume alone is not significance. If no signal is found, search again up to three times and record failure only when no credible source remains.',
+  a5: 'On every mission and every run, search for entity sources only, then give each new source to one replica. Never task a source already tasked on this mission. Identity still requires evidence beyond co-occurrence. If no source is found, search again up to three times and record failure only when no credible source remains.',
+  a6: 'Start when an external collector reports. Do not search. Do not send a source already tasked on this mission out again. Count the same information when it appears in a different source; that recurrence substantiates the evidence. Validate exact claims, original sources, corroboration, identity, dates, authenticity, contradictions, and confidence.',
+  a7: 'On every mission and every run, search records for sources only, then give each new source to one replica. Never task a source already tasked on this mission. Preserve unresolved identity conflicts. If no source is found, search again up to three times and record failure only when no credible source remains.',
+  a8: 'Start when an external collector reports a source. Do not run a separate external search. Extract exact text, dates, quotations, and locations. Preserve unreadable portions and extraction limits.',
+  a9: 'Start when an external collector reports a source. Do not run a separate external search. Evaluate local language, culture, and institutional context. Context does not substitute for evidence.',
+  a10: 'Start when an external collector reports a source. Do not run a separate external search. Distinguish claimed, documented, tested, observed, inferred, and theoretical capability. Marketing is not independent technical validation.',
   a11: 'Independently inspect scope, evidence sufficiency, shared-origin dependence, identity, contradictions, confidence, output contract, and release readiness.',
-  a12: 'Assess sample, population, language, geography, duplication, and coordination. Sentiment volume is not factual confirmation or public consensus.',
+  a12: 'Start when an external collector reports a source. Do not run a separate external search. Assess sample, population, language, geography, duplication, and coordination. Sentiment volume is not factual confirmation or public consensus.',
 };
 
 export function suggestedToolLines(providers: { name: string; description: string; agentIds: readonly string[] }[], agentId: string): string {

@@ -3,12 +3,19 @@ import { sourceIds, type SourceId } from '../source-governance';
 const social = new Set(sourceIds.slice(0, sourceIds.indexOf('us-media')));
 const external = new Set<SourceId>([...social, 'web']);
 
+/** Browser Collector, Signal Monitor, Entity Discovery, and Entity Research. Support agents start when these collectors report. */
+export const EXTERNAL_COLLECTOR_IDS = ['a3', 'a4', 'a5', 'a7'] as const;
+
+export function isExternalCollector(agentId: string) {
+  return (EXTERNAL_COLLECTOR_IDS as readonly string[]).includes(agentId);
+}
+
 /** How many source replicas one parent collector may open. */
 export const SOURCE_REPLICA_LIMIT = 32;
 /** How many times a parent may continue its source search after queueing replicas. */
 export const SEARCH_CONTINUE_LIMIT = 8;
 
-export const EXTERNAL_SEARCH_DIRECTIVE = 'Search only for signals and sources on your assigned mediums. Do not extract a source yourself. Up to 32 replicas of you, with the same tools, mediums, and applied Axiom Forge specification, own one source each. When a replica finishes, it takes the next source still waiting. Keep searching until no new source can be found, then disseminate the reports.';
+export const EXTERNAL_SEARCH_DIRECTIVE = 'On every mission and every run, search only for sources and signals. One source per replica, using your tools, mediums, and applied Axiom Forge specification. When that replica finishes, give it the next waiting source until no new source can be found. Never task a source already tasked on this mission. The same information in a different source stays, so recurrence can substantiate the evidence. If a search finds no source, search again up to three times. Record failure only when no credible source remains.';
 
 export type HandoffTask = {
   agentId: string;
@@ -46,7 +53,7 @@ export function searchShouldContinue(data: unknown) {
 
 export function applyExternalSearchDirective<T extends HandoffTask>(tasks: T[]): T[] {
   return tasks.map(task => {
-    if (!searchesExternal(task.sources) || task.duty === 'extract' || task.task.includes(EXTERNAL_SEARCH_DIRECTIVE)) return task;
+    if (!isExternalCollector(task.agentId) || !searchesExternal(task.sources) || task.duty === 'extract' || task.task.includes(EXTERNAL_SEARCH_DIRECTIVE)) return task;
     return { ...task, duty: 'search' as const, task: `${task.task} ${EXTERNAL_SEARCH_DIRECTIVE}`.slice(0, 3000) };
   });
 }
@@ -56,10 +63,10 @@ export function extractTaskText(sourceRef: string) {
 }
 
 /** Open at most 32 replicas. Sources beyond that wait until a replica finishes and is re-tasked. */
-export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[]) {
+export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[], claimed: ReadonlySet<string> = new Set()) {
   const task = tasks[index];
-  if (!task || task.duty === 'extract' || !searchesExternal(task.sources)) return { tasks, added: 0, waiting: [] as string[] };
-  const owned = new Set(tasks.filter(item => item.duty === 'extract' && item.agentId === task.agentId).map(item => item.sourceRef));
+  if (!task || task.duty === 'extract' || !isExternalCollector(task.agentId) || !searchesExternal(task.sources)) return { tasks, added: 0, waiting: [] as string[] };
+  const owned = new Set<string>([...claimed, ...tasks.filter(item => item.duty === 'extract').map(item => item.sourceRef).filter((id): id is string => Boolean(id))]);
   const fresh = found.filter(id => !owned.has(id));
   const room = Math.max(0, SOURCE_REPLICA_LIMIT - owned.size);
   const accepted = fresh.slice(0, room);
