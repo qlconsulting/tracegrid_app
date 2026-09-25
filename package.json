@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test:combatant": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-combatant-media.test.ts tests/tracegrid-combatant-automation.test.ts",
+    "test:combatant": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-combatant-media.test.ts tests/tracegrid-combatant-automation.test.ts tests/tracegrid-combatant-context.test.ts",
     "test:ai": "node --conditions=react-server --import tsx --test tests/tracegrid-ai.test.ts",
     "test:runtime": "node --conditions=react-server --import tsx --test tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts",
     "test:tracegrid": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-ai.test.ts tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-public-source.test.ts tests/tracegrid-lifecycle.test.ts tests/tracegrid-deliverables.test.ts tests/tracegrid-search-hints.test.ts tests/tracegrid-direct-providers.test.ts",

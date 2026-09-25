@@ -117,10 +117,14 @@ export const COMBATANT_MEDIA: MediaSource[] = [
 
 const boundary = (value: string) => new RegExp(`(?:^|[^a-z0-9])${value.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:[^a-z0-9]|$)`, 'i');
 
-/** Outlets whose country, command, or name appears in the mission. Functional commands do not invent a country list. */
-export function relevantMedia(text: string, sources = COMBATANT_MEDIA): MediaSource[] {
-  const haystack = text.toLowerCase();
-  return sources.filter(item => [item.country, item.command, item.outlet, item.domain].some(value => value.length > 3 && boundary(value).test(haystack))).slice(0, 24);
+const ambiguousOutletNames = new Set(['nation', 'punch', 'sana']);
+export function namesMediaOutlet(text: string, item: MediaSource): boolean {
+  return item.domain.length > 3 && boundary(item.domain).test(text) || item.outlet.length >= 3 && !ambiguousOutletNames.has(item.outlet.toLowerCase()) && boundary(item.outlet).test(text);
+}
+
+/** Outlets whose country, command, or explicit outlet name appears in the mission. */
+export function relevantMedia(text: string, sources = COMBATANT_MEDIA, limit = 24): MediaSource[] {
+  return sources.filter(item => [item.country, item.command].some(value => value.length > 3 && boundary(value).test(text)) || namesMediaOutlet(text, item)).slice(0, limit);
 }
 
 export type PageCheck = { key: string; ok: boolean; status: number | null };

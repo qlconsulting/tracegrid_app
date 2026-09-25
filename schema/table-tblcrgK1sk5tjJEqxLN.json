@@ -1,7 +1,7 @@
 {
   "id": "tblcrgK1sk5tjJEqxLN",
   "name": "Combatant Media",
-  "description": "Activation authorized: 77 active Rival Ads Google monitors and 77 saved outlet assignments. Initial eight-row homepage/ad review completed. Rejected CU/RU/IR/KP slots advance to the next supported priority country. Daily 09:00 America/Los_Angeles workflow wflybxTsaURIh58b0cY is active with its own RIVAL_ADDS_API_KEY grant; it checks the eight oldest rows and never changes monitors. See docs/verification/rival-ads-activation.md and docs/combatant-media-standing-instructions.md. Media activity remains context, not verified evidence.",
+  "description": "Activation authorized: 77 active Rival Ads Google monitors and 77 saved outlet assignments. Initial eight-row homepage/ad review completed. Rejected CU/RU/IR/KP slots advance to the next supported priority country. Daily 09:00 America/Los_Angeles workflow wflybxTsaURIh58b0cY is active with its own RIVAL_ADDS_API_KEY grant; it checks the eight oldest rows and never changes monitors. See docs/verification/rival-ads-activation.md and docs/combatant-media-standing-instructions.md. Daily maintenance runs independently; saved media information is referenced only during relevant mission tasks and remains context, not verified evidence.",
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblcrgK1sk5tjJEqxLN\"",
   "fields": [
     {

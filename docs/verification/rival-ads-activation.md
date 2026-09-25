@@ -38,6 +38,16 @@ People's Daily was reconciled to the provider's actual canonical domain `people.
 
 The activation API returned success. Independent workflow listing confirmed `isActive: true`, `hasDraft: false`, with one script action and the configured daily schedule. The first scheduled run is September 25, 2026 at 09:00 America/Los_Angeles; at activation, the scheduler reported `never_run`, which is expected before that time. The script also rejects a credential belonging to a different workspace before reading outlet rows.
 
+## Mission-use clarification — 2026-09-25
+
+Daily maintenance runs independently of missions. It keeps the saved homepage/ad notes current; it does not launch a mission or automatically make those notes relevant to one. The original daily eight-oldest-row rotation, 77-monitor allocation, and active 09:00 Pacific schedule continue.
+
+Mission execution now reads the saved Page Check and Ad Activity fields rather than supplying only static outlet names. A media/news/advertising, information-environment, political/country-assessment purpose or explicitly named outlet must match the mission. Collection context is additionally limited to the exact current task and its named country, command, or outlet; another task assigned to the same agent cannot widen it. A generic collection task without an explicit matching scope receives no media reference. Planning, validation and consolidation use the matching mission scope. Intake and independent QA do not receive newly fetched maintenance context.
+
+Only approved outlet identities and bounded, typed check timestamps, statuses and ad counts are supplied. Missing checks remain unknown, failed reads are explicitly unavailable, and arbitrary text in the table is not copied into model context. Rows are potential context, not verified evidence; the agent must use them only when their actual information bears on its task and must retain freshness, partial-data, source and claim-validation limits. This reference read is cached for 60 seconds and never calls Rival Ads, runs maintenance or writes table rows.
+
+Verification: 57 focused context, automation and Conductor tests passed; scoped lint passed. A read-only check against the real table returned Kyiv Post's homepage check (`2026-09-25T00:23:48.440Z`, HTTP 200) and provider-reported ad check (`2026-09-25T00:23:44.356Z`) for a matching Ukraine task. No AI generation, provider collection, operational mission, scheduler replay or app publish was performed. TypeScript still reports the same seven pre-existing diagnostics outside this change. A readback confirmed the automation remains active with no draft.
+
 ## Implementation and verification
 
 - Corrected the app alias from the nonexistent `RIVAL_ADS_API_KEY` to the existing `RIVAL_ADDS_API_KEY`, without modifying the credential.
