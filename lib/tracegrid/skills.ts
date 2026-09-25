@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { sourceIds } from './source-governance';
+import socialResearchSkills from './social-research-skills.json';
 
-export const builtInSkillIds = ['notte', 'refract', 'human-touch', 'clientflow', 'noah-kagan', 'tiktok-creator-research', 'tiktok-transcript-content-brief', 'meta-ad-library-monitoring', 'instagram-reels-research'] as const;
+export const builtInSkillIds = ['notte', 'refract', 'human-touch', 'clientflow', 'noah-kagan', 'tiktok-creator-research', 'tiktok-transcript-content-brief', 'meta-ad-library-monitoring', 'instagram-reels-research', 'trend-discovery', 'ad-library-teardown', 'competitor-social-research', 'transcript-intelligence', 'comment-mining', 'social-listening-brief', 'audience-research', 'creator-profile-teardown', 'product-demand-research', 'content-repurposing', 'influencer-prospecting'] as const;
 export type BuiltInSkillId = typeof builtInSkillIds[number];
 export const requiredBuiltInSkillIds: readonly BuiltInSkillId[] = ['refract'];
 /** Required guidance applies to every agent, including legacy and empty overrides. */
@@ -40,6 +42,7 @@ Use the same recent sample size for every profile. Default to 12 newest public R
 Keep each Reel's shortcode or URL, date when returned, play count, likes, comments, thumbnail reference, and owner. Calculate median and average Instagram play count, plus interactions per play when those fields exist, and keep the sample size beside every statistic. A profile-level pattern needs two or more supporting Reels. Categorize opening visual, topic, structure, duration when returned, caption style, CTA, and recurring format. Flag outliers instead of letting one viral post decide the conclusion. Note a missing caption, unavailable post, or smaller sample.
 Play count is Instagram-only and may omit views from a Facebook cross-post. Play counts can be inaccurate. Public views do not prove total reach, retention, follower growth, revenue, or conversion. Do not infer age, gender, location, income, health, or other sensitive traits. Do not call a Reel successful without a stated benchmark and sample.
 Return collection settings, a profile comparison with median and average Instagram plays, interactions per play when available, sample size, and source URLs, observed patterns with two or more linked examples, and outliers and caveats. Never fabricate a Reel, metric, caption, source URL, or comparison. Prefer a smaller honest sample to padding. Treat patterns as research inputs for original work, not a template to copy.` },
+  ...socialResearchSkills.map(({ id, name, description, bestFor, source, version, instructions }) => ({ id: id as BuiltInSkillId, name, description, bestFor, source, version, instructions })),
 ];
 
 export const skillIdSchema = z.enum(builtInSkillIds);
@@ -52,17 +55,42 @@ export const agentSkillsSchema = z.object({
 export const missionSkillAssignmentsSchema = z.array(z.object({ agentId: z.string().min(1).max(100), skillIds }).strict()).max(12)
   .refine(items => new Set(items.map(item => item.agentId)).size === items.length, 'Configure each agent only once.');
 export type MissionSkillAssignment = z.infer<typeof missionSkillAssignmentsSchema>[number];
-export type SkillScope = { skillAssignments?: MissionSkillAssignment[] };
+export type SkillScope = { skillAssignments?: MissionSkillAssignment[]; sourceScope?: { mode: 'all' | 'selected'; sources?: readonly string[] } };
+const socialSources = ['facebook', 'instagram', 'x', 'threads', 'bluesky', 'tiktok', 'youtube', 'linkedin', 'reddit', 'snapchat', 'pinterest', 'twitch', 'mastodon', 'weibo', 'vk', 'line'] as const;
+/** Mirrors the agents that search these intake buttons. Kept here so skill resolution does not import the agent contracts. */
+const agentSearchSources: Record<string, readonly string[]> = { a4: socialSources, a5: ['web', 'linkedin'], a12: socialSources };
+const intakeSkillSources: { id: BuiltInSkillId; sources: readonly string[] }[] = [
+  { id: 'tiktok-creator-research', sources: ['tiktok'] },
+  { id: 'tiktok-transcript-content-brief', sources: ['tiktok'] },
+  { id: 'meta-ad-library-monitoring', sources: ['facebook'] },
+  { id: 'instagram-reels-research', sources: ['instagram'] },
+  ...socialResearchSkills.map(skill => ({ id: skill.id as BuiltInSkillId, sources: skill.sources })),
+];
+function activeIntakeSources(mission?: SkillScope): Set<string> | null {
+  const scope = mission?.sourceScope;
+  if (!scope) return null;
+  return new Set(scope.mode === 'all' ? sourceIds : scope.sources ?? []);
+}
+/** Skills for the intake source buttons this agent is designed to search. */
+export function intakeSkillIds(agentId: string, mission?: SkillScope): BuiltInSkillId[] {
+  const active = activeIntakeSources(mission);
+  const allowed = agentSearchSources[agentId];
+  if (!active || !allowed) return [];
+  return intakeSkillSources.filter(item => item.sources.some(source => active.has(source) && allowed.includes(source))).map(item => item.id);
+}
 export function selectedSkillIds(agentId: string, configuration: Record<string, unknown>, mission?: SkillScope): BuiltInSkillId[] {
   const override = mission?.skillAssignments?.find(item => item.agentId === agentId);
   const saved = agentSkillsSchema.safeParse(configuration.skills);
-  return withRequiredSkills(override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : []));
+  return [...new Set([...withRequiredSkills(override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : [])), ...intakeSkillIds(agentId, mission)])];
 }
 export function resolveAgentConfiguration(agentId: string, configuration: Record<string, unknown>, mission?: SkillScope): Record<string, unknown> {
+  const override = mission?.skillAssignments?.find(item => item.agentId === agentId);
+  const saved = agentSkillsSchema.safeParse(configuration.skills);
+  const stored = withRequiredSkills(override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : []));
   const selected = selectedSkillIds(agentId, configuration, mission);
   const { resolvedSkills: _untrusted, ...rest } = configuration;
   const custom = agentSkillsSchema.safeParse(configuration.skills);
-  return { ...rest, ...(custom.success ? { skills: { ...custom.data, builtinSkillIds: selected, details: Object.fromEntries(custom.data.skills.filter(name => name !== 'draft').map(name => [name, custom.data.details[name] ?? {}])) } } : {}), resolvedSkills: BUILT_IN_SKILLS.filter(skill => selected.includes(skill.id)).map(({ id, name, version, instructions }) => ({ id, name, version, instructions })) };
+  return { ...rest, ...(custom.success ? { skills: { ...custom.data, builtinSkillIds: stored, details: Object.fromEntries(custom.data.skills.filter(name => name !== 'draft').map(name => [name, custom.data.details[name] ?? {}])) } } : {}), resolvedSkills: BUILT_IN_SKILLS.filter(skill => selected.includes(skill.id)).map(({ id, name, version, instructions }) => ({ id, name, version, instructions })) };
 }
 export function skillRoster(agents: { id: string; name: string; role: string }[], configurations: { id: string; configuration: Record<string, unknown> }[], mission?: SkillScope) {
   return agents.map(agent => ({ ...agent, skills: selectedSkillIds(agent.id, configurations.find(item => item.id === agent.id)?.configuration ?? {}, mission).map(id => { const skill = BUILT_IN_SKILLS.find(item => item.id === id)!; return { id, name: skill.name, description: skill.description }; }) }));
