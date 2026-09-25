@@ -26,7 +26,7 @@
       "computedHash": "639c2996ce779630a935d1fba6b3486bd8254beddebe36c9ab206e29514791ba"
     },
     "content-repurposing": {
-      "source": "ScrapeCreators/social-media-research-skills",
+      "source": "scrapecreators/social-media-research-skills",
       "sourceType": "github",
       "skillPath": "skills/content-repurposing/SKILL.md",
       "computedHash": "bf942e3997eb3fdbbac289ddd1d92e39b4e0862db1651996eed632410485c93d"
