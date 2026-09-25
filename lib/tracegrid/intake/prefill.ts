@@ -4,6 +4,7 @@ import type { Mission } from '../intelligence-types';
 import { proposedKeywords } from '../search-hints';
 import { descriptorKeys } from './contracts';
 import { prefillFields,sourceReviewModelSchema,type PrefillField,type SourceReview } from './prefill-contracts';
+import { governIngestion } from './ingestion-analysis';
 
 export const unknownDetail=/^(?:unknown|unsure|not sure|not provided|not specified|none|n\/?a|tbd|anywhere|no preference|unspecified|i|me|we|you|they|it|us)[.!?]?$/i;
 export const normalized=(value:string)=>value.replace(/\s+/g,' ').trim().toLowerCase();
@@ -23,7 +24,9 @@ export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
  if(parsed.suggestions.startDate&&parsed.suggestions.endDate&&parsed.suggestions.endDate.value<parsed.suggestions.startDate.value){parsed.suggestions.startDate=null;parsed.suggestions.endDate=null;}
  const zone=parsed.suggestions.timeZone;if(zone){try{if(!zone.quote.includes(zone.value))throw Error();new Intl.DateTimeFormat('en',{timeZone:zone.value});}catch{parsed.suggestions.timeZone=null;}}
  const keywords=parsed.suggestions.keywords;if(keywords){keywords.value=proposedKeywords(keywords.value.filter(value=>exactQuote(keywords.quote,value)));if(!keywords.value.length)parsed.suggestions.keywords=null;}
- return {...parsed,count:descriptorKeys.filter(key=>parsed.descriptors[key]).length,sourceKey:sourceKey(mission),reviewedAt:new Date().toISOString()};
+ const request=[mission.description,mission.intake?.draft,...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content)].filter(Boolean).join('\n');
+ const analysis=governIngestion({source,request,proposed:parsed.ingestion??null});
+ return {...parsed,analysis,count:descriptorKeys.filter(key=>parsed.descriptors[key]).length,sourceKey:sourceKey(mission),reviewedAt:new Date().toISOString()};
 }
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 function emptyField(mission:Mission,field:PrefillField){const value=mission[field];return value===undefined||value===''||Array.isArray(value)&&!value.length||field==='sourceScope'&&!mission.sourceScope?.explicit&&mission.sourceScope?.mode!=='selected';}
