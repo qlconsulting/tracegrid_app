@@ -12,6 +12,10 @@ import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller
 import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
 import { missionToolMap } from '../tool-map';
+import { assertAgentAssignments, missionBounds, tailorAgent } from '../agent-contracts';
+import { readAgentContractReference } from '../agent-contract-table';
+import { relevantRepository, repositoryFromRun } from '../mission-repository';
+import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { z } from 'zod';
 
@@ -91,18 +95,21 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         await stage('planning','planning','Analyzing mission requirements and assigning agents and tools for this mission.');
         const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state,8,await missionToolMap(state));
         const planned=await cognitive('a1','plan',async context=>{
-          const result=planSchema.parse(await clients.generate('plan',catalog,context));
-          for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
+          const agentReference = await readAgentContractReference();
           const scope=record.input.missionRequest.searchScope;
-          if(scope?.mode==='selected'&&(result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id)))||!result.blockers.length&&scope.sources.some(id=>!result.tasks.some(task=>task.sources.includes(id)))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within and cover the selected Source Scope.',403);
-          if(!result.blockers.length)assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));
+          const missionRepository=relevantRepository(await readMissionRepository(),{missionId:id,objective:`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(feature=>record.input.features[feature])});
+          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
+          for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
+          if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);
+          if(!result.blockers.length){assertAgentAssignments(result.tasks,result.gaps,scope,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));}
           return result;
         });
         flow.plan=planned as MissionPlan;
         if(planned.blockers.length)throw new RuntimeFailure('tool_unavailable',planned.blockers.join(' ').slice(0,3500),409);
+        const agentReference = await readAgentContractReference();
         for(const agentId of new Set(planned.tasks.map(task=>task.agentId))) {
           const agent=state.agents.find(item=>item.id===agentId)!;const tasks=planned.tasks.filter(task=>task.agentId===agentId);
-          run.agents.push({id:agentId,name:agent.name,task:tasks.map(task=>task.task).join('\n'),expertise:[agent.role],toolIds:[...new Set(tasks.map(task=>task.toolId))],status:'Assigned for this mission'});
+          run.agents.push({id:agentId,name:agent.name,task:tasks.map(task=>task.task).join('\n'),expertise:tailorAgent(agentId,missionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:[...new Set(tasks.map(task=>task.toolId))],status:'Assigned for this mission'});
         }
         run=await store.conductorAssign(caller,id,record.token,run.agents);
         finish('planning',`${planned.tasks.length} collection tasks assigned. ${planned.gaps.join(' ')}`.slice(0,4000));flow.step='define-agents';
@@ -181,6 +188,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       run.stages=run.stages.map(stage=>stage.id===activeStage||stage.status==='running'?{...stage,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:stage);
     }
     await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection});
+    if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,record.input,collection.map(item=>({id:item.id,text:typeof item.data==='string'?item.data:JSON.stringify(item.data??'')}))));}catch{/* A missed repository write does not erase the saved mission. */}}
     return view(caller,id);
   }
   return {view,advance,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};

@@ -7,7 +7,7 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 
 const periods = ['24h', '7d', '30d'];
 
-const AgentPerformanceAnalytics = ({ invocations = [], agents = [], available = false }) => {
+const AgentPerformanceAnalytics = ({ invocations = [], agents = [], available = false, recovery = 'Disabled' }) => {
   const [period, setPeriod] = useState('24h');
   const [asOf] = useState(() => Date.now());
   const recorded = useMemo(() => invocations.filter(item => item.finishedAt && Date.parse(item.finishedAt) >= asOf - ({ '24h': 1, '7d': 7, '30d': 30 }[period] * 86400000)), [invocations, period, asOf]);
@@ -19,7 +19,7 @@ const AgentPerformanceAnalytics = ({ invocations = [], agents = [], available = 
   const metrics = {
     success: recorded.length ? `${(successes / recorded.length * 100).toFixed(1)}%` : '—',
     latency: durations.length ? `${durations[Math.floor(durations.length / 2)]}ms` : '—',
-    throughput: available ? String(successes) : '—', recovery: 'Disabled', trend: recorded.length ? buckets.map(runs => runs.length ? Math.round(runs.filter(run => run.status === 'succeeded').length / runs.length * 100) : 0) : [],
+    throughput: available ? String(successes) : '—', recovery, trend: recorded.length ? buckets.map(runs => runs.length ? Math.round(runs.filter(run => run.status === 'succeeded').length / runs.length * 100) : 0) : [],
   };
   const peak = metrics.trend.length ? `${Math.max(...metrics.trend)}%` : '—';
   const agentMetrics = agents.map(agent => {

@@ -121,9 +121,9 @@ test('revised source-review identity preserves legacy IDs and separates only the
  await assert.rejects(()=>service.prepare(administrator,oldId,'source-review',{...mission,supportingMaterial:text+' Changed.'}),{status:409});
  assert.deepEqual(preparationSnapshot('review',mission),intakeSnapshot(mission));assert.deepEqual(preparationSnapshot('prompt',mission),intakeSnapshot(mission));
 });
-test('unknown v3 source-review results never replay and version injection cannot alter reservation identity',async()=>{
+test('unknown source-review results never replay and version injection cannot alter reservation identity',async()=>{
  const db=database(),mission=sourceMission();let calls=0;const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected');},prompt:async()=>{throw Error('Unexpected');},sourceReview:async()=>{calls++;throw Error('Unknown outcome');}});
- const first=await service.prepare(administrator,randomUUID(),'source-review',mission);assert.equal(first.status,'indeterminate');assert.equal(first.sourceReviewContractVersion,3);
+ const first=await service.prepare(administrator,randomUUID(),'source-review',mission);assert.equal(first.status,'indeterminate');assert.equal(first.sourceReviewContractVersion,SOURCE_REVIEW_CONTRACT_VERSION);
  for(const id of [first.id,randomUUID(),randomUUID()])assert.equal((await service.prepare(administrator,id,'source-review',{...mission,sourceReviewContractVersion:999} as Mission)).id,first.id);
  assert.equal(calls,1);
 });

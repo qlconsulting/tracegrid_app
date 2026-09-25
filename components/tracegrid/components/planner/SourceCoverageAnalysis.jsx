@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
+import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { coverageRows, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 import { SOURCE_COVERAGE } from '@/components/tracegrid/data/emptyCollections';
 
 const statusStyles = {
@@ -13,7 +15,11 @@ const statusStyles = {
 };
 
 const SourceCoverageAnalysis = () => {
-  const [selectedSource, setSelectedSource] = useState(SOURCE_COVERAGE[0]);
+  const { registry } = useRuntimeRegistry();
+  const measured = coverageRows(routeRegistry(registry));
+  const sources = measured.length ? measured : SOURCE_COVERAGE;
+  const [selectedId, setSelectedId] = useState(sources[0]?.id ?? '');
+  const selectedSource = sources.find(source => source.id === selectedId) ?? sources[0];
   if (!selectedSource) return <GlassPanel className="p-5"><h3 className="text-base font-medium text-white">Source Coverage Analysis</h3><p className="mt-3 text-xs text-slate-500">Coverage has not been measured. Collect and validate source records first.</p></GlassPanel>;
 
   return (
@@ -27,22 +33,22 @@ const SourceCoverageAnalysis = () => {
           <p className="text-xs text-slate-400 mt-1">Current source-domain coverage against active collection requirements.</p>
         </div>
         <div className="text-right shrink-0">
-          <div className="text-lg font-semibold text-white">{Math.round(SOURCE_COVERAGE.reduce((sum, source) => sum + source.coverage, 0) / SOURCE_COVERAGE.length)}%</div>
+          <div className="text-lg font-semibold text-white">{sources.length ? Math.round(sources.reduce((sum, source) => sum + source.coverage, 0) / sources.length) : 0}%</div>
           <div className="text-[11px] text-slate-500">Overall coverage</div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
-        {SOURCE_COVERAGE.map((source) => {
+        {sources.map((source) => {
           const style = statusStyles[source.status];
 
           return (
             <button
               type="button"
               key={source.id}
-              onClick={() => setSelectedSource(source)}
+              onClick={() => setSelectedId(source.id)}
               className={`text-left rounded-lg border p-4 transition-colors ${
-                selectedSource.id === source.id
+                selectedSource?.id === source.id
                   ? 'border-cyan-500/60 bg-cyan-950/20'
                   : 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
               }`}

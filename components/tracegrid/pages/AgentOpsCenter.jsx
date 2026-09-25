@@ -10,6 +10,7 @@ import AgentPerformanceAnalytics from '@/components/tracegrid/components/agents/
 import AgentRunHistory from '@/components/tracegrid/components/agents/AgentRunHistory';
 import AgentRetryPolicy from '@/components/tracegrid/components/agents/AgentRetryPolicy';
 import { RuntimeDependencyNotice, runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { AUTO_RECOVERY, agentPosture, formatConfidence, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 import { motion } from 'framer-motion';
 
 const AgentOpsCenter = () => {
@@ -18,6 +19,7 @@ const AgentOpsCenter = () => {
   const [notice, setNotice] = useState('');
   const [executing, setExecuting] = useState(false);
   const agents = runtime.registry.agents;
+  const routed = routeRegistry(runtime.registry);
   const executeAssignedTask = async (taskId) => {
     if (!taskId || executing) return;
     setExecuting(true);
@@ -51,15 +53,17 @@ const AgentOpsCenter = () => {
 
       <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
       {notice && <div role="status" className="rounded-lg border border-slate-700 p-3 text-sm text-slate-300">{notice}</div>}
-      <AgentPerformanceAnalytics invocations={runtime.registry.invocations} agents={agents} available={runtime.readiness?.ready} />
+      <AgentPerformanceAnalytics invocations={runtime.registry.invocations} agents={agents} available={runtime.readiness?.ready} recovery={AUTO_RECOVERY} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {agents.map((agent, i) => {
+          const posture = agentPosture(routed, agent.id);
           const task = runtime.registry.tasks.find(item => item.agentId === agent.id && item.status !== 'finished');
           const runs = runtime.registry.invocations.filter(item => item.agentId === agent.id);
           const latest = runs[0];
           const isHistoryOpen = openHistory.includes(agent.id);
-          const displayedStatus = !runtime.readiness?.ready ? 'Blocked' : task?.status || latest?.status || 'Not configured';
+          const displayedStatus = !runtime.readiness?.ready ? 'Blocked' : posture.status || task?.status || latest?.status || 'Not configured';
+          const taskLabel = posture.task || task?.id || 'No assigned task';
 
           return (
             <motion.div
@@ -88,7 +92,7 @@ const AgentOpsCenter = () => {
                   <div>
                     <div className="flex justify-between text-xs mb-1.5">
                       <span className="text-slate-400">Current Task</span>
-                      <span className="text-slate-300 truncate max-w-[150px]" title={task?.id || 'No durable task is assigned'}>{task?.id || 'No assigned task'}</span>
+                      <span className="text-slate-300 truncate max-w-[150px]" title={taskLabel}>{taskLabel}</span>
                     </div>
                     <ProgressBar progress={latest?.status === 'succeeded' ? 100 : 0} color="bg-cyan-500" />
                   </div>
@@ -111,7 +115,7 @@ const AgentOpsCenter = () => {
                 <div className="grid grid-cols-3 gap-2 pt-4 border-t border-slate-800/50">
                   <div className="text-center">
                     <div className="text-xs text-slate-500 mb-1">Confidence</div>
-                    <div className="text-sm font-medium text-white">—</div>
+                    <div className="text-sm font-medium text-white">{posture.confidence == null ? '—' : formatConfidence(posture.confidence)}</div>
                   </div>
                   <div className="text-center border-x border-slate-800/50">
                     <div className="text-xs text-slate-500 mb-1">Runtime</div>

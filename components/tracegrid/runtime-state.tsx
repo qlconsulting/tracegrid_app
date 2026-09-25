@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Registry } from "@/lib/tracegrid/runtime/contracts";
+import { activeConductorRun, conductorIsLive } from "@/lib/tracegrid/conductor-surface";
 type Readiness = { ready: boolean; canConfigure: boolean; canExecute: boolean; dependencies: { id: string; status: string; message: string }[]; providerSmokeTest?: string };
 const emptyRegistry: Registry = { connections: [], tools: [], grants: [], agents: [], missions: [], tasks: [], invocations: [], evidence: [], handoffs: [] };
 type State = { readiness: Readiness | null; registry: Registry; error: string; loading: boolean; refresh: () => Promise<void> };
@@ -28,6 +29,7 @@ export function RuntimeRegistryProvider({ children }: { children: ReactNode }) {
     return pending.current;
   }, []);
   useEffect(() => { void refresh(); const reload = () => { void refresh(); }; window.addEventListener("tracegrid-runtime-updated", reload); return () => window.removeEventListener("tracegrid-runtime-updated", reload); }, [refresh]);
+  useEffect(() => { if (!conductorIsLive(activeConductorRun(state.registry))) return; const timer = setTimeout(() => { void refresh(); }, 3000); return () => clearTimeout(timer); }, [state.registry, refresh]);
   useEffect(()=>{setScope('active');},[state.registry.activeMissionId]);
   const missionId=scope==='active'?state.registry.activeMissionId:scope;
   const matches=(item:{missionId:string})=>item.missionId===missionId;
