@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyticAgentsFor, duplicateSources, extractionRequired, rescopeTaskText, scopeKickbacks, VALIDATION_REPLICA_LIMIT, validationReplicaQueue, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
+import { analyticAgentsFor, decideAnalyticAgents, duplicateSources, extractionRequired, rescopeTaskText, scopeKickbacks, VALIDATION_REPLICA_LIMIT, validationReplicaQueue, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
 
 test('validation replicas keep one source per review and route by mission need', () => {
   const units = validationUnits([
@@ -13,6 +13,13 @@ test('validation replicas keep one source per review and route by mission need',
   assert.deepEqual(analyticAgentsFor({ evidence: true }), []);
   assert.equal(validationRoute({ evidence: true }).destination, 'qa');
   assert.deepEqual(validationRoute({ polarization: true }).agents, ['a9', 'a12']);
+  const recommended = decideAnalyticAgents({ polarization: true, risk: true });
+  assert.deepEqual(recommended.recommendation, ['a9', 'a10', 'a12']);
+  assert.deepEqual(recommended.assigned, ['a9', 'a10', 'a12']);
+  const declined = decideAnalyticAgents({ polarization: true, risk: true }, [{ text: 'Past runs assessed a10 was not needed.' }]);
+  assert.deepEqual(declined.assigned, ['a9', 'a12']);
+  assert.deepEqual(declined.declined, ['a10']);
+  assert.deepEqual(validationRoute({ polarization: true, risk: true }, declined.assigned).agents, ['a9', 'a12']);
   assert.deepEqual(analyticAgentsFor({ risk: true }), ['a10']);
   assert.equal(extractionRequired({ visual: true }), true);
   assert.equal(validationRoute({ temporal: true }).destination, 'extraction');

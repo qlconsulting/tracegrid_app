@@ -21,7 +21,7 @@ import { projectedRun, validGrant } from './store';
 import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
-import { duplicateSources, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { analyticDecisionNote, decideAnalyticAgents, duplicateSources, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { NO_CREDIBLE_SOURCE, SEARCH_AGAIN_LIMIT } from './search-policy';
 
 type Store=ReturnType<typeof createDurableStore>;
@@ -116,12 +116,15 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');
       await stage('planning','planning');
-      const catalog=planningCatalog(initial,8,await missionToolMap(initial));
+      const catalog=planningCatalog(initial,8,await missionToolMap(initial));let analyticAssignment:string[]=[];
       const planned=await cognitive<z.infer<typeof planSchema>>('a1','plan',async context=>{
         const agentReference = await readAgentContractReference();
         const scope=input.missionRequest.searchScope;
         const missionRepository=relevantRepository(await readMissionRepository(),{missionId:run.id,objective:`${input.missionRequest.objective??''} ${input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(id=>input.features[id])});
+        const past=[...missionRepository.map(row=>({text:`${row.outcome} ${row.gaps}`})),...context.review.relevantSuccesses.map(entry=>({text:`${entry.lesson} ${entry.result}`})),...context.review.relevantFailures.map(entry=>({text:`${entry.lesson} ${entry.result}`}))];
+        const analyticDecision=decideAnalyticAgents(input.features,past);analyticAssignment=analyticDecision.assigned;
         const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
+        const note=analyticDecisionNote(analyticDecision);if(!candidate.blockers.length&&note&&candidate.gaps.length<30)candidate.gaps.push(note);
         if(candidate.tasks.length>8)throw new RuntimeFailure('tool_unavailable','The bounded submission supports at most eight collection tasks, one for each collector or signal agent in scope.',409);
         for(const task of candidate.tasks){if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
         if(!candidate.blockers.length){
@@ -207,7 +210,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       if(!acceptedMaterial.length)throw new RuntimeFailure('unavailable','Validation did not establish relevant collected evidence. '+reviewed.issues.join(' ').slice(0,2000),409);
       const acceptedCollected=collected.filter(item=>acceptedMaterial.some(row=>row.id===item.id));
       const evidence=verifyCollectedEvidence(input,acceptedCollected,reviewed,record.governanceVersion==='1');
-      const route=validationRoute(input.features);
+      const route=validationRoute(input.features,analyticAssignment);
       const validationStatus=route.destination==='qa'?'Evidence validated. Passing sources to QA.':`Evidence validated. Passing sources to ${route.agents.join(', ')}.`;
       run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:validationStatus}:agent);
       for(const agentId of route.agents){

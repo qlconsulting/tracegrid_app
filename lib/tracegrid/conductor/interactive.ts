@@ -20,7 +20,7 @@ import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
-import { duplicateSources, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { analyticDecisionNote, decideAnalyticAgents, duplicateSources, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { z } from 'zod';
 
 const roles = [
@@ -102,7 +102,10 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const agentReference = await readAgentContractReference();
           const scope=record.input.missionRequest.searchScope;
           const missionRepository=relevantRepository(await readMissionRepository(),{missionId:id,objective:`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(feature=>record.input.features[feature])});
+          const past=[...missionRepository.map(row=>({text:`${row.outcome} ${row.gaps}`})),...context.review.relevantSuccesses.map(entry=>({text:`${entry.lesson} ${entry.result}`})),...context.review.relevantFailures.map(entry=>({text:`${entry.lesson} ${entry.result}`}))];
+          const analyticDecision=decideAnalyticAgents(record.input.features,past);flow.analyticAssignment=analyticDecision.assigned;
           const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
+          const note=analyticDecisionNote(analyticDecision);if(!result.blockers.length&&note&&result.gaps.length<30)result.gaps.push(note);
           for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
           if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);
           if(!result.blockers.length){
@@ -261,7 +264,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         flow.validation={passed,findings:findings.filter(item=>!rejected.has(item.evidenceId)),issues};
         verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');assertMissionCoverage(record.mission,flow.validation.findings.map(finding=>finding.sourceCategory));
         const reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');
-        const route=validationRoute(record.input.features);flow.supportAgents=route.agents;
+        const route=validationRoute(record.input.features,flow.analyticAssignment);flow.supportAgents=route.agents;
         for(const agentId of route.agents){
           const state=await store.conductorSnapshot(caller);
           const specialist=state.agents.find(item=>item.id===agentId&&item.enabled);

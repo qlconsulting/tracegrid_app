@@ -64,9 +64,27 @@ export function extractionRequired(features: Partial<Record<Feature, boolean>>) 
   return on.has('visual') || on.has('temporal');
 }
 
+/** The planner recommends. The conductor keeps that set unless a past run says an agent is not needed. */
+export function decideAnalyticAgents(features: Partial<Record<Feature, boolean>>, past: readonly { text: string }[] = []) {
+  const recommendation = analyticAgentsFor(features);
+  const declined: string[] = [];
+  const assigned = recommendation.filter(agentId => {
+    const notNeeded = past.some(note => note.text.includes(agentId) && /not needed|unnecessary/i.test(note.text));
+    if (notNeeded) declined.push(agentId);
+    return !notNeeded;
+  });
+  return { analysisRequired: recommendation.length > 0, recommendation, assigned, declined };
+}
+
+export function analyticDecisionNote(decision: ReturnType<typeof decideAnalyticAgents>) {
+  if (!decision.analysisRequired) return '';
+  const declined = decision.declined.length ? ` Conductor declined ${decision.declined.join(', ')} because past runs assessed that agent was not needed.` : '';
+  return `Planning recommends ${decision.recommendation.join(', ')}. Conductor assigned ${decision.assigned.join(', ') || 'none'}.${declined}`.slice(0, 2000);
+}
+
 /** Data-centric missions go to QA. Analysis or extraction receives the validated sources first. */
-export function validationRoute(features: Partial<Record<Feature, boolean>>): { destination: 'qa' | 'analysis' | 'extraction'; agents: string[] } {
-  const analytic = analyticAgentsFor(features);
+export function validationRoute(features: Partial<Record<Feature, boolean>>, assigned?: readonly string[]): { destination: 'qa' | 'analysis' | 'extraction'; agents: string[] } {
+  const analytic = assigned ? [...assigned] : analyticAgentsFor(features);
   const extraction = extractionRequired(features);
   if (!analytic.length && !extraction) return { destination: 'qa', agents: [] };
   return { destination: analytic.length ? 'analysis' : 'extraction', agents: [...analytic, ...(extraction ? [EXTRACTION_AGENT_ID] : [])] };
