@@ -24,7 +24,7 @@ function lifecycleStatus(status:ConductorRun['status']):MissionLifecycleStatus {
 function recordTerminal(state:RuntimeState,record:StoredRun) { if(terminal(record.run.status))finalizeMission(state,record,lifecycleStatus(record.run.status),settledMission(state,record,record.run.status)); }
 function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun['status']) {
   if(concluded(status))return true;
-  if(status!=='blocked'||record.workflow?.awaitingApproval)return false;
+  if(status!=='blocked'||record.workflow?.awaitingApproval||record.workflow?.awaitingPlanApproval)return false;
   return !(record.workflow?.step==='plan'&&canReplan(state,{...record,run:{...record.run,status}}));
 }
 export function projectedRun(record:StoredRun):ConductorRun {
@@ -135,10 +135,34 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-claim-step',state=>{
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(!flow)throw new RuntimeFailure('permission_denied','This mission uses the signed submission workflow.',403);
-        if(flow.commands.includes(commandId)||flow.activeCommand||flow.awaitingApproval||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
+        if(flow.commands.includes(commandId)||flow.activeCommand||flow.awaitingApproval||flow.awaitingPlanApproval||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
         if(flow.commands.length>=100)throw new RuntimeFailure('unavailable','The mission exceeded its bounded execution steps.',409);
         record.token=randomUUID();record.deadline=new Date(Date.now()+110000).toISOString();flow.activeCommand={id:commandId,until:record.deadline};flow.commands.push(commandId);record.run.updatedAt=new Date().toISOString();
         return {value:{acquired:true,record}};
+      });
+    },
+    async conductorClaimPlanDiscussion(caller:Caller,id:string,commandId:string) {
+      return atomic('conductor-claim-plan-discussion',state=>{
+        const record=ownedRun(state,caller,id);const flow=record.workflow;
+        if(!flow?.awaitingPlanApproval||flow.step!=='plan-review')throw new RuntimeFailure('permission_denied','The collection plan is not open for review.',409);
+        if(flow.commands.includes(commandId)||flow.activeCommand)return {changed:false,value:{acquired:false,record}};
+        if((flow.planChat?.length??0)>=40)throw new RuntimeFailure('unavailable','This plan review has reached its message limit. Accept the current plan or start a new mission.',409);
+        record.token=randomUUID();record.deadline=new Date(Date.now()+110000).toISOString();flow.activeCommand={id:commandId,until:record.deadline};flow.commands.push(commandId);record.run.updatedAt=new Date().toISOString();
+        return {value:{acquired:true,record}};
+      });
+    },
+    async conductorAcceptPlan(caller:Caller,id:string,assignments:ConductorRun['agents'],actor:Identity) {
+      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may accept this collection plan.',403);
+      return atomic('conductor-accept-plan',state=>{
+        const record=ownedRun(state,caller,id);const flow=record.workflow;
+        if(!flow?.awaitingPlanApproval||flow.step!=='plan-review'||flow.activeCommand||!flow.plan?.tasks.length)throw new RuntimeFailure('permission_denied','This collection plan is not awaiting acceptance.',409);
+        for(const assignment of assignments){const agent=state.agents.find(item=>item.id===assignment.id&&item.enabled);if(!agent||assignment.toolIds.some(toolId=>!validGrant(state,agent.id,toolId)))throw new RuntimeFailure('permission_denied','An assigned agent or exact tool grant is unavailable.',403);if(!agent.missionIds.includes(id))agent.missionIds.push(id);}
+        record.toolGrants=assignments.flatMap(agent=>agent.toolIds.map(toolId=>{const tool=state.tools.find(item=>item.id===toolId)!;return {agentId:agent.id,connectionId:tool.connectionId,toolId,enabled:true,connectionRevision:tool.connectionRevision,schemaDigest:tool.schemaDigest};}));
+        record.run.agents=assignments;record.run.status='specifying';record.run.blockers=[];record.run.updatedAt=new Date().toISOString();
+        record.run.stages=record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'completed',detail:`${flow.plan!.tasks.length} collection tasks accepted. Agents can now be tasked.`}:stage);
+        flow.awaitingPlanApproval=false;flow.step='define-agents';
+        const mission=state.missions.find(item=>item.id===id);if(mission)mission.state='active';record.lifecycle=undefined;
+        return {value:record};
       });
     },
     async conductorCheckpoint(caller:Caller,id:string,token:string,next:Pick<StoredRun,'run'|'workflow'|'collection'>) {

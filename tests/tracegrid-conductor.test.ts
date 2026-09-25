@@ -210,10 +210,28 @@ function interactive(env:ReturnType<typeof environment>) {return createInteracti
 async function beginLocal(env:ReturnType<typeof environment>) {env.db.state.grants=[];return (await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(localMission),localMission)).record.run.id;}
 async function driveLocal(env:ReturnType<typeof environment>,id:string,observe?:(view:Awaited<ReturnType<ReturnType<typeof interactive>['view']>>)=>void) {
   const service=interactive(env);let view=await service.view(localCaller,id);
-  for(let index=0;index<40&&view.execution==='ready';index++){view=await service.advance(localCaller,id,randomUUID());observe?.(view);}
+  for(let index=0;index<40;index++){
+    if(view.execution==='plan-review'){view=await service.acceptPlan(localCaller,id,administrator);observe?.(view);continue;}
+    if(view.execution!=='ready')break;
+    view=await service.advance(localCaller,id,randomUUID());observe?.(view);
+  }
   return view;
 }
 function localRequest(body:unknown,headers:Record<string,string>={}) {return new Request('https://tracegrid.example.org/api/missions',{method:'POST',headers:{'Content-Type':'application/json','sec-fetch-site':'same-origin',...headers},body:JSON.stringify(body)});}
+
+test('human plan review holds collector tasking until the collection plan is accepted',async()=>{
+  const env=environment({phase:(phase,payload:any)=>phase==='plan-review'?{reply:'I narrowed the task to the public report you named.',revise:true,tasks:[{agentId:'agent-1',toolId:env.db.state.tools[0].id,task:payload.message,sources:['web']}],gaps:['Human asked for a narrower task.'],blockers:[]}:undefined});
+  const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<6&&view.execution==='ready';index++)view=await service.advance(localCaller,id,randomUUID());
+  assert.equal(view.execution,'plan-review');assert.equal(view.run.status,'planning');assert(view.plan?.tasks.length);assert.equal(env.calls,0);assert.equal(env.db.state.tasks.length,1);
+  assert.equal(view.run.agents.some(agent=>agent.id==='agent-1'),false);
+  const discussed=await service.discussPlan(localCaller,id,randomUUID(),'Collect only the named public report.',administrator);
+  assert.equal(discussed.execution,'plan-review');assert.match(discussed.planChat.at(-1)?.content??'',/narrowed/);assert.match(discussed.plan?.tasks[0].task??'',/named public report/);
+  const accepted=await service.acceptPlan(localCaller,id,administrator);
+  assert.equal(accepted.execution,'ready');assert(accepted.run.agents.some(agent=>agent.id==='agent-1'&&agent.status==='Assigned for this mission'));
+  const finished=await driveLocal(env,id);assert.equal(finished.run.status,'completed');assert.equal(env.calls,1);
+});
 
 test('standalone intake authenticates locally, preserves mission scope and never executes on start, status or replay',async()=>{
   const env=environment();env.db.state.grants=[];const service=interactive(env);
@@ -324,7 +342,8 @@ test('changed task arguments invalidate prior approval in the standalone workflo
 
 test('concurrent execution commands cannot duplicate a generation and status observes the running agent',async()=>{
   const env=environment();const id=await beginLocal(env);const service=interactive(env);const original=env.clients.artifacts;
-  for(let index=0;index<8&&(await service.view(localCaller,id)).step!=='define-agents';index++)await service.advance(localCaller,id,randomUUID());
+  for(let index=0;index<12&&(await service.view(localCaller,id)).step!=='plan-review';index++)await service.advance(localCaller,id,randomUUID());
+  await service.acceptPlan(localCaller,id,administrator);
   assert.equal((await service.view(localCaller,id)).step,'define-agents');
   let release!:()=>void;let entered!:()=>void;const started=new Promise<void>(resolve=>{entered=resolve;});const gate=new Promise<void>(resolve=>{release=resolve;});
   env.clients.artifacts=async context=>{entered();await gate;return original(context);};
@@ -361,8 +380,9 @@ test('planning checkpoints give context, definition, draft and review separate l
   for(let index=0;index<5;index++){
     const before=env.generations.length;const command=randomUUID();commands.push(command);
     const next=await service().advance(localCaller,id,command);
-    assert.equal(next.execution,'ready');assert(env.generations.length-before<=1,'At most one generation per durable step');
+    assert.equal(next.execution,index===4?'plan-review':'ready');assert(env.generations.length-before<=1,'At most one generation per durable step');
   }
+  await service().acceptPlan(localCaller,id,administrator);
   const saved=env.db.state.conductorRuns![0];
   assert.equal(saved.workflow?.step,'define-agents');assert.equal(reads.length,3);
   assert(saved.workflow?.planningContext);assert(saved.workflow?.plannerDraft?.tasks.length);
@@ -422,7 +442,9 @@ test('verified pre-dispatch planning pauses recover the saved draft but unknown 
   assert.deepEqual(env.db.state.conductorRuns![0].run.agents.find(agent=>agent.id==='a2')!.artifacts,artifacts);
   assert.equal(env.generations.length,2);assert.equal(env.calls,0);
   await service.advance(localCaller,id,randomUUID());
-  const resumed=await service.advance(localCaller,id,randomUUID());
+  const reviewed=await service.advance(localCaller,id,randomUUID());
+  assert.equal(reviewed.step,'plan-review');
+  const resumed=await service.acceptPlan(localCaller,id,administrator);
   assert.equal(resumed.step,'define-agents');assert.equal(resumed.execution,'ready');
   assert.deepEqual(env.generations.map(item=>`${item.agentId}:${item.phase}`),['a2:specify','a2:plan','a1:plan']);
   const review=env.db.state.cognitiveRuns!.at(-1)!;assert.equal(review.status,'succeeded');assert(review.method.revisionReason.includes('separate durable steps'));assert.equal(review.method.addressesFailures.length,1);
