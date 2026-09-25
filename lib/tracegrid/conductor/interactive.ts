@@ -15,6 +15,7 @@ import { missionToolMap } from '../tool-map';
 import { assertAgentAssignments, missionBounds, tailorAgent } from '../agent-contracts';
 import { readAgentContractReference } from '../agent-contract-table';
 import { liveCommandPage, readPlanningContext } from '../combatant-command-sites';
+import { referenceCoverageGap, rememberDiscoveredOutlets } from '../command-source-reference';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
@@ -304,6 +305,10 @@ export function createInteractiveConductor({store,clients,adapters,readCommandPa
         const acceptedCollection=collection.filter(item=>!rejected.has(item.id));
         flow.validation={passed,findings:findings.filter(item=>!rejected.has(item.evidenceId)),issues};
         verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');assertMissionCoverage(record.mission,flow.validation.findings.map(finding=>finding.sourceCategory));
+        const referenceText=`${record.input.missionRequest.objective??''}\n${record.input.missionRequest.text}`;
+        const referenceGap=referenceCoverageGap(referenceText,flow.validation.findings.map(finding=>finding.sourceUrl),record.input.missionRequest.searchScope);
+        if(referenceGap&&flow.plan!.gaps.length<30&&!flow.plan!.gaps.some(item=>item.startsWith('Source reference coverage')))flow.plan!.gaps.push(referenceGap);
+        try{await rememberDiscoveredOutlets(referenceText,flow.validation.findings.map(finding=>({url:finding.sourceUrl,category:finding.sourceCategory})));}catch{/* A missed directory update does not reject collected evidence. */}
         const reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');
         const route=validationRoute(record.input.features,flow.analyticAssignment,`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`);flow.supportAgents=route.agents;
         const analysisReports:unknown[]=flow.analysisReports??[];
