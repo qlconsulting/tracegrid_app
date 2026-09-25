@@ -11,8 +11,10 @@ export const browserAttemptSchema = z.object({
   if (['succeeded', 'failed'].includes(attempt.status) && !attempt.finishedAt) ctx.addIssue({ code: 'custom', message: 'A finished invocation requires its completion time.' });
   if (attempt.status === 'unavailable' && (attempt.invocationId || attempt.startedAt || attempt.finishedAt)) ctx.addIssue({ code: 'custom', message: 'An unavailable provider was not executed.' });
 });
+/** rtrvr opens the page. Notte runs only after rtrvr fails. */
+export const webBrowserOrder = ['rtrvr', 'notte'] as const;
 const attempts = z.array(browserAttemptSchema).max(2).superRefine((items, ctx) => {
-  if (items.some((item, index) => item.provider !== ['notte', 'rtrvr'][index]) || items.slice(0, -1).some(item => ['succeeded', 'indeterminate'].includes(item.status))) ctx.addIssue({ code: 'custom', message: 'Providers run once in order; success or uncertainty stops recovery.' });
+  if (items.some((item, index) => item.provider !== webBrowserOrder[index]) || items.slice(0, -1).some(item => ['succeeded', 'indeterminate'].includes(item.status))) ctx.addIssue({ code: 'custom', message: 'Providers run once in order; success or uncertainty stops recovery.' });
 });
 export const browserProvenanceSchema = z.object({ requestId: z.string().uuid(), attempts: attempts.refine(items => items.length >= 1 && items.at(-1)?.status === 'succeeded' && items.filter(item => item.status === 'succeeded').length === 1, 'Source provenance must end in one successful retrieval.') }).strict();
 export const retrievedSourceSchema = z.object({

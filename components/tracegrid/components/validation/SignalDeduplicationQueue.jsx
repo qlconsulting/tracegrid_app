@@ -18,7 +18,7 @@ const SignalDeduplicationQueue = () => {
             <h3 className="text-sm font-medium text-white">Signal Deduplication Queue</h3>
             <Badge variant="purple">{candidates.length}</Badge>
           </div>
-          <p className="text-xs text-slate-500 mt-1">Later copies of a digest already published by the Mission Conductor</p>
+          <p className="text-xs text-slate-500 mt-1">Same-source repeats are omitted. A record from a different source stays separate.</p>
         </div>
         <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
           <SafeIcon name="GitMerge" size={16} />

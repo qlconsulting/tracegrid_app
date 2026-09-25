@@ -22,7 +22,12 @@ test('the same snapshot always routes to the same destinations', () => {
   assert.equal(recordsFor(first, 'agents.current-task')[0]?.summary, 'Read the named public outlet.');
   assert.equal(recordsFor(first, 'collection.assignments').some(item => item.agentId === 'a1'), false);
   assert.equal(recordsFor(first, 'dashboard.evidence-count').map(item => item.sourceId).join(), 'e1');
-  assert.equal(recordsFor(first, 'validation.dedup').length, 1);
+  assert.equal(recordsFor(first, 'validation.dedup').length, 0);
+  assert.equal(recordsFor(first, 'dashboard.evidence-count').length, 1);
+  const otherSource = { ...evidence[1], id: 'e3', digest: 'same', governance: { ...pending, publisher: 'Reuters' } };
+  const varied = routeConductor({ run, evidence: [...evidence, otherSource], invocations });
+  assert.equal(recordsFor(varied, 'dashboard.evidence-count').map(item => item.sourceId).join(), 'e1,e3');
+  assert.equal(recordsFor(varied, 'validation.dedup').length, 0);
   assert.equal(recordsFor(first, 'live-feed').some(item => item.kind === 'contradiction'), true);
   assert.equal(recordsFor(first, 'live-feed').some(item => item.agentId === 'a3' && item.kind === 'collection-return'), true);
   assert.equal(recordsFor(first, 'agents.failures')[0]?.summary, 'The reader timed out.');

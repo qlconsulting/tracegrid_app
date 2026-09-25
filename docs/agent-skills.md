@@ -15,7 +15,7 @@ Skill assignments belong to the saved mission specification when a plan is saved
 
 | Skill | Intended use |
 | --- | --- |
-| Notte | Authorized browser collection, inspection and extraction |
+| Notte | Backup browser collection after rtrvr, and pages that need a proxy or are hard to navigate |
 | Refract | Varied approaches, planning alternatives and hypotheses |
 | Human Touch | Faithful prose editing and evidence-grounded briefings |
 | Client Flow | Public prospect research with source proof and deduplication |

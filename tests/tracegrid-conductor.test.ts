@@ -201,6 +201,10 @@ test('TraceGrid administrators can inspect machine mission diagnostics without c
 
 const localCaller=traceGridCaller(administrator);
 const localMission:Mission={name:'Controlled standalone mission',description:input.missionRequest.text,priority:'High',focus:['Documents'],startDate:'',endDate:'',confidence:85,features:{evidence:true},timeZone:'America/Los_Angeles',skillAssignments:[{agentId:'agent-1',skillIds:['refract']}]};
+function enableCollector(env:ReturnType<typeof environment>,id:string,name:string) {
+  env.db.state.agents.push({id,name,role:'Collection',enabled:true,missionIds:[],configuration:{skills:{skills:[],details:{},builtinSkillIds:[]}}});
+  (env.db.learning.agentIds as string[]).push(id);
+}
 function interactive(env:ReturnType<typeof environment>) {return createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters});}
 async function beginLocal(env:ReturnType<typeof environment>) {env.db.state.grants=[];return (await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(localMission),localMission)).record.run.id;}
 async function driveLocal(env:ReturnType<typeof environment>,id:string,observe?:(view:Awaited<ReturnType<ReturnType<typeof interactive>['view']>>)=>void) {
@@ -252,6 +256,52 @@ test('confirmed collection failure uses only the next planned alternative and re
   const first=env.db.state.tools[0];env.db.state.tools.push({...first,id:'alternate-tool',remoteName:'alternate_lookup',title:'Alternate public lookup'});const calls:string[]=[];
   const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id===first.id)throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
   env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));assert.equal(env.db.state.grants.length,2);assert(env.db.state.grants.every(grant=>grant.enabled&&grant.agentId==='agent-1'));
+});
+
+function sourceFindings(payload:{evidence:{id:string;text:string}[]}) {
+  return {passed:true,findings:payload.evidence.map(item=>{const url=item.text.includes(source.url)?source.url:'https://evidence.example.org/a';const quote=item.text.includes(source.text)?source.text:url;return {evidenceId:item.id,relevant:true,quote,sourceUrl:url,sourceCategory:'web',publishedAt:null,publishedAtQuote:null,governance:{claim:quote.slice(0,2000),sourceWeight:'Moderate',weightingRationale:'The original report directly documents its own program announcement; independent operational verification is not available.',evidenceStatus:'Validated',independenceStatus:'Unknown',validationStatus:'Validated',confidenceContribution:'Slightly Increases'}};}),issues:[]};
+}
+test('an external collector queues a replica extract for each source it finds',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  let calls=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();calls++;return {data:calls===1?{signals:['https://evidence.example.org/a','https://evidence.example.org/b']}:source};}};
+  const view=await driveLocal(env,await beginLocal(env));
+  assert.equal(view.run.status,'completed');assert.equal(calls,3);
+  const tasks=env.db.state.conductorRuns![0].workflow!.plan!.tasks;
+  assert.deepEqual(tasks.filter(task=>task.duty==='extract').map(task=>task.sourceRef),['https://evidence.example.org/a','https://evidence.example.org/b']);
+  assert.equal(tasks.filter(task=>task.duty==='extract').every(task=>task.agentId==='a3'&&task.toolId===env.db.state.tools[0].id),true);
+});
+
+test('a source already tasked on the mission is not sent to another replica',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  let calls=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();calls++;
+    if(calls===1)return {data:{signals:['https://evidence.example.org/a','https://evidence.example.org/b'],continueSearch:true}};
+    if(calls===2)return {data:{signals:['https://evidence.example.org/a','https://evidence.example.org/c']}};
+    return {data:source};}};
+  const view=await driveLocal(env,await beginLocal(env));
+  assert.equal(view.run.status,'completed');assert.equal(calls,5);
+  const flow=env.db.state.conductorRuns![0].workflow!;
+  const refs=flow.plan!.tasks.filter(task=>task.duty==='extract').map(task=>task.sourceRef);
+  assert.deepEqual([...refs].sort(),['https://evidence.example.org/a','https://evidence.example.org/b','https://evidence.example.org/c']);
+  assert.deepEqual([...(flow.claimedSources??[])].sort(),refs.sort());
+});
+
+test('an empty external search is checked three more times and does not record a failure',async()=>{
+  const env=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:undefined});
+  enableCollector(env,'a3','Browser Collector');
+  let calls=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();calls++;return {data:{signals:[],note:`${source.url}\n${source.text}`}};}};
+  const view=await driveLocal(env,await beginLocal(env));
+  assert.equal(view.run.status,'completed');assert.equal(calls,4);
+  assert.equal(env.db.state.conductorRuns![0].workflow!.emptySearches?.a3,3);
+  assert.equal(view.run.result?.gaps.some(gap=>/failure was not recorded|No credible source/i.test(gap)),false);
+});
+
+test('a failed collector runs once more with a different tool',async()=>{
+  const env=environment();
+  const first=env.db.state.tools[0];env.db.state.tools.push({...first,id:'alternate-tool',remoteName:'alternate_lookup',title:'Alternate public lookup'});const calls:string[]=[];
+  const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id===first.id)throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
+  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert.equal(view.recoveryActions[0].nextAction,'Run the same collector again with a different reviewed tool.');assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));
 });
 
 test('unknown-effect tasks pause with exact arguments and require bound approval before collection',async()=>{

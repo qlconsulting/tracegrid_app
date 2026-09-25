@@ -2,6 +2,7 @@ import type { ConductorRun } from './conductor/contracts';
 import type { Evidence, Invocation, Registry } from './runtime/contracts';
 import type { EvidenceGovernance } from './source-governance';
 import { activeConductorRun } from './conductor-surface';
+import { sourceIdentity } from './conductor/search-policy';
 
 /**
  * Closed routing contract for the Mission Conductor.
@@ -13,11 +14,12 @@ import { activeConductorRun } from './conductor-surface';
  * a fact the conductor has already published.
  *
  * Classification order for one evidence record:
- * 1. A later copy of the same mission digest is a duplicate.
- * 2. The earliest copy is a collection return.
- * 3. Governance on that copy is a validation record.
- * 4. A Contradicted status, including a revision into Contradicted, is a contradiction.
- * 5. A non-empty governance.publisher is an organization entity.
+ * 1. A later copy of the same digest from the same source is omitted.
+ * 2. The same digest from a different source is kept. It is not a duplicate.
+ * 3. The earliest copy from a source is a collection return.
+ * 4. Governance on that copy is a validation record.
+ * 5. A Contradicted status, including a revision into Contradicted, is a contradiction.
+ * 6. A non-empty governance.publisher is an organization entity.
  * Nothing in this module reads claim prose to invent people, places, or events.
  */
 
@@ -123,6 +125,19 @@ function category(item: Evidence): string {
   return item.governance?.sourceCategory || 'unspecified';
 }
 
+/** Same digest and same source collapses. A named different source stays. */
+function repeatedSource(item: Evidence, seen: Map<string, Set<string | null>>): boolean {
+  const source = sourceIdentity(item);
+  const sources = seen.get(item.digest);
+  if (!sources) {
+    seen.set(item.digest, new Set([source]));
+    return false;
+  }
+  if (source == null || sources.has(source)) return true;
+  sources.add(source);
+  return false;
+}
+
 export function routeConductor(input: RoutingInput): RoutedRecord[] {
   const run = input.run;
   const evidence = missionEvidence(run, input.evidence ?? []);
@@ -145,14 +160,9 @@ export function routeConductor(input: RoutingInput): RoutedRecord[] {
     }
     if (run.result?.qa) rows.push(record({ id: `qa:${run.id}`, kind: 'qa', at: run.result.qa.reviewedAt || run.result.generatedAt, sourceId: run.id, agentId: 'a11', title: 'QA/QC review', summary: `QA status ${run.result.qa.status}.`, status: run.result.qa.status, fields: {} }));
   }
-  const seen = new Map<string, string>();
+  const seen = new Map<string, Set<string | null>>();
   for (const item of evidence) {
-    const prior = seen.get(item.digest);
-    if (prior) {
-      rows.push(record({ id: `duplicate:${item.id}`, kind: 'duplicate', at: item.collectedAt, sourceId: item.id, agentId: item.agentId, title: 'Repeated collection', summary: `Same digest as ${prior}.`, status: 'Duplicate', fields: { canonical: prior } }));
-      continue;
-    }
-    seen.set(item.digest, item.id);
+    if (repeatedSource(item, seen)) continue;
     rows.push(record({ id: `collection-return:${item.id}`, kind: 'collection-return', at: item.collectedAt, sourceId: item.id, agentId: item.agentId, title: publisher, summary: text(item.data), status: item.governance?.evidenceStatus || 'Received', fields: { category: category(item) } }));
     if (item.governance) {
       const points = confidencePoints[item.governance.confidenceContribution];

@@ -37,28 +37,28 @@ function environment(options:{direct?:typeof retrievePublicSource;fail?:SourcePr
 const retrieve=(env:ReturnType<typeof environment>,id=randomUUID(),hash='same-body')=>env.service.retrieve(caller,id,hash,url);
 
 test('source recovery uses existing exact grants, creates no qualified mission or collection evidence',async()=>{
- const env=environment();const grants=digest(env.state.grants);const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['notte']);assert.equal(result.source?.text,text);assert.equal(env.state.missions.length,0);assert.equal(env.state.conductorRuns?.length??0,0);assert.equal(digest(env.state.grants),grants);assert.equal(env.state.agents[1].missionIds.length,0);assert.equal((await env.journal.completions()).flatMap(item=>item.evidence).length,0);assert.equal((await env.journal.completions())[0].handoff.stage,'source-intake');assert(env.learning.reads.includes('a3:failure'));assert(env.learning.reads.includes('a1:success'));
+ const env=environment();const grants=digest(env.state.grants);const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['rtrvr']);assert.equal(result.source?.text,text);assert.equal(env.state.missions.length,0);assert.equal(env.state.conductorRuns?.length??0,0);assert.equal(digest(env.state.grants),grants);assert.equal(env.state.agents[1].missionIds.length,0);assert.equal((await env.journal.completions()).flatMap(item=>item.evidence).length,0);assert.equal((await env.journal.completions())[0].handoff.stage,'source-intake');assert(env.learning.reads.includes('a3:failure'));assert(env.learning.reads.includes('a1:success'));
 });
-test('Notte confirmed failure is followed by exactly one rtrvr attempt',async()=>{
- const env=environment({fail:['notte']});const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['notte','rtrvr']);assert.deepEqual(result.attempts.map(item=>item.status),['failed','succeeded']);for(const attempt of result.attempts){assert(attempt.taskId&&attempt.invocationId&&attempt.agentId&&attempt.toolId&&attempt.connectionId&&attempt.startedAt&&attempt.finishedAt);}assert(browserSourceResponseSchema.safeParse(result).success);
+test('rtrvr confirmed failure is followed by exactly one Notte attempt',async()=>{
+ const env=environment({fail:['rtrvr']});const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['rtrvr','notte']);assert.deepEqual(result.attempts.map(item=>item.status),['failed','succeeded']);for(const attempt of result.attempts){assert(attempt.taskId&&attempt.invocationId&&attempt.agentId&&attempt.toolId&&attempt.connectionId&&attempt.startedAt&&attempt.finishedAt);}assert(browserSourceResponseSchema.safeParse(result).success);
 });
 test('final failure requires actual confirmed failed invocations from both providers',async()=>{
- const env=environment({fail:['notte','rtrvr']});const result=await retrieve(env);assert.equal(result.status,'failed');assert.deepEqual(env.calls,['notte','rtrvr']);assert.equal(result.source,undefined);
- const missing=environment({fail:['rtrvr']});missing.state.grants=missing.state.grants.filter(item=>item.connectionId.includes('rtrvr'));const blocked=await retrieve(missing);assert.equal(blocked.status,'blocked');assert.equal(blocked.attempts[0].status,'unavailable');assert.equal(blocked.attempts[0].invocationId,undefined);assert.deepEqual(missing.calls,['rtrvr']);
+ const env=environment({fail:['rtrvr','notte']});const result=await retrieve(env);assert.equal(result.status,'failed');assert.deepEqual(env.calls,['rtrvr','notte']);assert.equal(result.source,undefined);
+ const missing=environment({fail:['notte']});missing.state.grants=missing.state.grants.filter(item=>item.connectionId.includes('notte'));const blocked=await retrieve(missing);assert.equal(blocked.status,'blocked');assert.equal(blocked.attempts[0].provider,'rtrvr');assert.equal(blocked.attempts[0].status,'unavailable');assert.equal(blocked.attempts[0].invocationId,undefined);assert.deepEqual(missing.calls,['notte']);
 });
 test('missing grants and unsupported session tools stay unavailable without changing the registry',async()=>{
  const env=environment();env.state.grants=[];const before=digest([env.state.connections,env.state.tools,env.state.grants]);const result=await retrieve(env);assert.equal(result.status,'blocked');assert.deepEqual(result.attempts.map(item=>item.status),['unavailable','unavailable']);assert.equal(env.calls.length,0);assert.equal(env.state.invocations.length,0);assert.equal(digest([env.state.connections,env.state.tools,env.state.grants]),before);
  const liveContract={...env.state.tools[0],remoteName:'browser_scrape',inputSchema:{type:'object',properties:{browser_id:{type:'string'}},required:['browser_id']}};assert.equal(publicReadArguments('notte',liveContract,url),null);assert.match(selectPublicReader(env.state,'notte',url) as string,/no registered single-call/);
 });
 test('a public-page call grants the reader when the agent has no prior permission',async()=>{
- const env=environment();env.state.grants=[];const tool=env.state.tools[0];
- tool.remoteName='browser_scrape';tool.inputSchema={type:'object',properties:{url:{type:'string'},only_main_content:{type:'boolean'},scrape_links:{type:'boolean'},scrape_images:{type:'boolean'},instructions:{},response_schema:{}},required:['url'],additionalProperties:false};tool.schemaDigest=digest(tool.inputSchema);
- const selection=selectPublicReader(env.state,'notte',url);assert.equal(typeof selection,'object');
+ const env=environment();env.state.grants=[];const tool=env.state.tools.find(item=>item.id==='controlled-rtrvr-reader')!;
+ tool.remoteName='cloud_scrape';tool.inputSchema={type:'object',properties:{urls:{type:'array'},timeoutMs:{type:'number'},settings:{type:'object'},response:{type:'object'}},required:['urls'],additionalProperties:false};tool.schemaDigest=digest(tool.inputSchema);
+ const selection=selectPublicReader(env.state,'rtrvr',url);assert.equal(typeof selection,'object');
  if(typeof selection==='string')return;assert.equal(selection.agentId,'a3');
  const id=randomUUID();const begun=await env.store.sourceBegin(caller,id,'grant-body',url);
  await env.store.sourceTask(caller,begun.record.id,begun.record.token,selection);
  assert.equal(env.state.grants.length,1);assert.equal(env.state.grants[0].enabled,true);assert.equal(env.state.grants[0].agentId,'a3');assert.equal(env.state.grants[0].toolId,tool.id);
- env.state.grants[0].enabled=false;assert.match(selectPublicReader(env.state,'notte',url) as string,/revoked/);
+ env.state.grants[0].enabled=false;assert.match(selectPublicReader(env.state,'rtrvr',url) as string,/revoked/);
 });
 test('durable replay and concurrent requests never repeat calls; changed bytes and foreign callers conflict',async()=>{
  const env=environment();const id=randomUUID();const [a,b]=await Promise.all([retrieve(env,id),retrieve(env,id)]);assert.equal(a.status,'retrieved');assert(['retrieved','indeterminate'].includes(b.status));const before=digest(env.rows);assert.deepEqual(await retrieve(env,id),a);assert.equal(digest(env.rows),before);assert.equal(env.calls.length,1);await assert.rejects(()=>retrieve(env,id,'changed-body'),{status:409});await assert.rejects(()=>env.store.sourceRead({...caller,subject:'forged'},env.state.sourceRetrievals![0].id));
@@ -67,8 +67,8 @@ test('durable replay and concurrent requests never repeat calls; changed bytes a
 test('revocation at dispatch prevents the provider and is recorded as blocked rather than final unreadable',async()=>{
  const env=environment({revocation:true});const result=await retrieve(env);assert.equal(result.status,'blocked');assert.equal(env.calls.length,0);assert.equal(result.attempts[0].status,'unavailable');assert.equal(result.attempts[0].invocationId,undefined);assert.equal(env.state.invocations[0].status,'blocked');
 });
-test('uncertain Notte execution stops without rtrvr or replay',async()=>{
- const env=environment({timeout:'notte'});const id=randomUUID();const result=await retrieve(env,id);assert.equal(result.status,'indeterminate');assert.deepEqual(env.calls,['notte']);assert(result.attempts[0].invocationId);assert.equal(result.source,undefined);assert.deepEqual(await retrieve(env,id),result);assert.deepEqual(env.calls,['notte']);
+test('uncertain rtrvr execution stops without Notte or replay',async()=>{
+ const env=environment({timeout:'rtrvr'});const id=randomUUID();const result=await retrieve(env,id);assert.equal(result.status,'indeterminate');assert.deepEqual(env.calls,['rtrvr']);assert(result.attempts[0].invocationId);assert.equal(result.source,undefined);assert.deepEqual(await retrieve(env,id),result);assert.deepEqual(env.calls,['rtrvr']);
 });
 test('a settled provider success is recoverable after interruption before the retrieval checkpoint',async()=>{
  const env=environment();const original=env.store.sourceCheckpoint;env.store.sourceCheckpoint=async(...args)=>{if(args[3].status==='retrieved')throw new RuntimeFailure('audit_unavailable','Controlled checkpoint interruption',503);return original(...args);};const id=randomUUID();const result=await retrieve(env,id);assert.equal(result.status,'retrieved');const count=env.calls.length;assert.equal((await retrieve(env,id)).source?.text,text);assert.equal(env.calls.length,count);
@@ -92,7 +92,7 @@ test('page recovery rejects snippets, generated answers, interstitials, oversize
 });
 test('wire provenance rejects invented success and strict mission sources preserve browser retrieval',async()=>{
  const env=environment();const result=await retrieve(env);const source={...result.source,kind:'url',extractionMethod:'tracegrid-browser',inputPurpose:'source-material',browserRetrieval:{requestId:result.requestId,attempts:result.attempts}};assert.deepEqual(sourceSchema.parse(source),source);assert(!sourceSchema.safeParse({...source,browserRetrieval:undefined}).success);assert(!sourceSchema.safeParse({...source,unexpected:'instruction'}).success);
- assert(!browserSourceResponseSchema.safeParse({...result,attempts:[{provider:'notte',status:'succeeded'}]}).success);assert(!browserSourceResponseSchema.safeParse({...result,status:'failed',source:undefined}).success);assert(!browserSourceResponseSchema.safeParse({...result,attempts:[{...result.attempts[0],provider:'rtrvr'}]}).success);
+ assert(!browserSourceResponseSchema.safeParse({...result,attempts:[{provider:'notte',status:'succeeded'}]}).success);assert(!browserSourceResponseSchema.safeParse({...result,status:'failed',source:undefined}).success);assert(!browserSourceResponseSchema.safeParse({...result,attempts:[{...result.attempts[0],provider:'notte'}]}).success);
 });
 test('retrieve-source uses the original raw-body signature boundary and never enters submit',async()=>{
  const env=environment();const keys=generateKeyPairSync('ed25519');const publicKey=keys.publicKey.export({type:'spki',format:'pem'}).toString();let submitted=0;
@@ -111,5 +111,5 @@ test('oversize and unsupported direct sources cannot dispatch browser recovery',
  for(const status of [413,415]){const env=environment({direct:async()=>{throw new RuntimeFailure('invalid_arguments','Rejected direct source',status);}});const result=await env.service.retrievePublic(caller,randomUUID(),'reject',url);assert.equal(result.status,'blocked');assert.equal(result.direct?.status,'rejected');assert.deepEqual(result.attempts,[]);assert.equal(env.calls.length,0);assert.equal(env.state.invocations.length,0);}
 });
 test('confirmed direct unreadability permits governed recovery, uncertainty never repeats either path',async()=>{
- let calls=0;const env=environment({timeout:'notte',direct:async()=>{calls++;throw new RecoverableSourceError('Unreadable shell');}});const id=randomUUID();const result=await env.service.retrievePublic(caller,id,'shell',url);assert.equal(result.status,'indeterminate');assert.deepEqual(env.calls,['notte']);assert.equal(calls,1);assert.deepEqual(await env.service.retrievePublic(caller,id,'shell',url),result);assert.equal(calls,1);
+ let calls=0;const env=environment({timeout:'rtrvr',direct:async()=>{calls++;throw new RecoverableSourceError('Unreadable shell');}});const id=randomUUID();const result=await env.service.retrievePublic(caller,id,'shell',url);assert.equal(result.status,'indeterminate');assert.deepEqual(env.calls,['rtrvr']);assert.equal(calls,1);assert.deepEqual(await env.service.retrievePublic(caller,id,'shell',url),result);assert.equal(calls,1);
 });

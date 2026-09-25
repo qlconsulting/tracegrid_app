@@ -18,10 +18,14 @@ import { providerDefinition } from '../provider-catalog';
 import { providerAppToolBlocked } from '../result-access';
 import { missionToolMap, type ToolMapRow } from '../tool-map';
 import { projectedRun, validGrant } from './store';
-import { evidenceGovernanceSchema } from '../source-governance';
+import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
+import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
+import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
+import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { NO_CREDIBLE_SOURCE, SEARCH_AGAIN_LIMIT } from './search-policy';
 
 type Store=ReturnType<typeof createDurableStore>;
-export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
+export type Phase='plan'|'arguments'|'validate'|'consolidate'|'analyze'|'qa';
 export type CognitiveContext={delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
 import { formattedReportSchema, validateFormattedReport, reportCitationIds } from '../deliverables';
 import { promoteMissionIntelligence } from './promotion';
@@ -31,8 +35,9 @@ export type ConductorClients={
   artifacts(context:CognitiveContext):Promise<z.infer<typeof artifactsSchema>>;
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };
-export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
-export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
+export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32),duty:z.enum(['search','extract']).optional(),sourceRef:z.string().max(300).optional()}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
+const validationAssessmentSchema=z.object({sourceAccuracy:z.enum(['pass','fail']),relevance:z.enum(['pass','fail']),scope:z.enum(['in','out']),confidence:z.enum(confidenceContributionValues)}).strict();
+export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional(),assessment:validationAssessmentSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
@@ -53,8 +58,8 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,toolMap?:ToolMapRo
     if(connection?.kind==='mcp'&&toolMap&&!mapped.has(tool.id))return false;
     const listed=mapped.get(tool.id);
     return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
-  }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const listed=mapped.get(tool.id);const purpose=toolMap?.find(row=>row.toolId===tool.id)?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
-  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
+  }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const listed=mapped.get(tool.id);const purpose=toolMap?.find(row=>row.toolId===tool.id)?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,providerId:connection?.providerId,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
+  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Assign one task to every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not assign an agent with no overlap. More in-scope sources and signals are better. If a collector's tool fails, its second run uses a different reviewed tool for that same agent. Do not repeat the failed tool. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
@@ -111,15 +116,42 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');
       await stage('planning','planning');
-      const catalog=planningCatalog(initial,3,await missionToolMap(initial));
+      const catalog=planningCatalog(initial,8,await missionToolMap(initial));let analyticAssignment:string[]=[];
+      const planner=initial.agents.find(agent=>agent.id==='a2'&&agent.enabled);
+      let plannerDraft:{agentId:string;toolId:string;task:string;sources:string[]}[]|undefined;
+      if(planner){
+        if(!run.agents.some(agent=>agent.id==='a2'))run.agents.push({id:'a2',name:planner.name,task:'Draft the mission plan for the Mission Conductor to decide.',expertise:[planner.role],status:'selected',toolIds:[]});
+        run=await store.conductorAssign(caller,run.id,record.token,run.agents);
+        if(!run.agents.find(agent=>agent.id==='a2')?.artifacts)await define('a2');
+        const drafted=await cognitive<z.infer<typeof planSchema>>('a2','plan',async context=>{
+          const agentReference=await readAgentContractReference();
+          const scope=input.missionRequest.searchScope;
+          const missionRepository=relevantRepository(await readMissionRepository(),{missionId:run.id,objective:`${input.missionRequest.objective??''} ${input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(id=>input.features[id])});
+          return planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,role:'planner-draft'},context));
+        });
+        if(!drafted.blockers.length)plannerDraft=drafted.tasks;
+      }
       const planned=await cognitive<z.infer<typeof planSchema>>('a1','plan',async context=>{
         const agentReference = await readAgentContractReference();
         const scope=input.missionRequest.searchScope;
         const missionRepository=relevantRepository(await readMissionRepository(),{missionId:run.id,objective:`${input.missionRequest.objective??''} ${input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(id=>input.features[id])});
-        const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
-        if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
+        const past=[...missionRepository.map(row=>({text:`${row.outcome} ${row.gaps}`})),...context.review.relevantSuccesses.map(entry=>({text:`${entry.lesson} ${entry.result}`})),...context.review.relevantFailures.map(entry=>({text:`${entry.lesson} ${entry.result}`}))];
+        const analyticDecision=decideAnalyticAgents(input.features,past,`${input.missionRequest.objective??''} ${input.missionRequest.text}`);analyticAssignment=analyticDecision.assigned;
+        const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,plannerDraft},context));
+        if(plannerDraft&&!candidate.blockers.length){
+          const adopted=adoptPlannerDraft(plannerDraft,candidate.tasks,past);
+          candidate.tasks=adopted.tasks as typeof candidate.tasks;
+          const departure=adopted.dropped.length||adopted.added.length?`Conductor departed from the planner draft. Dropped ${adopted.dropped.join(', ')||'none'}. Added ${adopted.added.join(', ')||'none'}.`:'Conductor adopted the planner draft.';
+          if(candidate.gaps.length<30)candidate.gaps.push(departure.slice(0,2000));
+        }
+        const note=analyticDecisionNote(analyticDecision);if(!candidate.blockers.length&&note&&candidate.gaps.length<30)candidate.gaps.push(note);
+        if(candidate.tasks.length>8)throw new RuntimeFailure('tool_unavailable','The bounded submission supports at most eight collection tasks, one for each collector or signal agent in scope.',409);
         for(const task of candidate.tasks){if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
-        if(!candidate.blockers.length)assertAgentAssignments(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,agentReference);
+        if(!candidate.blockers.length){
+          const widened=widenCollectionPlan(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,catalog.tools);
+          candidate.tasks=applyExternalSearchDirective(widened.tasks);candidate.gaps=widened.gaps;
+          assertAgentAssignments(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,agentReference);
+        }
         return candidate;
       });
       const checkedPlan=planned as z.infer<typeof planSchema>;
@@ -128,25 +160,89 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);completed('planning',checkedPlan.gaps.join(' ').slice(0,4000));await stage('specifying','specifying');
       for(const agent of run.agents.filter(item=>!item.artifacts))await define(agent.id);
       completed('specifying');await stage('collecting','collecting');
-      for(const task of checkedPlan.tasks){
-        const current=await store.conductorSnapshot(caller);const tool=current.tools.find(item=>item.id===task.toolId);
-        if(!tool||!validGrant(current,task.agentId,task.toolId,run.id))throw new RuntimeFailure('permission_denied','The exact collection grant changed before execution.',403);
-        const args=await cognitive(task.agentId,'arguments',async context=>{const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;validateArguments(tool.inputSchema,proposed);return proposed;});
-        const taskId=await store.conductorTask(caller,run.id,record.token,task.agentId,task.toolId,args);
-        // The signed caller gets only this server-created task identity, never administrator access.
-        const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId};
-        const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},timeoutMs:Math.min(25000,remaining()-5000)});signal();
-        const invocation=await runtime.execute(taskId);
-        if(invocation.status==='indeterminate'||invocation.status==='running')throw new RuntimeFailure('timeout','Collection outcome is uncertain. No alternative or retry was dispatched.',409);
-        if(invocation.status==='blocked')throw new RuntimeFailure(invocation.error?.code??'permission_denied',invocation.error?.message??'The task is blocked by current authorization.',409);
-        if(invocation.status!=='succeeded'){checkedPlan.gaps.push(`Task ${taskId}: ${invocation.error?.message??'Confirmed collection failure'}`.slice(0,2000));run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap; reviewing remaining assigned tasks'}:agent);await save();continue;}
-        run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'collected'}:agent);await save();
+      const searchContinuations:Record<string,number>={};const pendingSources:Record<string,string[]>={};const claimedSources=new Set<string>();const emptySearches:Record<string,number>={};
+      for(let index=0;index<checkedPlan.tasks.length;index++){
+        const task=checkedPlan.tasks[index];let switched=false;
+        while(true){
+          const current=await store.conductorSnapshot(caller);const tool=current.tools.find(item=>item.id===task.toolId);
+          if(!tool||!validGrant(current,task.agentId,task.toolId,run.id))throw new RuntimeFailure('permission_denied','The exact collection grant changed before execution.',403);
+          const args=await cognitive(task.agentId,'arguments',async context=>{const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;validateArguments(tool.inputSchema,proposed);return proposed;});
+          const taskId=await store.conductorTask(caller,run.id,record.token,task.agentId,task.toolId,args);
+          // The signed caller gets only this server-created task identity, never administrator access.
+          const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:run.id,taskId};
+          const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},timeoutMs:Math.min(25000,remaining()-5000)});signal();
+          const invocation=await runtime.execute(taskId);
+          if(invocation.status==='indeterminate'||invocation.status==='running')throw new RuntimeFailure('timeout','Collection outcome is uncertain. No alternative or retry was dispatched.',409);
+          if(invocation.status==='blocked')throw new RuntimeFailure(invocation.error?.code??'permission_denied',invocation.error?.message??'The task is blocked by current authorization.',409);
+          if(invocation.status==='succeeded'){
+            const collected=await store.conductorEvidence(caller,run.id);
+            const returned=collected.filter(item=>item.invocationId===invocation.id);
+            const queued=queueSourceReplicas(checkedPlan.tasks,index,returned.flatMap(item=>identifiedSources(item.data)),claimedSources);
+            checkedPlan.tasks=queued.tasks;
+            queued.tasks.filter(item=>item.duty==='extract'&&item.sourceRef).forEach(item=>claimedSources.add(item.sourceRef!));
+            pendingSources[task.agentId]=[...(pendingSources[task.agentId]??[]),...queued.waiting.filter(id=>!(pendingSources[task.agentId]??[]).includes(id))];
+            const continuationKey=`${task.agentId}:${index}`;
+            const continuations=searchContinuations[continuationKey]??0;
+            const fresh=queued.added+queued.waiting.length;
+            const again=task.duty==='search'&&fresh>0&&returned.some(item=>searchShouldContinue(item.data))&&continuations<SEARCH_CONTINUE_LIMIT;
+            if(again)searchContinuations[continuationKey]=continuations+1;
+            const empty=task.duty==='search'&&fresh===0&&!returned.some(item=>item.data&&typeof item.data==='object'&&(item.data as {outcome?:string}).outcome===NO_CREDIBLE_SOURCE)&&(emptySearches[task.agentId]??0)<SEARCH_AGAIN_LIMIT;
+            if(empty)emptySearches[task.agentId]=(emptySearches[task.agentId]??0)+1;
+            const sourceRef=task.duty==='extract'?pendingSources[task.agentId]?.find(id=>!claimedSources.has(id)):undefined;
+            if(sourceRef){pendingSources[task.agentId]=pendingSources[task.agentId].filter(id=>id!==sourceRef);claimedSources.add(sourceRef);Object.assign(task,retaskReplica(task,sourceRef));}
+            const next=checkedPlan.tasks[index+1];
+            const disseminated=task.duty==='extract'&&!pendingSources[task.agentId]?.length&&!(next&&next.duty==='extract'&&next.agentId===task.agentId);
+            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:sourceRef?'Replica finished. Taking the next waiting source.':empty?'No new source. Searching again.':again?'Continuing the source search.':disseminated?'Disseminated source extracts from replica collectors.':'collected'}:agent);
+            await save();
+            if(again||empty||sourceRef)index--;
+            break;
+          }
+          checkedPlan.gaps.push(`Task ${taskId}: ${invocation.error?.message??'Confirmed collection failure'}`.slice(0,2000));
+          const next=checkedPlan.tasks[index+1];
+          const plannedAlternate=Boolean(next&&next.agentId===task.agentId&&next.toolId!==task.toolId);
+          const alternate=!switched&&!plannedAlternate?alternateCollectorTool(planningCatalog(current,8,await missionToolMap(current)).tools,task.agentId,task.toolId):undefined;
+          if(!alternate){run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap; reviewing remaining assigned tasks'}:agent);await save();break;}
+          switched=true;task.toolId=alternate.id;
+          run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,toolIds:[...new Set([...agent.toolIds,alternate.id])],status:'Collection failed. Running again with a different tool.'}:agent);
+          run=await store.conductorAssign(caller,run.id,record.token,run.agents);
+        }
       }
       completed('collecting');await stage('validating','validating');
       const collected=await store.conductorEvidence(caller,run.id);if(!collected.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. Source-only analysis cannot complete a mission.',409);
-      const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
-      const reviewed=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(input,collected,checked,record.governanceVersion==='1');return checked;});
-      const evidence=verifyCollectedEvidence(input,collected,reviewed,record.governanceVersion==='1');run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'validated'}:agent);
+      const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt,sourceUrl:typeof item.data==='object'&&item.data&&'url' in item.data&&typeof (item.data as {url?:unknown}).url==='string'?(item.data as {url:string}).url:''}));
+      const duplicates=duplicateSources(validationUnits(material,item=>item.sourceUrl));
+      const reviewedFindings=[];const reviewedIssues:string[]=[];let reviewPassed=true;
+      for(const item of validationReplicaQueue(material)){
+        const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
+        const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(input,collected.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1');return parsed;});
+        reviewedFindings.push(...checked.findings);reviewedIssues.push(...checked.issues);if(!checked.passed)reviewPassed=false;
+      }
+      const kickbacks=scopeKickbacks(reviewedFindings,new Set());
+      for(const kick of kickbacks){
+        const origin=material.find(item=>item.id===kick.evidenceId);
+        const planned=checkedPlan.tasks.find(task=>task.agentId===origin?.agentId);
+        if(origin&&planned)checkedPlan.gaps.push(`Scope return ${kick.sourceUrl} to ${origin.agentId}. ${rescopeTaskText(kick.sourceUrl)}`.slice(0,2000));
+      }
+      const rejected=new Set([...duplicates,...reviewedFindings.filter(item=>item.assessment?.scope==='out').map(item=>item.evidenceId)]);
+      const acceptedMaterial=material.filter(item=>!rejected.has(item.id));
+      for(const id of duplicates)checkedPlan.gaps.push(`Source already brought by another collector: ${id}`.slice(0,2000));
+      const reviewed={passed:reviewPassed,findings:reviewedFindings.filter(item=>!rejected.has(item.evidenceId)),issues:reviewedIssues};
+      if(!acceptedMaterial.length)throw new RuntimeFailure('unavailable','Validation did not establish relevant collected evidence. '+reviewed.issues.join(' ').slice(0,2000),409);
+      const acceptedCollected=collected.filter(item=>acceptedMaterial.some(row=>row.id===item.id));
+      const evidence=verifyCollectedEvidence(input,acceptedCollected,reviewed,record.governanceVersion==='1');
+      const route=validationRoute(input.features,analyticAssignment,`${input.missionRequest.objective??''} ${input.missionRequest.text}`);const analysisReports:unknown[]=[];
+      const validationStatus=route.destination==='qa'?'Evidence validated. Passing sources to QA.':`Evidence validated. Passing sources to ${route.agents.join(', ')}.`;
+      run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:validationStatus}:agent);
+      for(const agentId of route.agents){
+        const specialist=initial.agents.find(item=>item.id===agentId&&item.enabled);
+        if(!specialist){checkedPlan.gaps.push(`${agentId} is required by this mission, but that agent is not enabled.`);continue;}
+        if(!run.agents.some(agent=>agent.id===agentId))run.agents.push({id:agentId,name:specialist.name,task:agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from the original sources, using the analytic report only as context.':'Review only the validated sources from this mission.',expertise:[specialist.role],status:'selected',toolIds:[]});
+        run=await store.conductorAssign(caller,run.id,record.token,run.agents);
+        if(!run.agents.find(agent=>agent.id===agentId)?.artifacts)await define(agentId);
+        if(agentId===EXTRACTION_AGENT_ID){
+          for(const packet of validationReplicaQueue(extractionPackets(evidence,analysisReports)))await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{originalSource:packet.originalSource,analysis:packet.analysis,directive:EXTRACTION_DIRECTIVE,mission:input.missionRequest},context));
+        } else analysisReports.push(await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence,mission:input.missionRequest},context)));
+      }
       const features=featureIds.filter(id=>id!=='export'&&input.features[id]);
       run.result=promoteMissionIntelligence({findings:reviewed.findings,evidence,features,generatedAt:new Date().toISOString()});await save();completed('validating');await stage('consolidating','consolidating');
       const consolidated=await cognitive<ReturnType<typeof verifyConsolidation>>('a1','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,collectionGaps:checkedPlan.gaps},context)));
