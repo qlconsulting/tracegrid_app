@@ -7,7 +7,7 @@ import type { Journal, RuntimeState } from '../runtime/persistence-types';
 import { grantCalledTool } from '../runtime/call-grant';
 import { RuntimeFailure } from '../runtime/contracts';
 import { digest, validateArguments } from '../runtime/validation';
-import { browserSourceResponseSchema, SOURCE_BUDGET_MS, type BrowserSourceResponse, type RetrievalSelection, type StoredSourceRetrieval } from './contracts';
+import { browserSourceResponseSchema, SOURCE_BUDGET_MS, webBrowserOrder, type BrowserSourceResponse, type RetrievalSelection, type StoredSourceRetrieval } from './contracts';
 
 export function sourceRecord(state: RuntimeState, caller: Caller, id: string) {
   assertCaller(caller);
@@ -65,7 +65,7 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
       const taskId = randomUUID();
       return atomic('source-retrieval-task', state => {
         const record = sourceRecord(state, caller, id); active(record, token); grantCalledTool(state, selection.agentId, selection.connectionId, selection.toolId); assertSourceSelection(state, selection);
-        if (record.activeTask || record.response.attempts.length >= 2 || selection.provider !== ['notte', 'rtrvr'][record.response.attempts.length] || record.response.attempts.some(item => ['succeeded', 'indeterminate'].includes(item.status))) throw new RuntimeFailure('permission_denied', 'Source recovery cannot replay, reorder or extend its provider attempts.', 409);
+        if (record.activeTask || record.response.attempts.length >= 2 || selection.provider !== webBrowserOrder[record.response.attempts.length] || record.response.attempts.some(item => ['succeeded', 'indeterminate'].includes(item.status))) throw new RuntimeFailure('permission_denied', 'Source recovery cannot replay, reorder or extend its provider attempts.', 409);
         state.tasks.push({ id: taskId, missionId: id, agentId: selection.agentId, connectionId: selection.connectionId, toolId: selection.toolId, arguments: selection.arguments, purpose: 'source-retrieval', writeApproval: null, status: 'queued' });
         record.activeTask = { ...selection, taskId }; record.taskIds.push(taskId); record.agentIds = [...new Set([...record.agentIds, selection.agentId, 'a1'])];
         return { value: taskId, entityKey: taskId };

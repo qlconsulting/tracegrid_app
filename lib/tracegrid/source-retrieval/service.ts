@@ -4,7 +4,7 @@ import { createAgentRuntime } from '../runtime/engine';
 import { RuntimeFailure, type Identity, type ToolAdapter } from '../runtime/contracts';
 import { deadline, safeFailure, sanitize } from '../runtime/sanitize';
 import type { Caller } from '../conductor/contracts';
-import { SOURCE_BUDGET_MS, SOURCE_INVOCATION_MS, type BrowserAttempt, type BrowserSourceResponse, type RetrievedSource } from './contracts';
+import { SOURCE_BUDGET_MS, SOURCE_INVOCATION_MS, webBrowserOrder, type BrowserAttempt, type BrowserSourceResponse, type RetrievedSource } from './contracts';
 import { inspectPublicSource, publicSourceUrl } from './url';
 import { parseBrowserPage, selectPublicReader, UnreadablePage } from './readers';
 import { sourceRecord } from './store';
@@ -42,7 +42,7 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
         }
         if (response.source) return await save(true);
       }
-      for (const provider of ['notte', 'rtrvr'] as const) {
+      for (const provider of webBrowserOrder) {
         signal.throwIfAborted();
         const state = await store.conductorSnapshot(caller);
         let selection = select(state, provider, normalized);
