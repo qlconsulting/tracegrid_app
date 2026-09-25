@@ -29,7 +29,8 @@ function scenario(index: number) {
   const outlet = COMBATANT_MEDIA[index % COMBATANT_MEDIA.length];
   const format = deliverableFormats[index % deliverableFormats.length];
   const contradicted = index % 7 === 0;
-  const duplicate = index % 3 === 0;
+  const sameSource = index % 5 === 0;
+  const variedSource = index % 5 === 1;
   const failed = index % 4 === 0;
   const missionId = `mission-${index % 20}`;
   const assessed = governance(outlet.outlet, contradicted);
@@ -40,7 +41,8 @@ function scenario(index: number) {
     governance: assessed,
     ...(contradicted ? { governanceHistory: [{ at: '2026-09-24T00:06:00.000Z', reviewedBy: 'a1', cognitiveRunId: 'cog', previous: prior, value: assessed }] } : {}),
   }];
-  if (duplicate) evidence.push({ ...evidence[0], id: `e-${index}-copy`, invocationId: `i-${index}-copy`, collectedAt: '2026-09-24T00:08:00.000Z', governance: undefined, governanceHistory: undefined });
+  if (sameSource) evidence.push({ ...evidence[0], id: `e-${index}-copy`, invocationId: `i-${index}-copy`, collectedAt: '2026-09-24T00:08:00.000Z' });
+  if (variedSource) evidence.push({ ...evidence[0], id: `e-${index}-other`, invocationId: `i-${index}-other`, collectedAt: '2026-09-24T00:08:00.000Z', governance: governance(`${outlet.outlet} desk`, contradicted) });
   const invocation: Invocation = {
     id: `inv-${index}`, taskId: `t-${index}`, missionId, agentId: collector.id, connectionId: 'c1', toolId: 'tool-1',
     startedAt: '2026-09-24T00:03:00.000Z', finishedAt: '2026-09-24T00:03:02.000Z', durationMs: 2000,
@@ -72,7 +74,7 @@ function scenario(index: number) {
       generatedAt: '2026-09-24T00:07:00.000Z',
     },
   } as ConductorRun;
-  return { collector, outlet, format, contradicted, duplicate, failed, evidence, invocation, report, run };
+  return { collector, outlet, format, contradicted, sameSource, variedSource, failed, evidence, invocation, report, run };
 }
 
 function renderedOutput(format: DeliverableFormat, report: ReturnType<typeof scenario>['report'], evidenceIds: Set<string>) {
@@ -92,7 +94,8 @@ test('agent posture and rendered outputs stay identical across ten thousand snap
   let failures = 0;
   let agentsRendered = 0;
   let outputsRendered = 0;
-  let duplicates = 0;
+  let collapsed = 0;
+  let varied = 0;
   let contradicted = 0;
   const samples: string[] = [];
   const seenAgents = new Set<string>();
@@ -140,10 +143,13 @@ test('agent posture and rendered outputs stay identical across ten thousand snap
     if (graph.nodes.some(node => node.name === case_.outlet.outlet) !== true) note(`${i}: publisher ${case_.outlet.outlet} was not rendered`);
     if (case_.contradicted && coverage[0]?.status !== 'Gap') note(`${i}: a contradicted source was not rendered as a gap`);
     if (!case_.contradicted && coverage[0]?.status !== 'Strong') note(`${i}: a validated source was not rendered as strong`);
-    if (case_.duplicate && recordsFor(first, 'validation.dedup').length !== 1) note(`${i}: a repeated digest was not rendered once`);
-    if (!case_.duplicate && recordsFor(first, 'validation.dedup').length) note(`${i}: a unique record was rendered as a duplicate`);
+    const returns = recordsFor(first, 'dashboard.evidence-count');
+    if (recordsFor(first, 'validation.dedup').length) note(`${i}: a same-source repeat was published as its own record`);
+    if (case_.sameSource && returns.length !== 1) note(`${i}: a repeated source was rendered again`);
+    if (case_.variedSource && returns.map(item => item.sourceId).join() !== `e-${i},e-${i}-other`) note(`${i}: a different source was collapsed`);
     if (case_.contradicted) contradicted += 1;
-    if (case_.duplicate) duplicates += 1;
+    if (case_.sameSource) collapsed += 1;
+    if (case_.variedSource) varied += 1;
 
     const output = renderedOutput(case_.format, case_.report, new Set([`e-${i}`]));
     const outputAgain = renderedOutput(case_.format, case_.report, new Set([`e-${i}`]));
@@ -160,5 +166,5 @@ test('agent posture and rendered outputs stay identical across ten thousand snap
   assert.equal(outputsRendered, 10000);
   assert.equal(seenAgents.size, collectors.length);
   assert.equal(seenFormats.size, deliverableFormats.length);
-  console.log(JSON.stringify({ runs: 10000, agentsRendered, outputsRendered, agents: seenAgents.size, formats: seenFormats.size, contradicted, duplicates, failures }));
+  console.log(JSON.stringify({ runs: 10000, agentsRendered, outputsRendered, agents: seenAgents.size, formats: seenFormats.size, contradicted, collapsed, varied, failures }));
 });
