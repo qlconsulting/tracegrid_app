@@ -21,7 +21,7 @@ import { projectedRun, validGrant } from './store';
 import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
-import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { NO_CREDIBLE_SOURCE, SEARCH_AGAIN_LIMIT } from './search-policy';
 
 type Store=ReturnType<typeof createDurableStore>;
@@ -230,17 +230,18 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       if(!acceptedMaterial.length)throw new RuntimeFailure('unavailable','Validation did not establish relevant collected evidence. '+reviewed.issues.join(' ').slice(0,2000),409);
       const acceptedCollected=collected.filter(item=>acceptedMaterial.some(row=>row.id===item.id));
       const evidence=verifyCollectedEvidence(input,acceptedCollected,reviewed,record.governanceVersion==='1');
-      const route=validationRoute(input.features,analyticAssignment,`${input.missionRequest.objective??''} ${input.missionRequest.text}`);
+      const route=validationRoute(input.features,analyticAssignment,`${input.missionRequest.objective??''} ${input.missionRequest.text}`);const analysisReports:unknown[]=[];
       const validationStatus=route.destination==='qa'?'Evidence validated. Passing sources to QA.':`Evidence validated. Passing sources to ${route.agents.join(', ')}.`;
       run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:validationStatus}:agent);
       for(const agentId of route.agents){
         const specialist=initial.agents.find(item=>item.id===agentId&&item.enabled);
         if(!specialist){checkedPlan.gaps.push(`${agentId} is required by this mission, but that agent is not enabled.`);continue;}
-        if(!run.agents.some(agent=>agent.id===agentId))run.agents.push({id:agentId,name:specialist.name,task:agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from the validated and analyzed sources.':'Review only the validated sources from this mission.',expertise:[specialist.role],status:'selected',toolIds:[]});
+        if(!run.agents.some(agent=>agent.id===agentId))run.agents.push({id:agentId,name:specialist.name,task:agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from the original sources, using the analytic report only as context.':'Review only the validated sources from this mission.',expertise:[specialist.role],status:'selected',toolIds:[]});
         run=await store.conductorAssign(caller,run.id,record.token,run.agents);
         if(!run.agents.find(agent=>agent.id===agentId)?.artifacts)await define(agentId);
-        const batches=agentId===EXTRACTION_AGENT_ID?validationReplicaQueue(evidence).map(item=>[item]):[evidence];
-        for(const batch of batches)await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence:batch,mission:input.missionRequest,...(agentId===EXTRACTION_AGENT_ID?{directive:EXTRACTION_DIRECTIVE}:{})},context));
+        if(agentId===EXTRACTION_AGENT_ID){
+          for(const packet of validationReplicaQueue(extractionPackets(evidence,analysisReports)))await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{originalSource:packet.originalSource,analysis:packet.analysis,directive:EXTRACTION_DIRECTIVE,mission:input.missionRequest},context));
+        } else analysisReports.push(await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence,mission:input.missionRequest},context)));
       }
       const features=featureIds.filter(id=>id!=='export'&&input.features[id]);
       run.result=promoteMissionIntelligence({findings:reviewed.findings,evidence,features,generatedAt:new Date().toISOString()});await save();completed('validating');await stage('consolidating','consolidating');

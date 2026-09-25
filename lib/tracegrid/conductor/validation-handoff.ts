@@ -115,7 +115,25 @@ export function validationRoute(features: Partial<Record<Feature, boolean>>, ass
   return { destination: analytic.length ? 'analysis' : 'extraction', agents };
 }
 
-export const EXTRACTION_DIRECTIVE = 'Own only this one source. Extract the requested artifacts, including images, video, audio, code, and other requested files. You are one replica of Artifact Extraction. When you finish, take the next source still waiting. Report the extract before QA.';
+export const EXTRACTION_DIRECTIVE = 'Extract only from the original source. The analytic report is context for which artifacts meet the mission request. Do not extract from the report in place of the source. Own this one source. When you finish, take the next source still waiting. Report the extract before QA.';
+
+/** Analytic agents name the sources that meet the extraction request. Extraction receives those original sources plus the analysis. */
+export function extractionPackets<T extends { id: string }>(sources: readonly T[], reports: readonly unknown[]) {
+  const selected = [...new Set(reports.flatMap(report => {
+    if (!report || typeof report !== 'object') return [];
+    const ids = (report as { extractionEvidenceIds?: unknown }).extractionEvidenceIds;
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+  }))];
+  const chosen = selected.length ? sources.filter(source => selected.includes(source.id)) : sources;
+  return chosen.map(source => ({
+    originalSource: source,
+    analysis: reports.filter(report => {
+      if (!report || typeof report !== 'object') return false;
+      const ids = (report as { extractionEvidenceIds?: unknown }).extractionEvidenceIds;
+      return !Array.isArray(ids) || ids.includes(source.id);
+    }),
+  }));
+}
 
 export function scopeKickbacks<T extends { evidenceId: string; sourceUrl: string; assessment?: ValidationAssessment }>(findings: readonly T[], returned: ReadonlySet<string>) {
   return findings.filter(finding => finding.assessment?.scope === 'out' && !returned.has(finding.sourceUrl));

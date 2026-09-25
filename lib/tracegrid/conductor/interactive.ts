@@ -20,7 +20,7 @@ import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
-import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { z } from 'zod';
 
 const roles = [
@@ -285,15 +285,17 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');assertMissionCoverage(record.mission,flow.validation.findings.map(finding=>finding.sourceCategory));
         const reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');
         const route=validationRoute(record.input.features,flow.analyticAssignment,`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`);flow.supportAgents=route.agents;
+        const analysisReports:unknown[]=[];
         for(const agentId of route.agents){
           const state=await store.conductorSnapshot(caller);
           const specialist=state.agents.find(item=>item.id===agentId&&item.enabled);
           if(!specialist){flow.plan!.gaps.push(`${agentId} is required by this mission, but that agent is not enabled.`);continue;}
-          if(!run.agents.some(agent=>agent.id===agentId))run.agents.push({id:agentId,name:specialist.name,task:agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from the validated and analyzed sources.':'Review only the validated sources from this mission.',expertise:[specialist.role],status:'selected',toolIds:[]});
+          if(!run.agents.some(agent=>agent.id===agentId))run.agents.push({id:agentId,name:specialist.name,task:agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from the original sources, using the analytic report only as context.':'Review only the validated sources from this mission.',expertise:[specialist.role],status:'selected',toolIds:[]});
           run=await store.conductorAssign(caller,id,record.token,run.agents);
           if(!run.agents.find(agent=>agent.id===agentId)?.artifacts)await define(agentId);
-          const batches=agentId===EXTRACTION_AGENT_ID?validationReplicaQueue(reviewedEvidence).map(item=>[item]):[reviewedEvidence];
-          for(const batch of batches)await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence:batch,mission:record.input.missionRequest,...(agentId===EXTRACTION_AGENT_ID?{directive:EXTRACTION_DIRECTIVE}:{})},context));
+          if(agentId===EXTRACTION_AGENT_ID){
+            for(const packet of validationReplicaQueue(extractionPackets(reviewedEvidence,analysisReports)))await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{originalSource:packet.originalSource,analysis:packet.analysis,directive:EXTRACTION_DIRECTIVE,mission:record.input.missionRequest},context));
+          } else analysisReports.push(await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence:reviewedEvidence,mission:record.input.missionRequest},context)));
         }
         run.result=promoteMissionIntelligence({result:run.result,findings:flow.validation.findings,evidence:reviewedEvidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
         await save();
