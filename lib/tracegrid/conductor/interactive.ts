@@ -21,12 +21,13 @@ import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
 import { z } from 'zod';
 
 const roles = [
-  ['a1', 'Analyze the mission, select specialist agents and suitable tools, and consolidate the requested intelligence.'],
+  ['a1', 'Analyze the mission, select specialist agents and suitable tools, then review the QA package for dynamic reporting.'],
   ['a6', 'Validate collected evidence, source coverage, relevance, exact quotations and publication dates.'],
-  ['a11', 'Independently review the final intelligence, citations, mission requirements and limitations.'],
+  ['a11', 'Consolidate intelligence, independently review it against the mission, package the requested deliverable, and send the full package to the conductor.'],
 ];
 type Store = ReturnType<typeof createDurableStore>;
 export function assertMissionCoverage(mission:import('../intelligence-types').Mission|undefined,categories:string[]) {
@@ -285,7 +286,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');assertMissionCoverage(record.mission,flow.validation.findings.map(finding=>finding.sourceCategory));
         const reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');
         const route=validationRoute(record.input.features,flow.analyticAssignment,`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`);flow.supportAgents=route.agents;
-        const analysisReports:unknown[]=[];
+        const analysisReports:unknown[]=flow.analysisReports??[];
         for(const agentId of route.agents){
           const state=await store.conductorSnapshot(caller);
           const specialist=state.agents.find(item=>item.id===agentId&&item.enabled);
@@ -297,28 +298,43 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
             for(const packet of validationReplicaQueue(extractionPackets(reviewedEvidence,analysisReports)))await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{originalSource:packet.originalSource,analysis:packet.analysis,directive:EXTRACTION_DIRECTIVE,mission:record.input.missionRequest},context));
           } else analysisReports.push(await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence:reviewedEvidence,mission:record.input.missionRequest},context)));
         }
+        flow.analysisReports=analysisReports;
         run.result=promoteMissionIntelligence({result:run.result,findings:flow.validation.findings,evidence:reviewedEvidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
         await save();
         run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:route.agents.length?`Evidence validated. Passing sources to ${route.agents.join(', ')}.`:'Evidence validated. Passing sources to QA.'}:agent);finish('validating',route.agents.length?'Validated sources are going to the analytic agents this mission requires.':'Collected evidence passed validation and is going to QA.');flow.step='consolidate';
         }
       } else if(flow.step==='consolidate') {
-        await stage('consolidating','consolidating','Turning validated agent intelligence into the requested mission outputs.');
+        await stage('consolidating','consolidating','QA is consolidating validated intelligence and packaging the requested deliverable.');
         const evidence=verifyCollectedEvidence(record.input,collection,flow.validation!,record.governanceVersion==='1');
-        const consolidated=await cognitive('a1','consolidate',async context=>verifyConsolidation(record.input,evidence,await clients.generate('consolidate',{evidence,validation:flow.validation,collectionGaps:flow.plan!.gaps},context)));
+        const consolidated=await cognitive('a11','consolidate',async context=>verifyConsolidation(record.input,evidence,await clients.generate('consolidate',{evidence,validation:flow.validation,directive:QA_DIRECTIVE,collectionGaps:flow.plan!.gaps},context)));
         run.result=promoteMissionIntelligence({result:{...consolidated,gaps:[...new Set([...consolidated.gaps,...flow.plan!.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()},findings:flow.validation!.findings,evidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
         await save();
-        run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'Intelligence consolidated'}:agent);
-        finish('consolidating','Draft intelligence is available; independent QA is pending.');flow.step='qa';
+        run.agents=run.agents.map(agent=>agent.id==='a11'?{...agent,status:'Intelligence consolidated and packaged'}:agent);
+        finish('consolidating','QA consolidated the intelligence. Requirements review is next.');flow.step='qa';
       } else if(flow.step==='qa') {
-        await stage('qa','validating','Independently reviewing the result and its evidence before completion.');
-        await cognitive('a11','qa',async context=>{
-          const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:flow.validation},context));
-          const evidence=run.result!.evidence;const cited=reportCitationIds(run.result!);
-          if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!qa.evidenceIds.includes(id))||evidence.some(item=>!qa.evidenceIds.includes(item.id))) {
-            run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+qa.issues.join(' ').slice(0,2500),409);
-          }return qa;
+        await stage('qa','validating','QA is reviewing the package against the mission, then sending it to the conductor.');
+        const evidence=run.result!.evidence;
+        const qaFindings:z.infer<typeof qaSchema>[]=[];
+        for(const source of qaReplicaQueue(evidence)){
+          qaFindings.push(await cognitive('a11','qa',async context=>{
+            const parsed=qaSchema.parse(await clients.generate('qa',{result:run.result,source,validation:flow.validation,directive:QA_DIRECTIVE},context));
+            if(!parsed.passed||parsed.issues.length){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+parsed.issues.join(' ').slice(0,2500),409);}
+            return parsed;
+          }));
+        }
+        const qaIssues=qaFindings.flatMap(item=>item.issues);
+        const qaEvidenceIds=[...new Set(qaFindings.flatMap(item=>item.evidenceIds))];
+        const cited=reportCitationIds(run.result!);
+        if(qaFindings.some(item=>!item.passed)||qaIssues.length||qaEvidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!qaEvidenceIds.includes(id))||evidence.some(item=>!qaEvidenceIds.includes(item.id))) {
+          run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+qaIssues.join(' ').slice(0,2500),409);
+        }
+        const packaged=conductorPackage({intelligence:run.result,sources:evidence,artifacts:flow.analysisReports??[],reports:flow.analysisReports??[],deliverable:record.input.missionRequest.expectedDeliverable});
+        await cognitive('a1','report',async context=>{
+          const review:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('report',packaged,context));
+          if(!review.passed||review.issues.length){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','The conductor did not accept the QA package. '+review.issues.join(' ').slice(0,2500),409);}
+          return review;
         });
-        run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','Independent QA passed with recorded evidence and a reviewed result.');flow.step='done';
+        run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','QA sent the package to the conductor, and the conductor accepted it for reporting.');flow.step='done';
       }
     } catch(error) {
       const failure=safeFailure(error);run.status=['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)?'indeterminate':failure.code==='provider_error'?'failed':'blocked';

@@ -22,10 +22,11 @@ import { confidenceContributionValues, evidenceGovernanceSchema } from '../sourc
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
+import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
 import { NO_CREDIBLE_SOURCE, SEARCH_AGAIN_LIMIT } from './search-policy';
 
 type Store=ReturnType<typeof createDurableStore>;
-export type Phase='plan'|'arguments'|'validate'|'consolidate'|'analyze'|'qa';
+export type Phase='plan'|'arguments'|'validate'|'consolidate'|'analyze'|'qa'|'report';
 export type CognitiveContext={delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
 import { formattedReportSchema, validateFormattedReport, reportCitationIds } from '../deliverables';
 import { promoteMissionIntelligence } from './promotion';
@@ -111,7 +112,7 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       const initial=await store.conductorSnapshot(caller);const checks=registryCapabilities(initial,clients.blockers());
       if(!checks.ready)throw new RuntimeFailure('not_configured',checks.blockers.join(' ').slice(0,3500),409);
       if(input.missionRequest.searchScope?.output.mode==='translated')throw new RuntimeFailure('tool_unavailable','Translated output requires a reviewed translation tool and its exact agent grant in the TraceGrid workflow. AnyToSpeech is not configured for this stage; no translation fallback was run.',409);
-      const roles: [string,string][]=[['a1','Plan authorized collection and consolidate only the requested analytical features.'],['a6','Validate relevance, quotations, source categories, provenance and publication dates of the collected records.'],['a11','Independently review the consolidated result, citations, language, scope and limitations. Reject unsupported completion.']];
+      const roles: [string,string][]=[['a1','Plan authorized collection. Review the QA package and keep dynamic reporting current.'],['a6','Validate relevance, quotations, source categories, provenance and publication dates of the collected records.'],['a11','Consolidate intelligence, independently review it against the mission, package the requested deliverable, and send the full package to the conductor.']];
       run.agents=roles.map(([id,task])=>{const agent=initial.agents.find(item=>item.id===id)!;return {id,name:agent.name,task,expertise:[agent.role],status:'selected',toolIds:[]};});
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');
@@ -245,15 +246,28 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       }
       const features=featureIds.filter(id=>id!=='export'&&input.features[id]);
       run.result=promoteMissionIntelligence({findings:reviewed.findings,evidence,features,generatedAt:new Date().toISOString()});await save();completed('validating');await stage('consolidating','consolidating');
-      const consolidated=await cognitive<ReturnType<typeof verifyConsolidation>>('a1','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,collectionGaps:checkedPlan.gaps},context)));
-      run.result=promoteMissionIntelligence({result:{...consolidated,gaps:[...new Set([...consolidated.gaps,...checkedPlan.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()},findings:reviewed.findings,evidence,features,generatedAt:new Date().toISOString()});run.agents=run.agents.map(agent=>agent.id==='a1'?{...agent,status:'consolidated'}:agent);await save();completed('consolidating');await stage('qa','validating');
-      await cognitive('a11','qa',async context=>{
-        const qa:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('qa',{result:run.result,validation:reviewed},context));
-        const citations=reportCitationIds(consolidated);
-        if(!qa.passed||qa.issues.length||qa.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...citations].some(id=>!qa.evidenceIds.includes(id))){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA/QC did not pass. '+qa.issues.join(' ').slice(0,2500),409);}
-        return qa;
+      const consolidated=await cognitive<ReturnType<typeof verifyConsolidation>>('a11','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,reports:analysisReports,directive:QA_DIRECTIVE,collectionGaps:checkedPlan.gaps},context)));
+      run.result=promoteMissionIntelligence({result:{...consolidated,gaps:[...new Set([...consolidated.gaps,...checkedPlan.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()},findings:reviewed.findings,evidence,features,generatedAt:new Date().toISOString()});run.agents=run.agents.map(agent=>agent.id==='a11'?{...agent,status:'Intelligence consolidated and packaged'}:agent);await save();completed('consolidating');await stage('qa','validating');
+      const qaFindings:z.infer<typeof qaSchema>[]=[];
+      for(const source of qaReplicaQueue(evidence)){
+        const qa:z.infer<typeof qaSchema>=await cognitive('a11','qa',async context=>{
+          const parsed=qaSchema.parse(await clients.generate('qa',{result:run.result,source,validation:reviewed,directive:QA_DIRECTIVE},context));
+          if(!parsed.passed||parsed.issues.length){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA/QC did not pass. '+parsed.issues.join(' ').slice(0,2500),409);}
+          return parsed;
+        });
+        qaFindings.push(qa);
+      }
+      const qaIssues=qaFindings.flatMap(item=>item.issues);
+      const qaEvidenceIds=[...new Set(qaFindings.flatMap(item=>item.evidenceIds))];
+      const citations=reportCitationIds(consolidated);
+      if(qaFindings.some(item=>!item.passed)||qaIssues.length||qaEvidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...citations].some(id=>!qaEvidenceIds.includes(id))){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA/QC did not pass. '+qaIssues.join(' ').slice(0,2500),409);}
+      const packaged=conductorPackage({intelligence:run.result,sources:evidence,artifacts:analysisReports,reports:analysisReports,deliverable:input.missionRequest.expectedDeliverable});
+      await cognitive('a1','report',async context=>{
+        const review:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('report',packaged,context));
+        if(!review.passed||review.issues.length){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','The conductor did not accept the QA package. '+review.issues.join(' ').slice(0,2500),409);}
+        return review;
       });
-      run.result.qa={status:'passed',reviewedAt:new Date().toISOString()};completed('qa','Automated QA reviewed actual evidence, citation coverage and requested scope.');run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'completed'}));await save();return run;
+      run.result.qa={status:'passed',reviewedAt:new Date().toISOString()};completed('qa','QA packaged the intelligence and the conductor accepted it for reporting.');run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'completed'}));await save();return run;
     } catch(error) {
       const failure=safeFailure(error);run.status=['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)?'indeterminate':failure.code==='provider_error'?'failed':'blocked';
       run.agents=run.agents.map(agent=>agent.id===activeAgent?{...agent,status:run.status}:agent);
