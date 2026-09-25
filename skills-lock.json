@@ -2,7 +2,7 @@
   "version": 1,
   "skills": {
     "ad-library-teardown": {
-      "source": "ScrapeCreators/social-media-research-skills",
+      "source": "scrapecreators/social-media-research-skills",
       "sourceType": "github",
       "skillPath": "skills/ad-library-teardown/SKILL.md",
       "computedHash": "1f9ecc59fd94ea78dbc6d73ce89410b36ccf341f7d75092ae6e568e3bfc3693f"
