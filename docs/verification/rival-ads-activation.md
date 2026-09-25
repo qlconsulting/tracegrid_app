@@ -24,7 +24,7 @@ Rival Ads explicitly rejected these Google serving locations with HTTP 400. The 
 
 People's Daily was reconciled to the provider's actual canonical domain `people.cn` after creation normalized `en.people.cn`. The existing returned monitor was kept; it was not blindly recreated. The next-priority substitutions reduce the original five-country count in affected commands; 77 outlet slots and all six commands remain represented.
 
-## Daily automation — prepared, not activated
+## Daily automation — active
 
 - Workflow: `wflybxTsaURIh58b0cY` — **TraceGrid Combatant Media daily review**.
 - Trigger: `cmug7d64w07mqtv0baps4b0qo`.
@@ -34,7 +34,9 @@ People's Daily was reconciled to the provider's actual canonical domain `people.
 - Each run selects at most eight oldest Page Check rows, accounting for checks already completed that local day. It requires 77 unique saved assignments, reads existing monitors only, and updates only Page Check and Ad Activity. It cannot create/delete monitors, sync the priority table, or run missions.
 - The automation sandbox supports fetch but not Node sockets. Its homepage requests use the exact approved static HTTPS allowlist and do not follow redirects. A redirected page therefore remains unconfirmed with its actual HTTP status; the app's separate homepage checker retains public DNS validation and safe redirect handling.
 
-**Remaining blocker:** the existing `RIVAL_ADDS_API_KEY` credential is granted to TraceGrid but has no grant to this automation. The live action test correctly stopped with “Grant the existing RIVAL_ADDS_API_KEY credential to this automation before activation. No rows or providers were changed.” The workflow is left in draft to avoid scheduling known failures. This session does not expose the secure `request_credential` card, and copying/rebinding the secret value is not permitted. Grant the existing credential to the workflow, then test its action and activate the schedule. No new API key or secret rotation is needed.
+**Activated and verified:** on 2026-09-25 UTC the user supplied a credential specifically for the automation. It was saved securely as `TRACEGRID_MISSION_AUTOMATION_RIVAL_KEY`, granted only to this workflow under alias `RIVAL_ADDS_API_KEY`, and never written into source or table data. The live script authenticated to the approved Rival Ads workspace, verified all 77 table assignments, and returned `already-reviewed` for the eight checks already completed on September 24 in Los Angeles. No duplicate outlet review was dispatched.
+
+The activation API returned success. Independent workflow listing confirmed `isActive: true`, `hasDraft: false`, with one script action and the configured daily schedule. The first scheduled run is September 25, 2026 at 09:00 America/Los_Angeles; at activation, the scheduler reported `never_run`, which is expected before that time. The script also rejects a credential belonging to a different workspace before reading outlet rows.
 
 ## Implementation and verification
 
@@ -43,8 +45,8 @@ People's Daily was reconciled to the provider's actual canonical domain `people.
 - Monitor reconciliation uses eight-change batches, saves each confirmed create immediately, reconciles retained IDs, stops on ambiguous responses, and enforces the exact current 77-outlet list. Browser mutations require same-origin administrator access.
 - The official API returned empty monitored regions when only `googleRegion` was supplied. Existing created IDs were preserved and configured with explicit `regions`/`defaultRegion`; final inventory confirms all 77 regions and active states.
 - A concurrent workspace update temporarily restored the old Combatant Media files. Only this activation's files were restored from the durable session, followed by a fresh account/table reconciliation. Unrelated work was preserved.
-- Seven focused tests passed, covering bounded activation, retention/de-duplication, partial-create checkpoints, no ambiguous replay, exact credential alias/envelopes, eight-row review limits, same-day duplicate suppression, and fail-closed missing-grant behavior.
-- Scoped ESLint passed. TypeScript reports no errors in these changes; four existing platform diagnostics and three diagnostics in concurrent Conductor edits remain outside this scope.
-- No production build or publish was attempted. No operational mission was run.
+- Eight focused tests passed, covering bounded activation, retention/de-duplication, partial-create checkpoints, no ambiguous replay, exact credential alias/envelopes, eight-row review limits, same-day duplicate suppression, and rejection of missing or wrong-account credentials.
+- Scoped ESLint passed. The initial activation's TypeScript check reported no errors in these changes; four platform diagnostics and three diagnostics in concurrent Conductor edits were outside that scope.
+- No app production build or app publish was attempted. The automation's tested draft was activated through its supported lifecycle. No operational mission was run.
 
 The standing instructions remain saved in `docs/combatant-media-standing-instructions.md`; this activation and the user's subsequent substitution instruction supersede their earlier pending-approval status and unavailable-country allocation.

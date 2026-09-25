@@ -15,6 +15,8 @@ async function json(url, init = {}) {
   try { for(;;){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>2*1024*1024){await reader.cancel();throw new Error('Response exceeds the read limit.');}chunks.push(part.value);} } finally {reader.releaseLock();}
   const bytesArray=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){bytesArray.set(chunk,offset);offset+=chunk.length;}return JSON.parse(new TextDecoder().decode(bytesArray));
 }
+const workspaceResponse=await json('https://www.rivalads.io/api/v1/workspace',{headers:{Authorization:`Bearer ${rivalKey}`,Accept:'application/json'}});
+if(workspaceResponse.data?.id!=='3921e7b8-dd56-4886-a01e-79ab7ffc770f')throw new Error('The automation credential does not belong to the approved Rival Ads workspace. No outlet checks or row changes were dispatched.');
 const teableHeaders={Authorization:`Bearer ${process.env.AUTOMATION_TOKEN}`,'Content-Type':'application/json'};
 const origin=process.env.PUBLIC_ORIGIN;
 const result=await json(`${origin}/api/table/${table}/record?fieldKeyType=id&take=1000`,{headers:teableHeaders});
