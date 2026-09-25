@@ -27,6 +27,10 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Flow MCP | https://api.chooseflow.ai/mcp | `CHOOSE_FLOW_API_KEY`, TraceGrid secret, Bearer | Live discovery; unavailable contracts remain blocked |
 | Tough Tongue MCP | https://api.toughtongueai.com/api/public/mcp | `TOUGH_TOUNGE_API_KEY`, TraceGrid secret, Bearer PAT | Live discovery; no automatic calls or account changes |
 | BlitzReels MCP | https://blitzreels.com/api/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
+| ViralSky MCP | https://viralsky.ai/api/mcp | `VIRALSKY_API_KEY`, Bearer | Five documented tools; credits are free |
+| ViralSky API | https://viralsky.ai | `VIRALSKY_API_KEY`, Bearer | Reviewed REST generation and credit read |
+| OpsBliss MCP | https://app.opsbliss.com/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
+| MiroMiro API | https://miromiro.app | `MIRO_MIRO_API_KEY`, Bearer | Nine reviewed GET extraction calls |
 
 The direct mapping matches the app grants reviewed on 2026-09-24. Missing or revoked direct credentials fail closed; they never silently fall back to Netlify. Providers without a mapped app secret keep their worker route. Paperguide, LocalTry, Fuse, Press Ranger, and the saved ViralSky MCP keep their separate OAuth configuration. A Flow connection previously saved with an OAuth placeholder resolves its explicit app grant at dispatch without rewriting the saved identity, revision, or grants.
 
