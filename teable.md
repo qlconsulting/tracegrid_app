@@ -1,7 +1,5 @@
 # Teable Integration Guide
 
-Combatant Media (`tblcrgK1sk5tjJEqxLN`) receives independent daily homepage/ad updates. During mission execution, use saved results only for a matching mission and assigned task; never trigger maintenance from a mission or treat the notes as verified evidence. See [daily maintenance and mission use](docs/verification/rival-ads-activation.md).
-
 ## ⚠️ Critical Rules
 
 1. **Server Actions Only**: Wrap all Teable calls in `"use server"` functions
