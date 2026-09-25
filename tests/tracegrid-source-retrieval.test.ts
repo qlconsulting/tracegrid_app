@@ -9,12 +9,14 @@ import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types
 import { digest } from '../lib/tracegrid/runtime/validation';
 import { createSourceRetrievalService } from '../lib/tracegrid/source-retrieval/service';
 import { retrievePublicSource, RecoverableSourceError } from '../lib/tracegrid/source-retrieval/direct';
-import { browserSourceResponseSchema, type SourceProvider } from '../lib/tracegrid/source-retrieval/contracts';
+import { browserSourceResponseSchema, savedBrowserSourceResponseSchema, type SourceProvider } from '../lib/tracegrid/source-retrieval/contracts';
 import { selectPublicReader, publicReadArguments, parseBrowserPage, extractPageHtml } from '../lib/tracegrid/source-retrieval/readers';
 import { publicSourceUrl, inspectPublicSource, resolvePublicSource } from '../lib/tracegrid/source-retrieval/url';
 import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, PROTOCOL, sourceSchema } from '../lib/tracegrid/conductor/contracts';
 import { createConductorHandler } from '../lib/tracegrid/conductor/handler';
 import type { createConductorService } from '../lib/tracegrid/conductor/service';
+import { administrator } from './runtime-fixtures';
+import { projectedSource } from '../lib/tracegrid/source-retrieval/store';
 const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
 const url='https://news.example.org/article';
 const text='The city transit agency published a public report about ferry service in Seattle. The report describes planned maintenance and alternate routes for residents during September 2026.';
@@ -35,6 +37,30 @@ function environment(options:{direct?:typeof retrievePublicSource;fail?:SourcePr
   return {store,journal,learning,rows,calls,adapters,service,get state(){return rows.at(-1)!.state;}};
 }
 const retrieve=(env:ReturnType<typeof environment>,id=randomUUID(),hash='same-body')=>env.service.retrieve(caller,id,hash,url);
+
+test('historical source recovery cannot hide the saved agent roster or rewrite its provider order',async()=>{
+ const env=environment();const begun=await env.store.sourceBegin(caller,randomUUID(),'historical-read',url);
+ const record=env.state.sourceRetrievals!.find(item=>item.id===begun.record.id)!;
+ record.response.attempts=[{provider:'notte',status:'unavailable',detail:'Historical provider unavailable.'}];
+ record.deadline=new Date(Date.now()-1000).toISOString();
+ const before=digest(env.rows);const registry=await env.store.registry(administrator);
+ assert.deepEqual(registry.agents,env.state.agents.map(({id,name,role})=>({id,name,role})));
+ assert.equal(registry.sourceRetrievals?.[0].status,'indeterminate');
+ assert.deepEqual(registry.sourceRetrievals?.[0].attempts,record.response.attempts);
+ assert.equal(digest(env.rows),before);assert.equal(env.calls.length,0);
+ assert.equal(browserSourceResponseSchema.safeParse(record.response).success,false);
+ await assert.rejects(()=>env.store.sourceCheckpoint(caller,record.id,record.token,record.response,false));
+ assert.equal(digest(env.rows),before);
+});
+test('historical display still rejects duplicate providers, invalid provenance and continued uncertain attempts',()=>{
+ const env=environment();const attempt={provider:'notte' as const,status:'indeterminate' as const,connectionId:'c',toolId:'t',agentId:'a3',taskId:'task',invocationId:'invocation',startedAt:new Date().toISOString()};
+ const response={protocol:'stratsight-conductor-v1' as const,requestId:randomUUID(),status:'indeterminate' as const,blockers:['Unconfirmed historical outcome'],attempts:[attempt]};
+ assert.equal(savedBrowserSourceResponseSchema.safeParse(response).success,true);
+ for(const attempts of [[{provider:'notte',status:'indeterminate'}],[{provider:'notte',status:'unavailable'},{provider:'notte',status:'unavailable'}],[attempt,{provider:'rtrvr',status:'unavailable'}]])assert.equal(savedBrowserSourceResponseSchema.safeParse({...response,attempts}).success,false);
+ const record={id:'source-historical',caller,bodyDigest:'historical',url,token:randomUUID(),createdAt:new Date().toISOString(),deadline:new Date().toISOString(),settled:false,taskIds:[],agentIds:[],dispatchedTasks:[],response};
+ assert.equal(projectedSource(env.state,record).attempts[0].invocationId,'invocation');
+ assert.equal(env.calls.length,0);
+});
 
 test('source recovery uses existing exact grants, creates no qualified mission or collection evidence',async()=>{
  const env=environment();const grants=digest(env.state.grants);const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['rtrvr']);assert.equal(result.source?.text,text);assert.equal(env.state.missions.length,0);assert.equal(env.state.conductorRuns?.length??0,0);assert.equal(digest(env.state.grants),grants);assert.equal(env.state.agents[1].missionIds.length,0);assert.equal((await env.journal.completions()).flatMap(item=>item.evidence).length,0);assert.equal((await env.journal.completions())[0].handoff.stage,'source-intake');assert(env.learning.reads.includes('a3:failure'));assert(env.learning.reads.includes('a1:success'));

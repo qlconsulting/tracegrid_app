@@ -7,7 +7,7 @@ import type { Journal, RuntimeState } from '../runtime/persistence-types';
 import { grantCalledTool } from '../runtime/call-grant';
 import { RuntimeFailure } from '../runtime/contracts';
 import { digest, validateArguments } from '../runtime/validation';
-import { browserSourceResponseSchema, SOURCE_BUDGET_MS, webBrowserOrder, type BrowserSourceResponse, type RetrievalSelection, type StoredSourceRetrieval } from './contracts';
+import { browserSourceResponseSchema, savedBrowserSourceResponseSchema, SOURCE_BUDGET_MS, webBrowserOrder, type BrowserSourceResponse, type RetrievalSelection, type StoredSourceRetrieval } from './contracts';
 
 export function sourceRecord(state: RuntimeState, caller: Caller, id: string) {
   assertCaller(caller);
@@ -34,7 +34,7 @@ export function projectedSource(state: RuntimeState, record: StoredSourceRetriev
     if (invocation) result.attempts.push({ provider: record.activeTask.provider, status: 'indeterminate', detail: 'A durable invocation reservation exists. Its final recovery outcome has not been committed; no provider will be retried.', connectionId: invocation.connectionId, toolId: invocation.toolId, agentId: invocation.agentId, taskId: invocation.taskId, invocationId: invocation.id, startedAt: invocation.startedAt });
   }
   result.status = 'indeterminate'; result.blockers = ['Source recovery is in progress or interrupted. Recover this request ID to read its saved outcome; no invocation is replayed.'];
-  return browserSourceResponseSchema.parse(result);
+  return savedBrowserSourceResponseSchema.parse(result);
 }
 export function createSourceStore(journal: Journal, atomic: AtomicStore) {
   return {

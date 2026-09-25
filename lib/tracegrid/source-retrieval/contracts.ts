@@ -13,15 +13,18 @@ export const browserAttemptSchema = z.object({
 });
 /** rtrvr opens the page. Notte runs only after rtrvr fails. */
 export const webBrowserOrder = ['rtrvr', 'notte'] as const;
-const attempts = z.array(browserAttemptSchema).max(2).superRefine((items, ctx) => {
-  if (items.some((item, index) => item.provider !== webBrowserOrder[index]) || items.slice(0, -1).some(item => ['succeeded', 'indeterminate'].includes(item.status))) ctx.addIssue({ code: 'custom', message: 'Providers run once in order; success or uncertainty stops recovery.' });
-});
+function orderedAttempts(order: readonly ('rtrvr' | 'notte')[]) {
+  return z.array(browserAttemptSchema).max(2).superRefine((items, ctx) => {
+    if (items.some((item, index) => item.provider !== order[index]) || items.slice(0, -1).some(item => ['succeeded', 'indeterminate'].includes(item.status))) ctx.addIssue({ code: 'custom', message: 'Providers run once in order; success or uncertainty stops recovery.' });
+  });
+}
+const attempts = orderedAttempts(webBrowserOrder);
 export const browserProvenanceSchema = z.object({ requestId: z.string().uuid(), attempts: attempts.refine(items => items.length >= 1 && items.at(-1)?.status === 'succeeded' && items.filter(item => item.status === 'succeeded').length === 1, 'Source provenance must end in one successful retrieval.') }).strict();
 export const retrievedSourceSchema = z.object({
   name: z.string().trim().min(1).max(300), text: z.string().trim().min(20).max(60000), url: z.string().url(), resolvedUrl: z.string().url(), retrievedAt: z.string().datetime(),
   mimeType: z.string().max(150).optional(), publishedAt: z.string().datetime().optional(), pageType: z.enum(['article', 'collection', 'page', 'document', 'text']).optional(),
 }).strict();
-export const browserSourceResponseSchema = z.object({
+function sourceResponseSchema(attempts: ReturnType<typeof orderedAttempts>) { return z.object({
   protocol: z.literal('stratsight-conductor-v1'), requestId: z.string().uuid(), status: z.enum(['retrieved', 'failed', 'blocked', 'indeterminate']),
   direct: z.object({ status: z.enum(['retrieved', 'unreadable', 'rejected']), detail: z.string().max(1000).optional() }).strict().optional(),
   attempts, blockers: z.array(z.string().min(1).max(1000)).max(10), source: retrievedSourceSchema.optional(),
@@ -34,7 +37,10 @@ export const browserSourceResponseSchema = z.object({
   } else if (result.source || succeeded.length) ctx.addIssue({ code: 'custom', message: 'Unsuccessful retrieval cannot contain a source or successful invocation.' });
   if (result.status === 'failed' && (result.attempts.length !== 2 || result.attempts.some(attempt => attempt.status !== 'failed'))) ctx.addIssue({ code: 'custom', message: 'Final failure requires confirmed failures from both providers.' });
   if (result.status === 'blocked' && (!result.blockers.length || result.attempts.some(attempt => attempt.status === 'indeterminate'))) ctx.addIssue({ code: 'custom', message: 'Blocked retrieval needs a prerequisite; uncertain execution stays indeterminate.' });
-});
+}); }
+export const browserSourceResponseSchema = sourceResponseSchema(attempts);
+/** Read-only projection accepts the previous order without rewriting saved provenance or permitting new dispatch. */
+export const savedBrowserSourceResponseSchema = z.union([browserSourceResponseSchema, sourceResponseSchema(orderedAttempts(['notte', 'rtrvr']))]);
 export type BrowserSourceResponse = z.infer<typeof browserSourceResponseSchema>;
 export type BrowserAttempt = z.infer<typeof browserAttemptSchema>;
 export type RetrievedSource = z.infer<typeof retrievedSourceSchema>;
