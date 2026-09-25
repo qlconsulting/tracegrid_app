@@ -12,6 +12,7 @@ import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, t
 import { toolSelectionMandate } from '../governance/execution';
 import { agentContract, assertAgentAssignments, handoffFields, tailorAgent, missionBounds } from '../agent-contracts';
 import { readAgentContractReference } from '../agent-contract-table';
+import { liveCommandPage, readCommandSites } from '../combatant-command-sites';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { providerDefinition } from '../provider-catalog';
@@ -80,7 +81,7 @@ export function verifyConsolidation(input:ConductorInput,evidence:{id:string}[],
   if(result.sections.length!==expected.length||new Set(result.sections.map(item=>item.feature)).size!==expected.length||result.sections.some(section=>!expected.includes(section.feature)||section.evidenceIds.some(id=>!ids.has(id))))throw new RuntimeFailure('unavailable','Consolidation must cover exactly the selected features with actual evidence references.',409);
   try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids);}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
 }
-export function createConductorService({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>}) {
+export function createConductorService({store,clients,adapters,readCommandPage=liveCommandPage}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage}) {
   const capabilities=async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers());
   async function submit(caller:Caller,requestId:string,bodyDigest:string,input:ConductorInput) {
     const reservation=await store.conductorBegin(caller,requestId,bodyDigest,input);
@@ -110,13 +111,15 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       run.agents=roles.map(([id,task])=>{const agent=initial.agents.find(item=>item.id===id)!;return {id,name:agent.name,task,expertise:[agent.role],status:'selected',toolIds:[]};});
       run=await store.conductorAssign(caller,run.id,record.token,run.agents);
       await stage('specifying','specifying');await define('a1');
+      const place=[input.missionRequest.objective,input.missionRequest.text,record.mission?.intake?.details?.where].filter(Boolean).join('\n');
+      const commandSites=await readCommandSites(place,readCommandPage);
       await stage('planning','planning');
       const catalog=planningCatalog(initial,3,await missionToolMap(initial));
       const planned=await cognitive<z.infer<typeof planSchema>>('a1','plan',async context=>{
         const agentReference = await readAgentContractReference();
         const scope=input.missionRequest.searchScope;
         const missionRepository=relevantRepository(await readMissionRepository(),{missionId:run.id,objective:`${input.missionRequest.objective??''} ${input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(id=>input.features[id])});
-        const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
+        const candidate=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,...(commandSites.length?{commandSites}:{})},context));
         if(candidate.tasks.length>3)throw new RuntimeFailure('tool_unavailable','The bounded signed submission supports at most three independent tasks. Use TraceGrid for a longer interactive mission.',409);
         for(const task of candidate.tasks){if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||input.missionRequest.searchScope?.mode==='selected'&&task.sources.some(id=>!input.missionRequest.searchScope!.sources.includes(id)))throw new RuntimeFailure('permission_denied','The plan selected a tool, agent or source outside the authorized scope.',403);}
         if(!candidate.blockers.length)assertAgentAssignments(candidate.tasks,candidate.gaps,input.missionRequest.searchScope,agentReference);

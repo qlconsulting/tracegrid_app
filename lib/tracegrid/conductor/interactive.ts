@@ -14,6 +14,7 @@ import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities
 import { missionToolMap } from '../tool-map';
 import { assertAgentAssignments, missionBounds, tailorAgent } from '../agent-contracts';
 import { readAgentContractReference } from '../agent-contract-table';
+import { liveCommandPage, readCommandSites } from '../combatant-command-sites';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
@@ -54,7 +55,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
 export type MissionView=ReturnType<typeof missionView>;
 
 /** One explicit POST advances one durable step. GET, replay and polling do no work. */
-export function createInteractiveConductor({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>}) {
+export function createInteractiveConductor({store,clients,adapters,readCommandPage=liveCommandPage}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage}) {
   const view=async(caller:Caller,id:string)=>missionView(await store.conductorSnapshot(caller),caller,id);
   async function advance(caller:Caller,id:string,commandId:string) {
     const claimed=await store.conductorClaimStep(caller,id,commandId);
@@ -92,13 +93,15 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         run=await store.conductorAssign(caller,id,record.token,run.agents);
         await stage('specifying','specifying','Verifying and applying the Mission Conductor’s locked foundation.');await define('a1');flow.step='plan';
       } else if(flow.step==='plan') {
-        await stage('planning','planning','Analyzing mission requirements and assigning agents and tools for this mission.');
+        const place=[record.input.missionRequest.objective,record.input.missionRequest.text,record.mission?.intake?.details?.where].filter(Boolean).join('\n');
+        const commandSites=await readCommandSites(place,readCommandPage);
+        await stage('planning','planning',commandSites.length?`Planning with ${commandSites.filter(item=>item.kind==='website').map(item=>item.command).join(', ')} public site and news releases.`:'Analyzing mission requirements and assigning agents and tools for this mission.');
         const state=await store.conductorSnapshot(caller);const catalog=planningCatalog(state,8,await missionToolMap(state));
         const planned=await cognitive('a1','plan',async context=>{
           const agentReference = await readAgentContractReference();
           const scope=record.input.missionRequest.searchScope;
           const missionRepository=relevantRepository(await readMissionRepository(),{missionId:id,objective:`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`,sources:scope?.mode==='selected'?[...scope.sources]:[],features:featureIds.filter(feature=>record.input.features[feature])});
-          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository},context));
+          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,missionRepository,...(commandSites.length?{commandSites}:{})},context));
           for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
           if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);
           if(!result.blockers.length){assertAgentAssignments(result.tasks,result.gaps,scope,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));}
