@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { analyticAgentsFor, duplicateSources, extractionRequired, rescopeTaskText, scopeKickbacks, validationRoute, validationUnits } from '../lib/tracegrid/conductor/validation-handoff';
+
+test('validation replicas keep one source per review and route by mission need', () => {
+  const units = validationUnits([
+    { id: 'e1', agentId: 'a3' },
+    { id: 'e2', agentId: 'a4' },
+    { id: 'e3', agentId: 'a3' },
+  ], item => item.id === 'e2' ? 'https://example.org/same' : item.id === 'e1' ? 'https://example.org/same' : 'https://example.org/other');
+  assert.equal(units.length, 3);
+  assert.deepEqual([...duplicateSources(units)], ['e2']);
+  assert.deepEqual(analyticAgentsFor({ evidence: true }), []);
+  assert.equal(validationRoute({ evidence: true }).destination, 'qa');
+  assert.deepEqual(validationRoute({ polarization: true }).agents, ['a9', 'a12']);
+  assert.deepEqual(analyticAgentsFor({ risk: true }), ['a10']);
+  assert.equal(extractionRequired({ visual: true }), true);
+  assert.equal(validationRoute({ temporal: true }).destination, 'extraction');
+  const kicks = scopeKickbacks([{ evidenceId: 'e3', sourceUrl: 'https://example.org/other', assessment: { sourceAccuracy: 'pass', relevance: 'pass', scope: 'out', confidence: 'Neutral' } }], new Set());
+  assert.equal(kicks.length, 1);
+  assert.match(rescopeTaskText(kicks[0].sourceUrl), /same source/);
+  assert.equal(scopeKickbacks(kicks, new Set([kicks[0].sourceUrl])).length, 0);
+});

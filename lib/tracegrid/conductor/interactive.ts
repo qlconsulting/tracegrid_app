@@ -20,6 +20,7 @@ import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
+import { duplicateSources, rescopeTaskText, scopeKickbacks, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { z } from 'zod';
 
 const roles = [
@@ -231,12 +232,49 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       } else if(flow.step==='validate') {
         await stage('validating','validating','Checking collected evidence, source coverage, quotations and publication dates.');
         if(!collection.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. A mission cannot complete with a plan alone.',409);
-        const material=collection.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
-        flow.validation=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(record.input,collection,checked,record.governanceVersion==='1');assertMissionCoverage(record.mission,checked.findings.map(finding=>finding.sourceCategory));return checked as EvidenceReview;});
-        const reviewedEvidence=verifyCollectedEvidence(record.input,collection,flow.validation,record.governanceVersion==='1');
+        const material=collection.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt,sourceUrl:typeof item.data==='object'&&item.data&&'url' in item.data&&typeof (item.data as {url?:unknown}).url==='string'?(item.data as {url:string}).url:''}));
+        const findings=[];const issues:string[]=[];let passed=true;
+        for(const item of material){
+          const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
+          const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1');return parsed;});
+          findings.push(...checked.findings);issues.push(...checked.issues);if(!checked.passed)passed=false;
+        }
+        const returned=new Set(flow.scopeReturns??[]);
+        const kickbacks=scopeKickbacks(findings,returned);
+        const duplicates=duplicateSources(validationUnits(material,item=>item.sourceUrl));
+        for(const id of duplicates)flow.plan!.gaps.push(`Source already brought by another collector: ${id}`.slice(0,2000));
+        if(kickbacks.length){
+          flow.scopeReturns=[...returned,...kickbacks.map(item=>item.sourceUrl)];
+          for(const kick of kickbacks){
+            const origin=material.find(item=>item.id===kick.evidenceId);
+            const planned=flow.plan!.tasks.find(task=>task.agentId===origin?.agentId&&task.toolId);
+            if(!origin||!planned)continue;
+            flow.plan!.tasks.push({agentId:origin.agentId,toolId:planned.toolId,task:rescopeTaskText(kick.sourceUrl),sources:planned.sources,duty:'extract',sourceRef:kick.sourceUrl});
+            flow.plan!.gaps.push(`Out of scope. ${origin.agentId} will read ${kick.sourceUrl} again with tighter specificity.`.slice(0,2000));
+          }
+          flow.index=flow.plan!.tasks.length-kickbacks.length;flow.taskId=undefined;flow.step='prepare-task';
+          run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'Scope miss. Returning the source to the collector.'}:agent);
+          await save();
+        } else {
+        const rejected=new Set([...duplicates,...findings.filter(item=>item.assessment?.scope==='out').map(item=>item.evidenceId)]);
+        const acceptedCollection=collection.filter(item=>!rejected.has(item.id));
+        flow.validation={passed,findings:findings.filter(item=>!rejected.has(item.evidenceId)),issues};
+        verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');assertMissionCoverage(record.mission,flow.validation.findings.map(finding=>finding.sourceCategory));
+        const reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');
+        const route=validationRoute(record.input.features);flow.supportAgents=route.agents;
+        for(const agentId of route.agents){
+          const state=await store.conductorSnapshot(caller);
+          const specialist=state.agents.find(item=>item.id===agentId&&item.enabled);
+          if(!specialist){flow.plan!.gaps.push(`${agentId} is required by this mission, but that agent is not enabled.`);continue;}
+          if(!run.agents.some(agent=>agent.id===agentId))run.agents.push({id:agentId,name:specialist.name,task:'Review only the validated sources from this mission.',expertise:[specialist.role],status:'selected',toolIds:[]});
+          run=await store.conductorAssign(caller,id,record.token,run.agents);
+          if(!run.agents.find(agent=>agent.id===agentId)?.artifacts)await define(agentId);
+          await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence:reviewedEvidence,mission:record.input.missionRequest},context));
+        }
         run.result=promoteMissionIntelligence({result:run.result,findings:flow.validation.findings,evidence:reviewedEvidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
         await save();
-        run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'Evidence validated'}:agent);finish('validating','Collected evidence passed source and scope validation.');flow.step='consolidate';
+        run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:route.agents.length?`Evidence validated. Passing sources to ${route.agents.join(', ')}.`:'Evidence validated. Passing sources to QA.'}:agent);finish('validating',route.agents.length?'Validated sources are going to the analytic agents this mission requires.':'Collected evidence passed validation and is going to QA.');flow.step='consolidate';
+        }
       } else if(flow.step==='consolidate') {
         await stage('consolidating','consolidating','Turning validated agent intelligence into the requested mission outputs.');
         const evidence=verifyCollectedEvidence(record.input,collection,flow.validation!,record.governanceVersion==='1');

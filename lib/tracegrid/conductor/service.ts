@@ -18,13 +18,14 @@ import { providerDefinition } from '../provider-catalog';
 import { providerAppToolBlocked } from '../result-access';
 import { missionToolMap, type ToolMapRow } from '../tool-map';
 import { projectedRun, validGrant } from './store';
-import { evidenceGovernanceSchema } from '../source-governance';
+import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
+import { duplicateSources, rescopeTaskText, scopeKickbacks, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { NO_CREDIBLE_SOURCE, SEARCH_AGAIN_LIMIT } from './search-policy';
 
 type Store=ReturnType<typeof createDurableStore>;
-export type Phase='plan'|'arguments'|'validate'|'consolidate'|'qa';
+export type Phase='plan'|'arguments'|'validate'|'consolidate'|'analyze'|'qa';
 export type CognitiveContext={delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
 import { formattedReportSchema, validateFormattedReport, reportCitationIds } from '../deliverables';
 import { promoteMissionIntelligence } from './promotion';
@@ -35,7 +36,8 @@ export type ConductorClients={
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };
 export const planSchema=z.object({tasks:z.array(z.object({agentId:z.string(),toolId:z.string(),task:z.string().min(10).max(3000),sources:z.array(z.enum(sourceIds)).min(1).max(32),duty:z.enum(['search','extract']).optional(),sourceRef:z.string().max(300).optional()}).strict()).max(8),gaps:z.array(z.string().max(2000)).max(30),blockers:z.array(z.string().max(2000)).max(30)}).strict().refine(plan=>plan.tasks.length>0?plan.blockers.length===0:plan.blockers.length>0,'A proposed task plan must place caveats in gaps and leave blockers empty; an empty plan requires a hard blocker.');
-export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
+const validationAssessmentSchema=z.object({sourceAccuracy:z.enum(['pass','fail']),relevance:z.enum(['pass','fail']),scope:z.enum(['in','out']),confidence:z.enum(confidenceContributionValues)}).strict();
+export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional(),assessment:validationAssessmentSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
@@ -184,9 +186,38 @@ export function createConductorService({store,clients,adapters}:{store:Store;cli
       }
       completed('collecting');await stage('validating','validating');
       const collected=await store.conductorEvidence(caller,run.id);if(!collected.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. Source-only analysis cannot complete a mission.',409);
-      const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt}));
-      const reviewed=await cognitive('a6','validate',async context=>{const checked=validationSchema.parse(await clients.generate('validate',{evidence:material},context));verifyCollectedEvidence(input,collected,checked,record.governanceVersion==='1');return checked;});
-      const evidence=verifyCollectedEvidence(input,collected,reviewed,record.governanceVersion==='1');run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'validated'}:agent);
+      const material=collected.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt,sourceUrl:typeof item.data==='object'&&item.data&&'url' in item.data&&typeof (item.data as {url?:unknown}).url==='string'?(item.data as {url:string}).url:''}));
+      const duplicates=duplicateSources(validationUnits(material,item=>item.sourceUrl));
+      const reviewedFindings=[];const reviewedIssues:string[]=[];let reviewPassed=true;
+      for(const item of material){
+        const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
+        const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(input,collected.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1');return parsed;});
+        reviewedFindings.push(...checked.findings);reviewedIssues.push(...checked.issues);if(!checked.passed)reviewPassed=false;
+      }
+      const kickbacks=scopeKickbacks(reviewedFindings,new Set());
+      for(const kick of kickbacks){
+        const origin=material.find(item=>item.id===kick.evidenceId);
+        const planned=checkedPlan.tasks.find(task=>task.agentId===origin?.agentId);
+        if(origin&&planned)checkedPlan.gaps.push(`Scope return ${kick.sourceUrl} to ${origin.agentId}. ${rescopeTaskText(kick.sourceUrl)}`.slice(0,2000));
+      }
+      const rejected=new Set([...duplicates,...reviewedFindings.filter(item=>item.assessment?.scope==='out').map(item=>item.evidenceId)]);
+      const acceptedMaterial=material.filter(item=>!rejected.has(item.id));
+      for(const id of duplicates)checkedPlan.gaps.push(`Source already brought by another collector: ${id}`.slice(0,2000));
+      const reviewed={passed:reviewPassed,findings:reviewedFindings.filter(item=>!rejected.has(item.evidenceId)),issues:reviewedIssues};
+      if(!acceptedMaterial.length)throw new RuntimeFailure('unavailable','Validation did not establish relevant collected evidence. '+reviewed.issues.join(' ').slice(0,2000),409);
+      const acceptedCollected=collected.filter(item=>acceptedMaterial.some(row=>row.id===item.id));
+      const evidence=verifyCollectedEvidence(input,acceptedCollected,reviewed,record.governanceVersion==='1');
+      const route=validationRoute(input.features);
+      const validationStatus=route.destination==='qa'?'Evidence validated. Passing sources to QA.':`Evidence validated. Passing sources to ${route.agents.join(', ')}.`;
+      run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:validationStatus}:agent);
+      for(const agentId of route.agents){
+        const specialist=initial.agents.find(item=>item.id===agentId&&item.enabled);
+        if(!specialist){checkedPlan.gaps.push(`${agentId} is required by this mission, but that agent is not enabled.`);continue;}
+        if(!run.agents.some(agent=>agent.id===agentId))run.agents.push({id:agentId,name:specialist.name,task:'Review only the validated sources from this mission.',expertise:[specialist.role],status:'selected',toolIds:[]});
+        run=await store.conductorAssign(caller,run.id,record.token,run.agents);
+        if(!run.agents.find(agent=>agent.id===agentId)?.artifacts)await define(agentId);
+        await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence,mission:input.missionRequest},context));
+      }
       const features=featureIds.filter(id=>id!=='export'&&input.features[id]);
       run.result=promoteMissionIntelligence({findings:reviewed.findings,evidence,features,generatedAt:new Date().toISOString()});await save();completed('validating');await stage('consolidating','consolidating');
       const consolidated=await cognitive<ReturnType<typeof verifyConsolidation>>('a1','consolidate',async context=>verifyConsolidation(input,evidence,await clients.generate('consolidate',{evidence,validation:reviewed,collectionGaps:checkedPlan.gaps},context)));
