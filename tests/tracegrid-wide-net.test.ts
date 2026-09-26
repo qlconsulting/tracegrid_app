@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { alternateCollectorTool, eligibleCollectors, widenCollectionPlan } from '../lib/tracegrid/conductor/wide-net';
+import { alternateCollectorTool, eligibleCollectors, narrowCollectionRequested, widenCollectionPlan } from '../lib/tracegrid/conductor/wide-net';
 
 const tools = [
   { id: 'pages', agentIds: ['a3'] },
@@ -54,4 +54,12 @@ test('a mission activates every in-scope collector and leaves the others out', (
   const open = eligibleCollectors({ mode: 'all', sources: [] });
   assert.equal(open.length, 4);
   assert.equal(open.some(agent => ['a1', 'a6', 'a11'].includes(agent.id)), false);
+
+  const single = 'Identify the public company record for Northwind Labs. Return only that company record.';
+  assert.equal(narrowCollectionRequested(single), true);
+  assert.equal(narrowCollectionRequested('Assess Northwind Labs pricing across public sources.'), false);
+  const narrowed = widenCollectionPlan([{ agentId: 'a5', toolId: 'entities', task: 'Search only the requested web page.', sources: ['web'] }], [], { mode: 'selected', sources: ['web'] }, tools, single);
+  assert.deepEqual(narrowed.tasks.map(task => task.agentId), ['a5']);
+  const broad = widenCollectionPlan([{ agentId: 'a5', toolId: 'entities', task: 'Search the public web.', sources: ['web'] }], [], { mode: 'selected', sources: ['web'] }, tools, 'Assess Northwind Labs pricing across public sources.');
+  assert.deepEqual(broad.tasks.map(task => task.agentId), ['a5', 'a3', 'a7']);
 });

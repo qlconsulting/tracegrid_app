@@ -1,4 +1,5 @@
 import { missionBounds, tailorAgent, type MissionBounds, type TailoredAgent } from './agent-contracts';
+import { leadingAutomationTable } from './automation-declaration';
 import { referenceCountryCommand, type CommandName } from './command-source-catalog';
 import { countriesInReference } from './command-source-reference';
 import type { ConductorInput } from './conductor/contracts';
@@ -86,7 +87,7 @@ export function automationTableIn(text: string): AutomationTable | null {
 }
 
 export function missionAutomationTailoring(text: string): AutomationRun | null {
-  const table = automationTableIn(text);
+  const table = leadingAutomationTable(text);
   const named = countriesInReference(text);
   if (!table || named.length !== 1) return null;
   return tailorAutomationRun(named[0], table);
