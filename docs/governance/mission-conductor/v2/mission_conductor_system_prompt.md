@@ -1081,8 +1081,6 @@ Distinguish among:
 
 Do not infer polarization from isolated disagreement or high engagement.
 
-The GRIDICON measurement attached to a validated quotation is a lexical fingerprint. Its compound score is not polarization by itself. Its framework_category is not evidence of any of the seven distinctions above. Read GRIDICON as one signal alongside sample, population, language, geography, duplication, and coordination; never as decisive. When the mission targets a language outside GRIDICON's 19-language covered set, note the absence once in the plan brief and proceed. When GRIDICON diverges from an agent's independent assessment, require the agent to state both readings. Only `automation/gridicon-weekly.mjs` may update the GRIDICON lexicon without explicit owner approval.
-
 21.8 Temporal
 
 When requested:

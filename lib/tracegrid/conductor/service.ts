@@ -17,10 +17,6 @@ import type { ToolMapRow } from '../tool-map';
 import { projectedRun, validGrant } from './store';
 import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
 import { formattedReportSchema, validateFormattedReport } from '../deliverables';
-import { attachGridiconToHandoff } from '../vader/gridicon-handoff';
-
-/** Private channels never receive GRIDICON scoring. Matches the governance lock. */
-const GRIDICON_PRIVATE_CHANNELS: ReadonlySet<string> = new Set(['whatsapp', 'signal', 'discord', 'telegram', 'wechat']);
 
 export { planSchema } from './contracts';
 type Store=ReturnType<typeof createDurableStore>;
@@ -33,7 +29,7 @@ export type ConductorClients={
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };
 const validationAssessmentSchema=z.object({sourceAccuracy:z.enum(['pass','fail']),relevance:z.enum(['pass','fail']),scope:z.enum(['in','out']),confidence:z.enum(confidenceContributionValues)}).strict();
-export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),language:z.string().min(2).max(8).optional(),governance:evidenceGovernanceSchema.optional(),assessment:validationAssessmentSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
+export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),governance:evidenceGovernanceSchema.optional(),assessment:validationAssessmentSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
 const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
@@ -73,19 +69,7 @@ export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[]
     if(!finding||!finding.relevant||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||!['https:','http:'].includes(url.protocol)||url.username||url.password||/[?&](token|key|secret|password|api_key)=/i.test(url.search)||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
     if(requireGovernance&&(!finding.governance?.claim||finding.governance.validationStatus!=='Validated'||!['Validated','Supported'].includes(finding.governance.evidenceStatus)))throw new RuntimeFailure('unavailable','Claim-specific source assessment and validation are required before synthesis.',409);
     if(scope?.start||scope?.end){const published=Date.parse(finding.publishedAt??'');if(!Number.isFinite(published)||!finding.publishedAtQuote||!normalize(text).includes(normalize(finding.publishedAtQuote))||!finding.publishedAtQuote.includes(finding.publishedAt!.slice(0,10))||scope.start&&published<Date.parse(scope.start)||scope.end&&published>Date.parse(scope.end))throw new RuntimeFailure('unavailable','The requested publication window could not be verified from collected source evidence.',409);}
-    const base = {id:item.id,text,sourceUrl:finding.sourceUrl,invocationId:item.invocationId,agentId:item.agentId,taskId:item.taskId,...(finding.governance?{governance:finding.governance}:{})};
-    // GRIDICON attaches after every other validation gate passes.  Private
-    // channels are excluded per governance lock; language defaults to English
-    // when the finding does not carry an ISO 639-3 code.  The enricher
-    // returns the input unchanged when the language is unsupported.  Only
-    // the resulting gridicon block is copied onto the evidence record so
-    // downstream consumers see the original shape plus an optional field.
-    if (GRIDICON_PRIVATE_CHANNELS.has(finding.sourceCategory)) return base;
-    const enriched = attachGridiconToHandoff({
-      quotation: finding.quote,
-      quotationLanguage: finding.language ?? 'eng',
-    });
-    return enriched.gridicon ? { ...base, gridicon: enriched.gridicon } : base;
+    return {id:item.id,text,sourceUrl:finding.sourceUrl,invocationId:item.invocationId,agentId:item.agentId,taskId:item.taskId,...(finding.governance?{governance:finding.governance}:{})};
   });
 }
 export function verifyConsolidation(input:ConductorInput,evidence:{id:string}[],raw:unknown) {

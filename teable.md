@@ -229,6 +229,8 @@ const results = await Promise.allSettled([...]);
 
 Keep `<ErrorReporter />` in `app/layout.tsx`.
 
+TraceGrid Runtime uses immutable `runtime:<version>` snapshots in the existing table. The reader supports legacy plain/gzip state and checksum-verified `chunks-v1:` manifests whose `runtime-part:` rows stay below the long-text limit. New large writes require the rollout marker documented in `docs/tracegrid-runtime.md`; enable it only after publishing the compatible reader. No table or field schema change is required.
+
 ## Teable Resources Context
 
 ### Current Teable Project

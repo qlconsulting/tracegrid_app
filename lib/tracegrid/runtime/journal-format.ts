@@ -3,9 +3,10 @@ import { RuntimeFailure } from "./contracts";
 import type { Commit,Completion } from "./persistence-types";
 /** Teable stores a long-text cell only through 262142 characters. A longer value is saved as null. */
 export const JOURNAL_STATE_LIMIT = 262142;
+export const JOURNAL_MAX_BYTES = 12 * 1024 * 1024;
 export function decodeJournalState(raw: string): string {
   if (!raw.startsWith("gz:")) return raw;
-  try { return gunzipSync(Buffer.from(raw.slice(3), "base64")).toString("utf8"); }
+  try { return gunzipSync(Buffer.from(raw.slice(3), "base64"), { maxOutputLength: JOURNAL_MAX_BYTES }).toString("utf8"); }
   catch { throw new RuntimeFailure("storage_unavailable", "The saved runtime state could not be opened.", 503); }
 }
 export function encodeJournalState(raw: string): string {
