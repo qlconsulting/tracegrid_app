@@ -22,7 +22,7 @@ export function requestSuggestionText(mission:Mission){
   ...(manual('sourceScope')&&mission.sourceScope?.explicit?[`sourceScope: ${mission.sourceScope.mode==='all'?'all sources':mission.sourceScope.sources.join(', ')}`]:[]),
  ].filter(Boolean))].join('\n\n');
 }
-/** Current human direction and manual entries can suggest values; source quotations are not instructions. */
+/** Current human direction and manual entries can suggest values; source quotations are not instructions. A person may ask whether a claim is true, so mentioning an unsupported figure does not block that person's dates, scope, outputs, or deliverable. */
 export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undefined{
  const request=requestSuggestionText(mission);if(!raw||!request.trim())return;
  const parsed=chatUpdatesSchema.safeParse(raw);if(!parsed.success)return;

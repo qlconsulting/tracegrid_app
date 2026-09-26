@@ -26,10 +26,12 @@ test('two independent quotations support expertise without copying unrelated use
   const proposed = { domain: 'packaging defect', domainQuote: 'a supplier found a packaging defect', findings: { ...empty, who: { value: 'Northwind Foods', quote: 'Northwind Foods reported a recall', origin: 'source' as const }, what: { value: 'recall of frozen meals', quote: 'reported a recall of frozen meals', origin: 'source' as const }, where: { value: 'Chicago plant', quote: 'shipped from its Chicago plant', origin: 'source' as const } } };
   const analysis = governIngestion({ source: filing, request: 'Write an operations order for the night shift.', proposed });
   assert.equal(analysis.status, 'supported');
+  assert.deepEqual(analysis.unsupportedClaims, []);
   assert.equal(analysis.domain, 'packaging defect');
   assert.equal(analysis.expertise.includes('operations order'), false);
   assert.equal(analysis.expertise.includes('night shift'), false);
   assert.match(ingestionDirective(analysis), /domain agnostic/);
+  assert.match(ingestionDirective(analysis), /Unsupported claims: none/);
 });
 
 test('user text alone does not become an expertise assertion', () => {
