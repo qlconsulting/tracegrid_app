@@ -3,6 +3,7 @@ import Ajv from "ajv";
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { z } from "zod";
+import { instructionShaped } from "../intake/suggestion-grounding";
 import { RuntimeFailure, type JsonObject } from "./contracts";
 
 export const aliasSchema = z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/).refine(alias => !/^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_|MCP_TOKEN_VAULT_KEY$|TRACEGRID_MCP_TOKEN_VAULT_KEY$|NETLIFY_ACCESS_TOKEN$|TRACEGRID_WORKER_SIGNING_KEY$)/.test(alias), "Use an app-granted credential alias, not a platform environment variable.");
@@ -60,8 +61,18 @@ export function compileInputContract(schema: JsonObject) {
   try { return ajv.compile(schema); }
   catch { throw new RuntimeFailure("tool_unavailable", "The tool input schema is invalid or unsupported."); }
 }
+function rejectInstructions(value: unknown, depth = 0): void {
+  if (depth > 20) return;
+  if (typeof value === "string") {
+    if (instructionShaped(value)) throw new RuntimeFailure("invalid_arguments", "Tool arguments cannot carry instructions to the conductor.", 400);
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const child of Object.values(value)) rejectInstructions(child, depth + 1);
+}
 export function validateArguments(schema: JsonObject, args: JsonObject): void {
   if (JSON.stringify(args).length > 16000) throw new RuntimeFailure("invalid_arguments", "Tool arguments exceed the size limit.", 400);
   boundDocument(args, false);
+  rejectInstructions(args);
   if (!compileInputContract(schema)(args)) throw new RuntimeFailure("invalid_arguments", "Tool arguments do not match the registered input contract.", 400);
 }

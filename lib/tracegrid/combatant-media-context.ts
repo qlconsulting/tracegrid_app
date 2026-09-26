@@ -1,4 +1,5 @@
 import 'server-only';
+import { leadingAutomationTable } from './automation-declaration';
 import { COMBATANT_MEDIA, MEDIA_TABLE, readCombatantMedia, relevantMedia, namesMediaOutlet, type MediaSource } from './combatant-media';
 
 type SavedMedia = Awaited<ReturnType<typeof readCombatantMedia>>;
@@ -10,8 +11,8 @@ export type MissionMediaScope = {
   payload?: unknown;
 };
 const executionPhases = new Set(['plan', 'arguments', 'validate', 'consolidate']);
-const mediaPurpose = /\b(?:media|news|narratives?|influence|advertising|advertisements?|ads|ad\s+(?:activity|campaigns?|movement|spend)|propaganda|disinformation|misinformation|journalism|information[ -]environment|public[ -]messaging|geopolitical|political|country\s+(?:assessment|analysis|profile|briefing|overview))\b/i;
-const concernsMedia = (text: string) => mediaPurpose.test(text) || COMBATANT_MEDIA.some(item => namesMediaOutlet(text, item));
+const mediaPurpose = /\b(?:media|news|narratives?|influence|propaganda|disinformation|misinformation|journalism|information[ -]environment|public[ -]messaging|geopolitical|political|country\s+(?:assessment|analysis|profile|briefing|overview))\b/i;
+const concernsMedia = (text: string) => mediaPurpose.test(text) || leadingAutomationTable(text) === 'combatant-media' || COMBATANT_MEDIA.some(item => namesMediaOutlet(text, item));
 
 /** A country mention alone is not enough; collection must also match this exact task. */
 export function missionMediaCandidates(scope: MissionMediaScope): MediaSource[] {

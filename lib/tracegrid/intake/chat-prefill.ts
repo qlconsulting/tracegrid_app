@@ -1,6 +1,7 @@
 import type { Mission } from '../intelligence-types';
 import { proposedKeywords,searchTargetsText } from '../search-hints';
 import { exactQuote,isAutoField,emptyPrefillField,clearPrefillField } from './prefill';
+import { acceptedDeliverable, acceptedFeatures, acceptedFocus, acceptedScope, clearRequested, quotedDateAllowed } from './suggestion-grounding';
 import { chatUpdatesSchema,prefillFields,type ChatUpdates,type PrefillField } from './prefill-contracts';
 
 export function chatText(mission:Mission){const direct=mission.intake?.sourceDrafts;return [direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft??''].filter(Boolean).join('\n\n');}
@@ -31,7 +32,7 @@ export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undef
   if(!exactQuote(request,item.quote)){delete updates.suggestions[field];continue;}
   if(field==='startDate'||field==='endDate'){
    const value=String(item.value),date=new Date(`${value}T00:00:00Z`);
-   if(!item.quote.includes(value)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value)delete updates.suggestions[field];
+   if(!quotedDateAllowed(value,item.quote)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value)delete updates.suggestions[field];
   }
   if(field==='timeZone'){try{if(!item.quote.includes(String(item.value)))throw Error();new Intl.DateTimeFormat('en',{timeZone:String(item.value)});}catch{delete updates.suggestions[field];}}
  }
@@ -40,7 +41,11 @@ export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undef
  const priority=updates.suggestions.priority;if(priority&&(!/priority|urgency/i.test(priority.quote)||!new RegExp(`\\b${priority.value}\\b`,'i').test(priority.quote)))delete updates.suggestions.priority;
  const confidence=updates.suggestions.confidence;if(confidence&&(!/confidence|threshold/i.test(confidence.quote)||!new RegExp(`\\b${confidence.value}\\b`).test(confidence.quote)))delete updates.suggestions.confidence;
  const output=updates.suggestions.outputLanguage;if(output){const language={en:'English',es:'Spanish',fr:'French',ar:'Arabic'}[output.value.language];if(!/output|narrative|report|translat|language/i.test(output.quote)||!new RegExp(`\\b(?:${language}|${output.value.language})\\b`,'i').test(output.quote)||output.value.mode==='original'&&!/original/i.test(output.quote))delete updates.suggestions.outputLanguage;}
- updates.clearFields=updates.clearFields?.filter(item=>exactQuote(latestChatText(mission),item.quote)&&/\b(clear|remove|drop|omit|without|no|unrestricted)\b/i.test(item.quote));
+ const chatFocus=updates.suggestions.focus;if(chatFocus){const kept=acceptedFocus(chatFocus.value,chatFocus.quote,request);if(kept)chatFocus.value=kept;else delete updates.suggestions.focus;}
+ const chatScope=updates.suggestions.sourceScope;if(chatScope){const kept=acceptedScope(chatScope.value,chatScope.quote,request);if(kept)chatScope.value=kept;else delete updates.suggestions.sourceScope;}
+ const chatFeatures=updates.suggestions.features;if(chatFeatures){const kept=acceptedFeatures(chatFeatures.value,chatFeatures.quote,request);if(kept)chatFeatures.value=kept;else delete updates.suggestions.features;}
+ const chatDeliverable=updates.suggestions.expectedDeliverable;if(chatDeliverable){const kept=acceptedDeliverable(chatDeliverable.value,chatDeliverable.quote,request);if(kept)chatDeliverable.value=kept;else delete updates.suggestions.expectedDeliverable;}
+ updates.clearFields=updates.clearFields?.filter(item=>exactQuote(latestChatText(mission),item.quote)&&clearRequested(item.field,item.quote));
  return updates;
 }
 function canUpdate(mission:Mission,field:PrefillField){

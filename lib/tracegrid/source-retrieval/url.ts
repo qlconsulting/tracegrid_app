@@ -15,6 +15,15 @@ export function publicSourceUrl(value: string): URL {
   if ([...url.searchParams.keys()].some(key => /^(?:key|auth|credential|signature|sig|session|jwt|code)$/i.test(key) || /token|secret|password|api.?key|authorization|credential/i.test(key))) throw new RuntimeFailure('destination_blocked', 'Source URLs cannot contain credential or session parameters.', 400);
   return url;
 }
+
+/** Reserved `.example` names are not public evidence. `example.org` and `example.com` remain allowed. */
+export function collectedEvidenceUrl(value: string): URL {
+  const url = publicSourceUrl(value);
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (host === 'example' || host.endsWith('.example')) throw new RuntimeFailure('destination_blocked', 'Reserved example hostnames are not public evidence.', 400);
+  return url;
+}
+
 export type PublicResolver = (host: string) => Promise<{ address: string; family: number }[]>;
 export async function resolvePublicSource(url: URL, resolver: PublicResolver = host => lookup(host, { all: true, verbatim: true })) {
   const host = publicSourceUrl(url.href).hostname.replace(/^\[|\]$/g, '');

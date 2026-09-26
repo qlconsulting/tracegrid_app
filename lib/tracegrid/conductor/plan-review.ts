@@ -1,7 +1,7 @@
 import { digest } from '../runtime/validation';
 import { RuntimeFailure } from '../runtime/contracts';
 import { assertAgentAssignments } from '../agent-contracts';
-import { eligibleCollectors } from './wide-net';
+import { eligibleCollectors, narrowCollectionRequested } from './wide-net';
 import { planSchema, type MissionPlan, type PlanReview, type StoredRun } from './contracts';
 import type { RuntimeState } from '../runtime/persistence-types';
 
@@ -41,7 +41,7 @@ export function assertNoCollection(state:RuntimeState,record:StoredRun) {
   if(record.taskIds.length||record.toolGrants?.length||record.collection?.length||state.tasks.some(task=>task.missionId===id)||state.invocations.some(item=>item.missionId===id))throw new RuntimeFailure('task_busy','Existing collection must be reconciled before changing the plan.',409);
 }
 type Catalog={tools:{id:string;agentIds:string[]}[]};
-/** Proposals never manufacture permissions. Revisions also retain every eligible collector. */
+/** Proposals never manufacture permissions. A broad revision retains every eligible collector. A single-record request may stay with the collectors already proposed. */
 export function validateReviewPlan(record:StoredRun,raw:unknown,catalog:Catalog) {
   const plan=planSchema.parse(raw) as MissionPlan;const scope=record.input.missionRequest.searchScope;
   for(const task of plan.tasks) {
@@ -50,7 +50,8 @@ export function validateReviewPlan(record:StoredRun,raw:unknown,catalog:Catalog)
   if(plan.tasks.length) {
     // Source-coverage shortfalls remain visible gaps, while an illegal agent/source pairing is refused.
     try{assertAgentAssignments(plan.tasks,plan.gaps,scope?{mode:scope.mode??'all',sources:scope.sources??[]}:undefined);}catch(error){if(!(error instanceof RuntimeFailure)||error.code!=='tool_unavailable')throw error;if(!plan.gaps.includes(error.message))plan.gaps.push(error.message.slice(0,2000));}
-    for(const agent of eligibleCollectors(scope)) {
+    const requestText=`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}\n${record.input.missionRequest.expectedDeliverable?.specifics??''}`;
+    if(!narrowCollectionRequested(requestText))for(const agent of eligibleCollectors(scope)) {
       if(!catalog.tools.some(tool=>tool.agentIds.includes(agent.id)))continue;
       const sources=scope?.mode==='selected'?agent.sources.filter(id=>scope.sources.includes(id)):agent.sources;
       if(sources.some(source=>!plan.tasks.some(task=>task.agentId===agent.id&&task.sources.includes(source))))throw new RuntimeFailure('permission_denied','The plan must keep every authorized collector and its in-scope sources. The current plan is unchanged.',403);

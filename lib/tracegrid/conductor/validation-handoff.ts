@@ -64,11 +64,23 @@ export function extractionRequired(features: Partial<Record<Feature, boolean>>) 
   return on.has('visual') || on.has('temporal');
 }
 
-const artifactRequest = /\b(visual evidence|images?|videos?|audio|recordings?|code|source code|photographs?|screenshots?|diagrams?|pdfs?|documents?)\b/i;
+const artifactSource = String.raw`\b(visual evidence|images?|videos?|audio|recordings?|code|source code|photographs?|screenshots?|diagrams?|pdfs?|documents?)\b`;
 
-/** Images, video, audio, code, and similar requested artifacts require Artifact Extraction. */
+function clauseRequestsArtifact(clause: string) {
+  let positive = false;
+  for (const match of clause.matchAll(new RegExp(artifactSource, 'gi'))) {
+    const before = clause.slice(0, match.index ?? 0);
+    if (/\b(?:skip|ignore|omit|exclude|without|don't|do not)\b/i.test(before)) continue;
+    if (/\bno\b/i.test(before) && !/\b(?:extract|collect|include|return|find|read|use|show|from)\b/i.test(before)) continue;
+    if (/\bnot\s+(?:an?|any|the|this|that|these|those)?\s*$/i.test(before)) continue;
+    positive = true;
+  }
+  return positive;
+}
+
+/** Images, video, audio, code, and similar requested artifacts require Artifact Extraction. A negated mention does not. */
 export function extractionRequested(request: string, features: Partial<Record<Feature, boolean>> = {}) {
-  return extractionRequired(features) || artifactRequest.test(request);
+  return extractionRequired(features) || request.split(/[.\n;]+/).some(clauseRequestsArtifact);
 }
 
 /** The planner recommends. The conductor keeps that set unless a past run says an agent is not needed. */

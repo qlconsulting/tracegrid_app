@@ -7,6 +7,7 @@ import { descriptorKeys } from './contracts';
 import { prefillFields,sourceReviewInputSchema,type PrefillField,type SourceReview } from './prefill-contracts';
 import { governIngestion } from './ingestion-analysis';
 import { completeCoreSuggestions } from './suggestion-completion';
+import { acceptedDeliverable, acceptedFeatures, acceptedFocus, acceptedScope, ambiguousActor, quotedDateAllowed } from './suggestion-grounding';
 
 export const unknownDetail=/^(?:unknown|unsure|not sure|not provided|not specified|none|n\/?a|tbd|anywhere|no preference|unspecified|i|me|we|you|they|it|us)[.!?]?$/i;
 export const normalized=(value:string)=>value.replace(/\s+/g,' ').trim().toLowerCase();
@@ -20,9 +21,13 @@ function realDate(value:string){const date=new Date(`${value}T00:00:00Z`);return
 /** Source cues remain contextual suggestions; source metadata never supplies a user's objective. */
 export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
  const parsed=sourceReviewInputSchema.parse(raw);const source=sourceMaterial(mission);
- for(const key of descriptorKeys){const cue=parsed.descriptors[key];if(cue&&(!exactQuote(source,cue.quote)||unknownDetail.test(cue.value.trim())))parsed.descriptors[key]=null;}
+ for(const key of descriptorKeys){const cue=parsed.descriptors[key];if(cue&&(!exactQuote(source,cue.quote)||unknownDetail.test(cue.value.trim())||ambiguousActor(cue.value)))parsed.descriptors[key]=null;}
  for(const field of prefillFields){const suggestion=parsed.suggestions[field];if(suggestion&&!exactQuote(source,suggestion.quote))parsed.suggestions[field]=null;}
- for(const field of ['startDate','endDate'] as const){const item=parsed.suggestions[field];if(item&&(!realDate(item.value)||!item.quote.includes(item.value)))parsed.suggestions[field]=null;}
+ for(const field of ['startDate','endDate'] as const){const item=parsed.suggestions[field];if(item&&(!realDate(item.value)||!quotedDateAllowed(item.value,item.quote)))parsed.suggestions[field]=null;}
+ const focus=parsed.suggestions.focus;if(focus){const kept=acceptedFocus(focus.value,focus.quote,source);if(kept)focus.value=kept;else parsed.suggestions.focus=null;}
+ const scope=parsed.suggestions.sourceScope;if(scope){const kept=acceptedScope(scope.value,scope.quote,source);if(kept)scope.value=kept;else parsed.suggestions.sourceScope=null;}
+ const features=parsed.suggestions.features;if(features){const kept=acceptedFeatures(features.value,features.quote,source);if(kept)features.value=kept;else parsed.suggestions.features=null;}
+ const deliverable=parsed.suggestions.expectedDeliverable;if(deliverable){const kept=acceptedDeliverable(deliverable.value,deliverable.quote,source);if(kept)deliverable.value=kept;else parsed.suggestions.expectedDeliverable=null;}
  if(parsed.suggestions.startDate&&parsed.suggestions.endDate&&parsed.suggestions.endDate.value<parsed.suggestions.startDate.value){parsed.suggestions.startDate=null;parsed.suggestions.endDate=null;}
  const zone=parsed.suggestions.timeZone;if(zone){try{if(!zone.quote.includes(zone.value))throw Error();new Intl.DateTimeFormat('en',{timeZone:zone.value});}catch{parsed.suggestions.timeZone=null;}}
  const keywords=parsed.suggestions.keywords;if(keywords){keywords.value=proposedKeywords(keywords.value.filter(value=>exactQuote(keywords.quote,value)));if(!keywords.value.length)parsed.suggestions.keywords=null;}

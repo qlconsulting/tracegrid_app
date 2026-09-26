@@ -30,6 +30,10 @@ test('validation replicas keep one source per review and route by mission need',
   assert.deepEqual(analyticAgentsFor({ risk: true }), ['a10']);
   assert.equal(extractionRequired({ visual: true }), true);
   assert.equal(extractionRequested('Collect images, video, audio, and code from the incident.'), true);
+  assert.equal(extractionRequested('Find the public professional page for Jordan Hale. Return only that page. Skip any profile image.'), false);
+  assert.equal(extractionRequested('Extract the visible text from this one image. Skip any profile image.'), true);
+  assert.equal(extractionRequested('Do not collect images.'), false);
+  assert.equal(extractionRequested('Skip any profile image.', { visual: true }), true);
   const withArtifacts = decideAnalyticAgents({ polarization: true }, [], 'Collect images and the source code.');
   assert.deepEqual(withArtifacts.recommendation, ['a9', 'a12', 'a8']);
   assert.deepEqual(validationRoute({ polarization: true }, withArtifacts.assigned).agents, ['a9', 'a12', 'a8']);

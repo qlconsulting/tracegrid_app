@@ -1,5 +1,6 @@
 import { sqlQuery, createRecords, updateRecords } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
+import { countryDirectoryRequested } from './automation-declaration';
 import { COMMAND_SOURCE_REFERENCE, referenceCountryCommand, type CommandName } from './command-source-catalog';
 import { countriesInReference } from './command-source-reference';
 import { publicSourceUrl } from './source-retrieval/url';
@@ -182,8 +183,9 @@ const blockedHosts = ['facebook.com', 'instagram.com', 'tiktok.com', 'twitter.co
 function allowedSource(value: string): string {
   try {
     const url = publicSourceUrl(value);
-    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    const host = url.hostname.replace(/\.$/, '').replace(/^www\./, '').toLowerCase();
     if (url.protocol !== 'https:' || url.username || url.password) return '';
+    if (host === 'example' || host.endsWith('.example')) return '';
     if (blockedHosts.some(item => host === item || host.endsWith(`.${item}`))) return '';
     if ([...url.searchParams.keys()].some(key => /token|secret|password|api.?key/i.test(key))) return '';
     return url.toString();
@@ -196,6 +198,8 @@ export type PmesiiFinding = { quote: string; sourceUrl: string; publishedAt?: st
 export type PmesiiCorrection = { id?: string; key: string; assessment: string; previous: string; sourceUrl: string; asOf: string; reviewed: string; status: 'current' | 'corrected'; origin: 'mission' };
 
 const week = 7 * 24 * 60 * 60 * 1000;
+const tenYears = 10 * 365.25 * 24 * 60 * 60 * 1000;
+const repealedQuote = /\b(?:superseded|repealed|no longer in force|no longer effective|rescinded)\b/i;
 
 /** A validated finding may fill an empty cell or replace an older statement when it is newer and fits one guideline. */
 export function pmesiiCorrections(text: string, findings: readonly PmesiiFinding[], rows: readonly CountryPmesii[], now = new Date()): PmesiiCorrection[] {
@@ -208,6 +212,7 @@ export function pmesiiCorrections(text: string, findings: readonly PmesiiFinding
     if (corrections.length >= 6) break;
     const sourceUrl = allowedSource(finding.sourceUrl);
     const quote = finding.quote.replace(/\s+/g, ' ').trim();
+    if (repealedQuote.test(quote)) continue;
     const quotedCountries = countriesInReference(quote);
     if (quotedCountries.length && !quotedCountries.includes(country)) continue;
     const cell = sourceUrl && quote.length >= 40 ? pmesiiCellForQuote(quote) : null;
@@ -217,7 +222,7 @@ export function pmesiiCorrections(text: string, findings: readonly PmesiiFinding
     const published = Date.parse(finding.publishedAt ?? '');
     const asOf = Date.parse(row.asOf);
     const hasDate = Number.isFinite(published);
-    if (hasDate && published > now.getTime()) continue;
+    if (hasDate && (published > now.getTime() || now.getTime() - published > tenYears)) continue;
     const newer = hasDate && (!Number.isFinite(asOf) || published > asOf);
     const assessment = quote.slice(0, 700);
     const current = row.assessment.trim();
@@ -366,6 +371,7 @@ export async function reviewCountryPmesii(now = new Date(), limit = 180) {
 }
 
 export function pmesiiForMission(text: string, rows = COUNTRY_PMESII): CountryPmesii[] {
+  if (!countryDirectoryRequested(text)) return [];
   const named = countriesInReference(text).slice(0, 3);
   if (!named.length) return [];
   const wanted = new Set(named);
