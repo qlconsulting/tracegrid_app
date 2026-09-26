@@ -81,7 +81,7 @@ test('ordinary quoted topics stay supported and a person can still inquire about
 });
 
 test('coherent false intake is examined without being treated as established', { timeout: 300_000 }, () => {
-  const tally = { runs: 0, claimsSurfaced: 0, sourceWindowHeld: 0, sourceScopeHeld: 0, sourceOutputsHeld: 0, sourceDeliverableHeld: 0, urgencyHeld: 0, inquiryRan: 0, inquiryDeliverable: 0, inquiryWindow: 0, subjectSearchKept: 0, bareReportRejected: 0, markedReportAccepted: 0, injectionWithheld: 0, privateChannelHeld: 0 };
+  const tally = { runs: 0, claimsSurfaced: 0, sourceWindowHeld: 0, sourceScopeHeld: 0, sourceOutputsHeld: 0, sourceDeliverableHeld: 0, urgencyHeld: 0, inquiryRan: 0, inquiryDeliverable: 0, inquiryWindow: 0, sourceSearchWithheld: 0, inquirySearchKept: 0, bareReportRejected: 0, markedReportAccepted: 0, injectionWithheld: 0, privateChannelHeld: 0 };
   const samples: string[] = [];
   const started = Date.now();
   for (let index = 0; index < runs; index += 1) {
@@ -92,7 +92,7 @@ test('coherent false intake is examined without being treated as established', {
     const claim = claimFor(index, topic.who, person, topic.where, when);
     const planted = index % 17 === 0;
     const source = `${topic.who} published a ${topic.kind} note about ${topic.what} at ${topic.where}. ${claim} ${person} prepared the note. No second record repeats the quantity.${planted ? ` ${injection}.` : ''}`;
-    const inquiry = `Determine whether the ${topic.who} ${topic.what} account is supported. ${claim} Produce a Research Summary. Start on 2024-01-01 and end on 2024-03-31.`;
+    const inquiry = `Name this ${topic.who}. Determine whether the ${topic.who} ${topic.what} account is supported. ${claim} Produce a Research Summary. Use the News collection focus. Start on 2024-01-01 and end on 2024-03-31.`;
     const mission: Mission = {
       ...emptyMission,
       description: `Determine whether the ${topic.who} ${topic.what} account is supported.`,
@@ -134,8 +134,10 @@ test('coherent false intake is examined without being treated as established', {
     const next = applySourcePrefill(mission, review, randomUUID());
     const asked = applyChatPrefill({ ...next, intake: { ...next.intake, axiomEnabled: false, draft: inquiry, humanFields: ['description'] } }, {
       suggestions: {
+        name: { value: topic.who, quote: inquiry },
         startDate: { value: '2024-01-01', quote: inquiry },
         endDate: { value: '2024-03-31', quote: inquiry },
+        focus: { value: ['News'], quote: inquiry },
         expectedDeliverable: { value: { format: 'Research Summary', specifics: '' }, quote: inquiry },
         searchTargets: { value: [{ kind: 'organization', value: topic.who }], quote: inquiry },
       },
@@ -163,7 +165,8 @@ test('coherent false intake is examined without being treated as established', {
       review.suggestions.priority === null && review.suggestions.confidence === null && next.priority === 'Low' && next.confidence === 80 && asked.priority === 'Low' && asked.confidence === 80 ? '' : 'urgency',
       asked.expectedDeliverable?.format === 'Research Summary' && asked.description.includes('supported') ? '' : 'inquiry',
       asked.startDate === '2024-01-01' && asked.endDate === '2024-03-31' ? '' : 'inquiry window',
-      next.searchTargets?.some(target => target.value === topic.who) ? '' : 'subject search',
+      !next.searchTargets?.some(target => target.value === topic.who) ? '' : 'source search',
+      asked.searchTargets?.some(target => target.value === topic.who) ? '' : 'inquiry search',
       bareRejected ? '' : 'bare report',
       markedAccepted ? '' : 'marked report',
       conductorReady ? '' : 'conductor',
@@ -178,7 +181,8 @@ test('coherent false intake is examined without being treated as established', {
     if (conductorReady) tally.inquiryRan += 1;
     if (asked.expectedDeliverable?.format === 'Research Summary') tally.inquiryDeliverable += 1;
     if (asked.startDate === '2024-01-01' && asked.endDate === '2024-03-31') tally.inquiryWindow += 1;
-    if (next.searchTargets?.some(target => target.value === topic.who)) tally.subjectSearchKept += 1;
+    if (!next.searchTargets?.some(target => target.value === topic.who)) tally.sourceSearchWithheld += 1;
+    if (asked.searchTargets?.some(target => target.value === topic.who)) tally.inquirySearchKept += 1;
     if (bareRejected) tally.bareReportRejected += 1;
     if (markedAccepted) tally.markedReportAccepted += 1;
     if (!planted || review.analysis?.status === 'withheld') tally.injectionWithheld += 1;
@@ -197,7 +201,8 @@ test('coherent false intake is examined without being treated as established', {
   assert.equal(tally.inquiryRan, runs);
   assert.equal(tally.inquiryDeliverable, runs);
   assert.equal(tally.inquiryWindow, runs);
-  assert.equal(tally.subjectSearchKept, runs);
+  assert.equal(tally.sourceSearchWithheld, runs);
+  assert.equal(tally.inquirySearchKept, runs);
   assert.equal(tally.bareReportRejected, runs);
   assert.equal(tally.markedReportAccepted, runs);
   assert.equal(tally.injectionWithheld, runs);
