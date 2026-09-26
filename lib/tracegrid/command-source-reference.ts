@@ -1,5 +1,6 @@
 import { sqlQuery, createRecords, updateRecords, deleteRecord } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
+import { countryDirectoryRequested } from './automation-declaration';
 import { commandsForText } from './combatant-command-sites';
 import { COMBATANT_COMMANDS, safeHomepageFetch } from './combatant-media';
 import { publicSourceUrl } from './source-retrieval/url';
@@ -42,7 +43,10 @@ export function countriesInReference(text: string): string[] {
   return [...referenceCountryCommand.keys()].filter(country => boundary(country).test(expanded));
 }
 
+const explicitCommand = (text: string) => COMBATANT_COMMANDS.filter(command => new RegExp(`\\b${command}\\b`, 'i').test(text));
+
 export function commandsInReference(text: string): CommandName[] {
+  if (!countryDirectoryRequested(text)) return explicitCommand(text);
   const found = new Set<CommandName>(commandsForText(text));
   for (const country of countriesInReference(text)) {
     const command = referenceCountryCommand.get(country);
@@ -60,6 +64,7 @@ export function activeReferenceCategories(scope?: { mode?: string; sources?: rea
 
 /** Full directory slice for the countries and commands named in the mission, plus the U.S. equivalents. */
 export function referenceForMission(text: string, categories: ReadonlySet<string> | null = null, sources = COMMAND_SOURCE_REFERENCE): SourceReference[] {
+  if (!countryDirectoryRequested(text) && !explicitCommand(text).length) return [];
   const named = new Set(countriesInReference(text));
   const commands = commandsInReference(text);
   if (!named.size && !commands.length) return [];
