@@ -8,7 +8,10 @@ import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { initialEvidenceGovernance } from '../source-governance';
 
 export function requireAdministrator(identity: Identity): void {
-  if (identity.role !== "administrator" || identity.email.trim().toLowerCase() !== AUTHORIZED_EMAIL) throw new RuntimeFailure("permission_denied", "Only the authorized TraceGrid administrator can change this configuration.", 403);
+  const email = identity.email.trim().toLowerCase();
+  const designated = identity.role === "administrator" && email === AUTHORIZED_EMAIL;
+  const listed = identity.role === "administrator" && identity.directory === "tracegrid-users" && email.length > 0;
+  if (!designated && !listed) throw new RuntimeFailure("permission_denied", "Only an enabled TraceGrid administrator can change this configuration.", 403);
 }
 export function taskApprovalDigest(task:TaskContext['task'],connection:TaskContext['connection'],tool:TaskContext['tool']) {
   return digest({taskId:task.id,missionId:task.missionId,agentId:task.agentId,connectionId:connection.id,connectionRevision:connection.revision,toolId:tool.id,arguments:task.arguments,schemaDigest:tool.schemaDigest});

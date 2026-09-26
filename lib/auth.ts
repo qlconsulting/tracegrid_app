@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getConfig, request } from "./request";
 import { createPreviewSessionToken, findPreviewAdministrator, readPreviewSessionToken, PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, PREVIEW_SESSION_MAX_AGE } from "./tracegrid/preview-session";
+import { DIRECTORY_ACCESS_DENIED, findEnabledListedUser } from "./tracegrid/runtime/listed-user";
 
 const SESSION_COOKIE = "app_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
@@ -49,10 +50,15 @@ export async function verifyCode(
       "/auth/verify-code",
       { email, code, environment: getAppEnvironment() }
     );
+    if (!await listedSession(data.token, data.user)) {
+      await destroySession();
+      return { success: false, error: DIRECTORY_ACCESS_DENIED };
+    }
     const cookieStore = await cookies();
     cookieStore.set(SESSION_COOKIE, data.token, sessionCookieOptions(embedded));
     return { success: true };
   } catch (err) {
+    await destroySession();
     return {
       success: false,
       error: err instanceof Error ? err.message : "Verification failed",
@@ -99,10 +105,15 @@ export async function exchangeOAuthCode(
 ): Promise<{ success: true } | { success: false; error: string }> {
   try {
     const data = await authPost<{ token: string }>("/auth/oauth/exchange-code", { code });
+    if (!await listedSession(data.token)) {
+      await destroySession();
+      return { success: false, error: DIRECTORY_ACCESS_DENIED };
+    }
     const cookieStore = await cookies();
     cookieStore.set(SESSION_COOKIE, data.token, sessionCookieOptions(embedded));
     return { success: true };
   } catch (err) {
+    await destroySession();
     return {
       success: false,
       error: err instanceof Error ? err.message : "Sign-in failed",
@@ -115,8 +126,30 @@ export async function exchangeOAuthCode(
  * (used by popup relay server actions).
  */
 export async function setSessionFromToken(token: string, embedded = false): Promise<void> {
+  let user: AuthUser | null;
+  try { user = await listedSession(token); }
+  catch (error) { await destroySession(); throw error; }
+  if (!user) {
+    await destroySession();
+    throw new Error(DIRECTORY_ACCESS_DENIED);
+  }
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, sessionCookieOptions(embedded));
+}
+
+async function listedSession(token: string, reported?: { id: string; email: string }): Promise<AuthUser | null> {
+  const payload = await verifyJWT(token);
+  const email = typeof payload?.email === "string" ? payload.email : "";
+  const id = typeof payload?.sub === "string" ? payload.sub : "";
+  if (!email || !id) return null;
+  if (reported && (reported.id !== id || reported.email.trim().toLowerCase() !== email.trim().toLowerCase())) return null;
+  let validated: { user: AuthUser | null };
+  try { validated = await validateSessionToken(token); } catch { return null; }
+  const user = validated.user;
+  if (!user || user.id !== id || user.email.trim().toLowerCase() !== email.trim().toLowerCase()) return null;
+  const listed = await findEnabledListedUser(user.email);
+  if (!listed || listed.id !== user.id) return null;
+  return { id: listed.id, email: listed.email, profile: user.profile };
 }
 
 // ── JWT Verification (HS256 via Web Crypto) ─────────────────────
@@ -187,13 +220,22 @@ export async function getSession(): Promise<AuthUser | null> {
   const cookieStore = await cookies();
   const previewUser = await readPreviewSessionToken(cookieStore.get(PREVIEW_SESSION_COOKIE)?.value)
     ?? await readPreviewSessionToken(cookieStore.get(PREVIEW_SESSION_EMBEDDED_COOKIE)?.value);
-  if (previewUser) return previewUser;
+  if (previewUser) {
+    try {
+      const listed = await findEnabledListedUser(previewUser.email);
+      if (!listed || listed.id !== previewUser.id) {
+        await destroySession();
+        return null;
+      }
+      return { ...previewUser, email: listed.email };
+    } catch {
+      return null;
+    }
+  }
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const payload = await verifyJWT(token);
-  if (!payload?.sub || !payload?.email) return null;
   try {
-    const { user } = await validateSessionToken(token);
+    const user = await listedSession(token);
     if (user) return user;
   } catch {
     // Treat validation failures as an invalid session so stale access never survives refresh.

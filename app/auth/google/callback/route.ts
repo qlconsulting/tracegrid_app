@@ -1,4 +1,5 @@
 import { exchangeOAuthCode } from "@/lib/auth";
+import { DIRECTORY_ACCESS_DENIED } from "@/lib/tracegrid/runtime/listed-user";
 import { publicUrl } from "@/lib/public-url";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
@@ -17,8 +18,9 @@ export async function GET(req: NextRequest) {
   const result = await exchangeOAuthCode(code);
   if (!result.success) {
     const url = publicUrl(req, "/login");
-    url.searchParams.set("error", "google_failed");
-    url.searchParams.set("message", result.error);
+    const denied = result.error === DIRECTORY_ACCESS_DENIED;
+    url.searchParams.set("error", denied ? "access_denied" : "google_failed");
+    if (!denied) url.searchParams.set("message", result.error);
     return NextResponse.redirect(url);
   }
   const from = req.nextUrl.searchParams.get("from") ?? "/";
