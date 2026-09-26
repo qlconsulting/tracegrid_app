@@ -3,6 +3,7 @@ import type { AtomicStore } from '../runtime/durable-store';
 import { RuntimeFailure, type Identity } from '../runtime/contracts';
 import { digest } from '../runtime/validation';
 import { traceGridCaller } from './auth';
+import { finishRequestedCancellation } from './cancellation';
 import { ownedRun as savedOwnedRun, projectedRun, validGrant } from './store';
 import { assertNoCollection, assertReviewVersion, newPlanReview, reviewForRecord, reviewToolBindings, validateReviewPlan } from './plan-review';
 import type { Caller, MissionPlan } from './contracts';
@@ -59,6 +60,7 @@ export function createHumanPlanStore(atomic:AtomicStore) {
         const review=plan?newPlanReview(record,validateReviewPlan(record,plan,catalog(state)),current.analyticAssignment,state,current):current;
         review.messages.push({commandId,role:'conductor',text:message.slice(0,4000),at:new Date().toISOString(),revision:review.revision});flow.review=review;flow.plan=structuredClone(review.plan);flow.activeCommand=undefined;flow.reviewCommands![commandId].status='completed';
         record.run.status='planning';record.run.updatedAt=new Date().toISOString();record.run.stages=record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:`Plan version ${review.revision} is waiting for explicit owner acceptance on the Collection page.`}:stage);
+        finishRequestedCancellation(state,record);
         return {value:record};
       });
     },

@@ -9,7 +9,8 @@ import type { MethodRevision } from '../runtime/learning';
 import { safeFailure } from '../runtime/sanitize';
 import { validateArguments } from '../runtime/validation';
 import type { RuntimeState } from '../runtime/persistence-types';
-import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview, type StoredRun } from './contracts';
+import { hasUnsettledWork } from '../runtime/lifecycle';
+import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, concluded, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview, type StoredRun } from './contracts';
 import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
 import { missionToolMap } from '../tool-map';
@@ -52,10 +53,10 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
   const tool=state.tools.find(tool=>tool.id===task?.toolId);const connection=state.connections.find(connection=>connection.id===task?.connectionId);
   return {
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:record.mission?'TraceGrid':'StratSight',
-    execution:flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
     planReview:reviewForRecord(record,state)??null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
-    canResumeDefinitions:recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
+    canResumeDefinitions:!record.cancellation&&recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
     step:flow?.step,interactive:Boolean(flow),canReplan:canReplan(state,record),canResumePlanning,planningRevisions:record.planningRevisions??[],
     handoffs:(state.agentHandoffs??[]).filter(item=>item.missionId===id),
     recoveryActions:flow?.recoveryActions??[],
@@ -63,8 +64,10 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
     collection:record.collection??[],
     assignments:record.toolGrants??[],
     lifecycle:record.lifecycle??null,
-    canReconcile:!record.lifecycle?.ended&&run.status==='indeterminate'&&(record.run.status!=='indeterminate'||canResumePlanning)&&Date.now()>=Date.parse(record.deadline)&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'),
-    canConclude:!record.lifecycle?.ended&&!flow?.activeCommand&&run.status!=='indeterminate'&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'),
+    cancellation:record.cancellation??null,
+    canCancel:!record.lifecycle?.ended&&(!concluded(record.run.status)||hasUnsettledWork(state,record)),
+    canReconcile:!record.lifecycle?.ended&&(run.status==='indeterminate'||Boolean(record.cancellation&&flow?.activeCommand))&&(record.run.status!=='indeterminate'||canResumePlanning)&&Date.now()>=Date.parse(record.deadline)&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'),
+    canConclude:!record.cancellation&&!record.lifecycle?.ended&&!flow?.activeCommand&&run.status!=='indeterminate'&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'),
     approval:task&&tool&&connection?{taskId:task.id,agentId:task.agentId,toolName:tool.title,effect:tool.effect,arguments:task.arguments,digest:taskApprovalDigest(task,connection,tool)}:null,
   };
 }
@@ -390,7 +393,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       run.agents=run.agents.map(agent=>agent.id===activeAgent?{...agent,status:run.status}:agent);
       run.stages=run.stages.map(stage=>stage.id===activeStage||stage.status==='running'?{...stage,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:stage);
     }
-    await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection});
+    run=(await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection})).run;
     if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,record.input,collection.map(item=>({id:item.id,text:typeof item.data==='string'?item.data:JSON.stringify(item.data??'')}))));}catch{/* A missed repository write does not erase the saved mission. */}}
     return view(caller,id);
   }
