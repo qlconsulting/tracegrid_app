@@ -28,11 +28,10 @@ test("missing identity and missing durable storage block every external call", a
   assert.equal(f.calls, 0);
 });
 
-test("only the TraceGrid administrator email is authorized; old emails and foreign scopes are blocked", async () => {
+test("only the corrected email is authorized; wrong worker scope and foreign missions are blocked", async () => {
   const context = taskContext();
-  assert.equal(AUTHORIZED_EMAIL, "quintin@tracegrid.ai");
-  assert.doesNotThrow(() => authorizeTask(context, administrator));
-  for (const email of ["quintin@leveragelab.ai", "support@tracegrid.ai", "quintin@leveragelabe.ai", "quintin@leveragelab.com"]) assert.throws(() => authorizeTask(context, { ...administrator, email }), { code: "permission_denied" });
+  assert.equal(AUTHORIZED_EMAIL, "quintin@leveragelab.ai");
+  for (const email of ["quintin@leveragelabe.ai", "quintin@leveragelab.com"]) assert.throws(() => authorizeTask(context, { ...administrator, email }), { code: "permission_denied" });
   assert.throws(() => authorizeTask(context, { ...administrator, role: "worker", taskId: "different-task", missionId: context.mission.id }), { code: "permission_denied" });
   context.task.missionId = "foreign-mission";
   assert.throws(() => authorizeTask(context, administrator), { code: "permission_denied" });

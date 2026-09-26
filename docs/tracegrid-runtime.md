@@ -2,7 +2,7 @@
 
 ## Current operating status
 
-Native Teable email-OTP login and durable runtime storage are connected. The authorized administrator email is **quintin@tracegrid.ai**. The existing Users record was updated in place, preserving its ID and mission ownership. The platform uses existing-only login against TraceGrid Users; the app additionally checks the session, matching record ID/email, enabled flag, and Administrator role on protected server requests. Native OTP and logout remain integrated with the platform scaffold, with the explicitly requested development-preview extension below.
+Native Teable email-OTP login and durable runtime storage are connected. The authorized administrator email is **quintin@leveragelab.ai**. The existing Users record was updated in place, preserving its ID and mission ownership. The platform uses existing-only login against TraceGrid Users; the app additionally checks the session, matching record ID/email, enabled flag, and Administrator role on protected server requests. Native OTP and logout remain integrated with the platform scaffold, with the explicitly requested development-preview extension below.
 
 The reference logo, animated globe, authorization composition, and violet/charcoal palette remain installed. Sample connections, intelligence, metrics and run histories have been removed. Screens show stored data or empty states. Integrations keeps shared connections above per-agent configuration and Success/Failure tables; see `agent-learning.md`.
 
