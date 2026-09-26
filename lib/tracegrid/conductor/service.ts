@@ -64,10 +64,10 @@ export function actualText(data:unknown) {
   const visit=(value:unknown)=>{if(typeof value==='string')parts.push(value);else if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')Object.entries(value).forEach(([key,item])=>{parts.push(key);visit(item);});else if(value!=null)parts.push(String(value));};visit(cleaned);
   const text=parts.join('\n');if(!text.trim()||text.length>60000)throw new RuntimeFailure('unavailable','Collected evidence is empty or exceeds the bounded review size. Preserve the provider result and narrow a new mission after reconciliation.',409);return text;
 }
-export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[],review:z.infer<typeof validationSchema>,requireGovernance=false) {
+export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[],review:z.infer<typeof validationSchema>,requireGovernance=false,requireScopeCoverage=true) {
   if(!review.passed||review.issues.length||!evidence.length)throw new RuntimeFailure('unavailable','Validation did not establish relevant collected evidence. '+review.issues.join(' ').slice(0,2000),409);
   const scope=input.missionRequest.searchScope;const findings=new Map(review.findings.map(item=>[item.evidenceId,item]));
-  if(scope?.mode==='selected'&&scope.sources.some(id=>!review.findings.some(finding=>finding.sourceCategory===id)))throw new RuntimeFailure('unavailable','Collected evidence does not cover every explicitly selected source category.',409);
+  if(requireScopeCoverage&&scope?.mode==='selected'&&scope.sources.some(id=>!review.findings.some(finding=>finding.sourceCategory===id)))throw new RuntimeFailure('unavailable','Collected evidence does not cover every explicitly selected source category.',409);
   if(findings.size!==evidence.length||review.findings.length!==evidence.length)throw new RuntimeFailure('unavailable','Validation must review each actual evidence record exactly once.',409);
   return evidence.map(item=>{
     const text=actualText(item.data);const finding=findings.get(item.id);

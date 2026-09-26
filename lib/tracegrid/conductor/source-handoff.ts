@@ -64,13 +64,14 @@ export function extractTaskText(sourceRef: string) {
   return `Own only this source: ${sourceRef}. Scrape and extract all available information from it, then report that extract to the parent collector. Reuse the parent collector’s connected tools, search mediums, and the Mission Conductor’s applied Axiom Forge specification. Do not search for additional sources. When this source is finished, take the next source still waiting.`.slice(0, 3000);
 }
 
-/** Open at most 32 replicas. Sources beyond that wait until a replica finishes and is re-tasked. */
+/** Each parent opens at most 32 replicas. Sources beyond that wait until one of that parent's replicas finishes and is re-tasked. Another parent keeps its own 32. */
 export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[], claimed: ReadonlySet<string> = new Set()): { tasks: UpdatedTask<T>[]; added: number; waiting: string[] } {
   const task = tasks[index];
   if (!task || task.duty === 'extract' || !isExternalCollector(task.agentId) || !searchesExternal(task.sources)) return { tasks, added: 0, waiting: [] as string[] };
   const owned = new Set<string>([...claimed, ...tasks.filter(item => item.duty === 'extract').map(item => item.sourceRef).filter((id): id is string => Boolean(id))]);
   const fresh = found.filter(id => !owned.has(id));
-  const room = Math.max(0, SOURCE_REPLICA_LIMIT - owned.size);
+  const openForParent = tasks.filter(item => item.duty === 'extract' && item.agentId === task.agentId).length;
+  const room = Math.max(0, SOURCE_REPLICA_LIMIT - openForParent);
   const accepted = fresh.slice(0, room);
   const replicas = accepted.map(sourceRef => ({ ...task, duty: 'extract' as const, sourceRef, task: extractTaskText(sourceRef) }));
   const next: UpdatedTask<T>[] = tasks.slice();

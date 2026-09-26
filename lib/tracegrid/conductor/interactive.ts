@@ -303,7 +303,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const findings=[];const issues:string[]=[];let passed=true;
         for(const item of validationReplicaQueue(material)){
           const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
-          const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1');return parsed;});
+          const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1',false);return parsed;});
           findings.push(...checked.findings);issues.push(...checked.issues);if(!checked.passed)passed=false;
         }
         const returned=new Set(flow.scopeReturns??[]);

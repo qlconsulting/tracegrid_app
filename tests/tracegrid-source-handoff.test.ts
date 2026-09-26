@@ -42,4 +42,9 @@ test('web and social searches queue a replica for each new source and leave othe
   assert.equal(againAssigned.toolId, finished.toolId);
   assert.equal(againAssigned.sourceRef, 'https://example.org/32');
   assert.match(againAssigned.task, /next source still waiting/);
+  const second = { agentId: 'a4', toolId: 'social', task: 'Search only these mediums: x.', sources: ['x'] as const };
+  const alongside = queueSourceReplicas([...pooled.tasks, second], pooled.tasks.length, Array.from({ length: 10 }, (_, index) => `https://example.org/social/${index}`));
+  assert.equal(alongside.added, 10);
+  assert.equal(alongside.tasks.filter(task => task.agentId === 'a4' && task.duty === 'extract').length, 10);
+  assert.equal(alongside.tasks.filter(task => task.agentId === 'a3' && task.duty === 'extract').length, SOURCE_REPLICA_LIMIT);
 });
