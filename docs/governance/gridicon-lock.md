@@ -39,6 +39,18 @@ Any edit to any of these files — including whitespace, comments, or reformatti
 - Placing `<GridiconBadge>` alongside additional quotations in the UI. The component itself does not change.
 - Updating the `docs/governance/gridicon-lock.md` document to add clarifications — but only when accompanied by a matching test hash update explicitly approved by the owner.
 
+## Weekly automation exception
+
+**One and only one exception to the human-review requirement:** `automation/gridicon-weekly.mjs`. The weekly regeneration script may auto-promote a changed lexicon and update the SHA-256 hashes inside `tests/tracegrid-gridicon-lock.test.ts` in the same run, without waiting for owner approval. This exception exists so weekly convergence updates do not lag behind fresh benchmark or seed changes.
+
+The exception is bounded:
+
+- Every auto-promotion must be documented. `automation/gridicon-weekly.mjs` writes a receipt to `docs/verification/gridicon-weekly-YYYY-MM-DD.json` that lists every governed file whose hash changed, the before hash, the after hash, and the full stdout/stderr tail of the convergence engine.
+- The exception applies only to `automation/gridicon-weekly.mjs`. No other automation, no Teable workflow, no Cursor agent, and no manual editor is exempt.
+- The convergence engine must exit `0` and satisfy every threshold. If convergence fails, no promotion happens; the receipt records the failure and exits non-zero.
+- The exception does not authorise silent edits to `automation/gridicon-weekly.mjs` itself, to `docs/governance/gridicon-lock.md`, or to any governed TypeScript or JSX file's structure. It authorises only lexicon regeneration plus the paired hash bump inside `tests/tracegrid-gridicon-lock.test.ts`.
+- The receipt is part of the audit trail. Removing or altering a receipt after the fact requires owner approval.
+
 ## How the lock is enforced
 
 `tests/tracegrid-gridicon-lock.test.ts` computes the SHA-256 of every governed file and compares it to a frozen constant. The test fails with a clear diff whenever any file changes. The `test:gridicon-lock` npm script exists so any CI job or pre-merge check can run just this test in ~50 ms.
