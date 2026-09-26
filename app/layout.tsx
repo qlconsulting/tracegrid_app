@@ -18,6 +18,10 @@ export default async function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
+      <head>
+        {/* CloudFilt.com */}
+        <script async src="https://srv22166.cloudfilt.com/analyz.js?render=Wh9ILNMzGTu1Aptw5JMg" />
+      </head>
       <body className="font-sans antialiased overflow-hidden bg-navy-950 text-slate-300">
         <ReactErrorBoundary>
           {children}

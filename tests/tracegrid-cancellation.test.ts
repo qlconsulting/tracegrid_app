@@ -7,6 +7,7 @@ import { createInteractiveConductor } from '../lib/tracegrid/conductor/interacti
 import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { digest } from '../lib/tracegrid/runtime/validation';
 import { hasReviewedMissionResult } from '../lib/tracegrid/conductor/outcome';
+import { initialWorkspace } from '../lib/tracegrid/runtime/persistence-types';
 import type { ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { acceptReview, beginReview, browserCommand, owner, ownerCaller, planEnvironment, toReview } from './plan-review-fixtures';
 
@@ -14,11 +15,18 @@ function gate(){let enter!:()=>void,release!:()=>void;const entered=new Promise<
 
 test('owner cancellation at plan review closes once, preserves the proposal and blocks stale acceptance',async()=>{
  const env=planEnvironment(),id=await beginReview(env),before=await toReview(env,id),review=before.planReview!;
+ const beforeWorkspace=structuredClone(env.state.workspace),beforeRegistry=await env.store.registry(owner);
  const response=await env.handlers.POST(browserCommand({action:'cancel',runId:id}));assert.equal(response.status,200);
  const final=await response.json();assert.equal(final.run.status,'cancelled');assert.equal(final.lifecycle.ended,true);assert.equal(final.canCancel,false);assert.equal(final.cancellation.requestedBy,ownerCaller.subject);assert.deepEqual(final.planReview,review);assert.equal(hasReviewedMissionResult(final.run),false);assert.equal(env.state.workspace.activeMissionId,null);assert(env.state.workspaceHistory?.some(item=>item.missionId===id));assert.equal(env.calls,0);
+ const archived=env.state.workspaceHistory?.find(item=>item.missionId===id);
+ assert.deepEqual(archived?.workspace,beforeWorkspace);
+ assert.deepEqual(env.state.workspace,{...structuredClone(initialWorkspace),revision:beforeWorkspace.revision+1});
+ const historyResponse=await env.handlers.GET(new Request('https://tracegrid.example.org/api/missions'));
+ assert.equal(historyResponse.status,200);const history=await historyResponse.json();
+ assert(history.missions.some((item:{id:string;status:string})=>item.id===id&&item.status==='cancelled'));
  const saved=digest(env.rows);await env.handlers.POST(browserCommand({action:'cancel',runId:id}));assert.equal(digest(env.rows),saved);
  await assert.rejects(()=>env.store.conductorAcceptPlan(ownerCaller,id,randomUUID(),review.revision,review.digest,owner),{status:409});
- if(process.env.CANCELLATION_UI_FIXTURE)writeFileSync(process.env.CANCELLATION_UI_FIXTURE,JSON.stringify({before,final,registry:await env.store.registry(owner),workspace:{...env.state.workspace,activeMissionId:id}}));
+ if(process.env.CANCELLATION_UI_FIXTURE)writeFileSync(process.env.CANCELLATION_UI_FIXTURE,JSON.stringify({before,final,registry:beforeRegistry,finalRegistry:await env.store.registry(owner),workspace:beforeWorkspace,clearedWorkspace:env.state.workspace,history}));
 });
 
 test('cancellation is owner-only and same-origin; failed authorization leaves the run untouched',async()=>{

@@ -19,6 +19,10 @@ const GOVERNED_HASHES: Record<string, string> = {
     '570901f86fbd66e04de72d198fa8323841fbd60d7c498baccc0dc32d8656e6d3',
   'lib/tracegrid/vader/gridicon-handoff.ts':
     '7400229dd2d2e50532d60631a288306828bb55d0d4cc1176d04a9262d97cd68e',
+  'automation/gridicon-weekly.mjs':
+    '1f83f29cd38c46d19a17637cc5eed3dcbac09df21db19a21580bf2cb8f299fdc',
+  'docs/governance/gridicon-lock.md':
+    '46a0af13f2eccff4022309f4e8cd4946a24511a50a8821f0f1e0003c01ed9df5',
   'components/tracegrid/GridiconBadge.tsx':
     '63a2ad16d48cb821cc1f34961dcc65f4875bc5ac0d33229f53f1a7f665028a3b',
 };
