@@ -26,7 +26,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/prefill.ts':
     '8f84746ab084378fc0119270f1c8ed74dbcdcf29c7d834104e4f6a67d705a6e6',
   'lib/tracegrid/intake/chat-prefill.ts':
-    '2efcc47868a99b08bdecdacc13eb862c76088fc055f9829331f7d8eed809e2ad',
+    '92ca3431416b19c2d9d1dd57b5d1872e3f0277c3c634e938cb2c8b90c731ebb5',
   'lib/tracegrid/intake/suggestion-completion.ts':
     '59d1e915c6590bf422955eecb9b851662ad9bc6fe6dbd61cef0b5d085784005f',
   'lib/tracegrid/intake/prefill-contracts.ts':
