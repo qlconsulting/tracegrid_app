@@ -19,7 +19,7 @@
     "test:gridicon": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-gridicon-lock.test.ts tests/tracegrid-gridicon-score.test.ts tests/tracegrid-gridicon-behavior.test.ts tests/tracegrid-gridicon-runtime.test.ts",
     "test:gridicon-lock": "node --conditions=react-server --import tsx --test tests/tracegrid-gridicon-lock.test.ts",
     "test:axiom-organic": "node --conditions=react-server --import tsx --test tests/tracegrid-axiom-organic.test.ts tests/tracegrid-axiom-methodology-gauge.test.ts",
-    "test:mission-review": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-source-review-contract.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-intake-suggestions.test.ts tests/tracegrid-ingestion-controls.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-plan-review.test.ts tests/tracegrid-planning-contract.test.ts",
+    "test:mission-review": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-source-review-contract.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-intake-suggestions.test.ts tests/tracegrid-ingestion-controls.test.ts tests/tracegrid-ingestion-grounding.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-plan-review.test.ts tests/tracegrid-planning-contract.test.ts",
     "test:storage-live": "node --conditions=react-server --import tsx tests/tracegrid-storage-live.ts"
   },
   "dependencies": {

@@ -18,6 +18,7 @@ import { projectedRun, validGrant } from './store';
 import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
 import { formattedReportSchema, validateFormattedReport } from '../deliverables';
 import { attachGridiconToHandoff } from '../vader/gridicon-handoff';
+import { collectedEvidenceUrl } from '../source-retrieval/url';
 
 /** Private channels never receive GRIDICON scoring. Matches the governance lock. */
 const GRIDICON_PRIVATE_CHANNELS: ReadonlySet<string> = new Set(['whatsapp', 'signal', 'discord', 'telegram', 'wechat']);
@@ -69,8 +70,10 @@ export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[]
   if(scope?.mode==='selected'&&scope.sources.some(id=>!review.findings.some(finding=>finding.sourceCategory===id)))throw new RuntimeFailure('unavailable','Collected evidence does not cover every explicitly selected source category.',409);
   if(findings.size!==evidence.length||review.findings.length!==evidence.length)throw new RuntimeFailure('unavailable','Validation must review each actual evidence record exactly once.',409);
   return evidence.map(item=>{
-    const text=actualText(item.data);const finding=findings.get(item.id);const url=finding?new URL(finding.sourceUrl):null;
-    if(!finding||!finding.relevant||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||!['https:','http:'].includes(url.protocol)||url.username||url.password||/[?&](token|key|secret|password|api_key)=/i.test(url.search)||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
+    const text=actualText(item.data);const finding=findings.get(item.id);
+    let url:URL|null=null;
+    try{if(finding?.sourceUrl)url=collectedEvidenceUrl(finding.sourceUrl);}catch{url=null;}
+    if(!finding||!finding.relevant||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
     if(requireGovernance&&(!finding.governance?.claim||finding.governance.validationStatus!=='Validated'||!['Validated','Supported'].includes(finding.governance.evidenceStatus)))throw new RuntimeFailure('unavailable','Claim-specific source assessment and validation are required before synthesis.',409);
     if(scope?.start||scope?.end){const published=Date.parse(finding.publishedAt??'');if(!Number.isFinite(published)||!finding.publishedAtQuote||!normalize(text).includes(normalize(finding.publishedAtQuote))||!finding.publishedAtQuote.includes(finding.publishedAt!.slice(0,10))||scope.start&&published<Date.parse(scope.start)||scope.end&&published>Date.parse(scope.end))throw new RuntimeFailure('unavailable','The requested publication window could not be verified from collected source evidence.',409);}
     const base = {id:item.id,text,sourceUrl:finding.sourceUrl,invocationId:item.invocationId,agentId:item.agentId,taskId:item.taskId,...(finding.governance?{governance:finding.governance}:{})};

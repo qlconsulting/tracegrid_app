@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { sourceSuggestionsSchema } from './prefill-contracts';
+import { ambiguousActor } from './suggestion-grounding';
 
 type Suggestions = Partial<z.infer<typeof sourceSuggestionsSchema>>;
 type Cue = { value?: string; quote?: string; origin?: string } | null | undefined;
@@ -14,7 +15,9 @@ export function completeCoreSuggestions(corpus: string, suggestions: Suggestions
     if (value.length < 3 || value.length > 120 || !lower.includes(quote.toLowerCase()) || !quote.toLowerCase().includes(value.toLowerCase())) return;
     return value;
   }
-  const what = grounded(cues.what), who = grounded(cues.who);
+  const what = grounded(cues.what);
+  const namedWho = grounded(cues.who);
+  const who = namedWho && !ambiguousActor(namedWho) ? namedWho : undefined;
   if (!what) return;
   const parts = [who, what].filter((value): value is string => Boolean(value));
   const unique = parts.filter((value, index) => !parts.some((other, otherIndex) => index !== otherIndex && other.toLowerCase().includes(value.toLowerCase()) && (other.length > value.length || otherIndex < index)));
