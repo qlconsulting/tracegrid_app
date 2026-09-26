@@ -18,6 +18,7 @@
     "test:vader": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-vader-sentiment.test.ts",
     "test:vader-social": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-vader-sentiment.test.ts tests/tracegrid-vader-social.test.ts",
     "test:vader-news": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-vader-sentiment.test.ts tests/tracegrid-vader-news.test.ts",
+    "test:vader-polarization": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-vader-sentiment.test.ts tests/tracegrid-vader-polarization.test.ts",
     "test:mission-review": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-source-review-contract.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-intake-suggestions.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-plan-review.test.ts tests/tracegrid-planning-contract.test.ts",
     "test:storage-live": "node --conditions=react-server --import tsx tests/tracegrid-storage-live.ts"
   },
