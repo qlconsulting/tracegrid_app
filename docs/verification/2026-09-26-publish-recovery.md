@@ -4,7 +4,9 @@
 
 The managed deployment provider rejected source uploads with `Request body too large. Limit: 10mb`. The tracked app contained 14,294,632 bytes; the estimated inline deployment JSON was 15,155,591 bytes. A previous `.vercelignore` experiment did not affect the platform uploader.
 
-Eight offline research inputs totalling 7,059,132 bytes are now stored as 1,179,649 bytes of lossless Brotli archives. `data/research-archives.json` records the original paths, lengths and SHA-256 hashes, as well as each archive hash. The estimated inline upload falls to approximately 9.44 MB, including the restoration code and manifest.
+Eight offline research inputs totalling 7,059,132 bytes are now stored as 1,179,649 bytes of lossless Brotli archives, encoded as 1,572,888 bytes of base64 text for reliable platform transport. `data/research-archives.json` records the original paths, lengths and SHA-256 hashes, as well as each encoded archive hash. The estimated inline upload falls to approximately 9.44 MB, including the restoration code and manifest.
+
+Deployment 97 cleared the upload limit but its build correctly stopped at an archive-integrity mismatch: the platform source exporter altered the unknown binary `.br` files. The final `.br.base64` representation keeps the archives as ordinary text through that exporter; restoration decodes them before verifying the original data.
 
 `postinstall` and the build command restore the original files using Node's standard library, with no network access. Existing matching files are retained; modified local data triggers a clear failure instead of being overwritten. The source consumers, application code, scoring artifacts and governance packages retain their original paths and contents. Restored raw inputs remain available in the workspace but are gitignored; archives and the integrity manifest are committed. See `data/README.md` for standalone research setup and deliberate dataset updates.
 

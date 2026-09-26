@@ -1,8 +1,8 @@
 # Research inputs
 
-Eight large CSV/JSON research inputs are stored as lossless Brotli archives so the app's deployment upload stays below the provider's 10 MB request limit. The data, rows, encoding and line endings are unchanged.
+Eight large CSV/JSON research inputs are stored as lossless Brotli archives, encoded as base64 text so the platform preserves their bytes during source export and the deployment upload stays below the provider's 10 MB request limit. The data, rows, encoding and line endings are unchanged.
 
-`research-archives.json` records every original path, byte length and SHA-256 digest, plus the archive digest. The original files are restored to those exact paths by `pnpm install` and before `pnpm build`. Restored copies are gitignored; the `.br` files and manifest are the versioned source.
+`research-archives.json` records every original path, byte length and SHA-256 digest, plus the archive digest. The original files are restored to those exact paths by `pnpm install` and before `pnpm build`. Restored copies are gitignored; the `.br.base64` files and manifest are the versioned source.
 
 For a fresh checkout used only for Python research, restore first:
 

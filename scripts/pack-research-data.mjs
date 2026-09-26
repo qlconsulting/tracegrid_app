@@ -18,9 +18,10 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 const files = paths.map(path => {
   const original = readFileSync(resolve(projectRoot, path));
   const compressed = brotliCompressSync(original, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } });
-  const archive = `${path}.br`;
-  writeFileSync(resolve(projectRoot, archive), compressed);
-  return { path, archive, bytes: original.length, sha256: sha256(original), archiveBytes: compressed.length, archiveSha256: sha256(compressed) };
+  const archive = `${path}.br.base64`;
+  const encoded = Buffer.from(compressed.toString('base64') + '\n', 'ascii');
+  writeFileSync(resolve(projectRoot, archive), encoded);
+  return { path, archive, bytes: original.length, sha256: sha256(original), compressedBytes: compressed.length, archiveBytes: encoded.length, archiveSha256: sha256(encoded) };
 });
 writeFileSync(resolve(projectRoot, 'data/research-archives.json'), JSON.stringify({ version: 1, files }, null, 2) + '\n');
-console.log(`Packed ${files.length} research inputs: ${files.reduce((sum, file) => sum + file.bytes, 0)} original bytes, ${files.reduce((sum, file) => sum + file.archiveBytes, 0)} compressed bytes.`);
+console.log(`Packed ${files.length} research inputs: ${files.reduce((sum, file) => sum + file.bytes, 0)} original bytes, ${files.reduce((sum, file) => sum + file.archiveBytes, 0)} compressed/text-encoded bytes.`);

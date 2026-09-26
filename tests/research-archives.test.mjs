@@ -54,7 +54,7 @@ test('the manifest cannot restore a file outside the research directory', () => 
   const root = isolated();
   try {
     const changed = structuredClone(manifest);
-    changed.files[0].path = 'data/../outside.txt'; changed.files[0].archive = 'data/../outside.txt.br';
+    changed.files[0].path = 'data/../outside.txt'; changed.files[0].archive = 'data/../outside.txt.br.base64';
     writeFileSync(join(root, 'data/research-archives.json'), JSON.stringify(changed));
     assert.throws(() => restoreResearchData(root), /Invalid research archive path/);
     assert.equal(existsSync(join(root, 'outside.txt')), false);

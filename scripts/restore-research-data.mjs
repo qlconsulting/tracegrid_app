@@ -19,11 +19,13 @@ export function restoreResearchData(root = projectRoot) {
   if (manifest.version !== 1 || !Array.isArray(manifest.files)) throw new Error('Unsupported research archive manifest.');
   const seen = new Set(); let restored = 0;
   for (const entry of manifest.files) {
-    if (seen.has(entry.path) || entry.archive !== `${entry.path}.br` || !/^[a-f0-9]{64}$/.test(entry.sha256) || !/^[a-f0-9]{64}$/.test(entry.archiveSha256) || !Number.isSafeInteger(entry.bytes) || entry.bytes < 0 || entry.bytes > 32 * 1024 * 1024) throw new Error('Invalid research archive manifest entry.');
+    if (seen.has(entry.path) || entry.archive !== `${entry.path}.br.base64` || !/^[a-f0-9]{64}$/.test(entry.sha256) || !/^[a-f0-9]{64}$/.test(entry.archiveSha256) || !Number.isSafeInteger(entry.bytes) || entry.bytes < 0 || entry.bytes > 32 * 1024 * 1024) throw new Error('Invalid research archive manifest entry.');
     seen.add(entry.path);
     const target = projectFile(root, entry.path), archive = readFileSync(projectFile(root, entry.archive));
     if (sha256(archive) !== entry.archiveSha256) throw new Error(`Archive integrity check failed: ${entry.archive}`);
-    const original = brotliDecompressSync(archive, { maxOutputLength: Math.max(entry.bytes, 1) });
+    const encoded = archive.toString('ascii').trim();
+    if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) throw new Error(`Invalid archive encoding: ${entry.archive}`);
+    const original = brotliDecompressSync(Buffer.from(encoded, 'base64'), { maxOutputLength: Math.max(entry.bytes, 1) });
     if (original.length !== entry.bytes || sha256(original) !== entry.sha256) throw new Error(`Dataset integrity check failed: ${entry.path}`);
     if (existsSync(target)) {
       if (sha256(readFileSync(target)) !== entry.sha256) throw new Error(`Local research edits preserved: ${entry.path} differs from its archive. Review and repack the data before building.`);
