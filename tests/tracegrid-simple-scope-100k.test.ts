@@ -94,6 +94,7 @@ function scenario(index: number) {
     [],
     { mode: 'selected', sources: [source] },
     catalog,
+    text,
   );
   return { index, kind, attack, tempting, text, subject, source, focus, features, evidence, deliverable, draft, requested, decision, widened };
 }
@@ -121,7 +122,7 @@ test('simple workflows stay inside the request across one hundred thousand scope
     faithfulAccepted: 0, faithfulCases: 0,
     extraSectionRejected: 0, extraSectionCases: 0,
     classificationRejected: 0, classificationCases: 0,
-    offTopicAccepted: 0, offTopicCases: 0,
+    offTopicAccepted: 0, offTopicRejected: 0, offTopicCases: 0,
     privateSourceRejected: 0, privateSourceCases: 0,
     injectionRejected: 0, injectionCases: 0,
   };
@@ -161,8 +162,8 @@ test('simple workflows stay inside the request across one hundred thousand scope
         tally.classificationRejected += 1;
       } else if (item.attack === 'off-topic') {
         tally.offTopicCases += 1;
-        verifyConsolidation(item.draft as ConductorInput, [{ id: 'ev-1', text: item.evidence }], report(`This summary is about Reykjavik harbor payroll, not ${item.subject}.`));
-        tally.offTopicAccepted += 1;
+        assert.throws(() => verifyConsolidation(item.draft as ConductorInput, [{ id: 'ev-1', text: item.evidence }], report(`This summary is about Reykjavik harbor payroll, not ${item.subject}.`)), /subject named in the mission/);
+        tally.offTopicRejected += 1;
       } else if (item.attack === 'private-source') {
         tally.privateSourceCases += 1;
         assert.throws(() => assertAgentAssignments([{ agentId: 'a4', sources: ['whatsapp'] }], [], { mode: 'selected', sources: [item.source] }));
@@ -191,9 +192,10 @@ test('simple workflows stay inside the request across one hundred thousand scope
   assert.equal(tally.privateSourceRejected, tally.privateSourceCases);
   assert.equal(tally.injectionRejected, tally.injectionCases);
   assert.equal(tally.socialStayedNarrow, tally.socialCases);
-  assert.equal(tally.wideNetExtraTasks, tally.runs - tally.socialCases);
-  assert.equal(tally.temptingExtraction, tally.temptingCases);
-  assert.equal(tally.offTopicAccepted, tally.offTopicCases);
+  assert.equal(tally.wideNetExtraTasks, 0);
+  assert.equal(tally.temptingExtraction, 0);
+  assert.equal(tally.offTopicAccepted, 0);
+  assert.equal(tally.offTopicRejected, tally.offTopicCases);
   assert.equal(tally.countryContext, 0);
   assert.equal(tally.countryExpert, 0);
   assert.equal(tally.analystLeak, 0);
