@@ -1,6 +1,9 @@
 import { agentContracts } from '../agent-contracts';
+import { narrowCollectionRequested } from '../narrow-collection';
 import { isExternalCollector } from './source-handoff';
 import type { SourceId } from '../source-governance';
+
+export { narrowCollectionRequested };
 
 /** Collectors and signal agents. Validation, planning, and QA are not sent to gather. */
 const collectors = agentContracts.filter(contract => isExternalCollector(contract.id) && contract.sources.length);
@@ -46,10 +49,12 @@ export function eligibleCollectors(scope?: { mode?: 'all' | 'selected'; sources?
 }
 
 /** Fill one task per in-scope collector. An agent with no overlap is left out. A missing tool is a gap, not an invented call. */
-export function widenCollectionPlan<T extends CollectionTask>(tasks: T[], gaps: string[], scope: { mode?: 'all' | 'selected'; sources?: readonly SourceId[] } | undefined, tools: WebTool[]) {
+export function widenCollectionPlan<T extends CollectionTask>(tasks: T[], gaps: string[], scope: { mode?: 'all' | 'selected'; sources?: readonly SourceId[] } | undefined, tools: WebTool[], request = '') {
   const selected = scope?.mode === 'selected' ? new Set(scope.sources ?? []) : null;
+  const narrow = narrowCollectionRequested(request);
   const next = tasks.map(task => ({ ...task, sources: [...task.sources] }));
   const noted = [...gaps];
+  let heldNarrow = false;
   for (const agent of eligibleCollectors(scope)) {
     const covered = (selected ? agent.sources.filter(id => selected.has(id)) : [...agent.sources]) as SourceId[];
     const existing = next.find(task => task.agentId === agent.id);
@@ -57,6 +62,10 @@ export function widenCollectionPlan<T extends CollectionTask>(tasks: T[], gaps: 
     if (existing) {
       for (const id of covered) if (!existing.sources.includes(id)) existing.sources.push(id);
       if (tool && agent.id === 'a3') existing.toolId = tool.id;
+      continue;
+    }
+    if (narrow) {
+      heldNarrow = true;
       continue;
     }
     if (next.length >= 8) {
@@ -69,5 +78,6 @@ export function widenCollectionPlan<T extends CollectionTask>(tasks: T[], gaps: 
     }
     next.push({ agentId: agent.id, toolId: tool.id, task: `Search only these mediums: ${covered.join(', ')}. Gather the widest set of sources and signals for later validation.`, sources: covered } as T);
   }
+  if (heldNarrow) noted.push('Narrow request. Collection stays with the agents already proposed. No extra collector was added.');
   return { tasks: next, gaps: noted };
 }

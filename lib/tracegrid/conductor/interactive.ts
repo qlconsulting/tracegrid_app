@@ -27,7 +27,7 @@ import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, reviewedPlanningRevision } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
-import { applyExternalSearchDirective, identifiedSources, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
+import { applyExternalSearchDirective, identifiedSources, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
 import { z } from 'zod';
@@ -159,7 +159,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
           if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);
           if(!result.blockers.length){
-            const widened=widenCollectionPlan(result.tasks,result.gaps,scope,catalog.tools);
+            const widened=widenCollectionPlan(result.tasks,result.gaps,scope,catalog.tools,`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}\n${record.input.missionRequest.expectedDeliverable?.specifics??''}`);
             result.tasks=applyExternalSearchDirective(widened.tasks);result.gaps=widened.gaps;
             try{assertAgentAssignments(result.tasks,result.gaps,scope?{mode:scope.mode??'all',sources:scope.sources??[]}:undefined,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));}catch(error){if(!(error instanceof RuntimeFailure)||error.code!=='tool_unavailable')throw error;result.gaps.push(error.message.slice(0,2000));}
           }
@@ -267,6 +267,21 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
             run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Continuing the source search.'}:agent);
           }
         }
+        if(!switchedTool&&!repeatSearch&&invocation.status==='succeeded'&&task.duty==='extract'&&task.sourceRef){
+          const expanded=new Set(flow.expandedPages??[]);
+          const fromPage=new Set(flow.pageLinkSources??[]);
+          if(!expanded.has(task.sourceRef)&&!fromPage.has(task.sourceRef)){
+            expanded.add(task.sourceRef);flow.expandedPages=[...expanded];
+            const links=returned.flatMap(item=>pageLinks(item.data));
+            const claimed=new Set(flow.claimedSources??[]);
+            const queued=queuePageLinks(flow.plan!.tasks,flow.index,links,claimed);
+            flow.plan!.tasks=queued.tasks;
+            flow.claimedSources=[...new Set([...(flow.claimedSources??[]),...queued.opened])];
+            flow.pageLinkSources=[...new Set([...(flow.pageLinkSources??[]),...queued.opened,...queued.waiting])];
+            const waiting=(flow.pendingSources??= {})[task.agentId]??[];
+            flow.pendingSources[task.agentId]=[...waiting,...queued.waiting.filter(id=>!waiting.includes(id))];
+          }
+        }
         let retasked=false;
         if(!switchedTool&&!repeatSearch&&invocation.status==='succeeded'&&task.duty==='extract'){
           const waiting=flow.pendingSources?.[task.agentId]??[];
@@ -274,7 +289,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           if(sourceRef){
             if(flow.pendingSources)flow.pendingSources[task.agentId]=waiting.filter(id=>id!==sourceRef);
             flow.claimedSources=[...new Set([...(flow.claimedSources??[]),sourceRef])];
-            Object.assign(task,retaskReplica(task,sourceRef));
+            Object.assign(task,retaskReplica(task,sourceRef,(flow.pageLinkSources??[]).includes(sourceRef)));
             retasked=true;flow.taskId=undefined;flow.step='prepare-task';
             run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Replica finished. Taking the next waiting source.'}:agent);
           }
@@ -303,7 +318,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const findings=[];const issues:string[]=[];let passed=true;
         for(const item of validationReplicaQueue(material)){
           const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
-          const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1');return parsed;});
+          const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1',false);return parsed;});
           findings.push(...checked.findings);issues.push(...checked.issues);if(!checked.passed)passed=false;
         }
         const returned=new Set(flow.scopeReturns??[]);
