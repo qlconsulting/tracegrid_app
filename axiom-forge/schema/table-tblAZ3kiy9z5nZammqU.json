@@ -1,0 +1,140 @@
+{
+  "id": "tblAZ3kiy9z5nZammqU",
+  "name": "Mission Tool Map",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblAZ3kiy9z5nZammqU\"",
+  "fields": [
+    {
+      "id": "fldJlTWM9WkPGMDTZ3g",
+      "name": "Tool Key",
+      "dbFieldName": "Tool_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKcYYWRe79ZNvFTEn",
+      "name": "Tool Name",
+      "dbFieldName": "Tool_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDkuiweWB3TnQJIYd",
+      "name": "Provider",
+      "dbFieldName": "Provider",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldkHrfz9eVbXDtmM3B",
+      "name": "Remote Name",
+      "dbFieldName": "Remote_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQbaTMriJQezrVtWL",
+      "name": "Effect",
+      "dbFieldName": "Effect",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRYZqWLh1ac4cRclz",
+      "name": "Agent IDs",
+      "dbFieldName": "Agent_IDs",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrE3CFQT7EPzRE7M8",
+      "name": "Capability",
+      "dbFieldName": "Capability",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldoMLtVu5Jh5yrJ20d",
+      "name": "Parameters",
+      "dbFieldName": "Parameters",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTe2PieAIVs4DYZbA",
+      "name": "Tool ID",
+      "dbFieldName": "Tool_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7V8yZejCgAjeyiJd",
+      "name": "Connection ID",
+      "dbFieldName": "Connection_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRTrEPycuHkKpV13Q",
+      "name": "Renderable",
+      "dbFieldName": "Renderable",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}
