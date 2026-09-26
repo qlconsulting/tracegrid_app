@@ -7,7 +7,11 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/restore-research-data.mjs && next build",
+    "postinstall": "node scripts/restore-research-data.mjs",
+    "data:restore": "node scripts/restore-research-data.mjs",
+    "data:pack": "node scripts/pack-research-data.mjs",
+    "test:research-archives": "node --test tests/research-archives.test.mjs",
     "start": "next start",
     "lint": "eslint .",
     "test:combatant": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-combatant-media.test.ts tests/tracegrid-combatant-automation.test.ts tests/tracegrid-combatant-context.test.ts tests/tracegrid-command-source-reference.test.ts tests/tracegrid-combatant-command-sites.test.ts tests/tracegrid-country-pmesii.test.ts tests/tracegrid-automation-tailoring.test.ts",

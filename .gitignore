@@ -34,3 +34,13 @@ yarn-debug.log
 yarn-error.log
 *.skill
 .env*
+
+# Restored byte-for-byte from the tracked research archives during installation.
+/data/fakenewscorpus/news_sample.csv
+/data/idiap/golden_truth_dataset-bias.csv
+/data/idiap/golden_truth_dataset-factual_reporting.csv
+/data/idiap/mbfc.csv
+/data/idiap/mbfc_raw.csv
+/data/pheme/source-tweets.jsonl
+/data/political-sentiment/political_social_media.csv
+/data/rumoureval2019/stance_answer_dev.json
