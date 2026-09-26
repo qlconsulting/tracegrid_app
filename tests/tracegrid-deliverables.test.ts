@@ -40,6 +40,16 @@ test('all 22 formats require the selected structure and actual citations while p
  const legacy=localMissionInput({...mission(),expectedDeliverable:undefined});assert.deepEqual(verifyConsolidation(legacy,[{id:'e1'}],consolidation),consolidation);assert.throws(()=>verifyConsolidation(legacy,[{id:'e1'}],report('Decision Paper')),/without an explicit/);
 });
 
+test('a single-record report must affirm the named subject',()=>{
+ const narrow=localMissionInput(missionDraftSchema.parse({...structuredClone(emptyMission),name:'Seattle Transit',description:'Identify the public company record for Seattle Transit. Return only that company record.',focus:['Corporate'],features:{evidence:true},expectedDeliverable:{format:'Research Summary',specifics:'Keep the summary about Seattle Transit.'}}));
+ const headings=deliverableProfiles['Research Summary'].headings;
+ const pack=(content:string)=>({summary:content,sections:[{feature:'evidence' as const,title:'Evidence',content,evidenceIds:['e1']}],gaps:[],formattedReport:{format:'Research Summary' as const,sections:headings.map(title=>({title,content,evidenceIds:['e1']}))}});
+ const evidence=[{id:'e1',text:'The source reports Seattle Transit.'}];
+ verifyConsolidation(narrow,evidence,pack('The supplied page covers only Seattle Transit.'));
+ assert.throws(()=>verifyConsolidation(narrow,evidence,pack('This summary is about Reykjavik harbor payroll, not Seattle Transit.')),/subject named in the mission/);
+ verifyConsolidation(localMissionInput(mission('Research Summary')),[{id:'e1'}],report('Research Summary'));
+});
+
 test('format and specifics edits invalidate preparation without becoming user objective or grounded descriptors',()=>{
  const before={...mission(),intake:{axiomEnabled:true,prompt:{master:'Controlled master prompt.',task:'Controlled task prompt.',rubric:'Controlled quality rubric.',model:'controlled',generatedAt:date},qualificationId:'saved-receipt'}};
  const changed=humanDraftEdit(before,{...before,expectedDeliverable:{format:'Talking Points',specifics:'Five concise points.'}});assert.notEqual(intakeFingerprint(before),intakeFingerprint(changed));assert.equal(changed.intake?.prompt,undefined);assert.equal(changed.intake?.qualificationId,undefined);assert.equal(missionRequestText(before),missionRequestText(changed));

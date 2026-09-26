@@ -94,7 +94,8 @@ export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[]
 export function verifyConsolidation(input:ConductorInput,evidence:{id:string;text?:string}[],raw:unknown) {
   const result=consolidationSchema.parse(raw);const expected=featureIds.filter(id=>id!=='export'&&input.features[id]);const ids=new Set(evidence.map(item=>item.id));
   if(result.sections.length!==expected.length||new Set(result.sections.map(item=>item.feature)).size!==expected.length||result.sections.some(section=>!expected.includes(section.feature)||section.evidenceIds.some(id=>!ids.has(id))))throw new RuntimeFailure('unavailable','Consolidation must cover exactly the selected features with actual evidence references.',409);
-  try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids,evidence.map(item=>item.text??'').join('\n'));}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
+  const missionText=[input.missionRequest.text,input.missionRequest.objective??'',input.missionRequest.expectedDeliverable?.specifics??''].join('\n');
+  try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids,evidence.map(item=>item.text??'').join('\n'),missionText);}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
 }
 
 /** Signed intake shares the interactive planning stages and always stops for human acceptance. */

@@ -159,7 +159,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           for(const task of result.tasks)if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId)))throw new RuntimeFailure('permission_denied','The plan selected a tool or agent outside the available mission catalog.',403);
           if(scope?.mode==='selected'&&result.tasks.some(task=>task.sources.some(id=>!scope.sources.includes(id))))throw new RuntimeFailure('permission_denied','The proposed plan must stay within the selected Source Scope.',403);
           if(!result.blockers.length){
-            const widened=widenCollectionPlan(result.tasks,result.gaps,scope,catalog.tools);
+            const widened=widenCollectionPlan(result.tasks,result.gaps,scope,catalog.tools,`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}\n${record.input.missionRequest.expectedDeliverable?.specifics??''}`);
             result.tasks=applyExternalSearchDirective(widened.tasks);result.gaps=widened.gaps;
             try{assertAgentAssignments(result.tasks,result.gaps,scope?{mode:scope.mode??'all',sources:scope.sources??[]}:undefined,agentReference);assertMissionCoverage(record.mission,result.tasks.flatMap(task=>task.sources));}catch(error){if(!(error instanceof RuntimeFailure)||error.code!=='tool_unavailable')throw error;result.gaps.push(error.message.slice(0,2000));}
           }
