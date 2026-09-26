@@ -24,7 +24,18 @@ const GOVERNED_PATHS = [
   'lib/tracegrid/vader/gridicon-lexicon.ts',
   'lib/tracegrid/vader/gridicon-score.ts',
   'lib/tracegrid/vader/gridicon-handoff.ts',
+  'lib/tracegrid/vader/gridicon-deliverables.ts',
   'components/tracegrid/GridiconBadge.tsx',
+  'automation/gridicon-weekly.mjs',
+  'docs/governance/gridicon-lock.md',
+  'tests/tracegrid-gridicon-behavior.test.ts',
+];
+// The weekly automation may auto-promote only the lexicon JSON.  Any change
+// detected on any other governed file is a boundary violation: promotion is
+// refused and the anomaly is documented in the receipt.  See
+// docs/governance/gridicon-lock.md.
+const AUTO_PROMOTABLE_PATHS = [
+  'src/localization_sandbox/gridicon_production_lexicon.json',
 ];
 const LOCK_TEST = 'tests/tracegrid-gridicon-lock.test.ts';
 const RECEIPT_DIR = 'docs/verification';
@@ -113,11 +124,22 @@ if (!convergenceOk) {
 
 const after = readGovernedHashes();
 const changes = diffHashes(before, after);
-const promoted = convergenceOk && changes.length > 0;
+const outOfScopeChanges = changes.filter(change => !AUTO_PROMOTABLE_PATHS.includes(change.path));
+const inScopeChanges = changes.filter(change => AUTO_PROMOTABLE_PATHS.includes(change.path));
+const promoted = convergenceOk && inScopeChanges.length > 0 && outOfScopeChanges.length === 0;
+const anomaly = outOfScopeChanges.length > 0;
 
-if (promoted) {
-  console.log(`[gridicon-weekly] promoting ${changes.length} governed file change(s):`);
-  for (const change of changes) {
+if (anomaly) {
+  console.error(`[gridicon-weekly] BOUNDARY VIOLATION: ${outOfScopeChanges.length} governed file(s) changed outside AUTO_PROMOTABLE_PATHS:`);
+  for (const change of outOfScopeChanges) {
+    console.error(`  - ${change.path}`);
+    console.error(`      before: ${change.before ?? '(missing)'}`);
+    console.error(`      after:  ${change.after ?? '(missing)'}`);
+  }
+  console.error('[gridicon-weekly] refusing to auto-promote. Owner approval required.');
+} else if (promoted) {
+  console.log(`[gridicon-weekly] promoting ${inScopeChanges.length} governed file change(s):`);
+  for (const change of inScopeChanges) {
     console.log(`  - ${change.path}`);
     console.log(`      before: ${change.before ?? '(missing)'}`);
     console.log(`      after:  ${change.after ?? '(missing)'}`);
@@ -133,9 +155,14 @@ const receiptPath = writeReceipt({
   hashes_before: before,
   hashes_after: after,
   changes,
+  in_scope_changes: inScopeChanges,
+  out_of_scope_changes: outOfScopeChanges,
   auto_promoted: promoted,
+  boundary_violation: anomaly,
   lock_test_updated: promoted,
   exception_documented: 'docs/governance/gridicon-lock.md#weekly-automation-exception',
+  auto_promotable_paths: AUTO_PROMOTABLE_PATHS,
+  governed_paths: GOVERNED_PATHS,
   stdout_tail: stdout.split('\n').slice(-40),
   stderr_tail: stderr.split('\n').slice(-40),
 });
@@ -143,6 +170,6 @@ const receiptPath = writeReceipt({
 console.log(`[gridicon-weekly] wrote receipt ${receiptPath}`);
 console.log(
   `[gridicon-weekly] done in ${(elapsedMs / 1000).toFixed(1)} s | ` +
-    `convergence=${convergenceOk} promoted=${promoted} changes=${changes.length}`,
+    `convergence=${convergenceOk} promoted=${promoted} anomaly=${anomaly} changes=${changes.length}`,
 );
-process.exit(convergenceOk ? 0 : 1);
+process.exit(convergenceOk && !anomaly ? 0 : 1);
