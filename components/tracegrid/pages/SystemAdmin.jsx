@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { MissionSkills } from '@/components/tracegrid/MissionSkills';
 import { MissionHistory } from '@/components/tracegrid/components/admin/MissionHistory';
@@ -14,6 +14,10 @@ import { RuntimeDependencyNotice, useRuntimeRegistry } from '@/components/traceg
 
 const SystemAdmin = () => {
   const [activeTab, setActiveTab] = useState('overview');
+  useEffect(() => {
+    const tab = new URL(window.location.href).searchParams.get('tab');
+    if (tab === 'history' || tab === 'integrations') setActiveTab(tab);
+  }, []);
   const runtime = useRuntimeRegistry();
   const { workspace, updateDraft, saveDraft, ready, saving } = useWorkspace();
   const skillsLocked = !ready || saving || Boolean(workspace.activeMissionId);

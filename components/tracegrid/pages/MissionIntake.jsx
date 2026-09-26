@@ -1,5 +1,6 @@
 'use client';
 import React,{useEffect,useRef,useState} from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight,Cpu,Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,14 +19,14 @@ import { chatText } from '@/lib/tracegrid/intake/chat-prefill';
 
 export default function MissionIntake(){
  const router=useRouter();const {workspace,updateDraft,saveDraft,savePlan,resetWorkspace,ready,saving}=useWorkspace();const mission=workspace.draft;
- const [pendingSubmission,setPendingSubmission]=useState(false);
+ const [pendingSubmission,setPendingSubmission]=useState(false),[cancelledNotice,setCancelledNotice]=useState(false);
  const [isGenerating,setIsGenerating]=useState(false),[error,setError]=useState(''),[showRequirements,setShowRequirements]=useState(false);
  const [runId,setRunId]=useState(''),[autoStart,setAutoStart]=useState(false),[preflight,setPreflight]=useState(null),[intakeBusy,setIntakeBusy]=useState(false);
  const preparation=useRef(null),launching=useRef(false),pendingStart=useRef(null),lastWorkspaceRevision=useRef(-1);
  useEffect(()=>{if(lastWorkspaceRevision.current===workspace.revision)return;lastWorkspaceRevision.current=workspace.revision;setError('');},[workspace.revision]);
- useEffect(()=>{setRunId(new URL(window.location.href).searchParams.get('run')||'');},[]);
+ useEffect(()=>{const params=new URL(window.location.href).searchParams;setRunId(params.get('run')||'');setCancelledNotice(params.get('cancelled')==='1');},[]);
  useEffect(()=>{if(runId)return;let cancelled=false;fetch('/api/missions',{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'Mission readiness could not be loaded.');if(!cancelled){setPreflight(data.capabilities);}}).catch(failure=>{if(!cancelled)setError(failure.message);});return()=>{cancelled=true;};},[runId]);
- const openRun=(id,start=false)=>{setAutoStart(start);setRunId(id);window.history.replaceState(null,'',id?`/mission?run=${encodeURIComponent(id)}`:'/mission');};
+ const openRun=(id,start=false)=>{setCancelledNotice(false);setAutoStart(start);setRunId(id);window.history.replaceState(null,'',id?`/mission?run=${encodeURIComponent(id)}`:'/mission');};
  const updateField=(key,value)=>updateDraft(current=>({...current,[key]:value,...(prefillFields.includes(key)?{intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,humanFields:[...new Set([...(current.intake?.humanFields||[]),key])]}}:{})}));
  const hasDraft=Boolean(mission.name||mission.description||mission.supportingMaterial||mission.keywords?.length||mission.focus?.length||mission.sourceScope?.explicit||mission.intake);
  const requirements=missionReadinessErrors(mission);
@@ -46,6 +47,7 @@ export default function MissionIntake(){
  if(runId)return <MissionConsole key={runId} runId={runId} autoStart={autoStart} onClose={()=>openRun('')}/>;
  return <div className="mx-auto max-w-5xl space-y-6">
   <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="mb-2 text-2xl font-bold text-white">Mission Conductor</h1><p className="text-sm text-slate-400">Run a mission directly in TraceGrid. The Conductor selects agents and tools, applies individual AxiomForge specifications, and returns reviewed intelligence.</p></div>{hasDraft&&<button type="button" onClick={async()=>{try{await resetWorkspace();pendingStart.current=null;setPendingSubmission(false);setShowRequirements(false);toast.success('New mission workspace ready.');}catch(failure){setError(failure.message);}}} disabled={!ready||saving||isGenerating||intakeBusy} className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 disabled:opacity-50">New mission</button>}</header>
+  {cancelledNotice&&ready&&<section role="status" aria-label="Mission cancelled" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-500/30 bg-violet-500/5 p-4 text-sm text-slate-300"><p>Mission cancelled and saved to history. Start a new mission below.</p><Link href="/admin?tab=history" className="font-medium text-violet-300 underline underline-offset-4">View Admin → Mission history</Link></section>}
   <WorkspaceHistory/>
   {preflight?.blockers?.length>0&&<div role="status" className="rounded-xl border border-amber-500/30 p-4 text-sm text-amber-200">{preflight.blockers.map((blocker,index)=><p key={index}>{blocker}</p>)}</div>}
   <form onSubmit={initializeCollection}>

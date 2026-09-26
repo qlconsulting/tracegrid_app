@@ -13,6 +13,16 @@ export function MissionHistory() {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
+    const refresh = () => setRevision(value => value + 1);
+    window.addEventListener('tracegrid-mission-updated', refresh);
+    window.addEventListener('tracegrid-workspace-updated', refresh);
+    return () => {
+      window.removeEventListener('tracegrid-mission-updated', refresh);
+      window.removeEventListener('tracegrid-workspace-updated', refresh);
+    };
+  }, []);
+
+  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError('');
@@ -34,7 +44,7 @@ export function MissionHistory() {
       <div className="mb-5 flex items-start justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 font-medium text-white"><History className="h-4 w-4 text-violet-300" />Mission history</h2>
-          <p className="mt-2 text-xs leading-5 text-slate-400">Open a saved mission to review its status, agent output, and results. Viewing history does not change the active workspace.</p>
+          <p className="mt-2 text-xs leading-5 text-slate-400">Cancelled missions are saved here with their inputs, agent output, and collected evidence. Open any saved mission to review it without changing the active workspace.</p>
         </div>
         <button type="button" aria-label="Refresh mission history" disabled={loading} onClick={() => setRevision(value => value + 1)} className="shrink-0 rounded-lg border border-slate-700 p-2 text-slate-400 hover:text-white disabled:opacity-50">
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
