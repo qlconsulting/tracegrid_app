@@ -44,6 +44,12 @@ export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Missio
     catch(failure){setError(failure instanceof Error?failure.message:'Approval could not be recorded.');}
     finally{setDriving(false);}
   }
+  async function resumeDefinitions(){
+    if(!view||running.current)return;setDriving(true);setError('');
+    try{accept(await missionCommand({action:'resume-definitions',runId,commandId:crypto.randomUUID(),revision:view.workspaceRevision}));await drive();}
+    catch(failure){setError(failure instanceof Error?failure.message:'Accepted definitions could not be resumed.');}
+    finally{setDriving(false);}
+  }
   async function replan() {
     if(running.current)return;setDriving(true);setError('');
     try {accept(await missionCommand({action:'replan',runId,commandId:crypto.randomUUID()}));await drive();}
@@ -62,12 +68,14 @@ export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Missio
     <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="mb-1 text-xs text-purple-300">Mission Conductor · {view.origin}</p><h1 className="text-2xl font-semibold text-white">{view.name}</h1><p role="status" className="mt-2 flex items-center gap-2 text-sm text-slate-400">{active&&<LoaderCircle size={15} className="animate-spin"/>}{complete?'Completed · reviewed intelligence available':view.run.status==='completed'?'Completion could not be verified':view.execution==='plan-review'?'Planning · waiting for human plan review':view.execution==='approval'?'Awaiting exact task approval':view.execution==='ready'&&!driving?'Ready for next execution step':view.run.status}</p></div><button onClick={onClose} disabled={driving} className="text-sm text-slate-400 disabled:opacity-50">{closeLabel}</button></header>
     {error&&<p role="alert" className="rounded-lg border border-amber-500/30 p-4 text-sm text-amber-200">{error}</p>}
     <div className="flex flex-wrap gap-3">
+      {view.canResumeDefinitions&&<button disabled={driving} onClick={()=>void resumeDefinitions()} className="rounded-lg border border-violet-500/40 px-3 py-2 text-sm text-violet-300 disabled:opacity-50">Resume accepted mission</button>}
       {view.canReplan&&<button disabled={driving} onClick={()=>void replan()} className="rounded-lg border border-cyan-500/40 px-3 py-2 text-sm text-cyan-300 disabled:opacity-50">{view.canResumePlanning?'Resume saved planning':'Revise collection plan'}</button>}
       {view.execution==='ready'&&<button onClick={()=>void drive()} disabled={driving} className="flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm text-white disabled:opacity-50"><Play size={15}/>{driving?'Executing mission…':'Continue mission'}</button>}
       <button onClick={()=>void refresh().catch(failure=>setError(failure.message))} className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300"><RefreshCw size={14}/>Refresh status</button>
       <button disabled={!view.reports.length&&!view.collection.length&&!view.run.result} onClick={download} className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 disabled:opacity-40"><Download size={14}/>Download mission JSON</button>
     </div>
     {view.execution==='plan-review'&&<div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-5"><h2 className="font-medium text-white">Your collection plan is ready for review</h2><p className="mt-2 text-sm leading-6 text-slate-300">Review the proposed tasks, sources and gaps with the Mission Conductor on Collection. Execution waits for your explicit acceptance.</p><Link href="/planner" className="mt-3 inline-flex rounded-lg bg-violet-600 px-4 py-2 text-sm text-white">Review plan on Collection</Link></div>}
+    {view.canResumeDefinitions&&<p className="text-sm text-slate-300">Your accepted plan is saved. Specialist generation stopped before dispatch. Recovery verifies AxiomForge readiness and current access, then resumes this mission without repeating intake or planning.</p>}
     {view.canResumePlanning&&<p className="text-sm text-slate-300">The Planning Agent’s definition and draft are saved. The Conductor’s request did not start. Resume continues from those saved results without generating them again.</p>}
     {view.lifecycle&&<p role="status" className="text-xs text-slate-400">Saved outcome: {view.lifecycle.status} · {new Date(view.lifecycle.persistedAt).toLocaleString()} · {view.lifecycle.workspaceResetAt?'Historical mission preserved; a clean workspace is ready.':'Workspace retained until outstanding work is settled.'}</p>}
     {view.canReconcile&&!driving&&<div className="rounded-lg border border-amber-500/30 p-4 text-sm text-amber-200"><p>The execution lease expired, and all recorded operations are settled. Preserve this mission as escalated without replaying any work.</p><input aria-label="Reconciliation reason" value={closure} onChange={event=>setClosure(event.target.value)} placeholder="Record why this interrupted mission is being closed" className="my-3 w-full rounded border border-slate-700 bg-slate-900 p-2 text-slate-300"/><button disabled={closure.trim().length<10} onClick={()=>void reconcile()} className="text-xs text-cyan-300 disabled:opacity-50">Reconcile settled records and close</button></div>}

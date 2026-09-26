@@ -1,4 +1,6 @@
 {
+  "continuationReceipt": "2026-09-26-accepted-simulation-recovery-receipt.json",
+  "snapshotScope": "Historical pre-acceptance verification; see continuationReceipt for current state.",
   "verifiedAt": "2026-09-25T21:10:46.557Z",
   "mission": {
     "id": "conductor_3686aad9-3253-4820-9a91-91f8a8364172",

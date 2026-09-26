@@ -21,8 +21,6 @@ A daily review checks the 8 rows with the oldest Page Check, records whether eac
 
 The same daily run names the countries on the rows it checked. For each of those countries the Mission Conductor tasks the planning, collection, research, analytic, validation, and QA agents. Axiom Forge tailors every one of them as that country's expert and as a strategic intelligence agent, inside the agent's standing contract. That tailoring does not create, edit, or delete monitors and does not call Rival Ads.
 
-The daily combatant-media run does not invoke GRIDICON. GRIDICON attaches only to validated quotations inside a mission handoff, through a6 and the sanctioned enricher in `lib/tracegrid/vader/gridicon-handoff.ts`. Daily monitor checks are mechanical URL, staleness, and ad-note checks; they carry no validated quotation and never receive a GRIDICON score. Rival Ads outputs remain evidence-independent leads beside collection, as before.
-
 SCOPE 2 — CHANGE THE RIVAL ADS ACCOUNT. RUN THIS ONLY AFTER A SEPARATE, EXPLICIT REQUEST TO ACTIVATE OR REALLOCATE MONITORS.
 
 Do not enter this scope while saving instructions. Do not enter it on a daily schedule. Wait until an administrator says to activate the monitors or to apply a priority change.

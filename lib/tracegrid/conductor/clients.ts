@@ -1,4 +1,5 @@
 import 'server-only';
+import { configuredAxiomEndpoint } from './axiom-endpoint';
 import { searchHintInstructions } from '../search-hints';
 import { reportInstructions, formattedReportToolSchema } from '../deliverables';
 import { tailorAgent } from '../agent-contracts';
@@ -38,20 +39,10 @@ export const phaseContracts={
   report:object({passed:{type:'boolean'},issues:list,evidenceIds:list}),
 };
 function configuredAxiom() {
-  const url=new URL(process.env.AXIOMFORGE_URL??'');
-  if(url.protocol!=='https:'||url.username||url.password||url.port||url.search||url.hash||process.env.NODE_ENV==='production'&&url.hostname.endsWith('.sandbox.teable.ai'))throw Error('Invalid AxiomForge address');
-  return new URL('/api/agents/specifications',url);
+  return configuredAxiomEndpoint(process.env.AXIOMFORGE_URL);
 }
-async function axiomEndpoint(signal:AbortSignal) {
-  let configured:URL;try{configured=configuredAxiom();}catch{throw new RuntimeFailure('not_configured','AxiomForge needs a valid HTTPS address; production needs a published endpoint.',503);}
-  if(!configured.hostname.endsWith('.sandbox.teable.ai'))return configured.href;
-  const base=process.env.TEABLE_API_URL?.replace(/\/$/,'');const token=process.env.TEABLE_APP_TOKEN;
-  if(!base||!token)throw new RuntimeFailure('not_configured','AxiomForge preview discovery is unavailable.',503);
-  const response=await fetch(`${base}/api/base/bsefETWqluitbiLBUXL/app/appShWQa1KB8GTxHpE1/run`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},redirect:'error',cache:'no-store',signal});
-  if(!response.ok)throw new RuntimeFailure('unavailable','AxiomForge preview discovery failed. No agent definition was generated.',503);
-  const data=await response.json();const preview=new URL(data.previewUrl);
-  if(preview.protocol!=='https:'||!preview.hostname.endsWith('.sandbox.teable.ai')||preview.username||preview.password||preview.port)throw new RuntimeFailure('destination_blocked','The AxiomForge preview address was invalid.',503);
-  return new URL('/api/agents/specifications',preview).href;
+function axiomEndpoint() {
+  try{return configuredAxiom().href;}catch{throw new RuntimeFailure('not_configured','AxiomForge needs a valid published HTTPS address.',503);}
 }
 async function verifyAgentEndpoint(endpoint:string,signal:AbortSignal) {
   const transport=createAxiomTransport(endpoint,axiomAuthentication().key,15000);
@@ -63,12 +54,12 @@ async function verifyAgentEndpoint(endpoint:string,signal:AbortSignal) {
     throw new RuntimeFailure('not_configured','AxiomForge’s agent API is not available. Restore its standalone app and authenticated agent route before generating specifications.',503);
   }finally{await transport.close();}
 }
-export async function axiomPromptEndpoint(signal:AbortSignal){const endpoint=await axiomEndpoint(signal);await verifyAgentEndpoint(endpoint,signal);return new URL('/api/ai',endpoint).href;}
+export async function axiomPromptEndpoint(signal:AbortSignal){const endpoint=axiomEndpoint();await verifyAgentEndpoint(endpoint,signal);return new URL('/api/ai',endpoint).href;}
 let readinessCache:{until:number;value:Promise<string[]>}|undefined;
 async function axiomPreflight():Promise<string[]> {
   if(!process.env.AXIOM_FORGE_API_KEY)return [];
   if(readinessCache&&readinessCache.until>Date.now())return readinessCache.value;
-  const value=(async()=>{try{const signal=AbortSignal.timeout(20000);await verifyAgentEndpoint(await axiomEndpoint(signal),signal);return [];}catch(error){return [error instanceof RuntimeFailure?error.message:'AxiomForge’s standalone agent API is unavailable. No specification generation was attempted; restore its Preview or published endpoint.'];}})();
+  const value=(async()=>{try{const signal=AbortSignal.timeout(20000);await verifyAgentEndpoint(axiomEndpoint(),signal);return [];}catch(error){return [error instanceof RuntimeFailure?error.message:'AxiomForge’s standalone agent API is unavailable. No specification generation was attempted; restore its Preview or published endpoint.'];}})();
   readinessCache={until:Date.now()+15000,value};return value;
 }
 async function boundedJson(response:Response) {
@@ -94,7 +85,7 @@ export const conductorClients:ConductorClients={
   async artifacts(context:CognitiveContext){
     if(context.agent.id==='a1')throw new RuntimeFailure('permission_denied','The Mission Conductor uses its locked foundation. Ordinary missions cannot regenerate it through AxiomForge.',403);
     const reference=(await readAgentContractReference()).find(row=>row.agentId===context.agent.id);const tailored=tailorAgent(context.agent.id,automationMissionBounds(context.input,context.mission),reference);
-    const {key}=axiomAuthentication();const endpoint=await axiomEndpoint(context.signal);await verifyAgentEndpoint(endpoint,context.signal);const transport=createAxiomTransport(endpoint,key,60000);
+    const {key}=axiomAuthentication();const endpoint=axiomEndpoint();await verifyAgentEndpoint(endpoint,context.signal);const transport=createAxiomTransport(endpoint,key,60000);
     try{const response=await transport.fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',signal:context.signal,body:JSON.stringify({action:'final',mode:'agent',state:{identity:{id:context.agent.id,name:context.agent.name,expertise:tailored.expertise},mission:{task:context.agent.task,input:context.input,missionConstraints:context.mission,deliverableType:context.input.missionRequest.expectedDeliverable?.format,deliverableSpecifics:context.input.missionRequest.expectedDeliverable?.specifics,reportStructure:reportInstructions(context.input.missionRequest.expectedDeliverable)},agentContract:tailored,capabilities:{authorizedToolIds:context.agent.toolIds,missionAssignmentAuthority:context.agent.id==='a1',eligibleDelegationCatalog:context.delegationCatalog,permissionModel:'The Mission Conductor selects eligible agents and tools dynamically for this mission; runtime validation creates narrow mission grants. Direct tool IDs do not limit delegation authority. Proposal comes first, explicit signed-in owner acceptance second, persisted assignments third, argument preparation and exact-task approval fourth, and execution last. Missing grants or approvals at the proposal stage is normal and does not prohibit planning. Saved defaults and explicit denials remain intact.'},configuration:context.configuration,reasoning:{learning:context.review},doctrine:{constraints:scopeRules,execution:'This definition applies only to the selected agent in this run. It cannot alter defaults, permanent permissions or learning isolation; the Conductor may propose assignments only from the supplied eligible delegation catalog.'},output:{generate:['system','doctrine','spec']}}})});
       const parsed=z.object({data:z.object({system:z.string(),doctrine:z.string(),spec:z.string()}),model:z.string()}).parse(sanitize(await boundedJson(response),[key]));const now=new Date().toISOString();return artifactsSchema.parse({...parsed.data,model:parsed.model,generatedAt:now,appliedAt:now});
     }finally{await transport.close();}

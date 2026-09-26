@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { recoverableDefinitions } from './definition-recovery';
 import { reportCitationIds } from '../deliverables';
 import { foundationArtifacts } from '../governance/foundation';
 import type { createDurableStore } from '../runtime/durable-store';
@@ -54,6 +55,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
     execution:flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
     planReview:reviewForRecord(record,state)??null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
+    canResumeDefinitions:recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
     step:flow?.step,interactive:Boolean(flow),canReplan:canReplan(state,record),canResumePlanning,planningRevisions:record.planningRevisions??[],
     handoffs:(state.agentHandoffs??[]).filter(item=>item.missionId===id),
     recoveryActions:flow?.recoveryActions??[],
@@ -418,5 +420,12 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
     }
     return view(caller,id);
   }
-  return {view,advance,discuss,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
+  async function resumeDefinitions(caller:Caller,id:string,commandId:string,revision:number,actor:Identity) {
+    if(!clients.preflight)throw new RuntimeFailure('not_configured','Verify AxiomForge readiness before resuming accepted definitions.',503);
+    const blockers=[...clients.blockers(),...await clients.preflight()];
+    if(blockers.length)throw new RuntimeFailure('not_configured',blockers.join(' ').slice(0,3500),503);
+    await store.conductorResumeDefinitions(caller,id,commandId,revision,actor);
+    return view(caller,id);
+  }
+  return {view,advance,discuss,resumeDefinitions,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
 }

@@ -1,0 +1,42 @@
+{
+  "verifiedAt": "2026-09-26T01:07:07.434Z",
+  "runId": "conductor_3686aad9-3253-4820-9a91-91f8a8364172",
+  "fullWorkflowVerified": false,
+  "status": "indeterminate",
+  "step": "define-agents",
+  "workspaceRevision": 13,
+  "acceptedPlan": {
+    "at": "2026-09-25T22:16:38.118Z",
+    "revision": 1,
+    "digest": "1b0c8ca1ca75368c0d2a61bac4c49ac85d09ef3fd9994610e728b420eecf89e3",
+    "commandId": "3b3e8576-b2ab-4b6e-a157-11a0d997e5c0"
+  },
+  "recoveryCommand": "ffcb2372-d151-4cad-9b3c-e65e3df2d3f4",
+  "recoveredAt": "2026-09-26T00:56:40.274Z",
+  "previousFourCognitiveReceiptsPreserved": true,
+  "newDefinitions": [
+    {"agentId":"a6","cognitiveRunId":"cfb93ed5-a74d-44d7-bac1-39fbab982f9f","status":"succeeded","applied":true,"finishedAt":"2026-09-26T00:57:40.911Z"},
+    {"agentId":"a11","cognitiveRunId":"bc19ecb7-b418-436e-bbd1-89d6c3af8367","status":"succeeded","applied":true,"finishedAt":"2026-09-26T00:58:52.439Z"},
+    {"agentId":"a7","cognitiveRunId":"5c7c8754-9f18-4171-9205-bbe50bf07fdd","status":"succeeded","applied":false,"finishedAt":"2026-09-26T01:00:14.698Z"}
+  ],
+  "a8GenerationStarted": false,
+  "providerTasks": 0,
+  "providerInvocations": 0,
+  "newPublicPageReads": 0,
+  "totalSimulationIntakeReads": 1,
+  "storageBlocker": {
+    "headRevision": 491,
+    "headOperation": "learning-recorded",
+    "storedCharacters": 260679,
+    "cellLimit": 262142,
+    "rawJsonCharacters": 1203482,
+    "savedDefinitionAppliedWithGzipLevel9Characters": 266087,
+    "pendingCheckpointId": "039515dd-d03b-4f11-81a3-36d3597fe473",
+    "pendingAt": "2026-09-26T01:00:26.534Z",
+    "pendingDurability": "process-memory-only",
+    "successfulA7OutputDurablySaved": true,
+    "instruction": "Repair journal capacity and reconcile saved output. Never regenerate a7 or replay intake/planning. Old published readers require a compatible or coordinated format migration."
+  },
+  "axiomPublishedReadiness": {"at":"2026-09-26T00:55:29.118Z","status":200,"ready":true},
+  "verification": {"missionReviewTestsPassed":112,"gridiconLockTestsPassed":2,"vaderTestsPassed":3,"controlledBrowserPaths":["url","file","text"],"scopedLintPassed":true,"governedFilesChanged":false,"fullTypecheckPassed":false,"productionPublished":false}
+}

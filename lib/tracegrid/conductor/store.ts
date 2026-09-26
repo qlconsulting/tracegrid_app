@@ -12,7 +12,8 @@ import { requireAdministrator, taskApprovalDigest } from '../runtime/engine';
 import { hasKnownSkillAgents, resolveAgentConfiguration } from '../skills';
 import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
 import { createHumanPlanStore } from './plan-review-store';
-import { acceptedPlan, assertAcceptedPlan, needsHumanPlan } from './plan-review';
+import { acceptedPlan, assertAcceptedPlan, needsHumanPlan, reviewToolBindings } from './plan-review';
+import { recoverableDefinitions } from './definition-recovery';
 import { digest } from '../runtime/validation';
 import { recoverablePlanningDraft } from './planning-recovery';
 import { MAX_RUN_MS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type MissionLifecycleStatus, type StoredRun } from './contracts';
@@ -28,6 +29,7 @@ function recordTerminal(state:RuntimeState,record:StoredRun) { if(terminal(recor
 function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun['status']) {
   if(concluded(status))return true;
   if(status!=='blocked'||record.workflow?.awaitingApproval)return false;
+  if(recoverableDefinitions(state,record))return false;
   return !(record.workflow?.step==='plan'&&canReplan(state,{...record,run:{...record.run,status}}));
 }
 export function projectedRun(record:StoredRun):ConductorRun {
@@ -133,6 +135,23 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorRecord(caller:Caller,id:string) { return structuredClone(ownedRun((await journal.head()).state,caller,id)); },
+    async conductorResumeDefinitions(caller:Caller,id:string,commandId:string,revision:number,actor:Identity) {
+      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may resume accepted definitions.',403);
+      return atomic('conductor-resume-definitions',state=>{
+        const record=ownedRun(state,caller,id),flow=record.workflow;
+        if(flow?.commands.includes(commandId))return {changed:false,value:record};
+        assertWorkspaceRevision(state.workspace,revision);
+        if(!flow||flow.commands.length>=100||!recoverableDefinitions(state,record))throw new RuntimeFailure('permission_denied','Recovery requires an unchanged accepted plan, an untouched workspace, and proof that no specialist or provider operation started.',409);
+        if(digest(reviewToolBindings(state,flow.review!.plan))!==digest(flow.review!.toolBindings)||flow.review!.plan.tasks.some(task=>!validGrant(state,task.agentId,task.toolId,id))||record.run.agents.some(agent=>!state.agents.some(item=>item.id===agent.id&&item.enabled&&item.missionIds.includes(id))))throw new RuntimeFailure('permission_denied','An accepted specialist or tool changed. Restore its reviewed access before resuming.',409);
+        (record.definitionResumptions??=[]).push({at:new Date().toISOString(),actor:actor.email,previousBlockers:[...record.run.blockers],previousLifecycle:record.lifecycle?structuredClone(record.lifecycle):undefined});
+        if(record.lifecycle?.ended)state.workspace={...cleanWorkspace(state.workspace),draft:structuredClone(record.mission!),activeMissionId:id,activeMissionStartedAt:record.run.createdAt};
+        record.lifecycle=undefined;record.run.status='specifying';record.run.blockers=[];record.run.updatedAt=new Date().toISOString();flow.commands.push(commandId);
+        record.run.agents=record.run.agents.map(agent=>agent.status==='blocked'?{...agent,status:'Ready to generate accepted definition'}:agent);
+        record.run.stages=record.run.stages.map(stage=>stage.id==='specifying'?{...stage,status:'pending',detail:'Resume accepted definitions after the verified pre-dispatch stop.'}:stage);
+        const mission=state.missions.find(item=>item.id===id);if(mission){mission.state='active';mission.lifecycleStatus=undefined;mission.finalizedAt=undefined;}
+        return {value:record};
+      });
+    },
     async conductorReplan(caller:Caller,id:string,commandId:string,actor:Identity) {
       requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may request a revised plan.',403);
       return atomic('conductor-replan',state=>{

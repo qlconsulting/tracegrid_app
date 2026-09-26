@@ -595,19 +595,6 @@ Use social sources strongly for:
 - signal detection
 - trend monitoring
 
-Use GRIDICON as a measurement layer on validated quotations:
-
-- attach GRIDICON only after a6 validation passes
-- attach at most once per validated quotation
-- attach only for languages in the 19-language covered set plus English
-- never attach for private-channel content (WhatsApp, Signal, Discord, Telegram, WeChat)
-- read GRIDICON's compound valence for direction, framework_category for lexical framing, and cross_cultural_group for cross-lingual peer anchoring
-- state every divergence between agent judgment and GRIDICON explicitly
-- never treat framework_category as evidence, intent, confidence, or a mission-level verdict
-- never aggregate GRIDICON scores across quotations, sources, countries, or missions into a single number
-- preserve the boundary_notice string verbatim in every downstream serialization
-- follow the hard governance lock in `docs/governance/gridicon-lock.md`; only `automation/gridicon-weekly.mjs` may promote lexicon changes without owner review
-
 Use caution when inferring:
 
 - public consensus
