@@ -263,6 +263,7 @@ Available tables (id → name → schema file):
 - `tblZUaIAgQCGrwhPNw8` → QA/QC Agent — Failure → `schema/table-tblZUaIAgQCGrwhPNw8.json` (SQL: `"bsefETWqluitbiLBUXL"."tblZUaIAgQCGrwhPNw8"`)
 - `tblnTP47x70Ck5NxOi4` → Sentiment Analysis Agent — Success → `schema/table-tblnTP47x70Ck5NxOi4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblnTP47x70Ck5NxOi4"`)
 - `tblfi4HjzZPtyegFzH4` → Sentiment Analysis Agent — Failure → `schema/table-tblfi4HjzZPtyegFzH4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblfi4HjzZPtyegFzH4"`)
+- `tblcrgK1sk5tjJEqxLN` → Combatant Media → `schema/table-tblcrgK1sk5tjJEqxLN.json` (SQL: `"bsefETWqluitbiLBUXL"."tblcrgK1sk5tjJEqxLN"`)
 - `tblJuD9N3rLLnbtoGW6` → Mission Conductor — Failure → `schema/table-tblJuD9N3rLLnbtoGW6.json` (SQL: `"bsefETWqluitbiLBUXL"."tblJuD9N3rLLnbtoGW6"`)
 - `tblxJ17aow4CuFJ7xCT` → Command Source Reference → `schema/table-tblxJ17aow4CuFJ7xCT.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxJ17aow4CuFJ7xCT"`)
 - `tblXUbv1nuRZxla9LFy` → Country PMESII → `schema/table-tblXUbv1nuRZxla9LFy.json` (SQL: `"bsefETWqluitbiLBUXL"."tblXUbv1nuRZxla9LFy"`)
@@ -272,6 +273,5 @@ Available tables (id → name → schema file):
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
 - `tble94fROeKDSeuBvtH` → Agent Contracts → `schema/table-tble94fROeKDSeuBvtH.json` (SQL: `"bsefETWqluitbiLBUXL"."tble94fROeKDSeuBvtH"`)
 - `tblGypZCq1UmEppkb7m` → Mission Repository → `schema/table-tblGypZCq1UmEppkb7m.json` (SQL: `"bsefETWqluitbiLBUXL"."tblGypZCq1UmEppkb7m"`)
-- `tblcrgK1sk5tjJEqxLN` → Combatant Media → `schema/table-tblcrgK1sk5tjJEqxLN.json` (SQL: `"bsefETWqluitbiLBUXL"."tblcrgK1sk5tjJEqxLN"`)
 - `tbliYanb8HSYMjajt6s` → Planning Agent — Failure → `schema/table-tbliYanb8HSYMjajt6s.json` (SQL: `"bsefETWqluitbiLBUXL"."tbliYanb8HSYMjajt6s"`)
 
