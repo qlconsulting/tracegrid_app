@@ -1,0 +1,18 @@
+{
+  "family": "Austronesian",
+  "source_note": "Representative NusaX-style samples (Indonesia/Java/Bali). Text is hand-curated for the sandbox; each row is a plain sentence, English gloss, expected sentiment polarity, and a linguistic feature tag.",
+  "samples": [
+    {"id": "aus-1", "language": "jav", "text": "Aku seneng banget karo kabar iki.", "gloss": "I am very happy about this news.", "expected_polarity": "positive", "feature": "content"},
+    {"id": "aus-2", "language": "jav", "text": "Ora becik yen ora ngerti carane.", "gloss": "It is not good if one does not understand how.", "expected_polarity": "negative", "feature": "negation"},
+    {"id": "aus-3", "language": "sun", "text": "Kuring kaget pisan ku beritana.", "gloss": "I am very shocked by the news.", "expected_polarity": "negative", "feature": "intensifier"},
+    {"id": "aus-4", "language": "sun", "text": "Cepet-cepet urang balik ka bumi.", "gloss": "We hurriedly go home (reduplication).", "expected_polarity": "neutral", "feature": "reduplication"},
+    {"id": "aus-5", "language": "ban", "text": "Iraga sedih pisan ring wewidangane.", "gloss": "We are very sad in the neighborhood.", "expected_polarity": "negative", "feature": "content"},
+    {"id": "aus-6", "language": "ban", "text": "Sing dadi lantas percaya orta punika.", "gloss": "Do not just believe that rumor.", "expected_polarity": "negative", "feature": "misinformation"},
+    {"id": "aus-7", "language": "ind", "text": "Kabar palsu itu sangat berbahaya bagi masyarakat.", "gloss": "That fake news is very dangerous for society.", "expected_polarity": "negative", "feature": "disinformation"},
+    {"id": "aus-8", "language": "ind", "text": "Pemerintah menyampaikan kebijakan baru dengan tenang.", "gloss": "The government presented a new policy calmly.", "expected_polarity": "neutral", "feature": "content"},
+    {"id": "aus-9", "language": "jav", "text": "Situasi iki ora aman lan mbebayani.", "gloss": "This situation is not safe and dangerous.", "expected_polarity": "negative", "feature": "threat"},
+    {"id": "aus-10", "language": "min", "text": "Awak den lah senang bana mancaliak nyo.", "gloss": "I am very happy to see her (Minangkabau).", "expected_polarity": "positive", "feature": "content"},
+    {"id": "aus-11", "language": "ace", "text": "Ureueng nyoe deuk pih hana tan surat.", "gloss": "This person keeps hiding without a letter (Acehnese).", "expected_polarity": "negative", "feature": "content"},
+    {"id": "aus-12", "language": "bug", "text": "Iyya masse-masse mattujue ri lino.", "gloss": "We hurried to the world (Buginese, reduplication).", "expected_polarity": "neutral", "feature": "reduplication"}
+  ]
+}
