@@ -15,4 +15,8 @@ The maintenance job emits up to five country-update proposals in its `conductor`
 The weekly review
 `automation/country-pmesii-weekly.mjs` supplies the Teable automation script. It reviews up to 180 cells due after seven days. The current 1,080-cell framework fits in seven daily batches; future growth needs a capacity review. Merging this source does not activate or update a deployed workflow. A sourced cell whose date is older than seven days is marked stale. The review leaves the guideline and the assessment text in place. Grant `AUTOMATION_TOKEN` and `PUBLIC_ORIGIN` only.
 
+## Active maintenance schedule
+
+Activated on September 26, 2026 under workflow `wfltF3oE6NTLguczU4Z`, **TraceGrid Country PMESII daily review**, daily at **09:20 America/Los_Angeles**. The trigger and script passed validation; the initial validation batch saved freshness reviews for 180 of the 1,080 cells. The workflow is active with no unpublished draft. Its first scheduled firing is September 26 at 09:20 Pacific. [Activation receipt](verification/2026-09-26-automation-activation.md).
+
 An administrator can align missing cells through `POST /api/country-pmesii` with `{"operation":"sync"}`. Sync adds missing cells and refreshes a guideline that changed in the catalog. It does not clear assessments. `{"operation":"review"}` runs the same staleness pass from the app.

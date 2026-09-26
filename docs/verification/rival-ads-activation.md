@@ -48,6 +48,10 @@ Only approved outlet identities and bounded, typed check timestamps, statuses an
 
 Verification: 57 focused context, automation and Conductor tests passed; scoped lint passed. A read-only check against the real table returned Kyiv Post's homepage check (`2026-09-25T00:23:48.440Z`, HTTP 200) and provider-reported ad check (`2026-09-25T00:23:44.356Z`) for a matching Ukraine task. No AI generation, provider collection, operational mission, scheduler replay or app publish was performed. TypeScript still reports the same seven pre-existing diagnostics outside this change. A readback confirmed the automation remains active with no draft.
 
+## Scheduled execution verified — 2026-09-26
+
+The first timer-driven execution is now confirmed: run `cmuh5csk106a9ya0bdiagcmof`, September 25, 2026 at 09:00 America/Los_Angeles (`2026-09-25T16:00:00.145Z`), succeeded. It reviewed eight rows, read advertising movement for all eight, and recorded zero monitor changes. Seven homepage responses were redirects or HTTP 403 and remain unconfirmed/unreachable; one returned HTTP 200. The workflow remains active with no draft and its existing credential binding unchanged. [Full activation inventory](2026-09-26-automation-activation.md).
+
 ## Implementation and verification
 
 - Corrected the app alias from the nonexistent `RIVAL_ADS_API_KEY` to the existing `RIVAL_ADDS_API_KEY`, without modifying the credential.

@@ -15,4 +15,8 @@ The job emits up to five country-update proposals in its `conductor` output. It 
 The scrub
 `automation/command-source-reference-weekly.mjs` supplies the Teable automation script. When scheduled daily, it checks the oldest due rows, including unchecked rows first. Its daily batch is at least 80 and grows to one seventh of the directory, capped at 120. The current 687-row catalog fits in seven daily batches; directories larger than 840 rows need a revised schedule or batch budget. The `waiting` output exposes the backlog. Redirects are not followed by this sandbox script. Grant `AUTOMATION_TOKEN` and `PUBLIC_ORIGIN` only. Do not grant the Rival Ads key to this automation. Merging this source does not activate or update a deployed workflow.
 
+## Active maintenance schedule
+
+Activated on September 26, 2026 under workflow `wflK1Rfm6oEhuCXjmAt`, **TraceGrid Command Source Reference daily scrub**, daily at **09:10 America/Los_Angeles**. The trigger and script passed validation; the initial validation batch saved 99 review timestamps across the 687-row directory. The workflow is active with no unpublished draft. Its first scheduled firing is September 26 at 09:10 Pacific. [Activation receipt](verification/2026-09-26-automation-activation.md).
+
 An administrator can align the table with the seed through `POST /api/command-source-reference` with `{"operation":"sync"}`. `{"operation":"scrub"}` checks up to 40 of the oldest rows using the app's public DNS, socket-pinning and redirect checks, stopping new checks before its 30-second read budget expires. Mission context reads cache the saved directory for 60 seconds. Neither operation talks to Rival Ads.
