@@ -12,6 +12,7 @@ import { applyChatPrefill,isChatField,requestSuggestionText } from '@/lib/traceg
 import type { PrefillField } from '@/lib/tracegrid/intake/prefill-contracts';
 import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
 import { SourceInput,intakeRequest as jsonRequest } from './intake/SourceInput';
+import { readApiJson } from '@/lib/tracegrid/api-response';
 
 type Descriptor=typeof descriptorKeys[number];
 const labels:Record<PrefillField,string>={name:'mission name',description:'proposed objective',startDate:'start date',endDate:'end date',focus:'collection focus',keywords:'keywords',sourceScope:'source scope',timeZone:'time zone',features:'analytical outputs',expectedDeliverable:'deliverable',searchTargets:'search targets',priority:'priority',confidence:'required confidence target',outputLanguage:'output language'};
@@ -49,7 +50,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   let requestId=operationIds.current.get(cacheKey);if(!requestId){requestId=crypto.randomUUID();operationIds.current.set(cacheKey,requestId);}
   let result=await jsonRequest({operation,requestId,mission:snapshot}) as StoredIntakeOperation;
   for(let attempt=0;result.status==='running'&&attempt<30;attempt++){
-   await new Promise(resolve=>setTimeout(resolve,2000));const response=await fetch(`/api/intake?requestId=${encodeURIComponent(result.id)}`,{cache:'no-store'});const saved=await response.json();if(!response.ok)throw new Error(saved.error?.message||saved.error||'The saved review is unavailable. Check again before requesting another generation.');result=saved;
+   await new Promise(resolve=>setTimeout(resolve,2000));const response=await fetch(`/api/intake?requestId=${encodeURIComponent(result.id)}`,{cache:'no-store'});result=await readApiJson<StoredIntakeOperation>(response,'The saved review is unavailable. Check again before requesting another generation.');
   }
   return result;
  }

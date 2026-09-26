@@ -8,9 +8,9 @@ import { safeFailure } from '../runtime/sanitize';
 import { hasKnownSkillAgents } from '../skills';
 import { generateAxiomPrompt } from './axiom';
 import type { PromptArtifact, Qualification, StoredIntakeOperation } from './contracts';
-import { executionRequestText,groundQualification,intakeSnapshot,missionRequestText, sourceText } from './qualification';
+import { executionRequestText,groundQualification,missionRequestText, sourceText } from './qualification';
 import { applyChatPrefill,requestSuggestionText } from './chat-prefill';
-import { digest } from '../runtime/validation';
+import { preparedIntakeDigest } from './receipt';
 import { SOURCE_REVIEW_CONTRACT_VERSION, INTAKE_REVIEW_CONTRACT_VERSION, type SourceReview } from './prefill-contracts';
 import { currentSearchHintsSchema } from '../search-hints';
 export function createIntakeService(store:ReturnType<typeof createDurableStore>,clients:{review:(mission:Mission,context:GenerationContext)=>Promise<Qualification>;prompt:(mission:Mission,qualification:Qualification,context:GenerationContext)=>Promise<PromptArtifact>;sourceReview?:(mission:Mission,context:GenerationContext)=>Promise<SourceReview>}={review:generateIntakeReview,prompt:generateAxiomPrompt,sourceReview:generateSourceReview}){
@@ -37,7 +37,7 @@ export function createIntakeService(store:ReturnType<typeof createDurableStore>,
     if(prepared!==mission){
      const {descriptors,objective,objectiveQuote,answer,chatUpdates}=record.qualification;
      record.qualification=groundQualification({descriptors,objective,objectiveQuote,answer,chatUpdates},prepared);
-     record.preparedDigest=digest(intakeSnapshot(prepared));
+     record.preparedDigest=preparedIntakeDigest(prepared);
     }
     if(operation==='cues')record.qualification={...record.qualification,ready:false};
     if(operation==='prompt'&&record.qualification.ready&&record.qualification.count>=3)record.prompt=await cognitive('prompt',context=>clients.prompt(prepared,record.qualification!,context));

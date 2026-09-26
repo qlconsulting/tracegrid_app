@@ -4,10 +4,11 @@ import { CloudUpload,Link2,FileText,File,Trash2,Info,Loader2,AlertCircle,CheckCi
 import { useWorkspace } from '../WorkspaceProvider';
 import type { Mission } from '@/lib/tracegrid/intelligence-types';
 import { humanDraftEdit } from '@/lib/tracegrid/intake/prefill';
+import { readApiJson } from '@/lib/tracegrid/api-response';
 
 type Inputs=NonNullable<NonNullable<Mission['intake']>['sourceDrafts']>;
 export function sourceInputs(mission:Mission):Inputs{return mission.intake?.sourceDrafts??{tab:mission.contentSource?.kind??(mission.intake?.sourceRequest?.url?'url':mission.supportingMaterial?'text':'file'),purpose:'source-material',url:mission.intake?.sourceRequest?.url??mission.contentSource?.url??'',text:mission.contentSource?.kind==='file'||mission.contentSource?.kind==='url'?'':mission.supportingMaterial??'',request:'',...(mission.contentSource?.kind==='file'?{fileName:mission.contentSource.name}:{})};}
-export async function intakeRequest(body:object|FormData):Promise<any>{const response=await fetch('/api/intake',{method:'POST',...(body instanceof FormData?{body}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});const data=await response.json();if(!response.ok){const error=new Error(data.error?.message||data.error||'Source preparation could not be confirmed. Your inputs are retained.');Object.assign(error,{recovery:data.recovery});throw error;}return data;}
+export async function intakeRequest(body:object|FormData):Promise<any>{const response=await fetch('/api/intake',{method:'POST',...(body instanceof FormData?{body}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});return readApiJson(response,'Source preparation could not be confirmed.');}
 const tabs=[{id:'file',label:'Intelligence Products',description:'PDF, DOCX, PPTX, TXT, MD, CSV',Icon:CloudUpload},{id:'url',label:'External Signals',description:'Public webpages and documents',Icon:Link2},{id:'text',label:'Direct Entry',description:'Source text or mission requests',Icon:FileText}] as const;
 export function SourceInput({disabled,onBusyChange}:{disabled:boolean;onBusyChange:(value:boolean)=>void}){
  const {workspace,updateDraft,ready}=useWorkspace();const mission=workspace.draft;const input=sourceInputs(mission);const latest=useRef(mission);useLayoutEffect(()=>{latest.current=mission;},[mission]);

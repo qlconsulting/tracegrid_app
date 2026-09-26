@@ -16,6 +16,7 @@ import { prefillFields } from '@/lib/tracegrid/intake/prefill-contracts';
 import { executionRequestText } from '@/lib/tracegrid/intake/qualification';
 import { missionReadinessErrors } from '@/lib/tracegrid/intake/draft';
 import { chatText } from '@/lib/tracegrid/intake/chat-prefill';
+import { readApiJson } from '@/lib/tracegrid/api-response';
 
 export default function MissionIntake(){
  const router=useRouter();const {workspace,updateDraft,saveDraft,savePlan,resetWorkspace,ready,saving}=useWorkspace();const mission=workspace.draft;
@@ -23,9 +24,9 @@ export default function MissionIntake(){
  const [isGenerating,setIsGenerating]=useState(false),[error,setError]=useState(''),[showRequirements,setShowRequirements]=useState(false);
  const [runId,setRunId]=useState(''),[autoStart,setAutoStart]=useState(false),[preflight,setPreflight]=useState(null),[intakeBusy,setIntakeBusy]=useState(false);
  const preparation=useRef(null),launching=useRef(false),pendingStart=useRef(null),lastWorkspaceRevision=useRef(-1);
- useEffect(()=>{if(lastWorkspaceRevision.current===workspace.revision)return;lastWorkspaceRevision.current=workspace.revision;setError('');},[workspace.revision]);
+ useEffect(()=>{if(lastWorkspaceRevision.current===workspace.revision)return;lastWorkspaceRevision.current=workspace.revision;if(!pendingStart.current)setError('');},[workspace.revision]);
  useEffect(()=>{const params=new URL(window.location.href).searchParams;setRunId(params.get('run')||'');setCancelledNotice(params.get('cancelled')==='1');},[]);
- useEffect(()=>{if(runId)return;let cancelled=false;fetch('/api/missions',{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error?.message||'Mission readiness could not be loaded.');if(!cancelled){setPreflight(data.capabilities);}}).catch(failure=>{if(!cancelled)setError(failure.message);});return()=>{cancelled=true;};},[runId]);
+ useEffect(()=>{if(runId)return;let cancelled=false;fetch('/api/missions',{cache:'no-store'}).then(async response=>{const data=await readApiJson(response,'Mission readiness could not be loaded.');if(!cancelled){setPreflight(data.capabilities);}}).catch(failure=>{if(!cancelled)setError(failure.message);});return()=>{cancelled=true;};},[runId]);
  const openRun=(id,start=false)=>{setCancelledNotice(false);setAutoStart(start);setRunId(id);window.history.replaceState(null,'',id?`/mission?run=${encodeURIComponent(id)}`:'/mission');};
  const updateField=(key,value)=>updateDraft(current=>({...current,[key]:value,...(prefillFields.includes(key)?{intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,humanFields:[...new Set([...(current.intake?.humanFields||[]),key])]}}:{})}));
  const hasDraft=Boolean(mission.name||mission.description||mission.supportingMaterial||mission.keywords?.length||mission.focus?.length||mission.sourceScope?.explicit||mission.intake);

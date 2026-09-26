@@ -24,6 +24,12 @@ On 2026-09-26 the owner reported that Google verification was not working proper
 - Network failures restore the sign-in controls and show an error. Successful sign-in retains the fresh-workspace boundary below.
 - A live automated-browser check encountered CloudFilt's block page. This does not establish whether the owner's own browser is blocked; the exact reported Google error still needs confirmation.
 
+## Mission API session errors
+
+The owner's 2026-09-26 mission execution report exposed API fetches following expired-session redirects into the HTML login page. Preserve native authentication while returning an HTTP 401 JSON `authentication_required` error for protected `/api/` requests. Normal page navigation still redirects to sign-in, and the public OAuth callbacks and exact machine-authenticated Conductor endpoint keep their existing handling.
+
+The mission client must validate response format before parsing and preserve its current inputs when an API request fails. A sign-in error offers a dismissible draft download and explicit sign-in link; it never navigates away, resumes work, or replays submission automatically. The fresh-sign-in workspace rules below remain in force.
+
 ## Approved fresh-session workspace behavior
 
 On 2026-09-26 the owner requested a blank slate after every logout/relogin or required sign-in, with saved missions selected explicitly for reference. This is an additional owner-requested exception to the scaffold-only guidance: preserve native authentication and extend successful sign-in/logout boundaries with a workspace nonce.

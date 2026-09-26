@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyJWT } from "./lib/auth";
 import { publicUrl } from "./lib/public-url";
+import { SESSION_REQUIRED_MESSAGE } from './lib/tracegrid/api-response';
 import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSessionToken } from "./lib/tracegrid/preview-session";
 
 import { isConductorMachineRoute } from './lib/tracegrid/conductor/path';
@@ -25,7 +26,13 @@ function redirectToLogin(request: NextRequest) {
   // sandbox's internal address, which the browser cannot reach.
   const loginUrl = publicUrl(request, "/login");
   loginUrl.searchParams.set("from", request.nextUrl.pathname);
-  const response = NextResponse.redirect(loginUrl);
+  // API callers must receive JSON, not follow a redirect into the HTML login
+  // page. Page navigation still uses the native sign-in redirect.
+  const response = request.nextUrl.pathname.startsWith('/api/')
+    ? NextResponse.json({ error: { code: 'authentication_required', message: SESSION_REQUIRED_MESSAGE } }, {
+        status: 401, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization' },
+      })
+    : NextResponse.redirect(loginUrl);
   response.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0, secure: true, sameSite: "lax" });
   response.cookies.set(SESSION_COOKIE, "", { path: "/", maxAge: 0, secure: true, sameSite: "none", partitioned: true });
   return response;

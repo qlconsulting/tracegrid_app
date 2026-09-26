@@ -8,6 +8,7 @@ import type { MissionView } from '@/lib/tracegrid/conductor/interactive';
 import { hasReviewedMissionResult } from '@/lib/tracegrid/conductor/outcome';
 import { MissionCancelControl } from './MissionCancelControl';
 import { missionCommand } from './mission-command';
+import { readApiJson } from '@/lib/tracegrid/api-response';
 export { missionCommand } from './mission-command';
 const panel='rounded-xl border border-slate-800 bg-slate-950/30 p-5';
 export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Mission intake'}:{runId:string;autoStart?:boolean;onClose:()=>void;closeLabel?:string}) {
@@ -17,7 +18,7 @@ export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Missio
   const accept=useCallback((next:MissionView)=>{if(alive.current)setView(current=>current&&(current.run.updatedAt>next.run.updatedAt||current.run.updatedAt===next.run.updatedAt&&(current.execution==='terminal'&&next.execution!=='terminal'||current.cancellation&&!next.cancellation))?current:next);},[]);
   const refresh=useCallback(async()=>{
     const response=await fetch(`/api/missions?runId=${encodeURIComponent(runId)}`,{cache:'no-store',signal:AbortSignal.timeout(20000)});
-    const next=await response.json();if(!response.ok)throw new Error(next.error?.message??'Live mission status is unavailable.');accept(next);return next as MissionView;
+    const next=await readApiJson<MissionView>(response,'Live mission status is unavailable.');accept(next);return next;
   },[runId,accept]);
   const drive=useCallback(async()=>{
     if(running.current)return;running.current=true;stopRequested.current=false;setDriving(true);setError('');

@@ -145,7 +145,7 @@ async function finish(test, name) {
     t.state.failWorkspace = true;
     await confirm(t.page);
     await t.page.waitForURL(url => url.searchParams.get('cancelled') === '1');
-    await t.page.getByText('Saved workspace is unavailable.', { exact: false }).waitFor();
+    await t.page.getByText('Controlled workspace read failure.', { exact: false }).waitFor();
     assert.equal(await t.page.getByRole('textbox', { name: 'Mission Name', exact: true }).isDisabled(), true);
     assert.equal(await t.page.getByRole('button', { name: 'Run mission', exact: true }).isDisabled(), true);
     assert.equal(await t.page.getByRole('status', { name: 'Mission cancelled', exact: true }).count(), 0);

@@ -2,13 +2,14 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Registry } from "@/lib/tracegrid/runtime/contracts";
 import { activeConductorRun, conductorIsLive } from "@/lib/tracegrid/conductor-surface";
+import { readApiJson } from '@/lib/tracegrid/api-response';
 type Readiness = { ready: boolean; canConfigure: boolean; canExecute: boolean; dependencies: { id: string; status: string; message: string }[]; providerSmokeTest?: string };
 const emptyRegistry: Registry = { connections: [], tools: [], grants: [], agents: [], missions: [], tasks: [], invocations: [], evidence: [], handoffs: [] };
 type State = { readiness: Readiness | null; registry: Registry; error: string; loading: boolean; refresh: () => Promise<void> };
 const Context = createContext<State>({ readiness: null, registry: emptyRegistry, error: "", loading: true, refresh: async () => undefined });
 export async function runtimeCommand(command: unknown) {
   const response = await fetch("/api/runtime", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(command) });
-  const data = await response.json(); if (!response.ok) throw new Error(data.error?.message ?? "The runtime operation is unavailable.");
+  const data = await readApiJson(response, 'The runtime operation is unavailable.');
   window.dispatchEvent(new Event("tracegrid-runtime-updated")); return data;
 }
 export function RuntimeRegistryProvider({ children }: { children: ReactNode }) {
@@ -21,8 +22,7 @@ export function RuntimeRegistryProvider({ children }: { children: ReactNode }) {
       setState(current => ({ ...current, loading: true }));
       try {
         const response = await fetch("/api/runtime?view=registry", { cache: "no-store" });
-        if (!response.ok) throw new Error("The durable runtime registry could not be loaded.");
-        const result = await response.json();
+        const result = await readApiJson(response, 'The durable runtime registry could not be loaded.');
         setState({ readiness: result.readiness, registry: result.registry, error: "", loading: false });
       } catch (failure) { setState({ readiness: null, registry: emptyRegistry, error: failure instanceof Error ? failure.message : "The runtime is unavailable.", loading: false }); }
     })().finally(() => { pending.current = null; });
