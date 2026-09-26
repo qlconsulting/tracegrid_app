@@ -50,10 +50,12 @@ test('source fallback uses grounded ingestion findings and withholds absent or i
   const review = groundSourceReview(raw, mission);
   assert.equal(review.suggestions.name?.value, 'Harbor Transit — ferry maintenance');
   const unsupported = groundSourceReview({ ...raw, ingestion: undefined, descriptors: { ...raw.descriptors, what: { value: 'secret military operation', quote: text, origin: 'source' } } }, mission);
-  assert.equal(unsupported.suggestions.name, null);
-  assert.equal(unsupported.suggestions.description, null);
+  assert.equal(unsupported.suggestions.name?.value, 'Harbor Transit — ferry maintenance');
+  assert.equal(unsupported.suggestions.name?.value.includes('secret'), false);
+  assert.match(unsupported.suggestions.description?.value ?? '', /ferry maintenance/);
   const onlyLocation = groundSourceReview({ ...raw, ingestion: undefined, descriptors: { ...raw.descriptors, where: cue('Vancouver', 'source') } }, mission);
-  assert.equal(onlyLocation.suggestions.name, null);
+  assert.equal(onlyLocation.suggestions.name?.value, 'Harbor Transit — ferry maintenance');
+  assert.notEqual(onlyLocation.suggestions.name?.value, 'Vancouver');
 });
 
 test('manual Who and What fill name and description without chat or adopting a guessed objective', () => {

@@ -8,6 +8,7 @@ import { missionSchema } from '../intelligence-types';
 import { readConductorBody, traceGridCaller } from './auth';
 import { withConductorScope } from './scope';
 import { localMissionInput } from './local-input';
+import { stripSuggestionLabels, withoutSuggestionLabels } from '../intake/suggestion-labels';
 import { projectedRun } from './store';
 import { terminal } from './contracts';
 import { repositoryFromRun } from '../mission-repository';
@@ -63,8 +64,9 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         const action=input.data;
         if(action.action==='start') {
           const qualified=action.mission.intake?await store.intakeReady(actor,action.mission):undefined;
-          const missionInput=localMissionInput(action.mission);if(qualified?.qualification?.objective)missionInput.missionRequest.objective=qualified.qualification.objectiveQuote??qualified.qualification.objective;
-          const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,action.mission,action.revision);
+          const mission=withoutSuggestionLabels(action.mission);
+          const missionInput=localMissionInput(mission);if(qualified?.qualification?.objective)missionInput.missionRequest.objective=stripSuggestionLabels(qualified.qualification.objectiveQuote??qualified.qualification.objective);
+          const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,mission,action.revision);
           return reply(await service.view(caller,reservation.record.run.id));
         }
         if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}

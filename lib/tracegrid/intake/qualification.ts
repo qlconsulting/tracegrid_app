@@ -2,7 +2,7 @@ import { descriptorKeys, qualificationModelSchema, type Qualification } from './
 import type { Mission } from '../intelligence-types';
 import { missionWindow } from './window';
 import { groundChatUpdates,isChatField,requestSuggestionText } from './chat-prefill';
-import { completeCoreSuggestions } from './suggestion-completion';
+import { absorbReportedSubject, completeCoreSuggestions, completeSupportedIntake } from './suggestion-completion';
 import { coherentCue, coherentSpan } from './coherence';
 import { isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
 const clean=(value:string)=>value.replace(/\s+/g,' ').trim();
@@ -33,7 +33,7 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  const suggestionSource=requestSuggestionText(mission);
  const canSuggest=coherentSpan(suggestionSource);
  const suggestions=canSuggest?groundChatUpdates(parsed.chatUpdates,mission)??{suggestions:{}}:{suggestions:{}};
- if(canSuggest)completeCoreSuggestions(suggestionSource,suggestions.suggestions,descriptors,'request');
+ if(canSuggest){const suggestionCues=structuredClone(descriptors);absorbReportedSubject(suggestionSource,suggestionCues,'request');completeCoreSuggestions(suggestionSource,suggestions.suggestions,suggestionCues,'request');completeSupportedIntake(suggestionSource,suggestions.suggestions,suggestionCues,'request');}
  const chatUpdates=Object.keys(suggestions.suggestions).length||suggestions.clearFields?.length?suggestions:undefined;
  return {...parsed,chatUpdates,descriptors,objective,objectiveQuote:objective?parsed.objectiveQuote:null,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. You can refine the mission further or continue.`:clarifications.join(' ')};
 }

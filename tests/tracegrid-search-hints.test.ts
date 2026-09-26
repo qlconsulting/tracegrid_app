@@ -46,7 +46,7 @@ test('search-target changes and removals invalidate preparation while preserving
 });
 
 test('automatic keyword proposals stay within five while manual keywords and supplemental targets remain authoritative',()=>{
- const terms=[...keywords,'Foxtrot','Golf'],quote=terms.join(' '),base={...mission(),keywords:[],searchTargets:targets,supportingMaterial:quote,intake:{axiomEnabled:false,draft:`Search for ${quote}.`}};
+ const terms=[...keywords,'Foxtrot','Golf'],quote=`Assess the public report for ${terms.join(' ')}.`,base={...mission(),keywords:[],searchTargets:targets,supportingMaterial:quote,intake:{axiomEnabled:false,draft:`Search for ${quote}`}};
  const review=groundSourceReview({summary:'Controlled terms only.',descriptors:{who:null,what:null,when:null,where:null,why:null},suggestions:{...Object.fromEntries(prefillFields.map(field=>[field,null])),keywords:{value:terms,quote}}},base);
  assert.equal(review.suggestions.keywords?.value.length,5);assert.equal(applySourcePrefill(base,review,randomUUID()).keywords?.length,5);assert.deepEqual(proposedKeywords(['Alpha','alpha',...terms]),keywords);
  const chat=applyChatPrefill(base,{suggestions:{keywords:{value:terms,quote}}});assert.equal(chat.keywords?.length,5);assert.deepEqual(chat.searchTargets,targets);

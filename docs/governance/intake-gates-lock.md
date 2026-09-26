@@ -29,8 +29,11 @@ Call sites outside this list still have to keep the gates wired. The lock test c
 - An incoherent or unsupported ingested source stays attached to the mission and to conductor generation so it can be validated.
 - That source is not factual merely because it was ingested. It does not fill intake fields and does not set the collection window, source scope, analytical outputs, priority, confidence, or deliverable.
 - A coherent human request may still examine the attached reference and set the window, scope, and deliverable directly.
-- Coherent, claim-free ingested text may still fill empty intake fields.
-- Priority, confidence, and translation stay human-directed.
+- Coherent, claim-free ingested text may still fill empty intake fields that the text explicitly supports, including a mission name and description drawn from a reported subject.
+- A field the user has filled or later edited stays final for that run. A new mission intake clears those locks. Clearing the browser session cache does the same for an unsaved draft.
+- `(Suggested Mission)` is a display mark beside a conductor-filled mission name and description. It is not stored in the field and is removed from the execution request, objective, keywords, search targets, and deliverable specifics.
+- One publication date is not a collection window. An explicit from/to range may fill empty dates. Private channels are never selected.
+- Priority and confidence stay human-directed. Output language is filled only from an explicit translation request.
 
 ## What is prohibited without explicit owner approval
 

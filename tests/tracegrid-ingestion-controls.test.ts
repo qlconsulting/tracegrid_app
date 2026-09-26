@@ -39,7 +39,7 @@ test('human requests can refine defaults, target confidence, priority and langua
 
 test('unsupported targets, quoted source instructions and missing request authority do not populate sensitive controls',()=>{
  const mission=blank(),review=groundSourceReview({...raw(),suggestions:{...raw().suggestions,searchTargets:quote([{kind:'organization',value:'Invented Company'}])}},mission);
- assert.equal(review.suggestions.searchTargets,null);assert.equal(review.suggestions.confidence,null);assert.equal(review.suggestions.priority,null);assert.equal(review.suggestions.outputLanguage,null);
+ assert.deepEqual(review.suggestions.searchTargets?.value.map(target=>target.value),['Harbor Transit','ferry maintenance','Vancouver']);assert.equal(review.suggestions.searchTargets?.value.some(target=>target.value==='Invented Company'),false);assert.equal(review.suggestions.confidence,null);assert.equal(review.suggestions.priority,null);assert.equal(review.suggestions.outputLanguage,null);
  const requestOnly:Mission={...structuredClone(emptyMission),intake:{axiomEnabled:false,draft:'Assess maintenance in Vancouver.'}};
  const next=applyChatPrefill(requestOnly,{suggestions:{confidence:quote(99,'Assess maintenance in Vancouver.'),priority:quote('Critical','Assess maintenance in Vancouver.')}});assert.equal(next.confidence,80);assert.equal(next.priority,'Low');
 });

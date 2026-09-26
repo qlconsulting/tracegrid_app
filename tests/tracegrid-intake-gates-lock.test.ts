@@ -18,17 +18,17 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/intake-gates.ts':
     'a184d56aca5fae0d5727e92933230d7a76542356514874c99e806ba3afefd0c7',
   'lib/tracegrid/intake/qualification.ts':
-    '4d02c96b55a03a128a59fe5f321c871477738d8b62c35b61e7b097cf1f01ed2a',
+    '5f165e7e7709405d32bb61d91fa9216192aefd50f2dd2d4f4159361edee0b3f4',
   'lib/tracegrid/intake/ingestion-analysis.ts':
     'f544f7a0100be4025b8590edfb35197d096d973fd7033bcd66cf0c8c7ee80b99',
   'lib/tracegrid/intake/suggestion-grounding.ts':
     'f9b8d40472b4989cf9b2890b009e91355a8e6affb15db9c00bf85f92e05b4461',
   'lib/tracegrid/intake/prefill.ts':
-    '09ca4f5851b018b586201211fcd6b7bb95a40a82a43f3b085f9d808dd110e772',
+    'f50b2ebe47643de59cb22910b8c6da33226712d4ad5cc34b525f3b1df883ca85',
   'lib/tracegrid/intake/chat-prefill.ts':
     '2efcc47868a99b08bdecdacc13eb862c76088fc055f9829331f7d8eed809e2ad',
   'lib/tracegrid/intake/suggestion-completion.ts':
-    '2a53b06c7191d946cedec4cff5b1d87878f7397e51bef727a67281e85d82a899',
+    'fed1dd2ac6f2bde99d2f814848a9539f50bb7f1daea5256d71e87154eb76ff37',
   'lib/tracegrid/intake/prefill-contracts.ts':
     'e7a048896320ba8c701ab565350708dca06ad493d0d3f061a2a68fa7dd1a707e',
 };
