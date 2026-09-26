@@ -10,7 +10,7 @@ import type { GridiconHandoffBlock } from '@/lib/tracegrid/vader/gridicon-handof
  */
 export function GridiconBadge({ gridicon }: { gridicon?: GridiconHandoffBlock | null }) {
   if (!gridicon) return null;
-  const { polarity, framework_category, confidence, language, cross_cultural_group, activated_tokens } = gridicon;
+  const { polarity, framework_category, confidence, language, cross_cultural_group, activated_tokens, boundary_notice } = gridicon;
   const compoundLabel = polarity.compound > 0 ? '+' + polarity.compound.toFixed(4) : polarity.compound.toFixed(4);
   return (
     <section
@@ -61,8 +61,7 @@ export function GridiconBadge({ gridicon }: { gridicon?: GridiconHandoffBlock | 
         </div>
       )}
       <p className="text-[10px] italic text-slate-500 dark:text-slate-400 leading-snug">
-        Measurement only. Not evidence, not intent, not confidence in the doctrinal sense. See{' '}
-        <span className="underline">docs/governance/gridicon-lock.md</span>.
+        {boundary_notice} See <span className="underline">docs/governance/gridicon-lock.md</span>.
       </p>
     </section>
   );

@@ -20,7 +20,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/vader/gridicon-handoff.ts':
     '7400229dd2d2e50532d60631a288306828bb55d0d4cc1176d04a9262d97cd68e',
   'components/tracegrid/GridiconBadge.tsx':
-    '63a2ad16d48cb821cc1f34961dcc65f4875bc5ac0d33229f53f1a7f665028a3b',
+    '3bb9282999c6158815c4dbe92bc5228661b2682f6af78bc881ec371601677837',
 };
 
 function hashFile(relPath: string): string {
