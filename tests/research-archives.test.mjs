@@ -27,7 +27,22 @@ test('a clean checkout restores all eight inputs exactly and a second restore ch
       assert.equal(original.length, file.bytes);
       assert.equal(createHash('sha256').update(original).digest('hex'), file.sha256);
     }
+    const ignore = readFileSync(join(root, '.gitignore'), 'utf8');
+    for (const file of manifest.files) assert(ignore.split('\n').includes(`/${file.path}`));
+    assert(!ignore.includes('.br.base64'));
     assert.deepEqual(restoreResearchData(root), { verified: 8, restored: 0 });
+    assert.equal(readFileSync(join(root, '.gitignore'), 'utf8'), ignore);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('restoration retains existing ignore rules when a sandbox regenerates its scaffold', () => {
+  const root = isolated();
+  try {
+    writeFileSync(join(root, '.gitignore'), 'node_modules\n.env*');
+    restoreResearchData(root);
+    const ignore = readFileSync(join(root, '.gitignore'), 'utf8');
+    assert(ignore.startsWith('node_modules\n.env*\n'));
+    for (const file of manifest.files) assert(ignore.split('\n').includes(`/${file.path}`));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

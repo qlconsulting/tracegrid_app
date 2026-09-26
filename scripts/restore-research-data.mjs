@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brotliDecompressSync } from 'node:zlib';
@@ -7,7 +7,7 @@ import { brotliDecompressSync } from 'node:zlib';
 export const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 function projectFile(root, name) {
-  if (typeof name !== 'string' || !name.startsWith('data/') || name.includes('\\') || name.split('/').includes('..')) throw new Error('Invalid research archive path.');
+  if (typeof name !== 'string' || !/^data\/[A-Za-z0-9_./-]+$/.test(name) || name.split('/').includes('..')) throw new Error('Invalid research archive path.');
   const path = resolve(root, name), within = relative(resolve(root), path);
   if (isAbsolute(within) || within.startsWith('..')) throw new Error('Research archive path leaves the project.');
   return path;
@@ -40,6 +40,14 @@ export function restoreResearchData(root = projectRoot) {
       restored++;
     } finally { if (existsSync(temporary)) unlinkSync(temporary); }
   }
+  // The platform may regenerate its scaffold .gitignore on a fresh sandbox.
+  // Keep restored inputs out of the next source upload without changing any
+  // existing ignore rules or excluding their tracked text archives.
+  const ignoreFile = resolve(root, '.gitignore');
+  const ignore = existsSync(ignoreFile) ? readFileSync(ignoreFile, 'utf8') : '';
+  const rules = new Set(ignore.split(/\r?\n/));
+  const missing = manifest.files.map(entry => `/${entry.path}`).filter(rule => !rules.has(rule));
+  if (missing.length) appendFileSync(ignoreFile, `${ignore && !ignore.endsWith('\n') ? '\n' : ''}${missing.join('\n')}\n`);
   return { verified: manifest.files.length, restored };
 }
 
