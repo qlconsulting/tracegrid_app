@@ -175,31 +175,67 @@ test('GridiconBadge renders every required governance element', () => {
   assert.doesNotMatch(source, /text-red-|bg-red-|text-green-|bg-green-|text-emerald-|bg-emerald-/);
 });
 
-test('weekly automation documents its exception and never touches other governed files', () => {
+test('weekly automation restricts auto-promotion to the lexicon JSON', () => {
   const source = readFileSync(join(REPO_ROOT, 'automation/gridicon-weekly.mjs'), 'utf-8');
   assert.match(source, /Weekly GRIDICON regeneration/);
   assert.match(source, /governance/);
   assert.match(source, /docs\/verification\//);
   assert.match(source, /gridicon-lock\.md/);
   assert.match(source, /auto_promoted/);
-  // Only these five governed files are auto-promoted.
+  assert.match(source, /AUTO_PROMOTABLE_PATHS/);
+  assert.match(source, /boundary_violation/);
+  assert.match(source, /refusing to auto-promote/);
+  // Every governed file the automation tracks must be listed as a string.
   for (const rel of [
     'src/localization_sandbox/gridicon_production_lexicon.json',
     'lib/tracegrid/vader/gridicon-lexicon.ts',
     'lib/tracegrid/vader/gridicon-score.ts',
     'lib/tracegrid/vader/gridicon-handoff.ts',
+    'lib/tracegrid/vader/gridicon-deliverables.ts',
     'components/tracegrid/GridiconBadge.tsx',
+    'automation/gridicon-weekly.mjs',
+    'docs/governance/gridicon-lock.md',
+    'tests/tracegrid-gridicon-behavior.test.ts',
   ]) {
     assert.ok(source.includes(rel), `weekly automation must reference ${rel}`);
   }
+  // Only the lexicon JSON is in the auto-promotable set.
+  const autoBlock = source.match(/AUTO_PROMOTABLE_PATHS\s*=\s*\[([^\]]*)\]/);
+  assert.ok(autoBlock, 'AUTO_PROMOTABLE_PATHS array must be visible');
+  const inside = autoBlock![1];
+  assert.match(inside, /'src\/localization_sandbox\/gridicon_production_lexicon\.json'/);
+  assert.doesNotMatch(inside, /gridicon-lexicon\.ts/);
+  assert.doesNotMatch(inside, /gridicon-score\.ts/);
+  assert.doesNotMatch(inside, /gridicon-handoff\.ts/);
+  assert.doesNotMatch(inside, /gridicon-deliverables\.ts/);
+  assert.doesNotMatch(inside, /GridiconBadge\.tsx/);
+  assert.doesNotMatch(inside, /gridicon-weekly\.mjs/);
+  assert.doesNotMatch(inside, /gridicon-lock\.md/);
+  assert.doesNotMatch(inside, /gridicon-behavior\.test\.ts/);
 });
 
-test('governance lock document records the weekly automation exception', () => {
+test('governance lock document records the weekly automation exception and lists every governed file', () => {
   const doc = readFileSync(join(REPO_ROOT, 'docs/governance/gridicon-lock.md'), 'utf-8');
   assert.match(doc, /Weekly automation exception/i);
   assert.match(doc, /automation\/gridicon-weekly\.mjs/);
   assert.match(doc, /auto-promote/);
   assert.match(doc, /docs\/verification/);
+  assert.match(doc, /Auto-promotable set = the lexicon JSON only/);
+  assert.match(doc, /AUTO_PROMOTABLE_PATHS/);
+  assert.match(doc, /boundary_violation/);
+  for (const rel of [
+    'src/localization_sandbox/gridicon_production_lexicon.json',
+    'lib/tracegrid/vader/gridicon-lexicon.ts',
+    'lib/tracegrid/vader/gridicon-score.ts',
+    'lib/tracegrid/vader/gridicon-handoff.ts',
+    'lib/tracegrid/vader/gridicon-deliverables.ts',
+    'components/tracegrid/GridiconBadge.tsx',
+    'automation/gridicon-weekly.mjs',
+    'docs/governance/gridicon-lock.md',
+    'tests/tracegrid-gridicon-behavior.test.ts',
+  ]) {
+    assert.ok(doc.includes(rel), `governance doc must list ${rel}`);
+  }
 });
 
 test('governance docs surface GRIDICON behavioural rules', () => {
