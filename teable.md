@@ -243,7 +243,6 @@ All Teable table schemas are stored as JSON files under the `schema/` directory 
 Available tables (id → name → schema file):
 
 - `tblZRqLl8NUQwMArRoY` → Mission Conductor — Success → `schema/table-tblZRqLl8NUQwMArRoY.json` (SQL: `"bsefETWqluitbiLBUXL"."tblZRqLl8NUQwMArRoY"`)
-- `tbliYanb8HSYMjajt6s` → Planning Agent — Failure → `schema/table-tbliYanb8HSYMjajt6s.json` (SQL: `"bsefETWqluitbiLBUXL"."tbliYanb8HSYMjajt6s"`)
 - `tbl8MZatXyrf8ADoN4C` → Browser Collector — Success → `schema/table-tbl8MZatXyrf8ADoN4C.json` (SQL: `"bsefETWqluitbiLBUXL"."tbl8MZatXyrf8ADoN4C"`)
 - `tblVOjTLH3w3A5wQcBz` → Browser Collector — Failure → `schema/table-tblVOjTLH3w3A5wQcBz.json` (SQL: `"bsefETWqluitbiLBUXL"."tblVOjTLH3w3A5wQcBz"`)
 - `tblfoKmu39YJ89aDFlP` → Signal Monitor — Success → `schema/table-tblfoKmu39YJ89aDFlP.json` (SQL: `"bsefETWqluitbiLBUXL"."tblfoKmu39YJ89aDFlP"`)
@@ -274,4 +273,5 @@ Available tables (id → name → schema file):
 - `tble94fROeKDSeuBvtH` → Agent Contracts → `schema/table-tble94fROeKDSeuBvtH.json` (SQL: `"bsefETWqluitbiLBUXL"."tble94fROeKDSeuBvtH"`)
 - `tblGypZCq1UmEppkb7m` → Mission Repository → `schema/table-tblGypZCq1UmEppkb7m.json` (SQL: `"bsefETWqluitbiLBUXL"."tblGypZCq1UmEppkb7m"`)
 - `tblcrgK1sk5tjJEqxLN` → Combatant Media → `schema/table-tblcrgK1sk5tjJEqxLN.json` (SQL: `"bsefETWqluitbiLBUXL"."tblcrgK1sk5tjJEqxLN"`)
+- `tbliYanb8HSYMjajt6s` → Planning Agent — Failure → `schema/table-tbliYanb8HSYMjajt6s.json` (SQL: `"bsefETWqluitbiLBUXL"."tbliYanb8HSYMjajt6s"`)
 
