@@ -16,7 +16,11 @@
     "test:tracegrid": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-ai.test.ts tests/tracegrid-runtime.test.ts tests/tracegrid-mcp.test.ts tests/tracegrid-mcp-oauth.test.ts tests/tracegrid-netlify.test.ts tests/tracegrid-providers.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-preview.test.ts tests/tracegrid-learning.test.ts tests/tracegrid-skills.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-public-source.test.ts tests/tracegrid-lifecycle.test.ts tests/tracegrid-deliverables.test.ts tests/tracegrid-search-hints.test.ts tests/tracegrid-direct-providers.test.ts tests/tracegrid-tool-access.test.ts",
     "test:conductor": "node --conditions=react-server --import tsx --test tests/tracegrid-conductor.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-source-retrieval.test.ts tests/tracegrid-lifecycle.test.ts",
     "test:vader": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-vader-sentiment.test.ts",
+<<<<<<< HEAD
     "test:gridicon": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-gridicon-lock.test.ts tests/tracegrid-gridicon-score.test.ts",
+=======
+    "test:gridicon": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-gridicon-lock.test.ts tests/tracegrid-gridicon-score.test.ts tests/tracegrid-gridicon-behavior.test.ts tests/tracegrid-gridicon-runtime.test.ts",
+>>>>>>> cursor/gridicon-runtime-wiring-0bd0
     "test:gridicon-lock": "node --conditions=react-server --import tsx --test tests/tracegrid-gridicon-lock.test.ts",
     "test:mission-review": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-source-review-contract.test.ts tests/tracegrid-intake-prefill.test.ts tests/tracegrid-intake-suggestions.test.ts tests/tracegrid-ingestion-controls.test.ts tests/tracegrid-intake.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-plan-review.test.ts tests/tracegrid-planning-contract.test.ts",
     "test:storage-live": "node --conditions=react-server --import tsx tests/tracegrid-storage-live.ts"
