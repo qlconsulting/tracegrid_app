@@ -17,9 +17,7 @@ import { recoverableDefinitions } from './definition-recovery';
 import { digest } from '../runtime/validation';
 import { recoverablePlanningDraft } from './planning-recovery';
 import { MAX_RUN_MS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type MissionLifecycleStatus, type StoredRun } from './contracts';
-
-/** Prepare and collect each take a step, and every waiting source is collected. Four collectors can each finish a large search before this bound stops the mission. */
-const MISSION_STEP_LIMIT = 8000;
+import { MISSION_STEP_LIMIT } from './source-handoff';
 export function ownedRun(state:RuntimeState,caller:Caller,id:string) {
   assertCaller(caller);const record=state.conductorRuns?.find(item=>item.run.id===id&&item.caller.subject===caller.subject&&item.caller.appId===caller.appId&&item.caller.baseId===caller.baseId);
   if(!record)throw new RuntimeFailure('permission_denied','The requested mission is unavailable to this caller.',404);return record;

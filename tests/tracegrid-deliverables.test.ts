@@ -50,6 +50,21 @@ test('a single-record report must affirm the named subject',()=>{
  verifyConsolidation(localMissionInput(mission('Research Summary')),[{id:'e1'}],report('Research Summary'));
 });
 
+test('a formatted report cites every validated source',()=>{
+ const input=localMissionInput(mission('Research Summary'));
+ const headings=deliverableProfiles['Research Summary'].headings;
+ const pack=(ids:string[],gaps:string[])=>({summary:'Harbor Ledger sources.',sections:[{feature:'evidence' as const,title:'Evidence',content:'Harbor Ledger.',evidenceIds:ids.slice(0,200)}],gaps,formattedReport:{format:'Research Summary' as const,sections:headings.map(title=>({title,content:'Harbor Ledger.',evidenceIds:ids.slice(0,200)}))}});
+ const two=[{id:'e1'},{id:'e2'}];
+ verifyConsolidation(input,two,pack(['e1','e2'],[]));
+ assert.throws(()=>verifyConsolidation(input,two,pack(['e1'],[])),/cite every validated source/);
+ const many=Array.from({length:201},(_,index)=>({id:`e${index}`}));
+ const cited=many.slice(0,200).map(item=>item.id);
+ assert.throws(()=>verifyConsolidation(input,many,pack(cited,[])),/does not cite/);
+ verifyConsolidation(input,many,pack(cited,['1 validated source is not cited.']));
+ const legacy=localMissionInput({...mission(),expectedDeliverable:undefined});
+ verifyConsolidation(legacy,two,{summary:'Recorded.',sections:[{feature:'evidence' as const,title:'Evidence',content:'Recorded.',evidenceIds:['e1']}],gaps:[]});
+});
+
 test('format and specifics edits invalidate preparation without becoming user objective or grounded descriptors',()=>{
  const before={...mission(),intake:{axiomEnabled:true,prompt:{master:'Controlled master prompt.',task:'Controlled task prompt.',rubric:'Controlled quality rubric.',model:'controlled',generatedAt:date},qualificationId:'saved-receipt'}};
  const changed=humanDraftEdit(before,{...before,expectedDeliverable:{format:'Talking Points',specifics:'Five concise points.'}});assert.notEqual(intakeFingerprint(before),intakeFingerprint(changed));assert.equal(changed.intake?.prompt,undefined);assert.equal(changed.intake?.qualificationId,undefined);assert.equal(missionRequestText(before),missionRequestText(changed));

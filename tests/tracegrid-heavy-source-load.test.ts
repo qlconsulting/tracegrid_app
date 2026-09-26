@@ -7,7 +7,7 @@ import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { featureIds, inputSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createInteractiveConductor } from '../lib/tracegrid/conductor/interactive';
 import type { ConductorClients, Phase } from '../lib/tracegrid/conductor/service';
-import { applyExternalSearchDirective, isExternalCollector, queueSourceReplicas, retaskReplica, searchesExternal, SOURCE_REPLICA_LIMIT, type HandoffTask } from '../lib/tracegrid/conductor/source-handoff';
+import { applyExternalSearchDirective, isExternalCollector, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, searchesExternal, SOURCE_REPLICA_LIMIT, type HandoffTask } from '../lib/tracegrid/conductor/source-handoff';
 import { qaReplicaQueue } from '../lib/tracegrid/conductor/qa-handoff';
 import { validationReplicaQueue } from '../lib/tracegrid/conductor/validation-handoff';
 import { deliverableProfiles } from '../lib/tracegrid/deliverables';
@@ -37,7 +37,7 @@ function sourceUrl(agentId: string, index: number) {
 
 type Parent = { agentId: string; toolId: string; sources: SourceId[]; found: string[] };
 
-function drain(parents: Parent[]) {
+function drain(parents: Parent[], pages: Record<string, unknown> = {}) {
   let tasks: HandoffTask[] = applyExternalSearchDirective(parents.map(parent => ({
     agentId: parent.agentId,
     toolId: parent.toolId,
@@ -47,6 +47,8 @@ function drain(parents: Parent[]) {
   const pending: Record<string, string[]> = {};
   const claimed = new Set<string>();
   const captured = new Set<string>();
+  const expanded = new Set<string>();
+  const fromPage = new Set<string>();
   const maxOpen: Record<string, number> = {};
   let index = 0;
   let guard = 0;
@@ -70,12 +72,25 @@ function drain(parents: Parent[]) {
     }
     if (task.duty === 'extract' && task.sourceRef) {
       captured.add(task.sourceRef);
+      if (!fromPage.has(task.sourceRef) && !expanded.has(task.sourceRef)) {
+        expanded.add(task.sourceRef);
+        const linked = pageLinks(pages[task.sourceRef]);
+        if (linked.length) {
+          const queued = queuePageLinks(tasks, index, linked, claimed);
+          tasks = queued.tasks;
+          for (const id of queued.opened) claimed.add(id);
+          for (const id of [...queued.opened, ...queued.waiting]) fromPage.add(id);
+          const waiting = pending[task.agentId] ?? [];
+          pending[task.agentId] = [...waiting, ...queued.waiting.filter(id => !waiting.includes(id))];
+          noteOpen(task.agentId);
+        }
+      }
       const waiting = (pending[task.agentId] ?? []).filter(id => !claimed.has(id));
       const sourceRef = waiting[0];
       if (sourceRef) {
         pending[task.agentId] = (pending[task.agentId] ?? []).filter(id => id !== sourceRef);
         claimed.add(sourceRef);
-        Object.assign(tasks[index], retaskReplica(task, sourceRef));
+        Object.assign(tasks[index], retaskReplica(task, sourceRef, fromPage.has(sourceRef)));
         noteOpen(task.agentId);
         continue;
       }
@@ -87,7 +102,7 @@ function drain(parents: Parent[]) {
 
 test('collectors capture every returned source and downstream queues keep the full set', () => {
   const started = Date.now();
-  const tally = { layouts: 0, sources: 0, captured: 0, missed: 0, overOpen: 0, overlapKept: 0, academicUnfanned: 0, validationKept: 0, qaKept: 0 };
+  const tally = { layouts: 0, sources: 0, captured: 0, missed: 0, overOpen: 0, overlapKept: 0, academicCaptured: 0, pageLinksCaptured: 0, secondHopBlocked: 0, validationKept: 0, qaKept: 0 };
   const samples: string[] = [];
   const layouts: { name: string; parents: (count: number) => Parent[] }[] = [
     { name: 'web', parents: count => [{ agentId: 'a3', toolId: 'pages', sources: ['web'], found: Array.from({ length: count }, (_, index) => sourceUrl('a3', index)) }] },
@@ -122,8 +137,18 @@ test('collectors capture every returned source and downstream queues keep the fu
   ]);
   if (overlap.captured.size === shared.length) tally.overlapKept += 1;
   else if (samples.length < 8) samples.push(`overlap captured ${overlap.captured.size}`);
-  const academic = drain([{ agentId: 'a7', toolId: 'records', sources: ['academic'], found: Array.from({ length: 40 }, (_, index) => sourceUrl('academic', index)) }]);
-  tally.academicUnfanned = academic.captured.size === 0 ? 40 : 0;
+  const academicFound = Array.from({ length: 40 }, (_, index) => sourceUrl('academic', index));
+  const academic = drain([{ agentId: 'a7', toolId: 'records', sources: ['academic'], found: academicFound }]);
+  tally.academicCaptured = academicFound.filter(id => academic.captured.has(id)).length;
+  const origin = sourceUrl('a3', 0);
+  const cited = [sourceUrl('a3', 1), sourceUrl('a3', 2), sourceUrl('a3', 3)];
+  const followed = drain(
+    [{ agentId: 'a3', toolId: 'pages', sources: ['web'], found: [origin] }],
+    { [origin]: { url: origin, text: `Harbor Ledger page ${origin}. See https://evidence.example.org/a3/item-3`, links: [cited[0], cited[1], 'http://evidence.example.org/clear', 'https://evidence.example/reserved', 'https://127.0.0.1/local'] }, [cited[0]]: { url: cited[0], links: ['https://evidence.example.org/a3/second-hop'] } },
+  );
+  const expectedPages = new Set([origin, ...cited]);
+  tally.pageLinksCaptured = [...expectedPages].every(id => followed.captured.has(id)) ? expectedPages.size : 0;
+  tally.secondHopBlocked = followed.captured.has('https://evidence.example.org/a3/second-hop') ? 0 : 1;
   for (const size of [1, 32, 33, 200, 500]) {
     const items = Array.from({ length: size }, (_, index) => index);
     if (validationReplicaQueue(items).length === size) tally.validationKept += 1;
@@ -133,7 +158,9 @@ test('collectors capture every returned source and downstream queues keep the fu
   assert.equal(tally.missed, 0);
   assert.equal(tally.overOpen, 0);
   assert.equal(tally.overlapKept, 1);
-  assert.equal(tally.academicUnfanned, 40);
+  assert.equal(tally.academicCaptured, 40);
+  assert.equal(tally.pageLinksCaptured, 4);
+  assert.equal(tally.secondHopBlocked, 1);
   assert.equal(tally.validationKept, 5);
   assert.equal(tally.qaKept, 5);
   assert.equal(tally.captured, tally.sources);
@@ -202,7 +229,7 @@ function liveEnvironment(item: Load) {
         return { report: 'Reviewed Harbor Ledger from the collected sources.', extractionEvidenceIds: rows.map((row: { id: string }) => row.id), artifacts: [] };
       }
       if (phase === 'consolidate') {
-        const ids = payload.evidence.map((row: { id: string }) => row.id).slice(0, 30);
+        const ids = payload.evidence.map((row: { id: string }) => row.id);
         const body = `Research Summary for Harbor Ledger. ${payload.evidence.length} sources were collected.`;
         return { summary: body, sections: expected.map(feature => ({ feature, title: feature, content: body, evidenceIds: ids })), gaps: [], formattedReport: { format, sections: deliverableProfiles[format].headings.map(title => ({ title, content: body, evidenceIds: ids })) } };
       }
@@ -217,6 +244,10 @@ function liveEnvironment(item: Load) {
       await permit.beforeDispatch();
       const query = String((args as { query?: string }).query ?? '');
       toolCalls.push({ query });
+      if (item.name === 'web-48' && query === 'https://evidence.example.org/a3/item-0') {
+        return { data: { ...page(query), links: ['https://evidence.example.org/a3/item-0/cited-a', 'https://evidence.example.org/a3/item-0/cited-b', 'http://evidence.example.org/a3/cleartext', 'https://evidence.example/reserved', 'https://user:pass@evidence.example.org/secret', 'https://127.0.0.1/local'] } };
+      }
+      if (query.startsWith('https://evidence.example.org/a3/item-0/cited-')) return { data: { ...page(query), links: ['https://evidence.example.org/a3/second-hop'] } };
       if (query.startsWith('https://')) return { data: page(query) };
       const agentId = query.endsWith('a4') ? 'a4' : query.endsWith('a5') ? 'a5' : query.endsWith('a7') ? 'a7' : 'a3';
       const collector = item.collectors.find(entry => entry.agentId === agentId) ?? item.collectors[0];
@@ -237,7 +268,7 @@ test('live missions keep every collected source through validation, analysis, an
     const env = liveEnvironment(item);
     const parsed = inputSchema.safeParse(env.draft);
     assert.equal(parsed.success, true, parsed.success ? '' : parsed.error.issues[0]?.message);
-    const expectedCalls = item.collectors.reduce((sum, collector) => sum + collector.count + 1, 0);
+    const expectedCalls = item.collectors.reduce((sum, collector) => sum + collector.count + 1, 0) + (item.name === 'web-48' ? 2 : 0);
     try {
       const { record } = await env.store.conductorBegin(caller, randomUUID(), `load-${item.name}-${randomUUID()}`, parsed.data as ConductorInput, env.mission);
       let view = await env.service.view(caller, record.run.id);
@@ -247,6 +278,11 @@ test('live missions keep every collected source through validation, analysis, an
           await env.store.conductorAcceptPlan(caller, view.run.id, randomUUID(), review.revision, review.digest, administrator);
           view = await env.service.view(caller, view.run.id);
         } else view = await env.service.advance(caller, view.run.id, randomUUID());
+      }
+      const queries = env.toolCalls.map(call => call.query);
+      if (item.name === 'web-48') {
+        assert.equal(queries.filter(query => query.includes('/cited-')).length, 2);
+        assert.equal(queries.some(query => query.includes('second-hop') || query.includes('127.0.0.1') || query.startsWith('http://') || query.includes('reserved') || query.includes('secret')), false);
       }
       results.push({ name: item.name, status: view.run.status, toolCalls: env.toolCalls.length, expectedCalls, validate: env.phases.validate ?? 0, analyze: env.phases.analyze ?? 0, qa: env.phases.qa ?? 0, evidence: view.run.result?.evidence?.length ?? 0, maxAnalyzeBytes: env.maxAnalyzeBytes, blocker: view.run.blockers?.[0] });
     } catch (error) {
