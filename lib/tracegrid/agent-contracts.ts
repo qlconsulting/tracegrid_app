@@ -25,7 +25,7 @@ const research = ['academic', 'think-tanks', 'intelligence'] as const satisfies 
 /** Private channels have no reviewed collector. They are never assigned. */
 export const unauthorizedSources = ['whatsapp', 'signal', 'discord', 'telegram', 'wechat'] as const satisfies readonly SourceId[];
 
-export const handoffFields = ['agentId', 'task', 'sources', 'focus', 'features', 'claim', 'sourceCategory', 'sourceIdentifier', 'publisher', 'quotation', 'provenance', 'collectedAt', 'limits', 'gaps'] as const;
+export const handoffFields = ['agentId', 'task', 'sources', 'focus', 'features', 'claim', 'sourceCategory', 'sourceIdentifier', 'publisher', 'quotation', 'provenance', 'collectedAt', 'limits', 'gaps', 'gridicon'] as const;
 
 /** Each handoff field has fixed routing destinations. Order does not change. */
 export const handoffPlacement: Record<typeof handoffFields[number], readonly Destination[]> = {
@@ -43,6 +43,7 @@ export const handoffPlacement: Record<typeof handoffFields[number], readonly Des
   collectedAt: ['collection.freshness', 'dashboard.evidence-chart'],
   limits: ['collection.gaps', 'live-feed'],
   gaps: ['collection.gaps', 'live-feed', 'collection.alerts'],
+  gridicon: ['evidence.records', 'live-feed'],
 };
 
 type Focus = typeof collectionFocus[number];
