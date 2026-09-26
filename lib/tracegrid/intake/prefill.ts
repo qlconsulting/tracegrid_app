@@ -88,6 +88,6 @@ export function humanDraftEdit(previous:Mission,proposed:Mission):Mission {
 export function displayedDescriptors(mission:Mission,context?:import('./contracts').Qualification){
  const review=currentSourceReview(mission);return Object.fromEntries(descriptorKeys.map(key=>{
   if(Object.prototype.hasOwnProperty.call(mission.intake?.details??{},key)){const value=mission.intake!.details![key]?.trim()??'';return [key,value.length>=3&&!unknownDetail.test(value)?{value,quote:value,origin:'request' as const}:null];}
-  return [key,context?context.descriptors[key]:review?.descriptors[key]??null];
+  return [key,context?.descriptors[key]??review?.descriptors[key]??null];
  })) as import('./contracts').Qualification['descriptors'];
 }

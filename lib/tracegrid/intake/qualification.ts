@@ -4,13 +4,21 @@ import { missionWindow } from './window';
 import { groundChatUpdates,isChatField,requestSuggestionText } from './chat-prefill';
 import { absorbReportedSubject, completeCoreSuggestions, completeSupportedIntake } from './suggestion-completion';
 import { coherentCue, coherentSpan } from './coherence';
-import { isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
+import { currentSourceReview,isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
 const clean=(value:string)=>value.replace(/\s+/g,' ').trim();
 const hasQuote=(haystack:string,quote:string)=>clean(quote).length>=3&&clean(haystack).toLowerCase().includes(clean(quote).toLowerCase());
 import { searchTargetsText } from '../search-hints';
 export function missionRequestText(mission:Mission){
  const direct=mission.intake?.sourceDrafts;
  return [...new Set([isAutoField(mission,'description')||isChatField(mission,'description')?'':mission.description,direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',!isAutoField(mission,'keywords')&&!isChatField(mission,'keywords')&&mission.keywords?.length?`Keywords: ${mission.keywords.join(', ')}`:'',!isAutoField(mission,'searchTargets')&&!isChatField(mission,'searchTargets')?searchTargetsText(mission.searchTargets):'',...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft?.trim()].map(value=>value?.trim()).filter(Boolean))].join('\n\n');
+}
+/** Execution keeps a conductor-filled description when the user has not written a request. A long incoherent request is left unchanged. */
+export function executionRequestText(mission:Mission){
+ const authored=missionRequestText(mission).trim();
+ const description=mission.description?.trim()??'';
+ const suggested=(isAutoField(mission,'description')||isChatField(mission,'description'))&&description.length>=10&&!authored.includes(description);
+ if(!suggested||authored.length>=10&&!coherentSpan(authored))return authored;
+ return [authored,description].filter(Boolean).join('\n\n');
 }
 export function sourceText(mission:Mission){return sourceMaterial(mission);}
 export function scopeText(mission:Mission){try{const {start,end,timeZone}=missionWindow(mission);return start||end?`${start||'open start'} to ${end||'open end'} (${timeZone})`:'';}catch{return '';}}
@@ -25,17 +33,22 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
   if(unknown.test(item.value.trim())||!hasQuote(corpus,item.quote)||!coherentCue(item.value))descriptors[key]=null;
  }
  if(!Object.prototype.hasOwnProperty.call(mission.intake?.details??{},'when')&&scope&&!descriptors.when&&coherentCue(scope))descriptors.when={value:scope,quote:scope,origin:'scope'};
- const objective=parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
- const objectiveCoherent=Boolean(objective)&&(coherentSpan(objective)||coherentSpan(parsed.objectiveQuote??''));
- const count=descriptorKeys.filter(key=>descriptors[key]).length;const missing=descriptorKeys.filter(key=>!descriptors[key]);const ready=objectiveCoherent&&count>=3;
- const questions:Record<typeof descriptorKeys[number],string>={who:'Who should this mission examine?',what:'What activity, issue or change should be examined?',when:'What time period matters?',where:'Which location or market should the mission cover?',why:'Which decision or outcome should this inform?'};
- const clarifications=objectiveCoherent?[...missing.slice(0,Math.max(0,3-count)).map(key=>questions[key])]:[objective?'Rewrite the objective as a meaningful request. Nonsense cannot start a run.':'What should TraceGrid investigate or produce for you?',...missing.slice(0,2).map(key=>questions[key])];
+ const explicit=new Set(descriptorKeys.filter(key=>Object.prototype.hasOwnProperty.call(mission.intake?.details??{},key)));
+ const review=currentSourceReview(mission);
+ if(review){for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&review.descriptors[key])descriptors[key]=review.descriptors[key];}}
  const suggestionSource=requestSuggestionText(mission);
  const canSuggest=coherentSpan(suggestionSource);
  const suggestions=canSuggest?groundChatUpdates(parsed.chatUpdates,mission)??{suggestions:{}}:{suggestions:{}};
- if(canSuggest){const suggestionCues=structuredClone(descriptors);absorbReportedSubject(suggestionSource,suggestionCues,'request');completeCoreSuggestions(suggestionSource,suggestions.suggestions,suggestionCues,'request');completeSupportedIntake(suggestionSource,suggestions.suggestions,suggestionCues,'request');}
+ if(canSuggest){const suggestionCues=structuredClone(descriptors);absorbReportedSubject(suggestionSource,suggestionCues,'request');completeCoreSuggestions(suggestionSource,suggestions.suggestions,suggestionCues,'request');completeSupportedIntake(suggestionSource,suggestions.suggestions,suggestionCues,'request');for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&suggestionCues[key])descriptors[key]=suggestionCues[key];}}
+ let objective=parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
+ let objectiveQuote=objective?parsed.objectiveQuote:null;
+ if(!objective&&request.trim().length<10){const suggested=mission.description?.trim()??'';if((isAutoField(mission,'description')||isChatField(mission,'description'))&&coherentSpan(suggested)){objective=suggested;objectiveQuote=suggested;}}
+ const objectiveCoherent=Boolean(objective)&&(coherentSpan(objective)||coherentSpan(objectiveQuote??''));
+ const count=descriptorKeys.filter(key=>descriptors[key]).length;const missing=descriptorKeys.filter(key=>!descriptors[key]);const ready=objectiveCoherent&&count>=3;
+ const questions:Record<typeof descriptorKeys[number],string>={who:'Who should this mission examine?',what:'What activity, issue or change should be examined?',when:'What time period matters?',where:'Which location or market should the mission cover?',why:'Which decision or outcome should this inform?'};
+ const clarifications=objectiveCoherent?[...missing.slice(0,Math.max(0,3-count)).map(key=>questions[key])]:[objective?'Rewrite the objective as a meaningful request. Nonsense cannot start a run.':'What should TraceGrid investigate or produce for you?',...missing.slice(0,2).map(key=>questions[key])];
  const chatUpdates=Object.keys(suggestions.suggestions).length||suggestions.clearFields?.length?suggestions:undefined;
- return {...parsed,chatUpdates,descriptors,objective,objectiveQuote:objective?parsed.objectiveQuote:null,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. You can refine the mission further or continue.`:clarifications.join(' ')};
+ return {...parsed,chatUpdates,descriptors,objective,objectiveQuote,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. You can refine the mission further or continue.`:clarifications.join(' ')};
 }
 /** Changes to intent, sources, scope, requested outputs or skills invalidate prior qualification/prompt receipts. */
 export function intakeSnapshot(mission:Mission){return {...mission,intake:{axiomEnabled:mission.intake?.axiomEnabled??false,...(mission.intake?.windowTimes?{windowTimes:mission.intake.windowTimes}:{}),...(mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request'?{directRequest:mission.intake.sourceDrafts.request}:{}),draft:mission.intake?.draft??'',details:mission.intake?.details??{},autoFields:mission.intake?.autoFields??[],...(mission.intake?.chatFields?{chatFields:mission.intake.chatFields}:{}),humanFields:mission.intake?.humanFields??[],messages:(mission.intake?.messages??[]).filter(message=>message.role==='user')},contentSource:mission.contentSource??null,supportingMaterial:mission.supportingMaterial??''};}

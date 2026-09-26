@@ -32,7 +32,8 @@ Call sites outside this list still have to keep the gates wired. The lock test c
 - Coherent, claim-free ingested text may still fill empty intake fields that the text explicitly supports, including a mission name and description drawn from a reported subject.
 - A field the user has filled or later edited stays final for that run. A new mission intake clears those locks. Clearing the browser session cache does the same for an unsaved draft.
 - `(Suggested Mission)` is a display mark beside a conductor-filled mission name and description. It is not stored in the field and is removed from the execution request, objective, keywords, search targets, and deliverable specifics.
-- One publication date is not a collection window. An explicit from/to range may fill empty dates. Private channels are never selected.
+- One publication date is not a collection window. An explicit from/to range may fill empty dates and is included when the mission runs, unless the user edits those dates. Private channels are never selected.
+- A conductor-filled description stays in the run when the user has not written a request. The suggestion label is still removed. A user-written request that is not meaningful still cannot start a run.
 - Priority and confidence stay human-directed. Output language is filled only from an explicit translation request.
 
 ## What is prohibited without explicit owner approval

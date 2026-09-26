@@ -12,7 +12,7 @@ import { FeatureScope } from '@/components/tracegrid/intake/FeatureScope';
 import { MissionSettings } from '@/components/tracegrid/intake/MissionSettings';
 import { SourceScope } from '@/components/tracegrid/intake/SourceScope';
 import { prefillFields } from '@/lib/tracegrid/intake/prefill-contracts';
-import { missionRequestText } from '@/lib/tracegrid/intake/qualification';
+import { executionRequestText } from '@/lib/tracegrid/intake/qualification';
 import { missionReadinessErrors } from '@/lib/tracegrid/intake/draft';
 import { chatText } from '@/lib/tracegrid/intake/chat-prefill';
 
@@ -34,7 +34,7 @@ export default function MissionIntake(){
   if(requirements.length&&!pendingStart.current&&(planOnly||chatText(mission).trim().length<10))return;
   launching.current=true;setIsGenerating(true);
   try{
-   if(planOnly){const parsed=missionSchema.parse(mission.intake?{...mission,description:missionRequestText(mission)}:mission);const plan=await requestIntelligence('plan',parsed);await savePlan(plan);toast.success('Plan ready. Collection has not started.');router.push('/planner');return;}
+   if(planOnly){const parsed=missionSchema.parse(mission.intake?{...mission,description:executionRequestText(mission)}:mission);const plan=await requestIntelligence('plan',parsed);await savePlan(plan);toast.success('Plan ready. Collection has not started.');router.push('/planner');return;}
    const checkingPrevious=Boolean(pendingStart.current);
    if(!pendingStart.current){const prepared=await preparation.current.prepare();const issues=missionReadinessErrors(prepared);if(issues.length)throw new Error(issues.join(' '));const parsed=missionSchema.parse(prepared);updateDraft(parsed,'system');await saveDraft();pendingStart.current={action:'start',requestId:crypto.randomUUID(),mission:parsed,revision:workspace.revision+1};setPendingSubmission(true);}
    const started=await missionCommand(pendingStart.current);pendingStart.current=null;setPendingSubmission(false);

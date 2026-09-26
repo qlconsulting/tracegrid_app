@@ -3,7 +3,7 @@ import { inputSchema, type ConductorInput } from './contracts';
 import { missionWindow } from '../intake/window';
 import { initialEvidenceGovernance } from '../source-governance';
 import { coherentSpan } from '../intake/coherence';
-import { missionRequestText } from '../intake/qualification';
+import { executionRequestText } from '../intake/qualification';
 import { RuntimeFailure } from '../runtime/contracts';
 import { currentSearchHintsSchema } from '../search-hints';
 import { stripSuggestionLabels, withoutSuggestionLabels } from '../intake/suggestion-labels';
@@ -12,7 +12,7 @@ export const defaultMissionFeatures = {evidence:true,validation:true,risk:true,r
 export { missionDateBoundary } from '../intake/window';
 export function localMissionInput(raw:Mission):ConductorInput {
   const mission=withoutSuggestionLabels(missionSchema.parse(raw));currentSearchHintsSchema.parse(mission);const window=missionWindow(mission);
-  const requestText=stripSuggestionLabels(mission.intake?missionRequestText(mission):mission.description);
+  const requestText=stripSuggestionLabels(executionRequestText(mission));
   if(!coherentSpan(requestText))throw new RuntimeFailure('invalid_arguments','The mission request must be a coherent objective before execution. Nonsense cannot start a run.',400);
   const supporting=mission.supportingMaterial?.trim();
   const source=mission.contentSource;

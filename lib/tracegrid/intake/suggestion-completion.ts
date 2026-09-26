@@ -8,9 +8,10 @@ import { ambiguousActor, quotedDateAllowed } from './suggestion-grounding';
 
 type Suggestions = Partial<z.infer<typeof sourceSuggestionsSchema>>;
 type Cue = { value?: string; quote?: string; origin?: string } | null | undefined;
-type DescriptorSet = { who?: Cue; what?: Cue; where?: Cue };
+type DescriptorSet = { who?: Cue; what?: Cue; where?: Cue; when?: Cue };
 const clean = (value: string) => value.replace(/\s+/g, ' ').trim();
 const reportedSubject = /([A-Z][\p{L}0-9'’-]+(?:\s+[A-Z][\p{L}0-9'’-]+){0,4})\s+(?:reports|announces|published)\s+(?:(?:a|an|the)\s+)?([^.]{3,90}?)\s+in\s+([A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+){0,3})\b/u;
+const taskSubject = /\b(?:compare|assess|determine|identify|find|review|summarize|investigate|examine|produce|prepare|write|draft)\s+(?:(?:a|an|the)\s+)?([^.]{3,80}?)(?:\s+for\s+(?:the\s+)?([A-Za-z][\p{L}0-9'’-]+(?:\s+[A-Za-z][\p{L}0-9'’-]+){0,4}))?(?:\s+in\s+([A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+){0,3}))?(?=\s+from\s+\d{4}|\s+and\b|\s+so\b|[.!?]|$)/iu;
 
 const sourcePhrases: { id: SourceId; pattern: RegExp }[] = [
   { id: 'us-government', pattern: /\bu\.?s\.?\s+government(?:\s+releases)?\b/i },
@@ -29,7 +30,7 @@ const sourcePhrases: { id: SourceId; pattern: RegExp }[] = [
   { id: 'youtube', pattern: /\byoutube\b/i },
   { id: 'linkedin', pattern: /\blinkedin\b/i },
   { id: 'reddit', pattern: /\breddit\b/i },
-  { id: 'threads', pattern: /\bthreads\b/i },
+  { id: 'threads', pattern: /\bthreads\s+posts?\b/i },
   { id: 'bluesky', pattern: /\bbluesky\b/i },
   { id: 'mastodon', pattern: /\bmastodon\b/i },
   { id: 'pinterest', pattern: /\bpinterest\b/i },
@@ -41,10 +42,10 @@ const sourcePhrases: { id: SourceId; pattern: RegExp }[] = [
 const focusCues: [RegExp, 'News' | 'Social Media' | 'Government' | 'Corporate' | 'Academic' | 'Documents' | 'Images'][] = [
   [/\bsocial media\b/i, 'Social Media'],
   [/\bgovernment\b/i, 'Government'],
-  [/\bcorporate\b|\bcompan(?:y|ies)\b/i, 'Corporate'],
+  [/\b(?:corporate|company)\s+(?:records?|filings?|reports?)\b/i, 'Corporate'],
   [/\bacademic\b/i, 'Academic'],
-  [/\bnews\b/i, 'News'],
-  [/\bdocuments?\b/i, 'Documents'],
+  [/\bnews\s+(?:reports?|articles?|coverage|media)\b/i, 'News'],
+  [/\bdocuments?\s+(?:and\s+filings|filings?|records?|collection)\b/i, 'Documents'],
   [/\bimages?\b|\bphotographs?\b/i, 'Images'],
 ];
 
@@ -57,7 +58,7 @@ const featureCues: [RegExp, 'evidence' | 'discovery' | 'reliability' | 'validati
   [/\bbias\b/i, 'bias'],
   [/\bpolarization\b/i, 'polarization'],
   [/\btemporal\b|\btimeline\b|\bchronology\b/i, 'temporal'],
-  [/\b(?<!road)maps?\b|\bmapping\b/i, 'map'],
+  [/\bgeographic\s+maps?\b/i, 'map'],
   [/\bregional\b/i, 'regional'],
   [/\bsignals\b/i, 'signals'],
   [/\bvisuals?\b|\bimagery\b/i, 'visual'],
@@ -103,16 +104,27 @@ function usableCue(cue: Cue, origin: 'source' | 'request', corpus: string) {
   return value;
 }
 
-/** A reported "Name reports subject in Place" sentence can fill missing cues. An unusable cue does not block that sentence. */
+function quotedCue(value: string, corpus: string) {
+  const text = clean(value);
+  if (text.length < 3 || text.length > 120 || ambiguousActor(text) || !coherentCue(text) || !corpus.toLowerCase().includes(text.toLowerCase())) return;
+  return text;
+}
+
+/** A reported subject, or a quoted compare/assess request, can fill missing cues. Words must appear in the text. */
 export function absorbReportedSubject(corpus: string, descriptors: DescriptorSet, origin: 'source' | 'request') {
   const text = clean(corpus);
-  const match = text.match(reportedSubject);
-  if (!match) return;
-  const found = { who: clean(match[1] ?? ''), what: clean(match[2] ?? ''), where: clean(match[3] ?? '') };
+  const reported = text.match(reportedSubject);
+  const task = reported ? null : text.match(taskSubject);
+  const found = reported
+    ? { who: clean(reported[1] ?? ''), what: clean(reported[2] ?? ''), where: clean(reported[3] ?? '') }
+    : task
+      ? { who: clean(task[2] ?? ''), what: clean(task[1] ?? ''), where: clean(task[3] ?? '') }
+      : null;
+  if (!found) return;
   for (const key of ['who', 'what', 'where'] as const) {
-    const value = found[key];
     if (usableCue(descriptors[key], origin, text)) continue;
-    if (value.length < 3 || value.length > 120 || ambiguousActor(value) || !coherentCue(value) || !text.toLowerCase().includes(value.toLowerCase())) continue;
+    const value = quotedCue(found[key], text);
+    if (!value) continue;
     descriptors[key] = { value, quote: value, origin };
   }
 }
@@ -139,6 +151,8 @@ export function completeSupportedIntake(corpus: string, suggestions: Suggestions
     if (realDate(start) && realDate(end) && start <= end && quotedDateAllowed(start, text) && quotedDateAllowed(end, text)) {
       suggestions.startDate = { value: start, quote: span };
       suggestions.endDate = { value: end, quote: span };
+      const value = `${start} to ${end}`;
+      if (!cues.when && coherentCue(value)) cues.when = { value, quote: span, origin };
     }
   }
   if (!suggestions.timeZone) {

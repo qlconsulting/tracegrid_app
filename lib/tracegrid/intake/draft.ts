@@ -1,6 +1,6 @@
 import { missionSchema,type Mission } from '../intelligence-types';
-import { humanDraftEdit,isAutoField } from './prefill';
-import { intakeSnapshot,missionRequestText } from './qualification';
+import { humanDraftEdit } from './prefill';
+import { executionRequestText,intakeSnapshot } from './qualification';
 import { missionWindow } from './window';
 import { currentSearchHintsSchema } from '../search-hints';
 export const intakeFingerprint=(mission:Mission)=>JSON.stringify(intakeSnapshot(mission));
@@ -15,8 +15,8 @@ export function submittedDraft(mission:Mission):Mission{
 export function missionReadinessErrors(mission:Mission):string[]{
  const result=missionSchema.safeParse(mission);const errors=result.success?[]:result.error.issues.map(issue=>issue.message);
  const hints=currentSearchHintsSchema.safeParse(mission);if(!hints.success)errors.push(...hints.error.issues.map(issue=>issue.message));
- const request=missionRequestText(mission);
- if(request.trim().length<10)errors.push(isAutoField(mission,'description')?'Approve the proposed objective or write your own request before continuing.':'Describe what TraceGrid should determine or produce.');
+ const request=executionRequestText(mission);
+ if(request.trim().length<10)errors.push('Describe what TraceGrid should determine or produce.');
  if(request.length>16000)errors.push('Keep the combined request under 16,000 characters.');
  try{missionWindow(mission);}catch(error){errors.push(error instanceof Error?error.message:'Check the date and time range.');}
  const input=mission.intake?.sourceDrafts;

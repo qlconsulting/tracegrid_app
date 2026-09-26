@@ -12,23 +12,23 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // explicit owner approval per the same document.
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/coherence.ts':
-    '705fcb192839f1856f39f107dc69a08c88e33d2b7fce70f9db803e0483c553de',
+    '0eaa7d7180fbea994ae1ee5d5008c20db6eb48fefaba2e335639ee38aba40213',
   'lib/tracegrid/intake/unsupported-claims.ts':
     '6b59c5c8da87329e47968e0bf9932b3b1ae8c088582752c8a30213373da68c82',
   'lib/tracegrid/intake/intake-gates.ts':
     'a184d56aca5fae0d5727e92933230d7a76542356514874c99e806ba3afefd0c7',
   'lib/tracegrid/intake/qualification.ts':
-    '5f165e7e7709405d32bb61d91fa9216192aefd50f2dd2d4f4159361edee0b3f4',
+    'ad7875f0c530e5b463ebb8dae5b270c91c547732b7d7aa33df2c05fb0f85ad3f',
   'lib/tracegrid/intake/ingestion-analysis.ts':
     'f544f7a0100be4025b8590edfb35197d096d973fd7033bcd66cf0c8c7ee80b99',
   'lib/tracegrid/intake/suggestion-grounding.ts':
     'f9b8d40472b4989cf9b2890b009e91355a8e6affb15db9c00bf85f92e05b4461',
   'lib/tracegrid/intake/prefill.ts':
-    'f50b2ebe47643de59cb22910b8c6da33226712d4ad5cc34b525f3b1df883ca85',
+    '8f84746ab084378fc0119270f1c8ed74dbcdcf29c7d834104e4f6a67d705a6e6',
   'lib/tracegrid/intake/chat-prefill.ts':
     '2efcc47868a99b08bdecdacc13eb862c76088fc055f9829331f7d8eed809e2ad',
   'lib/tracegrid/intake/suggestion-completion.ts':
-    'fed1dd2ac6f2bde99d2f814848a9539f50bb7f1daea5256d71e87154eb76ff37',
+    '59d1e915c6590bf422955eecb9b851662ad9bc6fe6dbd61cef0b5d085784005f',
   'lib/tracegrid/intake/prefill-contracts.ts':
     'e7a048896320ba8c701ab565350708dca06ad493d0d3f061a2a68fa7dd1a707e',
 };

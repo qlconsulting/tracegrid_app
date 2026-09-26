@@ -37,7 +37,7 @@ test('source, file and extracted URL inputs fill missing core fields with contig
     assert.deepEqual(next.keywords, ['Harbor Transit', 'ferry maintenance']);
     for (const field of ['name', 'description', 'keywords'] as const) assert(text.includes(review.suggestions[field]!.quote));
     assert.equal(missionRequestText(next), '');
-    assert.equal(groundQualification(model('source'), next).ready, false);
+    assert.equal(groundQualification(model('source'), next).ready, true);
     assert.equal(next.startDate, '');
     assert.deepEqual(next.focus, []);
     assert.equal(next.sourceScope?.explicit, false);

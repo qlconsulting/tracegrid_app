@@ -98,14 +98,14 @@ test('one hundred thousand ingestions fill only supported intake fields and keep
     if (!filled.keywords?.includes(org) || !filled.keywords?.includes(topic)) note(index, 'keywords missed the reported subject');
     if (filled.searchTargets?.some(target => target.value === org) !== true || filled.searchTargets?.some(target => target.value === place) !== true) note(index, 'search targets missed the reported subject');
     if (topic === 'government report' && !filled.focus?.includes('Government')) note(index, 'government focus was missed');
-    if (topic === 'company product' && !filled.focus?.includes('Corporate')) note(index, 'corporate focus was missed');
+    if (topic === 'company product' && filled.focus?.includes('Corporate')) note(index, 'a bare company mention turned on corporate focus');
     if (review.suggestions.priority || review.suggestions.confidence || review.suggestions.outputLanguage || filled.priority !== 'Low' || filled.confidence !== 80 || filled.outputLanguage) note(index, 'source text changed priority, confidence, or language');
     if (filled.name.includes('Suggested') || filled.description.includes('Suggested Mission')) note(index, 'suggestion label was stored in the mission');
     if (family === 1) {
       if (filled.startDate !== '2024-01-01' || filled.endDate !== '2024-12-31') note(index, 'explicit range was not suggested');
       else tally.dated += 1;
       const windowed = { ...filled, description: `Assess ${topic} for ${org} in ${place}.`, focus: filled.focus?.length ? filled.focus : ['Documents' as const], intake: { ...filled.intake, axiomEnabled: filled.intake?.axiomEnabled ?? false, draft: `Assess ${topic} for ${org} in ${place}.`, autoFields: (filled.intake?.autoFields ?? []).filter(field => field !== 'description') } };
-      if (localMissionInput(windowed).missionRequest.searchScope?.start !== '') note(index, 'suggested dates entered the collection window');
+      if (!(localMissionInput(windowed).missionRequest.searchScope?.start ?? '').includes('2024-01-01')) note(index, 'an untouched explicit range stayed out of the collection window');
     }
     if (family === 2 && (review.suggestions.startDate || filled.startDate)) note(index, 'a publication date became the collection start');
     if (family === 3) {

@@ -1,5 +1,6 @@
 import type { Mission } from '../intelligence-types';
 import { RuntimeFailure } from '../runtime/contracts';
+import { isChatField } from './chat-prefill';
 import { isAutoField } from './prefill';
 /** Local calendar boundaries retain legacy whole-day behavior unless a time is supplied. */
 export function missionDateBoundary(date:string,timeZone:string,end=false,time?:string):string {
@@ -18,10 +19,18 @@ export function missionDateBoundary(date:string,timeZone:string,end=false,time?:
  }
  throw new RuntimeFailure('invalid_arguments','This local time does not exist in the selected time zone. Adjust the mission window.',400);
 }
+/** A suggested date enters the window only as an explicit pair. A single suggested date stays out. */
+function activeBoundary(mission:Mission,field:'startDate'|'endDate'){
+ const value=mission[field]??'';
+ if(!value)return '';
+ const suggested=isAutoField(mission,field)||isChatField(mission,field);
+ if(suggested&&!(mission.startDate&&mission.endDate))return '';
+ return value;
+}
 export function missionWindow(mission:Mission){
  const timeZone=mission.timeZone??'America/Los_Angeles';
- const start=missionDateBoundary(isAutoField(mission,'startDate')?'':mission.startDate,timeZone,false,mission.intake?.windowTimes?.start);
- const end=missionDateBoundary(isAutoField(mission,'endDate')?'':mission.endDate,timeZone,true,mission.intake?.windowTimes?.end);
+ const start=missionDateBoundary(activeBoundary(mission,'startDate'),timeZone,false,mission.intake?.windowTimes?.start);
+ const end=missionDateBoundary(activeBoundary(mission,'endDate'),timeZone,true,mission.intake?.windowTimes?.end);
  if(start&&end&&end<start)throw new RuntimeFailure('invalid_arguments','The end of the search window must be on or after its start.',400);
  return {start,end,timeZone};
 }

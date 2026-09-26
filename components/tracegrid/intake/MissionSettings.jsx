@@ -14,7 +14,7 @@ export function MissionSettings({mission,updateField,updateDraft}){
  return <section aria-label="Mission settings" className="space-y-6 rounded-3xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-8"><div className="flex items-center gap-3"><Settings2 className="h-5 w-5 text-violet-300"/><div><h2 className="text-xs font-black uppercase tracking-[0.2em] text-white">Mission settings</h2><p className="mt-1 text-xs text-slate-400">Define objective boundaries and specific intelligence requirements.</p></div></div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4 md:col-span-2">
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-300" htmlFor="mission-name">Mission Name <SuggestionMark mission={mission} field="name" /></label>
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-300" htmlFor="mission-name">Mission Name</label>
               <div className="flex items-center gap-3">
                 <input id="mission-name" type="text" aria-label="Mission Name" maxLength={160} value={mission.name} onChange={(event) => updateField('name', event.target.value)} className="min-w-0 flex-1 bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2.5 text-white focus:outline-hidden focus:border-violet-500 transition-colors" placeholder="Enter a mission name" />
                 <SuggestionMark mission={mission} field="name" />
@@ -23,7 +23,7 @@ export function MissionSettings({mission,updateField,updateDraft}){
             </div>
 
             <div className="space-y-4 md:col-span-2">
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-300" htmlFor="mission-description">Mission Description <SuggestionMark mission={mission} field="description" /></label>
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-300" htmlFor="mission-description">Mission Description</label>
               <div className="flex items-start gap-3">
                 <textarea id="mission-description" aria-label="Mission Description" maxLength={6000} value={mission.description} onChange={(event) => updateField('description', event.target.value)} className="min-w-0 flex-1 h-32 bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-3 text-white focus:outline-hidden focus:border-violet-500 transition-colors" placeholder="Define objective boundaries and specific intelligence requirements..." />
                 <SuggestionMark mission={mission} field="description" />

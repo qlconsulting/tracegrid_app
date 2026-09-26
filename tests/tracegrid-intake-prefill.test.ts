@@ -44,8 +44,8 @@ test('source-review revision acknowledges known schema failures but never arbitr
 
 test('source review prefills grounded context while the proposed objective and dates remain suggestions',()=>{
  const original=sourceMission();const review=groundSourceReview(modelReview(),original);const mission=applySourcePrefill(original,review,randomUUID());
- assert.equal(review.count,5);assert.equal(mission.name,'Seattle ferry maintenance');assert.equal(mission.intake?.details,undefined);assert.equal(displayedDescriptors(mission).who?.origin,'source');assert.equal(missionRequestText(mission),'');assert.equal(scopeText(mission),'');
- assert.equal(groundQualification(qualifiedModel(mission),mission).ready,false);assert.equal(mission.intake?.qualificationId,undefined);assert.equal(mission.priority,original.priority);assert.equal(mission.confidence,original.confidence);assert.equal(mission.features,original.features);
+ assert.equal(review.count,5);assert.equal(mission.name,'Seattle ferry maintenance');assert.equal(mission.intake?.details,undefined);assert.equal(displayedDescriptors(mission).who?.origin,'source');assert.equal(missionRequestText(mission),'');assert.match(scopeText(mission),/2026-09-24/);
+ assert.equal(groundQualification(qualifiedModel(mission),mission).ready,true);assert.equal(mission.intake?.qualificationId,undefined);assert.equal(mission.priority,original.priority);assert.equal(mission.confidence,original.confidence);assert.equal(mission.features,original.features);
  const adopted=humanDraftEdit(mission,{...mission,intake:{...mission.intake!,humanFields:['description']}});
  assert.equal(missionRequestText(adopted),mission.description);assert.equal(groundQualification(qualifiedModel(adopted),adopted).ready,true);
  assert.notDeepEqual(intakeSnapshot(mission),intakeSnapshot(adopted));
@@ -99,7 +99,7 @@ test('cue previews cannot authorize a mission and stale human input cannot reuse
  const db=database();const mission={...sourceMission(),name:'Ferry assessment',description:'Assess ferry maintenance for the commuter team in Seattle.',focus:['Government' as const],intake:{axiomEnabled:false}};
  const service=createIntakeService(db.store,{review:async value=>groundQualification(qualifiedModel(value),value),prompt:async()=>{throw Error('Unexpected prompt');}});
  const cues=await service.prepare(administrator,randomUUID(),'cues',mission);assert.equal(cues.qualification?.ready,false);await assert.rejects(()=>db.store.intakeReady(administrator,{...mission,intake:{...mission.intake,qualificationId:cues.id}}),{status:400});
- const result=await service.prepare(administrator,randomUUID(),'review',mission);assert.equal(result.qualification?.ready,true);const qualified={...mission,intake:{...mission.intake,qualificationId:result.id}};await db.store.intakeReady(administrator,qualified);
+ const result=await service.prepare(administrator,randomUUID(),'review',mission);assert.equal(result.qualification?.ready,true);const prepared=applyChatPrefill(mission,result.qualification?.chatUpdates);const qualified={...prepared,intake:{...prepared.intake,axiomEnabled:prepared.intake?.axiomEnabled??false,qualificationId:result.id}};await db.store.intakeReady(administrator,qualified);
  await assert.rejects(()=>db.store.intakeReady(administrator,{...qualified,intake:{...qualified.intake,draft:'Actually, focus on Portland.'}}),{status:400});
  await assert.rejects(()=>db.store.intakeReady(administrator,{...qualified,intake:{...qualified.intake,humanFields:['description']}}),{status:400});
 });
