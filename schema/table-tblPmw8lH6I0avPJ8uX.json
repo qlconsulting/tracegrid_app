@@ -45,9 +45,10 @@
       "name": "Role",
       "dbFieldName": "Role",
       "type": "singleSelect",
-      "description": null,
+      "description": "Administrator is limited to emails chosen by the owner. User identifies a customer.",
       "options": [
-        "Administrator"
+        "Administrator",
+        "User"
       ],
       "cellValueType": "string",
       "isLookup": null,

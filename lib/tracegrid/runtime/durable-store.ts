@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { grantCalledTool } from "./call-grant";
-import { authorizeTask, requireAdministrator } from "./engine";
+import { authorizeTask, requireAccount, requireAdministrator } from "./engine";
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type Invocation, type RuntimeStore, type TaskContext } from "./contracts";
 import { digest } from "./validation";
 import { workspaceSchema, workspacePatchSchema, type Commit, type Completion, type Journal, type RuntimeState, type Workspace } from "./persistence-types";
@@ -83,7 +83,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
   const store: RuntimeStore = {
     durable: true,
     async registry(actor) {
-      requireAdministrator(actor);
+      requireAccount(actor);
       const state = (await journal.head()).state;
       const completed = await journal.completions();
       const conductorMissionIds = new Set((state.conductorRuns ?? []).map(item => item.run.id));
@@ -243,7 +243,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     },
     async runCognitive<T>(agentId:string,missionId:string,procedure:Omit<Methodology,'configurationDigest'>,actor:Identity,execute:(review:import('./learning').LearningReview,configuration:Record<string,unknown>)=>Promise<T>, missionScope?:SkillScope):Promise<T> {
       const authorized=(await journal.head()).state;
-      if(actor.role==='administrator')requireAdministrator(actor);else { if(missionScope)throw new RuntimeFailure('permission_denied','Machine callers cannot override mission configuration.',403);assertConductorCognitive(authorized,agentId,missionId,actor); }
+      if(actor.role==='administrator')requireAdministrator(actor);else if(actor.role==='user')requireAccount(actor);else { if(missionScope)throw new RuntimeFailure('permission_denied','Machine callers cannot override mission configuration.',403);assertConductorCognitive(authorized,agentId,missionId,actor); }
       await flushLearning();const initial=(await journal.head()).state;const agent=initial.agents.find(item=>item.id===agentId&&item.enabled);
       if(!agent)throw new RuntimeFailure('permission_denied','The assigned agent is unavailable.',403);
       const scope = missionScope ?? initial.missions.find(item => item.id === missionId)?.specification;
@@ -253,18 +253,18 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       const run:CognitiveRun={id:randomUUID(),subject:actor.subject,agentId,missionId,method,review:reviewReceipt(review),status:'running',startedAt:new Date().toISOString()};
       await atomic('reserve-cognitive-run',state=>{if(state.cognitiveRuns?.some(item=>item.agentId===agentId&&item.status==='running'))throw new RuntimeFailure('task_busy','This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
       let result:T;let failure:unknown;
-      try {const latest=(await journal.head()).state;if(actor.role!=='administrator')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId,latest)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));result=await execute(refreshed,effective);}catch(error){failure=error;}
+      try {const latest=(await journal.head()).state;if(actor.role!=='administrator'&&actor.role!=='user')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId,latest)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));result=await execute(refreshed,effective);}catch(error){failure=error;}
       await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;saved.status=failure?'failed':'succeeded';saved.finishedAt=new Date().toISOString();(state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId,taskId:run.id,agentId,phase:method.family,status:saved.status,output:sanitize(result),error:failure?safeFailure(failure).message:undefined}));if(failure)saved.error=safeFailure(failure).message;const missionRun=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);if(missionRun)(missionRun.diagnostics??=[]).push({agentId,phase:method.family,cognitiveRunId:run.id,at:saved.finishedAt,status:saved.status,...(failure?{error:safeFailure(failure).message}:{output:sanitize(result)})});(state.pendingLearning??=[]).push(learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`}));return {value:undefined};});
       await flushLearning();if(failure)throw failure;return result!;
     },
     async health() { const head = await journal.head(); return { revision: head.version, providerVerified: head.state.invocations.some(item => item.status === "succeeded") }; },
-    async workspace(actor: Identity) { requireAdministrator(actor); return workspaceSchema.parse((await journal.head()).state.workspace); },
-    async workspaceHistory(actor:Identity) { requireAdministrator(actor);const state=(await journal.head()).state;return {archives:state.workspaceHistory??[],audits:state.workspaceAudits??[]}; },
+    async workspace(actor: Identity) { requireAccount(actor); return workspaceSchema.parse((await journal.head()).state.workspace); },
+    async workspaceHistory(actor:Identity) { requireAccount(actor);const state=(await journal.head()).state;return {archives:state.workspaceHistory??[],audits:state.workspaceAudits??[]}; },
     async resetWorkspace(actor:Identity,revision:number) {
-      requireAdministrator(actor);return atomic('reset-workspace',state=>{assertWorkspaceRevision(state.workspace,revision);if(state.workspace.activeMissionId)throw new RuntimeFailure('task_busy','Finish, cancel or reconcile the active mission before opening a new workspace.',409);archiveWorkspace(state,actor.subject,'New mission workspace');state.workspace=cleanWorkspace(state.workspace);(state.workspaceAudits??=[]).push({id:randomUUID(),type:'workspace-reset',at:new Date().toISOString(),actor:actor.subject,message:'Saved draft and reports to workspace history before reset.'});return {value:state.workspace};});
+      requireAccount(actor);return atomic('reset-workspace',state=>{assertWorkspaceRevision(state.workspace,revision);if(state.workspace.activeMissionId)throw new RuntimeFailure('task_busy','Finish, cancel or reconcile the active mission before opening a new workspace.',409);archiveWorkspace(state,actor.subject,'New mission workspace');state.workspace=cleanWorkspace(state.workspace);(state.workspaceAudits??=[]).push({id:randomUUID(),type:'workspace-reset',at:new Date().toISOString(),actor:actor.subject,message:'Saved draft and reports to workspace history before reset.'});return {value:state.workspace};});
     },
     async saveWorkspace(input: Partial<Workspace>, actor: Identity,revision?:number) {
-      requireAdministrator(actor); const patch = workspacePatchSchema.parse(input);
+      requireAccount(actor); const patch = workspacePatchSchema.parse(input);
       try {
         return await atomic("save-workspace", state => {
           if(revision!==undefined)assertWorkspaceRevision(state.workspace,revision);

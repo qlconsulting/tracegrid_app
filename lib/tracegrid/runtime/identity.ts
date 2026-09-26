@@ -10,6 +10,6 @@ const currentIdentity = cache(async (): Promise<Identity | null> => {
   if (!user || !/^rec[a-zA-Z0-9]+$/.test(user.id)) return null;
   const listed = await findEnabledListedUser(user.email);
   if (!listed || listed.id !== user.id) return null;
-  return { subject: listed.id, email: listed.email, role: "administrator", directory: "tracegrid-users" };
+  return { subject: listed.id, email: listed.email, role: listed.role === "Administrator" ? "administrator" : "user" };
 });
 export async function verifiedIdentity(): Promise<Identity | null> { return requestIdentity(currentIdentity); }

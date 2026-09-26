@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { missionDraftSchema } from '../intelligence-types';
 import { RuntimeFailure, type Identity } from '../runtime/contracts';
-import { requireAdministrator } from '../runtime/engine';
+import { requireAccount } from '../runtime/engine';
 import { assertSameOriginBrowserRequest } from '../runtime/request-policy';
 import { safeFailure, sanitize } from '../runtime/sanitize';
 import { readConductorBody, traceGridCaller } from '../conductor/auth';
@@ -22,7 +22,7 @@ const reply=(data:unknown,status=200)=>Response.json(sanitize(data),{status,head
 export function createIntakeHandler({authenticate,store,service,retrieval}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createIntakeService>;retrieval:ReturnType<typeof createSourceRetrievalService>}){
  return async(request:Request)=>{
   try{
-   const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to prepare a TraceGrid mission.',401);requireAdministrator(actor);
+   const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to prepare a TraceGrid mission.',401);requireAccount(actor);
    if(request.method==='GET'){const id=z.string().uuid().parse(new URL(request.url).searchParams.get('requestId'));return reply(await store.intakeRead(actor,id));}
    assertSameOriginBrowserRequest(request);
    if(request.headers.get('content-type')?.startsWith('multipart/form-data')){

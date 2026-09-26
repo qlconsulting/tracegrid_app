@@ -8,7 +8,7 @@ import { RuntimeFailure, type Identity, type JsonObject } from '../runtime/contr
 import { validateArguments } from '../runtime/validation';
 import type { Mission } from '../intelligence-types';
 import { agentMayUse, connectionScope } from '../tool-access';
-import { requireAdministrator, taskApprovalDigest } from '../runtime/engine';
+import { requireAccount, taskApprovalDigest } from '../runtime/engine';
 import { hasKnownSkillAgents, resolveAgentConfiguration } from '../skills';
 import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
 import { finishRequestedCancellation } from './cancellation';
@@ -138,7 +138,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
     },
     async conductorRecord(caller:Caller,id:string) { return structuredClone(ownedRun((await journal.head()).state,caller,id)); },
     async conductorResumeDefinitions(caller:Caller,id:string,commandId:string,revision:number,actor:Identity) {
-      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may resume accepted definitions.',403);
+      requireAccount(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may resume accepted definitions.',403);
       return atomic('conductor-resume-definitions',state=>{
         const record=ownedRun(state,caller,id),flow=record.workflow;
         if(flow?.commands.includes(commandId))return {changed:false,value:record};
@@ -155,7 +155,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorReplan(caller:Caller,id:string,commandId:string,actor:Identity) {
-      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may request a revised plan.',403);
+      requireAccount(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may request a revised plan.',403);
       return atomic('conductor-replan',state=>{
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(flow?.commands.includes(commandId))return {changed:false,value:record};
@@ -197,17 +197,17 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorReconcile(caller:Caller,id:string,reason:string,actor:Identity) {
-      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may reconcile this mission.',403);
+      requireAccount(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may reconcile this mission.',403);
       return atomic('conductor-conclude',state=>{const record=ownedRun(state,caller,id);if(record.lifecycle?.ended)return {changed:false,value:record};
         if(record.run.status==='indeterminate'&&!recoverablePlanningDraft(state,record)||Date.now()<Date.parse(record.deadline)||state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))||state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'))throw new RuntimeFailure('task_busy','Reconciliation cannot close a live lease or an uncertain provider/model outcome. Confirm those records first.',409);
         record.run.status='escalated';record.run.updatedAt=new Date().toISOString();record.run.blockers.push(`Owner reconciled the expired execution after all recorded operations settled: ${reason}`);if(record.workflow){record.workflow.activeCommand=undefined;record.workflow.awaitingApproval=false;record.workflow.step='done';}if(!finishRequestedCancellation(state,record))finalizeMission(state,record,'Escalated',true);return {value:record};});
     },
     async conductorConclude(caller:Caller,id:string,status:'conditional'|'escalated'|'blocked',reason:string,actor:Identity) {
-      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may conclude this mission.',403);
+      requireAccount(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may conclude this mission.',403);
       return atomic('conductor-conclude',state=>{const record=ownedRun(state,caller,id);if(record.lifecycle?.ended)return {changed:false,value:record};if(hasUnsettledWork(state,record))throw new RuntimeFailure('task_busy','Reconcile uncertain or running operations before concluding this mission.',409);if(status==='conditional'&&(!record.run.result||!record.run.result.evidence.length))throw new RuntimeFailure('invalid_arguments','Conditional closure requires a saved evidence-backed draft and explicit limitations. It is not a completed result.',409);record.run.status=status;record.run.updatedAt=new Date().toISOString();record.run.blockers.push(reason);if(record.workflow){record.workflow.step='done';record.workflow.awaitingApproval=false;}finalizeMission(state,record,lifecycleStatus(status),true);return {value:record};});
     },
     async conductorCancel(caller:Caller,id:string,actor:Identity) {
-      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may cancel this local mission.',403);
+      requireAccount(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may cancel this local mission.',403);
       return atomic('conductor-cancel',state=>{
         const record=ownedRun(state,caller,id);if(record.lifecycle?.ended||concluded(record.run.status)&&!hasUnsettledWork(state,record))return {changed:false,value:record};
         const requested=Boolean(record.cancellation);
@@ -218,7 +218,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorApprove(caller:Caller,id:string,taskId:string,expectedDigest:string,actor:Identity) {
-      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Approval is limited to the signed-in owner’s local mission.',403);
+      requireAccount(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Approval is limited to the signed-in owner’s local mission.',403);
       return atomic('conductor-approve-task',state=>{
         const record=ownedRun(state,caller,id);const task=state.tasks.find(item=>item.id===taskId&&record.taskIds.includes(item.id));
         if(task?.writeApproval?.taskDigest===expectedDigest&&task.writeApproval.approvedBy===actor.email)return {changed:false,value:record};

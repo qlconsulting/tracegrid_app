@@ -4,7 +4,7 @@ import { getCreditModel, IntelligenceError } from "@/lib/tracegrid/ai";
 import { missionSchema } from "@/lib/tracegrid/intelligence-types";
 
 import type { Identity } from "./runtime/contracts";
-import { requireAdministrator } from "./runtime/engine";
+import { requireAccount } from "./runtime/engine";
 import { RuntimeFailure } from "./runtime/contracts";
 import { safeFailure } from "./runtime/sanitize";
 import { assertSameOriginBrowserRequest } from "./runtime/request-policy";
@@ -33,8 +33,8 @@ function failure(error: unknown) {
 export function createIntelligenceHandlers(authenticate: (request?: Request) => Promise<Identity | null>, execute?: (operation: 'plan'|'briefing', mission: z.infer<typeof missionSchema>|undefined, actor: Identity) => Promise<unknown>) {
 async function authorize(request?: Request) {
   const identity = await authenticate(request);
-  if (!identity) throw new RuntimeFailure("authentication_required", "Sign in with the authorized TraceGrid account before using TraceGrid intelligence.", 401);
-  requireAdministrator(identity);
+  if (!identity) throw new RuntimeFailure("authentication_required", "Sign in with a TraceGrid account before using TraceGrid intelligence.", 401);
+  requireAccount(identity);
   return identity;
 }
 async function GET(request?: Request) {

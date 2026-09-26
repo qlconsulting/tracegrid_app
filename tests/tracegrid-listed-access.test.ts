@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { AUTHORIZED_EMAIL, TRACEGRID_APP_ID, TRACEGRID_BASE_ID } from "../lib/tracegrid/access-policy";
-import { requireAdministrator } from "../lib/tracegrid/runtime/engine";
-import { findEnabledListedUser, listedAdministrator, normalizeLoginEmail } from "../lib/tracegrid/runtime/listed-user";
+import { requireAccount, requireAdministrator } from "../lib/tracegrid/runtime/engine";
+import { findEnabledListedUser, listedAccount, normalizeLoginEmail } from "../lib/tracegrid/runtime/listed-user";
 
 const envKeys = ["TEABLE_API_URL", "TEABLE_APP_TOKEN", "TEABLE_APP_ID", "TEABLE_BASE_ID"];
 let originalEnv: Record<string, string | undefined>;
 const originalFetch = globalThis.fetch;
-const listed = { __id: "recListedUser12345", Email: "Casey@Example.com", Role: "Administrator", Enabled: true };
+const customer = { __id: "recListedUser12345", Email: "Casey@Example.com", Role: "User", Enabled: true };
+const chosenAdmin = { __id: "recPreviewAdmin12345", Email: AUTHORIZED_EMAIL, Role: "Administrator", Enabled: true };
 
 beforeEach(() => {
   originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
@@ -25,18 +26,20 @@ test("login addresses stay exact and unsafe text is refused", () => {
   }
 });
 
-test("one enabled Administrator row is the only directory match", () => {
-  assert.deepEqual(listedAdministrator([listed], "casey@example.com"), { id: listed.__id, email: "casey@example.com", role: "Administrator" });
+test("customers are users, and only a chosen email can be an administrator", () => {
+  assert.deepEqual(listedAccount([customer], "casey@example.com"), { id: customer.__id, email: "casey@example.com", role: "User" });
+  assert.deepEqual(listedAccount([chosenAdmin], AUTHORIZED_EMAIL), { id: chosenAdmin.__id, email: AUTHORIZED_EMAIL, role: "Administrator" });
+  assert.equal(listedAccount([{ ...customer, Role: "Administrator" }], "casey@example.com"), null);
   for (const rows of [
-    [{ ...listed, Enabled: false }],
-    [{ ...listed, Enabled: "true" }],
-    [{ ...listed, Role: "Member" }],
-    [{ ...listed, __id: "user-1" }],
-    [{ ...listed, Email: "other@example.com" }],
-    [listed, listed],
+    [{ ...customer, Enabled: false }],
+    [{ ...customer, Enabled: "true" }],
+    [{ ...customer, Role: "Member" }],
+    [{ ...customer, __id: "user-1" }],
+    [{ ...customer, Email: "other@example.com" }],
+    [customer, customer],
     [],
-  ]) assert.equal(listedAdministrator(rows, "casey@example.com"), null);
-  assert.equal(listedAdministrator([listed], "other@example.com"), null);
+  ]) assert.equal(listedAccount(rows, "casey@example.com"), null);
+  assert.equal(listedAccount([customer], "other@example.com"), null);
 });
 
 test("the directory query matches one email and refuses a missing, disabled, or duplicate account", async () => {
@@ -47,25 +50,26 @@ test("the directory query matches one email and refuses a missing, disabled, or 
     if (sql.includes("casey@example.com")) {
       assert.match(sql, /LOWER\("Email"\) = 'casey@example.com'/);
       assert.match(sql, /LIMIT 2/);
-      return Response.json({ rows: [listed] });
+      return Response.json({ rows: [customer] });
     }
     if (sql.includes("missing@example.com")) return Response.json({ rows: [] });
-    if (sql.includes("disabled@example.com")) return Response.json({ rows: [{ ...listed, Email: "disabled@example.com", Enabled: false }] });
-    if (sql.includes("duplicate@example.com")) return Response.json({ rows: [listed, { ...listed, __id: "recSecondUser123456", Email: "duplicate@example.com" }] });
+    if (sql.includes("disabled@example.com")) return Response.json({ rows: [{ ...customer, Email: "disabled@example.com", Enabled: false }] });
+    if (sql.includes("duplicate@example.com")) return Response.json({ rows: [customer, { ...customer, __id: "recSecondUser123456", Email: "duplicate@example.com" }] });
     return Response.json({ rows: [] });
   };
-  assert.deepEqual(await findEnabledListedUser(" Casey@Example.com "), { id: listed.__id, email: "casey@example.com", role: "Administrator" });
+  assert.deepEqual(await findEnabledListedUser(" Casey@Example.com "), { id: customer.__id, email: "casey@example.com", role: "User" });
   assert.equal(await findEnabledListedUser("missing@example.com"), null);
   assert.equal(await findEnabledListedUser("disabled@example.com"), null);
   assert.equal(await findEnabledListedUser("duplicate@example.com"), null);
   assert.equal(queries.length, 4);
 });
 
-test("an unlisted email cannot administer, and a directory administrator can", () => {
-  const directory = { subject: listed.__id, email: "casey@example.com", role: "administrator" as const, directory: "tracegrid-users" as const };
-  assert.doesNotThrow(() => requireAdministrator(directory));
-  assert.throws(() => requireAdministrator({ ...directory, directory: undefined }), { code: "permission_denied" });
-  assert.throws(() => requireAdministrator({ subject: "recWorker123456789", email: "casey@example.com", role: "worker", directory: "tracegrid-users" }), { code: "permission_denied" });
-  assert.doesNotThrow(() => requireAdministrator({ subject: "recPreviewAdmin12345", email: AUTHORIZED_EMAIL, role: "administrator" }));
-  assert.throws(() => requireAdministrator({ subject: "recPreviewAdmin12345", email: "quintin@leveragelab.com", role: "administrator" }), { code: "permission_denied" });
+test("a customer can use a TraceGrid account, and only a chosen administrator email can administer", () => {
+  const customerIdentity = { subject: customer.__id, email: "casey@example.com", role: "user" as const };
+  assert.doesNotThrow(() => requireAccount(customerIdentity));
+  assert.throws(() => requireAdministrator(customerIdentity), { code: "permission_denied" });
+  assert.throws(() => requireAdministrator({ subject: customer.__id, email: "casey@example.com", role: "administrator" }), { code: "permission_denied" });
+  assert.throws(() => requireAccount({ subject: "recWorker123456789", email: "casey@example.com", role: "worker" }), { code: "permission_denied" });
+  assert.doesNotThrow(() => requireAdministrator({ subject: chosenAdmin.__id, email: AUTHORIZED_EMAIL, role: "administrator" }));
+  assert.throws(() => requireAdministrator({ subject: chosenAdmin.__id, email: "quintin@leveragelab.com", role: "administrator" }), { code: "permission_denied" });
 });
