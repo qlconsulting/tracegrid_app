@@ -150,6 +150,7 @@ export async function generateBriefing(mission: Mission, context: GenerationCont
   if (result.findings.some(finding => finding.evidenceIds.some(id => !evidenceIds.has(id)) || (finding.assessment === "Supported" && !finding.evidenceIds.length))) {
     throw new IntelligenceError("The generated briefing contained an invalid evidence citation. Please try again.", 502);
   }
-  try{validateFormattedReport(mission.expectedDeliverable,result.formattedReport,evidenceIds);}catch(error){throw new IntelligenceError(error instanceof Error?error.message:'The report format could not be verified.',502);}
+  const evidenceCorpus=context.evidence.map(item=>typeof item.data==='string'?item.data:item.data==null?'':JSON.stringify(item.data)).join('\n');
+  try{validateFormattedReport(mission.expectedDeliverable,result.formattedReport,evidenceIds,evidenceCorpus);}catch(error){throw new IntelligenceError(error instanceof Error?error.message:'The report format could not be verified.',502);}
   return { ...response, result, missionName: mission.name, evidenceMode: "runtime-evidence" as const };
 }

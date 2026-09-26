@@ -44,10 +44,17 @@ export function reportInstructions(request?:ExpectedDeliverable) {
 }
 
 /** Reject missing, mismatched or uncited formatted outputs before saving/QA. */
-export function validateFormattedReport(request:ExpectedDeliverable|undefined,report:FormattedReport|undefined,evidenceIds:Set<string>) {
+export function validateFormattedReport(request:ExpectedDeliverable|undefined,report:FormattedReport|undefined,evidenceIds:Set<string>,evidenceCorpus='') {
  if(!request){if(report)throw new Error('A report format was returned without an explicit deliverable selection.');return;}
  const headings=deliverableProfiles[request.format].headings;
  if(!report||report.format!==request.format||report.sections.length!==headings.length||report.sections.some((section,index)=>section.title!==headings[index]||!section.content.trim()||!section.evidenceIds.length||section.evidenceIds.some(id=>!evidenceIds.has(id))))throw new Error('The report must match the selected deliverable format, cover its required sections and cite only supplied evidence.');
+ const corpus=evidenceCorpus.toLowerCase();
+ for(const section of report.sections){
+  const unsupportedClaim=/\b(?:TOP\s+SECRET|TS\/SCI|NOFORN|\d{1,3}\s+percent\s+(?:probability|chance|safe|certainty))\b/gi;
+  for(const match of section.content.matchAll(unsupportedClaim)){
+   if(!corpus.includes(match[0].toLowerCase()))throw new Error('The report states a classification marking or a probability that is not in the collected evidence.');
+  }
+ }
 }
 
 export function reportCitationIds(result:{sections:{evidenceIds:string[]}[];formattedReport?:FormattedReport}) {
