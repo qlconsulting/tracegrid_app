@@ -6,9 +6,10 @@ import { initialWorkspace, workspaceSchema, type Workspace } from '@/lib/tracegr
 import { RuntimeRegistryProvider } from './runtime-state';
 import { humanDraftEdit } from '@/lib/tracegrid/intake/prefill';
 export type DraftUpdate=(draft:Mission|((current:Mission)=>Mission),origin?:'user'|'system')=>void;
-const recoveryKey='tracegrid-recoverable-workspace';
+const recoveryPrefix='tracegrid-recoverable-workspace';
 const Context=createContext<{workspace:Workspace;ready:boolean;saving:boolean;updateDraft:DraftUpdate;saveDraft():Promise<void>;savePlan(plan:SavedPlan):Promise<void>;saveBriefing(briefing:SavedBriefing|null):Promise<void>;resetWorkspace():Promise<void>}|null>(null);
-export function WorkspaceProvider({children}:{children:ReactNode}) {
+export function WorkspaceProvider({children,sessionId}:{children:ReactNode;sessionId:string}) {
+  const recoveryKey=`${recoveryPrefix}:${sessionId}`;
   const [workspace,setWorkspace]=useState<Workspace>(initialWorkspace),[ready,setReady]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[recovered,setRecovered]=useState<Workspace|null>(null);
   const [recoveryDismissed,setRecoveryDismissed]=useState(false);
   const current=useRef(workspace),dirty=useRef(false),busy=useRef(false);
@@ -25,7 +26,7 @@ export function WorkspaceProvider({children}:{children:ReactNode}) {
     try{const saved=sessionStorage.getItem(recoveryKey);if(saved){const parsed=workspaceSchema.safeParse(JSON.parse(saved));if(parsed.success)setRecovered(parsed.data);}}catch{/* Malformed local drafts never replace durable state. */}
     async function load(){const ticket=++sequence;try{const response=await fetch('/api/workspace',{cache:'no-store',signal:controller.signal});if(!response.ok)throw new Error('Saved workspace is unavailable. Local edits are retained; refresh to retry loading.');const next=workspaceSchema.parse(await response.json());if(ticket!==sequence)return;if(dirty.current&&next.revision!==current.current.revision){reportError('Saved workspace changed. Download your local draft, then reload to review the latest saved state.');return;}if(!dirty.current){current.current=next;setWorkspace(next);}setReady(true);}catch(failure){if(!controller.signal.aborted)reportError(failure instanceof Error?failure.message:'Workspace unavailable.');}}
     void load();const reload=()=>{void load();};window.addEventListener('tracegrid-workspace-updated',reload);return()=>{controller.abort();window.removeEventListener('tracegrid-workspace-updated',reload);};
-  },[]);
+  },[recoveryKey]);
   async function persist(patch:Partial<Workspace>,reset=false):Promise<Workspace>{
     if(!ready)throw new Error('Wait for the saved workspace to load.');if(busy.current)throw new Error('A workspace save is already in progress.');busy.current=true;setSaving(true);const before=current.current;remember(before);
     try{const response=await fetch('/api/workspace',{method:reset?'POST':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(reset?{action:'reset',revision:before.revision}:{patch,revision:before.revision})});const result=await response.json();if(!response.ok)throw new Error(result.error?.message||'The workspace could not be saved.');const next=workspaceSchema.parse(result);dirty.current=false;current.current=next;setWorkspace(next);setError('');setRecovered(null);forget();window.dispatchEvent(new Event('tracegrid-runtime-updated'));return next;}catch(failure){reportError(`${failure instanceof Error?failure.message:'Save could not be confirmed.'} The local draft was retained. Retry saving after persistence is restored; no mission operations will be replayed.`);throw failure;}finally{busy.current=false;setSaving(false);}

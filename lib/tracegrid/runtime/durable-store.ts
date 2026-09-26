@@ -13,6 +13,7 @@ import { applyConductorFoundation } from '../governance/foundation';
 import { agentMayUse, connectionScope, providerAccessView } from '../tool-access';
 import { createSourceStore, projectedSource } from '../source-retrieval/store';
 import { createIntakeStore } from '../intake/store';
+import { savedSessionWorkspaces } from './session-workspace';
 import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace } from './lifecycle';
 import { reviewedEvidence } from './evidence-governance';
 import { agentHandoff } from './agent-handoff';
@@ -259,7 +260,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     },
     async health() { const head = await journal.head(); return { revision: head.version, providerVerified: head.state.invocations.some(item => item.status === "succeeded") }; },
     async workspace(actor: Identity) { requireAdministrator(actor); return workspaceSchema.parse((await journal.head()).state.workspace); },
-    async workspaceHistory(actor:Identity) { requireAdministrator(actor);const state=(await journal.head()).state;return {archives:state.workspaceHistory??[],audits:state.workspaceAudits??[]}; },
+    async workspaceHistory(actor:Identity) { requireAdministrator(actor);const state=(await journal.head()).state;return {archives:[...(state.workspaceHistory??[]),...savedSessionWorkspaces(state)],audits:state.workspaceAudits??[]}; },
     async resetWorkspace(actor:Identity,revision:number) {
       requireAdministrator(actor);return atomic('reset-workspace',state=>{assertWorkspaceRevision(state.workspace,revision);if(state.workspace.activeMissionId)throw new RuntimeFailure('task_busy','Finish, cancel or reconcile the active mission before opening a new workspace.',409);archiveWorkspace(state,actor.subject,'New mission workspace');state.workspace=cleanWorkspace(state.workspace);(state.workspaceAudits??=[]).push({id:randomUUID(),type:'workspace-reset',at:new Date().toISOString(),actor:actor.subject,message:'Saved draft and reports to workspace history before reset.'});return {value:state.workspace};});
     },

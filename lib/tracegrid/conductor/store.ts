@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { selectedWorkspaceSession } from '../runtime/session-workspace';
 import { ACTIVE_FOUNDATION_VERSION, applyConductorFoundation } from '../governance/foundation';
 import type { AtomicStore } from '../runtime/durable-store';
 import { type Journal, type RuntimeState } from '../runtime/persistence-types';
@@ -97,7 +98,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         if(mission&&state.workspace.activeMissionId)throw new RuntimeFailure('task_busy','The current mission has not ended. Finish, cancel or reconcile it before starting a new mission.',409);
         if(input.contentSource.browserRetrieval){const provenance=input.contentSource.browserRetrieval;const retrieval=state.sourceRetrievals?.find(item=>item.caller.subject===caller.subject&&item.response.requestId===provenance.requestId);const source=retrieval?.response.source;if(!retrieval?.settled||retrieval.response.status!=='retrieved'||!source||JSON.stringify(retrieval.response.attempts)!==JSON.stringify(provenance.attempts)||Object.entries(source).some(([key,value])=>input.contentSource[key as keyof typeof input.contentSource]!==value))throw new RuntimeFailure('permission_denied','Browser source provenance must match this caller’s saved TraceGrid retrieval. Intake extraction is not independent validation or QA.',403);}
         if(mission&&!hasKnownSkillAgents(mission,state.agents))throw new RuntimeFailure('invalid_arguments','Choose existing agents for mission skill assignments.',400);
-        const record:StoredRun={planReviewRequired:true,governanceVersion:'1',foundationVersion:ACTIVE_FOUNDATION_VERSION,caller,bodyDigest,input,...(mission?{mission}:{}),workflow:{step:'define-conductor',index:0,commands:[]},toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
+        const record:StoredRun={workspaceSessionId:selectedWorkspaceSession(state),planReviewRequired:true,governanceVersion:'1',foundationVersion:ACTIVE_FOUNDATION_VERSION,caller,bodyDigest,input,...(mission?{mission}:{}),workflow:{step:'define-conductor',index:0,commands:[]},toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
         (state.conductorRuns??=[]).push(record);
         if(mission){archiveWorkspace(state,caller.subject,'New mission started');state.workspace={...cleanWorkspace(state.workspace),draft:mission,activeMissionId:id,activeMissionStartedAt:now};}
         const objective=input.missionRequest.objective??input.missionRequest.text;

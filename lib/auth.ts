@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { getConfig, request } from "./request";
 import { createPreviewSessionToken, findPreviewAdministrator, readPreviewSessionToken, PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, PREVIEW_SESSION_MAX_AGE } from "./tracegrid/preview-session";
 
+import { WORKSPACE_SESSION_COOKIE, WORKSPACE_SESSION_EMBEDDED_COOKIE, newWorkspaceSessionNonce, workspaceSessionKey } from './tracegrid/workspace-session';
+
 const SESSION_COOKIE = "app_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
@@ -19,6 +21,15 @@ function sessionCookieOptions(embedded = false) {
       ? { sameSite: "none" as const, partitioned: true }
       : { sameSite: "lax" as const }),
   };
+}
+
+async function beginWorkspaceSession(cookieStore: Awaited<ReturnType<typeof cookies>>, embedded: boolean, preview = false) {
+  // Match the cookie's partition attributes; repeated sets by name overwrite.
+  cookieStore.set(SESSION_COOKIE, '', { ...sessionCookieOptions(embedded), maxAge: 0 });
+  for (const name of [WORKSPACE_SESSION_COOKIE, WORKSPACE_SESSION_EMBEDDED_COOKIE, PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE]) {
+    cookieStore.set(name, '', { ...sessionCookieOptions(name.endsWith('_embedded')), maxAge: 0 });
+  }
+  cookieStore.set(embedded ? WORKSPACE_SESSION_EMBEDDED_COOKIE : WORKSPACE_SESSION_COOKIE, newWorkspaceSessionNonce(), { ...sessionCookieOptions(embedded), ...(preview ? { maxAge: PREVIEW_SESSION_MAX_AGE } : {}) });
 }
 
 function getAppEnvironment(): "development" | "production" {
@@ -50,6 +61,7 @@ export async function verifyCode(
       { email, code, environment: getAppEnvironment() }
     );
     const cookieStore = await cookies();
+    await beginWorkspaceSession(cookieStore, embedded);
     cookieStore.set(SESSION_COOKIE, data.token, sessionCookieOptions(embedded));
     return { success: true };
   } catch (err) {
@@ -100,6 +112,7 @@ export async function exchangeOAuthCode(
   try {
     const data = await authPost<{ token: string }>("/auth/oauth/exchange-code", { code });
     const cookieStore = await cookies();
+    await beginWorkspaceSession(cookieStore, embedded);
     cookieStore.set(SESSION_COOKIE, data.token, sessionCookieOptions(embedded));
     return { success: true };
   } catch (err) {
@@ -116,12 +129,13 @@ export async function exchangeOAuthCode(
  */
 export async function setSessionFromToken(token: string, embedded = false): Promise<void> {
   const cookieStore = await cookies();
+  await beginWorkspaceSession(cookieStore, embedded);
   cookieStore.set(SESSION_COOKIE, token, sessionCookieOptions(embedded));
 }
 
 // ── JWT Verification (HS256 via Web Crypto) ─────────────────────
 
-function base64UrlDecode(str: string): Uint8Array {
+function base64UrlDecode(str: string): Uint8Array<ArrayBuffer> {
   const padded = str.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
@@ -166,6 +180,7 @@ export async function startDeveloperPreviewSession(embedded = false): Promise<vo
   const user = await findPreviewAdministrator();
   const token = await createPreviewSessionToken(user);
   const cookieStore = await cookies();
+  await beginWorkspaceSession(cookieStore, embedded, true);
   cookieStore.set(embedded ? PREVIEW_SESSION_EMBEDDED_COOKIE : PREVIEW_SESSION_COOKIE, token, { ...sessionCookieOptions(embedded), maxAge: PREVIEW_SESSION_MAX_AGE });
 }
 
@@ -181,20 +196,23 @@ export interface AuthUser {
   id: string;
   email: string;
   profile?: LoginProfile;
+  workspaceSessionId?: string;
 }
 
 export async function getSession(): Promise<AuthUser | null> {
   const cookieStore = await cookies();
-  const previewUser = await readPreviewSessionToken(cookieStore.get(PREVIEW_SESSION_COOKIE)?.value)
-    ?? await readPreviewSessionToken(cookieStore.get(PREVIEW_SESSION_EMBEDDED_COOKIE)?.value);
-  if (previewUser) return previewUser;
+  for (const [cookieName, scopeName] of [[PREVIEW_SESSION_COOKIE, WORKSPACE_SESSION_COOKIE], [PREVIEW_SESSION_EMBEDDED_COOKIE, WORKSPACE_SESSION_EMBEDDED_COOKIE]]) {
+    const previewToken = cookieStore.get(cookieName)?.value;
+    const previewUser = await readPreviewSessionToken(previewToken);
+    if (previewUser && previewToken) return { ...previewUser, workspaceSessionId: workspaceSessionKey(previewToken, cookieStore.get(scopeName)?.value) };
+  }
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const payload = await verifyJWT(token);
   if (!payload?.sub || !payload?.email) return null;
   try {
     const { user } = await validateSessionToken(token);
-    if (user) return user;
+    if (user) return { ...user, workspaceSessionId: workspaceSessionKey(token, cookieStore.get(WORKSPACE_SESSION_COOKIE)?.value || cookieStore.get(WORKSPACE_SESSION_EMBEDDED_COOKIE)?.value) };
   } catch {
     // Treat validation failures as an invalid session so stale access never survives refresh.
   }
@@ -215,9 +233,10 @@ export async function requireAuth(): Promise<AuthUser> {
 
 export async function destroySession(): Promise<void> {
   const cookieStore = await cookies();
-  // Clear with matching attributes (browsers require partitioned cookies to be cleared with partitioned flag)
-  cookieStore.set(SESSION_COOKIE, "", { ...sessionCookieOptions(), maxAge: 0 });
-  cookieStore.set(SESSION_COOKIE, "", { ...sessionCookieOptions(true), maxAge: 0 });
-  cookieStore.set(PREVIEW_SESSION_COOKIE, "", { ...sessionCookieOptions(), maxAge: 0 });
-  cookieStore.set(PREVIEW_SESSION_EMBEDDED_COOKIE, "", { ...sessionCookieOptions(true), maxAge: 0 });
+  // ResponseCookies indexes by name: clear the current native cookie jar once.
+  const embedded = Boolean(cookieStore.get(WORKSPACE_SESSION_EMBEDDED_COOKIE)?.value) && !cookieStore.get(WORKSPACE_SESSION_COOKIE)?.value;
+  cookieStore.set(SESSION_COOKIE, '', { ...sessionCookieOptions(embedded), maxAge: 0 });
+  for (const name of [PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, WORKSPACE_SESSION_COOKIE, WORKSPACE_SESSION_EMBEDDED_COOKIE]) {
+    cookieStore.set(name, '', { ...sessionCookieOptions(name.endsWith('_embedded')), maxAge: 0 });
+  }
 }

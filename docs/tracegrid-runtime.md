@@ -18,6 +18,14 @@ Preview cookies are HMAC-signed with app/base/purpose binding, expire after one 
 
 API handlers share identity verification within each request to avoid duplicate native SQL calls. Separate and concurrent requests each verify identity afresh; there is no process-wide identity cache. This prevents the duplicate permission lookups observed during preview testing from exhausting the native API rate limit.
 
+## Sign-in workspaces
+
+Every fresh sign-in opens an empty workspace and lands on the dashboard without reopening a prior mission URL. The **Current session** view shows no historical mission by default. Users explicitly select a saved mission in **Viewing**, Admin → Mission history, or the Reports selector.
+
+The durable journal retains a separate `sessionWorkspaces` entry for each sign-in that saves work. Reads of a new session return the initial empty workspace without writing or resetting storage. The pre-session workspace remains intact for older records; all shared missions, evidence, reservations and configuration remain in the same CAS journal. A saved mission records its workspace session, and explicit history commands execute within that original workspace. Closing an older mission therefore cannot reset the current session’s draft. Each session keeps its own revision checks, and concurrent saves still use the shared journal’s CAS mechanism.
+
+A random HTTP-only nonce rotates after each successful native or developer sign-in, even if token issuance happens within the same second. The workspace key binds that nonce to the authenticated token. Reloads within the same login retain the saved draft, while local recovery copies are keyed to that login and are not offered automatically after a new sign-in. See [fresh-session verification](verification/2026-09-26-session-workspaces.md).
+
 ## Native storage
 
 The user authorized the following two tables in this app's base:

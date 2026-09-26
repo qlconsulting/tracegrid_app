@@ -77,9 +77,7 @@ export default function LoginPage() {
       const result = await pollRelayResultAction(nonce);
       if (cancelled) return true;
       if (result.success) {
-        const from = new URLSearchParams(window.location.search).get("from") ?? undefined;
-        const target = from && from.startsWith("/") && !from.startsWith("//") ? from : "/";
-        window.location.href = target;
+        window.location.href = "/";
         return true;
       }
       if (result.error) {

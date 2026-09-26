@@ -9,9 +9,10 @@ import { createDurableStore } from "./durable-store";
 import { teableJournal, persistenceRecovery } from "./teable-journal";
 import { deploymentConfiguration } from './deployment';
 import { verifiedIdentity } from "./identity";
+import { createSessionWorkspaceJournal } from './session-workspace';
 import { teableLearning } from './teable-learning';
 export const platformIdentity: IdentitySource = { authenticate: verifiedIdentity };
-export const durableStore = createDurableStore(teableJournal, teableLearning);
+export const durableStore = createDurableStore(createSessionWorkspaceJournal(teableJournal, async () => (await verifiedIdentity())?.workspaceSessionId ?? null), teableLearning);
 // Only reviewed tools from a selected, app-granted provider may enter this catalog.
 const verifiedProviderCatalog: readonly VerifiedProviderTool[] = [];
 const credentialVault = new TeableCredentialVault();

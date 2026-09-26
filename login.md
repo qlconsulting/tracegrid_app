@@ -14,6 +14,17 @@ The owner explicitly requested a developer bypass on 2026-09-23. The administrat
 
 This owner-requested extension is the exception to the scaffold-only guidance above. Normal deployed sign-in still uses the platform's email verification.
 
+## Approved fresh-session workspace behavior
+
+On 2026-09-26 the owner requested a blank slate after every logout/relogin or required sign-in, with saved missions selected explicitly for reference. This is an additional owner-requested exception to the scaffold-only guidance: preserve native authentication and extend successful sign-in/logout boundaries with a workspace nonce.
+
+- Successful OTP, OAuth exchange, popup relay and developer sign-in rotate a Secure, HTTP-only workspace nonce, with a separately named partitioned variant for embedded Preview. Failed sign-ins do not rotate it.
+- `AuthUser.workspaceSessionId` is an opaque, server-derived workspace key bound to the authenticated token and nonce; it is not an authentication credential. Existing logins without a nonce receive a stable, initially blank workspace.
+- Every fresh sign-in lands at `/`, ignoring prior mission URLs in `from`. The workspace provider remounts for the new key and scopes local recovery copies to it.
+- Each sign-in has an independent durable workspace. Reloading the same session preserves its saved draft. Signing in does not cancel, replay, archive or delete any mission.
+- Saved missions remain in the mission selector and Admin history. Explicit mission commands use that mission's original workspace so ending an older mission cannot clear a newer draft.
+- Logout clears the matching standalone or partitioned cookies. Preserve the distinct cookie names and attributes when changing auth.
+
 ## Quick start
 
 1. Import `UserMenu` from `@/components/auth/user-menu`.

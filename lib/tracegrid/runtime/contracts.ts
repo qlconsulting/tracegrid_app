@@ -6,7 +6,7 @@ export type FailureCode = "authentication_required" | "storage_unavailable" | "p
 export class RuntimeFailure extends Error {
   constructor(public code: FailureCode, message: string, public status = 409, public externalRequestReference?: string) { super(message); this.name = "RuntimeFailure"; }
 }
-export type Identity = { subject: string; email: string; role: "administrator" | "worker"; taskId?: string; missionId?: string };
+export type Identity = { subject: string; email: string; role: "administrator" | "worker"; workspaceSessionId?: string; taskId?: string; missionId?: string };
 export type McpOAuthCredential = { kind: "oauth"; alias: string; audience: string; encryptedToken?: string; hasAccessToken?: boolean; provider?: never };
 export type Credential = { kind: "none" } | { kind: "secret" | "token" | "managed"; alias: string; provider?: string } | McpOAuthCredential | { kind: 'worker'; alias: string; audience: string; provider: string };
 /** OAuth ciphertext is available only inside the server runtime, never in registry responses. */

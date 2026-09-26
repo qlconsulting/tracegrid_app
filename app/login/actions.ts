@@ -23,15 +23,10 @@ function ensureProvider(type: string): string | null {
   return `Sign-in method "${type}" is not enabled`;
 }
 
-export async function developerPreviewSignInAction(from?: string, embedded = false): Promise<{ error?: string }> {
+export async function developerPreviewSignInAction(_from?: string, embedded = false): Promise<{ error?: string }> {
   try { await startDeveloperPreviewSession(embedded); }
   catch (error) { return { error: error instanceof Error ? error.message : "Developer preview sign-in failed." }; }
-  let target = "/";
-  if (from?.startsWith("/")) {
-    const destination = new URL(from, "https://tracegrid.invalid");
-    if (destination.origin === "https://tracegrid.invalid") target = destination.pathname + destination.search + destination.hash;
-  }
-  redirect(target);
+  redirect("/");
 }
 
 // ── Email OTP ───────────────────────────────────────────────────
@@ -51,7 +46,7 @@ export async function sendCodeAction(email: string): Promise<{ error?: string }>
 export async function verifyCodeAction(
   email: string,
   code: string,
-  from?: string,
+  _from?: string,
   embedded = false
 ): Promise<{ error?: string }> {
   const disabled = ensureProvider("email-otp");
@@ -62,22 +57,21 @@ export async function verifyCodeAction(
   if (result.success === false) {
     return { error: result.error };
   }
-  const target = from && from.startsWith("/") && !from.startsWith("//") ? from : "/";
-  redirect(target);
+  redirect("/");
 }
 
 // ── OAuth ───────────────────────────────────────────────────────
 
 export async function getOAuthAuthorizeUrlAction(
   provider: "google" | "teable",
-  from?: string,
+  _from?: string,
   popup?: boolean,
   nonce?: string
 ): Promise<{ url?: string; error?: string }> {
   const disabled = ensureProvider(provider);
   if (disabled) return { error: disabled };
   try {
-    const url = await getOAuthAuthorizeUrl(provider, from, popup, nonce);
+    const url = await getOAuthAuthorizeUrl(provider, "/", popup, nonce);
     return { url };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to start sign-in" };

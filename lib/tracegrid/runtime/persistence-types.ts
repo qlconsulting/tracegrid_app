@@ -20,6 +20,7 @@ export type RuntimeState = {
   sourceRetrievals?: StoredSourceRetrieval[];
   intakeOperations?: StoredIntakeOperation[];
   workspaceAudits?: WorkspaceAudit[];
+  sessionWorkspaces?: Record<string, { workspace: Workspace; updatedAt: string }>;
   workspaceHistory?: {id:string;at:string;actor:string;reason:string;missionId?:string;workspace:Workspace}[];
   netlifySource?: NetlifySource | null;
   format: 1; connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];

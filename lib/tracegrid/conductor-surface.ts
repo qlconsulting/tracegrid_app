@@ -4,6 +4,7 @@ import type { Evidence, Registry } from './runtime/contracts';
 const running = new Set(['accepted', 'planning', 'specifying', 'collecting', 'validating', 'consolidating']);
 
 export function activeConductorRun(registry: Pick<Registry, 'activeMissionId' | 'conductorRuns'>): ConductorRun | undefined {
+  if (registry.activeMissionId === null) return undefined;
   const runs = registry.conductorRuns ?? [];
   return runs.find(run => run.id === registry.activeMissionId) ?? (runs.length === 1 ? runs[0] : undefined);
 }

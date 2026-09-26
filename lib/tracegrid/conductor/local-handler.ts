@@ -7,6 +7,7 @@ import { sanitize, safeFailure } from '../runtime/sanitize';
 import { missionSchema } from '../intelligence-types';
 import { readConductorBody, traceGridCaller } from './auth';
 import { withConductorScope } from './scope';
+import { withWorkspaceSession } from '../runtime/session-workspace';
 import { localMissionInput } from './local-input';
 import { stripSuggestionLabels, withoutSuggestionLabels } from '../intake/suggestion-labels';
 import { projectedRun } from './store';
@@ -31,6 +32,10 @@ const command=z.discriminatedUnion('action',[
 function reply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
 function failed(error:unknown) {return reply({error:safeFailure(error)},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError?400:503);}
 export function createMissionHandlers({authenticate,store,service}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createInteractiveConductor>}) {
+  async function inMissionWorkspace<T>(caller: ReturnType<typeof traceGridCaller>, id: string, work: () => Promise<T>): Promise<T> {
+    const record = await store.conductorRecord(caller, id); // verifies stored ownership
+    return withWorkspaceSession(record.workspaceSessionId ?? null, work);
+  }
   async function remember(caller: ReturnType<typeof traceGridCaller>, id: string) {
     try {
       const state = await store.conductorSnapshot(caller);
@@ -46,7 +51,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
       const caller=traceGridCaller(actor);
       return await withConductorScope(caller,async()=>{
         const url=new URL(request.url);const id=url.searchParams.get('runId');
-        if(id)return reply(await service.view(caller,runId.parse(id)));
+        if(id)return inMissionWorkspace(caller,runId.parse(id),async()=>reply(await service.view(caller,id)));
         const state=await store.conductorSnapshot(caller);
         const missions=(state.conductorRuns??[]).filter(record=>record.caller.subject===caller.subject).slice(-100).reverse().map(record=>({id:record.run.id,name:record.mission?.name??record.input.missionRequest.objective??'Mission',status:projectedRun(record).status,updatedAt:record.run.updatedAt,requestId:record.run.requestId}));
         return reply({missions,capabilities:await service.capabilities(caller)});
@@ -67,8 +72,9 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
           const mission=withoutSuggestionLabels(action.mission);
           const missionInput=localMissionInput(mission);if(qualified?.qualification?.objective)missionInput.missionRequest.objective=stripSuggestionLabels(qualified.qualification.objectiveQuote??qualified.qualification.objective);
           const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,mission,action.revision);
-          return reply(await service.view(caller,reservation.record.run.id));
+          return inMissionWorkspace(caller,reservation.record.run.id,async()=>reply(await service.view(caller,reservation.record.run.id)));
         }
+        return inMissionWorkspace(caller,action.runId,async()=>{
         if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
@@ -78,6 +84,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         if(action.action==='replan'){await store.conductorReplan(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='approve') {await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
         return reply(await service.advance(caller,action.runId,action.commandId));
+        });
       });
     }catch(error){return failed(error);}
   }

@@ -78,7 +78,7 @@ async function finish(test, name) {
     const login = await auth.newPage();
     await login.goto(origin + '/login?from=/mission');
     await login.getByRole('button', { name: 'Developer bypass', exact: true }).click();
-    await login.waitForURL(url => url.pathname === '/mission', { timeout: 60000 });
+    await login.waitForURL(url => url.pathname === '/', { timeout: 60000 });
     const storageState = await auth.storageState();
     await auth.close();
 
