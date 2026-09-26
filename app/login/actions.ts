@@ -10,6 +10,8 @@ import {
   getOAuthAuthorizeUrl,
 } from "@/lib/auth";
 import { getConfig, request as apiRequest } from "@/lib/request";
+import { googleAccountHint } from "@/lib/tracegrid/oauth-policy";
+import { confirmOAuthAccount } from "@/lib/tracegrid/oauth-account";
 
 const PROVIDERS = new Set(
   (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "")
@@ -72,7 +74,7 @@ export async function getOAuthAuthorizeUrlAction(
   if (disabled) return { error: disabled };
   try {
     const url = await getOAuthAuthorizeUrl(provider, "/", popup, nonce);
-    return { url };
+    return { url: provider === 'google' ? googleAccountHint(url) : url };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to start sign-in" };
   }
@@ -90,6 +92,8 @@ export async function pollRelayResultAction(
     );
     if (data.token) {
       await setSessionFromToken(data.token, true);
+      const account = await confirmOAuthAccount();
+      if (!account.success) return { error: account.error };
       return { success: true };
     }
     if (data.error) {

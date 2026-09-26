@@ -12,7 +12,17 @@ The owner explicitly requested a developer bypass on 2026-09-23 and changed the 
 - `lib/auth.ts` and `proxy.ts` recognize the signed, one-hour preview cookies. The existing `UserMenu` logout clears standalone and embedded cookie variants.
 - Actual API authorization still checks the current Users record. The bypass supplies no provider credential, grant, or task approval.
 
-This owner-requested extension is the exception to the scaffold-only guidance above. Normal deployed sign-in still uses the platform's email verification.
+This owner-requested extension is the exception to the scaffold-only guidance above. Normal deployed sign-in uses the platform's email verification and configured OAuth providers.
+
+## Google sign-in repair
+
+On 2026-09-26 the owner reported that Google verification was not working properly. Preserve native Google authorization, code exchange and popup relay; the app adds account selection and completion checks:
+
+- Google receives `quintin@tracegrid.ai` as its account hint. Preserve the platform-issued state, callback and any PKCE parameters.
+- After native Google code exchange, or a popup relay token, run the same current-record administrator check used by protected requests. A native token for a different account must show an account-selection error and clear that rejected session rather than silently returning from the workspace to login.
+- Email aliases are not automatically linked. A Google Workspace alias may receive email codes while Google authenticates its primary address; in that case use email verification for the authorized address.
+- Network failures restore the sign-in controls and show an error. Successful sign-in retains the fresh-workspace boundary below.
+- A live automated-browser check encountered CloudFilt's block page. This does not establish whether the owner's own browser is blocked; the exact reported Google error still needs confirmation.
 
 ## Approved fresh-session workspace behavior
 

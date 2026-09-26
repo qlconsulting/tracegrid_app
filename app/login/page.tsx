@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthorizationFrame } from "@/components/tracegrid/authorization-screen";
 import { AUTHORIZED_EMAIL } from "@/lib/tracegrid/access-policy";
+import { OAUTH_ERROR_MESSAGES } from "@/lib/tracegrid/oauth-policy";
 import {
   sendCodeAction,
   developerPreviewSignInAction,
@@ -30,6 +31,7 @@ function getIsEmbedded(): boolean {
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
+  ...OAUTH_ERROR_MESSAGES,
   access_denied: "You don't have permission to access this app.",
   google_failed: "Google sign-in failed. Please try again.",
   teable_failed: "Teable sign-in failed. Please try again.",
@@ -74,17 +76,22 @@ export default function LoginPage() {
       setRelaySession(null);
     };
     const check = async (): Promise<boolean> => {
-      const result = await pollRelayResultAction(nonce);
-      if (cancelled) return true;
-      if (result.success) {
-        window.location.href = "/";
+      try {
+        const result = await pollRelayResultAction(nonce);
+        if (cancelled) return true;
+        if (result.success) {
+          window.location.href = "/";
+          return true;
+        }
+        if (result.error) {
+          stop(result.error);
+          return true;
+        }
+        return false;
+      } catch {
+        stop('The sign-in connection was interrupted. Please try again.');
         return true;
       }
-      if (result.error) {
-        stop(result.error);
-        return true;
-      }
-      return false;
     };
     const poll = async () => {
       // 600s matches the server-side OAuth state TTL and relay TTL: as long as
@@ -172,7 +179,7 @@ export default function LoginPage() {
     setError("");
     setOauthLoadingProvider(provider);
     const from = new URLSearchParams(window.location.search).get("from") ?? undefined;
-    if (embedded) {
+    if (getIsEmbedded()) {
       // Open a blank popup synchronously in the click gesture (popup blockers
       // only allow that), then fetch a FRESH authorize URL and navigate it.
       // The server-side OAuth state starts its TTL now — at the click — so the
@@ -208,8 +215,12 @@ export default function LoginPage() {
         });
     } else {
       getOAuthAuthorizeUrlAction(provider, from).then((result) => {
-        if (result.error) { setError(result.error); setOauthLoadingProvider(null); }
-        else if (result.url) { window.location.href = result.url; }
+        if (result.url) { window.location.href = result.url; return; }
+        setError(result.error || 'Could not start sign-in. Please try again.');
+        setOauthLoadingProvider(null);
+      }).catch(() => {
+        setError('Could not start sign-in. Please try again.');
+        setOauthLoadingProvider(null);
       });
     }
   }
@@ -217,7 +228,7 @@ export default function LoginPage() {
   return (
     <AuthorizationFrame description={step === "email" ? "Sign in to continue" : `Enter the verification code sent to ${email}`}>
           {error && (
-            <div className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+            <div role="alert" className="mb-4 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
               {error}
             </div>
           )}
@@ -296,6 +307,10 @@ export default function LoginPage() {
                       )}
                       Continue with Google
                     </Button>
+                  )}
+
+                  {HAS_GOOGLE && (
+                    <p className="text-center text-xs leading-relaxed text-muted-foreground">Choose {email} on Google’s account screen. If this address is an email alias, use a verification code instead.</p>
                   )}
 
                   {relaySession && (

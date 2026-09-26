@@ -1,5 +1,6 @@
 import { exchangeOAuthCode } from "@/lib/auth";
 import { publicUrl } from "@/lib/public-url";
+import { confirmOAuthAccount } from "@/lib/tracegrid/oauth-account";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -19,6 +20,12 @@ export async function GET(req: NextRequest) {
     const url = publicUrl(req, "/login");
     url.searchParams.set("error", "google_failed");
     url.searchParams.set("message", result.error);
+    return NextResponse.redirect(url);
+  }
+  const account = await confirmOAuthAccount();
+  if (!account.success) {
+    const url = publicUrl(req, '/login');
+    url.searchParams.set('error', account.code);
     return NextResponse.redirect(url);
   }
   return NextResponse.redirect(publicUrl(req, "/"));
