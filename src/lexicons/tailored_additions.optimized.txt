@@ -1,0 +1,79 @@
+# Optimized VADER lexicon extension for TraceGrid.
+# Auto-calibrated by src/simulation.py on 2026-09-25T23:56:04.930796+00:00.
+# Format: token<TAB>valence<TAB>std<TAB>category.
+
+# bias
+cherry-picked	-1.700	0.600	bias
+editorializing	-1.000	0.500	bias
+misleading	-2.400	0.700	bias
+one-sided	-1.500	0.600	bias
+opinion-driven	-1.100	0.500	bias
+spin	-1.200	0.500	bias
+
+# deception
+alleged	-1.200	0.600	deception
+allegedly	-1.100	0.600	deception
+claims	-0.500	0.400	deception
+insinuates	-1.300	0.600	deception
+purported	-1.000	0.500	deception
+reportedly	-0.300	0.400	deception
+rumored	-1.100	0.500	deception
+supposedly	-0.900	0.500	deception
+
+# disinformation
+astroturf	-2.500	0.600	disinformation
+conspiracy	-2.300	0.700	disinformation
+disinformation	-2.700	0.600	disinformation
+propaganda	-2.600	0.600	disinformation
+pseudoscience	-2.400	0.600	disinformation
+state-controlled	-1.900	0.600	disinformation
+
+# misinformation
+breaking	-0.300	0.400	misinformation
+rumor	-1.300	0.600	misinformation
+speculation	-1.100	0.500	misinformation
+unconfirmed	-1.000	0.500	misinformation
+unverified	-1.400	0.500	misinformation
+viral	-0.400	0.500	misinformation
+
+# neutral
+audited	1.200	0.500	neutral
+confirmed	1.000	0.400	neutral
+confirms	1.000	0.400	neutral
+documented	1.100	0.500	neutral
+verified	1.400	0.500	neutral
+
+# polarization
+blasts	-1.900	0.700	polarization
+condemns	-1.700	0.600	polarization
+denounces	-1.600	0.600	polarization
+extremist	-2.200	0.700	polarization
+far-left	-1.400	0.600	polarization
+far-right	-1.600	0.600	polarization
+hyperpartisan	-2.000	0.600	polarization
+partisan	-1.200	0.500	polarization
+radical	-1.400	0.700	polarization
+slams	-1.800	0.700	polarization
+smears	-2.400	0.700	polarization
+
+# threat_or_defense
+airstrike	-2.900	0.600	threat_or_defense
+assault	-2.900	0.600	threat_or_defense
+attack	-2.800	0.600	threat_or_defense
+counterterror	-1.000	0.500	threat_or_defense
+counterterrorism	-1.000	0.500	threat_or_defense
+defense	-0.800	0.500	threat_or_defense
+insurgency	-2.400	0.600	threat_or_defense
+insurgent	-2.500	0.600	threat_or_defense
+kill	-3.900	0.600	threat_or_defense
+killed	-3.200	0.600	threat_or_defense
+military	-1.200	0.600	threat_or_defense
+missile	-2.400	0.600	threat_or_defense
+mobilization	-1.400	0.500	threat_or_defense
+retaliation	-1.900	0.600	threat_or_defense
+sanction	-1.300	0.500	threat_or_defense
+sanctions	-1.300	0.500	threat_or_defense
+terror	-3.500	0.600	threat_or_defense
+terrorism	-3.100	0.600	threat_or_defense
+threat	-3.100	0.600	threat_or_defense
+warhead	-2.700	0.600	threat_or_defense
