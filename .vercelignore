@@ -1,0 +1,2 @@
+# Offline research inputs stay in the repository; Next.js does not import them.
+/data/**
