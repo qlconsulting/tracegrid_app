@@ -1,0 +1,74 @@
+# Seed lexicon feeding the cultural nuance pipeline.
+# Format: token<TAB>valence<TAB>std<TAB>language|category|role|marker
+# Language is ISO 639-3; role is content|booster|diminisher|negator.
+# Valence stays in VADER's -4..+4 range so every entry drops cleanly into the analyzer.
+
+# ==== Austronesian (jav, sun, ban, ind, min, ace, bug) ====
+banget	1.500	0.400	jav|neutral|booster|localized_slang
+pisan	1.500	0.400	sun|neutral|booster|localized_slang
+banget	1.500	0.400	ban|neutral|booster|localized_slang
+sangat	1.500	0.400	ind|neutral|booster|localized_slang
+seneng	2.400	0.500	jav|neutral|content|regional_idiom
+sedih	-2.600	0.500	ban|neutral|content|regional_idiom
+kaget	-1.400	0.500	sun|neutral|content|regional_idiom
+palsu	-2.700	0.500	ind|disinformation|content|socio_political
+kabar	0.000	0.300	ind|neutral|content|regional_idiom
+orta	-1.900	0.500	ban|misinformation|content|socio_political
+percaya	1.400	0.400	ind|neutral|content|regional_idiom
+becik	1.600	0.500	jav|neutral|content|regional_idiom
+mbebayani	-2.800	0.500	jav|threat_or_defense|content|socio_political
+aman	1.600	0.400	jav|neutral|content|regional_idiom
+ora	0.000	0.100	jav|neutral|negator|compound_negation
+sing	0.000	0.100	ban|neutral|negator|compound_negation
+tan	0.000	0.100	ace|neutral|negator|compound_negation
+den	0.000	0.100	min|neutral|content|regional_idiom
+masse-masse	1.000	0.500	bug|neutral|booster|reduplication
+cepet-cepet	1.000	0.500	sun|neutral|booster|reduplication
+
+# ==== Afroasiatic and Niger-Congo (hau, swa, yor, amh, wol, ibo) ====
+daɗi	2.600	0.500	hau|neutral|content|regional_idiom
+sosai	1.500	0.400	hau|neutral|booster|localized_slang
+karya	-2.700	0.500	hau|disinformation|content|socio_political
+yaudarar	-2.600	0.500	hau|deception|content|socio_political
+furahi	2.700	0.500	swa|neutral|content|regional_idiom
+sana	1.500	0.400	swa|neutral|booster|localized_slang
+kweli	1.500	0.400	swa|neutral|content|regional_idiom
+si	0.000	0.100	swa|neutral|negator|compound_negation
+propaganda	-2.600	0.500	swa|disinformation|content|socio_political
+binu	-2.700	0.500	yor|neutral|content|regional_idiom
+púpọ̀	1.500	0.400	yor|neutral|booster|localized_slang
+ẹ̀tàn	-2.700	0.500	yor|deception|content|socio_political
+የተሳሳተ	-2.600	0.500	amh|misinformation|content|socio_political
+ጉዳት	-2.500	0.500	amh|threat_or_defense|content|socio_political
+እውነት	1.700	0.500	amh|neutral|content|regional_idiom
+dëgg	1.700	0.500	wol|neutral|content|regional_idiom
+seenu	-1.900	0.500	wol|misinformation|content|regional_idiom
+bopp	0.000	0.300	wol|neutral|content|regional_idiom
+obi	1.600	0.400	ibo|neutral|content|regional_idiom
+ụtọ	1.500	0.400	ibo|neutral|booster|regional_idiom
+ba	0.000	0.100	hau|neutral|negator|compound_negation
+
+# ==== Uralic and other agglutinative (sme, fin, est, mhr, tur, kal) ====
+hui	1.500	0.400	sme|neutral|booster|localized_slang
+liegga	2.400	0.500	sme|neutral|content|regional_idiom
+njaskkida	-2.500	0.500	sme|deception|content|regional_idiom
+in	0.000	0.100	sme|neutral|negator|compound_negation
+sápmelaččat	0.000	0.300	sme|neutral|content|regional_idiom
+ráfi	1.900	0.500	sme|neutral|content|regional_idiom
+luohttámuša	1.900	0.500	sme|neutral|content|regional_idiom
+erittäin	1.500	0.400	fin|neutral|booster|localized_slang
+surullinen	-2.500	0.500	fin|neutral|content|regional_idiom
+en	0.000	0.100	fin|neutral|negator|compound_negation
+valheeseen	-2.700	0.500	fin|deception|content|socio_political
+uhka	-2.700	0.500	fin|threat_or_defense|content|socio_political
+vakava	-1.400	0.500	fin|neutral|content|regional_idiom
+väga	1.500	0.400	est|neutral|booster|localized_slang
+õnnetu	-2.500	0.500	est|neutral|content|regional_idiom
+valeuudise	-2.700	0.500	est|disinformation|content|socio_political
+ei	0.000	0.100	est|neutral|negator|compound_negation
+куанем	2.400	0.500	mhr|neutral|content|regional_idiom
+yalan	-2.700	0.500	tur|disinformation|content|socio_political
+tamamen	1.500	0.400	tur|neutral|booster|localized_slang
+yanıltıyor	-2.400	0.500	tur|deception|content|socio_political
+sakin	1.400	0.400	tur|neutral|content|regional_idiom
+nuannaarutigivarput	2.400	0.500	kal|neutral|content|regional_idiom

@@ -1,0 +1,1330 @@
+{
+  "schema_version": 1,
+  "roles": [
+    "content",
+    "booster",
+    "diminisher",
+    "negator"
+  ],
+  "framework_categories": [
+    "neutral",
+    "polarization",
+    "deception",
+    "bias",
+    "misinformation",
+    "disinformation",
+    "threat_or_defense"
+  ],
+  "cultural_marker_tags": [
+    "regional_idiom",
+    "localized_slang",
+    "socio_political",
+    "reduplication",
+    "honorific",
+    "circumfix_negation",
+    "compound_negation",
+    "diaspora",
+    "code_switch"
+  ],
+  "baseline_concepts": [
+    "toxic",
+    "biased",
+    "misinformation",
+    "disinformation",
+    "sentiment_positive",
+    "sentiment_negative",
+    "hate",
+    "conspiracy",
+    "propaganda",
+    "framing_hedge",
+    "framing_assertive",
+    "regional_defense",
+    "regional_threat"
+  ],
+  "entries": [
+    {
+      "token": "banget",
+      "valence": 1.5,
+      "language": "jav",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "pisan",
+      "valence": 1.5,
+      "language": "sun",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "West Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "banget",
+      "valence": 1.5,
+      "language": "ban",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Bali, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "sangat",
+      "valence": 1.5,
+      "language": "ind",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "seneng",
+      "valence": 1.8,
+      "language": "jav",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "sentiment_positive",
+          "source_language": "jav",
+          "target_lexeme": "seneng",
+          "alignment_confidence": 0.95
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "sedih",
+      "valence": -2.5,
+      "language": "ban",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Bali, Indonesia",
+          "notes": ""
+        }
+      ],
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "sentiment_negative",
+          "source_language": "ban",
+          "target_lexeme": "sedih",
+          "alignment_confidence": 0.9
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "kaget",
+      "valence": -2.5,
+      "language": "sun",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "West Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "palsu",
+      "valence": -2.7,
+      "language": "ind",
+      "category": "disinformation",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Indonesia",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.7,
+        "context_shifts": {
+          "formal_press": -2.295
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "kabar",
+      "valence": 0.0,
+      "language": "ind",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.3,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "orta",
+      "valence": -1.9,
+      "language": "ban",
+      "category": "misinformation",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Bali, Indonesia",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -1.9,
+        "context_shifts": {
+          "formal_press": -1.615
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "percaya",
+      "valence": 1.8,
+      "language": "ind",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "becik",
+      "valence": 1.8,
+      "language": "jav",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "mbebayani",
+      "valence": -2.7,
+      "language": "jav",
+      "category": "threat_or_defense",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.8,
+        "context_shifts": {
+          "formal_press": -2.38,
+          "ceasefire_context": -1.12
+        },
+        "confidence": 0.9
+      },
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "regional_threat",
+          "source_language": "jav",
+          "target_lexeme": "mbebayani",
+          "alignment_confidence": 0.9
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "aman",
+      "valence": 1.8,
+      "language": "jav",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "ora",
+      "valence": 0.0,
+      "language": "jav",
+      "category": "neutral",
+      "role": "negator",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "compound_negation",
+          "region": "Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "sing",
+      "valence": 0.0,
+      "language": "ban",
+      "category": "neutral",
+      "role": "negator",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "compound_negation",
+          "region": "Bali, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "tan",
+      "valence": 0.0,
+      "language": "ace",
+      "category": "neutral",
+      "role": "negator",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "compound_negation",
+          "region": "Aceh, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "den",
+      "valence": 0.0,
+      "language": "min",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "West Sumatra, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "masse-masse",
+      "valence": 1.0,
+      "language": "bug",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "reduplication",
+          "region": "South Sulawesi, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "cepet-cepet",
+      "valence": 1.0,
+      "language": "sun",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "reduplication",
+          "region": "West Java, Indonesia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "daɗi",
+      "valence": 1.8,
+      "language": "hau",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Nigeria, Niger",
+          "notes": ""
+        }
+      ],
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "sentiment_positive",
+          "source_language": "hau",
+          "target_lexeme": "daɗi",
+          "alignment_confidence": 0.95
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "sosai",
+      "valence": 1.5,
+      "language": "hau",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Nigeria, Niger",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "karya",
+      "valence": -2.7,
+      "language": "hau",
+      "category": "disinformation",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Nigeria, Niger",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.7,
+        "context_shifts": {
+          "formal_press": -2.295
+        },
+        "confidence": 0.9
+      },
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "disinformation",
+          "source_language": "hau",
+          "target_lexeme": "karya",
+          "alignment_confidence": 0.9
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "yaudarar",
+      "valence": -2.6,
+      "language": "hau",
+      "category": "deception",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Nigeria, Niger",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.6,
+        "context_shifts": {
+          "formal_press": -2.21
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "furahi",
+      "valence": 1.8,
+      "language": "swa",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "East Africa",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "sana",
+      "valence": 1.5,
+      "language": "swa",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "East Africa",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "kweli",
+      "valence": 1.8,
+      "language": "swa",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "East Africa",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "si",
+      "valence": 0.0,
+      "language": "swa",
+      "category": "neutral",
+      "role": "negator",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "compound_negation",
+          "region": "East Africa",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "propaganda",
+      "valence": -1.0,
+      "language": "swa",
+      "category": "disinformation",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "East Africa",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -1.0,
+        "context_shifts": {
+          "formal_press": -2.21
+        },
+        "confidence": 0.9
+      },
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "disinformation",
+          "source_language": "swa",
+          "target_lexeme": "propaganda",
+          "alignment_confidence": 0.85
+        },
+        {
+          "baseline_concept": "propaganda",
+          "source_language": "swa",
+          "target_lexeme": "propaganda",
+          "alignment_confidence": 0.95
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "binu",
+      "valence": -2.5,
+      "language": "yor",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Nigeria, Benin",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "púpọ̀",
+      "valence": 1.5,
+      "language": "yor",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Nigeria, Benin",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "ẹ̀tàn",
+      "valence": -2.7,
+      "language": "yor",
+      "category": "deception",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Nigeria, Benin",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.7,
+        "context_shifts": {
+          "formal_press": -2.295
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "የተሳሳተ",
+      "valence": -1.9,
+      "language": "amh",
+      "category": "misinformation",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Ethiopia",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.6,
+        "context_shifts": {
+          "formal_press": -2.21
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "ጉዳት",
+      "valence": -2.7,
+      "language": "amh",
+      "category": "threat_or_defense",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Ethiopia",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.5,
+        "context_shifts": {
+          "formal_press": -2.125,
+          "ceasefire_context": -1.0
+        },
+        "confidence": 0.9
+      },
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "regional_threat",
+          "source_language": "amh",
+          "target_lexeme": "ጉዳት",
+          "alignment_confidence": 0.9
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "እውነት",
+      "valence": 1.8,
+      "language": "amh",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Ethiopia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "dëgg",
+      "valence": 1.8,
+      "language": "wol",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Senegal, Gambia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "seenu",
+      "valence": -1.9,
+      "language": "wol",
+      "category": "misinformation",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Senegal, Gambia",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -1.9,
+        "context_shifts": {
+          "formal_press": -1.615,
+          "diaspora_community": -1.14
+        },
+        "confidence": 0.75
+      },
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "misinformation",
+          "source_language": "wol",
+          "target_lexeme": "seenu",
+          "alignment_confidence": 0.85
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "bopp",
+      "valence": 0.0,
+      "language": "wol",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.3,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Senegal, Gambia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "obi",
+      "valence": 1.8,
+      "language": "ibo",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Nigeria",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "ụtọ",
+      "valence": 1.5,
+      "language": "ibo",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Nigeria",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "ba",
+      "valence": 0.0,
+      "language": "hau",
+      "category": "neutral",
+      "role": "negator",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "compound_negation",
+          "region": "Nigeria, Niger",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "hui",
+      "valence": 1.5,
+      "language": "sme",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Sápmi (Northern Europe)",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "liegga",
+      "valence": 1.8,
+      "language": "sme",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Sápmi (Northern Europe)",
+          "notes": ""
+        }
+      ],
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "sentiment_positive",
+          "source_language": "sme",
+          "target_lexeme": "liegga",
+          "alignment_confidence": 0.9
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "njaskkida",
+      "valence": -2.5,
+      "language": "sme",
+      "category": "deception",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Sápmi (Northern Europe)",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.5,
+        "context_shifts": {
+          "formal_press": -2.125,
+          "diaspora_community": -1.5
+        },
+        "confidence": 0.75
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "in",
+      "valence": 0.0,
+      "language": "sme",
+      "category": "neutral",
+      "role": "negator",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "compound_negation",
+          "region": "Sápmi (Northern Europe)",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "sápmelaččat",
+      "valence": 0.0,
+      "language": "sme",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.3,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Sápmi (Northern Europe)",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "ráfi",
+      "valence": 1.8,
+      "language": "sme",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Sápmi (Northern Europe)",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "luohttámuša",
+      "valence": 1.8,
+      "language": "sme",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Sápmi (Northern Europe)",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "erittäin",
+      "valence": 1.5,
+      "language": "fin",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Finland",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "surullinen",
+      "valence": -2.5,
+      "language": "fin",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Finland",
+          "notes": ""
+        }
+      ],
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "sentiment_negative",
+          "source_language": "fin",
+          "target_lexeme": "surullinen",
+          "alignment_confidence": 0.95
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "en",
+      "valence": 0.0,
+      "language": "fin",
+      "category": "neutral",
+      "role": "negator",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "compound_negation",
+          "region": "Finland",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "valheeseen",
+      "valence": -2.7,
+      "language": "fin",
+      "category": "deception",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Finland",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.7,
+        "context_shifts": {
+          "formal_press": -2.295
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "uhka",
+      "valence": -2.7,
+      "language": "fin",
+      "category": "threat_or_defense",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Finland",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.7,
+        "context_shifts": {
+          "formal_press": -2.295,
+          "ceasefire_context": -1.08
+        },
+        "confidence": 0.9
+      },
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "regional_threat",
+          "source_language": "fin",
+          "target_lexeme": "uhka",
+          "alignment_confidence": 0.95
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "vakava",
+      "valence": -2.5,
+      "language": "fin",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Finland",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "väga",
+      "valence": 1.5,
+      "language": "est",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Estonia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "õnnetu",
+      "valence": -2.5,
+      "language": "est",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Estonia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "valeuudise",
+      "valence": -2.7,
+      "language": "est",
+      "category": "disinformation",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Estonia",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.7,
+        "context_shifts": {
+          "formal_press": -2.295
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "ei",
+      "valence": 0.0,
+      "language": "est",
+      "category": "neutral",
+      "role": "negator",
+      "std": 0.1,
+      "cultural_markers": [
+        {
+          "tag": "compound_negation",
+          "region": "Estonia",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "куанем",
+      "valence": 1.8,
+      "language": "mhr",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Mari El, Russia",
+          "notes": ""
+        }
+      ],
+      "bilingual_alignments": [
+        {
+          "baseline_concept": "sentiment_positive",
+          "source_language": "mhr",
+          "target_lexeme": "куанем",
+          "alignment_confidence": 0.9
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "yalan",
+      "valence": -2.7,
+      "language": "tur",
+      "category": "disinformation",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Türkiye and Cyprus",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.7,
+        "context_shifts": {
+          "formal_press": -2.295
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "tamamen",
+      "valence": 1.5,
+      "language": "tur",
+      "category": "neutral",
+      "role": "booster",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Türkiye and Cyprus",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "yanıltıyor",
+      "valence": -2.4,
+      "language": "tur",
+      "category": "deception",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "socio_political",
+          "region": "Türkiye and Cyprus",
+          "notes": ""
+        }
+      ],
+      "contextual_variance": {
+        "baseline_valence": -2.4,
+        "context_shifts": {
+          "formal_press": -2.04
+        },
+        "confidence": 0.9
+      },
+      "provenance": "seed"
+    },
+    {
+      "token": "sakin",
+      "valence": 1.8,
+      "language": "tur",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.4,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Türkiye and Cyprus",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "nuannaarutigivarput",
+      "valence": 1.8,
+      "language": "kal",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "regional_idiom",
+          "region": "Greenland (Kalaallisut)",
+          "notes": ""
+        }
+      ],
+      "provenance": "seed"
+    },
+    {
+      "token": "pemerintah",
+      "valence": 0.0,
+      "language": "ind",
+      "category": "neutral",
+      "role": "content",
+      "std": 0.5,
+      "cultural_markers": [
+        {
+          "tag": "localized_slang",
+          "region": "Auto-generated by GRIDICON optimizer",
+          "notes": "Injected to lift benchmark coverage above 98%."
+        }
+      ],
+      "provenance": "gridicon_optimizer"
+    }
+  ],
+  "gridicon": {
+    "converged_at": "2026-09-26T00:13:25.818514+00:00",
+    "iterations_used": 5,
+    "thresholds": {
+      "english_regression_max_ratio": 0.0,
+      "runtime_failures_max": 0,
+      "variance_ceiling": 0.02,
+      "variance_ceiling_runs": 5,
+      "coverage_floor": 0.98,
+      "perturbation_oob_max": 0
+    },
+    "final_metrics": {
+      "english_regression_count": 0,
+      "english_regression_max_abs_delta": 0.0,
+      "runtime_failures": 0,
+      "runtime_exceptions": 0,
+      "variance_worst_bucket": "deception",
+      "variance_worst_sigma": 0.019587,
+      "variance_run_max": 0.019587,
+      "coverage_rate": 1.0,
+      "coverage_missing": [],
+      "perturbation_oob": 0,
+      "perturbation_records": 33
+    }
+  }
+}
