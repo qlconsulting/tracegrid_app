@@ -243,7 +243,6 @@ All Teable table schemas are stored as JSON files under the `schema/` directory 
 Available tables (id → name → schema file):
 
 - `tblZRqLl8NUQwMArRoY` → Mission Conductor — Success → `schema/table-tblZRqLl8NUQwMArRoY.json` (SQL: `"bsefETWqluitbiLBUXL"."tblZRqLl8NUQwMArRoY"`)
-- `tbliYanb8HSYMjajt6s` → Planning Agent — Failure → `schema/table-tbliYanb8HSYMjajt6s.json` (SQL: `"bsefETWqluitbiLBUXL"."tbliYanb8HSYMjajt6s"`)
 - `tbl8MZatXyrf8ADoN4C` → Browser Collector — Success → `schema/table-tbl8MZatXyrf8ADoN4C.json` (SQL: `"bsefETWqluitbiLBUXL"."tbl8MZatXyrf8ADoN4C"`)
 - `tblVOjTLH3w3A5wQcBz` → Browser Collector — Failure → `schema/table-tblVOjTLH3w3A5wQcBz.json` (SQL: `"bsefETWqluitbiLBUXL"."tblVOjTLH3w3A5wQcBz"`)
 - `tblfoKmu39YJ89aDFlP` → Signal Monitor — Success → `schema/table-tblfoKmu39YJ89aDFlP.json` (SQL: `"bsefETWqluitbiLBUXL"."tblfoKmu39YJ89aDFlP"`)
@@ -265,13 +264,14 @@ Available tables (id → name → schema file):
 - `tblnTP47x70Ck5NxOi4` → Sentiment Analysis Agent — Success → `schema/table-tblnTP47x70Ck5NxOi4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblnTP47x70Ck5NxOi4"`)
 - `tblfi4HjzZPtyegFzH4` → Sentiment Analysis Agent — Failure → `schema/table-tblfi4HjzZPtyegFzH4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblfi4HjzZPtyegFzH4"`)
 - `tblJuD9N3rLLnbtoGW6` → Mission Conductor — Failure → `schema/table-tblJuD9N3rLLnbtoGW6.json` (SQL: `"bsefETWqluitbiLBUXL"."tblJuD9N3rLLnbtoGW6"`)
-- `tblflXbmIg47zylRcZv` → Planning Agent — Success → `schema/table-tblflXbmIg47zylRcZv.json` (SQL: `"bsefETWqluitbiLBUXL"."tblflXbmIg47zylRcZv"`)
 - `tblxJ17aow4CuFJ7xCT` → Command Source Reference → `schema/table-tblxJ17aow4CuFJ7xCT.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxJ17aow4CuFJ7xCT"`)
 - `tblXUbv1nuRZxla9LFy` → Country PMESII → `schema/table-tblXUbv1nuRZxla9LFy.json` (SQL: `"bsefETWqluitbiLBUXL"."tblXUbv1nuRZxla9LFy"`)
+- `tblflXbmIg47zylRcZv` → Planning Agent — Success → `schema/table-tblflXbmIg47zylRcZv.json` (SQL: `"bsefETWqluitbiLBUXL"."tblflXbmIg47zylRcZv"`)
 - `tblAZ3kiy9z5nZammqU` → Mission Tool Map → `schema/table-tblAZ3kiy9z5nZammqU.json` (SQL: `"bsefETWqluitbiLBUXL"."tblAZ3kiy9z5nZammqU"`)
 - `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
 - `tble94fROeKDSeuBvtH` → Agent Contracts → `schema/table-tble94fROeKDSeuBvtH.json` (SQL: `"bsefETWqluitbiLBUXL"."tble94fROeKDSeuBvtH"`)
 - `tblGypZCq1UmEppkb7m` → Mission Repository → `schema/table-tblGypZCq1UmEppkb7m.json` (SQL: `"bsefETWqluitbiLBUXL"."tblGypZCq1UmEppkb7m"`)
 - `tblcrgK1sk5tjJEqxLN` → Combatant Media → `schema/table-tblcrgK1sk5tjJEqxLN.json` (SQL: `"bsefETWqluitbiLBUXL"."tblcrgK1sk5tjJEqxLN"`)
+- `tbliYanb8HSYMjajt6s` → Planning Agent — Failure → `schema/table-tbliYanb8HSYMjajt6s.json` (SQL: `"bsefETWqluitbiLBUXL"."tbliYanb8HSYMjajt6s"`)
 

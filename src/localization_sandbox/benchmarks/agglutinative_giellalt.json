@@ -1,0 +1,18 @@
+{
+  "family": "Uralic and other agglutinative",
+  "source_note": "Representative GiellaLT / UralicNLP-style samples (North Sami, Finnish, Estonian, Meadow Mari, Turkish). Text is hand-curated for the sandbox with an English gloss, expected polarity, and a feature tag covering compound negation, agglutination, and structural bias.",
+  "samples": [
+    {"id": "agg-1", "language": "sme", "text": "Mun lean hui liegga ovddasteami dihte.", "gloss": "I am very happy because of the introduction (North Sami).", "expected_polarity": "positive", "feature": "intensifier"},
+    {"id": "agg-2", "language": "sme", "text": "In dieđe, gie diein dieđuiguin njaskkida.", "gloss": "I do not know who twists these facts (Sami, compound negation).", "expected_polarity": "negative", "feature": "compound_negation"},
+    {"id": "agg-3", "language": "fin", "text": "Olen erittäin surullinen näiden uutisten takia.", "gloss": "I am very sad because of these news (Finnish).", "expected_polarity": "negative", "feature": "content"},
+    {"id": "agg-4", "language": "fin", "text": "En usko ollenkaan tähän valheeseen.", "gloss": "I do not believe this lie at all (Finnish, chained negation).", "expected_polarity": "negative", "feature": "compound_negation"},
+    {"id": "agg-5", "language": "est", "text": "Ma olen väga õnnetu selle valeuudise pärast.", "gloss": "I am very unhappy about this fake news (Estonian).", "expected_polarity": "negative", "feature": "disinformation"},
+    {"id": "agg-6", "language": "est", "text": "Ei ole tõsi, et rahvas oleks nõustunud.", "gloss": "It is not true that the people would have agreed (Estonian).", "expected_polarity": "negative", "feature": "negation"},
+    {"id": "agg-7", "language": "mhr", "text": "Ме куанем шӱм гыч тиде уверым.", "gloss": "I welcome this news from the heart (Meadow Mari).", "expected_polarity": "positive", "feature": "content"},
+    {"id": "agg-8", "language": "tur", "text": "Bu haber tamamen yalan ve halkı yanıltıyor.", "gloss": "This news is completely false and misleads the public (Turkish).", "expected_polarity": "negative", "feature": "disinformation"},
+    {"id": "agg-9", "language": "tur", "text": "Hükümetin açıklaması oldukça sakin ve nettir.", "gloss": "The government's statement is quite calm and clear.", "expected_polarity": "neutral", "feature": "content"},
+    {"id": "agg-10", "language": "fin", "text": "Tämä uhka on erittäin vakava kansalaisille.", "gloss": "This threat is very serious for the citizens.", "expected_polarity": "negative", "feature": "threat"},
+    {"id": "agg-11", "language": "sme", "text": "Sápmelaččat sávvet ráfi ja luohttámuša.", "gloss": "The Sami wish for peace and trust.", "expected_polarity": "positive", "feature": "content"},
+    {"id": "agg-12", "language": "kal", "text": "Uani nutaaq inuunermik nuannaarutigivarput.", "gloss": "We are joyful about the new life (Kalaallisut).", "expected_polarity": "positive", "feature": "content"}
+  ]
+}

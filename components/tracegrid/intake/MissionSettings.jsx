@@ -26,6 +26,7 @@ export function MissionSettings({mission,updateField,updateDraft}){
                 <option>High</option>
                 <option>Critical</option>
               </select>
+              <SourceFieldHint mission={mission} field="priority"/>
             </div>
 
             <div className="space-y-4 md:col-span-2">
@@ -56,6 +57,7 @@ export function MissionSettings({mission,updateField,updateDraft}){
                 <span>Broader Net (50%)</span>
                 <span>High Certainty (100%)</span>
               </div>
+              <SourceFieldHint mission={mission} field="confidence"/>
             </div>
             <SearchHints mission={mission} onKeywordsChange={values=>updateField('keywords',values)} onTargetsChange={values=>updateField('searchTargets',values)}/>
           </div>

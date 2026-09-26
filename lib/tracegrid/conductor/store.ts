@@ -11,8 +11,10 @@ import { agentMayUse, connectionScope } from '../tool-access';
 import { requireAdministrator, taskApprovalDigest } from '../runtime/engine';
 import { hasKnownSkillAgents, resolveAgentConfiguration } from '../skills';
 import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
+import { finishRequestedCancellation } from './cancellation';
 import { createHumanPlanStore } from './plan-review-store';
-import { acceptedPlan, assertAcceptedPlan, needsHumanPlan } from './plan-review';
+import { acceptedPlan, assertAcceptedPlan, needsHumanPlan, reviewToolBindings } from './plan-review';
+import { recoverableDefinitions } from './definition-recovery';
 import { digest } from '../runtime/validation';
 import { recoverablePlanningDraft } from './planning-recovery';
 import { MAX_RUN_MS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type MissionLifecycleStatus, type StoredRun } from './contracts';
@@ -28,6 +30,7 @@ function recordTerminal(state:RuntimeState,record:StoredRun) { if(terminal(recor
 function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun['status']) {
   if(concluded(status))return true;
   if(status!=='blocked'||record.workflow?.awaitingApproval)return false;
+  if(recoverableDefinitions(state,record))return false;
   return !(record.workflow?.step==='plan'&&canReplan(state,{...record,run:{...record.run,status}}));
 }
 export function projectedRun(record:StoredRun):ConductorRun {
@@ -76,7 +79,7 @@ export function assertCompleted(state:RuntimeState,record:StoredRun,checked:Cond
   if(consolidated<0||!checked.result?.summary.trim()||!checked.result.sections.length||!qa.length||qa.some(item=>!passing(item,'a11'))||!checked.result.evidence.length||checked.result.evidence.some(item=>!reviewed.has(item.id)||!state.invocations.some(invocation=>invocation.id===item.invocationId&&invocation.missionId===id&&invocation.agentId===item.agentId&&invocation.taskId===item.taskId&&invocation.status==='succeeded'))||checked.agents.some(agent=>!agent.artifacts))throw new RuntimeFailure('permission_denied','Completion requires nonempty intelligence, applied definitions, recorded collection and the assigned QA agent’s passing review.',409);
 }
 export function canReplan(state:RuntimeState,record:StoredRun) {
-  return Boolean(recoverablePlanningDraft(state,record)||!record.lifecycle?.ended&&record.mission&&record.workflow?.step==='plan'&&!record.workflow.activeCommand&&record.run.status==='blocked'&&record.run.agents.some(agent=>agent.id==='a1'&&agent.artifacts)&&!record.taskIds.length&&!record.collection?.length&&!state.tasks.some(task=>task.missionId===record.run.id)&&!state.invocations.some(invocation=>invocation.missionId===record.run.id)&&!state.cognitiveRuns?.some(run=>run.missionId===record.run.id&&run.status==='running'));
+  return !record.cancellation&&Boolean(recoverablePlanningDraft(state,record)||!record.lifecycle?.ended&&record.mission&&record.workflow?.step==='plan'&&!record.workflow.activeCommand&&record.run.status==='blocked'&&record.run.agents.some(agent=>agent.id==='a1'&&agent.artifacts)&&!record.taskIds.length&&!record.collection?.length&&!state.tasks.some(task=>task.missionId===record.run.id)&&!state.invocations.some(invocation=>invocation.missionId===record.run.id)&&!state.cognitiveRuns?.some(run=>run.missionId===record.run.id&&run.status==='running'));
 }
 export function createConductorStore(journal:Journal,atomic:AtomicStore) {
   return {
@@ -133,6 +136,23 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorRecord(caller:Caller,id:string) { return structuredClone(ownedRun((await journal.head()).state,caller,id)); },
+    async conductorResumeDefinitions(caller:Caller,id:string,commandId:string,revision:number,actor:Identity) {
+      requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may resume accepted definitions.',403);
+      return atomic('conductor-resume-definitions',state=>{
+        const record=ownedRun(state,caller,id),flow=record.workflow;
+        if(flow?.commands.includes(commandId))return {changed:false,value:record};
+        assertWorkspaceRevision(state.workspace,revision);
+        if(record.cancellation||!flow||flow.commands.length>=100||!recoverableDefinitions(state,record))throw new RuntimeFailure('permission_denied','Recovery requires an unchanged accepted plan, an untouched workspace, and proof that no specialist or provider operation started.',409);
+        if(digest(reviewToolBindings(state,flow.review!.plan))!==digest(flow.review!.toolBindings)||flow.review!.plan.tasks.some(task=>!validGrant(state,task.agentId,task.toolId,id))||record.run.agents.some(agent=>!state.agents.some(item=>item.id===agent.id&&item.enabled&&item.missionIds.includes(id))))throw new RuntimeFailure('permission_denied','An accepted specialist or tool changed. Restore its reviewed access before resuming.',409);
+        (record.definitionResumptions??=[]).push({at:new Date().toISOString(),actor:actor.email,previousBlockers:[...record.run.blockers],previousLifecycle:record.lifecycle?structuredClone(record.lifecycle):undefined});
+        if(record.lifecycle?.ended)state.workspace={...cleanWorkspace(state.workspace),draft:structuredClone(record.mission!),activeMissionId:id,activeMissionStartedAt:record.run.createdAt};
+        record.lifecycle=undefined;record.run.status='specifying';record.run.blockers=[];record.run.updatedAt=new Date().toISOString();flow.commands.push(commandId);
+        record.run.agents=record.run.agents.map(agent=>agent.status==='blocked'?{...agent,status:'Ready to generate accepted definition'}:agent);
+        record.run.stages=record.run.stages.map(stage=>stage.id==='specifying'?{...stage,status:'pending',detail:'Resume accepted definitions after the verified pre-dispatch stop.'}:stage);
+        const mission=state.missions.find(item=>item.id===id);if(mission){mission.state='active';mission.lifecycleStatus=undefined;mission.finalizedAt=undefined;}
+        return {value:record};
+      });
+    },
     async conductorReplan(caller:Caller,id:string,commandId:string,actor:Identity) {
       requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may request a revised plan.',403);
       return atomic('conductor-replan',state=>{
@@ -152,7 +172,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-claim-step',state=>{
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(!flow)throw new RuntimeFailure('permission_denied','This mission uses the signed submission workflow.',403);
-        if(flow.commands.includes(commandId)||flow.activeCommand||flow.awaitingApproval||flow.step==='plan-review'||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
+        if(record.cancellation||flow.commands.includes(commandId)||flow.activeCommand||flow.awaitingApproval||flow.step==='plan-review'||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&!['define-conductor','plan'].includes(flow.step))throw new RuntimeFailure('approval_required','Return to Collection and explicitly accept the current plan before continuing.',409);
         if(flow.commands.length>=100)throw new RuntimeFailure('unavailable','The mission exceeded its bounded execution steps.',409);
         record.token=randomUUID();record.deadline=new Date(Date.now()+110000).toISOString();flow.activeCommand={id:commandId,until:record.deadline};flow.commands.push(commandId);record.run.updatedAt=new Date().toISOString();
@@ -171,7 +191,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         if(record.workflow?.review?.accepted&&digest(next.workflow?.review)!==digest(record.workflow.review))throw new RuntimeFailure('permission_denied','The accepted plan snapshot is immutable.',409);
         record.workflow={...next.workflow!,commands:record.workflow.commands,activeCommand:undefined};
         if(next.collection)record.collection=next.collection;
-        recordTerminal(state,record);
+        if(!finishRequestedCancellation(state,record))recordTerminal(state,record);
         return {value:record};
       });
     },
@@ -179,7 +199,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may reconcile this mission.',403);
       return atomic('conductor-conclude',state=>{const record=ownedRun(state,caller,id);if(record.lifecycle?.ended)return {changed:false,value:record};
         if(record.run.status==='indeterminate'&&!recoverablePlanningDraft(state,record)||Date.now()<Date.parse(record.deadline)||state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))||state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'))throw new RuntimeFailure('task_busy','Reconciliation cannot close a live lease or an uncertain provider/model outcome. Confirm those records first.',409);
-        record.run.status='escalated';record.run.updatedAt=new Date().toISOString();record.run.blockers.push(`Owner reconciled the expired execution after all recorded operations settled: ${reason}`);if(record.workflow){record.workflow.activeCommand=undefined;record.workflow.awaitingApproval=false;record.workflow.step='done';}finalizeMission(state,record,'Escalated',true);return {value:record};});
+        record.run.status='escalated';record.run.updatedAt=new Date().toISOString();record.run.blockers.push(`Owner reconciled the expired execution after all recorded operations settled: ${reason}`);if(record.workflow){record.workflow.activeCommand=undefined;record.workflow.awaitingApproval=false;record.workflow.step='done';}if(!finishRequestedCancellation(state,record))finalizeMission(state,record,'Escalated',true);return {value:record};});
     },
     async conductorConclude(caller:Caller,id:string,status:'conditional'|'escalated'|'blocked',reason:string,actor:Identity) {
       requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may conclude this mission.',403);
@@ -187,14 +207,21 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
     },
     async conductorCancel(caller:Caller,id:string,actor:Identity) {
       requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the signed-in mission owner may cancel this local mission.',403);
-      return atomic('conductor-cancel',state=>{const record=ownedRun(state,caller,id);if(settledMission(state,record,record.run.status))return {changed:false,value:record};if(hasUnsettledWork(state,record))throw new RuntimeFailure('task_busy','Wait for the active operation to settle before cancelling this mission.',409);record.run.status='cancelled';record.run.updatedAt=new Date().toISOString();record.run.blockers=[...record.run.blockers,'Mission cancelled by the authorized owner.'];record.run.stages=record.run.stages.map(stage=>stage.status==='pending'||stage.status==='running'?{...stage,status:'blocked',detail:'Mission cancelled before this stage completed.'}:stage);if(record.workflow)record.workflow={...record.workflow,step:'done',awaitingApproval:false,activeCommand:undefined};recordTerminal(state,record);return {value:record};});
+      return atomic('conductor-cancel',state=>{
+        const record=ownedRun(state,caller,id);if(record.lifecycle?.ended||concluded(record.run.status)&&!hasUnsettledWork(state,record))return {changed:false,value:record};
+        const requested=Boolean(record.cancellation);
+        if(!requested){const now=new Date().toISOString();record.cancellation={requestedAt:now,requestedBy:caller.subject};record.run.updatedAt=now;}
+        // Saving intent never aborts a dispatched call or releases its workspace early.
+        const finished=finishRequestedCancellation(state,record);
+        return {changed:!requested||finished,value:record};
+      });
     },
     async conductorApprove(caller:Caller,id:string,taskId:string,expectedDigest:string,actor:Identity) {
       requireAdministrator(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Approval is limited to the signed-in owner’s local mission.',403);
       return atomic('conductor-approve-task',state=>{
         const record=ownedRun(state,caller,id);const task=state.tasks.find(item=>item.id===taskId&&record.taskIds.includes(item.id));
         if(task?.writeApproval?.taskDigest===expectedDigest&&task.writeApproval.approvedBy===actor.email)return {changed:false,value:record};
-        if(!record.workflow?.awaitingApproval||record.workflow.taskId!==taskId||record.workflow.activeCommand||record.run.status!=='blocked'||!task||task.status!=='queued'||state.invocations.some(item=>item.taskId===taskId))throw new RuntimeFailure('permission_denied','This task is not awaiting approval, or execution already began.',409);
+        if(record.cancellation||!record.workflow?.awaitingApproval||record.workflow.taskId!==taskId||record.workflow.activeCommand||record.run.status!=='blocked'||!task||task.status!=='queued'||state.invocations.some(item=>item.taskId===taskId))throw new RuntimeFailure('permission_denied','This task is not awaiting approval, or execution already began.',409);
         const connection=state.connections.find(item=>item.id===task.connectionId);const tool=state.tools.find(item=>item.id===task.toolId);
         if(!connection||!tool||!validGrant(state,task.agentId,tool.id,id)||taskApprovalDigest(task,connection,tool)!==expectedDigest)throw new RuntimeFailure('permission_denied','The exact task, tool or connection changed. Approval was not applied.',409);
         const mission=state.missions.find(item=>item.id===id);if(mission)mission.state='active';record.lifecycle=undefined;

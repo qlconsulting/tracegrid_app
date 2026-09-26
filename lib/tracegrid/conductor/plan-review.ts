@@ -33,7 +33,7 @@ export function reviewForRecord(record:StoredRun,state:RuntimeState):PlanReview|
 }
 export function assertReviewVersion(record:StoredRun,revision:number,expectedDigest:string) {
   const review=record.workflow?.review;
-  if(!review||record.lifecycle?.ended||record.run.status!=='planning'||record.workflow?.step!=='plan-review'||review.accepted||review.revision!==revision||review.digest!==expectedDigest||review.digest!==planReviewDigest(review)||review.scopeDigest!==planScopeDigest(record))throw new RuntimeFailure('permission_denied','The plan changed or is no longer awaiting review. Refresh and review the current version.',409);
+  if(!review||record.cancellation||record.lifecycle?.ended||record.run.status!=='planning'||record.workflow?.step!=='plan-review'||review.accepted||review.revision!==revision||review.digest!==expectedDigest||review.digest!==planReviewDigest(review)||review.scopeDigest!==planScopeDigest(record))throw new RuntimeFailure('permission_denied','The plan changed or is no longer awaiting review. Refresh and review the current version.',409);
   return review;
 }
 export function assertNoCollection(state:RuntimeState,record:StoredRun) {

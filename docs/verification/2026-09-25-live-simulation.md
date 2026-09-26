@@ -1,6 +1,8 @@
 # Live Apollo 11 simulation — 25 September 2026
 
-The live Preview completed source intake, request qualification, Planning Agent preparation, a saved planner draft, and Conductor review. The existing mission is now **planning / waiting for owner acceptance** on Collection. Collection, evidence validation, independent QA, and final report accuracy have **not** yet been verified live.
+**Continuation update, 26 September:** The owner accepted this exact proposal at `2026-09-25T22:16:38.118Z`. Endpoint recovery resumed the same run and generated three new specialist definitions. It now awaits journal-capacity repair and reconciliation of the already-successful a7 definition; collection has not started. See [the continuation report](2026-09-26-ingestion-controls-and-recovery.md) and [recovery receipt](2026-09-26-accepted-simulation-recovery-receipt.json). The observations below preserve the original pre-acceptance verification.
+
+The initial live Preview completed source intake, request qualification, Planning Agent preparation, a saved planner draft, and Conductor review. At that verification the mission was **planning / waiting for owner acceptance** on Collection. Collection, evidence validation, independent QA, and final report accuracy have **not** yet been verified live.
 
 ## Saved mission and next action
 
@@ -8,7 +10,7 @@ The live Preview completed source intake, request qualification, Planning Agent 
 - Run: `conductor_3686aad9-3253-4820-9a91-91f8a8364172`.
 - Submission request: `81f32ac1-3bf7-4def-8b9a-fd5eb7786d83`.
 - Current proposal: version **1**, digest `1b0c8ca1ca75368c0d2a61bac4c49ac85d09ef3fd9994610e728b420eecf89e3`.
-- The signed-in owner must review this existing proposal in **Collection** in Preview and click **Accept plan and begin execution**. Chat does not accept it. Continue this run rather than creating another simulation.
+- The owner accepted this proposal in Collection at `2026-09-25T22:16:38.118Z`. Preserve that acceptance; do not create another simulation or replay planning. The current next step is saved-checkpoint reconciliation after journal-capacity repair.
 - The proposed collector is **Entity Research Agent (a7)** using Search1API's **Read a web page**. Its registered effect is `unknown`, so later calls still require exact-task approval with the actual URL arguments. Artifact Extraction (a8) is proposed for subsequent source work; validation and QA remain mandatory.
 
 The user requested a live simulation. The prior requirement for explicit human acceptance of the current plan remains in force. No acceptance or task approval was fabricated for this test.

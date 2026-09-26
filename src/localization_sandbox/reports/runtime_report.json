@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "valence_range_invariant",
+      "passed": true,
+      "detail": "64 entries in range"
+    },
+    {
+      "name": "booster_diminisher_isolation",
+      "passed": true,
+      "detail": "14 booster/diminisher entries paired with in-language content passed"
+    },
+    {
+      "name": "cross_lingual_negation_invariant",
+      "passed": true,
+      "detail": "8 negators exercised against content tokens"
+    }
+  ],
+  "exceptions": []
+}

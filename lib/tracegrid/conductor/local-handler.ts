@@ -23,6 +23,7 @@ const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('advance'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('accept-plan'),runId,commandId:z.string().uuid(),revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),accepted:z.literal(true)}).strict(),
   z.object({action:z.literal('discuss-plan'),runId,commandId:z.string().uuid(),revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),message:z.string().trim().min(1).max(2000)}).strict(),
+  z.object({action:z.literal('resume-definitions'),runId,commandId:z.string().uuid(),revision:z.number().int().nonnegative()}).strict(),
   z.object({action:z.literal('replan'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('approve'),runId,taskId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),approved:z.literal(true)}).strict(),
 ]);
@@ -71,6 +72,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='accept-plan'){await store.conductorAcceptPlan(caller,action.runId,action.commandId,action.revision,action.digest,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='discuss-plan')return reply(await service.discuss(caller,action.runId,action.commandId,action.revision,action.digest,action.message,actor));
+        if(action.action==='resume-definitions')return reply(await service.resumeDefinitions(caller,action.runId,action.commandId,action.revision,actor));
         if(action.action==='replan'){await store.conductorReplan(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='approve') {await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
         return reply(await service.advance(caller,action.runId,action.commandId));

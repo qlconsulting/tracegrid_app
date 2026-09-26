@@ -56,6 +56,14 @@ A plan with proposed tasks must leave its hard-blocker list empty. Normal approv
 
 The native workflow currently supports up to eight independent collection tasks. Dependent browser sessions, long-running jobs and Dark Web collection remain outside this workflow. It blocks unsupported scope instead of substituting a plan or connectivity result.
 
+## Cancel a current mission
+
+**Cancel mission** is visible beside the mission execution controls and on the Collection plan-review screen. Opening Mission Conductor while a workspace is active shows that run directly. The confirmation offers **Keep mission** and **Confirm cancellation**, and names the affected mission.
+
+The owner may cancel during planning, plan review, exact-task approval or active execution. If no work is outstanding, the same durable commit records **Cancelled**, preserves the mission archive and evidence, cancels queued tasks and releases the workspace. If a step is active, the server saves the owner's cancellation intent and displays **Cancellation requested**. No new execution step, plan acceptance, discussion, recovery or task approval can start. The active step may finish and persist its outcome; the checkpoint then finalizes cancellation. This request survives refreshes and process reconstruction. It does not abort or undo an external action already dispatched.
+
+Unknown provider/model outcomes, failed persistence and expired unfinished leases continue to retain the workspace. Once the existing reconciliation guards prove that an expired operation is settled, **Reconcile settled records and cancel** completes the saved request without replay. Status GETs remain read-only. Already-ended missions keep their original outcomes. Cancellation is enforced by the existing signed-in owner and same-origin checks; another administrator cannot cancel an unowned run.
+
 ## Task approval and completion
 
 Write and unknown-effect tools pause before dispatch. The approval screen shows the exact task, tool and arguments. Approval is tied to the mission, agent, task, connection revision, schema and argument digest. An approval command does not itself dispatch the task. Changed arguments or permission changes invalidate execution.
@@ -74,6 +82,6 @@ An explicit execution step performs a nonbillable agent-endpoint check before ge
 
 ## Storage and authority
 
-`GET /api/missions` lists the authenticated administrator’s missions and current registry prerequisites. `GET /api/missions?runId=...` reads one owned mission. POST accepts `start`, `advance`, version-bound `discuss-plan` and explicit `accept-plan`, pre-collection recovery `replan`, and exact-task `approve`. Browser mutations require same-origin validation and the existing administrator identity. Native caller identities are isolated from the signed StratSight caller.
+`GET /api/missions` lists the authenticated administrator’s missions and current registry prerequisites. `GET /api/missions?runId=...` reads one owned mission. POST accepts `start`, `advance`, version-bound `discuss-plan` and explicit `accept-plan`, pre-collection recovery `replan`, exact-task `approve`, owner `cancel`, and guarded `reconcile`/`conclude`. Browser mutations require same-origin validation and the existing administrator identity. Native caller identities are isolated from the signed StratSight caller.
 
 The existing journal stores input, checkpoint state, command reservations, mission tool grants, diagnostics, evidence and results. Existing per-agent Success and Failure tables retain learning. No new operational or learning tables are required. `/api/conductor` retains its signed machine contract and caller isolation.

@@ -1,0 +1,89 @@
+{
+  "converged": true,
+  "iterations": 5,
+  "thresholds": {
+    "english_regression_max_ratio": 0.0,
+    "runtime_failures_max": 0,
+    "variance_ceiling": 0.02,
+    "variance_ceiling_runs": 5,
+    "coverage_floor": 0.98,
+    "perturbation_oob_max": 0
+  },
+  "final_history": [
+    {
+      "iteration": 1,
+      "english_regression_count": 1,
+      "english_regression_max_abs_delta": 0.3074,
+      "runtime_failures": 0,
+      "runtime_exceptions": 0,
+      "variance_worst_bucket": "neutral_negative",
+      "variance_worst_sigma": 0.110785,
+      "variance_run_max": 0.110785,
+      "coverage_rate": 0.972222,
+      "perturbation_oob": 0,
+      "mutations_applied": 6,
+      "fail_flag": false,
+      "error_context": ""
+    },
+    {
+      "iteration": 2,
+      "english_regression_count": 0,
+      "english_regression_max_abs_delta": 0.0,
+      "runtime_failures": 0,
+      "runtime_exceptions": 0,
+      "variance_worst_bucket": "neutral_positive",
+      "variance_worst_sigma": 0.081747,
+      "variance_run_max": 0.081747,
+      "coverage_rate": 1.0,
+      "perturbation_oob": 0,
+      "mutations_applied": 16,
+      "fail_flag": false,
+      "error_context": ""
+    },
+    {
+      "iteration": 3,
+      "english_regression_count": 0,
+      "english_regression_max_abs_delta": 0.0,
+      "runtime_failures": 0,
+      "runtime_exceptions": 0,
+      "variance_worst_bucket": "misinformation",
+      "variance_worst_sigma": 0.06755,
+      "variance_run_max": 0.06755,
+      "coverage_rate": 1.0,
+      "perturbation_oob": 0,
+      "mutations_applied": 1,
+      "fail_flag": false,
+      "error_context": ""
+    },
+    {
+      "iteration": 4,
+      "english_regression_count": 0,
+      "english_regression_max_abs_delta": 0.0,
+      "runtime_failures": 0,
+      "runtime_exceptions": 0,
+      "variance_worst_bucket": "threat_or_defense",
+      "variance_worst_sigma": 0.02226,
+      "variance_run_max": 0.02226,
+      "coverage_rate": 1.0,
+      "perturbation_oob": 0,
+      "mutations_applied": 2,
+      "fail_flag": false,
+      "error_context": ""
+    },
+    {
+      "iteration": 5,
+      "english_regression_count": 0,
+      "english_regression_max_abs_delta": 0.0,
+      "runtime_failures": 0,
+      "runtime_exceptions": 0,
+      "variance_worst_bucket": "deception",
+      "variance_worst_sigma": 0.019587,
+      "variance_run_max": 0.019587,
+      "coverage_rate": 1.0,
+      "perturbation_oob": 0,
+      "mutations_applied": 0,
+      "fail_flag": false,
+      "error_context": ""
+    }
+  ]
+}

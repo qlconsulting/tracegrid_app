@@ -27,6 +27,10 @@ import { localMissionInput, missionDateBoundary } from '../lib/tracegrid/conduct
 import { hasReviewedMissionResult } from '../lib/tracegrid/conductor/outcome';
 import type { Mission } from '../lib/tracegrid/intelligence-types';
 import { seedCommit } from './storage-fixtures';
+import { configuredAxiomEndpoint,AXIOMFORGE_PUBLISHED_ORIGIN } from '../lib/tracegrid/conductor/axiom-endpoint';
+import { recoverableDefinitions } from '../lib/tracegrid/conductor/definition-recovery';
+import { finalizeMission } from '../lib/tracegrid/runtime/lifecycle';
+import { LEARNING_REVISION_REQUIRED } from '../lib/tracegrid/runtime/learning';
 import { controlledLearning } from './learning-fixtures';
 const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
 const keys=generateKeyPairSync('ed25519');const publicKey=keys.publicKey.export({type:'spki',format:'pem'}).toString();
@@ -586,6 +590,56 @@ test('plan-only cognitive runs also load the Conductor foundation after mandator
   await env.store.runCognitive('a1','plan-only',{family:'foundation:plan-only',approach:'Verify scoped planning context',steps:['Review learning','Read foundation'],validation:['All four approved documents'],contract:{version:1},parameterShape:{},revisionReason:'',addressesFailures:[]},administrator,async(review,configuration)=>{
     assert(review.reviewedAt);assert(configuration.lockedFoundation);assert.equal((configuration.runArtifacts as {system:string}).system,foundationPackage().documents[0].text);called=true;return {checked:true};
   },{skillAssignments:[]});assert(called);assert.equal(env.calls,0);
+});
+
+test('legacy preview bindings resolve to the pinned published AxiomForge app',()=>{
+ const legacy='https://old-preview.sandbox.teable.ai';
+ assert.equal(configuredAxiomEndpoint(legacy).origin,AXIOMFORGE_PUBLISHED_ORIGIN);
+ assert.equal(configuredAxiomEndpoint('https://axiom.example.org').origin,'https://axiom.example.org');
+ for(const invalid of [undefined,'','http://axiom.example.org','https://user:secret@axiom.example.org','https://axiom.example.org?token=secret','https://axiom.example.org:8443','https://axiom.example.org#secret'])assert.throws(()=>configuredAxiomEndpoint(invalid));
+});
+
+async function blockedDefinitions(){
+ const env=environment();env.clients.preflight=async()=>[];const id=await beginLocal(env),service=interactive(env);
+ for(let i=0;i<5;i++)await service.advance(localCaller,id,randomUUID());
+ const review=(await service.view(localCaller,id)).planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);await service.advance(localCaller,id,randomUUID());
+ const original=env.store.runCognitive;env.store.runCognitive=(async()=>{throw new RuntimeFailure('learning_conflict',LEARNING_REVISION_REQUIRED,409);}) as typeof original;
+ await service.advance(localCaller,id,randomUUID());env.store.runCognitive=original;
+ return {...env,id,service};
+}
+
+test('accepted definition recovery preserves acceptance and completed cognition without dispatching during recovery',async()=>{
+ for(const legacy of [false,true]){
+  const env=await blockedDefinitions(),record=env.db.state.conductorRuns![0];assert.equal(record.lifecycle?.ended,false);assert.equal(env.db.state.workspace.activeMissionId,env.id);
+  if(legacy)finalizeMission(env.db.state,record,'Blocked',true);
+  assert(recoverableDefinitions(env.db.state,record));const accepted=structuredClone(record.workflow!.review),receipts=structuredClone(env.db.state.cognitiveRuns),generations=env.generations.length;
+  const command=randomUUID(),revision=env.db.state.workspace.revision;
+  env.clients.preflight=async()=>['Endpoint unavailable'];await assert.rejects(()=>env.service.resumeDefinitions(localCaller,env.id,command,revision,administrator),/Endpoint unavailable/);
+  env.clients.preflight=async()=>[];
+  const resumed=await env.service.resumeDefinitions(localCaller,env.id,command,revision,administrator);assert.equal(resumed.execution,'ready');assert.deepEqual(resumed.planReview,accepted);assert.equal(env.generations.length,generations);assert.deepEqual(env.db.state.cognitiveRuns,receipts);assert.equal(env.db.state.workspace.activeMissionId,env.id);
+  const version=env.db.rows.length;await env.service.resumeDefinitions(localCaller,env.id,command,revision,administrator);assert.equal(env.db.rows.length,version);
+  await env.service.advance(localCaller,env.id,randomUUID());assert.equal(env.generations.length,generations+1);assert.equal(env.generations.at(-1)?.agentId,'a6');assert.equal(env.calls,0);assert.deepEqual(env.db.state.conductorRuns![0].workflow!.review,accepted);
+ }
+});
+
+test('definition recovery rejects changed inputs, dispatched work, uncertain cognition and competing workspace edits',async()=>{
+ const env=await blockedDefinitions(),baseline=structuredClone(env.db.state);
+ for(const mutation of [
+  (s:typeof baseline)=>{s.conductorRuns![0].workflow!.review!.accepted=undefined;},
+  (s:typeof baseline)=>{s.conductorRuns![0].workflow!.plan!.tasks[0].task='Different unaccepted task';},
+  (s:typeof baseline)=>{s.conductorRuns![0].run.blockers=['Unconfirmed model timeout'];},
+  (s:typeof baseline)=>{s.conductorRuns![0].workflow!.activeCommand={id:randomUUID(),until:new Date(Date.now()+60000).toISOString()};},
+  (s:typeof baseline)=>{s.cognitiveRuns!.push({...s.cognitiveRuns![0],id:randomUUID(),agentId:'a6',status:'running'});},
+  (s:typeof baseline)=>{s.tasks.push({...s.tasks[0],missionId:env.id});},
+  (s:typeof baseline)=>{s.invocations.push({missionId:env.id} as any);},
+  (s:typeof baseline)=>{finalizeMission(s,s.conductorRuns![0],'Blocked',true);s.workspace.draft.name='A new human draft';},
+  (s:typeof baseline)=>{finalizeMission(s,s.conductorRuns![0],'Blocked',true);s.workspace.revision++;},
+ ]){const state=structuredClone(baseline);mutation(state);assert.equal(recoverableDefinitions(state,state.conductorRuns![0]),false);}
+ const revision=env.db.state.workspace.revision;
+ await assert.rejects(()=>env.store.conductorResumeDefinitions(localCaller,env.id,randomUUID(),revision,{...administrator,subject:'foreign'}),{status:403});
+ await assert.rejects(()=>env.store.conductorResumeDefinitions(localCaller,env.id,randomUUID(),revision+1,administrator),{status:409});
+ env.db.state.tools[0].available=false;await assert.rejects(()=>env.store.conductorResumeDefinitions(localCaller,env.id,randomUUID(),revision,administrator),/specialist or tool changed/);
+ assert.equal(env.calls,0);
 });
 
 test('unavailable pinned foundation blocks an existing mission before another model or provider operation',async()=>{
