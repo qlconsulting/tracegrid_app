@@ -18,6 +18,7 @@ import { projectedRun, validGrant } from './store';
 import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
 import { formattedReportSchema, validateFormattedReport } from '../deliverables';
 import { attachGridiconToHandoff } from '../vader/gridicon-handoff';
+import { collectedEvidenceUrl } from '../source-retrieval/url';
 
 /** Private channels never receive GRIDICON scoring. Matches the governance lock. */
 const GRIDICON_PRIVATE_CHANNELS: ReadonlySet<string> = new Set(['whatsapp', 'signal', 'discord', 'telegram', 'wechat']);
@@ -34,7 +35,7 @@ export type ConductorClients={
 };
 const validationAssessmentSchema=z.object({sourceAccuracy:z.enum(['pass','fail']),relevance:z.enum(['pass','fail']),scope:z.enum(['in','out']),confidence:z.enum(confidenceContributionValues)}).strict();
 export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),language:z.string().min(2).max(8).optional(),governance:evidenceGovernanceSchema.optional(),assessment:validationAssessmentSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
-const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
+const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(200)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
@@ -63,14 +64,16 @@ export function actualText(data:unknown) {
   const visit=(value:unknown)=>{if(typeof value==='string')parts.push(value);else if(Array.isArray(value))value.forEach(visit);else if(value&&typeof value==='object')Object.entries(value).forEach(([key,item])=>{parts.push(key);visit(item);});else if(value!=null)parts.push(String(value));};visit(cleaned);
   const text=parts.join('\n');if(!text.trim()||text.length>60000)throw new RuntimeFailure('unavailable','Collected evidence is empty or exceeds the bounded review size. Preserve the provider result and narrow a new mission after reconciliation.',409);return text;
 }
-export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[],review:z.infer<typeof validationSchema>,requireGovernance=false) {
+export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[],review:z.infer<typeof validationSchema>,requireGovernance=false,requireScopeCoverage=true) {
   if(!review.passed||review.issues.length||!evidence.length)throw new RuntimeFailure('unavailable','Validation did not establish relevant collected evidence. '+review.issues.join(' ').slice(0,2000),409);
   const scope=input.missionRequest.searchScope;const findings=new Map(review.findings.map(item=>[item.evidenceId,item]));
-  if(scope?.mode==='selected'&&scope.sources.some(id=>!review.findings.some(finding=>finding.sourceCategory===id)))throw new RuntimeFailure('unavailable','Collected evidence does not cover every explicitly selected source category.',409);
+  if(requireScopeCoverage&&scope?.mode==='selected'&&scope.sources.some(id=>!review.findings.some(finding=>finding.sourceCategory===id)))throw new RuntimeFailure('unavailable','Collected evidence does not cover every explicitly selected source category.',409);
   if(findings.size!==evidence.length||review.findings.length!==evidence.length)throw new RuntimeFailure('unavailable','Validation must review each actual evidence record exactly once.',409);
   return evidence.map(item=>{
-    const text=actualText(item.data);const finding=findings.get(item.id);const url=finding?new URL(finding.sourceUrl):null;
-    if(!finding||!finding.relevant||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||!['https:','http:'].includes(url.protocol)||url.username||url.password||/[?&](token|key|secret|password|api_key)=/i.test(url.search)||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
+    const text=actualText(item.data);const finding=findings.get(item.id);
+    let url:URL|null=null;
+    try{if(finding?.sourceUrl)url=collectedEvidenceUrl(finding.sourceUrl);}catch{url=null;}
+    if(!finding||!finding.relevant||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
     if(requireGovernance&&(!finding.governance?.claim||finding.governance.validationStatus!=='Validated'||!['Validated','Supported'].includes(finding.governance.evidenceStatus)))throw new RuntimeFailure('unavailable','Claim-specific source assessment and validation are required before synthesis.',409);
     if(scope?.start||scope?.end){const published=Date.parse(finding.publishedAt??'');if(!Number.isFinite(published)||!finding.publishedAtQuote||!normalize(text).includes(normalize(finding.publishedAtQuote))||!finding.publishedAtQuote.includes(finding.publishedAt!.slice(0,10))||scope.start&&published<Date.parse(scope.start)||scope.end&&published>Date.parse(scope.end))throw new RuntimeFailure('unavailable','The requested publication window could not be verified from collected source evidence.',409);}
     const base = {id:item.id,text,sourceUrl:finding.sourceUrl,invocationId:item.invocationId,agentId:item.agentId,taskId:item.taskId,...(finding.governance?{governance:finding.governance}:{})};
@@ -88,10 +91,17 @@ export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[]
     return enriched.gridicon ? { ...base, gridicon: enriched.gridicon } : base;
   });
 }
-export function verifyConsolidation(input:ConductorInput,evidence:{id:string}[],raw:unknown) {
+export function verifyConsolidation(input:ConductorInput,evidence:{id:string;text?:string}[],raw:unknown) {
   const result=consolidationSchema.parse(raw);const expected=featureIds.filter(id=>id!=='export'&&input.features[id]);const ids=new Set(evidence.map(item=>item.id));
   if(result.sections.length!==expected.length||new Set(result.sections.map(item=>item.feature)).size!==expected.length||result.sections.some(section=>!expected.includes(section.feature)||section.evidenceIds.some(id=>!ids.has(id))))throw new RuntimeFailure('unavailable','Consolidation must cover exactly the selected features with actual evidence references.',409);
-  try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids);}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
+  if(result.formattedReport){
+    const cited=new Set(result.formattedReport.sections.flatMap(section=>section.evidenceIds));
+    const missing=evidence.filter(item=>!cited.has(item.id));
+    if(evidence.length<=200){if(missing.length)throw new RuntimeFailure('unavailable','The report must cite every validated source.',409);}
+    else if(missing.length&&!result.gaps.some(gap=>/\bnot cited\b/i.test(gap)))throw new RuntimeFailure('unavailable','The report must name how many validated sources it does not cite.',409);
+  }
+  const missionText=[input.missionRequest.text,input.missionRequest.objective??'',input.missionRequest.expectedDeliverable?.specifics??''].join('\n');
+  try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids,evidence.map(item=>item.text??'').join('\n'),missionText);}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
 }
 
 /** Signed intake shares the interactive planning stages and always stops for human acceptance. */

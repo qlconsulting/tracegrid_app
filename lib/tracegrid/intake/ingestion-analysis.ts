@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { corpusContradictsItself, instructionShaped } from './suggestion-grounding';
 
 /** Domain-agnostic cues. The same set is used for commercial, civic, technical, and other material. */
 export const ingestionCues = ['who', 'what', 'when', 'where', 'why'] as const;
@@ -51,7 +52,9 @@ export function governIngestion(input: { source: string; request: string; propos
   const proposedDomain = proposal && hasQuote(domainCorpus, proposal.domainQuote) && clean(proposal.domainQuote).toLowerCase().includes(clean(proposal.domain).toLowerCase()) && clean(proposal.domain).length >= 8 && clean(proposal.domainQuote).length >= 12
     ? { domain: clean(proposal.domain).slice(0, 240), domainQuote: clean(proposal.domainQuote).slice(0, 1200) }
     : null;
-  const ready = Boolean(proposedDomain && supported.length >= 2);
+  const unsafeDomain = Boolean(proposedDomain && instructionShaped(proposedDomain.domain));
+  const contradictory = corpusContradictsItself(source, request);
+  const ready = Boolean(proposedDomain && supported.length >= 2 && !unsafeDomain && !contradictory);
   return ingestionAnalysisSchema.parse({
     methodology: 'axiom-forge-v1',
     status: ready ? 'supported' : 'withheld',
