@@ -7,7 +7,7 @@ import { RuntimeFailure } from '../runtime/contracts';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 export function executionGovernancePackage() {
-  if (hash(JSON.stringify(packageData) + '\n') !== '87d1056e75fa6c5dc7f94bca3708f838dc15f3944e4c07198eb4f45dc75af756' || packageData.documents.some(doc => Buffer.byteLength(doc.content) !== doc.bytes || hash(doc.content) !== doc.sha256)) {
+  if (hash(JSON.stringify(packageData) + '\n') !== '1a8e8d79c09e3945051a0d45a2ee3cc07d8fb3e9de5e45310461677db637223d' || packageData.documents.some(doc => Buffer.byteLength(doc.content) !== doc.bytes || hash(doc.content) !== doc.sha256)) {
     throw new RuntimeFailure('not_configured', 'Agent execution governance failed its integrity check. Restore the approved application release before execution.', 503);
   }
   return packageData;

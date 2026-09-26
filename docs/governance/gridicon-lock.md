@@ -12,9 +12,11 @@ The following files are governed and their SHA-256 hashes are enforced by `tests
 | `lib/tracegrid/vader/gridicon-lexicon.ts` | TypeScript loader for the lexicon. |
 | `lib/tracegrid/vader/gridicon-score.ts` | Framework classifier + cross-cultural grouping. |
 | `lib/tracegrid/vader/gridicon-handoff.ts` | Sole supported enricher for handoff records. |
+| `lib/tracegrid/vader/gridicon-deliverables.ts` | Sole supported QA/QC guard for GRIDICON output in deliverables. |
 | `components/tracegrid/GridiconBadge.tsx` | Sole supported UI surface. |
-| `automation/gridicon-weekly.mjs` | Weekly convergence receipt, no auto-promotion. |
+| `automation/gridicon-weekly.mjs` | Weekly convergence receipt and lexicon auto-promotion. |
 | `docs/governance/gridicon-lock.md` | This document. |
+| `tests/tracegrid-gridicon-behavior.test.ts` | Behavioural assertions on agent contracts, deliverables guard, UI badge, weekly automation, and governance docs. |
 
 Any edit to any of these files — including whitespace, comments, or reformatting — changes its SHA-256 hash and the lock test will fail. The failing hash test blocks CI. That block is intentional. It exists so no automated tool (Cursor agent, Teable automation, or any downstream integration) can silently drift GRIDICON off its convergence receipt.
 
@@ -38,6 +40,20 @@ Any edit to any of these files — including whitespace, comments, or reformatti
 - Adding new callers of `attachGridiconToHandoff`. The handoff enricher itself does not change; new call sites are additive.
 - Placing `<GridiconBadge>` alongside additional quotations in the UI. The component itself does not change.
 - Updating the `docs/governance/gridicon-lock.md` document to add clarifications — but only when accompanied by a matching test hash update explicitly approved by the owner.
+
+## Weekly automation exception
+
+**One and only one exception to the human-review requirement:** `automation/gridicon-weekly.mjs`. The weekly regeneration script may auto-promote a changed lexicon and update the SHA-256 hashes inside `tests/tracegrid-gridicon-lock.test.ts` in the same run, without waiting for owner approval. This exception exists so weekly convergence updates do not lag behind fresh benchmark or seed changes.
+
+The exception is strictly bounded:
+
+- **Auto-promotable set = the lexicon JSON only.** `automation/gridicon-weekly.mjs` maintains a constant `AUTO_PROMOTABLE_PATHS` that contains exactly one entry: `src/localization_sandbox/gridicon_production_lexicon.json`. That set is the entire universe of files the automation may auto-promote.
+- **Boundary violation refuses promotion.** If the automation detects a hash change on any governed file outside `AUTO_PROMOTABLE_PATHS`, it refuses to promote anything, exits non-zero, and records the violation in the receipt as `boundary_violation: true` with the offending paths listed. Owner approval is required to resolve.
+- Every auto-promotion is documented. The receipt at `docs/verification/gridicon-weekly-YYYY-MM-DD.json` lists every governed file, its before hash, its after hash, the in-scope changes, the out-of-scope changes, and the full stdout/stderr tail of the convergence engine.
+- The exception applies only to `automation/gridicon-weekly.mjs`. No other automation, no Teable workflow, no Cursor agent, and no manual editor is exempt.
+- The convergence engine must exit `0` and satisfy every threshold. If convergence fails, no promotion happens; the receipt records the failure and exits non-zero.
+- The exception does not authorise silent edits to any file listed in the governed set above. It authorises only lexicon regeneration plus the paired hash bump inside `tests/tracegrid-gridicon-lock.test.ts`. Any change to `automation/gridicon-weekly.mjs`, `docs/governance/gridicon-lock.md`, `tests/tracegrid-gridicon-behavior.test.ts`, or the governed TypeScript/JSX files requires explicit owner approval as any other governed change.
+- The receipt is part of the audit trail. Removing or altering a receipt after the fact requires owner approval.
 
 ## How the lock is enforced
 
