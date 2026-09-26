@@ -8,21 +8,21 @@ This folder is a byte-for-byte copy of the Axiom Forge Teable application (Teabl
 
 ## Status
 
-This copy is present in the repository but is **not yet wired into TraceGrid execution**. Nothing under `lib/tracegrid/`, `components/tracegrid/`, or `automation/` imports from this folder. The Mission Conductor, agent `a12`, and provider dispatch continue to reach Axiom Forge over the API as they do today.
+TraceGrid calls the prompt generator and the agent generator in-process through `lib/tracegrid/conductor/axiom-organic.ts`. That module imports `axiom-forge/app/api/ai/generation.ts` only. See `README-greenlight.md`.
 
-## Greenlight scope (planned, not yet implemented)
+## Greenlight scope
 
-When wiring proceeds, only two Axiom Forge features will be greenlit for TraceGrid execution:
+Only two Axiom Forge features are greenlit for TraceGrid execution:
 
-1. **Prompt generator** — the endpoint and pipeline that produces mission prompts.
-2. **Agent generator** — the endpoint and pipeline that produces agent specifications (currently reached at `app/api/agents/specifications/route.ts`).
+1. **Prompt generator** — `generateAi({ action: 'final', mode: 'prompt', state })`.
+2. **Agent generator** — `generateAi({ action: 'final', mode: 'agent', state })`.
 
-Every other Axiom Forge feature that ships in this folder stays dark for TraceGrid callers. Enabling any additional feature requires an explicit, owner-approved change under a new branch.
+Every other Axiom Forge feature that ships in this folder stays dark for TraceGrid callers. The copied HTTP routes are not fetched. Enabling any additional feature requires an explicit, owner-approved change under a new branch.
 
 ## Non-goals for this copy
 
-- Do not modify these files inside Cursor or Teable except through the normal owner-approved workflow. Divergence between this copy and the upstream Teable app will only be reconciled by an owner-approved refresh.
-- Do not import or execute code from this folder inside `lib/tracegrid/`, `components/tracegrid/`, `automation/`, or `src/localization_sandbox/` in this branch. The runtime wiring is a separate branch.
+- Do not modify the copied Axiom Forge sources except through an owner-approved refresh from the Teable app. `NOTICE.md` and `README-greenlight.md` are TraceGrid notes, not part of the upstream app.
+- Do not import any file under this folder from `lib/tracegrid/`, `components/tracegrid/`, `automation/`, or `src/localization_sandbox/` except `axiom-forge/app/api/ai/generation.ts`, and only from `lib/tracegrid/conductor/axiom-organic.ts`.
 - Do not enable any Axiom Forge feature outside the greenlight scope above without owner approval.
 
 ## How to refresh this copy
