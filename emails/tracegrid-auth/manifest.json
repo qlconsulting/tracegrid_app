@@ -1,0 +1,28 @@
+{
+  "name": "TraceGrid authentication email",
+  "status": "prepared-not-connected",
+  "subject": "Your TraceGrid sign-in code",
+  "fromName": "TraceGrid",
+  "fromAddress": null,
+  "htmlTemplate": "verification.html",
+  "textTemplate": "verification.txt",
+  "variables": {
+    "code": "The authentication service's six-digit, single-use code. Never a newly generated or example code.",
+    "expiresInMinutes": "The authentication service's actual expiry, in whole minutes.",
+    "year": "The current year."
+  },
+  "inlineAttachments": [
+    {
+      "filename": "tracegrid-logo.png",
+      "path": "logo.png",
+      "contentType": "image/png",
+      "contentId": "tracegrid-auth-logo",
+      "disposition": "inline"
+    }
+  ],
+  "previewOnly": {
+    "code": "123456",
+    "expiresInMinutes": 10,
+    "year": 2026
+  }
+}
