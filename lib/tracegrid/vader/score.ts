@@ -75,6 +75,31 @@ const lexicon = new Map<string, number>();
 for (const [word, measure] of table('vader_lexicon.txt')) lexicon.set(word, Number(measure));
 const emojis = table('emoji_utf8_lexicon.txt');
 
+/**
+ * Merge additional tokens into the shared VADER lexicon.  Called at module
+ * load by ``gridicon-lexicon.ts`` to add culturally nuanced entries.  Each
+ * token's valence must stay inside VADER's -4..+4 range or the merge throws.
+ * The merge is additive: existing English keys are only overwritten when the
+ * caller explicitly wants that (GRIDICON pins its one English overlap,
+ * ``propaganda``, to VADER's own value so English scoring is unchanged).
+ */
+export function registerLexiconEntries(
+  entries: Iterable<{ token: string; valence: number }>,
+): void {
+  for (const entry of entries) {
+    if (typeof entry.token !== 'string' || entry.token.trim() === '') continue;
+    if (!Number.isFinite(entry.valence) || entry.valence < -4 || entry.valence > 4) {
+      throw new Error(`valence out of VADER range for token ${JSON.stringify(entry.token)}: ${entry.valence}`);
+    }
+    lexicon.set(entry.token.toLowerCase(), entry.valence);
+  }
+}
+
+/** Look up a token in the shared lexicon.  Returns undefined when absent. */
+export function lookupLexicon(token: string): number | undefined {
+  return lexicon.get(token.toLowerCase());
+}
+
 function isUpper(word: string): boolean {
   let cased = false;
   for (const char of word) {
