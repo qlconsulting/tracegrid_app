@@ -74,12 +74,21 @@ export function extractPublicHtml(html: string, url: URL) {
   try { readablePageText(body, name); } catch (error) { if (error instanceof UnreadablePage) throw new RecoverableSourceError(error.message); throw error; }
   const links = new Map<string, string>();
   for (const link of Array.from(readable.querySelectorAll('a[href]'))) {
-    const label = link.textContent?.replace(/\s+/g, ' ').trim(); const href = link.getAttribute('href');
-    if (!label || label.length < 12 || !href || href.startsWith('#')) continue;
-    try { const target = publicSourceUrl(new URL(href, url).href); if (target.href !== url.href) links.set(target.href, label.slice(0, 220)); } catch { /* Not a safe public reference. Never followed. */ }
-    if (links.size >= 40) break;
+    const href = link.getAttribute('href');
+    if (!href || href.startsWith('#')) continue;
+    const label = (link.textContent?.replace(/\s+/g, ' ').trim() || href).slice(0, 220);
+    if (!label) continue;
+    try { const target = publicSourceUrl(new URL(href, url).href); if (target.href !== url.href) links.set(target.href, label); } catch { /* Not a safe public reference. Never followed. */ }
   }
-  const text = `${name}\n\n${body}${links.size ? '\n\nLinks cited on this page (linked pages were not retrieved):\n' + [...links].map(([href, label]) => `${label}: ${href}`).join('\n') : ''}`;
+  const lines: string[] = [];
+  let omitted = 0;
+  const header = '\n\nLinks cited on this page:\n';
+  for (const [href, label] of links) {
+    const line = `${label}: ${href}`;
+    if (`${name}\n\n${body}${header}${[...lines, line].join('\n')}`.length > 60000) { omitted = links.size - lines.length; break; }
+    lines.push(line);
+  }
+  const text = `${name}\n\n${body}${lines.length ? `${header}${lines.join('\n')}${omitted ? `\n${omitted} additional public links on this page were not listed.` : ''}` : ''}`;
   if (text.length > 60000) throw rejected('The source exceeds 60,000 characters; no content was truncated.', 413);
   return { name, text, pageType: articlePage ? 'article' as const : articleCount > 1 || links.size >= 8 ? 'collection' as const : 'page' as const, ...(published && Number.isFinite(Date.parse(published)) ? { publishedAt: new Date(published).toISOString() } : {}) };
 }

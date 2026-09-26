@@ -35,7 +35,7 @@ export type ConductorClients={
 };
 const validationAssessmentSchema=z.object({sourceAccuracy:z.enum(['pass','fail']),relevance:z.enum(['pass','fail']),scope:z.enum(['in','out']),confidence:z.enum(confidenceContributionValues)}).strict();
 export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.object({evidenceId:z.string(),relevant:z.boolean(),quote:z.string().min(1).max(4000),sourceUrl:z.string().url(),sourceCategory:z.enum(sourceIds),publishedAt:z.string().datetime().nullable(),publishedAtQuote:z.string().max(1000).nullable(),language:z.string().min(2).max(8).optional(),governance:evidenceGovernanceSchema.optional(),assessment:validationAssessmentSchema.optional()}).strict()).max(200),issues:z.array(z.string().max(2000)).max(30)}).strict();
-const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(30)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
+const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(200)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
@@ -94,6 +94,12 @@ export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[]
 export function verifyConsolidation(input:ConductorInput,evidence:{id:string;text?:string}[],raw:unknown) {
   const result=consolidationSchema.parse(raw);const expected=featureIds.filter(id=>id!=='export'&&input.features[id]);const ids=new Set(evidence.map(item=>item.id));
   if(result.sections.length!==expected.length||new Set(result.sections.map(item=>item.feature)).size!==expected.length||result.sections.some(section=>!expected.includes(section.feature)||section.evidenceIds.some(id=>!ids.has(id))))throw new RuntimeFailure('unavailable','Consolidation must cover exactly the selected features with actual evidence references.',409);
+  if(result.formattedReport){
+    const cited=new Set(result.formattedReport.sections.flatMap(section=>section.evidenceIds));
+    const missing=evidence.filter(item=>!cited.has(item.id));
+    if(evidence.length<=200){if(missing.length)throw new RuntimeFailure('unavailable','The report must cite every validated source.',409);}
+    else if(missing.length&&!result.gaps.some(gap=>/\bnot cited\b/i.test(gap)))throw new RuntimeFailure('unavailable','The report must name how many validated sources it does not cite.',409);
+  }
   const missionText=[input.missionRequest.text,input.missionRequest.objective??'',input.missionRequest.expectedDeliverable?.specifics??''].join('\n');
   try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids,evidence.map(item=>item.text??'').join('\n'),missionText);}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
 }
