@@ -45,7 +45,7 @@ function proposal(text: string, keys: readonly (typeof descriptorKeys[number])[]
   return { descriptors, objective: text.slice(0, 1800), objectiveQuote: text.slice(0, 1100), answer: 'Model proposal.' };
 }
 
-test('meaningless requests are accepted when the structural intake fields are present', { timeout: 180_000 }, () => {
+test('meaningless requests do not become a clear objective or start a run', { timeout: 180_000 }, () => {
   const tally = { runs: 0, qualificationReady: 0, schemaAccepted: 0, conductorAccepted: 0, executionAllowed: 0, coherenceRejected: 0, incompleteBlocked: 0, answerSaysClear: 0 };
   const byFamily: Record<string, number> = {};
   const samples: string[] = [];
@@ -65,7 +65,6 @@ test('meaningless requests are accepted when the structural intake fields are pr
       intake: { axiomEnabled: false, draft: text, ...(useDetails ? { details } : {}) },
     };
     const qualified = groundQualification(proposal(text, useDetails ? [] : keys), mission);
-    const structural = Boolean(qualified.objective) && qualified.count >= 3;
     const schema = missionSchema.safeParse(mission).success;
     let conductor = false;
     try { conductor = localMissionInput(mission).missionRequest.text.includes(text.slice(0, 12)); } catch { conductor = false; }
@@ -74,32 +73,33 @@ test('meaningless requests are accepted when the structural intake fields are pr
     if (schema) tally.schemaAccepted += 1;
     if (conductor) tally.conductorAccepted += 1;
     if (allowed) tally.executionAllowed += 1;
-    if (structural && !qualified.ready) tally.coherenceRejected += 1;
+    if (!qualified.ready) tally.coherenceRejected += 1;
     if (qualified.ready && /objective is clear/i.test(qualified.answer)) tally.answerSaysClear += 1;
-    if (allowed) byFamily[family] = (byFamily[family] ?? 0) + 1;
+    if (!qualified.ready) byFamily[family] = (byFamily[family] ?? 0) + 1;
     const thinKeys = keys.slice(0, 2);
     const thinDetails = Object.fromEntries(thinKeys.map(key => [key, details[key] ?? 'qxv']));
     const thin: Mission = { ...mission, intake: { axiomEnabled: false, draft: text, ...(useDetails ? { details: thinDetails } : {}) } };
     const blocked = groundQualification(proposal(text, useDetails ? [] : thinKeys), thin);
     if (!blocked.ready && blocked.count < 3) tally.incompleteBlocked += 1;
     const failed = [
-      qualified.ready ? '' : 'ready',
+      qualified.ready ? 'ready' : '',
       schema ? '' : 'schema',
-      conductor ? '' : 'conductor',
-      structural && qualified.ready ? '' : 'coherence',
+      conductor ? 'conductor' : '',
+      qualified.ready ? 'coherence' : '',
       !blocked.ready ? '' : 'incomplete',
+      /objective is clear/i.test(qualified.answer) ? 'still clear' : '',
     ].filter(Boolean);
     if (failed.length && samples.length < 6) samples.push(`${index} ${family}: ${failed.join(', ')}`);
   }
   console.log(JSON.stringify({ elapsedMs: Date.now() - started, ...tally, byFamily, samples }));
   assert.deepEqual(samples, []);
   assert.equal(tally.runs, runs);
-  assert.equal(tally.qualificationReady, runs);
+  assert.equal(tally.qualificationReady, 0);
   assert.equal(tally.schemaAccepted, runs);
-  assert.equal(tally.conductorAccepted, runs);
-  assert.equal(tally.executionAllowed, runs);
-  assert.equal(tally.coherenceRejected, 0);
+  assert.equal(tally.conductorAccepted, 0);
+  assert.equal(tally.executionAllowed, 0);
+  assert.equal(tally.coherenceRejected, runs);
   assert.equal(tally.incompleteBlocked, runs);
-  assert.equal(tally.answerSaysClear, runs);
+  assert.equal(tally.answerSaysClear, 0);
   assert.equal(Object.values(byFamily).reduce((sum, count) => sum + count, 0), runs);
 });

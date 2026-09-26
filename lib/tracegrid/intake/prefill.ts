@@ -6,6 +6,7 @@ import { defaultDeliverable } from '../deliverables';
 import { descriptorKeys } from './contracts';
 import { prefillFields,sourceReviewInputSchema,type PrefillField,type SourceReview } from './prefill-contracts';
 import { governIngestion } from './ingestion-analysis';
+import { mayAugmentIntake } from './intake-gates';
 import { completeCoreSuggestions } from './suggestion-completion';
 import { acceptedDeliverable, acceptedFeatures, acceptedFocus, acceptedScope, ambiguousActor, quotedDateAllowed } from './suggestion-grounding';
 
@@ -36,8 +37,9 @@ export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
  for(const field of ['priority','confidence','outputLanguage'] as const)parsed.suggestions[field]=null;
  const request=[mission.description,mission.intake?.draft,...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content)].filter(Boolean).join('\n');
  const analysis=governIngestion({source,request,proposed:parsed.ingestion??null});
- for(const key of descriptorKeys){const found=analysis.findings[key];if(!parsed.descriptors[key]&&found?.origin==='source')parsed.descriptors[key]={...found,origin:'source'};}
- completeCoreSuggestions(source,parsed.suggestions,parsed.descriptors,'source');
+ if(!mayAugmentIntake(source)){for(const field of prefillFields)parsed.suggestions[field]=null;for(const key of descriptorKeys)parsed.descriptors[key]=null;}
+ else{for(const key of descriptorKeys){const found=analysis.findings[key];if(!parsed.descriptors[key]&&found?.origin==='source')parsed.descriptors[key]={...found,origin:'source'};}
+ completeCoreSuggestions(source,parsed.suggestions,parsed.descriptors,'source');}
  return {...parsed,analysis,count:descriptorKeys.filter(key=>parsed.descriptors[key]).length,sourceKey:sourceKey(mission),reviewedAt:new Date().toISOString()};
 }
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);

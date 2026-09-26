@@ -20,6 +20,9 @@ test('one quoted passage does not assert a subject', () => {
   assert.deepEqual(second, first);
   assert.match(ingestionDirective(first), /Expertise withheld/);
   assert.equal(ingestionDirective(first).includes('military'), true);
+  assert.deepEqual(first.unsupportedClaims, []);
+  assert.equal(first.augmentation, 'allowed');
+  assert.match(ingestionDirective(first), /Unsupported claims: none/);
 });
 
 test('two independent quotations support expertise without copying unrelated user text', () => {
@@ -30,6 +33,9 @@ test('two independent quotations support expertise without copying unrelated use
   assert.equal(analysis.expertise.includes('operations order'), false);
   assert.equal(analysis.expertise.includes('night shift'), false);
   assert.match(ingestionDirective(analysis), /domain agnostic/);
+  assert.deepEqual(analysis.unsupportedClaims, []);
+  assert.equal(analysis.augmentation, 'allowed');
+  assert.match(ingestionDirective(analysis), /Unsupported claims: none/);
 });
 
 test('user text alone does not become an expertise assertion', () => {

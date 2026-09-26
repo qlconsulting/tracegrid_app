@@ -3,6 +3,7 @@ import type { Mission } from '../intelligence-types';
 import { missionWindow } from './window';
 import { groundChatUpdates,isChatField,requestSuggestionText } from './chat-prefill';
 import { completeCoreSuggestions } from './suggestion-completion';
+import { coherentCue, coherentSpan } from './coherence';
 import { isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
 const clean=(value:string)=>value.replace(/\s+/g,' ').trim();
 const hasQuote=(haystack:string,quote:string)=>clean(quote).length>=3&&clean(haystack).toLowerCase().includes(clean(quote).toLowerCase());
@@ -18,18 +19,21 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  const parsed=qualificationModelSchema.parse(value);const request=missionRequestText(mission);const source=sourceText(mission);const scope=scopeText(mission);const descriptors={...parsed.descriptors};
  for(const key of descriptorKeys){
   const explicit=mission.intake?.details?.[key]?.trim();
-  if(Object.prototype.hasOwnProperty.call(mission.intake?.details??{},key)){descriptors[key]=!explicit||explicit.length<3||unknown.test(explicit)?null:{value:explicit.slice(0,600),quote:explicit,origin:'request'};continue;}
+  if(Object.prototype.hasOwnProperty.call(mission.intake?.details??{},key)){descriptors[key]=!explicit||explicit.length<3||unknown.test(explicit)||!coherentCue(explicit)?null:{value:explicit.slice(0,600),quote:explicit,origin:'request'};continue;}
   const item=descriptors[key];if(!item)continue;
   const corpus=item.origin==='request'?[request,requestSuggestionText(mission)].join('\n\n'):item.origin==='source'?source:key==='when'?scope:'';
-  if(unknown.test(item.value.trim())||!hasQuote(corpus,item.quote))descriptors[key]=null;
+  if(unknown.test(item.value.trim())||!hasQuote(corpus,item.quote)||!coherentCue(item.value))descriptors[key]=null;
  }
- if(!Object.prototype.hasOwnProperty.call(mission.intake?.details??{},'when')&&scope&&!descriptors.when)descriptors.when={value:scope,quote:scope,origin:'scope'};
+ if(!Object.prototype.hasOwnProperty.call(mission.intake?.details??{},'when')&&scope&&!descriptors.when&&coherentCue(scope))descriptors.when={value:scope,quote:scope,origin:'scope'};
  const objective=parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
- const count=descriptorKeys.filter(key=>descriptors[key]).length;const missing=descriptorKeys.filter(key=>!descriptors[key]);const ready=Boolean(objective)&&count>=3;
+ const objectiveCoherent=Boolean(objective)&&(coherentSpan(objective)||coherentSpan(parsed.objectiveQuote??''));
+ const count=descriptorKeys.filter(key=>descriptors[key]).length;const missing=descriptorKeys.filter(key=>!descriptors[key]);const ready=objectiveCoherent&&count>=3;
  const questions:Record<typeof descriptorKeys[number],string>={who:'Who should this mission examine?',what:'What activity, issue or change should be examined?',when:'What time period matters?',where:'Which location or market should the mission cover?',why:'Which decision or outcome should this inform?'};
- const clarifications=[...(!objective?['What should TraceGrid investigate or produce for you?']:[]),...missing.slice(0,Math.max(0,3-count)).map(key=>questions[key])];
- const suggestions=groundChatUpdates(parsed.chatUpdates,mission)??{suggestions:{}};
- completeCoreSuggestions(requestSuggestionText(mission),suggestions.suggestions,descriptors,'request');
+ const clarifications=objectiveCoherent?[...missing.slice(0,Math.max(0,3-count)).map(key=>questions[key])]:[objective?'Rewrite the objective as a meaningful request. Nonsense cannot start a run.':'What should TraceGrid investigate or produce for you?',...missing.slice(0,2).map(key=>questions[key])];
+ const suggestionSource=requestSuggestionText(mission);
+ const canSuggest=coherentSpan(suggestionSource);
+ const suggestions=canSuggest?groundChatUpdates(parsed.chatUpdates,mission)??{suggestions:{}}:{suggestions:{}};
+ if(canSuggest)completeCoreSuggestions(suggestionSource,suggestions.suggestions,descriptors,'request');
  const chatUpdates=Object.keys(suggestions.suggestions).length||suggestions.clearFields?.length?suggestions:undefined;
  return {...parsed,chatUpdates,descriptors,objective,objectiveQuote:objective?parsed.objectiveQuote:null,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. You can refine the mission further or continue.`:clarifications.join(' ')};
 }

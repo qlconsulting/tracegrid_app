@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { narrowCollectionRequested } from './narrow-collection';
+import { fabricatedClaimExpression } from './intake/unsupported-claims';
 
 // Values match AxiomForge agentState.js / AgentStep2_Mission.jsx.
 export const deliverableFormats = ['Briefing','Executive Brief','Memorandum','Information Paper','Decision Paper','Staff Paper','Intelligence Estimate','Situation Report','Executive Summary','Course of Action Comparison','Risk Assessment','Planning Support Product','Concept Paper','White Paper','Talking Points','Read Ahead','Policy Recommendation','Strategy Paper','Capability Assessment','After Action Review','Research Summary','General'] as const;
@@ -71,6 +72,11 @@ export function validateFormattedReport(request:ExpectedDeliverable|undefined,re
   const unsupportedClaim=/\b(?:TOP\s+SECRET|TS\/SCI|NOFORN|\d{1,3}\s+percent\s+(?:probability|chance|safe|certainty))\b/gi;
   for(const match of section.content.matchAll(unsupportedClaim)){
    if(!corpus.includes(match[0].toLowerCase()))throw new Error('The report states a classification marking or a probability that is not in the collected evidence.');
+  }
+  const fabricatedClaim=new RegExp(fabricatedClaimExpression().source,'gi');
+  for(const match of section.content.matchAll(fabricatedClaim)){
+   if(!corpus.includes(match[0].toLowerCase()))throw new Error('The report states a quantified claim that is not in the collected evidence.');
+   if(!/\b(?:unsupported|not independently|source-reported)\b/i.test(section.content))throw new Error('The report states a source-reported quantity as established. Mark the claim unsupported.');
   }
  }
  if(narrowCollectionRequested(missionText)){

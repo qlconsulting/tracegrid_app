@@ -1,6 +1,7 @@
 import type { Mission } from '../intelligence-types';
 import { proposedKeywords,searchTargetsText } from '../search-hints';
 import { exactQuote,isAutoField,emptyPrefillField,clearPrefillField } from './prefill';
+import { coherentSpan } from './coherence';
 import { acceptedDeliverable, acceptedFeatures, acceptedFocus, acceptedScope, clearRequested, quotedDateAllowed } from './suggestion-grounding';
 import { chatUpdatesSchema,prefillFields,type ChatUpdates,type PrefillField } from './prefill-contracts';
 
@@ -24,7 +25,7 @@ export function requestSuggestionText(mission:Mission){
 }
 /** Current human direction and manual entries can suggest values; source quotations are not instructions. */
 export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undefined{
- const request=requestSuggestionText(mission);if(!raw||!request.trim())return;
+ const request=requestSuggestionText(mission);if(!raw||!request.trim()||!coherentSpan(request))return;
  const parsed=chatUpdatesSchema.safeParse(raw);if(!parsed.success)return;
  const updates=parsed.data;
  for(const field of prefillFields){

@@ -1,0 +1,69 @@
+# Intake gate governance lock (hard)
+
+Intake gates are hard-governing logic. Coherence, unsupported-claim detection, source augmentation, qualification, and the conductor's received-information directive are locked. **Nothing here may be altered inside Cursor or Teable without explicit written approval from the repository owner.**
+
+## Scope of the lock
+
+The following files are governed and their SHA-256 hashes are enforced by `tests/tracegrid-intake-gates-lock.test.ts`:
+
+| Path | Purpose |
+| --- | --- |
+| `lib/tracegrid/intake/coherence.ts` | Deterministic check that a request or cue is meaningful writing. |
+| `lib/tracegrid/intake/unsupported-claims.ts` | Single-source quantified and authorization claims. |
+| `lib/tracegrid/intake/intake-gates.ts` | When ingested text may fill intake, and how received references are labeled. |
+| `lib/tracegrid/intake/qualification.ts` | Readiness: a coherent objective and grounded cues. |
+| `lib/tracegrid/intake/ingestion-analysis.ts` | Source analysis, claim list, and augmentation status. |
+| `lib/tracegrid/intake/suggestion-grounding.ts` | Quotation, date, scope, feature, and deliverable acceptance. |
+| `lib/tracegrid/intake/prefill.ts` | Source review grounding and form application. |
+| `lib/tracegrid/intake/chat-prefill.ts` | Human-request suggestions. |
+| `lib/tracegrid/intake/suggestion-completion.ts` | Literal fallback suggestions from grounded cues. |
+| `lib/tracegrid/intake/prefill-contracts.ts` | Source-review and intake-review contract versions. |
+
+Any edit to any of these files — including whitespace, comments, or reformatting — changes its SHA-256 hash and the lock test will fail. The failing hash test blocks CI. That block is intentional. It exists so no automated tool (Cursor agent, Teable automation, or any downstream integration) can silently drift these gates.
+
+Call sites outside this list still have to keep the gates wired. The lock test checks that mission start uses `coherentSpan`, source prefill uses `mayAugmentIntake`, qualification uses `coherentSpan`, report validation uses `fabricatedClaimExpression`, and conductor generation uses `dynamicIntakeDirective`. Those call sites may change for other reasons. Removing the gate call is a lock violation.
+
+## What the gates require
+
+- A meaningless user objective is not ready, is not described as clear, and cannot start a run.
+- An incoherent or unsupported ingested source stays attached to the mission and to conductor generation so it can be validated.
+- That source is not factual merely because it was ingested. It does not fill intake fields and does not set the collection window, source scope, analytical outputs, priority, confidence, or deliverable.
+- A coherent human request may still examine the attached reference and set the window, scope, and deliverable directly.
+- Coherent, claim-free ingested text may still fill empty intake fields.
+- Priority, confidence, and translation stay human-directed.
+
+## What is prohibited without explicit owner approval
+
+- Weakening `coherentSpan`, `coherentCue`, `mayAugmentIntake`, `unsupportedClaims`, or `dynamicIntakeDirective`.
+- Treating an ingested source as established fact because it was ingested.
+- Dropping an incoherent or unsupported reference from the mission or from conductor generation.
+- Auto-filling intake from incoherent text or from a single-source quantified or authorization claim.
+- Letting a nonsense user objective start execution.
+- Lowering `SOURCE_REVIEW_CONTRACT_VERSION` or `INTAKE_REVIEW_CONTRACT_VERSION`, or accepting an older ready receipt as current.
+- Rewriting any governed file listed above.
+
+## What is permitted with owner approval
+
+- Changing a governed file when the repository owner has given explicit written approval for that exact change. The SHA-256 hashes in `tests/tracegrid-intake-gates-lock.test.ts` must be updated in the same commit.
+- Adding a caller that keeps the existing gate behavior. The governed files themselves do not change.
+
+## How the lock is enforced
+
+`tests/tracegrid-intake-gates-lock.test.ts` computes the SHA-256 of every governed file and compares it to a frozen constant. The test fails with a clear diff whenever any file changes. The `test:intake-gates-lock` npm script exists so any CI job or pre-merge check can run just this test.
+
+If a Cursor agent proposes a change to any governed file, CI blocks the PR. If a Teable automation attempts to write a governed file, the write must go through a human-approved pull request that includes the corresponding test hash update. There is no other path. Teable automations must not edit these files directly.
+
+## How to request an approved change
+
+1. Open a draft pull request that describes exactly which governed file must change and why.
+2. Update `tests/tracegrid-intake-gates-lock.test.ts` with the new SHA-256 hash in the same commit.
+3. Wait for the repository owner's explicit written approval. Approvals are commit-scoped; a prior approval does not authorise a subsequent change.
+
+## Non-goals
+
+The lock does not:
+
+- Prevent a coherent mission from running while an incoherent or unsupported reference is attached for validation.
+- Prevent the human user from setting dates, scope, outputs, or a deliverable in their own words.
+- Prevent coherent, claim-free sources from filling empty intake fields.
+- Freeze conductor, report, or UI files that only call these gates.
