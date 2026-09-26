@@ -30,7 +30,9 @@ The existing repository scripts were supplied to the script-action installer. No
 - The existing bounded directory/country integration suite and GRIDICON lock tests passed: eight tests. The governed files remain byte-unchanged.
 - A final independent workflow listing confirmed three workflows, all `isActive: true`, `hasDraft: false`, with one script action each.
 
-## GRIDICON exception
+## GRIDICON exception at the time of this activation
+
+**Resolved by subsequent owner approval on 26 September 2026:** the managed GRIDICON weekly routine is now active. See [the approval, schedule and verification receipt](2026-09-26-gridicon-managed-automation.md). The text below records the earlier blocker and is retained as history.
 
 `automation/gridicon-weekly.mjs` is a separate repository job, not a Teable automation workflow. It imports Node child-process/filesystem APIs and invokes Python. No compatible repository runner or scheduled workflow is present in the available snapshot; no routine was configured.
 
