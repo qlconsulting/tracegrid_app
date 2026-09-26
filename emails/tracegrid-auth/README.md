@@ -9,7 +9,7 @@ The owner requested a replacement for the platform-branded signup verification e
 - `verification.html`: responsive HTML email, table layout and inline styles for email clients, with an Outlook fixed-width fallback.
 - `verification.txt`: matching plain-text alternative.
 - `logo.png`: actual PNG derived from the existing approved `public/tracegrid-logo.png` artwork, sized for high-density email display. The source file's bytes are JPEG despite its extension; this asset is encoded correctly as PNG.
-- `manifest.json`: subject, sender display name, variable contract, and inline-image attachment details. The sender address is deliberately unset until a verified address is selected.
+- `manifest.json`: subject, sender display name and address, variable contract, and inline-image attachment details. The owner selected `support@tracegrid.ai`; delivery-provider verification and live connection remain pending.
 - `preview.mjs`: produces a standalone design preview using a clearly labeled example code. It does not send emails, generate authentication challenges, verify codes, or issue sessions.
 
 ## Sender and appearance
@@ -18,7 +18,11 @@ Subject: **Your TraceGrid sign-in code**
 
 Sender display name: **TraceGrid**
 
-Use a verified sender on an owner-controlled domain. Changing the display name alone is insufficient: the current platform sender address would still expose its domain in the message headers and mail client's From field. Configure SPF/DKIM and the appropriate DMARC policy through the chosen mail provider when a supported delivery configuration is available. A sender address has not been invented or configured here.
+Sender address: **support@tracegrid.ai**, selected by the owner on 26 September 2026.
+
+Intended From header: **TraceGrid <support@tracegrid.ai>**.
+
+The package and previews use this sender. Ownership and permission to send from it have not been verified with a delivery provider. Configure SPF/DKIM and the appropriate DMARC policy through the chosen mail provider when a supported delivery configuration is available. The address selection does not change the current live authentication sender; the native delivery integration below is still required.
 
 Colors come from the existing authorization screen and palette: near-black `#050507`, panel `#0b0c11`, violet `#8b5cf6`, pale violet `#c4b5fd`, white headings and slate body text. There is no replacement vendor logo, hosted font, tracking pixel, remote stylesheet or provider-branded link. The single brand image is attached inline using `Content-ID: <tracegrid-auth-logo>` and referenced as `cid:tracegrid-auth-logo`.
 

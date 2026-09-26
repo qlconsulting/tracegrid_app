@@ -3,7 +3,7 @@
   "status": "prepared-not-connected",
   "subject": "Your TraceGrid sign-in code",
   "fromName": "TraceGrid",
-  "fromAddress": null,
+  "fromAddress": "support@tracegrid.ai",
   "htmlTemplate": "verification.html",
   "textTemplate": "verification.txt",
   "variables": {
