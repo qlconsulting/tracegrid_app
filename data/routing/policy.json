@@ -29,7 +29,7 @@
   ],
   "never": [
     "Learn from agent output that validation did not accept.",
-    "Let a learned term decide a capability alone, or rise above the cap without two reviewers.",
+    "Let learned terms decide a capability alone, or let one rise above the cap without two reviewers.",
     "Route a learned term the shadow check has not passed, or above the rating it was validated at.",
     "Adopt a safeguard change that failed review.",
     "Change or remove a curated seed, doctrinal term or anti term automatically. Flag it for review instead.",

@@ -410,6 +410,16 @@ class SafeguardReviewTest(unittest.TestCase):
             self.assertEqual(policy_standard(loosened, nothing), ("frozen", ["minMissions is 10 in code but 3 in the policy."]))
             self.assertEqual(policy_standard(Path(folder) / "missing.json", nothing), ("frozen", ["The word and methodology policy is missing (missing.json)."]))
 
+    def test_learned_terms_support_a_decision_but_never_make_one_alone(self) -> None:
+        entries, version = build.read_lexicon()
+        validated = {"terms": [{"term": "everything", "capability": "fin.news", "rating": 3.2}]}
+        router = Router([*entries, build.LexiconEntry("everything", "fin.news", 3.2, "observed")], build.load_capabilities(), build.load_registry(), version,
+                        today=TODAY, actions=build.load_actions(), standard=validated)
+        boosted = router.decide(Intake(description="Review everything. Look at everything again.", keywords=("everything",)))
+        self.assertEqual((boosted.totals["fin.news"], "fin.news" in boosted.capabilities), (2.4, False), "an action verb, repetition or a second field adds nothing")
+        self.assertIn("fin.news", router.decide(Intake(description="Review everything.", keywords=("market news",))).capabilities)
+        self.assertNotIn("fin.news", Router.load(today=TODAY).decide(Intake(description="Review everything.", keywords=("market news",))).capabilities)
+
 
 class LastValidatedStandardTest(unittest.TestCase):
     """A newly surfaced word or safeguard that fails its check changes nothing: GRIDLOCK keeps the last validated standard."""

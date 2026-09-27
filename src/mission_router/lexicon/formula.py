@@ -13,7 +13,8 @@ when it shares a word with the wording. A capability is needed when
 
 where the score sums field weight times evidence over the fields that name the capability, and corroboration sums the
 other fields' evidence for the capability's domain, so no field corroborates itself. Names of the mission's own people,
-organizations and places are masked first, so "Lumen Books" never asks for a book catalog.
+organizations and places are masked first, so "Lumen Books" never asks for a book catalog. Terms learned from mission
+runs together add at most 2.4, and a capability only they support is never needed.
 
 Actions work like VADER's boosters. An action verb in the imperative ("Pull the filings", "please monitor", "to
 translate") boosts the capability terms in the words after it by VADER's increment; an unambiguous verb names its
@@ -39,6 +40,10 @@ CORROBORATION_CAP = 4.0
 # Lexicon ratings run 0-4. A term rated 4 (it alone identifies the capability) carries the 3.0 the formula was tested
 # with, so a seed in the wording triggers alone while the same seed as a lone keyword (0.7 x 3.0) needs corroboration.
 TERM_SCALE = 0.75
+# Learned terms together add at most what one learned term at the cap adds in the wording (3.2 x 0.75 = 2.4), after every
+# degree, contrast and action factor, and a capability only they support is never needed: they support a decision and
+# never make one alone.
+LEARNED_LIMIT = OBSERVED_CAP * TERM_SCALE
 # A negated term excludes its capability when a person rated it (curated, doctrinal or reviewed) or it could trigger
 # the capability alone.
 EXCLUDE_WEIGHT = THRESHOLD
@@ -139,9 +144,13 @@ class Evidence:
     negated: set[str] = field(default_factory=set)
     actions: list[str] = field(default_factory=list)
     facets: Facets | None = None
+    # The part of ``capabilities`` that learned terms contributed.
+    learned: dict[str, float] = field(default_factory=dict)
 
-    def add(self, capability: str, value: float) -> None:
+    def add(self, capability: str, value: float, learned: bool = False) -> None:
         self.capabilities[capability] = self.capabilities.get(capability, 0.0) + value
+        if learned:
+            self.learned[capability] = self.learned.get(capability, 0.0) + value
 
     def add_domain(self, domain: str, value: float) -> None:
         self.domains[domain] = self.domains.get(domain, 0.0) + value
@@ -149,6 +158,8 @@ class Evidence:
     def merge(self, other: "Evidence") -> None:
         for capability, value in other.capabilities.items():
             self.add(capability, value)
+        for capability, value in other.learned.items():
+            self.learned[capability] = self.learned.get(capability, 0.0) + value
         for domain, value in other.domains.items():
             self.add_domain(domain, value)
         self.negated |= other.negated
@@ -222,7 +233,7 @@ class Router:
             if weight:
                 words = tuple(entry.term.split())
                 excludes = weight > 0 and (entry.status in ("curated", "doctrine", "reviewed") or weight >= EXCLUDE_WEIGHT)
-                self.terms[words[0]].append((words, entry.capability, weight, excludes))
+                self.terms[words[0]].append((words, entry.capability, weight, excludes, entry.status == "observed"))
         for options in self.terms.values():
             options.sort(key=lambda option: -len(option[0]))
         self.actions, self.cues, self.window = action_index(actions) if actions else ({}, frozenset(), 0)
@@ -235,7 +246,7 @@ class Router:
                     if dimension in ("deliverable", "depth") and len(words) > 1:
                         self.output_phrases[key].append(words)
         lemmas = frozenset(tokenize(verb)[0] for spec in (actions or {"classes": {}})["classes"].values() for verb in spec["verbs"] if tokenize(verb))
-        self.vocabulary = frozenset(word for options in self.terms.values() for words, _, _, _ in options for word in words) | lemmas
+        self.vocabulary = frozenset(word for options in self.terms.values() for words, *_ in options for word in words) | lemmas
         facet_words = frozenset(word for options in self.reader.terms.values() for words, _, _ in options for word in words) if self.reader else frozenset()
         places = frozenset(word for options in self.reader.places.values() for words, _, _ in options for word in words) if self.reader else frozenset()
         self.known = STOP_WORDS | PLUMBING | GENERIC | GENERIC_VERBS | MODIFIERS | NEGATE | facet_words | places | self.cues
@@ -293,14 +304,14 @@ class Router:
                 return action, end
         return None
 
-    def _matches(self, keys: list[str], index: int, covered: dict[str, int]) -> dict[str, tuple[float, int, bool]]:
-        best: dict[str, tuple[float, int, bool]] = {}
-        for words, capability, weight, excludes in self.terms.get(keys[index], ()):
+    def _matches(self, keys: list[str], index: int, covered: dict[str, int]) -> dict[str, tuple[float, int, bool, bool]]:
+        best: dict[str, tuple[float, int, bool, bool]] = {}
+        for words, capability, weight, excludes, learned in self.terms.get(keys[index], ()):
             end = index + len(words)
             if covered.get(capability, 0) > index or tuple(keys[index:end]) != words:
                 continue
             if capability not in best or (weight, end) > best[capability][:2]:
-                best[capability] = (weight, end, excludes)
+                best[capability] = (weight, end, excludes, learned)
         return best
 
     def text_evidence(self, text: str) -> Evidence:
@@ -336,20 +347,20 @@ class Router:
         for index in range(len(keys)):
             for words in self.output_phrases.get(keys[index], ()):
                 if tuple(keys[index:index + len(words)]) == words:
-                    longest = max((end for _, end, _ in self._matches(keys, index, {}).values()), default=index)
+                    longest = max((end for _, end, *_ in self._matches(keys, index, {}).values()), default=index)
                     if longest - index < len(words):
                         blocked.update(range(index, index + len(words)))
                     break
         for index, token in enumerate(tokens):
             matches = {} if index in blocked else self._matches(keys, index, covered)
-            for capability, (weight, end, excludes) in matches.items():
+            for capability, (weight, end, excludes, learned) in matches.items():
                 covered[capability] = end
                 starts[index].add(capability)
                 if token.negated:
                     if excludes:
                         found.negated.add(capability)
                 else:
-                    found.add(capability, weight * token.factor * boost[index])
+                    found.add(capability, weight * token.factor * boost[index], learned)
             if token.negated:
                 continue
             for signal, domain in self.word_signals.get(token.text[:3], ()):
@@ -458,6 +469,7 @@ class Router:
         wording_words = {word for word in tokenize(intake.wording()) if len(word) >= 4 and word not in STOP_WORDS}
         free_text = {"content_text": intake.content_text, "supporting": intake.supporting, "name": intake.name}
         scores: dict[str, float] = {}
+        learned: dict[str, float] = defaultdict(float)
         support: dict[str, set[str]] = defaultdict(set)
         by_field: dict[str, dict[str, float]] = {}
         for name in self.fields:
@@ -467,6 +479,8 @@ class Router:
             for capability, value in fields[name].capabilities.items():
                 scores[capability] = scores.get(capability, 0.0) + weight * value
                 support[capability].add(name)
+            for capability, value in fields[name].learned.items():
+                learned[capability] += weight * value
             by_field[name] = {domain: weight * value for domain, value in fields[name].domains.items()}
         excluded = frozenset(fields["wording"].negated) if "wording" in self.fields else frozenset()
         needed, totals = set(), {}
@@ -475,9 +489,10 @@ class Router:
                 continue
             domain = self.domain_of.get(capability)
             corroboration = sum(values.get(domain, 0.0) for name, values in by_field.items() if name not in support[capability])
-            total = score + CORROBORATION * min(corroboration, CORROBORATION_CAP)
+            core = score - learned[capability] + CORROBORATION * min(corroboration, CORROBORATION_CAP)
+            total = core + min(learned[capability], LEARNED_LIMIT)
             totals[capability] = round(total, 4)
-            if total >= THRESHOLD:
+            if total >= THRESHOLD and core > 1e-9:
                 needed.add(capability)
         actions = tuple(dict.fromkeys(action for name in ("wording", "cues") if name in self.fields for action in fields[name].actions))
         facets = fields["inferred"].facets if "inferred" in fields and fields["inferred"].facets else Facets()
