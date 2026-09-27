@@ -365,3 +365,32 @@ class LearningSafeguardTest(unittest.TestCase):
         observations = [replace(item, mission=f"{item.terms[0]}-{item.mission}") for item in observations]
         observed, waiting = build.learned_entries(observations, capabilities, [], {})
         self.assertEqual((observed, waiting), ([], []))
+
+
+class CapabilityFirstExecutionTest(unittest.TestCase):
+    def setUp(self) -> None:
+        from mission_router.lexicon.execution import Executor
+        profiles = {"capabilityTools": {"web.page_read": ["reader-mcp/read", "other-mcp/read"], "web.proxy_read": ["proxy-mcp/fetch"], "web.browser_session": ["browser-mcp/open"]}}
+        capabilities = [{"id": "web.page_read", "label": "Page reading", "fallbacks": ["web.proxy_read", "web.browser_session"]},
+                        {"id": "web.proxy_read", "label": "Proxy page retrieval"}, {"id": "web.browser_session", "label": "Browser sessions"}]
+        registry = {"servers": [{"id": "reader-mcp", "agents": ["a3"]}, {"id": "other-mcp", "agents": ["a7"]}, {"id": "proxy-mcp", "agents": ["a3"]},
+                                {"id": "browser-mcp", "agents": ["a3"]}]}
+        self.executor = Executor(profiles, capabilities, registry, [])
+
+    def test_an_agent_tries_every_tool_its_lane_allows_then_substitutes_and_never_another_lanes_tools(self) -> None:
+        self.assertEqual(self.executor.chain("web.page_read", "a3"), [("web.page_read", "reader-mcp/read"), ("web.proxy_read", "proxy-mcp/fetch"),
+                                                                      ("web.browser_session", "browser-mcp/open")])
+        self.assertNotIn("other-mcp/read", [tool for _, tool in self.executor.chain("web.page_read", "a3")])
+
+    def test_a_gap_is_declared_only_after_every_configuration_fails_and_is_logged_and_explained(self) -> None:
+        from mission_router.lexicon.execution import Attempt
+        attempts: list = []
+        while (step := self.executor.next_step("web.page_read", "a3", attempts, "mission-1", "run-1", "read the ministry's statement"))["status"] == "try":
+            attempts.append(Attempt(step["tool"], step["capability"], "failed", "blocked"))
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(step["status"], "gap")
+        self.assertEqual((step["failureLog"]["agentId"], step["failureLog"]["outcome"], len(step["failureLog"]["method"]["steps"])), ("a3", "failure", 3))
+        self.assertIn("3 configurations", step["notice"])
+        served = self.executor.next_step("web.page_read", "a3", [Attempt("reader-mcp/read", "web.page_read", "ok")])
+        self.assertEqual(served, {"status": "served"})
+        self.assertEqual(self.executor.next_step("web.page_read", "a12", [])["status"], "gap")
