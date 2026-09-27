@@ -1,3 +1,4 @@
+import { INTAKE_BODY_LIMIT } from './source-content';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -15,7 +16,7 @@ import type { createIntakeService } from './service';
 import { extractDirectText, extractReferenceFile, FILE_LIMIT } from './source-extraction';
 const command=z.discriminatedUnion('operation',[
  z.object({operation:z.enum(['review','prompt','source-review','cues']),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
- z.object({operation:z.literal('source-text'),text:z.string().min(20).max(60000)}).strict(),
+ z.object({operation:z.literal('source-text'),text:z.string().min(20).max(INTAKE_BODY_LIMIT)}).strict(),
  z.object({operation:z.literal('source-url'),requestId:z.string().uuid(),url:z.string().min(1).max(2048)}).strict(),
 ]);
 const reply=(data:unknown,status=200)=>Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie, Authorization'}});
@@ -30,7 +31,7 @@ export function createIntakeHandler({authenticate,store,service,retrieval}:{auth
     try{while(true){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>FILE_LIMIT+65536){await reader.cancel();throw new RuntimeFailure('invalid_arguments','Upload a document no larger than 10 MB.',413);}chunks.push(part.value);}}finally{reader.releaseLock();}
     const form=await new Request('https://tracegrid.invalid/upload',{method:'POST',headers:{'Content-Type':request.headers.get('content-type')!},body:Buffer.concat(chunks)}).formData();const file=form.get('file');if(!file||typeof file==='string'||form.getAll('file').length!==1)throw new RuntimeFailure('invalid_arguments','Select one reference document.',400);return reply({source:await extractReferenceFile(file)});
    }
-   const raw=await readConductorBody(request);const input=command.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));
+   const raw=await readConductorBody(request,INTAKE_BODY_LIMIT);const input=command.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));
    if(input.operation==='source-text')return reply({source:extractDirectText(input.text)});
    if(input.operation==='review'||input.operation==='prompt'||input.operation==='source-review'||input.operation==='cues'){const result=await service.prepare(actor,input.requestId,input.operation,input.mission);return reply(result);}
    const caller=traceGridCaller(actor);

@@ -142,7 +142,7 @@ test('redirects are checked before follow-up requests and a direct 403 is eligib
  const result=await inspectPublicSource(url,AbortSignal.timeout(1000),{resolver,transport:()=>({fetch:async()=>new Response(null,{status:403}),close:async()=>{}})});assert.equal(result.status,403);assert.equal(result.resolvedUrl,url);
 });
 test('page recovery rejects snippets, generated answers, interstitials, oversized content and missing final URL',async()=>{
- for(const data of [{title:'Report',summary:text,finalUrl:url},{title:'Report',text,model:'generated',finalUrl:url},{title:'Just a moment',text,finalUrl:url},{title:'Report',text:'x'.repeat(60001),finalUrl:url},{title:'Report',text},{title:'Report',text,finalUrl:'https://another.example.org/page'},{title:'Report',text,finalUrl:url,truncated:true}])await assert.rejects(()=>parseBrowserPage(data,url,url,async()=>{}));
+ for(const data of [{title:'Report',summary:text,finalUrl:url},{title:'Report',text,model:'generated',finalUrl:url},{title:'Just a moment',text,finalUrl:url},{title:'Report',text:'x'.repeat(10*1024*1024+1),finalUrl:url},{title:'Report',text},{title:'Report',text,finalUrl:'https://another.example.org/page'},{title:'Report',text,finalUrl:url,truncated:true}])await assert.rejects(()=>parseBrowserPage(data,url,url,async()=>{}));
  assert.throws(()=>extractPageHtml('<html><head><title>Metadata only</title><meta name="description" content="'+text+'"></head><body></body></html>'));
 });
 test('wire provenance rejects invented success and strict mission sources preserve browser retrieval',async()=>{

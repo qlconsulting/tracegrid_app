@@ -1,3 +1,4 @@
+import { SOURCE_TEXT_LIMIT, sourceCoverageSchema } from '../intake/source-content';
 import { z } from 'zod';
 import type { Caller } from '../conductor/contracts';
 
@@ -21,7 +22,7 @@ function orderedAttempts(order: readonly (typeof webBrowserOrder[number])[]) {
 const attempts = orderedAttempts(webBrowserOrder);
 export const browserProvenanceSchema = z.object({ requestId: z.string().uuid(), attempts: attempts.refine(items => items.length >= 1 && items.at(-1)?.status === 'succeeded' && items.filter(item => item.status === 'succeeded').length === 1, 'Source provenance must end in one successful retrieval.') }).strict();
 export const retrievedSourceSchema = z.object({
-  name: z.string().trim().min(1).max(300), text: z.string().trim().min(20).max(60000), url: z.string().url(), resolvedUrl: z.string().url(), retrievedAt: z.string().datetime(),
+  name: z.string().trim().min(1).max(300), text: z.string().trim().min(20).max(SOURCE_TEXT_LIMIT), coverage: sourceCoverageSchema.optional(), url: z.string().url(), resolvedUrl: z.string().url(), retrievedAt: z.string().datetime(),
   mimeType: z.string().max(150).optional(), publishedAt: z.string().datetime().optional(), pageType: z.enum(['article', 'collection', 'page', 'document', 'text']).optional(),
 }).strict();
 function sourceResponseSchema(attempts: ReturnType<typeof orderedAttempts>) { return z.object({

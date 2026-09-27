@@ -22,8 +22,8 @@ export function authenticateConductor(request:Request,raw:Uint8Array,key:string|
   if(bytes.toString('base64url')!==signature||!verify(null,Buffer.concat([Buffer.from(`${timestamp}\nPOST\n/api/conductor\n`),Buffer.from(raw)]),publicKey,bytes))throw new RuntimeFailure('authentication_required','The StratSight signature is invalid.',401);
   return {appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
 }
-export async function readConductorBody(request:Request) {
-  const max=512000;if(Number(request.headers.get('content-length')??0)>max)throw new RuntimeFailure('invalid_arguments','The conductor request is too large.',413);
+export async function readConductorBody(request:Request,max=512000) {
+  if(Number(request.headers.get('content-length')??0)>max)throw new RuntimeFailure('invalid_arguments','The conductor request is too large.',413);
   const reader=request.body?.getReader();if(!reader)throw new RuntimeFailure('invalid_arguments','A JSON body is required.',400);
   const chunks:Uint8Array[]=[];let size=0;
   try{while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>max){await reader.cancel();throw new RuntimeFailure('invalid_arguments','The conductor request is too large.',413);}chunks.push(part.value);}}finally{reader.releaseLock();}

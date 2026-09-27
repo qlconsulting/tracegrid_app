@@ -1,3 +1,5 @@
+import { INTAKE_BODY_LIMIT } from '@/lib/tracegrid/intake/source-content';
+import { readConductorBody } from '@/lib/tracegrid/conductor/auth';
 import { z } from 'zod';
 import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { durableStore, platformIdentity } from '@/lib/tracegrid/runtime/bootstrap';
@@ -15,7 +17,7 @@ async function get(request:Request){try{const actor=await platformIdentity.authe
 async function mutate(request:Request){try{
   assertSameOriginBrowserRequest(request);const actor=await platformIdentity.authenticate();if(!actor)throw new RuntimeFailure('authentication_required','Sign in to save the workspace.',401);
   // Bound the full draft, including extracted text, editable source cues and optional prompt artifacts.
-  const text=await request.text();if(text.length>350000)throw new RuntimeFailure('invalid_arguments','The workspace update is too large.',413);
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(await readConductorBody(request,INTAKE_BODY_LIMIT));
   let body:unknown;try{body=JSON.parse(text);}catch{throw new RuntimeFailure('invalid_arguments','Send a valid workspace update.',400);}
   if(request.method==='POST'){const input=resetSchema.parse(body);return Response.json(await durableStore.resetWorkspace(actor,input.revision),{headers});}
   const input=updateSchema.parse(body);return Response.json(await durableStore.saveWorkspace(input.patch,actor,input.revision),{headers});

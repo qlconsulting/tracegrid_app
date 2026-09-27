@@ -1,3 +1,4 @@
+import { prepareSourceContent, SOURCE_TEXT_LIMIT } from '../intake/source-content';
 import 'server-only';
 import https from 'node:https';
 import type { IncomingHttpHeaders as Headers } from 'node:http';
@@ -62,15 +63,14 @@ export function extractPublicHtml(html: string, url: URL) {
   if (!main) throw new RecoverableSourceError('Direct GET returned no readable page body.');
   main.querySelectorAll('script,style,noscript,iframe,svg,canvas,nav,footer,form,button,aside,[hidden],[aria-hidden="true"],[role="navigation"],[role="banner"],[role="contentinfo"]').forEach(node => node.remove());
   let readable: Element = main; let body = plainText(main);
-  if (articlePage) {
+  if (articlePage || articleCount > 0) {
     const article = new Readability(clone, { charThreshold: 100 }).parse();
     if (article?.content && (article.textContent?.length || 0) >= 100) {
       const element = parseHTML(`<html><body>${article.content}</body></html>`).document.body;
       const text = plainText(element);
-      if (text.length > body.length) { readable = element; body = text; }
+      if (text.length >= 100) { readable = element; body = text; }
     }
   }
-  if (body.length > 60000) throw rejected('The source exceeds 60,000 characters; no content was truncated.', 413);
   try { readablePageText(body, name); } catch (error) { if (error instanceof UnreadablePage) throw new RecoverableSourceError(error.message); throw error; }
   const links = new Map<string, string>();
   for (const link of Array.from(readable.querySelectorAll('a[href]'))) {
@@ -85,12 +85,11 @@ export function extractPublicHtml(html: string, url: URL) {
   const header = '\n\nLinks cited on this page:\n';
   for (const [href, label] of links) {
     const line = `${label}: ${href}`;
-    if (`${name}\n\n${body}${header}${[...lines, line].join('\n')}`.length > 60000) { omitted = links.size - lines.length; break; }
+    if (`${name}\n\n${body}${header}${[...lines, line].join('\n')}`.length > SOURCE_TEXT_LIMIT - 100) { omitted = links.size - lines.length; break; }
     lines.push(line);
   }
   const text = `${name}\n\n${body}${lines.length ? `${header}${lines.join('\n')}${omitted ? `\n${omitted} additional public links on this page were not listed.` : ''}` : ''}`;
-  if (text.length > 60000) throw rejected('The source exceeds 60,000 characters; no content was truncated.', 413);
-  return { name, text, pageType: articlePage ? 'article' as const : articleCount > 1 || links.size >= 8 ? 'collection' as const : 'page' as const, ...(published && Number.isFinite(Date.parse(published)) ? { publishedAt: new Date(published).toISOString() } : {}) };
+  return { name, ...prepareSourceContent(text), pageType: articlePage ? 'article' as const : articleCount > 1 || links.size >= 8 ? 'collection' as const : 'page' as const, ...(published && Number.isFinite(Date.parse(published)) ? { publishedAt: new Date(published).toISOString() } : {}) };
 }
 export async function retrievePublicSource(value: string, dependencies: { resolve?: typeof resolvePublicSource; request?: typeof requestPublicPage; signal?: AbortSignal } = {}) {
   const original = publicSourceUrl(value); let current = original;
@@ -121,7 +120,7 @@ export async function retrievePublicSource(value: string, dependencies: { resolv
       const formats: Record<string, string> = { 'application/pdf': 'pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx', 'text/plain': 'txt', 'text/markdown': 'md', 'text/csv': 'csv' };
       const extension = formats[mimeType]; if (!extension) throw rejected('This URL does not return a supported webpage or text document.', 415);
       const file = await extractReferenceFile({ name: `Source.${extension}`, size: response.body.length, arrayBuffer: async () => Uint8Array.from(response.body).buffer });
-      extracted = { name: `${current.hostname}${current.pathname}`.slice(0, 300), text: file.text, pageType: ['txt', 'md', 'csv'].includes(extension) ? 'text' as const : 'document' as const };
+      extracted = { name: `${current.hostname}${current.pathname}`.slice(0, 300), text: file.text, ...(file.coverage ? {coverage:file.coverage} : {}), pageType: ['txt', 'md', 'csv'].includes(extension) ? 'text' as const : 'document' as const };
     }
     signal.throwIfAborted();
     return retrievedSourceSchema.parse({ ...extracted, url: original.href, resolvedUrl: current.href, retrievedAt: new Date().toISOString(), mimeType });

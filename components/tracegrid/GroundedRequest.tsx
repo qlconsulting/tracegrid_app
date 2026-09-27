@@ -13,6 +13,7 @@ import type { PrefillField } from '@/lib/tracegrid/intake/prefill-contracts';
 import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
 import { SourceInput,intakeRequest as jsonRequest } from './intake/SourceInput';
 import { readApiJson } from '@/lib/tracegrid/api-response';
+import { SOURCE_TEXT_LIMIT } from '@/lib/tracegrid/intake/source-content';
 import { publicIntakeError } from '@/lib/tracegrid/intake/public-status';
 
 type Descriptor=typeof descriptorKeys[number];
@@ -58,7 +59,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   return result;
  }
  useEffect(()=>{
-  if(!ready||disabled||busy||confirmed||text.trim().length<20||text.length>60000||review)return;
+  if(!ready||disabled||busy||confirmed||text.trim().length<20||text.length>SOURCE_TEXT_LIMIT||review)return;
   let cancelled=false;const snapshot=mission;
   const timer=setTimeout(()=>{
    setSourceState({status:'loading',key});

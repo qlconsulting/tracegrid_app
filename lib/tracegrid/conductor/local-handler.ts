@@ -1,3 +1,4 @@
+import { INTAKE_BODY_LIMIT } from '../intake/source-content';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { createDurableStore } from '../runtime/durable-store';
@@ -63,7 +64,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
     try {
       assertSameOriginBrowserRequest(request);
       const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to execute missions.',401);
-      const caller=traceGridCaller(actor);const raw=await readConductorBody(request);
+      const caller=traceGridCaller(actor);const raw=await readConductorBody(request,INTAKE_BODY_LIMIT);
       let parsed:unknown;try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{throw new RuntimeFailure('invalid_arguments','Send a valid mission command.',400);}
       const input=command.safeParse(parsed);if(!input.success)throw new RuntimeFailure('invalid_arguments',input.error.issues[0]?.message??'Invalid mission command.',400);
       return await withConductorScope(caller,async()=>{

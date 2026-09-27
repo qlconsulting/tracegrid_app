@@ -1,3 +1,4 @@
+import { SOURCE_TEXT_LIMIT } from './source-content';
 import { z } from 'zod';
 import { prefillFields,sourceReviewSchema,chatUpdatesSchema,type SourceReview } from './prefill-contracts';
 export const descriptorKeys = ['who','what','when','where','why'] as const;
@@ -7,7 +8,7 @@ export const qualificationModelSchema=z.object({descriptors:descriptorsSchema,ob
 export const qualificationSchema=qualificationModelSchema.extend({ready:z.boolean(),count:z.number().int().min(0).max(5),missing:z.array(z.enum(descriptorKeys)),clarifications:z.array(z.string().max(600)).max(4)}).strict();
 export const promptArtifactSchema=z.object({master:z.string().min(20).max(30000),task:z.string().min(20).max(20000),rubric:z.string().min(20).max(15000),model:z.string().min(1).max(200),generatedAt:z.string().datetime()}).strict();
 export const intakeSettingsSchema=z.object({
- sourceDrafts:z.object({tab:z.enum(['file','url','text']),purpose:z.enum(['source-material','mission-request']),url:z.string().max(2048),text:z.string().max(60000),request:z.string().max(16000),fileName:z.string().max(300).optional(),fileSize:z.number().nonnegative().max(10485760).optional()}).strict().optional(),
+ sourceDrafts:z.object({tab:z.enum(['file','url','text']),purpose:z.enum(['source-material','mission-request']),url:z.string().max(2048),text:z.string().max(SOURCE_TEXT_LIMIT),request:z.string().max(16000),fileName:z.string().max(300).optional(),fileSize:z.number().nonnegative().max(10485760).optional()}).strict().optional(),
  windowTimes:z.object({start:z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).optional(),end:z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).optional()}).strict().optional(),
   details:z.object({who:z.string().max(1200),what:z.string().max(1200),when:z.string().max(1200),where:z.string().max(1200),why:z.string().max(1200)}).partial().strict().optional(),
   humanFields:z.array(z.enum(prefillFields)).max(prefillFields.length).optional(),
