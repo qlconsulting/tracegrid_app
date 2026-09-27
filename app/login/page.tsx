@@ -193,7 +193,7 @@ export default function LoginPage() {
         setOauthLoadingProvider(null);
         return;
       }
-      getOAuthAuthorizeUrlAction(provider, from, true, nonce)
+      getOAuthAuthorizeUrlAction(provider, from, true, nonce, email)
         .then((result) => {
           if (popup.closed) {
             setOauthLoadingProvider(null);
@@ -214,7 +214,7 @@ export default function LoginPage() {
           setOauthLoadingProvider(null);
         });
     } else {
-      getOAuthAuthorizeUrlAction(provider, from).then((result) => {
+      getOAuthAuthorizeUrlAction(provider, from, false, undefined, email).then((result) => {
         if (result.url) { window.location.href = result.url; return; }
         setError(result.error || 'Could not start sign-in. Please try again.');
         setOauthLoadingProvider(null);

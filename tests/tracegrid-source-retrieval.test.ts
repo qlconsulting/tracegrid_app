@@ -106,6 +106,28 @@ test('uncertain rtrvr execution stops without Notte or replay',async()=>{
 test('a settled provider success is recoverable after interruption before the retrieval checkpoint',async()=>{
  const env=environment();const original=env.store.sourceCheckpoint;env.store.sourceCheckpoint=async(...args)=>{if(args[3].status==='retrieved')throw new RuntimeFailure('audit_unavailable','Controlled checkpoint interruption',503);return original(...args);};const id=randomUUID();const result=await retrieve(env,id);assert.equal(result.status,'retrieved');const count=env.calls.length;assert.equal((await retrieve(env,id)).source?.text,text);assert.equal(env.calls.length,count);
 });
+test('a wrapper error after a durable failure does not hide that failure or stop confirmed fallback',async()=>{
+ const env=environment({fail:['rtrvr']});const finish=env.store.finishInvocation;
+ env.store.finishInvocation=async(...args)=>{await finish(...args);if(args[0].connectionId==='controlled-rtrvr')throw new Error('Interrupted after durable completion');};
+ const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['rtrvr','notte']);assert.equal(result.attempts[0].status,'failed');
+});
+test('checking settled uncertainty recovers committed failure without any provider replay',async()=>{
+ const env=environment({fail:['rtrvr','notte','search1api','customjs'],extraReaders:true});await retrieve(env);
+ const record=env.state.sourceRetrievals![0];record.response.status='indeterminate';const last=record.response.attempts.at(-1)!;last.status='indeterminate';delete last.finishedAt;record.response.blockers=['Unconfirmed wrapper outcome'];
+ const before=digest(env.rows),calls=env.calls.length;const result=await env.store.sourceRead(caller,record.id);assert.equal(result.status,'blocked');assert.equal(result.attempts.at(-1)!.status,'failed');assert(result.attempts.at(-1)!.finishedAt);assert.equal(env.calls.length,calls);assert.equal(digest(env.rows),before);
+ const invalid=structuredClone(record);invalid.response.attempts.at(-1)!.invocationId='not-this-invocation';assert.equal(projectedSource(env.state,invalid).status,'indeterminate');
+});
+test('an expired checkpoint recovers its active failed invocation but a live lease stays pending',async()=>{
+ const env=environment({fail:['rtrvr','notte','search1api','customjs'],extraReaders:true});await retrieve(env);const record=env.state.sourceRetrievals![0];const last=record.response.attempts.pop()!;const tool=env.state.tools.find(item=>item.id===last.toolId)!;
+ record.settled=false;record.response.status='indeterminate';record.activeTask={provider:last.provider,agentId:last.agentId!,connectionId:last.connectionId!,toolId:last.toolId!,taskId:last.taskId!,connectionRevision:1,schemaDigest:tool.schemaDigest,arguments:{url}};
+ assert.equal((await env.store.sourceRead(caller,record.id)).status,'indeterminate');record.deadline=new Date(Date.now()-1000).toISOString();const before=digest(env.rows);const result=await env.store.sourceRead(caller,record.id);assert.equal(result.status,'blocked');assert.equal(result.attempts.at(-1)!.status,'failed');assert.equal(digest(env.rows),before);assert.equal(env.calls.length,4);
+});
+
+test('checking settled uncertainty recovers a completed source from durable provenance',async()=>{
+ const env=environment();await retrieve(env);const record=env.state.sourceRetrievals![0];record.response.status='indeterminate';delete record.response.source;record.response.attempts[0].status='indeterminate';delete record.response.attempts[0].finishedAt;
+ const before=digest(env.rows);const result=await env.store.sourceRead(caller,record.id);assert.equal(result.status,'retrieved');assert.equal(result.source?.text,text);assert.equal(env.calls.length,1);assert.equal(digest(env.rows),before);
+});
+
 test('expired reservations are indeterminate and cannot dispatch or restart',async()=>{
  const env=environment();const id=randomUUID();await env.store.sourceBegin(caller,id,'same-body',url);env.state.sourceRetrievals![0].deadline=new Date(Date.now()-1000).toISOString();const before=digest(env.rows);assert.equal((await retrieve(env,id)).status,'indeterminate');assert.equal(digest(env.rows),before);assert.equal(env.calls.length,0);
 });
