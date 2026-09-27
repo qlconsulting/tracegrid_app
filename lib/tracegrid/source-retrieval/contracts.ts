@@ -51,5 +51,5 @@ export type StoredSourceRetrieval = {
   response: BrowserSourceResponse; activeTask?: RetrievalSelection & { taskId: string; dispatchedAt?: string };
   taskIds: string[]; agentIds: string[]; dispatchedTasks: string[];
 };
-export const SOURCE_BUDGET_MS = 90000;
-export const SOURCE_INVOCATION_MS = 30000;
+export const SOURCE_BUDGET_MS = 180000;
+export const SOURCE_INVOCATION_MS = 60000;

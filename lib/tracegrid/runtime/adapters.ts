@@ -34,7 +34,7 @@ export function createAdapters(options: {
     const origins=typeof options.allowedOrigins==='function'?await options.allowedOrigins():options.allowedOrigins;
     return connection.credential.kind==='worker'?createDirectProviderTransport(connection,headers,origins):createSafeTransport(connection.endpoint,origins,headers);
   });
-  async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal, operationMs = 30000): Promise<T> {
     connection=directProviderConnection(connection);
     if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Use a remote MCP Streamable HTTP server URL.");
     if (!['oauth', 'worker'].includes(connection.credential.kind) || !('alias' in connection.credential) || !('audience' in connection.credential) || connection.credential.alias !== connection.id || connection.credential.audience !== connection.endpoint) throw new RuntimeFailure("authentication_required", "Configure this MCP server with its URL and OAuth access token.", 401);
@@ -49,7 +49,7 @@ export function createAdapters(options: {
     try {
       await client.connect(transport, { timeout: 15000, signal });
       if (!client.getServerCapabilities()?.tools) throw new RuntimeFailure("tool_unavailable", "The MCP initialize response does not advertise tool capability.");
-      return await deadline(operation(client, credential.secretValues), 30000);
+      return await deadline(operation(client, credential.secretValues), operationMs);
     } catch (error) {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
@@ -107,10 +107,10 @@ export function createAdapters(options: {
       // Discovery may take time; re-check both the app credential and task grant at dispatch.
       await options.vault.resolve(connection.credential);
       await permit.beforeDispatch();
-      const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: 15000, signal: permit.signal });
+      const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
       if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
       return { data: result, secretValues: secrets, executedSchemaDigest: actual.schemaDigest };
-      }, permit.signal);
+      }, permit.signal, reviewedPublicPageRead(connection,tool,args) ? 60000 : 30000);
     },
   };
 

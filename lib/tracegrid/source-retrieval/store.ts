@@ -7,6 +7,7 @@ import type { Journal, RuntimeState } from '../runtime/persistence-types';
 import { grantCalledTool } from '../runtime/call-grant';
 import { RuntimeFailure } from '../runtime/contracts';
 import { digest, validateArguments } from '../runtime/validation';
+import { publicReaderTimeoutRevision } from './methodology';
 import { reviewedPublicPageRead } from './public-read-contract';
 import { agentMayUse, connectionScope } from '../tool-access';
 import { browserSourceResponseSchema, savedBrowserSourceResponseSchema, SOURCE_BUDGET_MS, webBrowserOrder, type BrowserSourceResponse, type RetrievalSelection, type StoredSourceRetrieval } from './contracts';
@@ -30,10 +31,29 @@ function active(record: StoredSourceRetrieval, token: string) {
 }
 export function projectedSource(state: RuntimeState, record: StoredSourceRetrieval): BrowserSourceResponse {
   const result = structuredClone(record.response);
-  if (record.settled) return result;
-  if (record.activeTask && !result.attempts.some(item => item.provider === record.activeTask!.provider)) {
-    const invocation = state.invocations.find(item => item.taskId === record.activeTask!.taskId);
+  if (!record.settled && record.activeTask && !result.attempts.some(item => item.provider === record.activeTask!.provider)) {
+    const invocation = state.invocations.find(item => item.missionId === record.id && item.taskId === record.activeTask!.taskId && record.taskIds.includes(item.taskId));
     if (invocation) result.attempts.push({ provider: record.activeTask.provider, status: 'indeterminate', detail: 'A durable invocation reservation exists. Its final recovery outcome has not been committed; no provider will be retried.', connectionId: invocation.connectionId, toolId: invocation.toolId, agentId: invocation.agentId, taskId: invocation.taskId, invocationId: invocation.id, startedAt: invocation.startedAt });
+  }
+  const hadUncertainty = result.attempts.some(attempt => attempt.status === 'indeterminate');
+  if (record.settled || Date.now() >= Date.parse(record.deadline)) {
+    // A settled/expired request may have finished after its outer timeout. Read the
+    // durable invocation; do not dispatch, rewrite history, or invent a completion.
+    result.attempts = result.attempts.map(attempt => {
+      if (attempt.status !== 'indeterminate') return attempt;
+      const invocation = state.invocations.find(item => item.id === attempt.invocationId && item.missionId === record.id && item.taskId === attempt.taskId && item.agentId === attempt.agentId && item.connectionId === attempt.connectionId && item.toolId === attempt.toolId && item.startedAt === attempt.startedAt && record.taskIds.includes(item.taskId));
+      if (!invocation?.finishedAt || !['failed', 'blocked'].includes(invocation.status)) return attempt;
+      const detail = invocation.error?.message.slice(0, 1000) ?? 'The provider finished without readable source text.';
+      if (!record.dispatchedTasks.includes(invocation.taskId)) return { provider: attempt.provider, status: 'unavailable' as const, detail, connectionId: invocation.connectionId, toolId: invocation.toolId, agentId: invocation.agentId, taskId: invocation.taskId };
+      return { ...attempt, status: 'failed' as const, finishedAt: invocation.finishedAt, detail };
+    });
+    if (result.status === 'indeterminate' && hadUncertainty && !result.attempts.some(attempt => attempt.status === 'indeterminate')) {
+      result.status = 'blocked';
+      result.blockers = result.attempts.filter(attempt => attempt.detail).map(attempt => attempt.detail!).slice(-10);
+      if (!result.blockers.length) result.blockers = ['The saved retrieval finished without readable source text.'];
+      return savedBrowserSourceResponseSchema.parse(result);
+    }
+    if (record.settled) return result;
   }
   result.status = 'indeterminate'; result.blockers = ['Source recovery is in progress or interrupted. Recover this request ID to read its saved outcome; no invocation is replayed.'];
   return savedBrowserSourceResponseSchema.parse(result);
@@ -53,8 +73,9 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
     async sourceRead(caller: Caller, id: string) {
       const state=(await journal.head()).state;const record=sourceRecord(state,caller,id);
       // Recover a fully persisted success after interruption between invocation completion and the final checkpoint. This performs no dispatch or write.
-      const task=record.activeTask;const invocation=!record.settled&&task&&record.dispatchedTasks.includes(task.taskId)?state.invocations.find(item=>item.taskId===task.taskId&&item.status==='succeeded'&&item.finishedAt&&Date.parse(item.finishedAt)<=Date.parse(record.deadline)):undefined;
-      if(invocation&&task){const completion=(await journal.completions(invocation.id))[0];const source=(completion?.invocation.result as {source?:unknown}|undefined)?.source;const recovered=browserSourceResponseSchema.safeParse({...record.response,status:'retrieved',blockers:[],source,attempts:[...record.response.attempts,{provider:task.provider,status:'succeeded',connectionId:invocation.connectionId,toolId:invocation.toolId,agentId:invocation.agentId,taskId:invocation.taskId,invocationId:invocation.id,startedAt:invocation.startedAt,finishedAt:invocation.finishedAt}]});if(recovered.success&&recovered.data.source?.url===record.url)return recovered.data;}
+      const uncertain=record.response.attempts.findLast(item=>item.status==='indeterminate');
+      const task=record.activeTask??(uncertain?.taskId?{provider:uncertain.provider,taskId:uncertain.taskId}:undefined);const invocation=(!record.settled||record.response.status==='indeterminate')&&task&&record.taskIds.includes(task.taskId)&&record.dispatchedTasks.includes(task.taskId)?state.invocations.find(item=>item.missionId===record.id&&item.taskId===task.taskId&&item.status==='succeeded'&&item.finishedAt&&Date.parse(item.finishedAt)<=Date.parse(record.deadline)):undefined;
+      if(invocation&&task){const completion=(await journal.completions(invocation.id))[0];const source=(completion?.invocation.result as {source?:unknown}|undefined)?.source;const recovered=browserSourceResponseSchema.safeParse({...record.response,status:'retrieved',blockers:[],source,attempts:[...record.response.attempts.filter(item=>item.provider!==task.provider),{provider:task.provider,status:'succeeded',connectionId:invocation.connectionId,toolId:invocation.toolId,agentId:invocation.agentId,taskId:invocation.taskId,invocationId:invocation.id,startedAt:invocation.startedAt,finishedAt:invocation.finishedAt}]});if(recovered.success&&recovered.data.source?.url===record.url)return recovered.data;}
       return projectedSource(state,record);
     },
     async sourceResult(caller: Caller, id: string, invocationId: string) {
@@ -68,7 +89,10 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
       return atomic('source-retrieval-task', state => {
         const record = sourceRecord(state, caller, id); active(record, token); grantCalledTool(state, selection.agentId, selection.connectionId, selection.toolId); assertSourceSelection(state, selection);
         if (record.activeTask || record.response.attempts.length >= webBrowserOrder.length || selection.provider !== webBrowserOrder[record.response.attempts.length] || record.response.attempts.some(item => ['succeeded', 'indeterminate'].includes(item.status))) throw new RuntimeFailure('permission_denied', 'Source recovery cannot replay, reorder or extend its provider attempts.', 409);
-        state.tasks.push({ id: taskId, missionId: id, agentId: selection.agentId, connectionId: selection.connectionId, toolId: selection.toolId, arguments: selection.arguments, purpose: 'source-retrieval', writeApproval: null, status: 'queued' });
+        const connection=state.connections.find(item=>item.id===selection.connectionId)!;
+        const tool=state.tools.find(item=>item.id===selection.toolId)!;
+        const methodology=selection.provider==='rtrvr'&&reviewedPublicPageRead(connection,tool,selection.arguments)?publicReaderTimeoutRevision:undefined;
+        state.tasks.push({ id: taskId, missionId: id, agentId: selection.agentId, connectionId: selection.connectionId, toolId: selection.toolId, arguments: selection.arguments, ...(methodology?{methodology}:{}), purpose: 'source-retrieval', writeApproval: null, status: 'queued' });
         record.activeTask = { ...selection, taskId }; record.taskIds.push(taskId); record.agentIds = [...new Set([...record.agentIds, selection.agentId, 'a1'])];
         return { value: taskId, entityKey: taskId };
       });

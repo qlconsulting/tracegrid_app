@@ -88,7 +88,9 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
         catch (error) { failure = error; }
         const latest = await store.conductorSnapshot(caller); const saved = sourceRecord(latest, caller, id);
         const invocation = latest.invocations.find(item => item.taskId === taskId);
-        if (failure && ['audit_unavailable', 'timeout', 'storage_unavailable'].includes(safeFailure(failure).code) || invocation?.status === 'running' || invocation?.status === 'indeterminate' || signal.aborted) {
+        // A transport/learning flush timeout does not erase an already committed terminal outcome.
+        const completed = invocation?.finishedAt && ['succeeded', 'failed', 'blocked'].includes(invocation.status);
+        if ((!completed && failure && ['audit_unavailable', 'timeout', 'storage_unavailable'].includes(safeFailure(failure).code)) || invocation?.status === 'running' || invocation?.status === 'indeterminate') {
           if (invocation) response.attempts.push({ provider, status: 'indeterminate', detail: 'The reserved provider outcome is uncertain. No further provider will run.', connectionId: invocation.connectionId, toolId: invocation.toolId, agentId: invocation.agentId, taskId, invocationId: invocation.id, startedAt: invocation.startedAt });
           response.status = 'indeterminate'; response.blockers = ['Reconcile this existing request and invocation before any new recovery.']; return await save(true);
         }
@@ -103,8 +105,8 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
           const source = (await store.sourceResult(caller,id,invocation.id) as { source: RetrievedSource }).source;
           response = { ...response, status: 'retrieved', blockers: [], source }; return await save(true);
         }
-        if (['destination_blocked', 'permission_denied', 'learning_unavailable', 'learning_conflict', 'approval_required'].includes(invocation.error?.code ?? '')) {
-          response.status = 'blocked'; response.blockers.push(invocation.error!.message.slice(0, 1000)); return await save(true);
+        if (signal.aborted || ['destination_blocked', 'permission_denied', 'learning_unavailable', 'learning_conflict', 'approval_required'].includes(invocation.error?.code ?? '')) {
+          response.status = 'blocked'; response.blockers.push(invocation.error?.message.slice(0, 1000) ?? 'The retrieval budget ended after the saved provider outcome.'); return await save(true);
         }
         await save(false);
       }

@@ -11,6 +11,9 @@ import { groundQualification,intakeSnapshot,missionRequestText } from '../lib/tr
 import { generateIntakeReview,type GenerationContext } from '../lib/tracegrid/ai';
 import { administrator } from './runtime-fixtures';
 import { seedCommit } from './storage-fixtures';
+import { normalizeIntakeReviewResponse, INTAKE_REPAIRED_FAILURES } from '../lib/tracegrid/intake/generation-response';
+import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
+import { learningEntry } from '../lib/tracegrid/runtime/learning';
 import { controlledLearning } from './learning-fixtures';
 const request='Assess ferry maintenance for Seattle Transit in Seattle to plan alternate routes.';
 const prompt={master:'A controlled master prompt for ferry assessment.',task:'A controlled task prompt for ferry assessment.',rubric:'A controlled quality rubric for ferry assessment.',model:'controlled',generatedAt:new Date().toISOString()};
@@ -63,9 +66,31 @@ test('removing a chat-owned date window rechecks 3/5 before prompt generation',a
  const result=await service.prepare(administrator,randomUUID(),'prompt',mission);assert.equal(result.status,'completed',result.error);assert.equal(result.qualification?.count,2);assert.equal(result.qualification?.ready,false);assert.equal(prompts,0);
 });
 
+test('misplaced suggestions preserve quotes and reject ambiguous copies and ungrounded claims',()=>{
+ const valid=model(draft());const shifted={...valid,chatUpdates:{},suggestions:valid.chatUpdates.suggestions};const before=structuredClone(shifted);
+ assert.deepEqual(normalizeIntakeReviewResponse(shifted),valid);assert.deepEqual(shifted,before);
+ assert.throws(()=>groundQualification(normalizeIntakeReviewResponse({...valid,suggestions:{}}),draft()));
+ const ungrounded={...shifted,suggestions:{name:{value:'Unrelated private mission',quote:'Invented authorization for account access'}}};
+ assert.notEqual(groundQualification(normalizeIntakeReviewResponse(ungrounded),draft()).chatUpdates?.suggestions.name?.value,'Unrelated private mission');
+ const {answer:_answer,...withoutAnswer}=valid;const recovered=groundQualification(normalizeIntakeReviewResponse({...withoutAnswer,clearFields:[]}),draft());assert.equal(recovered.ready,true);assert.match(recovered.answer,/objective is clear/);
+});
+test('intake repairs address specific history while new failed methods still block',async()=>{
+ for(const phase of ['cues','review'] as const){
+  const db=database();let calls=0;const service=createIntakeService(db.store,{review:async m=>{calls++;return groundQualification(model(m),m);},prompt:async()=>prompt});
+  const first=await service.prepare(administrator,randomUUID(),phase,draft());assert.equal(first.status,'completed');
+  const method=db.rows.at(-1)!.state.cognitiveRuns![0].method;assert.deepEqual(method.addressesFailures,INTAKE_REPAIRED_FAILURES[phase]);assert.equal((method.contract as any).responseAdapter,'nested-suggestions/1');
+  db.learning.entries.push(learningEntry({agentId:'a1',method,runId:randomUUID(),taskId:'failure-test',missionId:'controlled',status:'failed',result:'A new, unaddressed contract failure'}));
+  const blocked=await service.prepare(administrator,randomUUID(),phase,{...draft(),name:'Changed current request'});assert.equal(blocked.status,'blocked');assert.match(blocked.error!,/documented failure/);assert.equal(calls,1);
+ }
+});
+test('confirmed invalid output stops and original operation IDs never regenerate it',async()=>{
+ const db=database();let calls=0;const service=createIntakeService(db.store,{review:async()=>{calls++;throw new RuntimeFailure('provider_error','Intake review returned an invalid response schema (answer). No retry was made.',502);},prompt:async()=>prompt});const id=randomUUID();
+ assert.equal((await service.prepare(administrator,id,'cues',draft())).status,'blocked');assert.equal((await service.prepare(administrator,id,'cues',draft())).status,'blocked');assert.equal(calls,1);
+});
+
 test('intake model calls use the Teable credit endpoint with the full Conductor configuration',async()=>{
  const oldFetch=globalThis.fetch,oldURL=process.env.TEABLE_AI_API_BASE_URL,oldKey=process.env.TEABLE_AI_API_KEY;const bodies:any[]=[];
  process.env.TEABLE_AI_API_BASE_URL='https://credits.example.invalid';process.env.TEABLE_AI_API_KEY='controlled-test-key';
- globalThis.fetch=async(input,init)=>{const req=new Request(input,init);assert(req.url.startsWith('https://credits.example.invalid/'));if(req.url.endsWith('/models'))return Response.json({defaults:{md:'controlled-model'},models:[{model:'controlled-model',label:'Controlled credit model',isInstance:true}]});const body=JSON.parse(await req.text());bodies.push(body);return Response.json({id:'msg_controlled',type:'message',role:'assistant',model:'controlled-model',content:[{type:'tool_use',id:'tool_controlled',name:'review_mission_intake',input:model(draft())}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:1,output_tokens:1}});};
- try{const db=database();const service=createIntakeService(db.store,{review:generateIntakeReview,prompt:async()=>{throw Error('Unexpected prompt generation');}});const result=await service.prepare(administrator,randomUUID(),'review',draft());assert.equal(result.status,'completed',result.error);assert.equal(bodies.length,1);assert.equal(bodies[0].model,'controlled-model');const input=bodies[0].messages[0].content;assert.match(input,/Mission Conductor a1/);assert.match(input,/executionGovernance/);assert.match(input,/lockedFoundation/);assert.match(input,/runArtifacts/);assert.match(input,/methodologyRag/);assert.match(input,/refract/);assert.equal(db.rows.at(-1)!.state.invocations.length,0);}finally{globalThis.fetch=oldFetch;if(oldURL===undefined)delete process.env.TEABLE_AI_API_BASE_URL;else process.env.TEABLE_AI_API_BASE_URL=oldURL;if(oldKey===undefined)delete process.env.TEABLE_AI_API_KEY;else process.env.TEABLE_AI_API_KEY=oldKey;}
+ globalThis.fetch=async(input,init)=>{const req=new Request(input,init);assert(req.url.startsWith('https://credits.example.invalid/'));if(req.url.endsWith('/models'))return Response.json({defaults:{md:'controlled-model'},models:[{model:'controlled-model',label:'Controlled credit model',isInstance:true}]});const body=JSON.parse(await req.text());bodies.push(body);return Response.json({id:'msg_controlled',type:'message',role:'assistant',model:'controlled-model',content:[{type:'tool_use',id:'tool_controlled',name:'review_mission_intake',input:{...model(draft()),chatUpdates:{},suggestions:model(draft()).chatUpdates.suggestions}}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:1,output_tokens:1}});};
+ try{const db=database();const service=createIntakeService(db.store,{review:generateIntakeReview,prompt:async()=>{throw Error('Unexpected prompt generation');}});const result=await service.prepare(administrator,randomUUID(),'review',draft());assert.equal(result.status,'completed',result.error);assert.equal(bodies.length,1);assert.equal(bodies[0].model,'controlled-model');assert.equal(bodies[0].tools[0].input_schema.properties.answer.maxLength,3000);assert.equal(bodies[0].tools[0].input_schema.additionalProperties,false);assert.equal(result.qualification?.chatUpdates?.suggestions.name?.value,'Seattle ferry assessment');const input=bodies[0].messages[0].content;assert.match(input,/Mission Conductor a1/);assert.match(input,/executionGovernance/);assert.match(input,/lockedFoundation/);assert.match(input,/runArtifacts/);assert.match(input,/methodologyRag/);assert.match(input,/refract/);assert.equal(db.rows.at(-1)!.state.invocations.length,0);}finally{globalThis.fetch=oldFetch;if(oldURL===undefined)delete process.env.TEABLE_AI_API_BASE_URL;else process.env.TEABLE_AI_API_BASE_URL=oldURL;if(oldKey===undefined)delete process.env.TEABLE_AI_API_KEY;else process.env.TEABLE_AI_API_KEY=oldKey;}
 });
