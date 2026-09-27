@@ -8,7 +8,7 @@
     "intake": { "a1": 3 },
     "run": { "a1": 4, "a2": 2, "a3": 3, "a4": 3, "a5": 3, "a6": 3, "a7": 4, "a8": 2, "a9": 2, "a10": 2, "a11": 2, "a12": 2 },
     "missionServers": 16,
-    "minRelevance": 0.15
+    "minRelevance": 0.3
   },
   "agents": [
     { "id": "a1", "lane": "Mission Conductor", "role": "command", "summary": "Final decision maker. Adopts the planner's draft unless facts change the likelihood of success, assigns every agent's tools, and reviews the QA package." },

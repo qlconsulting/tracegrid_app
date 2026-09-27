@@ -34,6 +34,7 @@ yarn-debug.log
 yarn-error.log
 *.skill
 .env*
+__pycache__/
 
 # Restored byte-for-byte from the tracked research archives during installation.
 /data/fakenewscorpus/news_sample.csv

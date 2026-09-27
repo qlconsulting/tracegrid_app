@@ -28,6 +28,7 @@
     "test:gridicon-lock": "node --conditions=react-server --import tsx --test tests/tracegrid-gridicon-lock.test.ts",
     "test:intake-gates-lock": "node --conditions=react-server --import tsx --test tests/tracegrid-intake-gates-lock.test.ts tests/tracegrid-intake-reference-stays.test.ts",
     "test:command-tool-authority": "node --conditions=react-server --import tsx --test tests/tracegrid-command-tool-authority-lock.test.ts",
+    "test:mission-router": "python3 -m unittest discover -s src/mission_router/tests -t src",
     "test:mission-optimize": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-mission-optimize.test.ts tests/tracegrid-axiom-optimize-lock.test.ts",
     "test:axiom-optimize-lock": "node --conditions=react-server --import tsx --test tests/tracegrid-axiom-optimize-lock.test.ts",
     "test:mission-optimize-million": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-mission-optimize-million.test.ts",
