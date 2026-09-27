@@ -6,6 +6,7 @@ import { ArrowRight,Cpu,Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { requestIntelligence,useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { missionSchema } from '@/lib/tracegrid/intelligence-types';
+import { parseMissionForRun } from '@/lib/tracegrid/intake/draft';
 import { WorkspaceHistory } from '@/components/tracegrid/WorkspaceHistory';
 import { MissionConsole,missionCommand } from '@/components/tracegrid/MissionConsole';
 import { GroundedRequest } from '@/components/tracegrid/GroundedRequest';
@@ -38,7 +39,7 @@ export default function MissionIntake(){
   try{
    if(planOnly){const parsed=missionSchema.parse(mission.intake?{...mission,description:executionRequestText(mission)}:mission);const plan=await requestIntelligence('plan',parsed);await savePlan(plan);toast.success('Plan ready. Collection has not started.');router.push('/planner');return;}
    const checkingPrevious=Boolean(pendingStart.current);
-   if(!pendingStart.current){const prepared=await preparation.current.prepare();const issues=missionReadinessErrors(prepared);if(issues.length)throw new Error(issues.join(' '));const parsed=missionSchema.parse(prepared);updateDraft(parsed,'system');await saveDraft();pendingStart.current={action:'start',requestId:crypto.randomUUID(),mission:parsed,revision:workspace.revision+1};setPendingSubmission(true);}
+   if(!pendingStart.current){const prepared=await preparation.current.prepare();const issues=missionReadinessErrors(prepared);if(issues.length)throw new Error(issues.join(' '));const parsed=parseMissionForRun(prepared);updateDraft(parsed,'system');await saveDraft();pendingStart.current={action:'start',requestId:crypto.randomUUID(),mission:parsed,revision:workspace.revision+1};setPendingSubmission(true);}
    const started=await missionCommand(pendingStart.current);pendingStart.current=null;setPendingSubmission(false);
    window.dispatchEvent(new Event('tracegrid-workspace-updated'));window.dispatchEvent(new Event('tracegrid-runtime-updated'));openRun(started.run.id,!checkingPrevious);
   }catch(failure){setError(pendingStart.current?'Submission could not be confirmed. Check the original submission or open its saved mission; a second mission will not be created. '+failure.message:failure.message);}
@@ -61,7 +62,7 @@ export default function MissionIntake(){
    </fieldset>
    <div id="mission-readiness" aria-live="polite" className={`mt-6 space-y-3 rounded-xl border p-4 text-xs leading-relaxed ${error||showRequirements&&requirements.length?'border-amber-500/25 bg-amber-500/5 text-amber-200':'border-slate-700/50 text-slate-400'}`}>
     {error&&<p role="alert">{error}</p>}{showRequirements&&requirements.length>0&&<div role="alert"><p className="font-semibold">Complete these mission requirements:</p><ul className="mt-2 list-disc space-y-1 pl-5">{requirements.map(message=><li key={message}>{message}</li>)}</ul></div>}
-    <p>{isGenerating?'Checking your current objective, source, and scope before native submission. Your inputs are preserved.':intakeBusy?'Your source or request is being prepared. You can keep writing while automatic review completes.':'Click Run mission to check the current request and start in TraceGrid. AxiomForge prompts are optional and generated only when you press Generate AxiomForge prompt. A mission name, description, collection focus, analytical output, clear objective and three grounded descriptors are required. Save Draft preserves your work; Generate plan only does not collect evidence.'}</p>
+    <p>{isGenerating?'Checking your current objective, source, and scope before native submission. Your inputs are preserved.':intakeBusy?'Your source or request is being prepared. You can keep writing while automatic review completes.':'Click Run mission to check the current request and start in TraceGrid. AxiomForge prompts are optional and generated only when you press Generate AxiomForge prompt. A coherent objective and three of five Who, What, When, Where and Why cues are enough to run. The Mission Conductor fills fields you have not edited. Anything you change, clear, or turn off stays yours. Save Draft preserves your work; Generate plan only does not collect evidence.'}</p>
    </div>
   </form>
  </div>;

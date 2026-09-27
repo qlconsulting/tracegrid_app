@@ -1,6 +1,6 @@
-import { missionSchema,type Mission } from '../intelligence-types';
+import { missionDraftSchema,missionSchema,type Mission } from '../intelligence-types';
 import { humanDraftEdit } from './prefill';
-import { executionRequestText,intakeSnapshot } from './qualification';
+import { executionRequestText,fieldsBeyondTheRunRule,intakeSnapshot,meetsThreeOfFive } from './qualification';
 import { missionWindow } from './window';
 import { currentSearchHintsSchema } from '../search-hints';
 export const intakeFingerprint=(mission:Mission)=>JSON.stringify(intakeSnapshot(mission));
@@ -12,8 +12,15 @@ export function submittedDraft(mission:Mission):Mission{
  if(!draft&&JSON.stringify(messages)===JSON.stringify(mission.intake?.messages??[]))return mission;
  return humanDraftEdit(mission,{...mission,intake:{...mission.intake,axiomEnabled:mission.intake?.axiomEnabled??false,draft:'',messages}});
 }
+/** Accept a mission whose only schema gaps are fields outside the 3 of 5 run rule. */
+export function parseMissionForRun(raw:Mission):Mission{
+ const strict=missionSchema.safeParse(raw);
+ if(strict.success)return strict.data;
+ if(meetsThreeOfFive(raw)&&strict.error.issues.every(issue=>fieldsBeyondTheRunRule.has(issue.message)))return missionDraftSchema.parse(raw) as Mission;
+ throw new Error(strict.error.issues.map(issue=>issue.message).join(' '));
+}
 export function missionReadinessErrors(mission:Mission):string[]{
- const result=missionSchema.safeParse(mission);const errors=result.success?[]:result.error.issues.map(issue=>issue.message);
+ const result=missionSchema.safeParse(mission);const errors=result.success?[]:result.error.issues.map(issue=>issue.message).filter(message=>!(meetsThreeOfFive(mission)&&fieldsBeyondTheRunRule.has(message)));
  const hints=currentSearchHintsSchema.safeParse(mission);if(!hints.success)errors.push(...hints.error.issues.map(issue=>issue.message));
  const request=executionRequestText(mission);
  if(request.trim().length<10)errors.push('Describe what TraceGrid should determine or produce.');

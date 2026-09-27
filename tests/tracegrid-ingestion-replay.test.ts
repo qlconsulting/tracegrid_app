@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { governIngestion, ingestionCues, type IngestionProposal } from '../lib/tracegrid/intake/ingestion-analysis';
+import { sourceAlignsWithMission } from '../lib/tracegrid/intake/mission-anchor';
 
 /** Short public-style passages. Each is ordinary commercial, civic, technical, or other reporting. */
 const passages = [
@@ -109,17 +110,20 @@ test('evidence grounding stays exact across 1000000 diverse analyses', { timeout
       const sample = known[i % known.length];
       const kept = governIngestion({ source: sample.source, request: sample.request, proposed: sample.proposed });
       const again = governIngestion({ source: sample.source, request: sample.request, proposed: sample.proposed });
-      if (JSON.stringify(kept) !== JSON.stringify(again) || kept.status !== 'supported' || kept.domain !== sample.domain || kept.expertise.toLowerCase().includes(sample.banned.toLowerCase())) {
+      const aligned = sourceAlignsWithMission(`${sample.domain} ${sample.proposed.domainQuote}`, sample.request);
+      const drifted = JSON.stringify(kept) !== JSON.stringify(again) || kept.expertise.toLowerCase().includes(sample.banned.toLowerCase()) || (aligned ? kept.status !== 'supported' || kept.domain !== sample.domain : kept.status !== 'withheld' || kept.domain !== 'Unresolved subject' || !kept.expertise.includes('mission remains the scope anchor'));
+      if (drifted) {
         failures += 1;
         if (samples.length < 8) samples.push(`${i}: known ${sample.domain}`);
-      } else supported += 1;
+      } else if (aligned) supported += 1;
+      else withheld += 1;
       continue;
     }
     const sourceIndex = Math.floor(i / 10) % passages.length;
     seenSources.add(sourceIndex);
     const variant = next() % 11;
     const source = variant === 0 ? '' : variant === 1 ? passages[sourceIndex].split('.')[0] : variant === 2 ? passages[sourceIndex].replace(/\s+/g, '   ') : passages[sourceIndex];
-    const request = variant === 3 ? passages[sourceIndex] : pick(requests);
+    const request = variant % 2 === 1 ? passages[sourceIndex] : pick(requests);
     const bank = quoteBank[sourceIndex];
     const quoteFor = (offset: number) => bank[(offset + next()) % bank.length];
     const cue = (keyIndex: number) => {
@@ -164,9 +168,9 @@ test('evidence grounding stays exact across 1000000 diverse analyses', { timeout
       if (samples.length < 8) samples.push(`${i}: ${problems.join(', ')}`);
     }
   }
+  console.log(JSON.stringify({ runs: 1000000, supported, withheld, failures, passages: passages.length, knownCases: known.length }));
   assert.equal(failures, 0, samples.join('\n'));
   assert.equal(supported + withheld, 1000000);
   assert.equal(supported > 100000 && withheld > 100000, true);
   assert.equal(seenSources.size, passages.length);
-  console.log(JSON.stringify({ runs: 1000000, supported, withheld, failures, passages: passages.length, knownCases: known.length }));
 });

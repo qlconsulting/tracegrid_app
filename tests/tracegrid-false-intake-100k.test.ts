@@ -46,14 +46,16 @@ function report(content: string, format: DeliverableFormat = 'Research Summary')
   return { format, sections: deliverableProfiles[format].headings.map(title => ({ title, content, evidenceIds: ['ev-1'] })) };
 }
 
-test('ordinary quoted topics stay supported and a person can still inquire about an unsupported figure', () => {
+test('an unrelated request keeps the mission as the scope anchor, and a person can still inquire about an unsupported figure', () => {
   const filing = 'Northwind Foods reported a recall of frozen meals after a supplier found a packaging defect. The recall covers products shipped from its Chicago plant.';
   const analysis = governIngestion({
     source: filing,
     request: 'Write an operations order for the night shift.',
     proposed: { domain: 'packaging defect', domainQuote: 'a supplier found a packaging defect', findings: { who: { value: 'Northwind Foods', quote: 'Northwind Foods reported a recall', origin: 'source' }, what: { value: 'recall of frozen meals', quote: 'a recall of frozen meals', origin: 'source' }, when: null, where: { value: 'Chicago plant', quote: 'shipped from its Chicago plant', origin: 'source' }, why: null } },
   });
-  assert.equal(analysis.status, 'supported');
+  assert.equal(analysis.status, 'withheld');
+  assert.equal(analysis.domain, 'Unresolved subject');
+  assert.match(analysis.expertise, /mission remains the scope anchor/);
   assert.deepEqual(analysis.unsupportedClaims, []);
   const { unsupportedClaims: omitted, ...savedWithoutClaims } = analysis;
   assert.equal(omitted.length, 0);

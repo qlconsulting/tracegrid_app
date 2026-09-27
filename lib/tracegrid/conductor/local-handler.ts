@@ -4,7 +4,7 @@ import type { createDurableStore } from '../runtime/durable-store';
 import { RuntimeFailure, type Identity } from '../runtime/contracts';
 import { assertSameOriginBrowserRequest } from '../runtime/request-policy';
 import { sanitize, safeFailure } from '../runtime/sanitize';
-import { missionSchema } from '../intelligence-types';
+import { missionDraftSchema } from '../intelligence-types';
 import { readConductorBody, traceGridCaller } from './auth';
 import { withConductorScope } from './scope';
 import { withWorkspaceSession } from '../runtime/session-workspace';
@@ -18,7 +18,7 @@ import type { createInteractiveConductor } from './interactive';
 
 const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
-  z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionSchema,revision:z.number().int().nonnegative().optional()}).strict(),
+  z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionDraftSchema,revision:z.number().int().nonnegative().optional()}).strict(),
   z.object({action:z.literal('cancel'),runId}).strict(),
   z.object({action:z.literal('reconcile'),runId,reason:z.string().trim().min(10).max(2000)}).strict(),
   z.object({action:z.literal('conclude'),runId,status:z.enum(['blocked','escalated','conditional']),reason:z.string().trim().min(10).max(2000)}).strict(),

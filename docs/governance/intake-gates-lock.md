@@ -18,6 +18,7 @@ The following files are governed and their SHA-256 hashes are enforced by `tests
 | `lib/tracegrid/intake/chat-prefill.ts` | Human-request suggestions. |
 | `lib/tracegrid/intake/suggestion-completion.ts` | Literal fallback suggestions from grounded cues. |
 | `lib/tracegrid/intake/prefill-contracts.ts` | Source-review and intake-review contract versions. |
+| `lib/tracegrid/intake/mission-anchor.ts` | Mission scope anchor, artifact alignment, and plan-alignment accuracy. |
 
 Any edit to any of these files — including whitespace, comments, or reformatting — changes its SHA-256 hash and the lock test will fail. The failing hash test blocks CI. That block is intentional. It exists so no automated tool (Cursor agent, Teable automation, or any downstream integration) can silently drift these gates.
 
@@ -29,8 +30,14 @@ Call sites outside this list still have to keep the gates wired. The lock test c
 - An incoherent or unsupported ingested source stays attached to the mission and to conductor generation so it can be validated.
 - That source is not factual merely because it was ingested. It does not fill intake fields and does not set the collection window, source scope, analytical outputs, priority, confidence, or deliverable.
 - A coherent human request may still examine the attached reference and set the window, scope, and deliverable directly.
-- Coherent, claim-free ingested text may still fill empty intake fields that the text explicitly supports, including a mission name and description drawn from a reported subject.
-- A field the user has filled or later edited stays final for that run. A new mission intake clears those locks. Clearing the browser session cache does the same for an unsaved draft.
+- Coherent, claim-free ingested text may fill empty intake fields when it aligns with the stated mission, or, when the user has not stated a mission subject, from the first reported subject only. A later passage that does not share that subject stays attached and does not set the name, description, dates, scope, focus, keywords, or search targets.
+- A stated mission is the scope anchor for planning and execution. Three of five Who, What, When, Where and Why cues are enough to run. Additional filled intake makes plan alignment more accurate. That accuracy is separate from the information confidence scale and from the mission confidence field.
+- Once the mission is provided, the Mission Conductor fills intake fields the human has not edited.
+- If the human untoggles, deletes, or alters an input, that input is locked. Only the human can change it afterward. The conductor executes the locked value, including a deliberate blank.
+- A run proceeds when the objective is coherent and three of five Who, What, When, Where and Why cues are grounded. Locked empty fields do not add another run requirement.
+- An ingested artifact that does not share the mission subject does not set expertise or collection scope. The Mission Conductor keeps the mission.
+- A field the user has filled, cleared, turned off, or later edited stays final for that run. A new mission intake clears those locks. Clearing the browser session cache does the same for an unsaved draft.
+- This human-lock rule may be changed only by an authorized administrator, with explicit written approval and a matching SHA-256 update in the same commit.
 - `(Suggested Mission)` is a display mark beside a conductor-filled mission name and description. It is not stored in the field and is removed from the execution request, objective, keywords, search targets, and deliverable specifics.
 - One publication date is not a collection window. An explicit from/to range may fill empty dates and is included when the mission runs, unless the user edits those dates. Private channels are never selected.
 - A conductor-filled description stays in the run when the user has not written a request. The suggestion label is still removed. A user-written request that is not meaningful still cannot start a run.

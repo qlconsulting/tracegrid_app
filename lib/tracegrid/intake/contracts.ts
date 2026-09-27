@@ -9,8 +9,9 @@ export const promptArtifactSchema=z.object({master:z.string().min(20).max(30000)
 export const intakeSettingsSchema=z.object({
  sourceDrafts:z.object({tab:z.enum(['file','url','text']),purpose:z.enum(['source-material','mission-request']),url:z.string().max(2048),text:z.string().max(60000),request:z.string().max(16000),fileName:z.string().max(300).optional(),fileSize:z.number().nonnegative().max(10485760).optional()}).strict().optional(),
  windowTimes:z.object({start:z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).optional(),end:z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).optional()}).strict().optional(),
- details:z.object({who:z.string().max(1200),what:z.string().max(1200),when:z.string().max(1200),where:z.string().max(1200),why:z.string().max(1200)}).partial().strict().optional(),
- humanFields:z.array(z.enum(prefillFields)).max(prefillFields.length).optional(),
+  details:z.object({who:z.string().max(1200),what:z.string().max(1200),when:z.string().max(1200),where:z.string().max(1200),why:z.string().max(1200)}).partial().strict().optional(),
+  humanFields:z.array(z.enum(prefillFields)).max(prefillFields.length).optional(),
+  humanCues:z.array(z.enum(descriptorKeys)).max(descriptorKeys.length).optional(),
  chatFields:z.array(z.enum(prefillFields)).max(prefillFields.length).optional(),
  requestSuggestions:chatUpdatesSchema.shape.suggestions.optional(),
  autoFields:z.array(z.enum(prefillFields)).max(prefillFields.length).optional(),

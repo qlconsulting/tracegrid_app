@@ -25,17 +25,29 @@ test('one quoted passage does not assert a subject', () => {
   assert.match(ingestionDirective(first), /Unsupported claims: none/);
 });
 
-test('two independent quotations support expertise without copying unrelated user text', () => {
+test('two independent quotations support expertise when the mission is the same subject', () => {
   const proposed = { domain: 'packaging defect', domainQuote: 'a supplier found a packaging defect', findings: { ...empty, who: { value: 'Northwind Foods', quote: 'Northwind Foods reported a recall', origin: 'source' as const }, what: { value: 'recall of frozen meals', quote: 'reported a recall of frozen meals', origin: 'source' as const }, where: { value: 'Chicago plant', quote: 'shipped from its Chicago plant', origin: 'source' as const } } };
-  const analysis = governIngestion({ source: filing, request: 'Write an operations order for the night shift.', proposed });
+  const analysis = governIngestion({ source: filing, request: 'Assess the packaging defect Northwind Foods found at its Chicago plant.', proposed });
   assert.equal(analysis.status, 'supported');
   assert.equal(analysis.domain, 'packaging defect');
-  assert.equal(analysis.expertise.includes('operations order'), false);
-  assert.equal(analysis.expertise.includes('night shift'), false);
+  assert.match(analysis.expertise, /packaging defect/);
   assert.match(ingestionDirective(analysis), /domain agnostic/);
+  assert.match(ingestionDirective(analysis), /plan alignment becomes more accurate/i);
+  assert.match(ingestionDirective(analysis), /separate from the information confidence scale/i);
   assert.deepEqual(analysis.unsupportedClaims, []);
   assert.equal(analysis.augmentation, 'allowed');
   assert.match(ingestionDirective(analysis), /Unsupported claims: none/);
+});
+
+test('a mission that does not share the artifact stays the scope anchor', () => {
+  const proposed = { domain: 'packaging defect', domainQuote: 'a supplier found a packaging defect', findings: { ...empty, who: { value: 'Northwind Foods', quote: 'Northwind Foods reported a recall', origin: 'source' as const }, what: { value: 'recall of frozen meals', quote: 'reported a recall of frozen meals', origin: 'source' as const }, where: { value: 'Chicago plant', quote: 'shipped from its Chicago plant', origin: 'source' as const } } };
+  const analysis = governIngestion({ source: filing, request: 'Write an operations order for the night shift.', proposed });
+  assert.equal(analysis.status, 'withheld');
+  assert.equal(analysis.domain, 'Unresolved subject');
+  assert.match(analysis.expertise, /mission remains the scope anchor/);
+  assert.equal(analysis.expertise.includes('operations order'), false);
+  assert.equal(analysis.expertise.includes('packaging defect'), false);
+  assert.match(ingestionDirective(analysis), /Plan alignment becomes more accurate/);
 });
 
 test('user text alone does not become an expertise assertion', () => {
