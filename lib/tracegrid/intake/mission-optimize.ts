@@ -16,7 +16,7 @@ import { stripSuggestionLabels } from './suggestion-labels';
  * Owner-locked Axiom Forge optimize formula. See docs/governance/axiom-forge-optimize-lock.md.
  * Only repository owner Quintin may approve a change to this file.
  */
-export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/2';
+export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/3';
 /** Same fourteen steps as the locked agentic loop. Kept here so the intake page does not load the execution package. */
 export const OPTIMIZATION_LOOP = [
   'Read the assigned mission task', 'Load governing context', 'Review prior performance',
@@ -49,15 +49,19 @@ const liveCatalog: OptimizationCatalog = {
 };
 
 const squash = (value: string) => value.replace(/\s+/g, ' ').trim();
-const period = (value: string) => /[.!?]$/.test(value) ? value : `${value}.`;
+const period = (value: string) => /[.!?。！？؟।॥]$/u.test(value) ? value : `${value}.`;
 const titled = (key: string) => `${key[0].toUpperCase()}${key.slice(1)}`;
 
+/** Cuts within the UTF-16 limit without splitting a character, at a space or an ideographic pause when one is near the end. */
 function cut(value: string, limit: number) {
   const text = squash(value);
   if (text.length <= limit) return text;
-  const head = text.slice(0, limit);
+  let head = '';
+  for (const char of text) { if (head.length + char.length > limit) break; head += char; }
   const space = head.lastIndexOf(' ');
-  return (space > limit * 0.6 ? head.slice(0, space) : head).replace(/[,;:\s]+$/, '');
+  const pause = Math.max(head.lastIndexOf('。'), head.lastIndexOf('，'), head.lastIndexOf('、'), head.lastIndexOf('،'));
+  const at = space > limit * 0.6 ? space : pause > limit * 0.6 ? pause + 1 : -1;
+  return (at > 0 ? head.slice(0, at) : head).replace(/[,;:、，\s]+$/u, '');
 }
 
 function series(items: readonly string[]) {
@@ -67,8 +71,72 @@ function series(items: readonly string[]) {
 
 function firstSentence(value: string) {
   const text = squash(value);
-  const sentence = text.split(/(?<=[.!?])\s+/)[0] ?? '';
+  const sentence = text.split(/(?<=[.!?])\s+|(?<=[。！？؟।॥])\s*/u)[0] ?? '';
   return sentence.length >= 10 ? sentence : text;
+}
+
+/** Named foreign localities with their main languages and common aliases. Ambiguous names such as Jordan and Georgia are left out. */
+const LOCALITIES: readonly (readonly [string, readonly string[], readonly string[]])[] = [
+  ['Afghanistan', ['Pashto', 'Dari'], ['Afghan']], ['Algeria', ['Arabic', 'French'], ['Algerian']], ['Argentina', ['Spanish'], ['Argentine']], ['Armenia', ['Armenian'], []],
+  ['Australia', ['English'], ['Australian']], ['Austria', ['German'], ['Austrian']], ['Azerbaijan', ['Azerbaijani'], []], ['Bahamas', ['English'], []], ['Bangladesh', ['Bengali'], []],
+  ['Belarus', ['Belarusian', 'Russian'], []], ['Belgium', ['Dutch', 'French'], ['Belgian']], ['Bolivia', ['Spanish'], []], ['Brazil', ['Portuguese'], ['Brazilian']], ['Cambodia', ['Khmer'], []],
+  ['Cameroon', ['French', 'English'], []], ['Canada', ['English', 'French'], ['Canadian']], ['Chile', ['Spanish'], ['Chilean']], ['China', ['Chinese'], ['Chinese', 'PRC']], ['Colombia', ['Spanish'], ['Colombian']],
+  ['Cuba', ['Spanish'], ['Cuban']], ['Czech Republic', ['Czech'], ['Czechia']], ['Denmark', ['Danish'], []], ['Ecuador', ['Spanish'], []], ['Egypt', ['Arabic'], ['Egyptian']], ['Estonia', ['Estonian'], []],
+  ['Ethiopia', ['Amharic'], ['Ethiopian']], ['Finland', ['Finnish'], []], ['France', ['French'], []], ['Germany', ['German'], ['German']], ['Ghana', ['English', 'Twi'], []], ['Greece', ['Greek'], []],
+  ['Greenland', ['Greenlandic', 'Danish'], []], ['Haiti', ['Haitian Creole', 'French'], ['Haitian']], ['Hungary', ['Hungarian'], []], ['India', ['Hindi', 'English'], ['Indian']],
+  ['Indonesia', ['Indonesian'], ['Indonesian']], ['Iran', ['Persian'], ['Iranian']], ['Iraq', ['Arabic', 'Kurdish'], ['Iraqi']], ['Ireland', ['English', 'Irish'], []], ['Israel', ['Hebrew', 'Arabic'], ['Israeli']],
+  ['Italy', ['Italian'], ['Italian']], ['Japan', ['Japanese'], ['Japanese']], ['Kazakhstan', ['Kazakh', 'Russian'], []], ['Kenya', ['Swahili', 'English'], ['Kenyan']], ['Lebanon', ['Arabic', 'French'], ['Lebanese']],
+  ['Libya', ['Arabic'], ['Libyan']], ['Malaysia', ['Malay'], ['Malaysian']], ['Mali', ['French', 'Bambara'], []], ['Mexico', ['Spanish'], ['Mexican']], ['Morocco', ['Arabic', 'French'], ['Moroccan']],
+  ['Myanmar', ['Burmese'], []], ['Nepal', ['Nepali'], []], ['Netherlands', ['Dutch'], ['Dutch']], ['New Zealand', ['English', 'Māori'], []], ['Nigeria', ['English', 'Hausa', 'Yoruba', 'Igbo'], ['Nigerian']],
+  ['North Korea', ['Korean'], ['DPRK']], ['Norway', ['Norwegian'], []], ['Pakistan', ['Urdu', 'English'], ['Pakistani']], ['Panama', ['Spanish'], []], ['Peru', ['Spanish'], []],
+  ['Philippines', ['Filipino', 'English'], ['Filipino', 'Philippine']], ['Poland', ['Polish'], ['Polish']], ['Portugal', ['Portuguese'], []], ['Qatar', ['Arabic'], []], ['Romania', ['Romanian'], []],
+  ['Russia', ['Russian'], ['Russian']], ['Saudi Arabia', ['Arabic'], ['Saudi']], ['Senegal', ['French', 'Wolof'], []], ['Serbia', ['Serbian'], []], ['Somalia', ['Somali', 'Arabic'], ['Somali']],
+  ['South Africa', ['English', 'Zulu', 'Afrikaans'], []], ['South Korea', ['Korean'], ['ROK']], ['Spain', ['Spanish'], []], ['Sri Lanka', ['Sinhala', 'Tamil'], []], ['Sudan', ['Arabic'], ['Sudanese']],
+  ['Sweden', ['Swedish'], []], ['Switzerland', ['German', 'French', 'Italian'], ['Swiss']], ['Syria', ['Arabic'], ['Syrian']], ['Taiwan', ['Chinese'], ['Taiwanese']], ['Tanzania', ['Swahili', 'English'], []],
+  ['Thailand', ['Thai'], []], ['Tunisia', ['Arabic', 'French'], []], ['Türkiye', ['Turkish'], ['Turkey']], ['Uganda', ['English', 'Swahili'], []], ['Ukraine', ['Ukrainian'], ['Ukrainian']],
+  ['United Arab Emirates', ['Arabic'], ['UAE']], ['United Kingdom', ['English'], ['UK', 'Britain', 'British']], ['Venezuela', ['Spanish'], ['Venezuelan']], ['Vietnam', ['Vietnamese'], ['Vietnamese']],
+  ['Yemen', ['Arabic'], ['Yemeni']], ['Zimbabwe', ['English', 'Shona'], []],
+];
+const bounded = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u');
+const localityPatterns = LOCALITIES.map(([country, languages, aliases]) => ({ country, languages, pattern: [country, ...aliases].map(bounded) }));
+const unitedStates = /(?<![\p{L}\p{N}])(?:United States|U\.S\.A?\.?|USA|Americans?|(?<!(?:Latin|South|Central) )America|Washington|Pentagon|Congress|White House|FBI|CIA|NSA|FDA|NASA|CDC|FEMA|Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Wisconsin|Wyoming|Seattle|Chicago|Boston|Denver|Austin|Phoenix|Portland|Los Angeles|San Francisco|Houston|Dallas|Miami|Atlanta|Philadelphia|Detroit|Estados Unidos|États-Unis|Vereinigte Staaten|Marekani|Amerika Serikat|Hoa Kỳ|ABD)(?![\p{L}\p{N}])|アメリカ|米国|美国|미국|أمريكا|الولايات المتحدة|واشنطن|آمریکا|ایالات متحده|США|Америк|अमेरिका/u;
+const SCRIPTS: readonly (readonly [RegExp, string])[] = [
+  [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'Japanese'], [/\p{Script=Hangul}/u, 'Korean'], [/\p{Script=Han}/u, 'Chinese'],
+  [/[ٹڈڑںے]/u, 'Urdu'], [/[پچژگ]/u, 'Persian'], [/\p{Script=Arabic}/u, 'Arabic'], [/[ґєії]/iu, 'Ukrainian'], [/\p{Script=Cyrillic}/u, 'Russian or another Cyrillic-script language'],
+  [/\p{Script=Devanagari}/u, 'Hindi or another Devanagari-script language'], [/\p{Script=Bengali}/u, 'Bengali'], [/\p{Script=Tamil}/u, 'Tamil'], [/\p{Script=Thai}/u, 'Thai'],
+  [/\p{Script=Hebrew}/u, 'Hebrew'], [/\p{Script=Greek}/u, 'Greek'], [/\p{Script=Georgian}/u, 'Georgian'], [/\p{Script=Armenian}/u, 'Armenian'], [/\p{Script=Ethiopic}/u, 'Amharic or Tigrinya'],
+  [/\p{Script=Khmer}/u, 'Khmer'], [/\p{Script=Lao}/u, 'Lao'], [/\p{Script=Myanmar}/u, 'Burmese'], [/\p{Script=Sinhala}/u, 'Sinhala'], [/\p{Script=Gurmukhi}/u, 'Punjabi'],
+];
+const LATIN: readonly (readonly [string, RegExp | null, RegExp | null])[] = [
+  ['Vietnamese', /[ơưđ]|[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/iu, null],
+  ['Turkish', /[ğı]|İ/u, null],
+  ['Polish', /[ąęłńśźż]/iu, null],
+  ['Portuguese', /[ãõ]/iu, /(?<![\p{L}])(?:da|do|dos|das|para|que|em|uma|possa|não)(?![\p{L}])/giu],
+  ['Spanish', /[ñ¿¡áéíóú]/iu, /(?<![\p{L}])(?:el|del|los|las|para|que|pueda|una|por|con)(?![\p{L}])/giu],
+  ['French', /[éèêàçœùû]/iu, /(?<![\p{L}])(?:le|les|des|du|une|pour|dans|avec|afin|puisse|et)(?![\p{L}])/giu],
+  ['German', /[äöüß]/iu, /(?<![\p{L}])(?:und|der|das|den|dem|nicht|für|damit|von|kann|mit)(?![\p{L}])/giu],
+  ['Indonesian', null, /(?<![\p{L}])(?:yang|dan|untuk|dari|dengan|agar|bisa|tidak|pelabuhan|laporan)(?![\p{L}])/giu],
+  ['Swahili', null, /(?<![\p{L}])(?:ya|wa|kwa|katika|ili|huko|aweze|ripoti|kufanya|bandari)(?![\p{L}])/giu],
+];
+
+/** Localities named in the mission, the languages it is written in, and whether it names the United States. Reads only the mission text. */
+function localization(text: string) {
+  const localities = localityPatterns.filter(item => item.pattern.some(pattern => pattern.test(text))).filter(item => item.country !== 'Mexico' || !/New Mexico/.test(text));
+  const written = new Set<string>();
+  for (const [pattern, label] of SCRIPTS) if (pattern.test(text) && !(label === 'Chinese' && written.has('Japanese')) && !(label === 'Arabic' && (written.has('Urdu') || written.has('Persian'))) && !(label.startsWith('Russian') && written.has('Ukrainian'))) written.add(label);
+  for (const [label, letters, words] of LATIN) {
+    const hits = words ? new Set((text.match(words) ?? []).map(word => word.toLowerCase())).size : 0;
+    const marked = letters ? letters.test(text) : false;
+    if (words ? (marked && hits >= 2) || hits >= 3 || (!letters && hits >= 2) : marked) written.add(label);
+  }
+  const languages = [...new Set([...written, ...localities.flatMap(item => item.languages)])].filter(language => language !== 'English').slice(0, 6);
+  return { localities: localities.map(item => item.country).slice(0, 4), languages, unitedStates: unitedStates.test(text) };
+}
+
+function unspacedScript(text: string) {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const dense = text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu)?.length ?? 0;
+  return letters > 0 && dense / letters > 0.3;
 }
 
 /** The request the run itself uses. The formula never reads a Teable table. */
@@ -91,8 +159,9 @@ export function connectedMcpProviders(connections: readonly { kind: string; enab
   return [...new Set(connections.filter(item => item.kind === 'mcp' && item.enabled && item.health === 'Connected' && item.lastCheckedAt && item.providerId).map(item => item.providerId as string))];
 }
 
-/** Public sources this mission already covers. A selected scope stays selected and a full scope stays full. Private channels are never listed. */
-export function optimizationSources(mission: Mission, catalog: OptimizationCatalog = liveCatalog): string[] {
+/** Public sources this mission already covers. A selected scope stays selected and a full scope stays full. Private channels are never listed.
+ * A foreign-centric mission lists foreign categories first and U.S. categories last. */
+export function optimizationSources(mission: Mission, catalog: OptimizationCatalog = liveCatalog, foreignFirst = false): string[] {
   const hidden = new Set(catalog.privateSources);
   if (mission.sourceScope?.mode === 'selected') {
     const chosen = new Set<string>(mission.sourceScope.sources);
@@ -102,7 +171,9 @@ export function optimizationSources(mission: Mission, catalog: OptimizationCatal
   const collectable = new Set(collectors.flatMap(contract => [...contract.sources]));
   const preferred = focusSources(mission, catalog);
   const open = catalog.sources.filter(id => !hidden.has(id) && collectable.has(id));
-  return [...open.filter(id => preferred.has(id)), ...open.filter(id => !preferred.has(id))];
+  if (!foreignFirst) return [...open.filter(id => preferred.has(id)), ...open.filter(id => !preferred.has(id))];
+  const rest = open.filter(id => !id.startsWith('foreign-') && !id.startsWith('us-'));
+  return [...open.filter(id => id.startsWith('foreign-')), ...rest.filter(id => preferred.has(id)), ...rest.filter(id => !preferred.has(id)), ...open.filter(id => id.startsWith('us-'))];
 }
 
 function focusSources(mission: Mission, catalog: OptimizationCatalog) {
@@ -136,7 +207,7 @@ function endstateOf(objective: string, purpose: string) {
   return why && !goal.toLowerCase().includes(why.toLowerCase()) ? `${goal} Purpose: ${period(why)}` : goal;
 }
 
-const taskVerbs = new Set(['prepare', 'identify', 'find', 'write', 'draft', 'summarize', 'check', 'report', 'include']);
+const taskVerbs = new Set(['prepare', 'identify', 'find', 'write', 'draft', 'summarize', 'check', 'report', 'include', 'para', 'pueda', 'puisse', 'afin', 'pour', 'dans', 'avec', 'sobre', 'possa', 'agar', 'bisa', 'untuk', 'dari', 'dengan', 'huko', 'aweze', 'damit', 'kann', 'einer', 'eine']);
 
 function subjectOf(mission: Mission, objective: string, cues: Record<typeof descriptorKeys[number], string>) {
   const name = squash(stripSuggestionLabels(mission.name ?? ''));
@@ -184,13 +255,23 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
   const objective = objectiveOf(mission, request);
   const endstate = endstateOf(objective, cues.why);
   const subject = subjectOf(mission, objective, cues);
-  const inScope = optimizationSources(mission, catalog);
+  const local = localization(`${request}\n${mission.name ?? ''}`);
+  const localized = (local.localities.length > 0 || local.languages.length > 0) && !local.unitedStates;
+  const inScope = optimizationSources(mission, catalog, localized);
   const scoped = new Set(inScope);
   const lines: { text: string; order: number; rank: number }[] = [];
   const add = (text: string, order: number, rank = 0) => { if (text) lines.push({ text, order, rank }); };
 
   add(`Endstate: ${endstate}`, 1);
   add(`Mission Conductor and Planning Agent: plan every lane below toward this endstate for ${subject}. Every connected MCP tool and built-in skill stays available to both. Axiom Forge curates each assigned agent inside its standing contract, and the locked foundation stays in force.`, 2);
+  if (local.localities.length) add(`Locality: ${series(local.localities)}.`, 2.5);
+  if (local.languages.length) add(`Search and quote in ${series(local.languages)}, as well as English. Keep each quotation in its original language with its language tag for GRIDICON.`, 2.6);
+  const foreignScope = inScope.some(id => id.startsWith('foreign-'));
+  if ((local.localities.length || local.languages.length) && foreignScope) add(`Local context is recommended: tailor it to ${local.localities.length ? series(local.localities) : `sources in ${series(local.languages)}`}, including local norms, customs, traditions and slang.`, 4.5);
+  if (localized && local.localities.length && inScope.some(id => id.startsWith('us-'))) add(`U.S. source categories serve this mission only when they report on ${series(local.localities)}.`, 5.5);
+  const output = mission.outputLanguage?.mode === 'translated' ? ({ en: 'English', es: 'Spanish', fr: 'French', ar: 'Arabic' } as const)[mission.outputLanguage.language] : '';
+  if (output) add(`Write findings in ${output}; keep quotations in their original language.`, 8.5);
+  if (local.localities.length || local.languages.length) add('Record slang and idioms in the original language with a plain gloss. A gloss is not a quotation.', 8.6, 1);
   const collectors = catalog.contracts.filter(contract => catalog.collectors.includes(contract.id));
   for (const contract of collectors) {
     const covered = inScope.filter(id => contract.sources.includes(id));
@@ -208,8 +289,8 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
   } else {
     add(`Search every public source category in scope: ${inScope.join(', ')}.`, 5);
     const preferred = focusSources(mission, catalog);
-    const first = inScope.filter(id => preferred.has(id));
-    if (first.length && first.length < inScope.length) add(`Start with ${first.join(', ')}.`, 6, 3);
+    const first = inScope.filter(id => localized ? id.startsWith('foreign-') || (preferred.has(id) && !id.startsWith('us-')) : preferred.has(id));
+    if (first.length && first.length < inScope.length) add(`Start with ${first.join(', ')}.`, 6, localized ? 0 : 3);
   }
   add('Do not switch tools while the listed tool works. After a failure, do not repeat the failed tool.', 7);
   add(inScope.length ? 'Apply GRIDICON to every validated public quotation. Private channels stay unassigned and unscored.' : 'GRIDICON stays off because no public source is in scope. Private channels stay unassigned and unscored.', 8);
@@ -217,7 +298,11 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
   const gapClause = missing.length ? `name the missing ${series(missing.map(titled))} cue${missing.length > 1 ? 's' : ''} instead of guessing` : 'name any gap instead of guessing';
   add(`Run the fourteen-step agentic loop in order: ${OPTIMIZATION_LOOP.join('; ')}. At Define the task boundary, keep to the sources above. At Select tools and conduits, use the listed tool. At Evaluate the result, test each return against the endstate. At Check gaps and contradictions, ${gapClause}. At Perform the AxiomForge self-check, confirm each return serves ${subject}.`, 9);
   const context = squash([mission.supportingMaterial ?? '', mission.contentSource?.text ?? ''].join(' '));
-  if (context) add(sourceAlignsWithMission(context, request) ? 'Supporting context shares the mission subject and may tailor search terms.' : 'Supporting context does not share the mission subject. It stays attached as a reference and does not set scope, expertise, or search terms.', 10, 1);
+  if (context) {
+    const aligned = sourceAlignsWithMission(context, request);
+    const uncertain = !aligned && (unspacedScript(context) || unspacedScript(request) || local.languages.length > 0 || localization(context).languages.length > 0);
+    add(aligned ? 'Supporting context shares the mission subject and may tailor search terms.' : uncertain ? 'Supporting context is written in a script or language that the subject check cannot compare word for word, so the Mission Conductor confirms that it shares the mission subject before it tailors search terms.' : 'Supporting context does not share the mission subject. It stays attached as a reference and does not set scope, expertise, or search terms.', 10, 1);
+  }
   const cueList = descriptorKeys.filter(key => cues[key]).map(key => `${titled(key)}: ${cut(cues[key], 160)}`);
   if (cueList.length) add(`Keep these cues: ${cueList.join('; ')}.`, 11, 4);
 
@@ -234,11 +319,12 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
 
 const FIXTURE_CATALOG: OptimizationCatalog = {
   contracts: [
-    { id: 'c1', lane: 'Page lane', sources: ['web', 'us-media'], focus: ['News'] },
+    { id: 'c1', lane: 'Page lane', sources: ['web', 'us-media', 'foreign-media'], focus: ['News'] },
     { id: 'c2', lane: 'Social lane', sources: ['x', 'tiktok'], focus: ['Social Media'] },
     { id: 'c3', lane: 'Record lane', sources: ['academic', 'us-government', 'web'], focus: ['Academic', 'Government'] },
     { id: 'c4', lane: 'Tone lane', sources: ['x', 'tiktok'], focus: ['Social Media'] },
     { id: 'c5', lane: 'Planning lane', sources: [], focus: [] },
+    { id: 'c6', lane: 'Local lane', sources: ['foreign-media'], focus: ['News'] },
   ],
   providers: [
     { id: 'p1', name: 'Alpha MCP', kind: 'mcp', agentIds: ['c1'] },
@@ -247,7 +333,7 @@ const FIXTURE_CATALOG: OptimizationCatalog = {
     { id: 'p4', name: 'Delta MCP', kind: 'mcp', agentIds: ['c2', 'c3'] },
     { id: 'p5', name: 'Echo MCP', kind: 'mcp', agentIds: ['c4'] },
   ],
-  sources: ['x', 'tiktok', 'telegram', 'whatsapp', 'us-media', 'academic', 'web', 'us-government'],
+  sources: ['x', 'tiktok', 'telegram', 'whatsapp', 'us-media', 'foreign-media', 'academic', 'web', 'us-government'],
   privateSources: ['telegram', 'whatsapp'],
   collectors: ['c1', 'c2', 'c3'],
   doctrineTools: { c1: { primary: 'p1', backup: 'p2', exception: 'or when the page needs a proxy' } },
@@ -262,6 +348,8 @@ const FIXTURES: { mission: Mission; connectedMcp?: string[] }[] = [
   { mission: fixture({ name: 'Mission', focus: ['Academic', 'Government'], intake: { axiomEnabled: false, details: { who: `${'Harbor Clinic '.repeat(20)}`.trim(), why: 'protect patients' } } }), connectedMcp: [] },
   { mission: fixture({ description: 'zxqv blorf quimzy trevak plomt' }) },
   { mission: fixture({ description: 'Check it.' }) },
+  { mission: fixture({ name: '東京電力', description: '東京電力の台風被害状況を評価し、佐藤 健が避難計画を立てることができるようにする。', focus: ['News'], outputLanguage: { mode: 'translated', language: 'en' }, supportingMaterial: '台風13号の影響は長時間続き、沖縄では警戒が続いている。' }), connectedMcp: ['p1', 'p2'] },
+  { mission: fixture({ name: 'Kenya Ports Authority', description: 'Assess the port disruption reported by Kenya Ports Authority in Mombasa, Kenya, so Wanjiru Kamau can plan the response.', focus: ['Government'] }), connectedMcp: ['p1'] },
 ];
 
 export function optimizationFingerprint(): string {
@@ -270,7 +358,7 @@ export function optimizationFingerprint(): string {
 }
 
 /** Changing the formula changes this fingerprint. Updating it requires the owner's written approval. */
-export const OPTIMIZATION_FINGERPRINT = '4336820f30963db63966de21adf5c1d430461d5a28c09a7fade8a650994466e7';
+export const OPTIMIZATION_FINGERPRINT = '055abf09a01497f9108c65075e3caac8f5e65715fae74ed79221d8a6e4f6c8e1';
 let verified: boolean | null = null;
 
 export function verifyOptimizationFormula() {

@@ -109,6 +109,30 @@ test('unrelated context stays a reference and never tailors the brief', () => {
   assert.match(buildOptimization(mission, { connectedMcp: connected })?.brief ?? '', /Supporting context shares the mission subject/);
 });
 
+test('foreign-centric missions carry their locality, languages, local context, and foreign-first order', () => {
+  const draft = (overrides: Record<string, unknown>) => missionDraftSchema.parse({ priority: 'High', startDate: '', endDate: '', focus: ['News'], confidence: 70, sourceScope: { mode: 'all', sources: [], explicit: false }, intake: { axiomEnabled: false }, ...overrides }) as Mission;
+  const kenya = buildOptimization(draft({ name: 'Kenya Ports Authority', description: 'Assess the port disruption reported by Kenya Ports Authority in Mombasa, Kenya, so Wanjiru Kamau can plan the response.' }), { connectedMcp: connected })!;
+  assert.match(kenya.brief, /Locality: Kenya\. Search and quote in Swahili, as well as English\./);
+  assert.match(kenya.brief, /Local context is recommended: tailor it to Kenya, including local norms, customs, traditions and slang\./);
+  assert.match(kenya.brief, /U\.S\. source categories serve this mission only when they report on Kenya\./);
+  assert.match(kenya.brief, /Search every public source category in scope: foreign-media, foreign-local, foreign-government, [^.]*, us-media, us-local, us-government\./);
+  assert.match(kenya.brief, /Start with foreign-media, foreign-local, foreign-government/);
+  const japan = buildOptimization(draft({ name: '東京電力', description: '東京電力の台風被害状況を評価し、佐藤 健が避難計画を立てることができるようにする。', supportingMaterial: '台風13号の影響は長時間続き、沖縄では警戒が続いている。', outputLanguage: { mode: 'translated', language: 'en' } }), { connectedMcp: connected })!;
+  assert.equal(japan.endstate, '東京電力の台風被害状況を評価し、佐藤 健が避難計画を立てることができるようにする。');
+  assert.match(japan.brief, /Search and quote in Japanese, as well as English\. Keep each quotation in its original language with its language tag for GRIDICON\./);
+  assert.match(japan.brief, /Supporting context is written in a script or language that the subject check cannot compare word for word, so the Mission Conductor confirms that it shares the mission subject before it tailors search terms\./);
+  const german = buildOptimization(draft({ name: 'Deutsche Bahn', description: 'Bewerten Sie den Wartungsbericht von Deutsche Bahn in Bremerhaven, damit Anna Schmidt den Bericht schreiben kann.' }))!;
+  assert.match(german.brief, /Search and quote in German, as well as English\./);
+  assert.match(japan.brief, /Write findings in English; keep quotations in their original language\./);
+  assert.equal(/Locality:/.test(japan.brief), false);
+  const domestic = buildOptimization(mission, { connectedMcp: connected })!;
+  assert.equal(/Locality:|Search and quote in|Local context is recommended|U\.S\. source categories/.test(domestic.brief), false);
+  assert.equal(/Locality: Mexico/.test(buildOptimization(draft({ name: 'Mesa Freight', description: 'Assess the rail closure for Mesa Freight in Santa Fe, New Mexico, so Riley Cho can plan the route.' }))!.brief), false);
+  assert.equal(/U\.S\. source categories/.test(buildOptimization(draft({ name: 'Andes Freight', description: 'Assess port delays across Latin America reported in Colombia so Camila Rojas can plan the route.' }))!.brief), true);
+  const astral = buildOptimization(draft({ name: `A${'𠮷'.repeat(79)}`, description: 'Assess the ferry maintenance report for Northwind Labs in Seattle so Jordan Hale can plan the route.' }))!;
+  assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(astral.brief), false);
+});
+
 test('the formula is fingerprinted, follows the locked loop, and names only connected MCP tools listed for each agent', () => {
   assert.equal(verifyOptimizationFormula(), true);
   assert.equal(optimizationFingerprint(), OPTIMIZATION_FINGERPRINT);
