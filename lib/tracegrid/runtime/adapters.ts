@@ -8,6 +8,7 @@ import { createWorkerTransport } from './worker-transport';
 import { createDirectProviderTransport, directProviderConnection } from './direct-provider-transport';
 import { providerApiTools, providerDefinition, selectProviderTools, directProviderAuth } from '../provider-catalog';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
+import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
 
 type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
 export type VerifiedProviderTool = { catalogKey: string; toolSlug: string; provider: string; inputSchema: JsonObject; effect: "read" | "write"; safeCapabilityProbe: boolean };
@@ -100,14 +101,15 @@ export function createAdapters(options: {
       if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
       if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed social-research tool.', 409);
       const actual = selectProviderTools(connection.providerId, await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
-      if (!actual?.available || actual.schemaDigest !== tool.schemaDigest || actual.id !== tool.id) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
+      const reviewedUpdate = actual && reviewedPublicPageRead(connection,tool,args) && reviewedPublicPageRead(connection,actual,args);
+      if (!actual?.available || actual.id !== tool.id || actual.schemaDigest !== tool.schemaDigest && !reviewedUpdate) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
       validateArguments(actual.inputSchema, args);
       // Discovery may take time; re-check both the app credential and task grant at dispatch.
       await options.vault.resolve(connection.credential);
       await permit.beforeDispatch();
       const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: 15000, signal: permit.signal });
       if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
-      return { data: result, secretValues: secrets };
+      return { data: result, secretValues: secrets, executedSchemaDigest: actual.schemaDigest };
       }, permit.signal);
     },
   };

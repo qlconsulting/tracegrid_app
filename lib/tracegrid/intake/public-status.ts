@@ -1,0 +1,21 @@
+import { ApiResponseError, SESSION_REQUIRED_MESSAGE } from '../api-response';
+/** Never display upstream provider errors or response bodies in intake. */
+export function publicIntakeError(error:unknown,fallback='TraceGrid could not complete source preparation. Your input is retained. Check the saved result before retrying.'):string{
+ if(error instanceof ApiResponseError&&error.status===401)return SESSION_REQUIRED_MESSAGE;
+ const text=error instanceof Error?error.message:typeof error==='string'?error:'';
+ if(text===SESSION_REQUIRED_MESSAGE)return text;
+ if(/10 MB|60,000 characters|too large/i.test(text))return 'Use a document under 10 MB and source text under 60,000 characters.';
+ if(/public HTTPS|private|destination|URL.*token/i.test(text))return 'Use a public HTTPS link that does not require account access.';
+ if(/unsupported.*(?:document|file|webpage)|supported webpage/i.test(text))return 'Choose a public webpage, PDF, DOCX, PPTX, TXT, MD, or CSV with readable text.';
+ if(/429|too many requests/i.test(text))return 'Source preparation is busy. Wait briefly, then check the saved result.';
+ return fallback;
+}
+export function publicRetrievalNotice(status:{status?:string;direct?:{status?:string;detail?:string};attempts?:{detail?:string}[];blockers?:string[]}):string{
+ if(status.status==='indeterminate')return 'The last retrieval outcome is unconfirmed. Check the saved retrieval before starting another attempt.';
+ if(status.status==='retrieved')return 'Readable source text is available. Retrieval does not establish factual accuracy.';
+ if(status.status==='checking')return 'TraceGrid is reading the selected source and checking available extraction capabilities.';
+ const detail=[status.direct?.detail,...(status.attempts??[]).map(a=>a.detail),...(status.blockers??[])].join(' ');
+ if(/access denied|HTTP (?:401|403|451)|CAPTCHA|interstitial/i.test(detail))return 'The website restricted automated access or returned an access-check page. Paste the article text in Direct Entry or upload a readable copy.';
+ if(status.direct?.status==='rejected')return publicIntakeError(detail,'Check that this link opens a supported public page or document.');
+ return 'No available extraction capability could complete this source. Your input is retained. An administrator can review connection details; you can paste the source text or upload a readable copy.';
+}

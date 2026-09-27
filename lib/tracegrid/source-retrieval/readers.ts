@@ -1,18 +1,19 @@
 import 'server-only';
 import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
-import { preferredAgents } from '../tool-access';
+import { preferredAgents, agentMayUse, connectionScope } from '../tool-access';
 import { RuntimeFailure, type Connection, type ToolDefinition } from '../runtime/contracts';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { digest, validateArguments } from '../runtime/validation';
 import { retrievedSourceSchema, type RetrievedSource, type RetrievalSelection, type SourceProvider } from './contracts';
 import { publicSourceUrl, resolvePublicSource } from './url';
+import { publicReaderEndpoints, reviewedReaderArguments, reviewedPublicPageRead } from './public-read-contract';
 
 export class UnreadablePage extends RuntimeFailure {
   constructor(message: string) { super('provider_error', message, 422); }
 }
 export function isPublicReaderConnection(connection: Connection, provider: SourceProvider) {
-  return connection.kind === 'mcp' && connection.providerId === `${provider}-mcp` && connection.endpoint === (provider === 'notte' ? 'https://api.notte.cc/mcp/' : 'https://mcp.rtrvr.ai/');
+  return connection.kind === 'mcp' && connection.providerId === `${provider}-mcp` && connection.endpoint === publicReaderEndpoints[provider];
 }
 /** No agent instructions, account state, login, saved sessions, crawl or agent tools. */
 export function publicReadArguments(provider: SourceProvider, tool: ToolDefinition, url: string): Record<string, unknown> | null {
@@ -21,11 +22,7 @@ export function publicReadArguments(provider: SourceProvider, tool: ToolDefiniti
     const args = { url, only_main_content: true, scrape_links: false, scrape_images: false, instructions: null, response_schema: null };
     try { validateArguments(tool.inputSchema, args); return args; } catch { return null; }
   }
-  if (provider === 'rtrvr' && tool.remoteName === 'cloud_scrape') {
-    const args = { urls: [url], timeoutMs: 20000, settings: { extractionConfig: { onlyTextContent: true } }, response: { inlineOutputMaxBytes: 300000 } };
-    try { validateArguments(tool.inputSchema, args); return args; } catch { return null; }
-  }
-  return null;
+  return reviewedReaderArguments(provider, tool, url);
 }
 export function selectPublicReader(state: RuntimeState, provider: SourceProvider, url: string): RetrievalSelection | string {
   const connections = state.connections.filter(connection => isPublicReaderConnection(connection, provider));
@@ -38,8 +35,8 @@ export function selectPublicReader(state: RuntimeState, provider: SourceProvider
     for (const tool of state.tools.filter(tool => tool.connectionId === connection.id)) {
       const args = publicReadArguments(provider, tool, url); if (!args) continue;
       if (!tool.available || tool.connectionRevision !== connection.revision || digest(tool.inputSchema) !== tool.schemaDigest) { reason = `${provider}'s public-page contract is unavailable or has changed.`; continue; }
-      if (tool.effect !== 'read') { reason = `${provider}'s public-page tool is classified ${tool.effect}. This request authorizes only an existing read-effect contract.`; continue; }
-      const denied = (agentId: string) => state.grants.some(grant => !grant.enabled && grant.agentId === agentId && grant.connectionId === connection.id && grant.toolId === tool.id);
+      if (tool.effect !== 'read' && !reviewedPublicPageRead(connection,tool,args)) { reason = `${provider}'s public-page contract needs review before source retrieval.`; continue; }
+      const denied = (agentId: string) => !agentMayUse(connectionScope(connection),agentId,state.toolAccess) || state.grants.some(grant => !grant.enabled && grant.agentId === agentId && grant.connectionId === connection.id && grant.toolId === tool.id);
       const current = state.grants.find(grant => grant.enabled && grant.connectionId === connection.id && grant.toolId === tool.id && grant.schemaDigest === tool.schemaDigest && grant.connectionRevision === connection.revision && state.agents.some(agent => agent.id === grant.agentId && agent.enabled) && !denied(grant.agentId));
       const catalog = connection.providerId ? preferredAgents(connection.providerId, state.agents.map(agent => agent.id), state.toolAccess).filter(id => id !== 'a1') : undefined;
       const preferred = catalog?.length ? catalog : state.agents.map(agent => agent.id).filter(id => id !== 'a1');
@@ -71,24 +68,36 @@ export function extractPageHtml(html: string): { name: string; text: string; pag
   const published = document.querySelector('meta[property="article:published_time"]')?.getAttribute('content');
   return { name: name.slice(0, 300), text, pageType: document.querySelector('meta[property="og:type"]')?.getAttribute('content') === 'article' ? 'article' : document.querySelectorAll('article').length > 1 ? 'collection' : 'page', ...(published && Number.isFinite(Date.parse(published)) ? { publishedAt: new Date(published).toISOString() } : {}) };
 }
-function rawPage(data: unknown): Record<string, unknown> {
+function rawPage(data: unknown, provider?: SourceProvider): Record<string, unknown> {
   let value: any = data;
   if (value?.structuredContent) value = value.structuredContent;
   else if (Array.isArray(value?.content)) {
     if (value.content.length !== 1 || value.content[0].type !== 'text') throw new UnreadablePage('The browser returned an unsupported page envelope.');
+    if(provider==='customjs'){
+      const match=/^HTML scraped successfully from (https:\/\/\S+)\. Length: (\d+) characters\.\n\n([\s\S]+)$/.exec(value.content[0].text);
+      if(!match||match[3].length!==Number(match[2]))throw new UnreadablePage('The HTML reader returned an incomplete or unrecognized page.');
+      return {url:match[1],finalUrl:match[1],html:match[3]};
+    }
     try { value = JSON.parse(value.content[0].text); } catch { throw new UnreadablePage('The browser response has no verifiable page URL metadata.'); }
   }
   for (let depth = 0; depth < 4; depth++) {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || value.truncated || value.isTruncated || value.model || value.generated || value.summary || value.answer || value.searchResults || value.snippets || value.error || value.success === false) throw new UnreadablePage('The browser returned incomplete, generated or non-page content.');
+    if (!value || typeof value !== 'object' || Array.isArray(value) || value.truncated || value.isTruncated || value.outputTooLarge || value.metadata?.outputTooLarge || value.responseRef || value.metadata?.responseRef || value.outputRef || value.resultRef || value.model || value.generated || value.summary || value.answer || value.searchResults || value.snippets || value.error || value.success === false) throw new UnreadablePage('The browser returned incomplete, generated or non-page content.');
     if (value.data && typeof value.data === 'object') { value = value.data; continue; }
+    if(value.tabs){
+      if(value.success!==true||(value.status&&value.status!=='success')||!Array.isArray(value.tabs)||value.tabs.length!==1)throw new UnreadablePage('Recovery must return exactly one successful page.');
+      const tab=value.tabs[0];
+      if(!tab||tab.status!=='success'||tab.error||tab.truncated||tab.isTruncated||typeof tab.url!=='string'||typeof tab.title!=='string'||typeof tab.content!=='string')throw new UnreadablePage('The browser tab has no complete readable page.');
+      return {...tab,finalUrl:tab.url,text:tab.content,mimeType:tab.contentType};
+    }
     const pages = value.pages ?? value.results;
     if (pages) { if (!Array.isArray(pages) || pages.length !== 1) throw new UnreadablePage('Recovery must return exactly the selected page.'); value = pages[0]; continue; }
+    if(provider==='search1api'&&typeof value.url==='string'&&typeof value.title==='string'&&typeof value.content==='string')return {...value,finalUrl:value.url,text:value.content};
     return value;
   }
   throw new UnreadablePage('The browser response nesting is unsupported.');
 }
-export async function parseBrowserPage(data: unknown, requested: string, expectedFinal: string, checkUrl = resolvePublicSource): Promise<RetrievedSource> {
-  const page = rawPage(data); const final = page.resolvedUrl ?? page.finalUrl;
+export async function parseBrowserPage(data: unknown, requested: string, expectedFinal: string, checkUrl = resolvePublicSource, provider?: SourceProvider): Promise<RetrievedSource> {
+  const page = rawPage(data,provider); const final = page.resolvedUrl ?? page.finalUrl;
   if (typeof final !== 'string') throw new UnreadablePage('The browser did not return an actual final page URL.');
   const resolved = publicSourceUrl(final); await checkUrl(resolved);
   if (resolved.href !== expectedFinal || page.url && publicSourceUrl(String(page.url)).href !== requested && publicSourceUrl(String(page.url)).href !== expectedFinal) throw new UnreadablePage('The browser returned a different page or an unverified redirect.');

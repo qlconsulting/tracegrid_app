@@ -3,7 +3,7 @@ import type { Caller } from '../conductor/contracts';
 
 const id = z.string().min(1).max(200);
 export const browserAttemptSchema = z.object({
-  provider: z.enum(['notte', 'rtrvr']), status: z.enum(['succeeded', 'failed', 'unavailable', 'indeterminate']),
+  provider: z.enum(['notte', 'rtrvr', 'search1api', 'customjs']), status: z.enum(['succeeded', 'failed', 'unavailable', 'indeterminate']),
   detail: z.string().max(1000).optional(), connectionId: id.optional(), toolId: id.optional(), agentId: id.optional(), taskId: id.optional(), invocationId: id.optional(),
   startedAt: z.string().datetime().optional(), finishedAt: z.string().datetime().optional(),
 }).strict().superRefine((attempt, ctx) => {
@@ -11,10 +11,10 @@ export const browserAttemptSchema = z.object({
   if (['succeeded', 'failed'].includes(attempt.status) && !attempt.finishedAt) ctx.addIssue({ code: 'custom', message: 'A finished invocation requires its completion time.' });
   if (attempt.status === 'unavailable' && (attempt.invocationId || attempt.startedAt || attempt.finishedAt)) ctx.addIssue({ code: 'custom', message: 'An unavailable provider was not executed.' });
 });
-/** rtrvr opens the page. Notte runs only after rtrvr fails. */
-export const webBrowserOrder = ['rtrvr', 'notte'] as const;
-function orderedAttempts(order: readonly ('rtrvr' | 'notte')[]) {
-  return z.array(browserAttemptSchema).max(2).superRefine((items, ctx) => {
+/** Browser readers first, then independent single-page extraction capabilities. */
+export const webBrowserOrder = ['rtrvr', 'notte', 'search1api', 'customjs'] as const;
+function orderedAttempts(order: readonly (typeof webBrowserOrder[number])[]) {
+  return z.array(browserAttemptSchema).max(order.length).superRefine((items, ctx) => {
     if (items.some((item, index) => item.provider !== order[index]) || items.slice(0, -1).some(item => ['succeeded', 'indeterminate'].includes(item.status))) ctx.addIssue({ code: 'custom', message: 'Providers run once in order; success or uncertainty stops recovery.' });
   });
 }
@@ -35,7 +35,7 @@ function sourceResponseSchema(attempts: ReturnType<typeof orderedAttempts>) { re
       if (!result.source || result.attempts.length) ctx.addIssue({ code: 'custom', message: 'Direct retrieval requires source content and no browser invocation.' });
     } else if (!result.source || succeeded.length !== 1 || result.attempts.at(-1)?.status !== 'succeeded' || result.attempts.some(attempt => attempt.status === 'indeterminate')) ctx.addIssue({ code: 'custom', message: 'Retrieved content requires one confirmed successful invocation.' });
   } else if (result.source || succeeded.length) ctx.addIssue({ code: 'custom', message: 'Unsuccessful retrieval cannot contain a source or successful invocation.' });
-  if (result.status === 'failed' && (result.attempts.length !== 2 || result.attempts.some(attempt => attempt.status !== 'failed'))) ctx.addIssue({ code: 'custom', message: 'Final failure requires confirmed failures from both providers.' });
+  if (result.status === 'failed' && (![2, webBrowserOrder.length].includes(result.attempts.length) || result.attempts.some(attempt => attempt.status !== 'failed'))) ctx.addIssue({ code: 'custom', message: 'Final failure requires confirmed failures from both providers.' });
   if (result.status === 'blocked' && (!result.blockers.length || result.attempts.some(attempt => attempt.status === 'indeterminate'))) ctx.addIssue({ code: 'custom', message: 'Blocked retrieval needs a prerequisite; uncertain execution stays indeterminate.' });
 }); }
 export const browserSourceResponseSchema = sourceResponseSchema(attempts);

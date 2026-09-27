@@ -41,6 +41,7 @@ export type Invocation = {
   id: string; taskId: string; missionId: string; agentId: string; connectionId: string; toolId: string;
   startedAt: string; finishedAt: string | null; durationMs: number | null; status: "running" | "succeeded" | "failed" | "blocked" | "indeterminate";
   externalRequestReference: string | null; result?: unknown;
+  executedSchemaDigest?: string;
   methodology?: Methodology; learningReview?: LearningReview; conductorReview?: LearningReview; conductorMethodology?: Methodology; error: { code: FailureCode; message: string } | null;
 };
 export type Evidence = { id: string; invocationId: string; missionId: string; taskId: string; agentId: string; connectionId: string; toolId: string; collectedAt: string; digest: string; data: unknown; validation: "pending"; governance?: EvidenceGovernance; governanceHistory?:{at:string;reviewedBy:string;cognitiveRunId:string;previous:EvidenceGovernance;value:EvidenceGovernance}[] };
@@ -82,7 +83,7 @@ export interface RuntimeStore {
   createHarmlessTestTask(input: { missionId: string; agentId: string; toolId: string; connectionId: string; arguments: JsonObject; methodology?: MethodRevision }, identity: Identity): Promise<string>;
 }
 export interface IdentitySource { authenticate(request?: Request): Promise<Identity | null> }
-export type AdapterResult = { data: unknown; externalRequestReference?: string; secretValues?: string[] };
+export type AdapterResult = { data: unknown; executedSchemaDigest?: string; externalRequestReference?: string; secretValues?: string[] };
 export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; beforeDispatch(): Promise<void> };
 export interface ToolAdapter {
   check(connection: Connection, tools: ToolDefinition[]): Promise<{ tools: ToolDefinition[]; server?: { name: string; version: string } }>;

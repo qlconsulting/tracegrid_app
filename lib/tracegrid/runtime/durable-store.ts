@@ -13,6 +13,7 @@ import { applyConductorFoundation } from '../governance/foundation';
 import { agentMayUse, connectionScope, providerAccessView } from '../tool-access';
 import { createSourceStore, projectedSource } from '../source-retrieval/store';
 import { createIntakeStore } from '../intake/store';
+import { intakeCapabilityReview } from '../intake/capabilities';
 import { savedSessionWorkspaces } from './session-workspace';
 import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace } from './lifecycle';
 import { reviewedEvidence } from './evidence-governance';
@@ -307,6 +308,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       if (section === 'skills') { const checked = agentSkillsSchema.safeParse(value); if (!checked.success) throw new RuntimeFailure('invalid_arguments', 'Choose valid agent skills and instructions.', 400); value = checked.data; }
       await atomic("save-agent-configuration", state => { const agent = state.agents.find(item => item.id === agentId); if (!agent) throw new RuntimeFailure("permission_denied", "The selected agent does not exist.", 403); agent.configuration[section] = value; return { value: undefined }; });
     },
+    async intakeCapabilities(actor: Identity, mission: import('../intelligence-types').Mission) { requireAdministrator(actor); return intakeCapabilityReview((await journal.head()).state,mission); },
     async agentConfigurations(actor: Identity) { requireAdministrator(actor); return (await journal.head()).state.agents.map(({ id, configuration }) => ({ id, configuration })); },
   }, createConductorStore(journal,atomic), createSourceStore(journal,atomic), createIntakeStore(journal,atomic));
 }

@@ -69,7 +69,7 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
                 await permit.beforeDispatch(); await store.sourceDispatched(caller, id, token, taskId); dispatched = true;
               } });
               if (!dispatched) throw new RuntimeFailure('timeout', 'The adapter did not confirm its dispatch reservation. Reconcile before any new attempt.', 504);
-              const source = await parse(sanitize(output.data, output.secretValues), normalized, destination.resolvedUrl);
+              const source = await parse(sanitize(output.data, output.secretValues), normalized, destination.resolvedUrl, undefined, provider);
               permit.signal.throwIfAborted(); signal.throwIfAborted();
               return { ...output, data: { source } };
             } catch (error) {
@@ -108,7 +108,7 @@ export function createSourceRetrievalService({ store, adapters, inspect = inspec
         }
         await save(false);
       }
-      response.status = response.attempts.length === 2 && response.attempts.every(item => item.status === 'failed') ? 'failed' : 'blocked';
+      response.status = response.attempts.length === webBrowserOrder.length && response.attempts.every(item => item.status === 'failed') ? 'failed' : 'blocked';
       if (response.status === 'blocked' && !response.blockers.length) response.blockers = ['No authorized public-page reader could complete recovery.'];
       return await save(true);
     } catch (error) {

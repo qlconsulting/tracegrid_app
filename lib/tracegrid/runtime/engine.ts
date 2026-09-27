@@ -6,6 +6,7 @@ import { deadline, safeFailure, sanitize } from "./sanitize";
 import { toolMethod, reviewReceipt } from './learning';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { initialEvidenceGovernance } from '../source-governance';
+import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
 
 export function requireAdministrator(identity: Identity): void {
   if (identity.role !== "administrator" || identity.email.trim().toLowerCase() !== AUTHORIZED_EMAIL) throw new RuntimeFailure("permission_denied", "Only the authorized TraceGrid administrator can change this configuration.", 403);
@@ -28,7 +29,7 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   if (connection.health !== "Connected" || !connection.lastCheckedAt) throw new RuntimeFailure("not_configured", "The connection needs a successful live capability check before execution.");
   validateArguments(tool.inputSchema, task.arguments);
   if (task.purpose === "harmless-test" && (tool.effect !== "read" || !tool.approvedForHarmlessTest)) throw new RuntimeFailure("approval_required", "A harmless test requires a reviewed read-only tool.", 403);
-  if (tool.effect !== "read") {
+  if (tool.effect !== "read" && !(task.purpose === 'source-retrieval' && reviewedPublicPageRead(connection,tool,task.arguments))) {
     const boundDigest = taskApprovalDigest(task,connection,tool);
     if (!task.writeApproval || task.writeApproval.approvedBy !== AUTHORIZED_EMAIL || task.writeApproval.taskDigest !== boundDigest) throw new RuntimeFailure("approval_required", "This exact task requires explicit administrator approval before any external mutation.", 403);
   }
@@ -91,6 +92,7 @@ export function createAgentRuntime(dependencies: {
       const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch, learning: reviews.agent }), limit);
       const result = sanitize(output.data, output.secretValues);
       record.result = result;
+      if(output.executedSchemaDigest)record.executedSchemaDigest=output.executedSchemaDigest;
       record.status = "succeeded";
       record.externalRequestReference = output.externalRequestReference ? String(sanitize(output.externalRequestReference, output.secretValues)).slice(0, 200) : null;
       evidence = latest.task.purpose === 'source-retrieval' ? [] : [{ id: randomUUID(), invocationId: record.id, missionId: record.missionId, taskId: record.taskId, agentId: record.agentId, connectionId: record.connectionId, toolId: record.toolId, collectedAt: new Date().toISOString(), digest: digest(result), data: result, validation: "pending", governance: initialEvidenceGovernance() }];

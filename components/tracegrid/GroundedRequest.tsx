@@ -13,11 +13,12 @@ import type { PrefillField } from '@/lib/tracegrid/intake/prefill-contracts';
 import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
 import { SourceInput,intakeRequest as jsonRequest } from './intake/SourceInput';
 import { readApiJson } from '@/lib/tracegrid/api-response';
+import { publicIntakeError } from '@/lib/tracegrid/intake/public-status';
 
 type Descriptor=typeof descriptorKeys[number];
 const labels:Record<PrefillField,string>={name:'mission name',description:'proposed objective',startDate:'start date',endDate:'end date',focus:'collection focus',keywords:'keywords',sourceScope:'source scope',timeZone:'time zone',features:'analytical outputs',expectedDeliverable:'deliverable',searchTargets:'search targets',priority:'priority',confidence:'required confidence target',outputLanguage:'output language'};
 const cueFingerprint=(mission:Mission)=>JSON.stringify([sourceKey(mission),requestSuggestionText(mission),missionRequestText(mission),scopeText({...mission,startDate:isChatField(mission,'startDate')?'':mission.startDate,endDate:isChatField(mission,'endDate')?'':mission.endDate,timeZone:isChatField(mission,'timeZone')?undefined:mission.timeZone})]);
-const errorMessage=(value:unknown)=>value instanceof Error?value.message:'The request could not be completed. Your edits are retained.';
+const errorMessage=(value:unknown)=>publicIntakeError(value);
 export function SourceFieldHint({mission,field,updateDraft}:{mission:Mission;field:PrefillField;updateDraft?:DraftUpdate}) {
  const fromRequest=isChatField(mission,field),fromSource=isAutoField(mission,field);
  if(!fromRequest&&!fromSource)return null;
@@ -61,7 +62,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    setSourceState({status:'loading',key});
    void enqueue(async()=>{
     if(cancelled)return;const result=await prepare('source-review',snapshot,reviewRetry>0&&sourceState.operation?.status==='blocked');if(cancelled)return;
-    if(result.status!=='completed'||!result.sourceReview){setSourceState({status:'error',key,operation:result,error:result.error||'The saved source review is still pending. Check it again; no additional generation will be started.'});return;}
+    if(result.status!=='completed'||!result.sourceReview){setSourceState({status:'error',key,operation:result,error:publicIntakeError(result.error,'The saved source review is still pending. Check it again; no additional generation will be started.')});return;}
     updateDraft(current=>applySourcePrefill(current,result.sourceReview!,result.id),'system');setSourceState({status:'complete',key,operation:result});
    }).catch(error=>{if(!cancelled)setSourceState({status:'error',key,error:errorMessage(error)});});
   },900);
@@ -74,7 +75,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   let cancelled=false;const snapshot=mission;const expected=fingerprint(snapshot);
   const timer=setTimeout(()=>{setContextState({status:'loading',key:cueKey});void enqueue(async()=>{
    if(cancelled||cueFingerprint(latest.current)!==cueKey)return;const result=await prepare('cues',snapshot);if(cancelled||cueFingerprint(latest.current)!==cueKey)return;
-   if(result.status!=='completed'||!result.qualification)throw new Error(result.error||'The context preview is pending. Send your request to check readiness.');
+   if(result.status!=='completed'||!result.qualification)throw new Error(publicIntakeError(result.error,'The context preview is pending. Send your request to check readiness.'));
    if(fingerprint(latest.current)!==expected)return;
    const next=applyChatPrefill(latest.current,result.qualification.chatUpdates);latest.current=next;if(next!==snapshot)updateDraft(next,'system');
    setContextState({status:'complete',key:cueFingerprint(next),result:result.qualification});
@@ -96,7 +97,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    if(!Object.entries(snapshot.features??defaultMissionFeatures).some(([id,enabled])=>id!=='export'&&enabled))throw new Error('Select at least one analytical output.');
    latest.current=snapshot;updateDraft(snapshot,'system');const expected=fingerprint(snapshot);
    const result=await enqueue(async()=>{if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed before review began. Send the current request when you are ready.');return prepare(operation,snapshot);});
-   if(result.status!=='completed'||!result.qualification)throw new Error(result.error||'This preparation is still pending. Check the saved review before starting another generation.');
+   if(result.status!=='completed'||!result.qualification)throw new Error(publicIntakeError(result.error,'This preparation is still pending. Check the saved review before starting another generation.'));
    if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');
    const prepared=applyChatPrefill(latest.current,result.qualification.chatUpdates);
    const next:Mission={...prepared,intake:{...prepared.intake,axiomEnabled:operation==='prompt',qualificationId:result.id,qualification:result.qualification,prompt:result.prompt,messages:[...(snapshot.intake?.messages??[]),{role:'assistant',content:result.qualification.answer}]}};
@@ -111,7 +112,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  const perform=(operation:'review'|'prompt'='review')=>{void send(operation).catch(()=>{});};
  const changeDetail=(descriptor:Descriptor,value:string)=>updateDraft(current=>({...current,intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,details:{...current.intake?.details,[descriptor]:value}}}));
  const available=!disabled&&ready;
- return <><SourceInput disabled={disabled||!!busy} onBusyChange={setIngesting}/><section aria-label="Ground the request" className="overflow-hidden rounded-3xl border border-violet-500/20 bg-slate-950/40">
+ return <><SourceInput disabled={disabled||!!busy} onBusyChange={setIngesting} reviewProgress={sourceState.key===key?sourceState.status:'idle'}/><section aria-label="Ground the request" className="overflow-hidden rounded-3xl border border-violet-500/20 bg-slate-950/40">
   <div className="flex items-start justify-between gap-4 border-b border-slate-700/50 p-5 sm:px-8"><div className="flex items-center gap-3"><span className="rounded-xl border border-violet-400/20 bg-violet-500/10 p-3 inline-flex"><MessageSquare className="h-5 w-5 text-violet-300" /></span><div><h2 className="text-sm font-semibold text-white">Request workspace</h2><p className="mt-1 text-xs text-slate-400">Optional chat · describe your intended outcome, or fill in Mission settings directly.</p></div></div><button type="button" aria-label="Clear request conversation" disabled={!available||!!busy} onClick={()=>{setRequestError('');updateDraft(current=>({...current,intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,draft:'',messages:[],details:{}}}));}} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white disabled:opacity-40"><RotateCcw className="h-4 w-4" /></button></div>
   <div className="space-y-5 p-5 sm:p-8">
    <div className="flex flex-wrap gap-2 text-[10px] text-slate-400"><span className="max-w-full break-words rounded-full border border-slate-700/60 bg-white/5 px-3 py-1.5">{text.length>=20?mission.contentSource?.name||'Pasted source':'Request only · no attached evidence'}</span><span className="rounded-full border border-slate-700/60 bg-white/5 px-3 py-1.5">{featureCount} features selected</span><span className="rounded-full border border-slate-700/60 bg-white/5 px-3 py-1.5">TraceGrid Intelligence</span></div>

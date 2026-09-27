@@ -17,21 +17,28 @@ import { createConductorHandler } from '../lib/tracegrid/conductor/handler';
 import type { createConductorService } from '../lib/tracegrid/conductor/service';
 import { administrator } from './runtime-fixtures';
 import { projectedSource } from '../lib/tracegrid/source-retrieval/store';
+import { readerFixture } from './source-reader-fixtures';
+import { reviewedPublicPageRead,singlePageArguments } from '../lib/tracegrid/source-retrieval/public-read-contract';
+import { authorizeTask } from '../lib/tracegrid/runtime/engine';
+import { intakeCapabilityReview } from '../lib/tracegrid/intake/capabilities';
+import { emptyMission } from '../lib/tracegrid/intelligence-types';
+import { publicIntakeError,publicRetrievalNotice } from '../lib/tracegrid/intake/public-status';
 const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
 const url='https://news.example.org/article';
 const text='The city transit agency published a public report about ferry service in Seattle. The report describes planned maintenance and alternate routes for residents during September 2026.';
-function environment(options:{direct?:typeof retrievePublicSource;fail?:SourceProvider[];timeout?:SourceProvider;revocation?:boolean;malformed?:unknown;realSelection?:boolean;invocationMs?:number}={}) {
+function environment(options:{direct?:typeof retrievePublicSource;fail?:SourceProvider[];timeout?:SourceProvider;revocation?:boolean;malformed?:unknown;realSelection?:boolean;invocationMs?:number;extraReaders?:boolean}={}) {
   const initial=seedCommit();initial.state.missions=[];initial.state.tasks=[];initial.state.agents=[{id:'a1',name:'Conductor',role:'Oversight',enabled:true,missionIds:[],configuration:{}},{id:'a3',name:'Collector',role:'Collection',enabled:true,missionIds:[],configuration:{}}];
   initial.state.connections=[];initial.state.tools=[];initial.state.grants=[];
-  for(const provider of ['notte','rtrvr'] as const){const connectionId=`controlled-${provider}`;const inputSchema={type:'object',properties:{url:{type:'string'}},required:['url'],additionalProperties:false};
+  if(options.extraReaders)initial.state.toolAccess=[{scope:'search1api-mcp',agentId:'a3',enabled:true}];
+  for(const provider of (options.extraReaders?['notte','rtrvr','search1api','customjs']:['notte','rtrvr']) as SourceProvider[]){const connectionId=`controlled-${provider}`;const inputSchema={type:'object',properties:{url:{type:'string'}},required:['url'],additionalProperties:false};
     initial.state.connections.push({id:connectionId,providerId:`${provider}-mcp`,name:`Controlled ${provider}`,kind:'mcp',transport:'streamable-http',endpoint:provider==='notte'?'https://api.notte.cc/mcp/':'https://mcp.rtrvr.ai/',enabled:true,revision:1,credential:{kind:'worker',alias:connectionId,audience:provider==='notte'?'https://api.notte.cc/mcp/':'https://mcp.rtrvr.ai/',provider:`${provider}-mcp`},health:'Connected',lastCheckedAt:new Date().toISOString(),error:null});
     initial.state.tools.push({id:`controlled-${provider}-reader`,connectionId,connectionRevision:1,remoteName:`controlled_${provider}_public_reader`,title:'Controlled single-page reader',inputSchema,schemaDigest:digest(inputSchema),effect:'read',approvedForHarmlessTest:false,available:true,source:'mcp-discovery'});
     initial.state.grants.push({agentId:'a3',connectionId,toolId:`controlled-${provider}-reader`,enabled:true,connectionRevision:1,schemaDigest:digest(inputSchema)});
   }
   const rows:Commit[]=[initial];const journal:Journal={async head(){return structuredClone(rows.at(-1)!);},async append(commit){if(commit.version!==rows.at(-1)!.version+1)throw Error('CAS');rows.push(structuredClone(commit));},async completions(id){return structuredClone(rows.flatMap(row=>row.completion&&(!id||row.completion.invocation.id===id)?[row.completion]:[]));}};
   const learning=controlledLearning(['a1','a3']);const store=createDurableStore(journal,learning);const calls:SourceProvider[]=[];
-  const select:typeof selectPublicReader=(state,provider,address)=>{const tool=state.tools.find(item=>item.id===`controlled-${provider}-reader`)!;const connection=state.connections.find(item=>item.id===tool.connectionId)!;if(!state.grants.some(item=>item.toolId===tool.id&&item.enabled)||tool.effect!=='read')return 'Controlled reader is not authorized.';return {provider,agentId:'a3',connectionId:connection.id,toolId:tool.id,connectionRevision:connection.revision,schemaDigest:tool.schemaDigest,arguments:{url:address}};};
-  const adapter:ToolAdapter={async check(){throw Error('No discovery operation should be requested by recovery.');},async execute(connection,_tool,args,permit){if(options.revocation)rows.at(-1)!.state.grants=[];await permit.beforeDispatch();const provider=connection.providerId!.startsWith('notte')?'notte':'rtrvr';calls.push(provider);assert(permit.learning?.reviewedAt);assert.deepEqual(args,{url});if(options.timeout===provider)throw new RuntimeFailure('timeout','Controlled uncertain browser outcome',504);if(options.fail?.includes(provider))throw new RuntimeFailure('mcp_error','The MCP tool returned isError=true. The task was not successful.',502);return {data:options.malformed??{title:'Transit report',text,finalUrl:url,url}};}};
+  const select:typeof selectPublicReader=(state,provider,address)=>{const tool=state.tools.find(item=>item.id===`controlled-${provider}-reader`);if(!tool)return 'Controlled reader is unavailable.';const connection=state.connections.find(item=>item.id===tool.connectionId)!;if(!state.grants.some(item=>item.toolId===tool.id&&item.enabled)||tool.effect!=='read')return 'Controlled reader is not authorized.';return {provider,agentId:'a3',connectionId:connection.id,toolId:tool.id,connectionRevision:connection.revision,schemaDigest:tool.schemaDigest,arguments:{url:address}};};
+  const adapter:ToolAdapter={async check(){throw Error('No discovery operation should be requested by recovery.');},async execute(connection,_tool,args,permit){if(options.revocation)rows.at(-1)!.state.grants=[];await permit.beforeDispatch();const provider=connection.providerId!.replace(/-mcp$/,'') as SourceProvider;calls.push(provider);assert(permit.learning?.reviewedAt);assert.deepEqual(args,{url});if(options.timeout===provider)throw new RuntimeFailure('timeout','Controlled uncertain browser outcome',504);if(options.fail?.includes(provider))throw new RuntimeFailure('mcp_error','The MCP tool returned isError=true. The task was not successful.',502);return {data:options.malformed??{title:'Transit report',text,finalUrl:url,url}};}};
   const adapters={mcp:adapter,api:adapter,managed:adapter};
   const service=createSourceRetrievalService({store,adapters,direct:options.direct,select:options.realSelection?selectPublicReader:select,inspect:async(value)=>({url:value,resolvedUrl:value,status:403}),parse:(data,requested,final)=>parseBrowserPage(data,requested,final,async()=>{}),invocationMs:options.invocationMs});
   return {store,journal,learning,rows,calls,adapters,service,get state(){return rows.at(-1)!.state;}};
@@ -68,12 +75,12 @@ test('source recovery uses existing exact grants, creates no qualified mission o
 test('rtrvr confirmed failure is followed by exactly one Notte attempt',async()=>{
  const env=environment({fail:['rtrvr']});const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['rtrvr','notte']);assert.deepEqual(result.attempts.map(item=>item.status),['failed','succeeded']);for(const attempt of result.attempts){assert(attempt.taskId&&attempt.invocationId&&attempt.agentId&&attempt.toolId&&attempt.connectionId&&attempt.startedAt&&attempt.finishedAt);}assert(browserSourceResponseSchema.safeParse(result).success);
 });
-test('final failure requires actual confirmed failed invocations from both providers',async()=>{
- const env=environment({fail:['rtrvr','notte']});const result=await retrieve(env);assert.equal(result.status,'failed');assert.deepEqual(env.calls,['rtrvr','notte']);assert.equal(result.source,undefined);
+test('final failure requires confirmed failures from the complete reader sequence',async()=>{
+ const env=environment({fail:['rtrvr','notte','search1api','customjs'],extraReaders:true});const result=await retrieve(env);assert.equal(result.status,'failed');assert.deepEqual(env.calls,['rtrvr','notte','search1api','customjs']);assert.equal(result.source,undefined);
  const missing=environment({fail:['notte']});missing.state.grants=missing.state.grants.filter(item=>item.connectionId.includes('notte'));const blocked=await retrieve(missing);assert.equal(blocked.status,'blocked');assert.equal(blocked.attempts[0].provider,'rtrvr');assert.equal(blocked.attempts[0].status,'unavailable');assert.equal(blocked.attempts[0].invocationId,undefined);assert.deepEqual(missing.calls,['notte']);
 });
 test('missing grants and unsupported session tools stay unavailable without changing the registry',async()=>{
- const env=environment();env.state.grants=[];const before=digest([env.state.connections,env.state.tools,env.state.grants]);const result=await retrieve(env);assert.equal(result.status,'blocked');assert.deepEqual(result.attempts.map(item=>item.status),['unavailable','unavailable']);assert.equal(env.calls.length,0);assert.equal(env.state.invocations.length,0);assert.equal(digest([env.state.connections,env.state.tools,env.state.grants]),before);
+ const env=environment();env.state.grants=[];const before=digest([env.state.connections,env.state.tools,env.state.grants]);const result=await retrieve(env);assert.equal(result.status,'blocked');assert.deepEqual(result.attempts.map(item=>item.status),['unavailable','unavailable','unavailable','unavailable']);assert.equal(env.calls.length,0);assert.equal(env.state.invocations.length,0);assert.equal(digest([env.state.connections,env.state.tools,env.state.grants]),before);
  const liveContract={...env.state.tools[0],remoteName:'browser_scrape',inputSchema:{type:'object',properties:{browser_id:{type:'string'}},required:['browser_id']}};assert.equal(publicReadArguments('notte',liveContract,url),null);assert.match(selectPublicReader(env.state,'notte',url) as string,/no registered single-call/);
 });
 test('a public-page call grants the reader when the agent has no prior permission',async()=>{
@@ -138,4 +145,34 @@ test('oversize and unsupported direct sources cannot dispatch browser recovery',
 });
 test('confirmed direct unreadability permits governed recovery, uncertainty never repeats either path',async()=>{
  let calls=0;const env=environment({timeout:'rtrvr',direct:async()=>{calls++;throw new RecoverableSourceError('Unreadable shell');}});const id=randomUUID();const result=await env.service.retrievePublic(caller,id,'shell',url);assert.equal(result.status,'indeterminate');assert.deepEqual(env.calls,['rtrvr']);assert.equal(calls,1);assert.deepEqual(await env.service.retrievePublic(caller,id,'shell',url),result);assert.equal(calls,1);
+});
+test('installed reader contracts are authorized only for exact source reads, never account actions',async()=>{
+ for(const provider of ['rtrvr','search1api'] as const){const {connection,tool}=readerFixture(provider);const env=environment({realSelection:true});env.state.connections=[connection];env.state.tools=[tool];env.state.grants=[];env.state.agents.push({id:'a7',name:'Entity Research Agent',role:'Research',enabled:true,missionIds:[],configuration:{}});
+ const selection=selectPublicReader(env.state,provider,url);assert.notEqual(typeof selection,'string',tool.schemaDigest);if(typeof selection==='string')continue;
+ assert(reviewedPublicPageRead(connection,tool,selection.arguments));assert.equal(tool.effect,'unknown');
+ for(const extra of [{webhooks:[]},{authToken:'unapproved'},{commands:[{action:'click'}]}])assert.equal(reviewedPublicPageRead(connection,tool,{...selection.arguments,...extra}),false);
+ const changed={...tool,inputSchema:{...tool.inputSchema,description:'changed'}};changed.schemaDigest=digest(changed.inputSchema);assert.equal(reviewedPublicPageRead(connection,changed,selection.arguments),false);
+ assert.equal(reviewedPublicPageRead({...connection,endpoint:'https://other.example.org'},tool,selection.arguments),false);
+ if(provider==='rtrvr'){const begun=await env.store.sourceBegin(caller,randomUUID(),'reviewed',url);const taskId=await env.store.sourceTask(caller,begun.record.id,begun.record.token,selection);const actor={subject:caller.subject,email:'',role:'worker' as const,missionId:begun.record.id,taskId};const context=await env.store.loadTask(taskId,actor);assert(context);assert.doesNotThrow(()=>authorizeTask(context,actor));assert.throws(()=>authorizeTask({...context,task:{...context.task,purpose:'collection'}},actor),{code:'approval_required'});}
+ }
+});
+test('the installed reader completes a real-shaped response and replays without additional dispatch',async()=>{
+ const env=environment({realSelection:true});const {connection,tool}=readerFixture();env.state.connections=[connection];env.state.tools=[tool];env.state.grants=[];
+ let calls=0;env.adapters.mcp.execute=async(_c,_t,args,permit)=>{await permit.beforeDispatch();calls++;assert.deepEqual(args,singlePageArguments(url));return {data:{content:[{type:'text',text:JSON.stringify({success:true,tabs:[{url,title:'Transit report',status:'success',content:text}]})}]},executedSchemaDigest:tool.schemaDigest};};
+ const id=randomUUID();const result=await retrieve(env,id);assert.equal(result.status,'retrieved');assert.equal(result.source?.text,text);assert.equal(result.attempts[0].agentId,'a3');assert.deepEqual(await retrieve(env,id),result);assert.equal(calls,1);assert.equal((await env.journal.completions())[0].invocation.executedSchemaDigest,tool.schemaDigest);
+ env.state.toolAccess=[{scope:'rtrvr-mcp',agentId:'a3',enabled:false}];assert.equal(typeof selectPublicReader(env.state,'rtrvr',url),'string');
+});
+test('reader envelopes reject access checks, wrong pages, truncation and multiple results',async()=>{
+ const tab={url,title:'Transit report',status:'success',content:text};
+ for(const data of [{success:true,tabs:[{...tab,title:'Access Denied'}]},{success:true,tabs:[{...tab,status:'error'}]},{success:true,tabs:[{...tab,url:'https://other.example.org'}]},{success:true,tabs:[tab],metadata:{outputTooLarge:true}},{success:true,tabs:[tab],metadata:{responseRef:'partial'}},{success:true,tabs:[tab,tab]}])await assert.rejects(()=>parseBrowserPage(data,url,url,async()=>{}));
+ const html=`<html><head><title>Transit report</title></head><body><main><p>${text}</p></main></body></html>`;const envelope={content:[{type:'text',text:`HTML scraped successfully from ${url}. Length: ${html.length} characters.\n\n${html}`}]};
+ assert.match((await parseBrowserPage(envelope,url,url,async()=>{},'customjs')).text,/ferry service/);await assert.rejects(()=>parseBrowserPage(envelope,url,url,async()=>{}));
+});
+test('all MCP capabilities inform every intake type without invented execution or permission',()=>{
+ const env=environment();const {connection,tool}=readerFixture();env.state.connections.push(connection);env.state.tools.push(tool);
+ for(const kind of ['url','file','text'] as const){const mission={...structuredClone(emptyMission),contentSource:{kind,url,name:'Report',text}};const result=intakeCapabilityReview(env.state,mission);assert.equal(result.input,kind);assert.equal(result.connections.flatMap(c=>c.tools).length,env.state.tools.length);assert(result.connections.flatMap(c=>c.tools).every(t=>t.executed===false));}
+ assert.equal(env.state.tools.at(-1)?.effect,'unknown');assert.equal(env.calls.length,0);
+});
+test('public notices never echo provider names, HTML, JSON or internal exceptions',()=>{
+ for(const detail of ['Notte rtrvr Teable {"stack":"raw"}','HTTP 403 <html>Access denied</html>','schema invalid at tools[0]']){const notice=publicRetrievalNotice({status:'blocked',blockers:[detail]});assert.doesNotMatch(notice,/Notte|rtrvr|Teable|<html>|stack|tools\[/i);assert.doesNotMatch(publicIntakeError(new Error(detail)),/Notte|rtrvr|Teable|<html>|stack|tools\[/i);}
 });
