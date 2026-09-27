@@ -27,3 +27,27 @@ test('the mission tool map keeps renderable MCP tools and drops provider-app too
   assert.deepEqual(catalog.tools.map(tool => tool.id).sort(), ['cloud', 'crawl']);
   assert.equal(catalog.agents.find(agent => agent.id === 'a3')?.toolIds.includes('chrome'), false);
 });
+
+test('the mission tool map enables every renderable MCP tool for the Mission Commander and Planning Agent', () => {
+  const commanded = {
+    ...state,
+    agents: [
+      ...state.agents,
+      { id: 'a1', name: 'Mission Conductor', role: 'Command', enabled: true, missionIds: [], configuration: {} },
+      { id: 'a2', name: 'Planning Agent', role: 'Planning', enabled: true, missionIds: [], configuration: {} },
+    ],
+  } as unknown as RuntimeState;
+  const rows = renderableMcpTools(commanded);
+  for (const row of rows) {
+    assert.equal(row.agentIds.includes('a1'), true);
+    assert.equal(row.agentIds.includes('a2'), true);
+  }
+  assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a7'), false);
+  assert.equal(rows.find(row => row.remoteName === 'crawl')?.agentIds.includes('a3'), false);
+  const catalog = planningCatalog(commanded, 8, rows);
+  assert.equal(catalog.agents.some(agent => agent.id === 'a1'), false);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds.sort(), ['cloud', 'crawl']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a3')?.toolIds, ['cloud']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a7')?.toolIds, ['crawl']);
+  assert.match(catalog.selectionRule, /Mission Commander and the Planning Agent/);
+});

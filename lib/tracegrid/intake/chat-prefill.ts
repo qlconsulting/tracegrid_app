@@ -1,6 +1,6 @@
 import type { Mission } from '../intelligence-types';
 import { proposedKeywords,searchTargetsText } from '../search-hints';
-import { exactQuote,isAutoField,emptyPrefillField,clearPrefillField } from './prefill';
+import { conductorMayFill,exactQuote,isAutoField,emptyPrefillField,clearPrefillField } from './prefill';
 import { coherentSpan } from './coherence';
 import { acceptedDeliverable, acceptedFeatures, acceptedFocus, acceptedScope, clearRequested, quotedDateAllowed } from './suggestion-grounding';
 import { chatUpdatesSchema,prefillFields,type ChatUpdates,type PrefillField } from './prefill-contracts';
@@ -50,7 +50,7 @@ export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undef
  return updates;
 }
 function canUpdate(mission:Mission,field:PrefillField){
- if(mission.intake?.humanFields?.includes(field))return false;
+ if(!conductorMayFill(mission,field))return false;
  return isChatField(mission,field)||isAutoField(mission,field)||emptyPrefillField(mission,field);
 }
 /** Server and browser use the same deterministic merge, preserving manual fields and deliberate blanks. */

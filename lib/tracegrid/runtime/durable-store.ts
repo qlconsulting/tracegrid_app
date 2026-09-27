@@ -3,6 +3,7 @@ import { grantCalledTool } from "./call-grant";
 import { authorizeTask, requireAdministrator } from "./engine";
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type Invocation, type RuntimeStore, type TaskContext } from "./contracts";
 import { digest } from "./validation";
+import { preserveHumanLocks } from "../intake/prefill";
 import { workspaceSchema, workspacePatchSchema, type Commit, type Completion, type Journal, type RuntimeState, type Workspace } from "./persistence-types";
 import { authorizeDestination } from "./network";
 import { CONDUCTOR_ID, configurationDigest, conductorMethod, learningEntry, readLearningScope, reviewMethod, reviewReceipt, toolMethod, type LearningRepository, type Methodology, type CognitiveRun } from './learning';
@@ -271,6 +272,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
         return await atomic("save-workspace", state => {
           if(revision!==undefined)assertWorkspaceRevision(state.workspace,revision);
           if(state.workspace.activeMissionId&&(patch.draft||patch.plan!==undefined))throw new RuntimeFailure('task_busy','The current mission owns this workspace. Finish, cancel or reconcile it before editing the next draft.',409);
+          if(patch.draft)patch.draft=preserveHumanLocks(state.workspace.draft,patch.draft);
           const workspace = workspaceSchema.parse({ ...state.workspace, ...patch,revision:(state.workspace.revision??0)+1 }) as Workspace;
           if(patch.plan||patch.briefing)archiveWorkspace(state,actor.subject,'Plan or report replaced');
           if (!hasKnownSkillAgents(workspace.draft, state.agents) || (workspace.plan && !hasKnownSkillAgents(workspace.plan.mission, state.agents))) throw new RuntimeFailure('invalid_arguments', 'Choose an existing agent for every mission skill assignment.', 400);

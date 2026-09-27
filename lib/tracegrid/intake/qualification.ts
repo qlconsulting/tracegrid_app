@@ -4,7 +4,7 @@ import { missionWindow } from './window';
 import { groundChatUpdates,isChatField,requestSuggestionText } from './chat-prefill';
 import { absorbReportedSubject, completeCoreSuggestions, completeSupportedIntake } from './suggestion-completion';
 import { coherentCue, coherentSpan } from './coherence';
-import { currentSourceReview,isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
+import { cueIsHumanLocked,currentSourceReview,isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
 const clean=(value:string)=>value.replace(/\s+/g,' ').trim();
 const hasQuote=(haystack:string,quote:string)=>clean(quote).length>=3&&clean(haystack).toLowerCase().includes(clean(quote).toLowerCase());
 import { searchTargetsText } from '../search-hints';
@@ -27,13 +27,13 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  const parsed=qualificationModelSchema.parse(value);const request=missionRequestText(mission);const source=sourceText(mission);const scope=scopeText(mission);const descriptors={...parsed.descriptors};
  for(const key of descriptorKeys){
   const explicit=mission.intake?.details?.[key]?.trim();
-  if(Object.prototype.hasOwnProperty.call(mission.intake?.details??{},key)){descriptors[key]=!explicit||explicit.length<3||unknown.test(explicit)||!coherentCue(explicit)?null:{value:explicit.slice(0,600),quote:explicit,origin:'request'};continue;}
+  if(cueIsHumanLocked(mission,key)){descriptors[key]=!explicit||explicit.length<3||unknown.test(explicit)||!coherentCue(explicit)?null:{value:explicit.slice(0,600),quote:explicit,origin:'request'};continue;}
   const item=descriptors[key];if(!item)continue;
   const corpus=item.origin==='request'?[request,requestSuggestionText(mission)].join('\n\n'):item.origin==='source'?source:key==='when'?scope:'';
   if(unknown.test(item.value.trim())||!hasQuote(corpus,item.quote)||!coherentCue(item.value))descriptors[key]=null;
  }
- if(!Object.prototype.hasOwnProperty.call(mission.intake?.details??{},'when')&&scope&&!descriptors.when&&coherentCue(scope))descriptors.when={value:scope,quote:scope,origin:'scope'};
- const explicit=new Set(descriptorKeys.filter(key=>Object.prototype.hasOwnProperty.call(mission.intake?.details??{},key)));
+ if(!cueIsHumanLocked(mission,'when')&&scope&&!descriptors.when&&coherentCue(scope))descriptors.when={value:scope,quote:scope,origin:'scope'};
+ const explicit=new Set(descriptorKeys.filter(key=>cueIsHumanLocked(mission,key)));
  const review=currentSourceReview(mission);
  if(review){for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&review.descriptors[key])descriptors[key]=review.descriptors[key];}}
  const suggestionSource=requestSuggestionText(mission);
@@ -48,7 +48,21 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  const questions:Record<typeof descriptorKeys[number],string>={who:'Who should this mission examine?',what:'What activity, issue or change should be examined?',when:'What time period matters?',where:'Which location or market should the mission cover?',why:'Which decision or outcome should this inform?'};
  const clarifications=objectiveCoherent?[...missing.slice(0,Math.max(0,3-count)).map(key=>questions[key])]:[objective?'Rewrite the objective as a meaningful request. Nonsense cannot start a run.':'What should TraceGrid investigate or produce for you?',...missing.slice(0,2).map(key=>questions[key])];
  const chatUpdates=Object.keys(suggestions.suggestions).length||suggestions.clearFields?.length?suggestions:undefined;
- return {...parsed,chatUpdates,descriptors,objective,objectiveQuote,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. You can refine the mission further or continue.`:clarifications.join(' ')};
+ return {...parsed,chatUpdates,descriptors,objective,objectiveQuote,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. Three of five cues are enough to run. Plan alignment becomes more accurate as more intake is filled. This is separate from the information confidence scale. You can refine the mission further or continue.`:clarifications.join(' ')};
+}
+/** Messages that do not block a run once three of five cues are grounded. Locked empty fields stay empty. */
+export const fieldsBeyondTheRunRule=new Set(['Enter a mission name.','Describe the mission in at least 20 characters.','Select at least one collection focus.','Select at least one analytical output.','Select at least one source category or use All sources.']);
+/** A coherent objective plus three stored Who, What, When, Where and Why cues is enough to run. */
+export function meetsThreeOfFive(mission:Mission){
+ const request=executionRequestText(mission);
+ if(!coherentSpan(request))return false;
+ if((mission.intake?.qualification?.ready??false)&&(mission.intake?.qualification?.count??0)>=3)return true;
+ let count=0;
+ for(const key of descriptorKeys){
+  if(cueIsHumanLocked(mission,key)){const explicit=mission.intake?.details?.[key]?.trim()??'';if(explicit.length>=3&&!unknown.test(explicit)&&coherentCue(explicit))count+=1;continue;}
+  if(currentSourceReview(mission)?.descriptors[key])count+=1;
+ }
+ return count>=3;
 }
 /** Changes to intent, sources, scope, requested outputs or skills invalidate prior qualification/prompt receipts. */
-export function intakeSnapshot(mission:Mission){return {...mission,intake:{axiomEnabled:mission.intake?.axiomEnabled??false,...(mission.intake?.windowTimes?{windowTimes:mission.intake.windowTimes}:{}),...(mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request'?{directRequest:mission.intake.sourceDrafts.request}:{}),draft:mission.intake?.draft??'',details:mission.intake?.details??{},autoFields:mission.intake?.autoFields??[],...(mission.intake?.chatFields?{chatFields:mission.intake.chatFields}:{}),humanFields:mission.intake?.humanFields??[],messages:(mission.intake?.messages??[]).filter(message=>message.role==='user')},contentSource:mission.contentSource??null,supportingMaterial:mission.supportingMaterial??''};}
+export function intakeSnapshot(mission:Mission){return {...mission,intake:{axiomEnabled:mission.intake?.axiomEnabled??false,...(mission.intake?.windowTimes?{windowTimes:mission.intake.windowTimes}:{}),...(mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request'?{directRequest:mission.intake.sourceDrafts.request}:{}),draft:mission.intake?.draft??'',details:mission.intake?.details??{},autoFields:mission.intake?.autoFields??[],...(mission.intake?.chatFields?{chatFields:mission.intake.chatFields}:{}),humanFields:mission.intake?.humanFields??[],...(mission.intake?.humanCues?.length?{humanCues:mission.intake.humanCues}:{}),messages:(mission.intake?.messages??[]).filter(message=>message.role==='user')},contentSource:mission.contentSource??null,supportingMaterial:mission.supportingMaterial??''};}

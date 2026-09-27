@@ -1,0 +1,51 @@
+# Command tool authority lock (hard)
+
+The Mission Commander and Planning Agent tool and skill authority is hard-governing logic. **Nothing here may be altered, weakened, or circumvented inside Cursor or Teable without strict written approval from the repository owner.**
+
+## Scope of the lock
+
+The following file is governed and its SHA-256 hash is enforced by `tests/tracegrid-command-tool-authority-lock.test.ts`:
+
+| Path | Purpose |
+| --- | --- |
+| `lib/tracegrid/governance/command-tool-authority.ts` | Hard-coded command-agent tool map membership, skill authority, and execution tasking. |
+
+Any edit to that file — including whitespace, comments, or reformatting — changes its SHA-256 hash and the lock test will fail. The failing hash test blocks CI. That block is intentional. It exists so no automated tool (Cursor agent, Teable automation, or any downstream integration) can silently drift this rule.
+
+Call sites outside this file still have to keep the rule wired. The lock test checks that tool access uses `commandAgentHoldsMcp`, the mission tool map uses `commandMapAgentIds`, skill resolution uses `commandAgentSkillIds`, mission assignment uses `assignmentAllowed`, and execution guidance includes `COMMAND_TOOL_RULE`. Those call sites may change for other reasons. Removing the rule call is a lock violation.
+
+## What the rule requires
+
+- The Mission Commander (`a1`) and the Planning Agent (`a2`) are enabled for every connected TraceGrid MCP tool that the mission tool map can render.
+- Those two agents are enabled for every built-in skill. A mission skill assignment, an empty override, or a saved selection cannot remove one.
+- Every other agent keeps the tools and skills specified for that agent today. Catalog listings, validation inheritance, and explicit administrator rows stay in force for those agents.
+- Provider-app tools whose results TraceGrid cannot render stay out of the mission tool map.
+- During execution, after the owner has accepted the plan, the Mission Commander may task another enabled agent with a connected MCP tool when the commander deems that necessary. That assignment is the decision. It does not rewrite the standing per-agent specification.
+- A specialist grant that is explicitly disabled stays disabled. The commander does not call a revoked specialist tool.
+- An access override cannot remove a connected MCP tool or a built-in skill from the Mission Commander or the Planning Agent.
+
+## What is prohibited without strict owner approval
+
+- Removing the Mission Commander or Planning Agent from a connected, renderable MCP tool.
+- Removing a built-in skill from either command agent through configuration, a mission assignment, or an empty override.
+- Giving every specialist every MCP tool as a standing assignment.
+- Letting a tool-access override, a disabled grant, or a Teable edit take a connected MCP tool away from a command agent.
+- Tasking a specialist with another agent's tool before plan acceptance, or with a tool that is not a connected MCP tool.
+- Rewriting `lib/tracegrid/governance/command-tool-authority.ts`.
+
+## What is permitted with strict owner approval
+
+- Changing the governed file when the repository owner has given strict written approval for that exact change. The SHA-256 hash in `tests/tracegrid-command-tool-authority-lock.test.ts` must be updated in the same commit.
+- Adding a caller that keeps the existing rule. The governed file itself does not change.
+
+## How the lock is enforced
+
+`tests/tracegrid-command-tool-authority-lock.test.ts` computes the SHA-256 of the governed file and compares it to a frozen constant. The test fails with a clear diff whenever the file changes. The `test:command-tool-authority` npm script exists so any CI job or pre-merge check can run just this test.
+
+If a Cursor agent proposes a change to the governed file, CI blocks the PR. If a Teable automation attempts to write the governed file, the write must go through a human-approved pull request that includes the corresponding test hash update. There is no other path. Teable automations must not edit this file directly.
+
+## How to request an approved change
+
+1. Open a draft pull request that describes exactly which governed behavior must change and why.
+2. Update `tests/tracegrid-command-tool-authority-lock.test.ts` with the new SHA-256 hash in the same commit.
+3. Wait for the repository owner's strict written approval. Approvals are commit-scoped; a prior approval does not authorise a subsequent change.

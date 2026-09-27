@@ -10,6 +10,14 @@ import { seedCommit } from './storage-fixtures';
 
 const createDurableStore = (journal: Journal) => durableStore(journal, controlledLearning());
 
+test('command agents hold every catalog MCP tool and an override cannot remove it', () => {
+  assert.equal(agentMayUse('rtrvr-mcp', 'a1'), true);
+  assert.equal(agentMayUse('search1api-mcp', 'a2'), true);
+  assert.equal(agentMayUse('rtrvr-mcp', 'a1', [{ scope: 'rtrvr-mcp', agentId: 'a1', enabled: false }]), true);
+  assert.equal(agentMayUse('rtrvr-api', 'a1'), false);
+  assert.equal(agentMayUse('rtrvr-mcp', 'a7'), false);
+});
+
 test('validation inherits collector tools and an administrator can change later access', async () => {
   assert.equal(agentMayUse('rtrvr-mcp', 'a6'), true);
   assert.equal(agentMayUse('rtrvr-api', 'a6'), true);

@@ -4,12 +4,13 @@ import type { createDurableStore } from '../runtime/durable-store';
 import { RuntimeFailure, type Identity } from '../runtime/contracts';
 import { assertSameOriginBrowserRequest } from '../runtime/request-policy';
 import { sanitize, safeFailure } from '../runtime/sanitize';
-import { missionSchema } from '../intelligence-types';
+import { missionDraftSchema } from '../intelligence-types';
 import { readConductorBody, traceGridCaller } from './auth';
 import { withConductorScope } from './scope';
 import { withWorkspaceSession } from '../runtime/session-workspace';
 import { localMissionInput } from './local-input';
 import { stripSuggestionLabels, withoutSuggestionLabels } from '../intake/suggestion-labels';
+import { connectedMcpProviders, refreshOptimization } from '../intake/mission-optimize';
 import { projectedRun } from './store';
 import { terminal } from './contracts';
 import { repositoryFromRun } from '../mission-repository';
@@ -18,7 +19,7 @@ import type { createInteractiveConductor } from './interactive';
 
 const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
-  z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionSchema,revision:z.number().int().nonnegative().optional()}).strict(),
+  z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionDraftSchema,revision:z.number().int().nonnegative().optional()}).strict(),
   z.object({action:z.literal('cancel'),runId}).strict(),
   z.object({action:z.literal('reconcile'),runId,reason:z.string().trim().min(10).max(2000)}).strict(),
   z.object({action:z.literal('conclude'),runId,status:z.enum(['blocked','escalated','conditional']),reason:z.string().trim().min(10).max(2000)}).strict(),
@@ -69,7 +70,8 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         const action=input.data;
         if(action.action==='start') {
           const qualified=action.mission.intake?await store.intakeReady(actor,action.mission):undefined;
-          const mission=withoutSuggestionLabels(action.mission);
+          const labeled=withoutSuggestionLabels(action.mission);
+          const mission=labeled.intake?.optimization?refreshOptimization(labeled,connectedMcpProviders((await store.conductorSnapshot(caller)).connections)):labeled;
           const missionInput=localMissionInput(mission);if(qualified?.qualification?.objective)missionInput.missionRequest.objective=stripSuggestionLabels(qualified.qualification.objectiveQuote??qualified.qualification.objective);
           const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,mission,action.revision);
           return inMissionWorkspace(caller,reservation.record.run.id,async()=>reply(await service.view(caller,reservation.record.run.id)));

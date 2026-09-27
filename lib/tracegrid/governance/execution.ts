@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import packageData from './execution-v1.json';
 import { PROVIDERS } from '../provider-catalog';
+import { COMMAND_TOOL_RULE } from './command-tool-authority';
 import { agentMayUse, connectionScope } from '../tool-access';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { RuntimeFailure } from '../runtime/contracts';
@@ -38,11 +39,11 @@ export function executionGuidance(agentId:string, state?: Pick<RuntimeState, 'to
   const pack=executionGovernancePackage();
   const access=state?.toolAccess??[];
   const catalog=PROVIDERS.filter(provider=>agentMayUse(provider.id,agentId,access)).map(provider=>({id:provider.id,name:provider.name,purpose:provider.description}));
-  const custom=(state?.connections??[]).filter(connection=>!connection.providerId&&agentMayUse(connectionScope(connection),agentId,access)).map(connection=>({id:connection.id,name:connection.name,purpose:'Tools discovered on this connection follow the agents selected for it.'}));
+  const custom=(state?.connections??[]).filter(connection=>!connection.providerId&&agentMayUse(connectionScope(connection),agentId,access,connection.kind==='mcp')).map(connection=>({id:connection.id,name:connection.name,purpose:'Tools discovered on this connection follow the agents selected for it.'}));
   return { version:pack.version, references:pack.documents.map(({id,sha256})=>({id,sha256})), loop:agentLoop,
     contextOrder:['Current task','Mission-specific RAG','Agent specification','Behavioral documentation','System prompt','Skills','Assigned tools','Authorized conduits and sources'],
     role:roleAddenda[agentId]??'Follow the assigned capability lane; report evidence, uncertainty, limitations and downstream requirements.',
-    toolSelection:toolSelectionMandate,
+    toolSelection:`${toolSelectionMandate} ${COMMAND_TOOL_RULE}`,
     tools:[...catalog,...custom],
     sourceRules:'Scope guides collection, never permission or weight. Assess each claim by relevance, authority, directness, independence, corroboration, recency, completeness, provenance, authenticity, context, transparency, incentives, manipulation and translation. Shared-origin repetition is one evidentiary chain. Preserve original quotations and separate event/publication/retrieval dates. Distinguish source, conduit and artifact. Preserve contradictions and explain weight and confidence contribution independently. Collection, extraction, analysis, validation and synthesis are separate stages.',
     domainRules:'Official sources support stated position, not automatic implementation or intent. Breaking news is provisional. Conflict research needs primary, local and independent evidence with propaganda/access caveats. Academic work needs methods and temporal fit. Technical work distinguishes claims from tests. Corporate research prioritizes filings and accounts for incentives. Social data needs sampling and representativeness checks. Attribution requires stronger evidence than association. Local context may outweigh distant prestige.',

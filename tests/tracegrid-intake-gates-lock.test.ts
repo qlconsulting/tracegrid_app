@@ -16,21 +16,23 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/unsupported-claims.ts':
     '6b59c5c8da87329e47968e0bf9932b3b1ae8c088582752c8a30213373da68c82',
   'lib/tracegrid/intake/intake-gates.ts':
-    'a184d56aca5fae0d5727e92933230d7a76542356514874c99e806ba3afefd0c7',
+    '7e8e3c203d4c7b2fba693c022db54f4ec0c37b4679e5c4ce362230b9feea328f',
   'lib/tracegrid/intake/qualification.ts':
-    'ad7875f0c530e5b463ebb8dae5b270c91c547732b7d7aa33df2c05fb0f85ad3f',
+    'bde4243306058081bc7c3e1320ff5ef7a289c0a17f8a199df229f032625ae2ec',
   'lib/tracegrid/intake/ingestion-analysis.ts':
-    'f544f7a0100be4025b8590edfb35197d096d973fd7033bcd66cf0c8c7ee80b99',
+    'b3e0d667ecb4cc4b013408c7809d8642757f6a2b24f172c942a3b8dc551449b7',
   'lib/tracegrid/intake/suggestion-grounding.ts':
     'f9b8d40472b4989cf9b2890b009e91355a8e6affb15db9c00bf85f92e05b4461',
   'lib/tracegrid/intake/prefill.ts':
-    '8f84746ab084378fc0119270f1c8ed74dbcdcf29c7d834104e4f6a67d705a6e6',
+    'c0a07d4e1dd473a8d709bcec1b46ef5ebb8090b133cc658c454fcdb7a99ce761',
   'lib/tracegrid/intake/chat-prefill.ts':
-    '92ca3431416b19c2d9d1dd57b5d1872e3f0277c3c634e938cb2c8b90c731ebb5',
+    '60155adcc866631a6d0a631b56d408759adeb31a181eb22ef4b0cc95a11fed93',
   'lib/tracegrid/intake/suggestion-completion.ts':
     '59d1e915c6590bf422955eecb9b851662ad9bc6fe6dbd61cef0b5d085784005f',
   'lib/tracegrid/intake/prefill-contracts.ts':
     'e7a048896320ba8c701ab565350708dca06ad493d0d3f061a2a68fa7dd1a707e',
+  'lib/tracegrid/intake/mission-anchor.ts':
+    'b64090c2f3d48cf8872afa65dbfc16b2fd31b1e82576f63548efe2cfe0b6bf26',
 };
 
 function hashFile(relPath: string): string {
@@ -65,6 +67,10 @@ test('intake gate lock document lists every governed file and requires owner app
     assert.ok(doc.includes(relPath), `governance doc must list ${relPath}`);
   }
   assert.ok(doc.includes('explicit written approval'), 'governance doc must require explicit written approval');
+  assert.ok(doc.includes('authorized administrator'), 'governance doc must limit human-lock changes to an authorized administrator');
+  assert.ok(doc.includes('untoggles, deletes, or alters'), 'governance doc must lock human edits, clears, and untoggles');
+  assert.match(source('lib/tracegrid/intake/prefill.ts'), /conductorMayFill/);
+  assert.match(source('lib/tracegrid/intake/qualification.ts'), /meetsThreeOfFive/);
   assert.ok(doc.includes('Teable'), 'governance doc must cover Teable automations');
   assert.ok(doc.includes('not factual'), 'governance doc must keep ingested text from being treated as fact');
   assert.ok(doc.includes('validation'), 'governance doc must keep references available for validation');

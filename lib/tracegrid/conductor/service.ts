@@ -8,6 +8,7 @@ import type { RuntimeState } from '../runtime/persistence-types';
 import type { LearningReview } from '../runtime/learning';
 import { sanitize } from '../runtime/sanitize';
 import { artifactsSchema, capabilitiesSchema, featureIds, PROTOCOL, sourceIds, type Caller, type ConductorInput, type ConductorRun } from './contracts';
+import { COMMAND_TOOL_RULE } from '../governance/command-tool-authority';
 import { toolSelectionMandate } from '../governance/execution';
 import { agentContract, handoffFields } from '../agent-contracts';
 import type { liveCommandPage } from '../combatant-command-sites';
@@ -19,6 +20,7 @@ import { confidenceContributionValues, evidenceGovernanceSchema } from '../sourc
 import { formattedReportSchema, validateFormattedReport } from '../deliverables';
 import { attachGridiconToHandoff } from '../vader/gridicon-handoff';
 import { collectedEvidenceUrl } from '../source-retrieval/url';
+import { evidenceServesMission } from '../intake/mission-anchor';
 
 /** Private channels never receive GRIDICON scoring. Matches the governance lock. */
 const GRIDICON_PRIVATE_CHANNELS: ReadonlySet<string> = new Set(['whatsapp', 'signal', 'discord', 'telegram', 'wechat']);
@@ -56,7 +58,7 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,toolMap?:ToolMapRo
     const listed=mapped.get(tool.id);
     return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
   }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const listed=mapped.get(tool.id);const purpose=toolMap?.find(row=>row.toolId===tool.id)?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,providerId:connection?.providerId,purpose:purpose.slice(0,500),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
-  return {maxTasks,selectionRule:`${toolSelectionMandate} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Propose one task for every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not propose an agent with no overlap. These proposals wait for explicit owner acceptance before tasking. If a collector's tool fails after acceptance, its second run uses a different reviewed tool for that same agent. Do not repeat the failed tool. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
+  return {maxTasks,selectionRule:`${toolSelectionMandate} ${COMMAND_TOOL_RULE} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Propose one task for every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not propose an agent with no overlap. These proposals wait for explicit owner acceptance before tasking. If a collector's tool fails after acceptance, its second run uses a different reviewed tool for that same agent. Do not repeat the failed tool. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
@@ -73,7 +75,8 @@ export function verifyCollectedEvidence(input:ConductorInput,evidence:Evidence[]
     const text=actualText(item.data);const finding=findings.get(item.id);
     let url:URL|null=null;
     try{if(finding?.sourceUrl)url=collectedEvidenceUrl(finding.sourceUrl);}catch{url=null;}
-    if(!finding||!finding.relevant||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
+    const missionText=[input.missionRequest.text,input.missionRequest.objective??'',...(input.missionRequest.searchScope?.keywords??[]),...(input.missionRequest.searchScope?.targets??[]).map(target=>target.value)].join('\n');
+    if(!finding||!finding.relevant||!evidenceServesMission(missionText,text)||!normalize(text).includes(normalize(finding.quote))||!text.includes(finding.sourceUrl)||!url||scope?.mode==='selected'&&!scope.sources.includes(finding.sourceCategory))throw new RuntimeFailure('unavailable','Evidence relevance, quotations, source provenance or requested source scope could not be verified.',409);
     if(requireGovernance&&(!finding.governance?.claim||finding.governance.validationStatus!=='Validated'||!['Validated','Supported'].includes(finding.governance.evidenceStatus)))throw new RuntimeFailure('unavailable','Claim-specific source assessment and validation are required before synthesis.',409);
     if(scope?.start||scope?.end){const published=Date.parse(finding.publishedAt??'');if(!Number.isFinite(published)||!finding.publishedAtQuote||!normalize(text).includes(normalize(finding.publishedAtQuote))||!finding.publishedAtQuote.includes(finding.publishedAt!.slice(0,10))||scope.start&&published<Date.parse(scope.start)||scope.end&&published>Date.parse(scope.end))throw new RuntimeFailure('unavailable','The requested publication window could not be verified from collected source evidence.',409);}
     const base = {id:item.id,text,sourceUrl:finding.sourceUrl,invocationId:item.invocationId,agentId:item.agentId,taskId:item.taskId,...(finding.governance?{governance:finding.governance}:{})};
