@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { publicBrowserProvenance } from '../source-retrieval/presentation';
 import { selectedWorkspaceSession } from '../runtime/session-workspace';
 import { ACTIVE_FOUNDATION_VERSION, applyConductorFoundation } from '../governance/foundation';
 import type { AtomicStore } from '../runtime/durable-store';
@@ -121,7 +122,14 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         if(existing){if(existing.bodyDigest!==bodyDigest)throw new RuntimeFailure('invalid_arguments','This request ID was already used with a different signed body.',409);return {changed:false,value:{acquired:false,record:existing}};}
         if(mission&&revision!==undefined)assertWorkspaceRevision(state.workspace,revision);
         if(mission&&state.workspace.activeMissionId)throw new RuntimeFailure('task_busy','The current mission has not ended. Finish, cancel or reconcile it before starting a new mission.',409);
-        if(input.contentSource.browserRetrieval){const provenance=input.contentSource.browserRetrieval;const retrieval=state.sourceRetrievals?.find(item=>item.caller.subject===caller.subject&&item.response.requestId===provenance.requestId);const source=retrieval?.response.source;if(!retrieval?.settled||retrieval.response.status!=='retrieved'||!source||JSON.stringify(retrieval.response.attempts)!==JSON.stringify(provenance.attempts)||Object.entries(source).some(([key,value])=>input.contentSource[key as keyof typeof input.contentSource]!==value))throw new RuntimeFailure('permission_denied','Browser source provenance must match this caller’s saved TraceGrid retrieval. Intake extraction is not independent validation or QA.',403);}
+        if(input.contentSource.browserRetrieval){
+          const provenance=input.contentSource.browserRetrieval;
+          const retrieval=state.sourceRetrievals?.find(item=>item.caller.subject===caller.subject&&item.response.requestId===provenance.requestId);
+          const source=retrieval?.response.source;
+          const receipt=source&&retrieval?publicBrowserProvenance(retrieval.response):undefined;
+          const matches=provenance.receipt ? provenance.receipt===receipt?.receipt && JSON.stringify(provenance.participants)===JSON.stringify(receipt?.participants) : JSON.stringify(retrieval?.response.attempts)===JSON.stringify(provenance.attempts);
+          if(!retrieval?.settled||retrieval.response.status!=='retrieved'||!source||!matches||Object.entries(source).some(([key,value])=>JSON.stringify(input.contentSource[key as keyof typeof input.contentSource])!==JSON.stringify(value)))throw new RuntimeFailure('permission_denied','Browser source provenance must match this caller’s saved TraceGrid retrieval. Intake extraction is not independent validation or QA.',403);
+        }
         if(mission&&!hasKnownSkillAgents(mission,state.agents))throw new RuntimeFailure('invalid_arguments','Choose existing agents for mission skill assignments.',400);
         const record:StoredRun={workspaceSessionId:selectedWorkspaceSession(state),planReviewRequired:true,governanceVersion:'1',foundationVersion:ACTIVE_FOUNDATION_VERSION,caller,bodyDigest,input,...(mission?{mission}:{}),workflow:{step:'define-conductor',index:0,commands:[]},toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
         (state.conductorRuns??=[]).push(record);

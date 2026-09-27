@@ -72,7 +72,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
     approval:task&&tool&&connection?{taskId:task.id,agentId:task.agentId,toolName:tool.title,effect:tool.effect,arguments:task.arguments,digest:taskApprovalDigest(task,connection,tool)}:null,
   };
 }
-export type MissionView=ReturnType<typeof missionView>;
+export type MissionView=Omit<ReturnType<typeof missionView>, 'approval'> & { administrator?: boolean; approval: (NonNullable<ReturnType<typeof missionView>['approval']> & { reviewDetails?: { details: {label:string;value:string}[]; requiresAdministrator:boolean } }) | null };
 
 /** One explicit POST advances one durable step. GET, replay and polling do no work. */
 export function createInteractiveConductor({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage}) {

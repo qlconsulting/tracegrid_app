@@ -1,5 +1,6 @@
 "use client";
 
+import { readableResult } from '@/lib/tracegrid/runtime/customer-view';
 import { useState } from "react";
 import { FormattedReportSections } from './FormattedReportSections';
 import { RenderedToolResult } from './RenderedToolResult';
@@ -9,7 +10,7 @@ import type { SavedBriefing } from "@/lib/tracegrid/intelligence-types";
 export function GeneratedBriefing({ briefing }: { briefing: SavedBriefing }) {
   const {registry}=useRuntimeRegistry();
   const cited=new Set([...briefing.result.findings,...(briefing.result.formattedReport?.sections??[])].flatMap(finding=>finding.evidenceIds));
-  const evidenceRecords=registry.evidence.filter(item=>cited.has(item.id)).map(item=>({id:item.id,headline:registry.tools.find(tool=>tool.id===item.toolId)?.title??item.toolId,date:item.collectedAt,summary:JSON.stringify(item.data,null,2)}));
+  const evidenceRecords=registry.evidence.filter(item=>cited.has(item.id)).map(item=>({id:item.id,headline:registry.agents.find(agent=>agent.id===item.agentId)?.name??'Collected evidence',date:item.collectedAt,summary:readableResult(item.data)}));
   const [selectedId,setSelectedId]=useState('');
   const selectedEvidence=evidenceRecords.find(evidence=>evidence.id===selectedId);
   const report = briefing.result;

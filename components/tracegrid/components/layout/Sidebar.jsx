@@ -19,7 +19,7 @@ const NAV_ITEMS = [
   { path: '/admin', label: 'Admin', icon: 'Settings' },
 ];
 
-const Sidebar = ({ userMenu, accountRole = 'administrator' }) => {
+const Sidebar = ({ userMenu, accountRole = 'user' }) => {
   const pathname = usePathname();
   const items = NAV_ITEMS.filter(item => item.path !== '/admin' || accountRole === 'administrator');
 
