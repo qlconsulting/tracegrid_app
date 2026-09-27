@@ -10,12 +10,21 @@ import { seedCommit } from './storage-fixtures';
 
 const createDurableStore = (journal: Journal) => durableStore(journal, controlledLearning());
 
-test('command agents hold every catalog MCP tool and an override cannot remove it', () => {
+test('the Mission Commander may assign itself a connected MCP tool, the Planning Agent starts blank, and specialists stay inside their domain', () => {
   assert.equal(agentMayUse('rtrvr-mcp', 'a1'), true);
-  assert.equal(agentMayUse('search1api-mcp', 'a2'), true);
-  assert.equal(agentMayUse('rtrvr-mcp', 'a1', [{ scope: 'rtrvr-mcp', agentId: 'a1', enabled: false }]), true);
+  assert.equal(agentMayUse('search1api-mcp', 'a2'), false);
+  assert.equal(agentMayUse('rtrvr-mcp', 'a1', [{ scope: 'rtrvr-mcp', agentId: 'a1', enabled: false }]), false);
   assert.equal(agentMayUse('rtrvr-api', 'a1'), false);
   assert.equal(agentMayUse('rtrvr-mcp', 'a7'), false);
+  assert.equal(agentMayUse('exa-mcp', 'a3'), true);
+  assert.equal(agentMayUse('exa-mcp', 'a6'), true);
+  assert.equal(agentMayUse('exa-mcp', 'a12'), false);
+  assert.equal(agentMayUse('cred1-mcp', 'a2'), true);
+  assert.equal(agentMayUse('libgen-mcp', 'a7'), false);
+  assert.equal(agentMayUse('libgen-mcp', 'a1'), false);
+  assert.equal(agentMayUse('connection:custom', 'a7', [], true), false);
+  assert.equal(agentMayUse('connection:custom', 'a1', [], true), true);
+  assert.equal(agentMayUse('connection:custom', 'a7', [{ scope: 'connection:custom', agentId: 'a7', enabled: true }], true), true);
 });
 
 test('validation inherits collector tools and an administrator can change later access', async () => {

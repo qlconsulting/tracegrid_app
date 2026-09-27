@@ -35,6 +35,7 @@ function environment(mission: ConductorInput) {
   state.tools[0].approvedForHarmlessTest = false;
   const support = ['a1', 'a2', 'a6', 'a8', 'a9', 'a10', 'a11', 'a12'];
   for (const id of support) state.agents.push({ id, name: `Controlled ${id}`, role: id === 'a11' ? 'QA' : 'Reasoning', enabled: true, missionIds: [], configuration: { skills: { skills: [], details: {}, builtinSkillIds: id === 'a1' ? ['refract'] : [] } } });
+  state.toolAccess = [{ scope: 'connection:connection-1', agentId: 'agent-1', enabled: true }];
   const learning = controlledLearning(state.agents.map(agent => agent.id));
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { if (commit.version !== rows.at(-1)!.version + 1) throw Error('CAS collision'); rows.push(structuredClone(commit)); }, async completions(id) { return structuredClone(rows.flatMap(row => row.completion && (!id || row.completion.invocation.id === id) ? [row.completion] : [])); } };
   const store = createDurableStore(journal, learning);

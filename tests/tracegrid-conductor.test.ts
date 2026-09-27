@@ -38,7 +38,7 @@ const keys=generateKeyPairSync('ed25519');const publicKey=keys.publicKey.export(
 const input:ConductorInput={missionRequest:{text:'Assess public research findings to inform the team decision.',objective:'Assess public research findings',axiomEnabled:false,searchScope:{mode:'selected',sources:['web'],start:'',end:'',timeZone:'America/Los_Angeles',output:{mode:'original',language:'en'}}},contentSource:{name:'Supplied briefing',text:'Input material is context, not completed independent collection.',kind:'text',inputPurpose:'source-material'},features:{evidence:true,risk:false,export:true}};
 const source={url:'https://evidence.example.org/report',publishedAt:'2026-09-20T00:00:00Z',text:'The public research program launched in September.'};
 function database() {
-  const rows:Commit[]=[seedCommit()];const state=rows[0].state;state.tools[0].approvedForHarmlessTest=false;
+  const rows:Commit[]=[seedCommit()];const state=rows[0].state;state.tools[0].approvedForHarmlessTest=false;state.toolAccess=[{scope:'connection:connection-1',agentId:'agent-1',enabled:true}];
   for(const id of ['a1','a2','a6','a11'])state.agents.push({id,name:`Controlled ${id}`,role:id==='a11'?'QA':'Reasoning',enabled:true,missionIds:[],configuration:{skills:{skills:[],details:{},builtinSkillIds:id==='a1'?['refract']:[]}}});
   const learning=controlledLearning(state.agents.map(agent=>agent.id));
   const journal:Journal={async head(){return structuredClone(rows.at(-1)!);},async append(commit){if(commit.version!==rows.at(-1)!.version+1)throw Error('CAS collision');rows.push(structuredClone(commit));},async completions(id){return structuredClone(rows.flatMap(row=>row.completion&&(!id||row.completion.invocation.id===id)?[row.completion]:[]));}};
@@ -210,6 +210,7 @@ const localMission:Mission={name:'Controlled standalone mission',description:inp
 function enableCollector(env:ReturnType<typeof environment>,id:string,name:string) {
   if(env.db.state.agents.some(agent=>agent.id===id))return;
   env.db.state.agents.push({id,name,role:'Collection',enabled:true,missionIds:[],configuration:{skills:{skills:[],details:{},builtinSkillIds:[]}}});
+  env.db.state.toolAccess=[...(env.db.state.toolAccess??[]),{scope:'connection:connection-1',agentId:id,enabled:true}];
   (env.db.learning.agentIds as string[]).push(id);
 }
 function interactive(env:ReturnType<typeof environment>) {return createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters});}

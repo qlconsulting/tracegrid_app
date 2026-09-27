@@ -122,6 +122,7 @@ function environment(item: ReturnType<typeof scenario>) {
     if (state.agents.some(agent => agent.id === id)) continue;
     state.agents.push({ id, name: `Controlled ${id}`, role: id === 'a11' ? 'QA' : 'Reasoning', enabled: true, missionIds: [], configuration: { skills: { skills: [], details: {}, builtinSkillIds: id === 'a1' ? ['refract'] : [] } } });
   }
+  state.toolAccess = state.agents.filter(agent => agent.id === 'agent-1' || ['a3', 'a4', 'a5', 'a7'].includes(agent.id)).map(agent => ({ scope: 'connection:connection-1', agentId: agent.id, enabled: true }));
   const learning = controlledLearning(state.agents.map(agent => agent.id));
   const journal: Journal = {
     async head() { return structuredClone(rows.at(-1)!); },

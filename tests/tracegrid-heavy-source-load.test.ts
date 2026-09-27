@@ -196,6 +196,7 @@ function liveEnvironment(item: Load) {
     state.agents.push({ id, name: `Controlled ${id}`, role: id === 'a11' ? 'QA' : id === 'a8' ? 'Extraction' : 'Reasoning', enabled: true, missionIds: [], configuration: { skills: { skills: [], details: {}, builtinSkillIds: id === 'a1' ? ['refract'] : [] } } });
     if (grant && ['a3', 'a4', 'a5', 'a7'].includes(id)) state.grants.push({ ...grant, agentId: id });
   }
+  state.toolAccess = state.agents.filter(agent => agent.id === 'agent-1' || ['a3', 'a4', 'a5', 'a7'].includes(agent.id)).map(agent => ({ scope: 'connection:connection-1', agentId: agent.id, enabled: true }));
   const learning = controlledLearning(state.agents.map(agent => agent.id));
   const journal: Journal = {
     async head() { return structuredClone(rows.at(-1)!); },
