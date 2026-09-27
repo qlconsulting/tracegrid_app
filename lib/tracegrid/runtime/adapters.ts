@@ -4,9 +4,8 @@ import { RuntimeFailure, type AdapterResult, type Connection, type CredentialVau
 import { compileInputContract, digest, toolIdentity, validateArguments } from "./validation";
 import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
-import { createWorkerTransport } from './worker-transport';
 import { createDirectProviderTransport, directProviderConnection } from './direct-provider-transport';
-import { providerApiTools, providerDefinition, selectProviderTools, directProviderAuth } from '../provider-catalog';
+import { providerApiTools, providerDefinition, selectProviderTools, RTRVR_CREDIT_CHECK_ENDPOINT } from '../provider-catalog';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
 
@@ -29,9 +28,9 @@ export function createAdapters(options: {
   /** Injection is only available to server composition/tests, never an HTTP request. */
   transportFactory?: TransportFactory;
 }): Record<"mcp" | "api" | "managed", ToolAdapter> {
+  const approvedOrigins = async () => typeof options.allowedOrigins === 'function' ? await options.allowedOrigins() : options.allowedOrigins;
   const transportFor = options.transportFactory ?? (async (connection, headers) => {
-    if(connection.credential.kind==='worker'&&!directProviderAuth(connection.credential.provider))return createWorkerTransport(connection);
-    const origins=typeof options.allowedOrigins==='function'?await options.allowedOrigins():options.allowedOrigins;
+    const origins = await approvedOrigins();
     return connection.credential.kind==='worker'?createDirectProviderTransport(connection,headers,origins):createSafeTransport(connection.endpoint,origins,headers);
   });
   async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal, operationMs = 30000): Promise<T> {
@@ -54,7 +53,7 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
-      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? (directProviderAuth(connection.credential.provider) ? 'The MCP provider rejected the TraceGrid secret or its permissions.' : 'The MCP provider rejected the key stored in strats-sight or its permissions. Check the provider key and scopes in Netlify, then redeploy the worker.') : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
+      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? 'The MCP provider rejected the TraceGrid secret or its permissions.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
       await client.close().catch(() => undefined);
@@ -158,11 +157,11 @@ export function createAdapters(options: {
   const api: ToolAdapter = {
     async check(connection, tools) {
       if (connection.credential.kind === 'worker' && connection.credential.provider === 'rtrvr-api') {
-        await options.vault.resolve(connection.credential);
-        const network = createWorkerTransport(connection, { operation: 'probe' });
+        const credential = await options.vault.resolve(connection.credential);
+        const network = options.transportFactory ? await options.transportFactory({ ...connection, endpoint: RTRVR_CREDIT_CHECK_ENDPOINT }, credential.headers) : createSafeTransport(RTRVR_CREDIT_CHECK_ENDPOINT, await approvedOrigins(), credential.headers, 30000);
         try {
-          const response = await network.fetch(new URL('/agent', connection.endpoint), { method: 'GET' });
-          if (response.status === 401 || response.status === 403) throw new RuntimeFailure('authentication_required', 'rtrvr rejected the worker credential.', 401);
+          const response = await network.fetch(RTRVR_CREDIT_CHECK_ENDPOINT, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ tool: 'get_current_credits', params: {} }), redirect: 'manual' });
+          if (response.status === 401 || response.status === 403) throw new RuntimeFailure('authentication_required', 'rtrvr rejected the TraceGrid secret.', 401);
           if (!response.ok) throw new RuntimeFailure('provider_error', 'The rtrvr account capability check failed.', 502);
           const result = await response.json(); assertSuccessfulResponse(result);
           if (result?.success !== true || !result.data) throw new RuntimeFailure('provider_error', 'rtrvr returned an unsupported account capability response.', 502);

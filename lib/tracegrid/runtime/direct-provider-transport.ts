@@ -1,7 +1,7 @@
 import { providerDefinition, directProviderAuth } from '../provider-catalog';
 import { RuntimeFailure, type Connection } from './contracts';
 import { createSafeTransport, type SafeTransport } from './network';
-import { validCustomJsRequest } from '../../../worker/stratsight/lib/tracegrid-tools';
+import { reviewedMcpMessage, rtrvrAgentBody, SITEBEACON_AUDIT_PATH, validCustomJsRequest, validPaperguideRequest, validRivalAdsRequest, validSiteBeaconRequest } from './provider-request-contracts';
 
 /** Select the explicitly mapped app grant without changing the saved connection or its revision. */
 export function directProviderConnection(connection: Connection): Connection {
@@ -12,7 +12,7 @@ export function directProviderConnection(connection: Connection): Connection {
  return {...connection,credential:{kind:'worker',provider:provider.id,alias:connection.id,audience:connection.endpoint}};
 }
 
-/** Saved credentials retain their identity and grants; these providers now dispatch locally. */
+/** Every keyed provider dispatches from TraceGrid with its granted secret and only its reviewed operations. */
 export function createDirectProviderTransport(connection:Connection,headers:Record<string,string>,allowedOrigins:readonly string[],networkFactory= createSafeTransport):SafeTransport {
  const credential=connection.credential;
  if(credential.kind!=='worker')throw new RuntimeFailure('authentication_required','A registered provider credential is required.',401);
@@ -28,15 +28,25 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
   const method=(init?.method??(input instanceof Request?input.method:'GET')).toUpperCase();
   if(init?.body!==undefined&&init.body!==null&&typeof init.body!=='string')throw new RuntimeFailure('invalid_arguments','Provider requests require JSON text.',400);
   if(input instanceof Request&&input.body&&init?.body===undefined)throw new RuntimeFailure('invalid_arguments','Supply reviewed JSON text explicitly.',400);
-  const body=typeof init?.body==='string'?init.body:undefined;
+  let body=typeof init?.body==='string'?init.body:undefined;
   if(body?.includes(key)||decodeURIComponent(url.href).includes(key))throw new RuntimeFailure('invalid_arguments','Provider credentials cannot appear in request arguments.',400);
   if(body&&Buffer.byteLength(body)>40000)throw new RuntimeFailure('invalid_arguments','The provider request exceeds its size limit.',413);
   if(provider.kind==='mcp'){
    if(url.pathname!==new URL(provider.endpoint).pathname||url.search||!['GET','POST','DELETE'].includes(method))throw new RuntimeFailure('destination_blocked','Use the registered MCP endpoint and protocol methods.',400);
+   if(!reviewedMcpMessage(method,body))throw new RuntimeFailure('invalid_arguments','Send one reviewed MCP protocol message.',400);
   }else if(provider.id.startsWith('customjs-')){
    if(url.pathname==='/scraper'||!validCustomJsRequest(provider.id,url,method,body,key))throw new RuntimeFailure('invalid_arguments','The CustomJS request does not match its reviewed operation contract.',400);
   }else if(provider.id==='paperguide-api'){
-   if(method!=='GET'||body||!['/v1/usage','/v1/search'].includes(url.pathname)||[...url.searchParams.keys()].some(name=>!(url.pathname==='/v1/search'?['query','source','field_of_study','year','limit']:[]).includes(name)))throw new RuntimeFailure('destination_blocked','Use a reviewed Paperguide API operation.',400);
+   if(!validPaperguideRequest(url,method,body))throw new RuntimeFailure('destination_blocked','Use a reviewed Paperguide API operation.',400);
+  }else if(provider.id==='rival-ads-api'){
+   if(!validRivalAdsRequest(url,method,body))throw new RuntimeFailure('invalid_arguments','The Rival Ads request does not match its reviewed operation contract.',400);
+  }else if(provider.id==='sitebeacon-api'){
+   if(url.pathname===SITEBEACON_AUDIT_PATH)throw new RuntimeFailure('tool_unavailable','SiteBeacon website audits run for about three minutes, longer than a TraceGrid request allows, and are not enabled.',409);
+   if(!validSiteBeaconRequest(url,method,body))throw new RuntimeFailure('invalid_arguments','The SiteBeacon request does not match its reviewed operation contract.',400);
+  }else if(provider.id==='rtrvr-api'){
+   const shaped=rtrvrAgentBody(url,method,body);
+   if(!shaped)throw new RuntimeFailure('invalid_arguments','The rtrvr agent request does not match its reviewed operation contract.',400);
+   body=shaped;
   }
   const forwarded=new Headers();const incoming=new Headers(init?.headers??(input instanceof Request?input.headers:undefined));
   for(const name of ['accept','content-type','mcp-session-id','mcp-protocol-version','last-event-id']){const value=incoming.get(name);if(value)forwarded.set(name,value);}

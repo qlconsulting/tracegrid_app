@@ -93,7 +93,7 @@ const ConnectionManager = () => {
               <div className="p-2 rounded-lg bg-purple-500/10 text-purple-300"><SafeIcon name={selected.kind === 'mcp' ? 'Cpu' : 'Link'} size={20} /></div>
               <div>
                 <div className="flex items-center gap-2"><h2 className="font-semibold text-white">{selected.name}</h2><Badge variant={selected.health === 'Connected' ? 'green' : 'warning'}>{selected.health}</Badge></div>
-                <p className="text-sm text-slate-400 mt-1">{pendingFunction ? 'Public function metadata only · Execution unavailable' : persisted ? directAuth ? `Direct connection · App secret ${directAuth.alias}` : persisted.credential.kind === 'worker' ? 'Authenticated through strats-sight · Keys stay in Netlify' : selected.kind === 'mcp' ? 'Remote MCP · OAuth access token' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
+                <p className="text-sm text-slate-400 mt-1">{pendingFunction ? 'Public function metadata only · Execution unavailable' : persisted ? directAuth ? `Direct connection · App secret ${directAuth.alias}` : persisted.credential.kind === 'worker' ? 'Direct connection · TraceGrid secret not mapped for this provider' : selected.kind === 'mcp' ? 'Remote MCP · OAuth access token' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
                 {persisted?.error && <p className="mt-2 text-xs text-amber-300">{persisted.error}</p>}
               </div>
             </div>

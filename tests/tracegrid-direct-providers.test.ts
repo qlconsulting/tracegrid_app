@@ -9,14 +9,24 @@ import type { Connection } from '../lib/tracegrid/runtime/contracts';
 const key='controlled-direct-secret';
 const connection=(id:ProviderId):Connection=>{const provider=providerDefinition(id)!;return {id:`provider_${id}`,providerId:id,name:provider.name,kind:provider.kind,transport:provider.kind==='mcp'?'streamable-http':'https-json',endpoint:provider.endpoint,credential:{kind:'worker',alias:`provider_${id}`,audience:provider.endpoint,provider:id},enabled:true,revision:1,health:'Not configured',lastCheckedAt:null,error:null};};
 
-test('all app-key integrations use direct destinations and provider-specific headers, never Netlify',async()=>{
+const reviewedCall:Partial<Record<ProviderId,{path:string;method:string;body?:string}>>={
+ 'customjs-api':{path:'/html2pdf',method:'POST',body:JSON.stringify({input:{html:'<p>Controlled</p>'}})},
+ 'customjs-pages':{path:'/pages/api/page',method:'GET'},
+ 'paperguide-api':{path:'/v1/usage',method:'GET'},
+ 'rtrvr-api':{path:'/agent',method:'POST',body:JSON.stringify({input:'Read the controlled public page.'})},
+ 'sitebeacon-api':{path:'/api/agent/me',method:'GET'},
+ 'rival-ads-api':{path:'/api/v1/workspace',method:'GET'},
+ 'miromiro-api':{path:'/api/v1/brand',method:'GET'},
+ 'viralsky-api':{path:'/api/v1/credits',method:'GET'},
+};
+test('every keyed integration uses its direct destination and provider-specific header',async()=>{
  for(const id of Object.keys(DIRECT_PROVIDER_SECRETS) as ProviderId[]){const conn=connection(id),auth=directProviderAuth(id)!;const expected=auth.header==='Authorization'?`Bearer ${key}`:key;const calls:{url:string;init?:RequestInit}[]=[];
  const transport=createDirectProviderTransport(conn,{[auth.header]:expected},[new URL(conn.endpoint).origin],(endpoint,origins,headers)=>{assert.equal(endpoint,conn.endpoint);assert.deepEqual(origins,[new URL(conn.endpoint).origin]);assert.deepEqual(headers,{[auth.header]:expected});return {close:async()=>{},fetch:async(url,init)=>{calls.push({url:String(url),init});return Response.json({ok:true});}};});
- const path=conn.kind==='mcp'?conn.endpoint:id==='customjs-api'?`${conn.endpoint}/html2pdf`:id==='customjs-pages'?`${conn.endpoint}/pages/api/page`:`${conn.endpoint}/v1/usage`;
- await transport.fetch(path,{method:conn.kind==='mcp'||id==='customjs-api'?'POST':'GET',body:conn.kind==='mcp'?'{}':id==='customjs-api'?JSON.stringify({input:{html:'<p>Controlled</p>'}}):undefined,headers:{authorization:'attacker','x-api-key':'attacker',cookie:'session=attacker','content-type':'application/json'}});
- assert.equal(calls.length,1);assert(!calls[0].url.includes('netlify'));assert(!String(calls[0].init?.body).includes(key));const headers=new Headers(calls[0].init?.headers);for(const name of ['authorization','x-api-key','cookie'])assert.equal(headers.get(name),null);
+ const call=conn.kind==='mcp'?{path:'',method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{}})}:reviewedCall[id];assert(call,`${id} needs a reviewed operation in this test`);
+ await transport.fetch(conn.kind==='mcp'?conn.endpoint:`${conn.endpoint}${call.path}`,{method:call.method,body:call.body,headers:{authorization:'attacker','x-api-key':'attacker',cookie:'session=attacker','content-type':'application/json'}});
+ assert.equal(calls.length,1,id);assert(!String(calls[0].init?.body).includes(key));const headers=new Headers(calls[0].init?.headers);for(const name of ['authorization','x-api-key','cookie'])assert.equal(headers.get(name),null);
  }
- assert.equal(directProviderAuth('paperguide-mcp'),undefined);assert.equal(directProviderAuth('notte-mcp'),undefined);
+ assert.equal(directProviderAuth('paperguide-mcp'),undefined);assert.equal(directProviderAuth('viralsky-mcp'),undefined);
 });
 
 test('direct transport rejects endpoint changes, credential URLs and unreviewed CustomJS operations before dispatch',async()=>{
@@ -35,14 +45,15 @@ test('vault verifies app grants and supplies direct headers with no worker signi
  try{const vault=new TeableCredentialVault();for(const id of Object.keys(DIRECT_PROVIDER_SECRETS) as ProviderId[]){const auth=directProviderAuth(id)!;process.env[auth.alias]=key;const resolved=await vault.resolve(connection(id).credential);assert.equal(resolved.headers[auth.header],auth.header==='Authorization'?`Bearer ${key}`:key);assert.deepEqual(resolved.secretValues,[key]);}granted=false;await assert.rejects(()=>vault.resolve(connection('search1api-mcp').credential),/not granted/);granted=true;delete process.env.SEARCH_ONE_API_KEY;await assert.rejects(()=>vault.resolve(connection('search1api-mcp').credential),/not available/);}finally{globalThis.fetch=original;for(const name of Object.keys(process.env))if(!(name in saved))delete process.env[name];Object.assign(process.env,saved);}
 });
 
-test('new app bindings use their exact aliases and unmoved MCPs retain worker routing',()=>{
+test('every keyed MCP uses its exact TraceGrid alias and token-based MCPs keep their OAuth tokens',()=>{
  assert.deepEqual(directProviderAuth('narrateai-mcp'),{alias:'NARRATE_AI_API_KEY',header:'x-api-key'});
  assert.deepEqual(directProviderAuth('scrapecreators-mcp'),{alias:'SCRAPE_CREATORS_API_KEY',header:'x-api-key'});
  assert.deepEqual(directProviderAuth('anytospeech-mcp'),{alias:'ANY_TO_SPEECH_API_KEY',header:'Authorization'});
  assert.deepEqual(directProviderAuth('chooseflow-mcp'),{alias:'CHOOSE_FLOW_API_KEY',header:'Authorization'});
  assert.deepEqual(directProviderAuth('toughtongue-mcp'),{alias:'TOUGH_TOUNGE_API_KEY',header:'Authorization'});
- for(const id of ['miromiro-mcp','rtrvr-mcp','notte-mcp','rival-ads-mcp','tracetify-mcp'] as const){const saved=connection(id);assert.equal(directProviderAuth(id),undefined);assert.equal(directProviderConnection(saved),saved);assert.throws(()=>createDirectProviderTransport(saved,{Authorization:`Bearer ${key}`},[]),/registered endpoint/);}
- for(const id of ['paperguide-mcp','localtry-mcp','fuse-mcp','pressranger-mcp'] as const){const saved=connection(id);saved.credential={kind:'oauth',alias:saved.id,audience:saved.endpoint};assert.equal(directProviderAuth(id),undefined);assert.equal(directProviderConnection(saved),saved);}
+ const stub=()=>({close:async()=>{},fetch:async()=>Response.json({})});
+ for(const [id,alias] of [['miromiro-mcp','MIRO_MIRO_API_KEY'],['rtrvr-mcp','RTRVR_API_KEY'],['notte-mcp','NOTTE_API_KEY'],['rival-ads-mcp','RIVAL_ADS_API_KEY'],['tracetify-mcp','TRACETIFY_API_KEY']] as const){const saved=connection(id);assert.deepEqual(directProviderAuth(id),{alias,header:'Authorization'});assert.equal(directProviderConnection(saved),saved);assert.doesNotThrow(()=>createDirectProviderTransport(saved,{Authorization:`Bearer ${key}`},[new URL(saved.endpoint).origin],stub));}
+ for(const id of ['paperguide-mcp','localtry-mcp','fuse-mcp','pressranger-mcp','viralsky-mcp'] as const){const saved=connection(id);saved.credential={kind:'oauth',alias:saved.id,audience:saved.endpoint};assert.equal(directProviderAuth(id),undefined);assert.equal(directProviderConnection(saved),saved);}
 });
 
 test('saved Flow identity uses its explicit app grant without rewriting credentials or accepting a different endpoint',()=>{

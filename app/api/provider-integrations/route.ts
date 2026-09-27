@@ -15,7 +15,7 @@ const setup = createProviderSetup(durableStore);
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 const fail = (error: unknown) => json({ error: safeFailure(error) }, error instanceof RuntimeFailure ? error.status : 503);
 export const GET = withIdentityScope(async (request: Request) => {
-  try { const actor = await runtimeService.identity(request); return json({ providers: await setup.list(actor), workerSigningReady: Boolean(process.env.TRACEGRID_WORKER_SIGNING_KEY) }); } catch (error) { return fail(error); }
+  try { const actor = await runtimeService.identity(request); return json({ providers: await setup.list(actor) }); } catch (error) { return fail(error); }
 });
 export const POST = withIdentityScope(async (request: Request) => {
   try {

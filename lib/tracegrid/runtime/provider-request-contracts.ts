@@ -1,40 +1,44 @@
-import { createPublicKey, verify } from 'node:crypto';
 import { z } from 'zod';
-const protocol = 'tracegrid-tools-v1';
-const route = '/api/tracegrid-tools';
-// Public verification key only; the private signing key belongs exclusively to TraceGrid.
-const verificationKey = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEADY2lISvvmpPAg8kKLEqXuaQzWKuEMj8H7CMcLbqPWls=
------END PUBLIC KEY-----`;
-const providers = {
-  'miromiro-mcp': { endpoint: 'https://miromiro.app/mcp', key: 'MIRO_MIRO_API_KEY', header: 'Authorization' },
-  'rtrvr-mcp': { endpoint: 'https://mcp.rtrvr.ai/', key: 'RTRVR_API_KEY', header: 'Authorization' },
-  'rtrvr-api': { endpoint: 'https://api.rtrvr.ai', key: 'RTRVR_API_KEY', header: 'Authorization' },
-  'paperguide-api': { endpoint: 'https://api.paperguide.ai', key: 'PAPERGUIDE_API_KEY', header: 'x-api-key' },
-  'notte-mcp': { endpoint: 'https://api.notte.cc/mcp/', key: 'NOTTE_API_KEY', header: 'Authorization' },
-  'narrateai-mcp': { endpoint: 'https://mcp.narrateai.app/mcp', key: 'NARRATE_AI_API_KEY', header: 'x-api-key' },
-  'creator-insights-mcp': { endpoint: 'https://api.creatorinsights.in/mcp', key: 'CREATOR_INSIGHTS_API_KEY', header: 'Authorization' },
-  'search1api-mcp': { endpoint: 'https://mcp.search1api.com/mcp', key: 'SEARCH1API_KEY', header: 'Authorization' },
-  'rival-ads-mcp': { endpoint: 'https://www.rivalads.io/api/mcp', key: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
-  'rival-ads-api': { endpoint: 'https://www.rivalads.io', key: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
-  'anytospeech-mcp': { endpoint: 'https://anytospeech.com/api/mcp', key: 'ANYTOSPEECH_API_KEY', header: 'Authorization' },
-  'tracetify-mcp': { endpoint: 'https://tracetify.com/api/mcp', key: 'TRACETIFY_API_KEY', header: 'Authorization' },
-  'sitebeacon-api': { endpoint: 'https://sitebeacon.ai', key: 'SITE_BEACON_API_KEY', header: 'Authorization' },
-  'customjs-api': { endpoint: 'https://e.customjs.io', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
-  'customjs-pages': { endpoint: 'https://api.app.customjs.io', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
-  'customjs-mcp': { endpoint: 'https://mcp.customjs.space/customjs/mcp', key: 'CUSTOMJS_API_KEY', header: 'x-api-key' },
-} as const;
-const teableCredentialProviders = new Set(['paperguide-api', 'creator-insights-mcp', 'search1api-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp']);
-const envelope = z.object({
-  protocol: z.literal(protocol), providerId: z.enum(['miromiro-mcp', 'rtrvr-mcp', 'rtrvr-api', 'paperguide-api', 'notte-mcp', 'narrateai-mcp', 'creator-insights-mcp', 'sitebeacon-api', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp']),
-  operation: z.enum(['request', 'probe']), method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']), path: z.string().max(6000), body: z.string().max(40000).optional(),
-  headers: z.object({ accept: z.string().max(150).optional(), 'content-type': z.string().max(100).optional(), 'mcp-session-id': z.string().max(500).optional(), 'mcp-protocol-version': z.string().max(80).optional(), 'last-event-id': z.string().max(500).optional() }).strict(),
-  credential: z.string().min(1).max(500).optional(),
-}).strict();
-const reply = (status: number, message: string, retryAfter?: string | null) => Response.json({ error: { message } }, { status, headers: { 'Cache-Control': 'no-store', 'x-tracegrid-worker': protocol, ...(retryAfter && /^\d{1,6}$/.test(retryAfter) ? { 'Retry-After': retryAfter } : {}) } });
 
-// Reviewed REST contract subset. Values remain arguments, never origins, headers or credential names.
-function validSiteBeaconRequest(url: URL, method: string, body?: string): boolean {
+/** Reviewed REST contract subsets. Values remain arguments, never origins, headers or credential names. */
+
+const MCP_METHODS = new Set(['initialize', 'notifications/initialized', 'tools/list', 'tools/call', 'ping', 'notifications/cancelled']);
+
+/** One JSON-RPC 2.0 message per POST: a reviewed MCP method, or a reply to the server that invokes nothing. */
+export function reviewedMcpMessage(method: string, body: string | undefined): boolean {
+  if (method !== 'POST') return body === undefined;
+  if (!body) return false;
+  let message: unknown; try { message = JSON.parse(body); } catch { return false; }
+  if (!message || typeof message !== 'object' || Array.isArray(message)) return false;
+  const rpc = message as Record<string, unknown>;
+  if (rpc.jsonrpc !== '2.0') return false;
+  if (typeof rpc.method === 'string') return MCP_METHODS.has(rpc.method);
+  return 'id' in rpc && ('result' in rpc || 'error' in rpc);
+}
+
+export function validPaperguideRequest(url: URL, method: string, body?: string): boolean {
+  if (method !== 'GET' || body !== undefined || !['/v1/search', '/v1/usage'].includes(url.pathname)) return false;
+  const allowed = url.pathname === '/v1/usage' ? [] : ['query', 'source', 'field_of_study', 'year', 'limit'];
+  return [...url.searchParams.keys()].every(key => allowed.includes(key));
+}
+
+/**
+ * rtrvr agent tasks keep tool mode off, so a task cannot run the account's MCP servers, custom tools, sheets or recordings.
+ * The provider still injects its reserved general skill; the API has no per-request switch for it.
+ */
+const rtrvrAgentTask = z.object({ input: z.string().min(1).max(8000), urls: z.array(z.string().url().max(2000)).max(10).optional() }).strict();
+
+export function rtrvrAgentBody(url: URL, method: string, body?: string): string | null {
+  if (method !== 'POST' || url.pathname !== '/agent' || url.search || !body) return null;
+  let value: unknown; try { value = JSON.parse(body); } catch { return null; }
+  const task = rtrvrAgentTask.safeParse(value);
+  if (!task.success) return null;
+  return JSON.stringify({ ...task.data, continuePlanning: false, tools: { mode: 'none' }, reuseArtifacts: { mode: 'off' }, settings: { cookieSync: { enabled: false } }, response: { verbosity: 'final', inlineOutputMaxBytes: 200000 }, options: { ui: { enableVnc: false, emitEvents: false }, limits: { creditCeiling: { credits: 5, onExceed: 'stop' } } } });
+}
+
+export const SITEBEACON_AUDIT_PATH = '/api/ai/website-audit';
+
+export function validSiteBeaconRequest(url: URL, method: string, body?: string): boolean {
   const text = (max = 200) => z.string().min(1).max(max);
   const teamId = text().optional();
   const pipeline = z.enum(['New Lead', 'Contacted', 'Responded', 'Meeting Scheduled', 'Proposal Sent', 'Closed - Won', 'Closed - Lost']);
@@ -64,6 +68,13 @@ function validSiteBeaconRequest(url: URL, method: string, body?: string): boolea
   };
   return shapes[url.pathname]?.safeParse(args).success ?? false;
 }
+
+function customJsBody(body: string | undefined, shape?: z.ZodTypeAny): boolean {
+  if (!body || !shape) return false;
+  let value: unknown; try { value = JSON.parse(body); } catch { return false; }
+  return shape.safeParse(value).success;
+}
+
 export function validCustomJsRequest(providerId: string, url: URL, method: string, body: string | undefined, key: string): boolean {
   if (url.username || url.password || url.hash || url.search) return false;
   if (providerId === 'customjs-pages') {
@@ -98,12 +109,8 @@ export function validCustomJsRequest(providerId: string, url: URL, method: strin
   if (!/^\/[A-Za-z0-9]{1,80}$/.test(url.pathname)) return false;
   return customJsBody(body, z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9]{0,79}$/), z.string().max(8000)).refine(value => { const names = Object.keys(value); return names.length <= 20 && !names.includes('code') && names.every(name => !/^(authorization|api[-_]?key|access[-_]?token|refresh[-_]?token|password|secret|cookie)$/i.test(name)); }));
 }
-function customJsBody(body: string | undefined, shape?: z.ZodTypeAny): boolean {
-  if (!body || !shape) return false;
-  let value: unknown; try { value = JSON.parse(body); } catch { return false; }
-  return shape.safeParse(value).success;
-}
-function validRivalAdsRequest(url: URL, method: string, body?: string): boolean {
+
+export function validRivalAdsRequest(url: URL, method: string, body?: string): boolean {
   if (url.origin !== 'https://www.rivalads.io' || url.username || url.password || url.hash) return false;
   const id = z.string().regex(/^[A-Za-z0-9_-]{1,200}$/);
   const region = z.string().regex(/^[A-Za-z]{2}$/);
@@ -171,87 +178,4 @@ function validRivalAdsRequest(url: URL, method: string, body?: string): boolean 
   }
   if (parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'library' && parts[3] === 'ads' && id.safeParse(parts[4]).success && parts.length === 5 && method === 'DELETE') return !body && queries.length === 0;
   return false;
-}
-async function bounded(request: Request) {
-  const reader = request.body?.getReader(); if (!reader) return '';
-  const chunks: Uint8Array[] = []; let length = 0;
-  try { while (true) { const item = await reader.read(); if (item.done) break; length += item.value.byteLength; if (length > 64000) throw new Error('size'); chunks.push(item.value); } return Buffer.concat(chunks).toString('utf8'); }
-  finally { await reader.cancel().catch(() => undefined); }
-}
-export function createTraceGridWorker(options: { env: (key: string) => string | undefined; fetch?: typeof fetch; publicKey?: string; now?: () => number }) {
-  return async (request: Request): Promise<Response> => {
-    if (request.method !== 'POST' || new URL(request.url).pathname !== route) return reply(405, 'Use the signed TraceGrid worker route.');
-    if (request.headers.has('origin') || request.headers.has('sec-fetch-site')) return reply(403, 'Browser requests are not supported.');
-    const timestamp = request.headers.get('x-tracegrid-timestamp') ?? '';
-    const signature = request.headers.get('x-tracegrid-signature') ?? '';
-    if (!/^\d{13}$/.test(timestamp) || Math.abs((options.now ?? Date.now)() - Number(timestamp)) > 60000 || !/^[A-Za-z0-9_-]{86}$/.test(signature)) return reply(401, 'A current TraceGrid signature is required.');
-    let raw: string;
-    try { raw = await bounded(request); } catch { return reply(413, 'Request exceeds the worker size limit.'); }
-    try { if (!verify(null, Buffer.from(`${protocol}\n${timestamp}\nPOST\n${route}\n${raw}`), createPublicKey(options.publicKey ?? verificationKey), Buffer.from(signature, 'base64url'))) return reply(401, 'TraceGrid signature rejected.'); }
-    catch { return reply(401, 'TraceGrid signature rejected.'); }
-    let data: z.infer<typeof envelope>;
-    try { data = envelope.parse(JSON.parse(raw)); } catch { return reply(400, 'Unsupported worker request.'); }
-    const provider = providers[data.providerId];
-    const teableKey = teableCredentialProviders.has(data.providerId);
-    if (teableKey !== Boolean(data.credential)) return reply(400, 'Unsupported worker request.');
-    const key = teableKey ? data.credential! : options.env(provider.key);
-    if (!key || /[\r\n]/.test(key)) return reply(503, teableKey ? 'The TraceGrid secret is not in this signed request.' : 'The provider credential is not available in this Netlify deployment.');
-    let url: URL; let method: string = data.method; let body = data.body;
-    try { url = new URL(data.path, provider.endpoint); } catch { return reply(400, 'Unsupported provider path.'); }
-    const expected = new URL(provider.endpoint);
-    if (url.origin !== expected.origin || url.username || url.password || url.hash) return reply(400, 'Unsupported provider destination.');
-    if (data.operation === 'probe') {
-      if (data.providerId !== 'rtrvr-api' || method !== 'GET' || data.path !== '/agent' || body !== undefined) return reply(400, 'Unsupported capability check.');
-      url = new URL('https://mcp.rtrvr.ai/'); method = 'POST'; body = JSON.stringify({ tool: 'get_current_credits', params: {} });
-    } else if (data.providerId.endsWith('-mcp')) {
-      if (!['GET', 'POST', 'DELETE'].includes(method) || url.href !== expected.href || (method === 'POST' ? !body : body !== undefined)) return reply(400, 'Unsupported MCP request.');
-      if (body) { let rpc; try { rpc = JSON.parse(body); } catch { return reply(400, 'Invalid MCP message.'); }
-        if (!rpc || rpc.jsonrpc !== '2.0' || !['initialize', 'notifications/initialized', 'tools/list', 'tools/call', 'ping', 'notifications/cancelled'].includes(rpc.method)) return reply(400, 'Unsupported MCP method.');
-      }
-    } else if (data.providerId === 'paperguide-api') {
-      if (method !== 'GET' || body !== undefined || !['/v1/search', '/v1/usage'].includes(url.pathname)) return reply(400, 'Unsupported Paperguide operation.');
-      const allowed = url.pathname === '/v1/usage' ? [] : ['query', 'source', 'field_of_study', 'year', 'limit'];
-      if ([...url.searchParams.keys()].some(key => !allowed.includes(key))) return reply(400, 'Unsupported Paperguide argument.');
-    } else if (data.providerId === 'rival-ads-api') {
-      if (!validRivalAdsRequest(url, method, body)) return reply(400, 'Unsupported Rival Ads operation or arguments.');
-    } else if (data.providerId === 'customjs-api' || data.providerId === 'customjs-pages') {
-      if (!validCustomJsRequest(data.providerId, url, method, body, key)) return reply(400, 'Unsupported CustomJS operation or arguments.');
-    } else if (data.providerId === 'sitebeacon-api') {
-      if (url.pathname === '/api/ai/website-audit') return reply(409, 'Website audits require a longer-running job worker and are not enabled.');
-      if (!validSiteBeaconRequest(url, method, body)) return reply(400, 'Unsupported SiteBeacon operation or arguments.');
-    } else {
-      if (method !== 'POST' || url.pathname !== '/agent' || url.search || !body) return reply(400, 'Unsupported rtrvr operation.');
-      let task; try { task = z.object({ input: z.string().min(1).max(8000), urls: z.array(z.string().url().max(2000)).max(10).optional() }).strict().parse(JSON.parse(body)); } catch { return reply(400, 'Invalid rtrvr agent arguments.'); }
-      // Tool mode stays off. rtrvr would otherwise run the account's MCP servers, custom tools, sheets, and recordings. The provider still injects the reserved general skill; this API has no per-request switch for it.
-      body = JSON.stringify({ ...task, continuePlanning: false, tools: { mode: 'none' }, reuseArtifacts: { mode: 'off' }, settings: { cookieSync: { enabled: false } }, response: { verbosity: 'final', inlineOutputMaxBytes: 200000 }, options: { ui: { enableVnc: false, emitEvents: false }, limits: { creditCeiling: { credits: 5, onExceed: 'stop' } } } });
-    }
-    const headers = new Headers(data.headers as Record<string, string>);
-    headers.set(provider.header, provider.header === 'Authorization' ? `Bearer ${key}` : key);
-    if (body) headers.set('Content-Type', 'application/json');
-    try {
-      const upstream = await (options.fetch ?? fetch)(url, { method, body, headers, redirect: 'manual', cache: 'no-store', signal: AbortSignal.any([request.signal, AbortSignal.timeout(45000)]) });
-      if (!upstream.ok) { await upstream.body?.cancel(); return reply(upstream.status >= 300 && upstream.status < 400 ? 502 : upstream.status, 'The provider rejected or could not complete this request. No automatic retry was made.', upstream.status === 429 ? upstream.headers.get('Retry-After') : null); }
-      const outputHeaders = new Headers({ 'Cache-Control': 'no-store', 'x-tracegrid-worker': protocol });
-      for (const header of ['content-type', 'mcp-session-id', 'mcp-protocol-version', 'x-request-id', 'x-ratelimit-limit', 'x-ratelimit-used', 'x-ratelimit-remaining']) { const value = upstream.headers.get(header); if (value && !value.includes(key)) outputHeaders.set(header, value); }
-      if (!upstream.body) return new Response(null, { status: upstream.status, headers: outputHeaders });
-      const type = upstream.headers.get('content-type') ?? '';
-      if (type.startsWith('image/') || type.startsWith('application/pdf')) {
-        const bytes = new Uint8Array(await upstream.arrayBuffer());
-        if (bytes.byteLength > 2 * 1024 * 1024 || Buffer.from(bytes).includes(key)) return reply(502, 'The provider response was withheld.');
-        return new Response(bytes, { status: upstream.status, headers: outputHeaders });
-      }
-      const decoder = new TextDecoder(); const encoder = new TextEncoder(); let pending = ''; let bytes = 0;
-      const stream = upstream.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, controller) {
-          bytes += chunk.byteLength; if (bytes > 2 * 1024 * 1024) throw new Error('Provider response too large');
-          pending += decoder.decode(chunk, { stream: true }); pending = pending.split(key).join('[redacted]');
-          let cut = pending.length;
-          for (let length = 1; length < key.length && length <= pending.length; length++) if (pending.endsWith(key.slice(0, length))) cut = pending.length - length;
-          if (cut) { controller.enqueue(encoder.encode(pending.slice(0, cut))); pending = pending.slice(cut); }
-        },
-        flush(controller) { controller.enqueue(encoder.encode((pending + decoder.decode()).split(key).join('[redacted]'))); },
-      }));
-      return new Response(stream, { status: upstream.status, headers: outputHeaders });
-    } catch { return reply(502, 'The provider connection failed. No automatic retry was made.'); }
-  };
 }

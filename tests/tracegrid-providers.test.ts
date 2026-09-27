@@ -1,85 +1,118 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { generateKeyPairSync } from 'node:crypto';
-import { createTraceGridWorker } from '../worker/stratsight/lib/tracegrid-tools';
-import { createWorkerTransport, workerSignature } from '../lib/tracegrid/runtime/worker-transport';
-import { PROVIDERS, TEABLE_WORKER_SECRETS, classifyNetlifyEnvironmentKeys, providerDefinition, providerApiTools, selectProviderTools, WORKER_PROTOCOL, WORKER_URL } from '../lib/tracegrid/provider-catalog';
+import { DIRECT_PROVIDER_SECRETS, PROVIDERS, RTRVR_CREDIT_CHECK_ENDPOINT, classifyNetlifyEnvironmentKeys, directProviderAuth, providerDefinition, providerApiTools, selectProviderTools } from '../lib/tracegrid/provider-catalog';
 import { providerAppToolBlocked } from '../lib/tracegrid/result-access';
 import { collectNetlifyProviderKeys } from '../lib/tracegrid/netlify-provider-sync';
 import type { NetlifyEnvironmentMetadata, NetlifySource } from '../lib/tracegrid/netlify-settings';
 import { createProviderSetup } from '../lib/tracegrid/runtime/provider-setup';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import { createAdapters } from '../lib/tracegrid/runtime/adapters';
+import { createDirectProviderTransport } from '../lib/tracegrid/runtime/direct-provider-transport';
+import { sanitize } from '../lib/tracegrid/runtime/sanitize';
 import { aliasSchema, compileInputContract, digest } from '../lib/tracegrid/runtime/validation';
 import type { Connection } from '../lib/tracegrid/runtime/contracts';
+import type { SafeTransport } from '../lib/tracegrid/runtime/network';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { administrator } from './runtime-fixtures';
 import { seedCommit } from './storage-fixtures';
-const pair = generateKeyPairSync('ed25519');
-const signingKey = pair.privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
-const publicKey = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
 const secret = 'fixture-provider-private-key';
-function envelope(overrides: Record<string, unknown> = {}) {
-  const data: Record<string, unknown> = { protocol: WORKER_PROTOCOL, providerId: 'miromiro-mcp', operation: 'request', method: 'POST', path: '/mcp', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }), headers: { accept: 'application/json, text/event-stream' }, ...overrides };
-  if (TEABLE_WORKER_SECRETS[data.providerId as keyof typeof TEABLE_WORKER_SECRETS] && !Object.prototype.hasOwnProperty.call(overrides, 'credential')) data.credential = secret;
-  if (data.credential === null) delete data.credential;
-  return data;
-}
-function request(data: unknown, extra: Record<string, string> = {}, timestamp = String(Date.now())) { const body = JSON.stringify(data); return new Request(WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tracegrid-timestamp': timestamp, 'x-tracegrid-signature': workerSignature(body, timestamp, signingKey), ...extra }, body }); }
-function fixture(response?: () => Response) {
-  const calls: { url: string; init: RequestInit }[] = [];
-  const handle = createTraceGridWorker({ publicKey, env: () => secret, fetch: async (url, init) => { calls.push({ url: String(url), init: init! }); return response ? response() : Response.json({ ok: true }); } });
-  return { handle, calls };
-}
+const initialize = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
+const permit = { signal: AbortSignal.timeout(10000), beforeDispatch: async () => undefined };
+type Call = { url: string; init: RequestInit; credential: Record<string, string> };
 function connection(id = 'miromiro-mcp'): Connection { const provider = PROVIDERS.find(item => item.id === id)!; return { id: `provider_${id}`, providerId: id, name: provider.name, kind: provider.kind, transport: provider.kind === 'mcp' ? 'streamable-http' : 'https-json', endpoint: provider.endpoint, enabled: true, credential: { kind: 'worker', alias: `provider_${id}`, audience: provider.endpoint, provider: id }, revision: 1, health: 'Not configured', lastCheckedAt: null, error: null }; }
+function credentialHeader(id: string): Record<string, string> { const auth = directProviderAuth(id)!; return { [auth.header]: auth.header === 'Authorization' ? `Bearer ${secret}` : secret }; }
+/** A network that records what TraceGrid would send. The credential header arrives the way the safe transport adds it. */
+function recorder(calls: Call[], response?: () => Response) {
+  return (_endpoint: string, _origins: readonly string[], credential: Record<string, string>): SafeTransport => ({ close: async () => undefined, fetch: async (url, init) => { calls.push({ url: String(url), init: init ?? {}, credential }); return response ? response() : Response.json({ ok: true }); } });
+}
+function direct(id = 'miromiro-mcp', response?: () => Response) {
+  const calls: Call[] = [];
+  const transport = createDirectProviderTransport(connection(id), credentialHeader(id), [new URL(providerDefinition(id)!.endpoint).origin], recorder(calls, response));
+  return { transport, calls };
+}
+function apiFixture(providerId = 'sitebeacon-api', response?: () => Response) {
+  const calls: Call[] = []; const network = recorder(calls, response);
+  const adapters = createAdapters({ vault: { resolve: async () => ({ headers: credentialHeader(providerId), secretValues: [secret] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: (conn, headers) => conn.endpoint === RTRVR_CREDIT_CHECK_ENDPOINT ? network(conn.endpoint, [], headers) : createDirectProviderTransport(conn, headers, [new URL(conn.endpoint).origin], network) });
+  const conn = connection(providerId);
+  const tools = providerApiTools(providerId).map(declared => ({ ...declared, id: declared.remoteName, connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: declared.available !== false }));
+  return { calls, adapters, conn, tools };
+}
+/** What the provider receives: the credential header plus the forwarded protocol headers. */
+const sent = (call: Call, name: string) => new Headers({ ...Object.fromEntries(new Headers(call.init.headers)), ...call.credential }).get(name);
 
-test('signed worker requests use provider-specific authentication and preserve only protocol headers', async () => {
-  const f = fixture(() => Response.json({ jsonrpc: '2.0', id: 1, result: {} }, { headers: { 'mcp-session-id': 'session1', 'set-cookie': 'private-cookie' } }));
-  const response = await f.handle(request(envelope()));
-  assert.equal(response.status, 200); assert.equal(response.headers.get('mcp-session-id'), 'session1'); assert.equal(response.headers.get('set-cookie'), null);
-  assert.equal(f.calls[0].url, 'https://miromiro.app/mcp'); assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), `Bearer ${secret}`); assert.equal(f.calls[0].init.redirect, 'manual');
+test('direct MCP requests carry the provider credential and forward only protocol headers', async () => {
+  const f = direct('miromiro-mcp', () => Response.json({ jsonrpc: '2.0', id: 1, result: {} }, { headers: { 'mcp-session-id': 'session1' } }));
+  const response = await f.transport.fetch('https://miromiro.app/mcp', { method: 'POST', headers: { accept: 'application/json, text/event-stream', 'content-type': 'application/json', Cookie: 'private-cookie', Authorization: 'admin-token' }, body: initialize });
+  assert.equal(response.headers.get('mcp-session-id'), 'session1');
+  assert.equal(f.calls[0].url, 'https://miromiro.app/mcp'); assert.equal(sent(f.calls[0], 'Authorization'), `Bearer ${secret}`); assert.equal(f.calls[0].init.redirect, 'manual');
+  const forwarded = new Headers(f.calls[0].init.headers); assert.equal(forwarded.get('cookie'), null); assert.equal(forwarded.get('authorization'), null); assert.equal(forwarded.get('accept'), 'application/json, text/event-stream');
+  await f.transport.fetch('https://miromiro.app/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 7, result: {} }) });
+  await f.transport.fetch('https://miromiro.app/mcp', { method: 'GET' });
+  assert.equal(f.calls.length, 3);
 });
 
-test('unsigned, stale, tampered and browser requests never contact providers', async () => {
-  const f = fixture();
-  assert.equal((await f.handle(new Request(WORKER_URL, { method: 'POST', body: '{}' }))).status, 401);
-  assert.equal((await f.handle(request(envelope(), {}, String(Date.now() - 120000)))).status, 401);
-  for (const extra of [{ origin: 'https://attacker.example' }, { 'sec-fetch-site': 'same-origin' }]) assert.equal((await f.handle(request(envelope(), extra))).status, 403);
-  assert.equal((await f.handle(request(envelope(), { 'x-tracegrid-signature': 'A'.repeat(86) }))).status, 401); assert.equal(f.calls.length, 0);
+test('direct transport rejects other destinations, keys in requests and unreviewed MCP messages', async () => {
+  const f = direct();
+  const cases: [string, RequestInit, string][] = [
+    ['https://evil.example/mcp', { method: 'POST', body: initialize }, 'destination_blocked'],
+    ['https://miromiro.app/other', { method: 'POST', body: initialize }, 'destination_blocked'],
+    ['https://miromiro.app/mcp?access_key=secret', { method: 'POST', body: initialize }, 'destination_blocked'],
+    ['https://miromiro.app/mcp', { method: 'PUT', body: initialize }, 'destination_blocked'],
+    ['https://miromiro.app/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'resources/read' }) }, 'invalid_arguments'],
+    ['https://miromiro.app/mcp', { method: 'POST', body: JSON.stringify([{ jsonrpc: '2.0', id: 3, method: 'tools/list' }]) }, 'invalid_arguments'],
+    ['https://miromiro.app/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { arguments: { token: secret } } }) }, 'invalid_arguments'],
+    ['https://miromiro.app/mcp', { method: 'GET', body: initialize }, 'invalid_arguments'],
+  ];
+  for (const [url, init, code] of cases) await assert.rejects(() => f.transport.fetch(url, init), { code }, `${init.method} ${url}`);
+  assert.equal(f.calls.length, 0);
+  assert.throws(() => createDirectProviderTransport({ ...connection(), endpoint: 'https://evil.example' }, credentialHeader('miromiro-mcp'), [], recorder([])), { code: 'destination_blocked' });
+  assert(!aliasSchema.safeParse('TRACEGRID_WORKER_SIGNING_KEY').success);
 });
 
-test('worker rejects arbitrary destinations, credential names and unsupported requests', async () => {
-  const f = fixture();
-  for (const overrides of [{ path: 'https://evil.example/mcp' }, { path: '/other' }, { path: '/mcp?access_key=secret' }, { providerId: 'paperguide-mcp' }, { key: 'NETLIFY_ACCESS_TOKEN' }, { headers: { authorization: 'injected' } }, { body: JSON.stringify({ jsonrpc: '2.0', method: 'resources/read' }) }, { providerId: 'paperguide-api', method: 'POST', path: '/v1/search' }]) assert.equal((await f.handle(request(envelope(overrides)))).status, 400);
-  assert.equal(f.calls.length, 0); assert(!aliasSchema.safeParse('TRACEGRID_WORKER_SIGNING_KEY').success);
+test('a missing TraceGrid secret cannot become a successful connection', () => {
+  assert.throws(() => createDirectProviderTransport(connection(), {}, [], recorder([])), { code: 'authentication_required' });
+  assert.throws(() => createDirectProviderTransport(connection('rtrvr-api'), { 'x-api-key': secret }, [], recorder([])), { code: 'authentication_required' });
+});
+
+test('every keyed provider dispatches with its TraceGrid secret in its own header and origin', async () => {
+  assert.deepEqual(PROVIDERS.filter(provider => provider.credentialKey && !DIRECT_PROVIDER_SECRETS[provider.id]).map(provider => provider.id), ['viralsky-mcp'], 'ViralSky MCP keeps its Configure Connection key');
+  const expected: Record<string, { alias: string; header: string }> = {
+    'rtrvr-mcp': { alias: 'RTRVR_API_KEY', header: 'Authorization' }, 'notte-mcp': { alias: 'NOTTE_API_KEY', header: 'Authorization' },
+    'miromiro-mcp': { alias: 'MIRO_MIRO_API_KEY', header: 'Authorization' }, 'rival-ads-mcp': { alias: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
+    'tracetify-mcp': { alias: 'TRACETIFY_API_KEY', header: 'Authorization' }, 'narrateai-mcp': { alias: 'NARRATE_AI_API_KEY', header: 'x-api-key' },
+    'anytospeech-mcp': { alias: 'ANY_TO_SPEECH_API_KEY', header: 'Authorization' }, 'creator-insights-mcp': { alias: 'CREATOR_INSIGHTS_API_KEY', header: 'Authorization' },
+    'search1api-mcp': { alias: 'SEARCH_ONE_API_KEY', header: 'Authorization' }, 'customjs-mcp': { alias: 'CUSTOM_JS_API_KEY', header: 'x-api-key' },
+    'sitebeacon-api': { alias: 'SITE_BEACON_API_KEY', header: 'Authorization' }, 'rival-ads-api': { alias: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
+    'rtrvr-api': { alias: 'RTRVR_API_KEY', header: 'Authorization' }, 'paperguide-api': { alias: 'PAPER_GUIDE_API_KEY', header: 'x-api-key' },
+  };
+  for (const [id, auth] of Object.entries(expected)) assert.deepEqual(directProviderAuth(id), auth, id);
+  for (const provider of PROVIDERS.filter(item => item.kind === 'mcp' && DIRECT_PROVIDER_SECRETS[item.id])) {
+    const auth = directProviderAuth(provider.id)!; const f = direct(provider.id, () => Response.json({ jsonrpc: '2.0', id: 1, result: {} }));
+    await f.transport.fetch(provider.endpoint, { method: 'POST', body: initialize });
+    assert.deepEqual(f.calls.map(call => call.url), [provider.endpoint], provider.id);
+    assert.equal(sent(f.calls[0], auth.header), auth.header === 'Authorization' ? `Bearer ${secret}` : secret, provider.id);
+    assert.equal(sent(f.calls[0], auth.header === 'Authorization' ? 'x-api-key' : 'Authorization'), null, provider.id);
+    await assert.rejects(() => f.transport.fetch('https://backend.proshare.in/mcp', { method: 'POST', body: initialize }), { code: 'destination_blocked' });
+  }
 });
 
 test('CustomJS sends x-api-key and allows only the reviewed hosts and paths', async () => {
-  const f = fixture();
-  const html = envelope({ providerId: 'customjs-api', path: '/html2pdf', body: JSON.stringify({ input: { html: '<h1>Hello</h1>' } }) });
-  assert.equal((await f.handle(request(html))).status, 200);
-  assert.equal(f.calls[0].url, 'https://e.customjs.io/html2pdf');
-  assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret);
-  assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);
+  const f = direct('customjs-api');
+  await f.transport.fetch('https://e.customjs.io/html2pdf', { method: 'POST', body: JSON.stringify({ input: { html: '<h1>Hello</h1>' } }) });
+  assert.equal(f.calls[0].url, 'https://e.customjs.io/html2pdf'); assert.equal(sent(f.calls[0], 'x-api-key'), secret); assert.equal(sent(f.calls[0], 'Authorization'), null);
   for (const [path, body] of [['/markdown2pdf', { input: { markdown: '# Hello' } }], ['/screenshot', { input: { url: 'https://example.com', commands: [{ action: 'wait', value: 1000 }] } }], ['/ai-scraper', { input: { goal: 'Extract the title from https://example.com', output: 'html' } }], ['/__js1-', { code: 'const { HTML2PDF } = require("./utils"); return HTML2PDF(input.html);', input: { html: '<h1>Hello World</h1>' }, returnBinary: 'true' }]] as const) {
-    const data = envelope({ providerId: 'customjs-api', path, body: JSON.stringify(body) });
-    assert.equal((await f.handle(request(data))).status, 200);
+    await f.transport.fetch(`https://e.customjs.io${path}`, { method: 'POST', body: JSON.stringify(body) });
   }
-  const pages = envelope({ providerId: 'customjs-pages', method: 'GET', path: '/pages/api/page' }); delete pages.body;
-  assert.equal((await f.handle(request(pages))).status, 200);
-  assert.equal(f.calls.at(-1)!.url, 'https://api.app.customjs.io/pages/api/page');
-  for (const path of ['/scraper', '/__js1-' + secret, '/html2pdf?x-api-key=secret']) {
-    const data = envelope({ providerId: 'customjs-api', path, body: JSON.stringify({ input: { html: '<h1>Hello</h1>' } }) });
-    assert.equal((await f.handle(request(data))).status, 400);
-  }
-  const credentials = envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify({ input: { goal: 'Log in', credentials: { password: 'secret' } } }) });
-  assert.equal((await f.handle(request(credentials))).status, 400);
-  assert.equal(f.calls.length, 6);
+  const pages = direct('customjs-pages'); await pages.transport.fetch('https://api.app.customjs.io/pages/api/page', { method: 'GET' });
+  assert.equal(pages.calls[0].url, 'https://api.app.customjs.io/pages/api/page');
+  for (const path of ['/scraper', '/__js1-' + secret, '/html2pdf?x-api-key=secret']) await assert.rejects(() => f.transport.fetch(`https://e.customjs.io${path}`, { method: 'POST', body: JSON.stringify({ input: { html: '<h1>Hello</h1>' } }) }), path);
+  await assert.rejects(() => f.transport.fetch('https://e.customjs.io/ai-scraper', { method: 'POST', body: JSON.stringify({ input: { goal: 'Log in', credentials: { password: 'secret' } } }) }), { code: 'invalid_arguments' });
+  assert.equal(f.calls.length, 5);
 });
 
 test('CustomJS screenshot accepts the documented commands and crop and returns the PNG unchanged', async () => {
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
-  const f = fixture(() => new Response(png, { headers: { 'content-type': 'image/png', 'x-ratelimit-limit': '500', 'x-ratelimit-used': '12', 'x-ratelimit-remaining': '488' } }));
+  const f = direct('customjs-api', () => new Response(png, { headers: { 'content-type': 'image/png', 'x-ratelimit-remaining': '488' } }));
   const body = { input: { url: 'https://example.com', commands: [{ action: 'click', selector: '#accept-cookies' }, { action: 'type', selector: '#email', value: 'me@example.com' }, { action: 'wait', value: 1000 }, { action: 'scroll', value: 500 }], box: { x: 0, y: 0, width: 1200, height: 800 } } };
   const screenshot = providerApiTools('customjs-api').find(tool => tool.remoteName === 'screenshot')!;
   const validate = compileInputContract(screenshot.inputSchema);
@@ -87,24 +120,19 @@ test('CustomJS screenshot accepts the documented commands and crop and returns t
   assert.equal(validate({ input: { url: 'https://example.com', commands: [] } }), true);
   assert.equal(validate({ input: { url: 'https://example.com', box: { x: 0, y: 0, width: 0, height: 800 } } }), false);
   assert.equal(validate({ input: { url: 'https://example.com', commands: [{ action: 'click' }] } }), false);
-  const response = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify(body) })));
-  assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'image/png'); assert.equal(response.headers.get('x-ratelimit-remaining'), '488');
+  const response = await f.transport.fetch('https://e.customjs.io/screenshot', { method: 'POST', body: JSON.stringify(body) });
+  assert.equal(response.headers.get('content-type'), 'image/png'); assert.equal(response.headers.get('x-ratelimit-remaining'), '488');
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), png);
-  const empty = envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify({ input: { url: 'https://example.com', commands: [] } }) });
-  assert.equal((await f.handle(request(empty))).status, 200);
-  const crop = envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify({ input: { url: 'https://example.com', box: { x: 0, y: 0, width: 0, height: 800 } } }) });
-  assert.equal((await f.handle(request(crop))).status, 400);
-  const click = envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify({ input: { url: 'https://example.com', commands: [{ action: 'click' }] } }) });
-  assert.equal((await f.handle(request(click))).status, 400);
-  const leaked = fixture(() => new Response(Uint8Array.from([...png, ...new TextEncoder().encode(secret)]), { headers: { 'content-type': 'image/png' } }));
-  const withheld = await leaked.handle(request(envelope({ providerId: 'customjs-api', path: '/screenshot', body: JSON.stringify({ input: { url: 'https://example.com' } }) })));
-  assert.equal(withheld.status, 502); assert(!(await withheld.text()).includes(secret));
+  await f.transport.fetch('https://e.customjs.io/screenshot', { method: 'POST', body: JSON.stringify({ input: { url: 'https://example.com', commands: [] } }) });
+  await assert.rejects(() => f.transport.fetch('https://e.customjs.io/screenshot', { method: 'POST', body: JSON.stringify({ input: { url: 'https://example.com', box: { x: 0, y: 0, width: 0, height: 800 } } }) }), { code: 'invalid_arguments' });
+  await assert.rejects(() => f.transport.fetch('https://e.customjs.io/screenshot', { method: 'POST', body: JSON.stringify({ input: { url: 'https://example.com', commands: [{ action: 'click' }] } }) }), { code: 'invalid_arguments' });
   assert.equal(f.calls.length, 2);
+  const leaked = apiFixture('customjs-api', () => new Response(Uint8Array.from([...png, ...new TextEncoder().encode(secret)]), { headers: { 'content-type': 'image/png' } }));
+  await assert.rejects(() => leaked.adapters.api.execute(leaked.conn, leaked.tools.find(tool => tool.remoteName === 'screenshot')!, { input: { url: 'https://example.com' } }, permit), { code: 'provider_error' });
 });
 
-test('CustomJS scraper accepts an agent goal or exact commands and returns JSON', async () => {
-  const body = { status: 'success', extractions: { titles: ['Product A'], prices: ['$12.99'], final: 'https://example.s3.amazonaws.com/step.png' }, note: secret };
-  const f = fixture(() => Response.json(body, { headers: { 'x-ratelimit-limit': '500', 'x-ratelimit-used': '12', 'x-ratelimit-remaining': '488' } }));
+test('CustomJS scraper accepts an agent goal or exact commands, and results carry the secret for redaction', async () => {
+  const f = direct('customjs-api');
   const goal = { input: { goal: 'Go to shop.example.com/products and extract all product names and prices' } };
   const shot = { input: { goal: 'Go to dashboard.example.com, wait for the charts to load, and take a screenshot', output: 'screenshot' } };
   const commands = { input: { url: 'https://example.com', commands: [{ action: 'navigate', url: 'https://example.com/search' }, { action: 'type', selector: 'input[name=q]', value: 'customjs' }, { action: 'wait', ms: 1500 }, { action: 'extract', selector: 'h3.result-title', multiple: true, as: 'titles' }, { action: 'extract', selector: '.price', multiple: true, as: 'prices' }, { action: 'click', selector: 'button' }, { action: 'scroll', direction: 'down', amount: 400 }, { action: 'evaluate', expression: 'document.title', as: 'title' }, { action: 'screenshot', as: 'final' }], returnType: 'json' } };
@@ -113,55 +141,46 @@ test('CustomJS scraper accepts an agent goal or exact commands and returns JSON'
   for (const args of [goal, shot, commands]) assert.equal(validate(args), true, JSON.stringify(args.input));
   assert.equal(validate({ input: { goal: 'Log in', credentials: { username: 'me', password: 'secret' } } }), false);
   assert.equal(validate({ input: { goal: 'Extract', commands: [{ action: 'click', selector: 'a' }] } }), false);
-  const response = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify(commands) })));
-  assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'application/json'); assert.equal(response.headers.get('x-ratelimit-remaining'), '488');
-  const text = await response.text(); assert.equal(text.includes(secret), false); assert.match(text, /\[redacted\]/); assert.match(text, /Product A/);
-  assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify(goal) })))).status, 200);
+  for (const args of [commands, goal]) await f.transport.fetch('https://e.customjs.io/ai-scraper', { method: 'POST', body: JSON.stringify(args) });
   for (const rejected of [{ input: { url: 'https://example.com', commands: [] } }, { input: { url: 'https://example.com', commands: [{ action: 'wait', value: 1500 }] } }, { input: { goal: 'Log in', credentials: { password: 'secret' } } }, { input: { goal: 'Extract', commands: [{ action: 'click', selector: 'a' }] } }]) {
-    assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path: '/ai-scraper', body: JSON.stringify(rejected) })))).status, 400);
+    await assert.rejects(() => f.transport.fetch('https://e.customjs.io/ai-scraper', { method: 'POST', body: JSON.stringify(rejected) }), { code: 'invalid_arguments' });
   }
   assert.equal(f.calls.length, 2);
+  const echoed = apiFixture('customjs-api', () => Response.json({ status: 'success', extractions: { titles: ['Product A'] }, note: secret }));
+  const result = await echoed.adapters.api.execute(echoed.conn, echoed.tools.find(tool => tool.remoteName === 'scrape')!, commands, permit);
+  assert.deepEqual(result.secretValues, [secret]);
+  const stored = JSON.stringify(sanitize(result.data, result.secretValues)); assert.equal(stored.includes(secret), false); assert.match(stored, /Product A/);
 });
 
 test('CustomJS runs inline JavaScript without the key in the path and calls a stored function by ID', async () => {
-  const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 1, 2, 3]);
-  const f = fixture(() => new Response(pdf, { headers: { 'content-type': 'application/pdf' } }));
+  const f = direct('customjs-api');
   const inline = { input: { html: '<h1>Hello World</h1>' }, code: 'const { HTML2PDF } = require("./utils"); return HTML2PDF(input.html);', returnBinary: 'true' };
   const tool = providerApiTools('customjs-api').find(item => item.remoteName === 'run-javascript')!;
   const indexed = { input: '{"name":"Jon Doe"}', code: 'return input.name' };
   assert.equal(compileInputContract(tool.inputSchema)(inline), true);
   assert.equal(compileInputContract(tool.inputSchema)(indexed), true);
-  const response = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/__js1-', body: JSON.stringify(inline) })));
-  assert.equal(response.status, 200); assert.equal(response.headers.get('content-type'), 'application/pdf');
-  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), pdf);
-  assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path: '/__js1-', body: JSON.stringify(indexed) })))).status, 200);
-  assert.equal(f.calls[0].url, 'https://e.customjs.io/__js1-');
-  assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret);
+  await f.transport.fetch('https://e.customjs.io/__js1-', { method: 'POST', body: JSON.stringify(inline) });
+  await f.transport.fetch('https://e.customjs.io/__js1-', { method: 'POST', body: JSON.stringify(indexed) });
+  assert.equal(f.calls[0].url, 'https://e.customjs.io/__js1-'); assert.equal(sent(f.calls[0], 'x-api-key'), secret);
   const stored = providerApiTools('customjs-api').find(item => item.remoteName === 'call-stored-function')!;
   const args = { scriptId: '5CbuoC', Users: '[{"name":"John","lastName":"Doe"}]' };
   assert.equal(compileInputContract(stored.inputSchema)(args), true);
-  const called = await f.handle(request(envelope({ providerId: 'customjs-api', path: '/5CbuoC', body: JSON.stringify({ Users: args.Users }) })));
-  assert.equal(called.status, 200); assert.equal(f.calls[2].url, 'https://e.customjs.io/5CbuoC');
-  for (const path of ['/' + secret, '/__js1-' + secret, '/not-an-id']) {
-    assert.equal((await f.handle(request(envelope({ providerId: 'customjs-api', path, body: JSON.stringify({ Users: '[]' }) })))).status, 400);
-  }
-  const coded = envelope({ providerId: 'customjs-api', path: '/5CbuoC', body: JSON.stringify({ code: 'return 1' }) });
-  assert.equal((await f.handle(request(coded))).status, 400);
+  await f.transport.fetch('https://e.customjs.io/5CbuoC', { method: 'POST', body: JSON.stringify({ Users: args.Users }) });
+  assert.equal(f.calls[2].url, 'https://e.customjs.io/5CbuoC');
+  for (const path of ['/' + secret, '/__js1-' + secret, '/not-an-id']) await assert.rejects(() => f.transport.fetch(`https://e.customjs.io${path}`, { method: 'POST', body: JSON.stringify({ Users: '[]' }) }), path);
+  await assert.rejects(() => f.transport.fetch('https://e.customjs.io/5CbuoC', { method: 'POST', body: JSON.stringify({ code: 'return 1' }) }), { code: 'invalid_arguments' });
   assert.equal(f.calls.length, 3);
 });
 
 test('CustomJS HTML pages list, create, and update the documented routes', async () => {
-  const previous = process.env.CUSTOM_JS_API_KEY;
-  process.env.CUSTOM_JS_API_KEY = secret;
   const f = apiFixture('customjs-pages');
   const list = f.tools.find(tool => tool.remoteName === 'list-pages')!;
   const upload = f.tools.find(tool => tool.remoteName === 'upload-page')!;
   const update = f.tools.find(tool => tool.remoteName === 'update-page')!;
   assert.equal(list.approvedForHarmlessTest, true); assert.equal(upload.effect, 'write'); assert.equal(update.effect, 'write');
-  const permit = { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined };
   await f.adapters.api.execute(f.conn, list, {}, permit);
   assert.equal(f.calls[0].url, 'https://api.app.customjs.io/pages/api/page'); assert.equal(f.calls[0].init.method, 'GET');
-  assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret);
+  assert.equal(sent(f.calls[0], 'x-api-key'), secret);
   await f.adapters.api.execute(f.conn, upload, { name: 'Launch page', htmlContent: '<h1>Launch day</h1>' }, permit);
   assert.equal(f.calls[1].url, 'https://api.app.customjs.io/pages/page/upload-html'); assert.equal(f.calls[1].init.method, 'POST');
   assert.deepEqual(JSON.parse(String(f.calls[1].init.body)), { name: 'Launch page', htmlContent: '<h1>Launch day</h1>' });
@@ -170,80 +189,44 @@ test('CustomJS HTML pages list, create, and update the documented routes', async
   assert.deepEqual(JSON.parse(String(f.calls[2].init.body)), { name: 'Launch page', htmlContent: '<h1>Launch day v2</h1>' });
   await assert.rejects(() => f.adapters.api.execute(f.conn, upload, { name: 'Launch page' }, permit), { code: 'invalid_arguments' });
   await assert.rejects(() => f.adapters.api.execute(f.conn, update, { pageId: 'pg/8f21', htmlContent: '<h1>Launch day</h1>' }, permit), { code: 'invalid_arguments' });
-  const missing = envelope({ providerId: 'customjs-pages', path: '/pages/page/upsert', body: JSON.stringify({ name: 'Launch page', htmlContent: '<h1>Launch day</h1>' }) });
-  assert.equal((await f.handle(request(missing))).status, 400);
+  await assert.rejects(() => direct('customjs-pages').transport.fetch('https://api.app.customjs.io/pages/page/upsert', { method: 'POST', body: JSON.stringify({ name: 'Launch page', htmlContent: '<h1>Launch day</h1>' }) }), { code: 'invalid_arguments' });
   assert.equal(f.calls.length, 3);
-  if (previous === undefined) delete process.env.CUSTOM_JS_API_KEY; else process.env.CUSTOM_JS_API_KEY = previous;
 });
 
-test('Paperguide uses the signed TraceGrid secret as x-api-key and ignores the Netlify variable', async () => {
-  const calls: { url: string; apiKey: string | null; authorization: string | null }[] = []; const keys: string[] = [];
-  const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return 'netlify-old-key'; }, fetch: async (url, init) => { calls.push({ url: String(url), apiKey: new Headers(init?.headers).get('x-api-key'), authorization: new Headers(init?.headers).get('Authorization') }); return Response.json({ ok: true }); } });
-  const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate', credential: secret }); delete paper.body;
-  assert.equal((await handle(request(paper))).status, 200);
-  assert.deepEqual(calls, [{ url: 'https://api.paperguide.ai/v1/search?query=climate', apiKey: secret, authorization: null }]);
-  assert.deepEqual(keys, []);
-  const missing = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/usage', credential: null }); delete missing.body;
-  assert.equal((await handle(request(missing))).status, 400);
-  assert.equal((await handle(request(envelope({ credential: secret })))).status, 400);
-  assert.equal(calls.length, 1);
-  const previous = process.env.PAPER_GUIDE_API_KEY;
-  process.env.PAPER_GUIDE_API_KEY = secret;
-  try {
-    let sent = '';
-    const transport = createWorkerTransport(connection('paperguide-api'), { signingKey, network: { close: async () => undefined, fetch: async (_url, init) => { sent = String(init?.body); return new Response('{}', { status: 200, headers: { 'x-tracegrid-worker': WORKER_PROTOCOL } }); } } });
-    await transport.fetch('https://api.paperguide.ai/v1/usage', { method: 'GET' });
-    const parsed = JSON.parse(sent);
-    assert.equal(parsed.credential, secret);
-    assert.equal(parsed.providerId, 'paperguide-api');
-    assert.equal(parsed.path, '/v1/usage');
-  } finally { if (previous === undefined) delete process.env.PAPER_GUIDE_API_KEY; else process.env.PAPER_GUIDE_API_KEY = previous; }
-  await assert.rejects(() => createWorkerTransport(connection('paperguide-api'), { signingKey, network: { close: async () => undefined, fetch: async () => new Response(null) } }).fetch('https://api.paperguide.ai/v1/usage', { method: 'GET' }), { code: 'authentication_required' });
+test('Paperguide sends its TraceGrid secret as x-api-key and allows only its reviewed reads', async () => {
+  const f = direct('paperguide-api');
+  await f.transport.fetch('https://api.paperguide.ai/v1/search?query=climate', { method: 'GET' });
+  assert.equal(f.calls[0].url, 'https://api.paperguide.ai/v1/search?query=climate'); assert.equal(sent(f.calls[0], 'x-api-key'), secret); assert.equal(sent(f.calls[0], 'Authorization'), null);
+  for (const [url, init] of [['https://api.paperguide.ai/v1/search', { method: 'POST', body: '{}' }], ['https://api.paperguide.ai/v1/other', { method: 'GET' }], ['https://api.paperguide.ai/v1/usage?query=x', { method: 'GET' }]] as const) await assert.rejects(() => f.transport.fetch(url, init), { code: 'destination_blocked' });
+  assert.equal(f.calls.length, 1);
 });
 
-test('Paperguide uses x-api-key and rtrvr rejects shared-state overrides and enforces bounded task defaults', async () => {
-  const f = fixture(); const paper = envelope({ providerId: 'paperguide-api', method: 'GET', path: '/v1/search?query=climate', credential: secret }); delete paper.body;
-  assert.equal((await f.handle(request(paper))).status, 200); assert.equal(new Headers(f.calls[0].init.headers).get('x-api-key'), secret); assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), null);
-  const agent = envelope({ providerId: 'rtrvr-api', path: '/agent', body: JSON.stringify({ input: 'Read public information' }) });
-  assert.equal((await f.handle(request(agent))).status, 200);
-  const body = JSON.parse(String(f.calls[1].init.body)); assert.equal(body.response.verbosity, 'final'); assert.equal(body.options.limits.creditCeiling.credits, 5); assert.equal(body.continuePlanning, false); assert.equal(body.tools.mode, 'none'); assert.equal(body.reuseArtifacts.mode, 'off');
-  for (const key of ['history', 'trajectoryId', 'settings', 'tools', 'webhooks']) assert.equal((await f.handle(request({ ...agent, body: JSON.stringify({ input: 'test', [key]: {} }) }))).status, 400);
-  assert.equal(f.calls.length, 2);
+test('rtrvr agent tasks keep tool mode off and bounded defaults and reject shared-state overrides', async () => {
+  const f = direct('rtrvr-api');
+  await f.transport.fetch('https://api.rtrvr.ai/agent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input: 'Read public information' }) });
+  const body = JSON.parse(String(f.calls[0].init.body)); assert.equal(body.response.verbosity, 'final'); assert.equal(body.options.limits.creditCeiling.credits, 5); assert.equal(body.continuePlanning, false); assert.equal(body.tools.mode, 'none'); assert.equal(body.reuseArtifacts.mode, 'off');
+  assert.equal(sent(f.calls[0], 'Authorization'), `Bearer ${secret}`);
+  for (const key of ['history', 'trajectoryId', 'settings', 'tools', 'webhooks']) await assert.rejects(() => f.transport.fetch('https://api.rtrvr.ai/agent', { method: 'POST', body: JSON.stringify({ input: 'test', [key]: {} }) }), { code: 'invalid_arguments' });
+  await assert.rejects(() => f.transport.fetch('https://api.rtrvr.ai/other', { method: 'POST', body: JSON.stringify({ input: 'test' }) }), { code: 'invalid_arguments' });
+  assert.equal(f.calls.length, 1);
 });
 
-test('rtrvr HTTP tool envelopes cannot target the signed-in browser or place the key in the URL', async () => {
-  const f = fixture();
+test('rtrvr MCP requests cannot target the signed-in browser or place the key in the URL', async () => {
+  const f = direct('rtrvr-mcp');
   for (const tool of ['planner', 'agent', 'scrape', 'take_page_action', 'schedule', 'user_function', 'upload_file']) {
-    assert.equal((await f.handle(request(envelope({ body: JSON.stringify({ tool, params: { user_input: 'open the inbox' } }) })))).status, 400);
+    await assert.rejects(() => f.transport.fetch('https://mcp.rtrvr.ai/', { method: 'POST', body: JSON.stringify({ tool, params: { user_input: 'open the inbox' } }) }), { code: 'invalid_arguments' });
   }
-  assert.equal((await f.handle(request(envelope({ path: '/?apiKey=rtrvr_secret&deviceId=device' })))).status, 400);
+  await assert.rejects(() => f.transport.fetch('https://mcp.rtrvr.ai/?apiKey=rtrvr_secret&deviceId=device', { method: 'POST', body: initialize }), { code: 'destination_blocked' });
   assert.equal(f.calls.length, 0);
 });
 
-test('rtrvr capability checking reads account metadata without running an agent', async () => {
-  const f = fixture(); const probe = envelope({ providerId: 'rtrvr-api', method: 'GET', path: '/agent', operation: 'probe' }); delete probe.body;
-  assert.equal((await f.handle(request(probe))).status, 200); assert.equal(f.calls[0].url, 'https://mcp.rtrvr.ai/'); assert.deepEqual(JSON.parse(String(f.calls[0].init.body)), { tool: 'get_current_credits', params: {} });
-});
-
-test('streamed credential echoes are redacted across chunks; error bodies and redirects are hidden', async () => {
-  const f = fixture(() => new Response(new ReadableStream({ start(controller) { for (const part of [`data: {"text":"${secret.slice(0, 8)}`, `${secret.slice(8)}"}\n\n`]) controller.enqueue(new TextEncoder().encode(part)); controller.close(); } }), { headers: { 'Content-Type': 'text/event-stream' } }));
-  assert.equal(await (await f.handle(request(envelope()))).text(), 'data: {"text":"[redacted]"}\n\n');
-  for (const status of [302, 401, 403, 500]) { const f = fixture(() => new Response(secret, { status, headers: { location: 'https://evil.example' } })); const response = await f.handle(request(envelope())); assert(!(await response.text()).includes(secret)); assert.equal(response.headers.get('location'), null); }
-});
-
-test('transport signs requests without forwarding provider keys, cookies or administrative tokens', async () => {
-  const f = fixture(); let sent = '';
-  const transport = createWorkerTransport(connection(), { signingKey, network: { close: async () => undefined, fetch: async (url, init) => { assert.equal(String(url), WORKER_URL); sent = String(init?.body); return f.handle(new Request(url, init)); } } });
-  assert.equal((await transport.fetch('https://miromiro.app/mcp', { method: 'POST', headers: { Cookie: 'private-cookie', Authorization: 'admin-token' }, body: String(envelope().body) })).status, 200);
-  for (const hidden of [secret, 'private-cookie', 'admin-token']) assert(!sent.includes(hidden));
-  await assert.rejects(() => transport.fetch('https://evil.example/mcp'), { code: 'destination_blocked' }); assert.equal(f.calls.length, 1);
-  assert.throws(() => createWorkerTransport({ ...connection(), endpoint: 'https://evil.example' }), { code: 'destination_blocked' });
-});
-
-test('missing deployment and missing Netlify credentials cannot become a successful connection', async () => {
-  const transport = createWorkerTransport(connection(), { signingKey, network: { close: async () => undefined, fetch: async () => new Response('Missing page', { status: 404 }) } });
-  await assert.rejects(() => transport.fetch('https://miromiro.app/mcp'), { code: 'not_configured' });
-  const handle = createTraceGridWorker({ publicKey, env: () => undefined }); assert.equal((await handle(request(envelope()))).status, 503);
+test('rtrvr capability checking reads account credits without running an agent', async () => {
+  const f = apiFixture('rtrvr-api', () => Response.json({ success: true, data: { credits: 12 } }));
+  await f.adapters.api.check(f.conn, f.tools);
+  assert.equal(f.calls.length, 1); assert.equal(f.calls[0].url, RTRVR_CREDIT_CHECK_ENDPOINT); assert.equal(f.calls[0].init.method, 'POST');
+  assert.deepEqual(JSON.parse(String(f.calls[0].init.body)), { tool: 'get_current_credits', params: {} }); assert.equal(sent(f.calls[0], 'Authorization'), `Bearer ${secret}`);
+  const rejected = apiFixture('rtrvr-api', () => new Response(null, { status: 401 }));
+  await assert.rejects(() => rejected.adapters.api.check(rejected.conn, rejected.tools), { code: 'authentication_required' });
 });
 
 test('provider setup is durable, idempotent, repairs partial registration and grants no tools', async () => {
@@ -253,6 +236,8 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
   const registry = await store.registry(administrator); assert.equal(registry.connections.length, PROVIDERS.length); assert.equal(registry.tools.length, 65); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
+  for (const item of registry.connections) assert.equal(item.credential.kind, directProviderAuth(item.providerId ?? '') ? 'worker' : 'oauth', item.providerId);
+  assert((await store.approvedOrigins()).includes(new URL(RTRVR_CREDIT_CHECK_ENDPOINT).origin), 'rtrvr API approves its account-check host');
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const blitz = registry.connections.find(item => item.providerId === 'blitzreels-mcp')!; assert.equal(blitz.endpoint, 'https://blitzreels.com/api/mcp'); assert.equal(blitz.credential.kind, 'oauth'); assert.match(blitz.error ?? '', /BlitzReels OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === blitz.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'blitzreels-mcp')!.agentIds, ['a8', 'a12']);
@@ -323,63 +308,23 @@ test('tools that only live in the provider application stay uncallable unless an
 });
 
 test('API image responses are stored so TraceGrid can render them', async () => {
-  const previous = process.env.CUSTOM_JS_API_KEY;
-  process.env.CUSTOM_JS_API_KEY = secret;
   const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
-  const f = fixture(() => new Response(png, { headers: { 'content-type': 'image/png' } }));
-  const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: conn => createWorkerTransport(conn, { signingKey, network: { close: async () => undefined, fetch: async (url, init) => f.handle(new Request(url, init)) } }) });
-  const conn = connection('customjs-api');
-  const declared = providerApiTools('customjs-api').find(tool => tool.remoteName === 'screenshot')!;
-  const tool = { ...declared, id: 'screenshot', connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: true };
-  const result = await adapters.api.execute(conn, tool, { input: { url: 'https://example.com' } }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined });
+  const f = apiFixture('customjs-api', () => new Response(png, { headers: { 'content-type': 'image/png' } }));
+  const result = await f.adapters.api.execute(f.conn, f.tools.find(tool => tool.remoteName === 'screenshot')!, { input: { url: 'https://example.com' } }, permit);
   assert.deepEqual(result.data, { mediaType: 'image/png', encoding: 'base64', body: Buffer.from(png).toString('base64') });
-  if (previous === undefined) delete process.env.CUSTOM_JS_API_KEY; else process.env.CUSTOM_JS_API_KEY = previous;
 });
 
-test('the discarded Yorby integration cannot be reinstalled or dispatched by the worker', async () => {
+test('the discarded Yorby integration cannot be reinstalled or dispatched', () => {
   assert.equal(providerDefinition('anything-yorby-mcp'), undefined);
   assert.deepEqual(classifyNetlifyEnvironmentKeys(['NOTTE_API_KEY']).providerIds, ['notte-mcp']);
-  const f = fixture(); assert.equal((await f.handle(request(envelope({ providerId: 'anything-yorby-mcp' })))).status, 400); assert.equal(f.calls.length, 0);
+  const base = connection();
+  assert.throws(() => createDirectProviderTransport({ ...base, providerId: 'anything-yorby-mcp', credential: { kind: 'worker', alias: base.id, audience: base.endpoint, provider: 'anything-yorby-mcp' } } as unknown as Connection, credentialHeader('miromiro-mcp'), [], recorder([])), { code: 'destination_blocked' });
 });
 
 test('dispatch rejects changes to encoded API paths and input contracts', async () => {
   const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: () => { throw new Error('Must block before networking'); } });
   const conn = connection('rtrvr-api'); const declared = providerApiTools('rtrvr-api')[0]; const tool = { ...declared, id: 'test', connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: true };
   await assert.rejects(() => adapters.api.execute(conn, { ...tool, api: { ...tool.api, path: '/different' } }, { input: 'test' }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined }), { code: 'tool_unavailable' }); assert.equal(tool.effect, 'unknown'); assert.equal(tool.approvedForHarmlessTest, false);
-});
-
-test('new MCP providers pin their own origins, exact Netlify key names and authentication headers', async () => {
-  for (const [id, expectedKey, header] of [['notte-mcp', 'NOTTE_API_KEY', 'Authorization'], ['narrateai-mcp', 'NARRATE_AI_API_KEY', 'x-api-key'], ['rival-ads-mcp', 'RIVAL_ADS_API_KEY', 'Authorization'], ['anytospeech-mcp', 'ANYTOSPEECH_API_KEY', 'Authorization'], ['tracetify-mcp', 'TRACETIFY_API_KEY', 'Authorization']]) {
-    const provider = PROVIDERS.find(item => item.id === id)!; const calls: string[] = []; const keys: string[] = [];
-    const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return secret; }, fetch: async (url, init) => { calls.push(String(url)); assert.equal(new Headers(init?.headers).get(header), header === 'Authorization' ? `Bearer ${secret}` : secret); assert.equal(new Headers(init?.headers).get(header === 'Authorization' ? 'x-api-key' : 'Authorization'), null); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
-    assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname })))).status, 200);
-    assert.deepEqual(calls, [provider.endpoint]); assert.deepEqual(keys, [expectedKey]);
-    assert.equal((await handle(request(envelope({ providerId: id, path: 'https://backend.proshare.in/mcp' })))).status, 400); assert.equal(calls.length, 1);
-  }
-});
-
-test('Search1, CustomJS, and Creator Insights use signed TraceGrid secrets and ignore Netlify variables', async () => {
-  for (const [id, alias, header] of [['creator-insights-mcp', 'CREATOR_INSIGHTS_API_KEY', 'Authorization'], ['search1api-mcp', 'SEARCH_ONE_API_KEY', 'Authorization'], ['customjs-mcp', 'CUSTOM_JS_API_KEY', 'x-api-key']] as const) {
-    const calls: { url: string; value: string | null }[] = []; const keys: string[] = [];
-    const handle = createTraceGridWorker({ publicKey, env: key => { keys.push(key); return 'netlify-old-key'; }, fetch: async (url, init) => { calls.push({ url: String(url), value: new Headers(init?.headers).get(header) }); return Response.json({ jsonrpc: '2.0', id: 1, result: {} }); } });
-    const provider = PROVIDERS.find(item => item.id === id)!;
-    assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname, credential: secret })))).status, 200);
-    assert.deepEqual(calls, [{ url: provider.endpoint, value: header === 'Authorization' ? `Bearer ${secret}` : secret }]);
-    assert.deepEqual(keys, []);
-    assert.equal((await handle(request(envelope({ providerId: id, path: new URL(provider.endpoint).pathname, credential: null })))).status, 400);
-    assert.equal((await handle(request(envelope({ credential: secret })))).status, 400);
-    const previous = process.env[alias];
-    process.env[alias] = secret;
-    try {
-      let sent = '';
-      const transport = createWorkerTransport(connection(id), { signingKey, network: { close: async () => undefined, fetch: async (_url, init) => { sent = String(init?.body); return new Response('{}', { status: 200, headers: { 'x-tracegrid-worker': WORKER_PROTOCOL } }); } } });
-      await transport.fetch(provider.endpoint, { method: 'POST', headers: { accept: 'application/json, text/event-stream', 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) });
-      const parsed = JSON.parse(sent);
-      assert.equal(parsed.credential, secret);
-      assert.equal(parsed.providerId, id);
-    } finally { if (previous === undefined) delete process.env[alias]; else process.env[alias] = previous; }
-    await assert.rejects(() => createWorkerTransport(connection(id), { signingKey, network: { close: async () => undefined, fetch: async () => new Response(null) } }).fetch(provider.endpoint, { method: 'POST', body: '{}' }), { code: 'authentication_required' });
-  }
 });
 
 const siteBeaconExamples: Record<string, Record<string, unknown>> = {
@@ -389,21 +334,14 @@ const siteBeaconExamples: Record<string, Record<string, unknown>> = {
   'find-contact': { leadId: 'lead1' }, 'set-lead-status': { leadId: 'lead1', action: 'no-thanks' }, 'ai-visibility': { category: 'plumbers', city: 'Trieste', language: 'Italian' },
   'website-audit': { websiteUrl: 'https://example.com', businessName: 'Example', selectedContextId: 'individual' },
 };
-function apiFixture(providerId = 'sitebeacon-api') {
-  const f = fixture();
-  const adapters = createAdapters({ vault: { resolve: async () => ({ headers: {}, secretValues: [] }), assertManagedGrant: async () => undefined }, allowedOrigins: [], providerCatalog: [], managedCall: async () => ({ data: {}, error: null }), transportFactory: conn => createWorkerTransport(conn, { signingKey, network: { close: async () => undefined, fetch: async (url, init) => f.handle(new Request(url, init)) } }) });
-  const conn = connection(providerId);
-  const tools = providerApiTools(providerId).map(declared => ({ ...declared, id: declared.remoteName, connectionId: conn.id, connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: declared.available !== false }));
-  return { ...f, adapters, conn, tools };
-}
 
-test('SiteBeacon contracts route query, record IDs and request bodies through the worker', async () => {
+test('SiteBeacon contracts route query, record IDs and request bodies through their reviewed routes', async () => {
   const f = apiFixture(); let dispatches = 0;
   for (const tool of f.tools.filter(item => item.available)) {
     const args = siteBeaconExamples[tool.remoteName]; assert(compileInputContract(tool.inputSchema)(args), tool.remoteName);
     await f.adapters.api.execute(f.conn, tool, args, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => { dispatches++; } });
     const call = f.calls.at(-1)!; const url = new URL(call.url);
-    assert.equal(url.origin, 'https://sitebeacon.ai'); assert.equal(new Headers(call.init.headers).get('Authorization'), `Bearer ${secret}`);
+    assert.equal(url.origin, 'https://sitebeacon.ai'); assert.equal(sent(call, 'Authorization'), `Bearer ${secret}`);
     if (tool.remoteName === 'get-lead') assert.equal(url.searchParams.get('findEmail'), 'false');
     if (tool.remoteName === 'enrich-lead') assert.equal(url.searchParams.get('findEmail'), 'true');
     if (tool.remoteName === 'get-search') assert.equal(url.pathname, '/api/agent/searches/search-1');
@@ -422,7 +360,7 @@ test('SiteBeacon free account check never starts a search, enrichment or CRM mut
 });
 
 test('SiteBeacon rejects path injection, altered approval metadata and long-running audits before dispatch', async () => {
-  const f = apiFixture(); const permit = { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined };
+  const f = apiFixture();
   const getSearch = f.tools.find(item => item.remoteName === 'get-search')!;
   for (const searchId of ['../me', '%2e%2e', 'x/y', 'x?teamId=other', 'https://evil.example']) await assert.rejects(() => f.adapters.api.execute(f.conn, getSearch, { searchId }, permit), { code: 'invalid_arguments' });
   const enrich = f.tools.find(item => item.remoteName === 'enrich-lead')!;
@@ -430,27 +368,28 @@ test('SiteBeacon rejects path injection, altered approval metadata and long-runn
   await assert.rejects(() => f.adapters.api.execute(f.conn, { ...enrich, inputSchema: { type: 'object' } }, siteBeaconExamples['enrich-lead'], permit), { code: 'tool_unavailable' });
   const audit = f.tools.find(item => item.remoteName === 'website-audit')!;
   await assert.rejects(() => f.adapters.api.execute(f.conn, { ...audit, available: true }, siteBeaconExamples['website-audit'], permit), { code: 'tool_unavailable' });
-  assert.equal((await f.handle(request(envelope({ providerId: 'sitebeacon-api', method: 'POST', path: '/api/ai/website-audit', body: JSON.stringify(siteBeaconExamples['website-audit']) })))).status, 409);
+  await assert.rejects(() => direct('sitebeacon-api').transport.fetch('https://sitebeacon.ai/api/ai/website-audit', { method: 'POST', body: JSON.stringify(siteBeaconExamples['website-audit']) }), { code: 'tool_unavailable' });
   assert.equal(f.calls.length, 0);
 });
 
-test('SiteBeacon worker refuses unknown parameters, implicit email charges and duplicate query arguments', async () => {
-  const f = fixture();
+test('SiteBeacon refuses unknown parameters, implicit email charges and duplicate query arguments', async () => {
+  const f = direct('sitebeacon-api');
   for (const path of ['/api/agent/lead?placeId=p', '/api/agent/me?api_key=anything', '/api/agent/leads?limit=1&limit=200', '/api/agent/searches/a%2Fb', '/api/agent/leads?outreachStatus=unsuppressed']) {
-    const data = envelope({ providerId: 'sitebeacon-api', method: 'GET', path }); delete data.body; assert.equal((await f.handle(request(data))).status, 400);
+    await assert.rejects(() => f.transport.fetch(`https://sitebeacon.ai${path}`, { method: 'GET' }), { code: 'invalid_arguments' }, path);
   }
-  assert.equal((await f.handle(request(envelope({ providerId: 'sitebeacon-api', method: 'PATCH', path: '/api/agent/leads/lead1', body: JSON.stringify({ suppressed: false }) })))).status, 400);
+  await assert.rejects(() => f.transport.fetch('https://sitebeacon.ai/api/agent/leads/lead1', { method: 'PATCH', body: JSON.stringify({ suppressed: false }) }), { code: 'invalid_arguments' });
   assert.equal(f.calls.length, 0);
 });
 
-test('provider rate limits preserve numeric Retry-After without forwarding response bodies or retrying', async () => {
-  const f = fixture(() => new Response(secret, { status: 429, headers: { 'Retry-After': '60' } }));
-  const data = envelope({ providerId: 'sitebeacon-api', method: 'GET', path: '/api/agent/me' }); delete data.body;
-  const result = await f.handle(request(data)); assert.equal(result.status, 429); assert.equal(result.headers.get('Retry-After'), '60'); assert(!(await result.text()).includes(secret)); assert.equal(f.calls.length, 1);
+test('provider rate limits fail the call without returning the response body or retrying', async () => {
+  const f = apiFixture('sitebeacon-api', () => new Response(secret, { status: 429, headers: { 'Retry-After': '60' } }));
+  const account = f.tools.find(tool => tool.remoteName === 'account')!;
+  await assert.rejects(() => f.adapters.api.execute(f.conn, account, {}, permit), (error: Error & { code?: string }) => error.code === 'provider_error' && !error.message.includes(secret));
+  assert.equal(f.calls.length, 1);
 });
 
 test('Netlify variable names install only catalog providers and leave platform and unknown keys unmapped', async () => {
-  const classified = classifyNetlifyEnvironmentKeys(['NOTTE_API_KEY', 'RTRVR_API_KEY', 'PAPERGUIDE_API_KEY', 'CUSTOM_RESEARCH_KEY', 'TEABLE_APP_TOKEN', 'NETLIFY_ACCESS_TOKEN', 'TRACEGRID_WORKER_SIGNING_KEY', 'NEXT_PUBLIC_AUTH_PROVIDERS', 'AXIOM_FORGE_API_KEY', 'STRATSIGHT_PUBLIC_KEY', '']);
+  const classified = classifyNetlifyEnvironmentKeys(['NOTTE_API_KEY', 'RTRVR_API_KEY', 'PAPERGUIDE_API_KEY', 'CUSTOM_RESEARCH_KEY', 'TEABLE_APP_TOKEN', 'NETLIFY_ACCESS_TOKEN', 'TRACEGRID_WORKER_SIGNING_KEY', 'NEXT_PUBLIC_AUTH_PROVIDERS', 'AXIOM_FORGE_API_KEY', '']);
   assert.deepEqual(classified.providerIds, ['paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp']);
   assert.deepEqual(classified.unmapped, ['CUSTOM_RESEARCH_KEY']);
   const rows: Commit[] = [seedCommit()]; rows[0].state.connections = []; rows[0].state.tools = []; rows[0].state.grants = [];
@@ -469,7 +408,7 @@ test('Netlify variable names install only catalog providers and leave platform a
     const variables = input.scope === 'functions'
       ? [{ key: 'NARRATE_AI_API_KEY', source: 'site' as const, scopes: ['functions'], contexts: ['production'], availability: 'netlify-only' as const }, { key: 'UNUSED_KEY', source: 'site' as const, scopes: ['functions'], contexts: ['production'], availability: 'not-set' as const }]
       : [{ key: 'CREATOR_INSIGHTS_API_KEY', source: 'site' as const, scopes: [input.scope], contexts: ['production'], availability: 'available' as const }];
-    return { site: { id: source.siteId, name: 'strats-sight', accountId: 'account' }, variables, sharedVariablesAvailable: input.scope !== 'builds' } satisfies NetlifyEnvironmentMetadata;
+    return { site: { id: source.siteId, name: 'worker-site', accountId: 'account' }, variables, sharedVariablesAvailable: input.scope !== 'builds' } satisfies NetlifyEnvironmentMetadata;
   });
   assert.deepEqual(seen, ['builds', 'functions', 'runtime']);
   assert.deepEqual(collected.keys, ['CREATOR_INSIGHTS_API_KEY', 'NARRATE_AI_API_KEY']);
@@ -477,15 +416,11 @@ test('Netlify variable names install only catalog providers and leave platform a
 });
 
 test('Rival Ads accepts the workspace read and rejects keys in URLs or unknown routes', async () => {
-  const f = fixture();
-  const workspace = envelope({ providerId: 'rival-ads-api', method: 'GET', path: '/api/v1/workspace' }); delete workspace.body;
-  assert.equal((await f.handle(request(workspace))).status, 200);
-  assert.equal(f.calls[0].url, 'https://www.rivalads.io/api/v1/workspace');
-  assert.equal(new Headers(f.calls[0].init.headers).get('Authorization'), `Bearer ${secret}`);
-  for (const path of ['/api/v1/workspace?apiKey=ra_live_secret', '/api/v1/other']) {
-    const data = envelope({ providerId: 'rival-ads-api', method: 'GET', path }); delete data.body; assert.equal((await f.handle(request(data))).status, 400);
-  }
-  assert.equal((await f.handle(request(envelope({ providerId: 'rival-ads-api', method: 'POST', path: '/api/v1/monitors', body: JSON.stringify({ name: 'Weekly', facebookPageUrl: 'https://facebook.com/example', apiKey: 'injected' }) })))).status, 400);
+  const f = direct('rival-ads-api');
+  await f.transport.fetch('https://www.rivalads.io/api/v1/workspace', { method: 'GET' });
+  assert.equal(f.calls[0].url, 'https://www.rivalads.io/api/v1/workspace'); assert.equal(sent(f.calls[0], 'Authorization'), `Bearer ${secret}`);
+  for (const path of ['/api/v1/workspace?apiKey=ra_live_secret', '/api/v1/other']) await assert.rejects(() => f.transport.fetch(`https://www.rivalads.io${path}`, { method: 'GET' }), { code: 'invalid_arguments' }, path);
+  await assert.rejects(() => f.transport.fetch('https://www.rivalads.io/api/v1/monitors', { method: 'POST', body: JSON.stringify({ name: 'Weekly', facebookPageUrl: 'https://facebook.com/example', apiKey: 'injected' }) }), { code: 'invalid_arguments' });
   assert.equal(f.calls.length, 1);
 });
 
@@ -504,14 +439,14 @@ const rivalAdsExamples: Record<string, Record<string, unknown>> = {
   'get-report-share': { monitorId: 'monitor-1' }, 'update-report-share': { monitorId: 'monitor-1', enabled: false },
 };
 
-test('all Rival Ads contracts reach their exact worker routes, including PUT saved ads', async () => {
+test('all Rival Ads contracts reach their exact routes, including PUT saved ads', async () => {
   const f = apiFixture('rival-ads-api'); let dispatches = 0;
   for (const tool of f.tools) {
     const args = rivalAdsExamples[tool.remoteName]; assert(args, tool.remoteName);
     assert(compileInputContract(tool.inputSchema)(args), tool.remoteName);
     await f.adapters.api.execute(f.conn, tool, args, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => { dispatches++; } });
     const call = f.calls.at(-1)!; const url = new URL(call.url);
-    assert.equal(url.origin, 'https://www.rivalads.io'); assert.equal(new Headers(call.init.headers).get('Authorization'), `Bearer ${secret}`);
+    assert.equal(url.origin, 'https://www.rivalads.io'); assert.equal(sent(call, 'Authorization'), `Bearer ${secret}`);
     if (tool.remoteName === 'save-ad') {
       assert.equal(call.init.method, 'PUT'); assert.equal(url.pathname, '/api/v1/library/ads/ad-1');
       assert.deepEqual(JSON.parse(String(call.init.body)), { folderId: 'folder-1', note: 'Reviewed' });
@@ -522,7 +457,7 @@ test('all Rival Ads contracts reach their exact worker routes, including PUT sav
   assert.equal(dispatches, 24); assert.equal(f.calls.length, 24);
 });
 
-test('Rival Ads connectivity checks stay read-only and rejected dispatch never reaches the worker', async () => {
+test('Rival Ads connectivity checks stay read-only and rejected dispatch never reaches the provider', async () => {
   const f = apiFixture('rival-ads-api'); await f.adapters.api.check(f.conn, f.tools);
   assert.equal(f.calls.length, 1); assert.equal(f.calls[0].url, 'https://www.rivalads.io/api/v1/workspace');
   assert.equal(f.calls[0].init.method, 'GET');
@@ -532,9 +467,8 @@ test('Rival Ads connectivity checks stay read-only and rejected dispatch never r
   await assert.rejects(() => f.adapters.api.execute(f.conn, save, rivalAdsExamples['save-ad'], { signal: AbortSignal.timeout(1000), beforeDispatch }), /Approval revoked/);
   assert.equal(f.calls.length, 1);
   const share = f.tools.find(tool => tool.remoteName === 'update-report-share')!;
-  await assert.rejects(() => f.adapters.api.execute(f.conn, share, { monitorId: 'monitor-1', password: 'must-not-dispatch' }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined }), { code: 'invalid_arguments' });
-  for (const adId of ['../workspace', 'a/b', '%2e%2e', 'a?apiKey=key']) await assert.rejects(() => f.adapters.api.execute(f.conn, save, { adId }, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => undefined }), { code: 'invalid_arguments' });
+  await assert.rejects(() => f.adapters.api.execute(f.conn, share, { monitorId: 'monitor-1', password: 'must-not-dispatch' }, permit), { code: 'invalid_arguments' });
+  for (const adId of ['../workspace', 'a/b', '%2e%2e', 'a?apiKey=key']) await assert.rejects(() => f.adapters.api.execute(f.conn, save, { adId }, permit), { code: 'invalid_arguments' });
   assert.equal(f.calls.length, 1);
-  const forbidden = envelope({ method: 'PUT' });
-  assert.equal((await f.handle(request(forbidden))).status, 400); assert.equal(f.calls.length, 1);
+  await assert.rejects(() => direct().transport.fetch('https://miromiro.app/mcp', { method: 'PUT', body: initialize }), { code: 'destination_blocked' });
 });
