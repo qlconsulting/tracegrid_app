@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { recoverableDefinitions } from './definition-recovery';
+import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
+import { reviewedDefinitionRevision } from './definition-method';
 import { reportCitationIds } from '../deliverables';
 import { foundationArtifacts } from '../governance/foundation';
 import type { createDurableStore } from '../runtime/durable-store';
@@ -57,7 +58,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
     planReview:reviewForRecord(record,state)??null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
     canResumeDefinitions:!record.cancellation&&recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
-    step:flow?.step,interactive:Boolean(flow),canReplan:canReplan(state,record),canResumePlanning,planningRevisions:record.planningRevisions??[],
+    step:flow?.step,interactive:Boolean(flow),canReplan:canReplan(state,record),canResumePlanning,canResumePreparation:recoverablePlannerPreparation(state,record),planningRevisions:record.planningRevisions??[],
     handoffs:(state.agentHandoffs??[]).filter(item=>item.missionId===id),
     recoveryActions:flow?.recoveryActions??[],
     reports:record.diagnostics?.filter(item=>item.phase!=='conductor:specify')??[],
@@ -95,7 +96,8 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:${agentId}`};
       if(phase==='specify'&&clients.preflight&&!revision) {
         const failures=(await store.conductorLearning(agentId,id,actor)).failure.filter(entry=>entry.method.family==='conductor:specify');
-        if(failures.length&&failures.every(entry=>['AxiomForge agent generation failed (HTTP 404); no retry was made.','AxiomForge’s agent API is not available. Restore its standalone app and authenticated agent route before generating specifications.'].includes(entry.result))&&!(await clients.preflight()).length)revision={approach:'Generate per-run AxiomForge definitions after verifying the standalone agent API',steps:['Review scoped Success and Failure records','Resolve the current AxiomForge endpoint and verify its nonbillable readiness before every generation','Generate and validate the assigned agent’s system, doctrine and specification'],validation:['Block on an unavailable endpoint before generation','Require the exact agent artifact schema','Apply the artifacts only to the selected agent and mission'],revisionReason:'A previous generation or readiness request found the standalone agent API unavailable. Its historical operation is not being replayed. This separately authorized definition now verifies the current endpoint before each POST, and that nonbillable readiness check has passed.',addressesFailures:failures.map(entry=>entry.key)};
+        const reviewed=reviewedDefinitionRevision(failures);
+        if(reviewed&&!(await clients.preflight()).length)revision=reviewed;
       }
       if(flow.step==='plan'&&phase==='plan'&&!revision) {
         const failures=(await store.conductorLearning(agentId,id,actor)).failure.filter(entry=>entry.method.family==='conductor:plan');
