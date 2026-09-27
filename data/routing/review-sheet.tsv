@@ -69,9 +69,9 @@ web.search	searche	2.90	1.11	candidate	no	tool:exa-mcp/deep_researcher_start; to
 web.search	crawling	2.64	1.07	candidate	no	tool:exa-mcp/crawling_exa; tool:rtrvr-mcp/crawl_and_extract_from_tab				
 web.search	discovery	2.48	0.98	candidate	no	tool:shadowbroker-mcp/osint_sweep				
 web.search	current conversation	2.42	1.09	candidate	no	tool:parallel-search-mcp/web_fetch; tool:parallel-search-mcp/web_search				
+web.search	known url	2.42	1.09	candidate	no	tool:exa-mcp/crawling_exa; tool:exa-mcp/web_fetch_exa				
 web.search	agent already	2.33	1.00	candidate	no	tool:parallel-search-mcp/web_fetch				
 web.search	angle searche	2.33	1.00	candidate	no	tool:parallel-search-mcp/web_search				
-web.search	citable article	2.33	1.00	candidate	no	tool:search1api-mcp/news				
 web.search	find source	4.00	0.00	curated	no	seed				
 web.search	online source	4.00	0.00	curated	no	seed				
 web.search	search engine	4.00	0.00	curated	no	seed				
@@ -207,21 +207,21 @@ threat.monitoring	military	3.59	0.70	candidate	no	tool:worldmonitor/generate_for
 threat.monitoring	disaster	3.49	0.55	candidate	no	tool:worldmonitor/get_climate_data; tool:worldmonitor/get_natural_disasters				
 threat.monitoring	disruption	3.47	0.53	candidate	no	tool:worldmonitor/get_energy_intelligence; tool:worldmonitor/get_maritime_activity; tool:worldmonitor/get_supply_chain_data				
 threat.monitoring	alert	3.45	0.96	candidate	no	tool:worldmonitor/get_alert_digest; tool:worldmonitor/get_aviation_status; tool:worldmonitor/get_climate_data				
+threat.monitoring	port	3.24	0.49	candidate	no	tool:worldmonitor/get_imd_cyclone_marine; tool:worldmonitor/simulate_infrastructure_cascade				
+threat.monitoring	active wildfire	3.17	0.87	candidate	no	tool:world-intel-mcp/intel_wildfires; tool:worldmonitor/get_natural_disasters				
 threat.monitoring	escalation	3.08	1.23	candidate	no	tool:worldmonitor/analyze_situation; tool:worldmonitor/get_alert_digest; tool:worldmonitor/get_focal_points				
 threat.monitoring	military energy	3.00	1.00	candidate	no	tool:worldmonitor/get_intel_timeline; tool:worldmonitor/get_similar_events; tool:worldmonitor/search_intel_history				
-threat.monitoring	military surge	2.99	0.74	candidate	no	tool:worldmonitor/get_alert_digest; tool:worldmonitor/get_military_surge				
-threat.monitoring	unrest event	2.99	0.74	candidate	no	tool:world-intel-mcp/intel_unrest_events; tool:worldmonitor/get_conflict_events				
-threat.monitoring	cyber threat	2.98	1.11	candidate	no	tool:worldmonitor/get_cyber_threats				
+threat.monitoring	earthquake wildfire	2.99	0.74	candidate	no	tool:worldmonitor/get_natural_disasters; tool:worldmonitor/get_population_exposure				
 threat.monitoring	cyber attack	4.00	0.00	curated	no	seed				
 threat.monitoring	earthquake	4.00	0.00	curated	no	seed				
+threat.monitoring	flood	4.00	0.00	curated	no	seed				
+threat.monitoring	flooding	4.00	0.00	curated	no	seed				
+threat.monitoring	hurricane	4.00	0.00	curated	no	seed				
+threat.monitoring	landslide	4.00	0.00	curated	no	seed				
 threat.monitoring	military activity	4.00	0.00	curated	no	seed				
 threat.monitoring	natural disaster	4.00	0.00	curated	no	seed				
 threat.monitoring	outage	4.00	0.00	curated	no	seed				
-threat.monitoring	protest	4.00	0.00	curated	no	seed				
-threat.monitoring	security alert	4.00	0.00	curated	no	seed				
-threat.monitoring	situational awareness	4.00	0.00	curated	no	seed				
-threat.monitoring	terror attack	4.00	0.00	curated	no	seed				
-threat.monitoring	threat monitoring	4.00	0.00	curated	no	seed				
+threat.monitoring	port strike	4.00	0.00	curated	no	seed				
 dev.indicators	indicator	3.59	0.70	candidate	no	tool:world-intel-mcp/intel_world_bank_indicators; tool:worldbank-data360-mcp/data360_compare_countries; tool:worldbank-data360-mcp/data360_get_data				
 dev.indicators	bank indicator	3.33	1.16	candidate	no	tool:world-intel-mcp/intel_world_bank_indicators				
 dev.indicators	world bank indicator	3.33	1.16	candidate	no	tool:world-intel-mcp/intel_world_bank_indicators				
@@ -386,13 +386,13 @@ people.profiles	mixed people api	2.66	1.05	candidate	no	tool:apollo-mcp/apollo_m
 people.profiles	biography	4.00	0.00	curated	no	seed				
 people.profiles	candidate search	4.00	0.00	curated	no	seed				
 people.profiles	career	4.00	0.00	curated	no	seed				
+people.profiles	chief executive	4.00	0.00	curated	no	seed				
 people.profiles	employee	4.00	0.00	curated	no	seed				
 people.profiles	executive	4.00	0.00	curated	no	seed				
 people.profiles	founder	4.00	0.00	curated	no	seed				
+people.profiles	known associate	4.00	0.00	curated	no	seed				
 people.profiles	professional profile	4.00	0.00	curated	no	seed				
 people.profiles	resume	4.00	0.00	curated	no	seed				
-people.profiles	talent	4.00	0.00	curated	no	seed				
-people.profiles	work history	4.00	0.00	curated	no	seed				
 people.contacts	directory people	3.33	1.16	candidate	no	tool:google-people-mcp/search_directory_people				
 people.contacts	directory	2.93	1.13	candidate	no	tool:google-people-mcp/search_directory_people				
 people.contacts	people bulk	2.83	1.19	candidate	no	tool:apollo-mcp/apollo_people_bulk_match				
@@ -726,7 +726,7 @@ fin.news	what the market press say about the stock	3.67	0.47	curated	no	paraphra
 crime.statistics	hate	4.00	0.00	candidate	no	tool:fbi-cde-mcp/get_hate_crime_data; tool:fbi-cde-mcp/get_reference_data; tool:fbi-nibrs-mcp/fbi_get_hate_crimes				
 crime.statistics	crime data	3.83	0.30	candidate	no	tool:fbi-cde-mcp/get_cde_homepage_summary; tool:fbi-cde-mcp/get_expanded_property_data; tool:fbi-cde-mcp/get_hate_crime_data				
 crime.statistics	crime	3.72	0.48	candidate	no	tool:fbi-cde-mcp/get_cde_homepage_summary; tool:fbi-cde-mcp/get_crime_trends; tool:fbi-cde-mcp/get_expanded_property_data				
-crime.statistics	offense	3.58	0.44	candidate	no	tool:fbi-cde-mcp/get_arrest_data; tool:fbi-cde-mcp/get_expanded_property_data; tool:fbi-cde-mcp/get_hate_crime_data				
+crime.statistics	offense	3.47	0.53	candidate	no	tool:fbi-cde-mcp/get_arrest_data; tool:fbi-cde-mcp/get_expanded_property_data; tool:fbi-cde-mcp/get_hate_crime_data				
 crime.statistics	arrest data	3.33	1.16	candidate	no	tool:fbi-cde-mcp/get_arrest_data				
 crime.statistics	hate crime data	3.33	1.16	candidate	no	tool:fbi-cde-mcp/get_hate_crime_data				
 crime.statistics	homicide data	3.33	1.16	candidate	no	tool:fbi-cde-mcp/get_expanded_homicide_data				
@@ -744,8 +744,8 @@ crime.statistics	ucr	4.00	0.00	curated	no	seed
 crime.statistics	uniform crime reporting	4.00	0.00	curated	no	seed				
 crime.statistics	violent crime	4.00	0.00	curated	no	seed				
 crime.incidents	crime data	3.83	0.30	candidate	no	tool:crime-life-tracker-mcp/get_crime_data; tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-nibrs-mcp/fbi_get_crime_estimates				
-crime.incidents	offense	3.83	0.30	candidate	no	tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-cde-mcp/get_nibrs_estimation; tool:fbi-nibrs-mcp/fbi_get_agency_offenses				
 crime.incidents	crime	3.72	0.48	candidate	no	tool:crime-life-tracker-mcp/compare_zips; tool:crime-life-tracker-mcp/get_alerts; tool:crime-life-tracker-mcp/get_crime_data				
+crime.incidents	offense	3.72	0.48	candidate	no	tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-cde-mcp/get_nibrs_estimation; tool:fbi-nibrs-mcp/fbi_get_agency_offenses				
 crime.incidents	nibr data	3.67	0.58	candidate	no	tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-nibrs-mcp/fbi_get_nibrs_breakdown				
 crime.incidents	trafficking	3.33	1.16	candidate	no	tool:fbi-nibrs-mcp/fbi_get_human_trafficking				
 crime.incidents	homicide	3.24	0.49	candidate	no	tool:fbi-nibrs-mcp/fbi_get_agency_offenses; tool:fbi-nibrs-mcp/fbi_get_crime_estimates				
@@ -784,7 +784,6 @@ safety.telemetry	ship tracking	4.00	0.00	curated	no	seed
 safety.telemetry	telemetry	4.00	0.00	curated	no	seed				
 safety.telemetry	live reading from city system	3.67	0.47	curated	no	paraphrase				
 integrity.source_credibility	credibility	3.17	0.87	candidate	no	tool:cred1-mcp/check_domain; tool:cred1-mcp/get_categories				
-integrity.source_credibility	credible	2.66	1.05	candidate	no	tool:cred1-mcp/check_domain				
 integrity.source_credibility	credibility category	2.33	1.00	candidate	no	tool:cred1-mcp/get_categories				
 integrity.source_credibility	credibility score	2.33	1.00	candidate	no	tool:cred1-mcp/check_domain				
 integrity.source_credibility	credible category	2.33	1.00	candidate	no	tool:cred1-mcp/check_domain				
@@ -793,16 +792,17 @@ integrity.source_credibility	protocol	2.08	1.16	candidate	no	tool:cred1-mcp/chec
 integrity.source_credibility	less	1.66	1.19	candidate	no	tool:cred1-mcp/check_domain				
 integrity.source_credibility	pattern useful	1.66	1.19	candidate	no	tool:cred1-mcp/search_domains				
 integrity.source_credibility	per-category	1.66	1.19	candidate	no	tool:cred1-mcp/get_stats				
+integrity.source_credibility	stripped	1.66	1.19	candidate	no	tool:cred1-mcp/check_domain				
 integrity.source_credibility	credibility rating	4.00	0.00	curated	no	seed				
+integrity.source_credibility	credible	4.00	0.00	curated	no	seed				
 integrity.source_credibility	domain reputation	4.00	0.00	curated	no	seed				
 integrity.source_credibility	media bias	4.00	0.00	curated	no	seed				
+integrity.source_credibility	reliable	4.00	0.00	curated	no	seed				
 integrity.source_credibility	reliable source	4.00	0.00	curated	no	seed				
+integrity.source_credibility	reputation of the outlet	4.00	0.00	curated	no	seed				
 integrity.source_credibility	source credibility	4.00	0.00	curated	no	seed				
 integrity.source_credibility	source quality	4.00	0.00	curated	no	seed				
 integrity.source_credibility	how reliable the website is	3.67	0.47	curated	no	paraphrase				
-integrity.source_credibility	whether the outlet can be trusted	3.67	0.47	curated	no	paraphrase				
-integrity.source_credibility	admiralty code	3.50	0.00	doctrine	no	doctrine				
-integrity.source_credibility	admiralty scale	3.50	0.00	doctrine	no	doctrine				
 integrity.fact_check	verify	3.59	0.70	candidate	no	tool:crewai-fact-verification-mcp/check_specific_statistic; tool:crewai-fact-verification-mcp/quick_verify; tool:research-validator-mcp/verify_claim				
 integrity.fact_check	verification	3.09	0.91	candidate	no	tool:crewai-fact-verification-mcp/check_specific_statistic; tool:crewai-fact-verification-mcp/deep_fact_check; tool:crewai-fact-verification-mcp/quick_verify				
 integrity.fact_check	fact-checking	2.99	0.74	candidate	no	tool:crewai-fact-verification-mcp/deep_fact_check; tool:news-fact-checker-mcp/fact_check_headline				
@@ -884,16 +884,16 @@ social.research	currently trending	2.33	1.00	candidate	no	tool:search1api-mcp/tr
 social.research	trending github	2.33	1.00	candidate	no	tool:world-intel-mcp/intel_trending_repos				
 social.research	trending news	2.33	1.00	candidate	no	tool:news-fact-checker-mcp/get_trending_topics				
 social.research	trending repository	2.33	1.00	candidate	no	tool:search1api-mcp/trending				
+social.research	bluesky	4.00	0.00	curated	no	seed				
+social.research	complaining	4.00	0.00	curated	no	seed				
+social.research	facebook group	4.00	0.00	curated	no	seed				
 social.research	hashtag	4.00	0.00	curated	no	seed				
 social.research	reddit	4.00	0.00	curated	no	seed				
 social.research	social listening	4.00	0.00	curated	no	seed				
 social.research	social media	4.00	0.00	curated	no	seed				
 social.research	social post	4.00	0.00	curated	no	seed				
-social.research	trending	4.00	0.00	curated	no	seed				
-social.research	twitter	4.00	0.00	curated	no	seed				
-social.research	viral	4.00	0.00	curated	no	seed				
-social.research	chatter on social	3.67	0.47	curated	no	paraphrase				
-social.research	what people are saying online	3.67	0.47	curated	no	paraphrase				
+social.research	subreddit	4.00	0.00	curated	no	seed				
+social.research	telegram channel	4.00	0.00	curated	no	seed				
 media.transcription	translation	4.00	0.00	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
 media.transcription	translate	3.83	0.30	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
 media.transcription	recording translate	3.50	0.87	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				

@@ -22,6 +22,10 @@ def main(argv: list[str] | None = None) -> int:
     template.add_argument("out", nargs="?", type=Path, default=build.GOLD_PATH)
     explain = commands.add_parser("explain", help="show the formula's decision for one mission")
     explain.add_argument("mission", type=Path, help="a TraceGrid mission as JSON")
+    observe = commands.add_parser("observe", help="record a finished mission in the learning ledger")
+    observe.add_argument("mission", type=Path, help="a TraceGrid mission as JSON")
+    observe.add_argument("--served", required=True, help="comma-separated capabilities that served the mission")
+    observe.add_argument("--subject", default="unknown", help="the owner's account; stored only as a one-way hash")
     args = parser.parse_args(argv)
 
     if args.command == "build":
@@ -35,6 +39,13 @@ def main(argv: list[str] | None = None) -> int:
         result = evaluate.evaluate_gold(args.path)
     elif args.command == "template":
         result = {"written": evaluate.write_template(args.missions, args.out), "path": str(args.out)}
+    elif args.command == "observe":
+        from .formula import Intake, Router
+        from .learning import observe as record
+        mission = json.loads(args.mission.read_text())
+        intake, router = Intake.from_mission(mission), Router.load()
+        text = " . ".join([intake.wording(), *(value for _, value in intake.cues)])
+        result = record(str(mission.get("id") or args.mission.stem), args.subject, text, args.served.split(","), router.vocabulary | router.known).__dict__
     else:
         result = evaluate.explain(json.loads(args.mission.read_text()))
     print(json.dumps(result, indent=1))

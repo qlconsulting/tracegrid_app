@@ -65,6 +65,20 @@ def strip_punctuation_if_word(token: str) -> str:
 
 
 INNER = re.compile(r"[/,;()\[\]{}\"|]+")
+# Spellings and shorthand people type, mapped to the form the lexicon uses: British spellings, abbreviations, texting.
+VARIANTS = {
+    "organisation": "organization", "organisations": "organizations", "organise": "organize", "analyse": "analyze", "analysed": "analyzed",
+    "analysing": "analyzing", "defence": "defense", "offence": "offense", "licence": "license", "programme": "program", "programmes": "programs",
+    "centre": "center", "centres": "centers", "catalogue": "catalog", "behaviour": "behavior", "colour": "color", "colours": "colors",
+    "favour": "favor", "labour": "labor", "rumour": "rumor", "rumours": "rumors", "honour": "honor", "neighbourhood": "neighborhood",
+    "judgement": "judgment", "travelling": "traveling", "modelling": "modeling", "cancelled": "canceled", "licencing": "licensing",
+    "govt": "government", "gov't": "government", "intl": "international", "int'l": "international", "info": "information", "intel": "intelligence",
+    "pics": "pictures", "pic": "picture", "vids": "videos", "vid": "video", "exec": "executive", "execs": "executives", "biz": "business",
+    "mgmt": "management", "dept": "department", "ppl": "people", "msg": "message", "msgs": "messages", "pls": "please", "plz": "please",
+    "thru": "through", "w/o": "without", "b/c": "because", "abt": "about", "yr": "year", "yrs": "years", "wk": "week", "wks": "weeks",
+    "e-mail": "email", "e-mails": "emails", "factcheck": "fact-check", "factchecking": "fact-checking", "tik-tok": "tiktok", "you-tube": "youtube",
+    "linkdin": "linkedin", "whatsap": "whatsapp", "insta": "instagram", "convo": "conversation", "convos": "conversations", "approx": "approximately",
+}
 
 
 def _split(text: str) -> list[tuple[str, bool]]:
@@ -72,7 +86,10 @@ def _split(text: str) -> list[tuple[str, bool]]:
     tool descriptions write "EOD/intraday" and "(UCDP,". Each word carries whether it ends a sentence."""
     words: list[tuple[str, bool]] = []
     for raw in text.split():
-        pieces = [strip_punctuation_if_word(piece).lower() for piece in INNER.split(raw) if piece]
+        bare = raw.lower().rstrip(".,;:!?")
+        if bare in VARIANTS:
+            raw = VARIANTS[bare] + raw[len(bare):]
+        pieces = [VARIANTS.get(piece, piece) for piece in (strip_punctuation_if_word(piece).lower() for piece in INNER.split(raw) if piece)]
         pieces = [piece for piece in pieces if piece and not all(char in PUNCTUATION for char in piece)]
         if not pieces and words and SENTENCE_END.search(raw):
             words[-1] = (words[-1][0], True)
@@ -186,6 +203,28 @@ def verb_forms(lemma: str) -> set[str]:
     if DOUBLES.fullmatch(lemma):
         forms |= {f"{lemma}{lemma[-1]}ed", f"{lemma}{lemma[-1]}ing"}
     return forms | set(IRREGULAR_VERBS.get(lemma, ()))
+
+
+LETTERS = "abcdefghijklmnopqrstuvwxyz-"
+
+
+def edits1(word: str) -> set[str]:
+    """Every string one deletion, transposition, substitution or insertion away (Damerau-Levenshtein distance 1)."""
+    splits = [(word[:index], word[index:]) for index in range(len(word) + 1)]
+    deletes = {left + right[1:] for left, right in splits if right}
+    transposes = {left + right[1] + right[0] + right[2:] for left, right in splits if len(right) > 1}
+    replaces = {left + letter + right[1:] for left, right in splits if right for letter in LETTERS}
+    inserts = {left + letter + right for left, right in splits for letter in LETTERS}
+    return deletes | transposes | replaces | inserts
+
+
+def correction(word: str, vocabulary: frozenset[str], known: frozenset[str]) -> str | None:
+    """The lexicon word a typo stands for, when exactly one is a single edit away. Words of fewer than five letters
+    and words already known (lexicon, stop words, common words, places) are never changed."""
+    if len(word) < 5 or word in known or word in vocabulary or not word.isalpha():
+        return None
+    candidates = {candidate for candidate in edits1(word) if len(candidate) >= 5 and candidate in vocabulary}
+    return next(iter(candidates)) if len(candidates) == 1 else None
 
 
 STEM_SUFFIXES = frozenset("""

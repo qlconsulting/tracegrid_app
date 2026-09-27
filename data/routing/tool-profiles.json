@@ -795,7 +795,7 @@
    ],
    "tools": {
     "check_domain": {
-     "integrity.source_credibility": 3.0
+     "integrity.source_credibility": 4.0
     },
     "batch_check": {
      "integrity.source_credibility": 3.0
@@ -3916,7 +3916,7 @@
      "threat.monitoring": 3.0
     },
     "intel_wildfires": {
-     "geo.country_risk": 3.0
+     "threat.monitoring": 3.0
     },
     "intel_climate_anomalies": {
      "geo.country_risk": 3.0
@@ -4362,7 +4362,7 @@
      "threat.monitoring": 3.0
     },
     "get_natural_disasters": {
-     "threat.monitoring": 10.0
+     "threat.monitoring": 13.0
     },
     "get_military_posture": {
      "threat.monitoring": 3.0
@@ -4528,7 +4528,7 @@
      "threat.monitoring": 3.0
     },
     "get_population_exposure": {
-     "threat.monitoring": 5.0
+     "threat.monitoring": 7.0
     },
     "get_alert_digest": {
      "threat.monitoring": 4.0
@@ -4537,7 +4537,7 @@
      "threat.monitoring": 4.0
     },
     "search_intel_history": {
-     "threat.monitoring": 3.0
+     "threat.monitoring": 4.0
     },
     "get_intel_timeline": {
      "threat.monitoring": 3.0
@@ -5140,7 +5140,6 @@
    "world-intel-mcp/intel_weather_alerts",
    "world-intel-mcp/intel_webcams",
    "world-intel-mcp/intel_weekly_trends",
-   "world-intel-mcp/intel_wildfires",
    "world-intel-mcp/intel_world_brief",
    "world-intel-mcp/intel_yield_curve",
    "worldmonitor/get_country_risk",
@@ -5180,8 +5179,8 @@
    "research-validator-mcp/search_web"
   ],
   "integrity.source_credibility": [
-   "cred1-mcp/batch_check",
    "cred1-mcp/check_domain",
+   "cred1-mcp/batch_check",
    "cred1-mcp/get_categories",
    "cred1-mcp/get_stats",
    "cred1-mcp/search_domains"
@@ -5624,9 +5623,9 @@
   "threat.monitoring": [
    "worldmonitor/get_natural_disasters",
    "worldmonitor/get_conflict_events",
+   "worldmonitor/get_population_exposure",
    "worldmonitor/get_infrastructure_status",
    "worldmonitor/get_country_coverage",
-   "worldmonitor/get_population_exposure",
    "worldmonitor/get_signal_convergence",
    "world-intel-mcp/intel_unrest_events",
    "worldmonitor/extract_entities",
@@ -5637,8 +5636,10 @@
    "worldmonitor/get_hotspot_escalation",
    "worldmonitor/get_news_clusters",
    "worldmonitor/get_test_site_seismicity",
+   "worldmonitor/search_intel_history",
    "world-intel-mcp/intel_earthquakes",
    "world-intel-mcp/intel_internet_outages",
+   "world-intel-mcp/intel_wildfires",
    "worldmonitor/analyze_situation",
    "worldmonitor/classify_event",
    "worldmonitor/generate_forecasts",
@@ -5694,7 +5695,6 @@
    "worldmonitor/list_x_feed",
    "worldmonitor/search_flight_prices_by_date",
    "worldmonitor/search_flights",
-   "worldmonitor/search_intel_history",
    "worldmonitor/simulate_infrastructure_cascade"
   ],
   "web.answer": [

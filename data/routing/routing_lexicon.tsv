@@ -1,9 +1,9 @@
-# TraceGrid routing lexicon. One row per term and capability, in VADER's lexicon layout: the weight is the mean
+# GRIDLOCK, the TraceGrid routing lexicon. One row per term and capability, in VADER's lexicon layout: the weight is the mean
 # of the raters' 0-4 ratings, followed by their standard deviation and the raw ratings. Once two people have
 # rated a pair, the weight and deviation are theirs. Terms are matching keys (singular words). Every row comes
 # from curated, doctrinal or reviewed sources, never from tool metadata, so tool changes leave it unchanged.
 # Negative weights count against a capability. Rebuild with: python3 -m mission_router.lexicon build
-# Version fa2d30a6ca53
+# Version eb58c1d81014
 term	capability	weight	stdev	ratings	sources	status
 book	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 book author	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -328,9 +328,12 @@ verify source	integrity.research_validation	4.00	0.00	[curated:4, specificity:4,
 check the reference hold up	integrity.research_validation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 whether the study it cite are real	integrity.research_validation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 credibility rating	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+credible	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 domain reputation	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 media bias	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reliable	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 reliable source	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reputation of the outlet	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 source credibility	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 source quality	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 how reliable the website is	integrity.source_credibility	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
@@ -513,12 +516,16 @@ send a connection	people.linkedin_actions	3.67	0.47	[curated:3, specificity:4, v
 biography	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 candidate search	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 career	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+chief executive	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 employee	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 executive	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 founder	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+known associate	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 professional profile	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 resume	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 talent	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+whereabout	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+who is	people.profiles	4.00	0.00	[curated:4, specificity:4]	seed	curated
 work history	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 background of the leadership	people.profiles	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 career history of	people.profiles	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
@@ -649,14 +656,21 @@ youtube channel	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:
 how big their audience is	social.creators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 popular personality online	social.creators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 target audience analysis	social.creators	2.00	0.00	[doctrine:2]	doctrine	doctrine
+bluesky	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+complaining	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+facebook group	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 hashtag	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 reddit	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 social listening	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 social media	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 social post	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+subreddit	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+telegram channel	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 trending	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+tweet	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 twitter	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 viral	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+weibo	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 chatter on social	social.research	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 what people are saying online	social.research	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 social media intelligence	social.research	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
@@ -686,15 +700,26 @@ pmesii	social.research	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
 pmesii-pt	social.research	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
 cyber attack	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 earthquake	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+flood	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+flooding	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+hurricane	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+landslide	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 military activity	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 natural disaster	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 outage	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+port strike	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 protest	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 security alert	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 situational awareness	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+storm damage	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+strike	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 terror attack	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+threat against	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 threat monitoring	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+tsunami	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+typhoon	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 unrest	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+wildfire	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 active emergency	threat.monitoring	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 danger warning	threat.monitoring	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 safety situation on the ground	threat.monitoring	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated

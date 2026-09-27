@@ -1,12 +1,12 @@
-# Routing lexicon report
+# GRIDLOCK routing lexicon report
 
-Lexicon version `fa2d30a6ca53`. Not approved for use yet: see the gates below.
+Lexicon version `eb58c1d81014`. Not approved for use yet: see the gates below.
 
-- Capabilities: 53; routing terms: 819 (616 curated, 203 doctrine); anti terms: 2
+- Capabilities: 53; routing terms: 844 (641 curated, 203 doctrine); anti terms: 2
 - Doctrinal terms: 103 entries with 221 forms; action classes: 20 with 218 verbs
 - Providers profiled: 74, including 8 reviewed REST APIs from the app's contracts; tools profiled: 1116
 - Documented tools TraceGrid withholds or blocks, left out: 18; account-management tools left unrouted: 46
-- Tool-mined candidate terms awaiting review: 16635; plumbing terms dropped: 17
+- Tool-mined candidate terms awaiting review: 16624; plumbing terms dropped: 17
 - Review sheet rows: 1032
 - Identifier patterns: arxiv_id, bill_number, cik, doi, email, isbn, linkedin_url, pmid, ticker
 
@@ -26,7 +26,7 @@ Lexicon version `fa2d30a6ca53`. Not approved for use yet: see the gates below.
 
 | Capability | Tools now | Terms | Paraphrases | Doctrinal | Strongest tools |
 | --- | --- | --- | --- | --- | --- |
-| `geo.country_risk` | 119 | 50 | 5 | 32 | world-intel-mcp/intel_sanctions_search, world-intel-mcp/intel_acled_events, world-intel-mcp/intel_news_feed |
+| `geo.country_risk` | 118 | 50 | 5 | 32 | world-intel-mcp/intel_sanctions_search, world-intel-mcp/intel_acled_events, world-intel-mcp/intel_news_feed |
 | `gov.federal_documents` | 3 | 13 | 4 | 0 | govinfo-mcp/searchGovInfo, govinfo-mcp/describePackageOrGranule, legismcp/daily-congressional-record |
 | `gov.census` | 6 | 14 | 4 | 2 | census-mcp/fetch-aggregate-data, census-mcp/search-data-tables, census-mcp/list-datasets |
 | `web.search` | 30 | 19 | 4 | 7 | exa-mcp/web_search_exa, exa-mcp/web_search_advanced_exa, parallel-search-mcp/web_search |
@@ -36,7 +36,7 @@ Lexicon version `fa2d30a6ca53`. Not approved for use yet: see the gates below.
 | `web.proxy_read` | 35 | 12 | 2 | 0 | notte-mcp/scrape_webpage, notte-mcp/session_start, crawlbase-mcp/crawl |
 | `news.events` | 6 | 18 | 4 | 6 | newsmcp/news, newsmcp/check_coverage, news-fact-checker-mcp/fact_check_headline |
 | `news.regional` | 5 | 20 | 3 | 11 | newzai/get_full_article, newzai/get_news_by_category, newzai/get_news_by_preference |
-| `threat.monitoring` | 74 | 61 | 4 | 46 | worldmonitor/get_natural_disasters, worldmonitor/get_conflict_events, worldmonitor/get_infrastructure_status |
+| `threat.monitoring` | 75 | 72 | 4 | 46 | worldmonitor/get_natural_disasters, worldmonitor/get_conflict_events, worldmonitor/get_population_exposure |
 | `dev.indicators` | 17 | 16 | 3 | 5 | worldbank-data360-mcp/data360_search_indicators, world-intel-mcp/intel_world_bank_indicators, worldbank-data360-mcp/data360_get_data |
 | `ops.workspace` | 0 | 11 | 2 | 0 | none yet |
 | `corp.filings` | 21 | 18 | 4 | 0 | sec-edgar-xbrlkit/search_filings, world-intel-mcp/intel_sec_filings, yahoo-finance-mcp/get_financial_statement |
@@ -45,7 +45,7 @@ Lexicon version `fa2d30a6ca53`. Not approved for use yet: see the gates below.
 | `corp.company_data` | 22 | 12 | 2 | 1 | apify-business-mcp/abort-actor-run, apify-business-mcp/apify--rag-web-browser, apify-business-mcp/apify--web-fetch |
 | `corp.ad_intelligence` | 40 | 11 | 2 | 0 | rival-ads-api/save-ad, rival-ads-api/create-folder, rival-ads-api/create-monitor |
 | `corp.seo_growth` | 16 | 12 | 3 | 0 | tracetify-mcp/backlink_directories, tracetify-mcp/research_backlinks, tracetify-mcp/gsc_overview |
-| `people.profiles` | 9 | 28 | 3 | 15 | linkedin-session-mcp/get_company_employees, pearch-mcp/search_company_leads, pearch-mcp/search_people |
+| `people.profiles` | 9 | 32 | 3 | 15 | linkedin-session-mcp/get_company_employees, pearch-mcp/search_company_leads, pearch-mcp/search_people |
 | `people.contacts` | 11 | 11 | 3 | 0 | apollo-mcp/apollo_contacts_create, google-people-mcp/search_contacts, google-people-mcp/search_directory_people |
 | `people.exposure` | 21 | 12 | 2 | 3 | databroker-optout-mcp/footprint_get_broker, databroker-optout-mcp/footprint_list_brokers, databroker-optout-mcp/footprint_add_person |
 | `people.journalists` | 0 | 10 | 2 | 0 | none yet |
@@ -66,12 +66,12 @@ Lexicon version `fa2d30a6ca53`. Not approved for use yet: see the gates below.
 | `crime.statistics` | 16 | 12 | 2 | 0 | fbi-cde-mcp/get_arrest_data, fbi-cde-mcp/get_hate_crime_data, fbi-cde-mcp/get_reference_data |
 | `crime.incidents` | 19 | 13 | 2 | 1 | fbi-cde-mcp/get_nibrs_data, fbi-nibrs-mcp/fbi_get_nibrs_breakdown, fbi-nibrs-mcp/fbi_get_agency_offenses |
 | `safety.telemetry` | 78 | 26 | 2 | 15 | shadowbroker-mcp/get_telemetry, shadowbroker-mcp/get_slow_telemetry, shadowbroker-mcp/place_pin |
-| `integrity.source_credibility` | 5 | 13 | 2 | 5 | cred1-mcp/batch_check, cred1-mcp/check_domain, cred1-mcp/get_categories |
+| `integrity.source_credibility` | 5 | 16 | 2 | 5 | cred1-mcp/check_domain, cred1-mcp/batch_check, cred1-mcp/get_categories |
 | `integrity.fact_check` | 7 | 25 | 2 | 14 | crewai-fact-verification-mcp/deep_fact_check, news-fact-checker-mcp/fact_check_headline, crewai-fact-verification-mcp/get_history_summary |
 | `integrity.research_validation` | 5 | 10 | 2 | 0 | research-validator-mcp/browse_page, research-validator-mcp/evidence_report, research-validator-mcp/list_providers |
 | `integrity.mcp_compliance` | 2 | 10 | 2 | 0 | mcp-spec-validator/mcp_compliance_test, mcp-spec-validator/mcp_compliance_explain |
 | `social.creators` | 0 | 11 | 2 | 1 | none yet |
-| `social.research` | 5 | 35 | 2 | 25 | search1api-mcp/trending, news-fact-checker-mcp/get_trending_topics, localtry-mcp/run_social_research |
+| `social.research` | 5 | 42 | 2 | 25 | search1api-mcp/trending, news-fact-checker-mcp/get_trending_topics, localtry-mcp/run_social_research |
 | `media.transcription` | 31 | 12 | 2 | 2 | anytospeech-mcp/transcription_create, anytospeech-mcp/transcription_summarize, anytospeech-mcp/podcast_from_file |
 | `media.speech` | 17 | 11 | 2 | 0 | narrateai-mcp/generate_narration_script, blitzreels-mcp/generation_voiceover_create, narrateai-mcp/narrate_video_full |
 | `media.video` | 38 | 10 | 2 | 0 | blitzreels-mcp/clips_create, blitzreels-mcp/clips_get, blitzreels-mcp/clips_manage |

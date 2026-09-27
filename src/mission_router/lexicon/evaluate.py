@@ -107,6 +107,7 @@ class Generator:
         self.verbs = sorted(verb for spec in (actions or {"classes": {}})["classes"].values()
                             if spec["role"] in ROUTING_ROLES | {"analyze"} and not spec.get("implies") and not spec.get("default")
                             for verb in spec["verbs"] if " " not in verb)
+        self.platform_media = {platform: set(media) for platform, media in json.loads((DATA / "facets.json").read_text())["platformMedia"].items()}
         self.doctrinal: dict[str, list[str]] = {}
         for item in doctrine or []:
             for capability, weight in item["capabilities"].items():
@@ -208,6 +209,119 @@ class Generator:
         return intake, frozenset(truth), tags
 
 
+WHO = [("person", "{p}"), ("person", "Dr. {p}"), ("person", "Gen. {p}"), ("organization", "{o} Ltd"), ("organization", "{o} LLC"), ("organization", "{o} Group")]
+MINIMAL_PEOPLE = ["Amina Yusuf", "Viktor Hale", "Rosa Delgado", "Omar Farouk", "Lena Park", "Tomas Reyes"]
+MINIMAL_ORGS = ["Horizon Logistics", "Blue Delta", "Kestrel Mining", "Northgate Shipping", "Arbor Health", "Sable Energy"]
+WHERE = ["Nairobi", "Kenya", "Taiwan", "Ukraine", "Beirut", "Venezuela", "Texas", "the Sahel", "Manila", "Poland", "Somalia", "Ohio"]
+WHEN = [("last week", "recent"), ("yesterday", "recent"), ("over the past 3 days", "recent"), ("since 2021", None), ("in 2019", "historical"),
+        ("this morning", "recent"), ("between 2015 and 2018", "historical")]
+WHY = ["for the board", "ahead of the negotiation", "to assess the threat", "before the site visit", "for a client meeting"]
+SOURCE_PHRASES = [("social", "on social media"), ("local", "in local papers"), ("mainstream", "in mainstream media"), ("government", "in official statements")]
+# Platform sub-context: the words name one platform, and collection must narrow to it.
+PLATFORM_PHRASES = [("x", "in tweets"), ("x", "on Twitter"), ("instagram", "in Instagram reels"), ("tiktok", "on TikTok"), ("reddit", "on subreddits"),
+                    ("telegram", "in Telegram channels"), ("youtube", "on YouTube"), ("facebook", "in Facebook groups")]
+MEDIA_PHRASES = [("images", "photos"), ("video", "videos"), ("audio", "recordings")]
+DELIVERABLE_PHRASES = [("Executive Brief", "as an exec brief"), ("Intelligence Estimate", "for a full intel report"), ("Executive Brief", "in a one-pager"),
+                       ("Talking Points", "as talking points"), ("Situation Report", "as a sitrep")]
+SHORTHAND = {"people": "ppl", "information": "info", "about": "abt", "government": "govt", "pictures": "pics", "videos": "vids", "please": "pls",
+             "organization": "organisation", "defense": "defence", "analyze": "analyse", "through": "thru", "executive": "exec"}
+
+
+def typo(rng: random.Random, word: str) -> str:
+    position = rng.randrange(1, len(word) - 1)
+    kind = rng.randrange(4)
+    if kind == 0:
+        return word[:position] + word[position + 1:]
+    if kind == 1:
+        return word[:position] + word[position + 1] + word[position] + word[position + 2:]
+    if kind == 2:
+        return word[:position] + rng.choice("abcdefghijklmnopqrstuvwxyz") + word[position + 1:]
+    return word[:position] + rng.choice("abcdefghijklmnopqrstuvwxyz") + word[position:]
+
+
+def minimal_intake(generator: "Generator", rng: random.Random, typos: float = 0.0) -> tuple[Intake, frozenset[str], dict]:
+    """A mission that meets only the 3-of-5 W rule: one sentence or two, no other intake field, as people write it."""
+    capability = rng.choice(generator.ids)
+    what = rng.choice(generator.seeds[capability]) if rng.random() < 0.5 else rng.choice(generator.heldout[capability])
+    truth: dict = {}
+    parts = {"what": what}
+    for part in rng.sample(["who", "where", "when", "why"], k=rng.randint(2, 4)):
+        if part == "who":
+            kind, pattern = rng.choice(WHO)
+            parts["who"] = pattern.format(p=rng.choice(MINIMAL_PEOPLE), o=rng.choice(MINIMAL_ORGS))
+            truth["kind"] = kind
+        elif part == "where":
+            place = rng.choice(WHERE)
+            parts["where"] = f"in {place}"
+            truth["place"] = place.replace("the ", "").title() if place.startswith("the ") else place
+        elif part == "when":
+            phrase, recency = rng.choice(WHEN)
+            parts["when"] = phrase
+            truth["recency"] = recency
+        else:
+            parts["why"] = rng.choice(WHY)
+    roll = rng.random()
+    if roll < 0.2:
+        truth["source"], phrase = rng.choice(SOURCE_PHRASES)
+        parts["what"] += f" {phrase}"
+    elif roll < 0.4:
+        truth["platform"], phrase = rng.choice(PLATFORM_PHRASES)
+        parts["what"] += f" {phrase}"
+    if rng.random() < 0.2:
+        truth["media"], phrase = rng.choice(MEDIA_PHRASES)
+        parts["what"] = f"{phrase} and {parts['what']}"
+    ordered = [value for key in rng.sample(list(parts), k=len(parts)) for value in [parts[key]]]
+    sentence = f"{rng.choice(['Need', 'Find', 'Get me', 'Looking for', 'Can you pull', 'I want'])} {' '.join(ordered)}"
+    if rng.random() < 0.3:
+        truth["deliverable"], phrase = rng.choice(DELIVERABLE_PHRASES)
+        sentence += f" {phrase}"
+    words = []
+    for word in sentence.split():
+        bare = word.lower()
+        if typos and bare in SHORTHAND and rng.random() < 0.5:
+            word = SHORTHAND[bare]
+        elif typos and len(word) >= 6 and word.isalpha() and word.islower() and rng.random() < typos:
+            word = typo(rng, word)
+        words.append(word)
+    return Intake(description=" ".join(words) + rng.choice([".", "?", ""])), frozenset({capability}), truth
+
+
+def measure_minimal(variants: dict[str, tuple[Router, str | None]], generator: "Generator", runs: int, seed: int, typos: float) -> dict:
+    """Worst case: capability routing and facet inference from a 3-of-5 W mission alone."""
+    rng = random.Random(seed)
+    totals = {name: Counter() for name in variants}
+    for _ in range(runs):
+        intake, truth, facets = minimal_intake(generator, rng, typos)
+        for name, (router, _) in variants.items():
+            decision = router.decide(intake)
+            needed, record, inferred = decision.capabilities, totals[name], decision.inferred
+            hit = len(needed & truth)
+            record["exact"] += needed == truth
+            record["recall"] += hit / len(truth)
+            record["precision"] += hit / len(needed) if needed else 0.0
+            record["empty"] += not needed
+            if not inferred:
+                continue
+            social = set(generator.platform_media)
+            narrowed = [source for source in inferred["sources"] if source in social]
+            if "media" in facets and "platform" not in facets and facets.get("source") in (None, "social"):
+                record["narrowing_total"] += 1
+                record["narrowing_correct"] += bool(narrowed) and all(facets["media"] in generator.platform_media[source] for source in narrowed)
+            for key, found in (("platform", inferred["platforms"] == [facets.get("platform")] and narrowed == [facets.get("platform")]),
+                               ("kind", facets.get("kind") in inferred["entityKinds"]),
+                               ("place", any(target["value"] == facets.get("place") for target in inferred["searchTargets"])),
+                               ("recency", inferred["recency"] == facets.get("recency")), ("deliverable", inferred["deliverable"] == facets.get("deliverable")),
+                               ("source", facets.get("source") in inferred["sourceTypes"]), ("media", facets.get("media") in inferred["media"])):
+                if key in facets:
+                    record[f"{key}_total"] += 1
+                    record[f"{key}_correct"] += found
+    return {name: {"exact": round(record["exact"] / runs, 4), "precision": round(record["precision"] / runs, 4), "recall": round(record["recall"] / runs, 4),
+                   "no_capability": round(record["empty"] / runs, 4),
+                   **{f"{key}_accuracy": round(record[f"{key}_correct"] / record[f"{key}_total"], 4)
+                      for key in ("platform", "narrowing", "kind", "place", "recency", "deliverable", "source", "media") if record[f"{key}_total"]}}
+            for name, record in totals.items()}
+
+
 def _variants(today: date = TODAY) -> dict[str, tuple[Router, str | None]]:
     """Each variant's router and, where it shares evidence with another variant, that variant's name."""
     entries, version = read_lexicon()
@@ -223,6 +337,7 @@ def _variants(today: date = TODAY) -> dict[str, tuple[Router, str | None]]:
         "without the action layer": (router(), None),
         "without doctrinal terms": (Router([entry for entry in entries if entry.status != "doctrine"], capabilities, registry, version,
                                            today=today, actions=actions), None),
+        "without facets or spelling tolerance": (router(actions=actions, facets=False, spelling=False), None),
         "mission wording only": (router(actions=actions, fields=("wording",)), "formula as configured"),
     }
 
@@ -273,8 +388,11 @@ def properties(router: Router, generator: Generator, runs: int, seed: int = 5) -
         stray = rng.choice([capability for capability in generator.ids if capability not in truth])
         target = sorted(truth)[0]
         term = generator.seeds[stray][0]
-        shuffled = replace(intake, description=f"  {intake.description.upper()}  ", keywords=tuple(reversed(intake.keywords)), cues=tuple(reversed(intake.cues)))
+        # Capitalization marks names and places, so determinism is checked with case kept; all-caps input is reported
+        # separately as an agreement rate.
+        shuffled = replace(intake, description=f"  {intake.description}  ", keywords=tuple(reversed(intake.keywords)), cues=tuple(reversed(intake.cues)))
         violations["determinism"] += router.decide(shuffled).capabilities != decision.capabilities
+        violations["all_caps_disagreements"] += router.decide(replace(intake, description=intake.description.upper())).capabilities != decision.capabilities
         domain = generator.domain[target]
         toggled = replace(intake, focus=tuple(sorted(set(intake.focus) | set(generator.focus[domain][:1]))),
                           features=tuple(sorted(set(intake.features) | ({generator.feature_of[target]} if target in generator.feature_of else set()))))
@@ -285,8 +403,8 @@ def properties(router: Router, generator: Generator, runs: int, seed: int = 5) -
             violations["unrelated_attachment_added"] += router.decide(attached).capabilities != decision.capabilities
         conflict = replace(intake, description=f"{intake.description} Do not use {term}.", keywords=(*intake.keywords, term))
         violations["wording_exclusion_overridden"] += stray in router.decide(conflict).capabilities
-        # Search targets are left out: removing them also forgets which names to mask, which rightly changes scores.
-        for name in ("cues", "keywords", "focus", "sources", "features", "content_text", "supporting", "deliverable"):
+        # Search targets and cues are left out: they name the entities to mask, so removing them rightly changes scores.
+        for name in ("keywords", "focus", "sources", "features", "content_text", "supporting", "deliverable"):
             empty = replace(intake, **{name: () if isinstance(getattr(intake, name), tuple) else ""})
             fewer = router.decide(empty).totals
             if any(fewer.get(capability, 0.0) > value + 1e-9 for capability, value in decision.totals.items()):
@@ -302,6 +420,9 @@ def run_synthetic(runs: int = 5000, seed: int = 11, write: bool = True) -> dict:
     configured = variants["formula as configured"][0]
     report = {"lexicon": configured.version, "runs_per_condition": runs, "seed": seed, "today": TODAY.isoformat(),
               "weights": WEIGHTS, "conditions": {condition.name: measure(variants, generator, condition, runs, seed) for condition in CONDITIONS}}
+    minimal = {name: variant for name, variant in variants.items() if name != "mission wording only"}
+    report["worst_case"] = {"3 of 5 W's only": measure_minimal(minimal, generator, runs, seed, 0.0),
+                            "3 of 5 W's only, with typos and shorthand": measure_minimal(minimal, generator, runs, seed, 0.15)}
     report["properties"] = properties(configured, generator, max(500, runs // 5))
     report["seconds"] = round(time.time() - started, 1)
     if write:
@@ -323,6 +444,14 @@ def write_formula_report(report: dict, path: Path = REPORT_PATH) -> None:
                   "| --- |" + " --- |" * len(columns)]
         for name, metrics in variants.items():
             lines.append(f"| {name} | " + " | ".join(f"{metrics[column]:.1%}" for column in columns) + " |")
+        lines.append("")
+    for condition, variants in report.get("worst_case", {}).items():
+        columns = sorted({column for metrics in variants.values() for column in metrics}, key=lambda column: (not column.startswith(("exact", "precision", "recall", "no_")), column))
+        lines += [f"## Worst case: {condition}", "", "The mission description is the only input: no focus, sources, features, targets, keywords, cues, dates or deliverable. "
+                  "Facet accuracy measures what the router infers for the intake.", "",
+                  "| Variant | " + " | ".join(column.replace("_", " ") for column in columns) + " |", "| --- |" + " --- |" * len(columns)]
+        for name, metrics in variants.items():
+            lines.append(f"| {name} | " + " | ".join(f"{metrics[column]:.1%}" if column in metrics else "n/a" for column in columns) + " |")
         lines.append("")
     lines += ["## Properties", "", "Violations in structural checks (each should be 0):", "",
               *[f"- {name.replace('_', ' ')}: {count}" for name, count in report["properties"].items()], ""]

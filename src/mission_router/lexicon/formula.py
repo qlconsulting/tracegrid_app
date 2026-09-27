@@ -24,12 +24,13 @@ from __future__ import annotations
 import json
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
-from .build import PROFILES_PATH, Capability, LexiconEntry, load_actions, load_capabilities, load_registry, read_lexicon
+from .build import GENERIC, GENERIC_VERBS, MODIFIERS, PLUMBING, PROFILES_PATH, Capability, LexiconEntry, load_actions, load_capabilities, load_registry, read_lexicon
+from .facets import FacetReader, Facets
 from .identifiers import identifier_hits
-from .text import B_INCR, NEGATE, STOP_WORDS, analyze, singular, stem_matches, tokenize, verb_forms
+from .text import B_INCR, NEGATE, STOP_WORDS, analyze, correction, singular, stem_matches, tokenize, verb_forms
 
 THRESHOLD = 2.5
 CORROBORATION = 0.25
@@ -41,9 +42,11 @@ TERM_SCALE = 0.75
 # the capability alone.
 EXCLUDE_WEIGHT = THRESHOLD
 ACTION_BOOST = 1 + B_INCR
+# "inferred" is the scope the facet reader draws from the owner's words (sources, media, entity kind, place, time); it
+# weighs the same as the intake toggles it stands in for when the owner leaves them empty.
 WEIGHTS = {"wording": 1.0, "cues": 0.7, "keywords": 0.7, "features": 0.6, "focus": 0.5, "sources": 0.5, "targets": 0.5,
-           "locality": 0.4, "content_type": 0.4, "deliverable": 0.4, "content_text": 0.3, "supporting": 0.3, "name": 0.3,
-           "dates": 0.2}
+           "inferred": 0.5, "locality": 0.4, "content_type": 0.4, "deliverable": 0.4, "content_text": 0.3, "supporting": 0.3,
+           "name": 0.3, "dates": 0.2}
 FREE_TEXT = frozenset({"content_text", "supporting", "name"})
 IDENTIFIER_EVIDENCE = 5.0
 HOST_EVIDENCE = 4.0
@@ -134,6 +137,7 @@ class Evidence:
     domains: dict[str, float] = field(default_factory=dict)
     negated: set[str] = field(default_factory=set)
     actions: list[str] = field(default_factory=list)
+    facets: Facets | None = None
 
     def add(self, capability: str, value: float) -> None:
         self.capabilities[capability] = self.capabilities.get(capability, 0.0) + value
@@ -158,6 +162,7 @@ class Decision:
     fields: dict[str, tuple[str, ...]]
     actions: tuple[str, ...]
     version: str
+    inferred: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -189,10 +194,14 @@ def action_index(actions: dict) -> tuple[dict[str, list[tuple[tuple[str, ...], A
 
 class Router:
     def __init__(self, entries: list[LexiconEntry], capabilities: list[Capability], registry: dict, version: str = "",
-                 today: date | None = None, fields: tuple[str, ...] | None = None, actions: dict | None = None):
+                 today: date | None = None, fields: tuple[str, ...] | None = None, actions: dict | None = None,
+                 facets: bool = True, spelling: bool = True):
         self.version = version
         self.today = today or date.today()
         self.fields = tuple(fields or WEIGHTS)
+        self.reader = FacetReader(today=self.today) if facets else None
+        self.spelling = spelling
+        self.corrected: dict[str, str | None] = {}
         self.domain_of = {capability.id: capability.domain for capability in capabilities}
         self.terms: dict[str, list[tuple[tuple[str, ...], str, float, bool]]] = defaultdict(list)
         for entry in entries:
@@ -204,6 +213,21 @@ class Router:
         for options in self.terms.values():
             options.sort(key=lambda option: -len(option[0]))
         self.actions, self.cues, self.window = action_index(actions) if actions else ({}, frozenset(), 0)
+        # Report-format and depth phrases describe the output, so a shorter capability term inside one does not count
+        # ("executive brief" never asks for executive profiles); an equally long lexicon term still does.
+        self.output_phrases: dict[str, list[tuple[str, ...]]] = defaultdict(list)
+        if self.reader:
+            for key, options in self.reader.terms.items():
+                for words, dimension, _ in options:
+                    if dimension in ("deliverable", "depth") and len(words) > 1:
+                        self.output_phrases[key].append(words)
+        lemmas = frozenset(tokenize(verb)[0] for spec in (actions or {"classes": {}})["classes"].values() for verb in spec["verbs"] if tokenize(verb))
+        self.vocabulary = frozenset(word for options in self.terms.values() for words, _, _, _ in options for word in words) | lemmas
+        facet_words = frozenset(word for options in self.reader.terms.values() for words, _, _ in options for word in words) if self.reader else frozenset()
+        places = frozenset(word for options in self.reader.places.values() for words, _, _ in options for word in words) if self.reader else frozenset()
+        self.known = STOP_WORDS | PLUMBING | GENERIC | GENERIC_VERBS | MODIFIERS | NEGATE | facet_words | places | self.cues
+        if self.reader:
+            self.reader.common = self.known | self.vocabulary
         self.hosts = {host: capability.id for capability in capabilities for host in capability.hosts}
         self.word_signals: dict[str, list[tuple[str, str]]] = defaultdict(list)
         self.phrase_signals: dict[str, list[tuple[tuple[str, ...], str]]] = defaultdict(list)
@@ -236,6 +260,13 @@ class Router:
                     break
         return found
 
+    def _spell(self, word: str) -> str:
+        if not self.spelling or singular(word) in self.vocabulary or singular(word) in self.known or word in self.actions:
+            return word
+        if word not in self.corrected:
+            self.corrected[word] = correction(word, self.vocabulary, self.known)
+        return self.corrected[word] or word
+
     def _action_at(self, tokens: list, index: int) -> tuple[Action, int] | None:
         options = self.actions.get(tokens[index].text)
         if not options:
@@ -264,7 +295,7 @@ class Router:
         validated identifiers; and content hosts. A negated term adds nothing, and a person-rated one excludes its
         capability."""
         found = Evidence()
-        tokens = analyze(text)
+        tokens = [replace(token, text=self._spell(token.text)) for token in analyze(text)]
         keys = [singular(token.text) for token in tokens]
         boost = [1.0] * len(tokens)
         pending: list[tuple[Action, int, int, float]] = []
@@ -288,8 +319,17 @@ class Router:
         covered: dict[str, int] = {}
         starts: dict[int, set[str]] = defaultdict(set)
         signals: dict[tuple[str, str], float] = {}
+        blocked: set[int] = set()
+        for index in range(len(keys)):
+            for words in self.output_phrases.get(keys[index], ()):
+                if tuple(keys[index:index + len(words)]) == words:
+                    longest = max((end for _, end, _ in self._matches(keys, index, {}).values()), default=index)
+                    if longest - index < len(words):
+                        blocked.update(range(index, index + len(words)))
+                    break
         for index, token in enumerate(tokens):
-            for capability, (weight, end, excludes) in self._matches(keys, index, covered).items():
+            matches = {} if index in blocked else self._matches(keys, index, covered)
+            for capability, (weight, end, excludes) in matches.items():
                 covered[capability] = end
                 starts[index].add(capability)
                 if token.negated:
@@ -325,7 +365,10 @@ class Router:
         return found
 
     def field_evidence(self, intake: Intake) -> dict[str, Evidence]:
-        entities = sorted({value.strip() for kind, value in intake.targets if kind in ENTITY_KINDS and value.strip()}, key=len, reverse=True)
+        facets = self.reader.read(" . ".join(part for part in (intake.wording(), *(value for _, value in intake.cues)) if part)) if self.reader else Facets()
+        inferred_names = {value for kind, value in facets.entities
+                          if not any(self.terms.get(singular(word)) for word in tokenize(value))}
+        entities = sorted({value.strip() for kind, value in intake.targets if kind in ENTITY_KINDS and value.strip()} | inferred_names, key=len, reverse=True)
         target_mask = re.compile("|".join(rf"(?<!\w){re.escape(entity)}(?!\w)" for entity in entities), re.IGNORECASE) if entities else None
         everything = sorted(set(entities) | ({intake.name.strip()} if intake.name.strip() else set()), key=len, reverse=True)
         full_mask = re.compile("|".join(rf"(?<!\w){re.escape(entity)}(?!\w)" for entity in everything), re.IGNORECASE) if everything else None
@@ -367,6 +410,12 @@ class Router:
                 targets.merge(lookup(value))
         targets.negated.clear()
         fields["targets"] = targets
+        inferred = Evidence(facets=facets)
+        for capability, weight in facets.capabilities.items():
+            inferred.add(capability, weight * TERM_SCALE)
+        for domain, weight in facets.domains.items():
+            inferred.add_domain(domain, weight)
+        fields["inferred"] = inferred
         locality = Evidence()
         if intake.translated:
             locality.add(LOCALITY_CAPABILITY, LOCALITY_EVIDENCE)
@@ -418,7 +467,9 @@ class Router:
             if total >= THRESHOLD:
                 needed.add(capability)
         actions = tuple(dict.fromkeys(action for name in ("wording", "cues") if name in self.fields for action in fields[name].actions))
-        return Decision(frozenset(needed), totals, excluded, {capability: tuple(sorted(support[capability])) for capability in needed}, actions, self.version)
+        facets = fields["inferred"].facets if "inferred" in fields and fields["inferred"].facets else Facets()
+        return Decision(frozenset(needed), totals, excluded, {capability: tuple(sorted(support[capability])) for capability in needed}, actions, self.version,
+                        facets.intake())
 
 
 def plan(decision: Decision, profiles: dict | None = None, actions: dict | None = None, tools_per_capability: int = 8) -> dict:
@@ -433,6 +484,7 @@ def plan(decision: Decision, profiles: dict | None = None, actions: dict | None 
                                           "tools": profiles["capabilityTools"].get(capability, [])[:tools_per_capability]}
                              for capability in sorted(decision.capabilities, key=lambda item: -decision.totals[item])},
             "actions": {"recognized": list(decision.actions), "lanes": lanes},
+            "inferred_intake": decision.inferred,
             "below_threshold": {capability: total for capability, total in sorted(decision.totals.items(), key=lambda item: -item[1])
                                 if capability not in decision.capabilities},
             "excluded_by_wording": sorted(decision.excluded)}

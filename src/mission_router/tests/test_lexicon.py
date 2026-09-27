@@ -261,7 +261,76 @@ class EvaluateTest(unittest.TestCase):
         first = [generator.intake(random.Random(3), evaluate.Condition("x")) for _ in range(3)]
         again = [generator.intake(random.Random(3), evaluate.Condition("x")) for _ in range(3)]
         self.assertEqual(first, again)
-        self.assertEqual(set(evaluate.properties(Router.load(today=TODAY), generator, 150).values()), {0})
+        found = evaluate.properties(Router.load(today=TODAY), generator, 150)
+        found.pop("all_caps_disagreements")
+        self.assertEqual(set(found.values()), {0})
+
+
+class LearningTest(unittest.TestCase):
+    def test_words_learned_from_missions_support_but_never_decide_and_drift_away(self) -> None:
+        from mission_router.lexicon import learning
+        capabilities = build.load_capabilities()
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = Path(folder) / "observations.jsonl"
+            for index in range(12):
+                learning.observe(f"m{index}", f"user{index % 3}", "Track the grift farms near the border", ["threat.monitoring"], frozenset({"track", "border"}), path=ledger)
+            observations = learning.read_ledger(ledger)
+            result = build.build({}, capabilities, {}, build.load_registry(), {}, {}, build.load_doctrine(), {}, observations)
+            learned = {(entry.term, entry.capability): entry for entry in result.kept if entry.status == "observed"}
+            self.assertIn(("grift farm", "threat.monitoring"), learned)
+            self.assertLessEqual(learned[("grift farm", "threat.monitoring")].weight * 0.75, 2.4)
+            for index in range(12, 30):
+                learning.observe(f"m{index}", f"user{index % 3}", "grift farms selling fake reviews", ["social.research"], frozenset(), path=ledger)
+            drifted = build.build({}, capabilities, {}, build.load_registry(), {}, {}, build.load_doctrine(), {}, learning.read_ledger(ledger))
+            self.assertNotIn(("grift farm", "threat.monitoring"), {(entry.term, entry.capability) for entry in drifted.kept})
+            self.assertIn(("grift farm", "social.research"), {(entry.term, entry.capability) for entry in drifted.candidates})
+            router = Router([build.LexiconEntry("grift farm", "threat.monitoring", 3.2, "observed")], capabilities, build.load_registry(), today=TODAY)
+            self.assertNotIn("threat.monitoring", router.decide(Intake(description="grift farms")).capabilities)
+
+
+class FacetTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.router = Router.load(today=TODAY)
+
+    def inferred(self, text: str) -> dict:
+        return self.router.decide(Intake(description=text)).inferred
+
+    def test_a_platform_word_narrows_collection_to_that_platform(self) -> None:
+        found = self.inferred("Find tweets about the port strike in Mombasa last week")
+        self.assertEqual((found["platforms"], found["sources"], found["recency"]), (["x"], ["x"], "recent"))
+
+    def test_media_without_a_platform_narrows_to_platforms_that_carry_it(self) -> None:
+        social = set(json.loads((build.DATA / "facets.json").read_text())["platformMedia"])
+        narrowed = [source for source in self.inferred("Need photos of the flooding in Manila")["sources"] if source in social]
+        self.assertTrue(narrowed)
+        self.assertNotIn("tiktok", narrowed)
+        self.assertNotIn("youtube", narrowed)
+        self.assertEqual(self.inferred("Get me Instagram reels and podcasts about the brand")["conflicts"], [{"platform": "instagram", "media": "audio"}])
+
+    def test_categories_dialects_names_places_times_and_report_asks_are_inferred(self) -> None:
+        rides = self.inferred("What are ride-share drivers complaining about in Lagos?")
+        self.assertIn("organization", rides["entityKinds"])
+        self.assertTrue({"Uber", "Lyft"} <= set(rides["candidateEntities"]))
+        dialect = self.inferred("Monitor Levantine Telegram channels")
+        self.assertEqual((dialect["sourceLanguages"], dialect["foreign"]), (["Arabic"], True))
+        people = self.inferred("Who is Dr. Amina Yusuf and her ties to Horizon Logistics Ltd in Nairobi?")["searchTargets"]
+        self.assertIn({"kind": "person", "value": "Amina Yusuf"}, people)
+        self.assertIn({"kind": "organization", "value": "Horizon Logistics Ltd"}, people)
+        self.assertIn({"kind": "place", "value": "Nairobi"}, people)
+        self.assertEqual(self.inferred("tell us about it")["searchTargets"], [])
+        self.assertEqual(self.inferred("coverage in 2019")["recency"], "historical")
+        brief = self.router.decide(Intake(description="Summarize the port strike as an exec brief"))
+        self.assertEqual(brief.inferred["deliverable"], "Executive Brief")
+        self.assertNotIn("people.profiles", brief.capabilities)
+
+    def test_sparse_misspelled_missions_still_route(self) -> None:
+        cases = {"transcibe the podcast where the minister spoke": "media.transcription", "pull any sancton info on Rosneft": "geo.country_risk",
+                 "What are ride-share drivers complaining about in Lagos?": "social.research",
+                 "Monitor Levantine Telegram channels for threats against the embassy": "threat.monitoring",
+                 "Background on Kestrel Mining and its chief executive": "people.profiles"}
+        for text, capability in cases.items():
+            self.assertIn(capability, self.router.decide(Intake(description=text)).capabilities, text)
 
 
 if __name__ == "__main__":

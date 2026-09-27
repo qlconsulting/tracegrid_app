@@ -1,4 +1,4 @@
-"""The routing lexicon: which intake words point to which tool capabilities, built the way VADER built its lexicon.
+"""GRIDLOCK, the TraceGrid routing lexicon: which intake words point to which tool capabilities, built the way VADER built its lexicon.
 
 Modules:
     text         VADER-aligned tokenizer, negation, degree modifiers and contrast weighting

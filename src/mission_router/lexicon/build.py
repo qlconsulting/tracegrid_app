@@ -1,4 +1,4 @@
-"""Builds the routing lexicon, the tool profiles and the review sheet.
+"""Builds GRIDLOCK, the TraceGrid routing lexicon, with its tool profiles and review sheet.
 
 Words map to capabilities, never to tools. The routing lexicon holds only tool-agnostic evidence: curated seeds and
 paraphrases (capabilities.json), U.S. doctrinal terms (doctrine.json) and terms owners and analysts rated on the review
@@ -151,7 +151,9 @@ class Entry:
             return "anti"
         if self.ratings.get("curated", 0.0) > 0:
             return "curated"
-        return "doctrine" if self.ratings.get("doctrine", 0.0) > 0 else "candidate"
+        if self.ratings.get("doctrine", 0.0) > 0:
+            return "doctrine"
+        return "observed" if "observed" in self.ratings else "candidate"
 
     @property
     def evidence(self) -> bool:
@@ -646,24 +648,42 @@ class Build:
     disputed: list[Entry] = field(default_factory=list)
 
 
+def learned_entries(observations: list, capabilities: list[Capability], kept: list[Entry],
+                    reviews: dict[tuple[str, str], list[float]]) -> tuple[list[Entry], list[Entry]]:
+    """Terms learned from mission runs (see ``learning``): observed entries capped below the trigger threshold, and
+    pairs still short of the bars, which go to the review sheet. Reviewed pairs are already in the lexicon."""
+    from .learning import learned_terms
+    present = {(entry.capability, entry.term) for entry in kept} | set(reviews)
+    confirmed, pending = learned_terms(observations, {capability.id for capability in capabilities})
+    observed = [Entry(item.term, item.capability, {"observed": item.rating}, [f"observed in {item.missions} missions"])
+                for item in confirmed if (item.capability, item.term) not in present]
+    waiting = [Entry(item.term, item.capability, {"observed": item.rating}, [f"observed in {item.missions} missions"])
+               for item in pending if (item.capability, item.term) not in present and item.rating >= KEEP_WEIGHT]
+    return observed, waiting
+
+
 def build(catalog: dict[str, dict], capabilities: list[Capability], reviews: dict[tuple[str, str], list[float]] | None = None,
           registry: dict | None = None, app: dict[str, dict] | None = None, withheld: dict[str, list[str]] | None = None,
-          doctrine: list[dict] | None = None, pins: dict[str, dict] | None = None) -> Build:
-    """``catalog`` is what the tools expose (see ``effective_catalog``); ``withheld`` lists what the app keeps back."""
+          doctrine: list[dict] | None = None, pins: dict[str, dict] | None = None, observations: list | None = None) -> Build:
+    """``catalog`` is what the tools expose (see ``effective_catalog``); ``withheld`` lists what the app keeps back;
+    ``observations`` is the mission-run ledger."""
     reviews = reviews or {}
     registry = registry or load_registry()
     app = app or {}
     kept, flagged, disputed = stable_entries(capabilities, registry, doctrine if doctrine is not None else load_doctrine(), reviews)
+    observed, waiting = learned_entries(observations or [], capabilities, kept, reviews)
+    kept += observed
     profiles = profile_tools(catalog, capabilities, strong_phrases(kept), registry, app, pins)
     for server, profile in profiles.items():
         profile["withheld"] = sorted((withheld or {}).get(server, []))
     candidates, plumbing = mine_candidates(catalog, capabilities, profiles, registry, app, {(entry.capability, entry.term) for entry in kept}, reviews)
+    candidates = sorted(waiting + candidates, key=lambda entry: (entry.capability, entry.status != "observed", entry.stdev > MAX_STDEV, -entry.weight, entry.term))
     kept.sort(key=lambda entry: (entry.capability, -entry.weight, entry.term))
     anti = [Entry(term, capability.id, {"curated": weight}, ["anti"]) for capability in capabilities for term, weight in capability.anti]
     return Build(capabilities, profiles, kept, candidates, plumbing, anti, flagged, disputed)
 
 
-HEADER = ("# TraceGrid routing lexicon. One row per term and capability, in VADER's lexicon layout: the weight is the mean\n"
+HEADER = ("# GRIDLOCK, the TraceGrid routing lexicon. One row per term and capability, in VADER's lexicon layout: the weight is the mean\n"
           "# of the raters' 0-4 ratings, followed by their standard deviation and the raw ratings. Once two people have\n"
           "# rated a pair, the weight and deviation are theirs. Terms are matching keys (singular words). Every row comes\n"
           "# from curated, doctrinal or reviewed sources, never from tool metadata, so tool changes leave it unchanged.\n"
@@ -845,7 +865,7 @@ def write_report(result: Build, version: str, gate_results: list[Gate], catalog:
     statuses = Counter(entry.status for entry in result.kept)
     approved = all(gate.passed for gate in gate_results)
     lines = [
-        "# Routing lexicon report", "",
+        "# GRIDLOCK routing lexicon report", "",
         f"Lexicon version `{version}`. {'Approved for use.' if approved else 'Not approved for use yet: see the gates below.'}", "",
         f"- Capabilities: {len(result.capabilities)}; routing terms: {len(result.kept)} ({', '.join(f'{count} {status}' for status, count in sorted(statuses.items()))}); anti terms: {len(result.anti)}",
         f"- Doctrinal terms: {len(doctrine)} entries with {sum(1 + len(item.get('aliases', [])) for item in doctrine)} forms; action classes: {len(actions['classes'])} with {verbs} verbs",
@@ -883,9 +903,11 @@ def run(write: bool = True) -> dict:
     actions = load_actions()
     catalog, withheld = effective_catalog(load_catalog(), app)
     reviews = read_reviews()
-    result = build(catalog, capabilities, reviews, registry, app, withheld, doctrine, load_pins())
+    from .learning import read_ledger
+    observations = read_ledger()
+    result = build(catalog, capabilities, reviews, registry, app, withheld, doctrine, load_pins(), observations)
     version = version_of(lexicon_rows(result))
-    independent = version_of(lexicon_rows(build({}, capabilities, reviews, registry, {}, {}, doctrine, {}))) == version
+    independent = version_of(lexicon_rows(build({}, capabilities, reviews, registry, {}, {}, doctrine, {}, observations))) == version
     if write:
         write_lexicon(result)
         write_profiles(result, registry)
