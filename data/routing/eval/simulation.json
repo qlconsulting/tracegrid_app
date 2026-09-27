@@ -1,0 +1,169 @@
+{
+ "missions": 5000000,
+ "seconds": 697,
+ "note": "Stress test on generated missions. It does not satisfy the gold test.",
+ "conditions": {
+  "realistic": {
+   "missions": 1500000,
+   "exact": 0.7055,
+   "precision": 0.8304,
+   "recall": 0.813,
+   "no_capability": 0.1269,
+   "most_missed": {
+    "integrity.mcp_compliance": 13611,
+    "integrity.research_validation": 13048,
+    "corp.seo_growth": 11698,
+    "fin.news": 11328,
+    "media.voice_practice": 10583,
+    "safety.telemetry": 10474,
+    "web.proxy_read": 9994,
+    "ops.workspace": 9993
+   },
+   "most_added": {
+    "social.research": 17783,
+    "web.search": 16262,
+    "people.profiles": 13994,
+    "news.events": 9784,
+    "corp.litigation": 6486,
+    "books.catalog": 5989,
+    "web.page_read": 5221,
+    "fin.fundamentals": 4821
+   }
+  },
+  "noisy": {
+   "missions": 500000,
+   "exact": 0.7096,
+   "precision": 0.841,
+   "recall": 0.841,
+   "no_capability": 0.1017,
+   "most_missed": {
+    "integrity.mcp_compliance": 4067,
+    "integrity.research_validation": 3797,
+    "corp.seo_growth": 3398,
+    "fin.news": 3240,
+    "safety.telemetry": 3089,
+    "media.voice_practice": 3008,
+    "web.proxy_read": 2870,
+    "ops.workspace": 2821
+   },
+   "most_added": {
+    "web.search": 6374,
+    "social.research": 6189,
+    "people.profiles": 5798,
+    "news.events": 4196,
+    "web.page_read": 2553,
+    "corp.litigation": 2367,
+    "fin.fundamentals": 2149,
+    "books.catalog": 2111
+   }
+  },
+  "vague wording": {
+   "missions": 500000,
+   "exact": 0.5622,
+   "precision": 0.7195,
+   "recall": 0.6758,
+   "no_capability": 0.2379,
+   "most_missed": {
+    "integrity.mcp_compliance": 7446,
+    "integrity.research_validation": 6999,
+    "fin.news": 6420,
+    "corp.seo_growth": 6127,
+    "media.voice_practice": 5704,
+    "safety.telemetry": 5610,
+    "ops.workspace": 5555,
+    "fin.fundamentals": 5332
+   },
+   "most_added": {
+    "web.search": 5233,
+    "social.research": 5229,
+    "people.profiles": 3892,
+    "news.events": 2729,
+    "corp.litigation": 2176,
+    "books.catalog": 1929,
+    "people.journalists": 1594,
+    "media.transcription": 1548
+   }
+  },
+  "held-out paraphrases only": {
+   "missions": 500000,
+   "exact": 0.5445,
+   "precision": 0.7071,
+   "recall": 0.6752,
+   "no_capability": 0.2252,
+   "most_missed": {
+    "integrity.mcp_compliance": 9134,
+    "integrity.research_validation": 8283,
+    "corp.seo_growth": 7886,
+    "media.voice_practice": 7079,
+    "fin.news": 7035,
+    "web.proxy_read": 6791,
+    "safety.telemetry": 6754,
+    "ops.workspace": 6579
+   },
+   "most_added": {
+    "web.search": 10587,
+    "social.research": 10217,
+    "people.profiles": 5085,
+    "news.events": 4371,
+    "media.transcription": 3422,
+    "people.journalists": 3311,
+    "fin.quotes": 3139,
+    "threat.monitoring": 2961
+   }
+  },
+  "worst case: 3 of 5 W's only": {
+   "missions": 1000000,
+   "exact": 0.4548,
+   "precision": 0.5406,
+   "recall": 0.635,
+   "no_capability": 0.2493,
+   "most_missed": {
+    "integrity.mcp_compliance": 9595,
+    "people.prospecting": 9577,
+    "corp.filings": 9573,
+    "integrity.source_credibility": 9553,
+    "integrity.fact_check": 9535,
+    "integrity.research_validation": 9529,
+    "web.answer": 9498,
+    "web.page_read": 9478
+   },
+   "most_added": {
+    "social.research": 178567,
+    "media.transcription": 67909,
+    "social.creators": 49117,
+    "media.video": 24528,
+    "people.profiles": 4395,
+    "news.events": 3566,
+    "web.search": 2684,
+    "fin.quotes": 2428
+   }
+  },
+  "worst case with typos and shorthand": {
+   "missions": 1000000,
+   "exact": 0.4568,
+   "precision": 0.5348,
+   "recall": 0.6205,
+   "no_capability": 0.2674,
+   "most_missed": {
+    "corp.registry": 10004,
+    "web.answer": 9943,
+    "integrity.research_validation": 9927,
+    "gov.census": 9884,
+    "research.preprints": 9832,
+    "corp.filings": 9745,
+    "people.prospecting": 9705,
+    "gov.federal_documents": 9686
+   },
+   "most_added": {
+    "social.research": 165357,
+    "media.transcription": 58616,
+    "social.creators": 49033,
+    "media.video": 24542,
+    "people.profiles": 4375,
+    "news.events": 3036,
+    "web.search": 2661,
+    "fin.quotes": 2400
+   }
+  }
+ }
+}
