@@ -1,3 +1,5 @@
+import { administrativeView } from '../runtime/customer-view';
+import { publicBrowserProvenance, publicSourceRecovery, customerSources } from '../source-retrieval/presentation';
 import { INTAKE_BODY_LIMIT } from './source-content';
 import 'server-only';
 import { createHash } from 'node:crypto';
@@ -19,11 +21,12 @@ const command=z.discriminatedUnion('operation',[
  z.object({operation:z.literal('source-text'),text:z.string().min(20).max(INTAKE_BODY_LIMIT)}).strict(),
  z.object({operation:z.literal('source-url'),requestId:z.string().uuid(),url:z.string().min(1).max(2048)}).strict(),
 ]);
-const reply=(data:unknown,status=200)=>Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie, Authorization'}});
+const rawReply=(data:unknown,status=200)=>Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie, Authorization'}});
 export function createIntakeHandler({authenticate,store,service,retrieval}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createIntakeService>;retrieval:ReturnType<typeof createSourceRetrievalService>}){
  return async(request:Request)=>{
   try{
    const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to prepare a TraceGrid mission.',401);requireAccount(actor);
+   const reply=(data:unknown,status=200)=>rawReply(administrativeView(actor)?data:customerSources(data),status);
    if(request.method==='GET'){const id=z.string().uuid().parse(new URL(request.url).searchParams.get('requestId'));return reply(await store.intakeRead(actor,id));}
    assertSameOriginBrowserRequest(request);
    if(request.headers.get('content-type')?.startsWith('multipart/form-data')){
@@ -38,10 +41,11 @@ export function createIntakeHandler({authenticate,store,service,retrieval}:{auth
    return await withConductorScope(caller,async()=>{
     const sourceInput=input as {operation:'source-url';requestId:string;url:string};
     const recovery=await retrieval.retrievePublic(caller,sourceInput.requestId,createHash('sha256').update(raw).digest('hex'),sourceInput.url);
-    if(recovery.status!=='retrieved'||!recovery.source)return reply({error:`Source retrieval is ${recovery.status}.`,recovery},422);
+    const visibleRecovery=administrativeView(actor)?recovery:publicSourceRecovery(recovery);
+    if(recovery.status!=='retrieved'||!recovery.source)return reply({error:`Source retrieval is ${recovery.status}.`,recovery:visibleRecovery},422);
     const direct=recovery.direct?.status==='retrieved';
-    return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:direct?(recovery.source.pageType==='document'?'document-text':'public-page'):'tracegrid-browser',inputPurpose:'source-material',...(!direct?{browserRetrieval:{requestId:recovery.requestId,attempts:recovery.attempts}}:{})}),recovery});
+    return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:direct?(recovery.source.pageType==='document'?'document-text':'public-page'):'tracegrid-browser',inputPurpose:'source-material',...(!direct?{browserRetrieval:administrativeView(actor)?{requestId:recovery.requestId,attempts:recovery.attempts}:publicBrowserProvenance(recovery)}:{})}),recovery:visibleRecovery});
    });
-  }catch(error){const failure=error instanceof z.ZodError?{message:error.issues[0]?.message??'Check the intake fields.'}:safeFailure(error);return reply({error:failure.message},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError||error instanceof SyntaxError?400:503);}
+  }catch(error){const failure=error instanceof z.ZodError?{message:error.issues[0]?.message??'Check the intake fields.'}:safeFailure(error);return rawReply({error:failure.message},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError||error instanceof SyntaxError?400:503);}
  };
 }

@@ -7,7 +7,6 @@ import { RuntimeFailure, type Credential, type CredentialVault } from "./contrac
 import { aliasSchema } from "./validation";
 import { deadline } from "./sanitize";
 import { createMcpTokenCipher } from "./mcp-token";
-import { workerSignature } from './worker-transport';
 import { providerDefinition, directProviderAuth } from '../provider-catalog';
 
 const bindingsSchema = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.enum(["secret", "connection"]) }).passthrough()) });
@@ -32,7 +31,7 @@ export class TeableCredentialVault implements CredentialVault {
   async resolve(credential: Credential) {
     if (credential.kind === "none") return { headers: {}, secretValues: [] };
     if (credential.kind === 'worker') {
-      if (!providerDefinition(credential.provider)?.credentialKey) throw new RuntimeFailure('authentication_required', 'Choose a supported worker provider.', 401);
+      if (!providerDefinition(credential.provider)?.credentialKey) throw new RuntimeFailure('authentication_required', 'Choose a supported app-secret provider.', 401);
       const auth = directProviderAuth(credential.provider);
       if (auth) {
         await this.assertGrant({ kind: 'secret', alias:auth.alias });
@@ -40,8 +39,7 @@ export class TeableCredentialVault implements CredentialVault {
         if (!value || /[\r\n]/.test(value)) throw new RuntimeFailure('authentication_required', 'The granted secret is not available in this app runtime. Refresh the managed environment.', 401);
         return { headers: {[auth.header]:auth.header==='Authorization'?`Bearer ${value}`:value}, secretValues: [value] };
       }
-      workerSignature('', String(Date.now()));
-      return { headers: {}, secretValues: [] };
+      throw new RuntimeFailure('authentication_required', 'This provider has no reviewed app-secret mapping. An administrator must complete its direct connection setup.', 401);
     }
     if (credential.kind === "oauth") {
       const accessToken = this.mcpTokens.open(credential);

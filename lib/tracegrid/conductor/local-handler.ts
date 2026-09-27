@@ -1,3 +1,4 @@
+import { administrativeView, approvalDetails, missionResponse } from '../runtime/customer-view';
 import { INTAKE_BODY_LIMIT } from '../intake/source-content';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -31,8 +32,8 @@ const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('replan'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('approve'),runId,taskId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),approved:z.literal(true)}).strict(),
 ]);
-function reply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
-function failed(error:unknown) {return reply({error:safeFailure(error)},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError?400:503);}
+function rawReply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
+function failed(error:unknown) {return rawReply({error:safeFailure(error)},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError?400:503);}
 export function createMissionHandlers({authenticate,store,service}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createInteractiveConductor>}) {
   async function inMissionWorkspace<T>(caller: ReturnType<typeof traceGridCaller>, id: string, work: () => Promise<T>): Promise<T> {
     const record = await store.conductorRecord(caller, id); // verifies stored ownership
@@ -50,6 +51,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
   async function GET(request:Request) {
     try {
       const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to view missions.',401);
+      const reply=(data:unknown)=>rawReply(missionResponse(data,actor));
       const caller=traceGridCaller(actor);
       return await withConductorScope(caller,async()=>{
         const url=new URL(request.url);const id=url.searchParams.get('runId');
@@ -64,6 +66,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
     try {
       assertSameOriginBrowserRequest(request);
       const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to execute missions.',401);
+      const reply=(data:unknown)=>rawReply(missionResponse(data,actor));
       const caller=traceGridCaller(actor);const raw=await readConductorBody(request,INTAKE_BODY_LIMIT);
       let parsed:unknown;try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{throw new RuntimeFailure('invalid_arguments','Send a valid mission command.',400);}
       const input=command.safeParse(parsed);if(!input.success)throw new RuntimeFailure('invalid_arguments',input.error.issues[0]?.message??'Invalid mission command.',400);
@@ -85,7 +88,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         if(action.action==='discuss-plan')return reply(await service.discuss(caller,action.runId,action.commandId,action.revision,action.digest,action.message,actor));
         if(action.action==='resume-definitions')return reply(await service.resumeDefinitions(caller,action.runId,action.commandId,action.revision,actor));
         if(action.action==='replan'){await store.conductorReplan(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
-        if(action.action==='approve') {await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
+        if(action.action==='approve') {if(!administrativeView(actor)){const current=await service.view(caller,action.runId);if(!current.approval||approvalDetails(current.approval.arguments).requiresAdministrator)throw new RuntimeFailure('permission_denied','This task requires administrator review before it can proceed.',403);}await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}
         return reply(await service.advance(caller,action.runId,action.commandId));
         });
       });

@@ -449,18 +449,17 @@ test('provider rate limits preserve numeric Retry-After without forwarding respo
   const result = await f.handle(request(data)); assert.equal(result.status, 429); assert.equal(result.headers.get('Retry-After'), '60'); assert(!(await result.text()).includes(secret)); assert.equal(f.calls.length, 1);
 });
 
-test('Netlify variable names install only catalog providers and leave platform and unknown keys unmapped', async () => {
+test('legacy key inspection never provisions connections and bulk setup stays disabled', async () => {
   const classified = classifyNetlifyEnvironmentKeys(['NOTTE_API_KEY', 'RTRVR_API_KEY', 'PAPERGUIDE_API_KEY', 'CUSTOM_RESEARCH_KEY', 'TEABLE_APP_TOKEN', 'NETLIFY_ACCESS_TOKEN', 'TRACEGRID_WORKER_SIGNING_KEY', 'NEXT_PUBLIC_AUTH_PROVIDERS', 'AXIOM_FORGE_API_KEY', 'STRATSIGHT_PUBLIC_KEY', '']);
   assert.deepEqual(classified.providerIds, ['paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp']);
   assert.deepEqual(classified.unmapped, ['CUSTOM_RESEARCH_KEY']);
   const rows: Commit[] = [seedCommit()]; rows[0].state.connections = []; rows[0].state.tools = []; rows[0].state.grants = [];
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
-  const first = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY', 'UNMAPPED_API_TOKEN', 'NETLIFY_ACCESS_TOKEN'], administrator);
-  assert.deepEqual(first.installed, ['miromiro-mcp', 'miromiro-api', 'sitebeacon-api']); assert.deepEqual(first.alreadyPresent, []); assert.deepEqual(first.unmapped, ['UNMAPPED_API_TOKEN']);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 3); assert.equal(registry.grants.length, 0);
-  const writes = rows.length; const second = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY'], administrator);
-  assert.deepEqual(second.installed, []); assert.deepEqual(second.alreadyPresent, ['miromiro-mcp', 'miromiro-api', 'sitebeacon-api']); assert.equal(rows.length, writes);
+  await assert.rejects(() => setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY', 'UNMAPPED_API_TOKEN', 'NETLIFY_ACCESS_TOKEN'], administrator), { code: 'permission_denied' });
+  await setup.list(administrator);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 0); assert.equal(registry.grants.length, 0);
+  assert.equal(rows.length, 1);
   await assert.rejects(() => setup.sync(['MIRO_MIRO_API_KEY'], { ...administrator, role: 'worker' }), { code: 'permission_denied' });
   const source: NetlifySource = { siteId: '1d77afce-570d-4309-8ec6-7ff9d0e64c47', context: 'production', scope: 'runtime' };
   const seen: string[] = [];
