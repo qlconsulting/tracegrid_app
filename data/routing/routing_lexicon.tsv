@@ -1,0 +1,828 @@
+# TraceGrid routing lexicon. One row per term and capability, in VADER's lexicon layout: the weight is the mean
+# of the raters' 0-4 ratings, followed by their standard deviation and the raw ratings. Once two people have
+# rated a pair, the weight and deviation are theirs. Terms are matching keys (singular words). Every row comes
+# from curated, doctrinal or reviewed sources, never from tool metadata, so tool changes leave it unchanged.
+# Negative weights count against a capability. Rebuild with: python3 -m mission_router.lexicon build
+# Version fa2d30a6ca53
+term	capability	weight	stdev	ratings	sources	status
+book	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+book author	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+book cover	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+book publisher	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+edition	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+isbn	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+library catalog	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+novelist	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+open library	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+printed volume by the author	books.catalog	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+the writer' published work	books.catalog	3.22	0.57	[curated:3, specificity:4, vocabulary:2.67]	paraphrase	curated
+ad creative	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ad library	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ad monitor	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ad spend	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+advertising	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+competitor ads	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+facebook ads	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+google ads	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+swipe file	corp.ad_intelligence	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how rival market themselve	corp.ad_intelligence	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what ads the competitor run	corp.ad_intelligence	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+business entity	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+company data	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+company lookup	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+company profile	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+employee count	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+firmographic	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+headquarter	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+industry classification	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+revenue estimate	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+basic fact about the business	corp.company_data	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+how big the company is	corp.company_data	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+supply chain	corp.company_data	2.00	0.00	[doctrine:2]	doctrine	doctrine
+10-k	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+10-q	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+20-f	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+8-k	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+accession number	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+annual report	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+cik	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+edgar	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+financial statement	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+proxy statement	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+quarterly report	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+s-1	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+sec filing	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+xbrl	corp.filings	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+audited financial	corp.filings	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+mandatory disclosure	corp.filings	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+public company report	corp.filings	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what the company reported to regulator	corp.filings	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+bankruptcy	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+court	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+court case	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+court judgment	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+court record	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+docket	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+enforcement action	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+insolvency	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+lawsuit	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+legal registry	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+litigation	corp.litigation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+case in court	corp.litigation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+legal dispute filed against them	corp.litigation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+legal trouble	corp.litigation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+beneficial owner	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+board of director	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+company number	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+company officer	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+company registry	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+corporate structure	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+incorporation	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+jurisdiction	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+registered agent	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+subsidiary	corp.registry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+corporate family tree	corp.registry	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+where the company is registered	corp.registry	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+who legally own the business	corp.registry	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+front company	corp.registry	3.00	0.00	[doctrine:3]	doctrine	doctrine
+shell company	corp.registry	3.00	0.00	[doctrine:3]	doctrine	doctrine
+counter threat finance	corp.registry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+network analysis	corp.registry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+threat finance	corp.registry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+link analysis	corp.registry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+sanction evasion	corp.registry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+target development	corp.registry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+target folder	corp.registry	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+target packet	corp.registry	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+backlink	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+domain authority	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+growth report	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+keyword ranking	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+keyword volume	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+organic traffic	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+search console	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+seo	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+site audit	corp.seo_growth	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how they get traffic	corp.seo_growth	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+how visible they are on google	corp.seo_growth	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+where their visitor come from	corp.seo_growth	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+assault	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+burglary	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+crime incident	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+incident report	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+local crime	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+neighborhood crime	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+nibr	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+police report	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+robbery	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+theft	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+police call in the neighborhood	crime.incidents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+recent break-in nearby	crime.incidents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+force protection	crime.incidents	2.00	0.00	[doctrine:2]	doctrine	doctrine
+arrest	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+crime data explorer	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+crime rate	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+crime statistic	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+hate crime	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+law enforcement agency	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+property crime	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ucr	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+uniform crime reporting	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+violent crime	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+crime level in the state	crime.statistics	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+how safe the area is overall	crime.statistics	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+data360	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+development data	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+development indicator	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+gdp per capita	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+life expectancy	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+literacy rate	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+poverty rate	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+world bank	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+economic development figure	dev.indicators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+how developed the economy is	dev.indicators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+living standard statistic	dev.indicators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+pmesii	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
+pmesii-pt	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
+foreign humanitarian assistance	dev.indicators	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+hadr	dev.indicators	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+humanitarian assistance and disaster relief	dev.indicators	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+analyst estimate	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+cash flow	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+dividend	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+earning	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+eps	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+financial ratio	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+fundamental	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+revenue growth	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+valuation	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how profitable the company is	fin.fundamentals	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+their earning history	fin.fundamentals	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+central bank	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+cpi	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+economic indicator	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+gdp growth	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+inflation	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+interest rate	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+macroeconomic	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+treasury yield	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+unemployment rate	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how the economy is doing	fin.macro	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+the wider economy' direction	fin.macro	3.22	0.57	[curated:3, specificity:4, vocabulary:2.67]	paraphrase	curated
+analyst commentary	fin.news	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+business news	fin.news	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+earning news	fin.news	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+financial news	fin.news	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+market headline	fin.news	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+market news	fin.news	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+news sentiment	fin.news	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+stock news	fin.news	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how the market reacted to the news	fin.news	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what the market press say about the stock	fin.news	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+bitcoin	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+commodity price	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+crypto price	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+end-of-day	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+exchange rate	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+forex	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+market cap	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+share price	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+stock index	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+stock price	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+stock quote	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ticker	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how the coin is valued	fin.quotes	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what the share trade at	fin.quotes	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+bollinger band	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+historical price	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+intraday	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+macd	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+moving average	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ohlc	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+rsi	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+technical indicator	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+time series	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+volatility	fin.technicals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+chart pattern over the past year	fin.technicals	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+price movement over time	fin.technicals	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+armed conflict	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+border dispute	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ceasefire	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+conflict event	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+country risk	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+coup	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+geopolitic	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+geopolitical risk	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+insurgency	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+military escalation	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+political instability	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+regime	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+sanction	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+fighting in the region	geo.country_risk	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+how stable the government is	geo.country_risk	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+political turmoil	geo.country_risk	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+risk of war	geo.country_risk	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+tension between the country	geo.country_risk	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+competition below armed conflict	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
+gray zone	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
+grey zone	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
+order of battle	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
+sanction evasion	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
+hybrid threat	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+irregular warfare	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+non-state actor	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+pmesii	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+pmesii-pt	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+veo	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+violent extremist organization	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+counter threat finance	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+critical mineral	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+intelligence preparation of the battlefield	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+intelligence preparation of the operational environment	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+ipb	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+jipoe	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+joint intelligence preparation of the operational environment	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+security cooperation	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+stability operation	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+threat actor	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+threat assessment	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+threat finance	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+host nation	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+mdcoa	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+mlcoa	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+most dangerous course of action	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+most likely course of action	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+operational environment	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+partner nation	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+supply chain	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+american community survey	gov.census	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+census	gov.census	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+census bureau	gov.census	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+census tract	gov.census	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+demographic	gov.census	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+household income	gov.census	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+median income	gov.census	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+population statistic	gov.census	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+age breakdown of resident	gov.census	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+how many people live there	gov.census	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+income level in the county	gov.census	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+who live in the area	gov.census	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+ascope	gov.census	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+civil consideration	gov.census	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+cfr	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+code of federal regulation	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+congressional record	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+executive order	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+federal register	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+federal regulation	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+government publication	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+govinfo	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+public law	gov.federal_documents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+government printing office record	gov.federal_documents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+official federal publication	gov.federal_documents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+rule published by agency	gov.federal_documents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what the regulation say	gov.federal_documents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+claim verification	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+debunk	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+disinformation	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+fact check	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+fact-check	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+false claim	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+hoax	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+misinformation	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+verify claim	integrity.fact_check	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+confirm the rumor	integrity.fact_check	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+whether the story is true	integrity.fact_check	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+counter disinformation	integrity.fact_check	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+counter-disinformation	integrity.fact_check	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+influence campaign	integrity.fact_check	3.00	0.00	[doctrine:3]	doctrine	doctrine
+influence operation	integrity.fact_check	3.00	0.00	[doctrine:3]	doctrine	doctrine
+malign influence	integrity.fact_check	3.00	0.00	[doctrine:3]	doctrine	doctrine
+propaganda	integrity.fact_check	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+adversary narrative	integrity.fact_check	2.00	0.00	[doctrine:2]	doctrine	doctrine
+competing narrative	integrity.fact_check	2.00	0.00	[doctrine:2]	doctrine	doctrine
+corroboration	integrity.fact_check	2.00	0.00	[doctrine:2]	doctrine	doctrine
+information credibility	integrity.fact_check	2.00	0.00	[doctrine:2]	doctrine	doctrine
+information environment	integrity.fact_check	2.00	0.00	[doctrine:2]	doctrine	doctrine
+information operation	integrity.fact_check	2.00	0.00	[doctrine:2]	doctrine	doctrine
+military information support operation	integrity.fact_check	2.00	0.00	[doctrine:2]	doctrine	doctrine
+miso	integrity.fact_check	2.00	0.00	[doctrine:2]	doctrine	doctrine
+conformance test	integrity.mcp_compliance	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+mcp conformance	integrity.mcp_compliance	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+mcp server	integrity.mcp_compliance	4.00	0.00	[curated:4, specificity:4]	seed	curated
+mcp specification	integrity.mcp_compliance	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+protocol compliance	integrity.mcp_compliance	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+protocol validation	integrity.mcp_compliance	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+server compliance test	integrity.mcp_compliance	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+spec compliance	integrity.mcp_compliance	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+check that the connector follow the protocol	integrity.mcp_compliance	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+whether the server meet the spec	integrity.mcp_compliance	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+citation audit	integrity.research_validation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+citation check	integrity.research_validation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reference check	integrity.research_validation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reference validation	integrity.research_validation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+research validation	integrity.research_validation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+retracted paper	integrity.research_validation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+validate citation	integrity.research_validation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+verify source	integrity.research_validation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+check the reference hold up	integrity.research_validation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+whether the study it cite are real	integrity.research_validation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+credibility rating	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+domain reputation	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+media bias	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reliable source	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+source credibility	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+source quality	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how reliable the website is	integrity.source_credibility	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+whether the outlet can be trusted	integrity.source_credibility	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+admiralty code	integrity.source_credibility	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+admiralty scale	integrity.source_credibility	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+source evaluation	integrity.source_credibility	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+source reliability	integrity.source_credibility	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+information credibility	integrity.source_credibility	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+brand asset	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+color palette	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+css	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+design token	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+extract image	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+font	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+lottie	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+page code	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+svg	media.design_extraction	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+grab the visual from the site	media.design_extraction	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+their brand color	media.design_extraction	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+document conversion	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+generate pdf	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+html rendering	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+html to pdf	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+markdown to pdf	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+pdf	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+render page	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+screenshot	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+web page capture	media.render	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+capture an image of the page	media.render	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+turn it into a pdf	media.render	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+content calendar	media.social_content	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+content idea	media.social_content	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+generate image	media.social_content	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+news post	media.social_content	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+post idea	media.social_content	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+social copy	media.social_content	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+social thread	media.social_content	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+twitter thread	media.social_content	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+draft a thread about	media.social_content	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+write post for social	media.social_content	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+audio generation	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+narration	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+read aloud	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+speech synthesis	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+synthetic voice	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+text to speech	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+tts	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+voice synthesis	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+voiceover	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+have it read out loud	media.speech	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+make an audio version	media.speech	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+podcast	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+recording	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+speech to text	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+subtitle	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+transcribe	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+transcript	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+transcription	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+translate audio	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+turn the recording into text	media.transcription	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what was said in the video	media.transcription	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+document and media exploitation	media.transcription	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+domex	media.transcription	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+b-roll	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+clip	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+export video	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reel	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+short video	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+video editing	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+video project	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+video timeline	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+make a video from	media.video	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+produce a short clip	media.video	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+coaching session	media.voice_practice	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+conversation simulation	media.voice_practice	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+interview practice	media.voice_practice	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+practice call	media.voice_practice	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+role-play scenario	media.voice_practice	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+roleplay	media.voice_practice	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+speaking practice	media.voice_practice	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+voice scenario	media.voice_practice	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+mock interview	media.voice_practice	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+rehearse a tough conversation	media.voice_practice	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+breaking news	news.events	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+current event	news.events	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+developing story	news.events	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+headline	news.events	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+latest news	news.events	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+news article	news.events	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+news coverage	news.events	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+news event	news.events	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+recent reporting on	news.events	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+unfolding situation	news.events	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what happened today	news.events	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what the press is reporting	news.events	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+battle damage assessment	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
+bda	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
+information environment	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
+open source intelligence	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
+open-source intelligence	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
+osint	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
+historical	news.events	-1.00	0.00	[curated:-1]	anti	anti
+archival	news.events	-1.50	0.00	[curated:-1.5]	anti	anti
+city news	news.regional	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+community news	news.regional	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+local media	news.regional	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+local news	news.regional	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+local outlet	news.regional	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+regional news	news.regional	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+coverage in that town	news.regional	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+hometown paper	news.regional	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what local reporter say	news.regional	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+atmospheric	news.regional	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+ascope	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+civil consideration	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+displaced person	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+human terrain	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+idp	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+internally displaced person	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+pmesii	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+pmesii-pt	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+refugee flow	news.regional	2.00	0.00	[doctrine:2]	doctrine	doctrine
+host nation	news.regional	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+operation board	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+operation checklist	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ops task	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ops ticket	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ops workspace	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+opsbliss	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+project tracker	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+runbook	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+shift handover	ops.workspace	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+our operation workspace	ops.workspace	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+the team' ops tracker	ops.workspace	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+contact detail	people.contacts	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+contact enrichment	people.contacts	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+contact information	people.contacts	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+contact list	people.contacts	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+email address	people.contacts	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+phone number	people.contacts	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+staff directory	people.contacts	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+work email	people.contacts	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+get in touch with	people.contacts	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+how to reach them	people.contacts	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+their email	people.contacts	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+breach exposure	people.exposure	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+data broker	people.exposure	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+digital footprint	people.exposure	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+opt-out	people.exposure	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+people search site	people.exposure	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+personal data exposure	people.exposure	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+privacy removal	people.exposure	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+remove my information from site	people.exposure	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+where their personal information is sold	people.exposure	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+operation security	people.exposure	3.00	0.00	[doctrine:3]	doctrine	doctrine
+opsec	people.exposure	3.00	0.00	[doctrine:3]	doctrine	doctrine
+insider threat	people.exposure	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+beat reporter	people.journalists	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+editor	people.journalists	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+journalist	people.journalists	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+media contact	people.journalists	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+press contact	people.journalists	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+press list	people.journalists	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+press outreach	people.journalists	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reporter	people.journalists	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+which reporter write about	people.journalists	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+who cover the beat	people.journalists	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+connection request	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+inmail	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+linkedin	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+linkedin company page	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+linkedin message	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+linkedin outreach	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+linkedin post	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+linkedin profile	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+linkedin search	people.linkedin_actions	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reach out on linkedin	people.linkedin_actions	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+send a connection	people.linkedin_actions	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+biography	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+candidate search	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+career	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+employee	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+executive	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+founder	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+professional profile	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+resume	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+talent	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+work history	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+background of the leadership	people.profiles	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+career history of	people.profiles	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+who work there	people.profiles	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+high-payoff target	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+high-value individual	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+high-value target	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+hpt	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+hvi	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+hvt	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+key leader	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+key leader engagement	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+kle	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
+link analysis	people.profiles	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+network analysis	people.profiles	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+target development	people.profiles	2.00	0.00	[doctrine:2]	doctrine	doctrine
+target folder	people.profiles	2.00	0.00	[doctrine:2]	doctrine	doctrine
+target packet	people.profiles	2.00	0.00	[doctrine:2]	doctrine	doctrine
+insider threat	people.profiles	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+buyer intent	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+crm lead	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+lead generation	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+lead list	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+lead search	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+outreach campaign	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+prospect list	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+prospecting	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+sale lead	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+sale prospect	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+build a list of buyer	people.prospecting	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+find potential customer	people.prospecting	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+bill	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+bill sponsor	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+bill status	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+congress	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+congressional committee	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+cosponsor	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+house of representative	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+lawmaker	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+legislation	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+roll call vote	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+senate	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+statute	policy.legislation	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how member voted	policy.legislation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+pending measure	policy.legislation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+proposed law	policy.legislation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+academic paper	research.academic_search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+academic search	research.academic_search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+academic study	research.academic_search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+journal article	research.academic_search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+literature review	research.academic_search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+peer-reviewed	research.academic_search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+scientific paper	research.academic_search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+systematic review	research.academic_search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+published study on	research.academic_search	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+research on the topic	research.academic_search	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what scientist have published	research.academic_search	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+biomedical	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+biosecurity	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+clinical trial	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+disease	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+drug research	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+medical research	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+medline	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+mesh term	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+nih	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+pathogen	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+pubmed	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+vaccine	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+medical research on the disease	research.biomedical	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+study about the treatment	research.biomedical	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+author profile	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+bibliometric	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+citation count	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+citation metric	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+citation network	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+cited by	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+google scholar	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+h-index	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+scholarly article	research.citations	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how influential the paper are	research.citations	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+who cite this work	research.citations	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+arxiv	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+biorxiv	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+machine learning paper	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+medrxiv	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+paper abstract	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+physic paper	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+preprint	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+research paper	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+working paper	research.preprints	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+early research draft	research.preprints	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+newest academic work not yet peer reviewed	research.preprints	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+ads-b	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ais	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+flight tracking	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+live feed	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+satellite	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+seismic	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+sensor feed	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+ship tracking	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+telemetry	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+live reading from city system	safety.telemetry	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+tracking vessel and aircraft	safety.telemetry	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+maritime domain awareness	safety.telemetry	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+mda	safety.telemetry	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+air domain awareness	safety.telemetry	3.00	0.00	[doctrine:3]	doctrine	doctrine
+ais gap	safety.telemetry	3.00	0.00	[doctrine:3]	doctrine	doctrine
+dark shipping	safety.telemetry	3.00	0.00	[doctrine:3]	doctrine	doctrine
+dark vessel	safety.telemetry	3.00	0.00	[doctrine:3]	doctrine	doctrine
+geoint	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+geospatial intelligence	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+pattern of life	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+port call	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+battle damage assessment	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+bda	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+imagery intelligence	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+imint	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+no-fly zone	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+audience demographic	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+creator	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+engagement rate	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+follower	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+influencer	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+instagram	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+tiktok	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+youtube channel	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+how big their audience is	social.creators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+popular personality online	social.creators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+target audience analysis	social.creators	2.00	0.00	[doctrine:2]	doctrine	doctrine
+hashtag	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+reddit	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+social listening	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+social media	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+social post	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+trending	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+twitter	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+viral	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+chatter on social	social.research	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what people are saying online	social.research	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+social media intelligence	social.research	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+socmint	social.research	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+atmospheric	social.research	3.00	0.00	[doctrine:3]	doctrine	doctrine
+influence campaign	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+influence operation	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+information environment	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+malign influence	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+popular sentiment	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+public sentiment	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+adversary narrative	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+competing narrative	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+human terrain	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+information operation	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+military information support operation	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+miso	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+open source intelligence	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+open-source intelligence	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+osint	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+pattern of life	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+propaganda	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+target audience analysis	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
+operation security	social.research	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+opsec	social.research	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+pmesii	social.research	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+pmesii-pt	social.research	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+cyber attack	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+earthquake	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+military activity	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+natural disaster	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+outage	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+protest	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+security alert	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+situational awareness	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+terror attack	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+threat monitoring	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+unrest	threat.monitoring	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+active emergency	threat.monitoring	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+danger warning	threat.monitoring	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+safety situation on the ground	threat.monitoring	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what is going wrong right now	threat.monitoring	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+i&w	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+indication and warning	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+cyber threat intelligence	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+cyberspace threat	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+early warning	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+force protection	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+foreign humanitarian assistance	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+hadr	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+humanitarian assistance and disaster relief	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+neo	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+noncombatant evacuation	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+noncombatant evacuation operation	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+threat assessment	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
+antiterrorism	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+critical infrastructure	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+displaced person	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+idp	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+internally displaced person	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+refugee flow	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+salute report	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+spot report	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+spotrep	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+veo	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+violent extremist organization	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+battle damage assessment	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+bda	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+hybrid threat	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+no-fly zone	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+threat actor	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+vulnerability assessment	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+ascope	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+geoint	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+geospatial intelligence	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+intelligence preparation of the battlefield	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+intelligence preparation of the operational environment	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+ipb	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+jipoe	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+joint intelligence preparation of the operational environment	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+nai	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+named area of interest	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+pmesii	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+pmesii-pt	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+tactic technique and procedure	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+tai	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+targeted area of interest	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+ttp	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+answer engine	web.answer	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+answer with citation	web.answer	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+cited answer	web.answer	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+cited summary	web.answer	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+deep research	web.answer	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+quick answer with source	web.answer	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+research answer	web.answer	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+summarize source	web.answer	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+an answer backed by source	web.answer	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+explain with reference	web.answer	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+quick sourced explanation	web.answer	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+browser agent	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+browser automation	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+browser session	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+click through	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+cloud browser	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+dynamic website	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+fill form	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+headless browser	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+interactive page	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+navigate the site	web.browser_session	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+page that need clicking through	web.browser_session	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+use a browser to get through the site	web.browser_session	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+article text	web.page_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+crawl site	web.page_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+extract text	web.page_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+fetch url	web.page_read	4.00	0.00	[curated:4, specificity:4]	seed	curated
+full text	web.page_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+page content	web.page_read	4.00	0.00	[curated:4, specificity:4]	seed	curated
+read the page	web.page_read	4.00	0.00	[curated:4, specificity:4]	seed	curated
+scrape	web.page_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+sitemap	web.page_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+web page	web.page_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+capture the article	web.page_read	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+every page on their website	web.page_read	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+pull the text from the link	web.page_read	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what the site say	web.page_read	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+document and media exploitation	web.page_read	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+domex	web.page_read	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+anti-bot	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+blocked page	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+bot protection	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+captcha	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+geo-blocked	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+javascript rendering	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+paywall	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+proxy server	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+rate limited	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+residential proxy	web.proxy_read	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+page that block scraper	web.proxy_read	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+site that refuse automated access	web.proxy_read	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+find source	web.search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+online source	web.search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+search engine	web.search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+search result	web.search	4.00	0.00	[curated:4, specificity:4]	seed	curated
+search the web	web.search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+semantic search	web.search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+similar page	web.search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+web search	web.search	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+find article about	web.search	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+look it up online	web.search	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+surface relevant website	web.search	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what is out there on the internet	web.search	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+open source intelligence	web.search	3.00	0.00	[doctrine:3]	doctrine	doctrine
+open-source intelligence	web.search	3.00	0.00	[doctrine:3]	doctrine	doctrine
+osint	web.search	3.00	0.00	[doctrine:3]	doctrine	doctrine
+pai	web.search	3.00	0.00	[doctrine:3]	doctrine	doctrine
+publicly available information	web.search	3.00	0.00	[doctrine:3]	doctrine	doctrine
+all-source analysis	web.search	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+all-source intelligence	web.search	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
+bookstack	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+handbook	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+internal documentation	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+knowledge base	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+standard operating procedure	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+team wiki	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+wiki	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+wiki article	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+wiki page	wiki.internal	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+our team' documentation	wiki.internal	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+what we wrote internally	wiki.internal	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated

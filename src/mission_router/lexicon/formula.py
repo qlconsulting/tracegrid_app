@@ -1,0 +1,438 @@
+"""The anchored full-intake routing formula (F2e) under test. It is not wired into routing: that waits until the gold
+set of real past missions passes its gate (see ``evaluate``).
+
+The formula decides capabilities from words alone and never reads a tool name, so tools can come and go without
+changing a decision. ``plan`` then correlates each needed capability with the agents whose clusters serve it and with
+whichever tools currently profile to it.
+
+Every intake field is evidence, weighted by how directly the owner stated it. The mission wording anchors the decision:
+its negations exclude a capability, and free text (source content, supporting material, the mission name) counts only
+when it shares a word with the wording. A capability is needed when
+
+    score + 0.25 * min(corroboration, 4) >= 2.5
+
+where the score sums field weight times evidence over the fields that name the capability, and corroboration sums the
+other fields' evidence for the capability's domain, so no field corroborates itself. Names of the mission's own people,
+organizations and places are masked first, so "Lumen Books" never asks for a book catalog.
+
+Actions work like VADER's boosters. An action verb in the imperative ("Pull the filings", "please monitor", "to
+translate") boosts the capability terms in the words after it by VADER's increment; an unambiguous verb names its
+capability outright ("transcribe"); and an object-driven verb with no capability term after it adds a weak default.
+"""
+from __future__ import annotations
+
+import json
+import re
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from .build import PROFILES_PATH, Capability, LexiconEntry, load_actions, load_capabilities, load_registry, read_lexicon
+from .identifiers import identifier_hits
+from .text import B_INCR, NEGATE, STOP_WORDS, analyze, singular, stem_matches, tokenize, verb_forms
+
+THRESHOLD = 2.5
+CORROBORATION = 0.25
+CORROBORATION_CAP = 4.0
+# Lexicon ratings run 0-4. A term rated 4 (it alone identifies the capability) carries the 3.0 the formula was tested
+# with, so a seed in the wording triggers alone while the same seed as a lone keyword (0.7 x 3.0) needs corroboration.
+TERM_SCALE = 0.75
+# A negated term excludes its capability when a person rated it (curated, doctrinal or reviewed) or it could trigger
+# the capability alone.
+EXCLUDE_WEIGHT = THRESHOLD
+ACTION_BOOST = 1 + B_INCR
+WEIGHTS = {"wording": 1.0, "cues": 0.7, "keywords": 0.7, "features": 0.6, "focus": 0.5, "sources": 0.5, "targets": 0.5,
+           "locality": 0.4, "content_type": 0.4, "deliverable": 0.4, "content_text": 0.3, "supporting": 0.3, "name": 0.3,
+           "dates": 0.2}
+FREE_TEXT = frozenset({"content_text", "supporting", "name"})
+IDENTIFIER_EVIDENCE = 5.0
+HOST_EVIDENCE = 4.0
+TOGGLE_EVIDENCE = 4.0
+SIGNAL_EVIDENCE = 2.0
+LOCALITY_EVIDENCE = 2.0
+RECENCY_EVIDENCE = 2.0
+RECENT_DAYS = 7
+# Opt-in analytical outputs only. The default-on outputs (evidence, validation, risk, recommendations) say nothing about
+# what the owner chose, and bias, polarization, temporal, map and attribution need no MCP capability.
+FEATURES = {"discovery": "web.search", "reliability": "integrity.source_credibility", "regional": "news.regional",
+            "signals": "social.research", "visual": "media.render"}
+MEDIA_SUFFIXES = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus", ".mp4", ".mov", ".webm", ".mkv", ".avi")
+MEDIA_CAPABILITY = "media.transcription"
+# A recording attached as the source can only be read through transcription, so it triggers transcription alone.
+RECORDING_EVIDENCE = THRESHOLD / WEIGHTS["content_type"]
+LOCALITY_CAPABILITY = "news.regional"
+RECENCY_CAPABILITY = "news.events"
+PERSON_DOMAIN = "people-osint"
+ENTITY_KINDS = frozenset({"person", "organization", "place"})
+ROUTING_ROLES = frozenset({"discover", "collect", "transform", "monitor", "validate", "produce", "engage"})
+MASK = " \u25e6 "
+HOST = re.compile(r"(?i)(?<![\w@.-])(?:https?://)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?![\w-])")
+
+
+@dataclass(frozen=True)
+class Intake:
+    """The routing-relevant fields of a TraceGrid mission intake."""
+
+    name: str = ""
+    description: str = ""
+    draft: str = ""
+    messages: tuple[str, ...] = ()
+    cues: tuple[tuple[str, str], ...] = ()
+    keywords: tuple[str, ...] = ()
+    targets: tuple[tuple[str, str], ...] = ()
+    focus: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+    features: tuple[str, ...] = ()
+    deliverable: str = ""
+    content_url: str = ""
+    content_file: str = ""
+    content_mime: str = ""
+    content_text: str = ""
+    supporting: str = ""
+    translated: bool = False
+    start: str = ""
+    end: str = ""
+
+    def wording(self) -> str:
+        """The owner's own words: the description, the intake draft and the owner's chat messages."""
+        return " . ".join(part for part in (self.description, self.draft, *self.messages) if part)
+
+    @classmethod
+    def from_mission(cls, mission: dict) -> "Intake":
+        """A mission as TraceGrid stores it (``missionSchema`` with its ``intake`` settings)."""
+        intake = mission.get("intake") or {}
+        details = intake.get("details") or {}
+        descriptors = (intake.get("qualification") or {}).get("descriptors") or {}
+        cues = []
+        for key in ("who", "what", "when", "where", "why"):
+            value = details.get(key) or ((descriptors.get(key) or {}).get("value") if isinstance(descriptors.get(key), dict) else "")
+            if value:
+                cues.append((key, value))
+        scope = mission.get("sourceScope") or {}
+        source = mission.get("contentSource") or {}
+        output = mission.get("outputLanguage") or {}
+        return cls(
+            name=mission.get("name") or "", description=mission.get("description") or "", draft=intake.get("draft") or "",
+            messages=tuple(message["content"] for message in intake.get("messages") or () if message.get("role") == "user"),
+            cues=tuple(cues), keywords=tuple(mission.get("keywords") or ()),
+            targets=tuple((target["kind"], target["value"]) for target in mission.get("searchTargets") or ()),
+            focus=tuple(mission.get("focus") or ()),
+            sources=tuple(scope.get("sources") or ()) if scope.get("mode") == "selected" else (),
+            features=tuple(sorted(key for key, value in (mission.get("features") or {}).items() if value)),
+            deliverable=(mission.get("expectedDeliverable") or {}).get("specifics") or "",
+            content_url=source.get("resolvedUrl") or source.get("url") or "",
+            content_file=(source.get("name") or "") if source.get("kind") == "file" else "",
+            content_mime=source.get("mimeType") or "", content_text=source.get("text") or "",
+            supporting=mission.get("supportingMaterial") or "", translated=output.get("mode") == "translated",
+            start=mission.get("startDate") or "", end=mission.get("endDate") or "",
+        )
+
+
+@dataclass
+class Evidence:
+    capabilities: dict[str, float] = field(default_factory=dict)
+    domains: dict[str, float] = field(default_factory=dict)
+    negated: set[str] = field(default_factory=set)
+    actions: list[str] = field(default_factory=list)
+
+    def add(self, capability: str, value: float) -> None:
+        self.capabilities[capability] = self.capabilities.get(capability, 0.0) + value
+
+    def add_domain(self, domain: str, value: float) -> None:
+        self.domains[domain] = self.domains.get(domain, 0.0) + value
+
+    def merge(self, other: "Evidence") -> None:
+        for capability, value in other.capabilities.items():
+            self.add(capability, value)
+        for domain, value in other.domains.items():
+            self.add_domain(domain, value)
+        self.negated |= other.negated
+        self.actions += other.actions
+
+
+@dataclass(frozen=True)
+class Decision:
+    capabilities: frozenset[str]
+    totals: dict[str, float]
+    excluded: frozenset[str]
+    fields: dict[str, tuple[str, ...]]
+    actions: tuple[str, ...]
+    version: str
+
+
+@dataclass(frozen=True)
+class Action:
+    name: str
+    role: str
+    implies: tuple[tuple[str, float], ...]
+    default: tuple[tuple[str, float], ...]
+    lanes: tuple[str, ...]
+
+
+def aligned(text: str, wording_words: set[str]) -> bool:
+    return bool({word for word in tokenize(text) if len(word) >= 4 and word not in STOP_WORDS} & wording_words)
+
+
+def action_index(actions: dict) -> tuple[dict[str, list[tuple[tuple[str, ...], Action]]], frozenset[str], int]:
+    """Every inflected form of every action verb, longest phrase first, keyed by its first word."""
+    index: dict[str, list[tuple[tuple[str, ...], Action]]] = defaultdict(list)
+    for name, spec in actions["classes"].items():
+        action = Action(name, spec["role"], tuple(spec.get("implies", {}).items()), tuple(spec.get("default", {}).items()), tuple(spec.get("lanes", ())))
+        for verb in spec["verbs"]:
+            words = tokenize(verb)
+            for form in verb_forms(words[0]):
+                index[form].append((tuple(words[1:]), action))
+    for options in index.values():
+        options.sort(key=lambda option: -len(option[0]))
+    return index, frozenset(actions.get("cues", ())), int(actions.get("window", 5))
+
+
+class Router:
+    def __init__(self, entries: list[LexiconEntry], capabilities: list[Capability], registry: dict, version: str = "",
+                 today: date | None = None, fields: tuple[str, ...] | None = None, actions: dict | None = None):
+        self.version = version
+        self.today = today or date.today()
+        self.fields = tuple(fields or WEIGHTS)
+        self.domain_of = {capability.id: capability.domain for capability in capabilities}
+        self.terms: dict[str, list[tuple[tuple[str, ...], str, float, bool]]] = defaultdict(list)
+        for entry in entries:
+            weight = entry.weight * TERM_SCALE
+            if weight:
+                words = tuple(entry.term.split())
+                excludes = weight > 0 and (entry.status in ("curated", "doctrine", "reviewed") or weight >= EXCLUDE_WEIGHT)
+                self.terms[words[0]].append((words, entry.capability, weight, excludes))
+        for options in self.terms.values():
+            options.sort(key=lambda option: -len(option[0]))
+        self.actions, self.cues, self.window = action_index(actions) if actions else ({}, frozenset(), 0)
+        self.hosts = {host: capability.id for capability in capabilities for host in capability.hosts}
+        self.word_signals: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        self.phrase_signals: dict[str, list[tuple[tuple[str, ...], str]]] = defaultdict(list)
+        self.toggles: dict[str, dict[str, list[str]]] = {"focus": defaultdict(list), "sources": defaultdict(list)}
+        for domain in registry["domains"]:
+            for signal in domain["signals"]:
+                words = tuple(tokenize(signal))
+                if len(words) == 1:
+                    self.word_signals[words[0][:3]].append((words[0], domain["id"]))
+                else:
+                    self.phrase_signals[words[0]].append((words, domain["id"]))
+            for kind in self.toggles:
+                for value in domain[kind]:
+                    self.toggles[kind][value].append(domain["id"])
+
+    @classmethod
+    def load(cls, **options) -> "Router":
+        entries, version = read_lexicon()
+        options.setdefault("actions", load_actions())
+        return cls(entries, load_capabilities(), load_registry(), version, **options)
+
+    def host_capabilities(self, text: str) -> set[str]:
+        found = set()
+        for match in HOST.finditer(text):
+            parts = match.group(1).lower().split(".")
+            for start in range(len(parts) - 1):
+                capability = self.hosts.get(".".join(parts[start:]))
+                if capability:
+                    found.add(capability)
+                    break
+        return found
+
+    def _action_at(self, tokens: list, index: int) -> tuple[Action, int] | None:
+        options = self.actions.get(tokens[index].text)
+        if not options:
+            return None
+        previous = tokens[index - 1] if index and tokens[index - 1].sentence == tokens[index].sentence else None
+        if previous is not None and previous.text not in self.cues and previous.text not in NEGATE and "n't" not in previous.text:
+            return None
+        for rest, action in options:
+            end = index + 1 + len(rest)
+            if end <= len(tokens) and all(tokens[index + 1 + offset].text == word for offset, word in enumerate(rest)):
+                return action, end
+        return None
+
+    def _matches(self, keys: list[str], index: int, covered: dict[str, int]) -> dict[str, tuple[float, int, bool]]:
+        best: dict[str, tuple[float, int, bool]] = {}
+        for words, capability, weight, excludes in self.terms.get(keys[index], ()):
+            end = index + len(words)
+            if covered.get(capability, 0) > index or tuple(keys[index:end]) != words:
+                continue
+            if capability not in best or (weight, end) > best[capability][:2]:
+                best[capability] = (weight, end, excludes)
+        return best
+
+    def text_evidence(self, text: str) -> Evidence:
+        """Lexicon terms at their weights, scaled by VADER's degree, contrast and action factors; domain signals;
+        validated identifiers; and content hosts. A negated term adds nothing, and a person-rated one excludes its
+        capability."""
+        found = Evidence()
+        tokens = analyze(text)
+        keys = [singular(token.text) for token in tokens]
+        boost = [1.0] * len(tokens)
+        pending: list[tuple[Action, int, int, float]] = []
+        index = 0
+        while index < len(tokens):
+            match = self._action_at(tokens, index) if self.actions else None
+            if match:
+                action, end = match
+                if tokens[index].negated:
+                    found.negated.update(capability for capability, _ in action.implies)
+                elif action.role in ROUTING_ROLES:
+                    found.actions.append(action.name)
+                    for position in range(end, min(len(tokens), end + self.window)):
+                        if tokens[position].sentence != tokens[index].sentence:
+                            break
+                        boost[position] *= ACTION_BOOST
+                    pending.append((action, index, end, tokens[index].factor))
+                else:
+                    found.actions.append(action.name)
+            index += 1
+        covered: dict[str, int] = {}
+        starts: dict[int, set[str]] = defaultdict(set)
+        signals: dict[tuple[str, str], float] = {}
+        for index, token in enumerate(tokens):
+            for capability, (weight, end, excludes) in self._matches(keys, index, covered).items():
+                covered[capability] = end
+                starts[index].add(capability)
+                if token.negated:
+                    if excludes:
+                        found.negated.add(capability)
+                else:
+                    found.add(capability, weight * token.factor * boost[index])
+            if token.negated:
+                continue
+            for signal, domain in self.word_signals.get(token.text[:3], ()):
+                if stem_matches(signal, token.text):
+                    signals[(signal, domain)] = max(signals.get((signal, domain), 0.0), token.factor)
+            for words, domain in self.phrase_signals.get(token.text, ()):
+                end = index + len(words)
+                if end <= len(tokens) and all(tokens[index + offset].text == word for offset, word in enumerate(words[:-1])) \
+                        and stem_matches(words[-1], tokens[end - 1].text):
+                    signals[(" ".join(words), domain)] = max(signals.get((" ".join(words), domain), 0.0), token.factor)
+        for action, index, end, factor in pending:
+            named = starts.get(index, set())
+            for capability, weight in action.implies:
+                if capability not in named:
+                    found.add(capability, weight * TERM_SCALE * factor)
+            window = range(end, min(len(tokens), end + self.window))
+            if action.default and not any(starts.get(position) for position in window if tokens[position].sentence == tokens[index].sentence):
+                for capability, weight in action.default:
+                    found.add(capability, weight * TERM_SCALE * factor)
+        for (_, domain), factor in signals.items():
+            found.add_domain(domain, SIGNAL_EVIDENCE * factor)
+        for _, capability in identifier_hits(text):
+            found.add(capability, IDENTIFIER_EVIDENCE)
+        for capability in self.host_capabilities(text):
+            found.add(capability, HOST_EVIDENCE)
+        return found
+
+    def field_evidence(self, intake: Intake) -> dict[str, Evidence]:
+        entities = sorted({value.strip() for kind, value in intake.targets if kind in ENTITY_KINDS and value.strip()}, key=len, reverse=True)
+        target_mask = re.compile("|".join(rf"(?<!\w){re.escape(entity)}(?!\w)" for entity in entities), re.IGNORECASE) if entities else None
+        everything = sorted(set(entities) | ({intake.name.strip()} if intake.name.strip() else set()), key=len, reverse=True)
+        full_mask = re.compile("|".join(rf"(?<!\w){re.escape(entity)}(?!\w)" for entity in everything), re.IGNORECASE) if everything else None
+
+        def lookup(text: str, mask: re.Pattern[str] | None = full_mask) -> Evidence:
+            return self.text_evidence(mask.sub(MASK, text) if mask and text else text)
+
+        fields = {
+            "wording": lookup(intake.wording()),
+            "cues": lookup(" . ".join(value for _, value in sorted(intake.cues))),
+            "keywords": lookup(" . ".join(sorted(intake.keywords))),
+            "deliverable": lookup(intake.deliverable),
+            "content_text": lookup(intake.content_text),
+            "supporting": lookup(intake.supporting),
+            "name": lookup(intake.name, target_mask),
+        }
+        features = Evidence()
+        for feature in sorted(intake.features):
+            if feature in FEATURES:
+                features.add(FEATURES[feature], TOGGLE_EVIDENCE)
+        fields["features"] = features
+        for kind in ("focus", "sources"):
+            toggles = Evidence()
+            for value in sorted(set(getattr(intake, kind))):
+                domains = self.toggles[kind].get(value, [])
+                for domain in domains:
+                    toggles.add_domain(domain, TOGGLE_EVIDENCE / len(domains))
+            fields[kind] = toggles
+        targets = Evidence()
+        for kind, value in sorted(intake.targets):
+            if kind in ("url", "social-url"):
+                for capability in self.host_capabilities(value):
+                    targets.add(capability, HOST_EVIDENCE)
+                for _, capability in identifier_hits(value):
+                    targets.add(capability, IDENTIFIER_EVIDENCE)
+            elif kind == "person":
+                targets.add_domain(PERSON_DOMAIN, SIGNAL_EVIDENCE)
+            elif kind in ("thing", "other"):
+                targets.merge(lookup(value))
+        targets.negated.clear()
+        fields["targets"] = targets
+        locality = Evidence()
+        if intake.translated:
+            locality.add(LOCALITY_CAPABILITY, LOCALITY_EVIDENCE)
+        fields["locality"] = locality
+        content_type = Evidence()
+        for capability in self.host_capabilities(intake.content_url):
+            content_type.add(capability, HOST_EVIDENCE)
+        for _, capability in identifier_hits(intake.content_url):
+            content_type.add(capability, IDENTIFIER_EVIDENCE)
+        if intake.content_file.lower().endswith(MEDIA_SUFFIXES) or intake.content_mime.lower().startswith(("audio/", "video/")):
+            content_type.add(MEDIA_CAPABILITY, RECORDING_EVIDENCE)
+        fields["content_type"] = content_type
+        dates = Evidence()
+        boundary = intake.end or intake.start
+        if boundary:
+            try:
+                recent = date.fromisoformat(boundary[:10]) >= self.today - timedelta(days=RECENT_DAYS)
+            except ValueError:
+                recent = False
+            if recent:
+                dates.add(RECENCY_CAPABILITY, RECENCY_EVIDENCE)
+        fields["dates"] = dates
+        return fields
+
+    def decide(self, intake: Intake, fields: dict[str, Evidence] | None = None) -> Decision:
+        fields = fields or self.field_evidence(intake)
+        wording_words = {word for word in tokenize(intake.wording()) if len(word) >= 4 and word not in STOP_WORDS}
+        free_text = {"content_text": intake.content_text, "supporting": intake.supporting, "name": intake.name}
+        scores: dict[str, float] = {}
+        support: dict[str, set[str]] = defaultdict(set)
+        by_field: dict[str, dict[str, float]] = {}
+        for name in self.fields:
+            if name in FREE_TEXT and not aligned(free_text[name], wording_words):
+                continue
+            weight = WEIGHTS[name]
+            for capability, value in fields[name].capabilities.items():
+                scores[capability] = scores.get(capability, 0.0) + weight * value
+                support[capability].add(name)
+            by_field[name] = {domain: weight * value for domain, value in fields[name].domains.items()}
+        excluded = frozenset(fields["wording"].negated) if "wording" in self.fields else frozenset()
+        needed, totals = set(), {}
+        for capability, score in scores.items():
+            if capability in excluded or score <= 0:
+                continue
+            domain = self.domain_of.get(capability)
+            corroboration = sum(values.get(domain, 0.0) for name, values in by_field.items() if name not in support[capability])
+            total = score + CORROBORATION * min(corroboration, CORROBORATION_CAP)
+            totals[capability] = round(total, 4)
+            if total >= THRESHOLD:
+                needed.add(capability)
+        actions = tuple(dict.fromkeys(action for name in ("wording", "cues") if name in self.fields for action in fields[name].actions))
+        return Decision(frozenset(needed), totals, excluded, {capability: tuple(sorted(support[capability])) for capability in needed}, actions, self.version)
+
+
+def plan(decision: Decision, profiles: dict | None = None, actions: dict | None = None, tools_per_capability: int = 8) -> dict:
+    """Correlates a decision with the 12 agents and with the tools that currently serve each capability. The decision
+    never depends on this data: tools and agents are looked up after it."""
+    profiles = profiles or json.loads(PROFILES_PATH.read_text())
+    actions = actions or load_actions()
+    lanes = sorted({lane for name in decision.actions for lane in actions["classes"][name].get("lanes", ())}, key=lambda lane: int(lane[1:]))
+    return {"lexicon": decision.version,
+            "capabilities": {capability: {"total": decision.totals[capability], "fields": list(decision.fields[capability]),
+                                          "agents": profiles["capabilityAgents"].get(capability, {"primary": [], "eligible": []}),
+                                          "tools": profiles["capabilityTools"].get(capability, [])[:tools_per_capability]}
+                             for capability in sorted(decision.capabilities, key=lambda item: -decision.totals[item])},
+            "actions": {"recognized": list(decision.actions), "lanes": lanes},
+            "below_threshold": {capability: total for capability, total in sorted(decision.totals.items(), key=lambda item: -item[1])
+                                if capability not in decision.capabilities},
+            "excluded_by_wording": sorted(decision.excluded)}

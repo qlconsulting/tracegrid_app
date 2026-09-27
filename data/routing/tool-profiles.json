@@ -1,0 +1,6458 @@
+{
+ "version": 2,
+ "servers": {
+  "alpha-vantage-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "fin.technicals"
+   ],
+   "capabilities": [
+    "fin.fundamentals",
+    "fin.news",
+    "fin.quotes",
+    "fin.technicals",
+    "media.transcription"
+   ],
+   "tools": {
+    "TIME_SERIES_INTRADAY": {
+     "fin.technicals": 10.0
+    },
+    "TIME_SERIES_DAILY": {
+     "fin.technicals": 6.0
+    },
+    "TIME_SERIES_DAILY_ADJUSTED": {
+     "fin.technicals": 5.0
+    },
+    "TIME_SERIES_WEEKLY": {
+     "fin.technicals": 6.0
+    },
+    "TIME_SERIES_WEEKLY_ADJUSTED": {
+     "fin.technicals": 6.0
+    },
+    "TIME_SERIES_MONTHLY": {
+     "fin.technicals": 6.0
+    },
+    "TIME_SERIES_MONTHLY_ADJUSTED": {
+     "fin.technicals": 6.0
+    },
+    "GLOBAL_QUOTE": {
+     "fin.technicals": 3.0
+    },
+    "REALTIME_BULK_QUOTES": {
+     "fin.technicals": 3.0
+    },
+    "REALTIME_BULK_BID_ASK_PRICES": {
+     "fin.technicals": 3.0
+    },
+    "SYMBOL_SEARCH": {
+     "fin.technicals": 3.0
+    },
+    "MARKET_STATUS": {
+     "fin.technicals": 3.0
+    },
+    "FX_INTRADAY": {
+     "fin.technicals": 9.0
+    },
+    "FX_DAILY": {
+     "fin.technicals": 5.0
+    },
+    "FX_WEEKLY": {
+     "fin.technicals": 4.0
+    },
+    "FX_MONTHLY": {
+     "fin.technicals": 4.0
+    },
+    "CURRENCY_EXCHANGE_RATE": {
+     "fin.quotes": 6.0
+    },
+    "CRYPTO_INTRADAY": {
+     "fin.technicals": 9.0
+    },
+    "DIGITAL_CURRENCY_DAILY": {
+     "fin.technicals": 4.0
+    },
+    "DIGITAL_CURRENCY_WEEKLY": {
+     "fin.technicals": 4.0
+    },
+    "DIGITAL_CURRENCY_MONTHLY": {
+     "fin.technicals": 4.0
+    },
+    "NEWS_SENTIMENT": {
+     "fin.news": 4.0
+    },
+    "EARNINGS_CALL_TRANSCRIPT": {
+     "fin.fundamentals": 3.0,
+     "media.transcription": 3.0
+    },
+    "TOP_GAINERS_LOSERS": {
+     "fin.technicals": 3.0
+    },
+    "INSIDER_TRANSACTIONS": {
+     "fin.technicals": 3.0
+    },
+    "INSTITUTIONAL_HOLDINGS": {
+     "fin.technicals": 3.0
+    },
+    "SMA": {
+     "fin.technicals": 9.0
+    },
+    "EMA": {
+     "fin.technicals": 9.0
+    },
+    "VWAP": {
+     "fin.technicals": 7.0
+    },
+    "MACD": {
+     "fin.technicals": 11.0
+    },
+    "STOCH": {
+     "fin.technicals": 13.0
+    },
+    "RSI": {
+     "fin.technicals": 11.0
+    },
+    "ADX": {
+     "fin.technicals": 6.0
+    },
+    "BBANDS": {
+     "fin.technicals": 10.0
+    },
+    "ATR": {
+     "fin.technicals": 6.0
+    }
+   },
+   "admin": [
+    "TOOL_LIST",
+    "TOOL_GET",
+    "TOOL_CALL"
+   ],
+   "withheld": []
+  },
+  "anytospeech-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.speech",
+    "media.transcription"
+   ],
+   "capabilities": [
+    "media.speech",
+    "media.transcription"
+   ],
+   "tools": {
+    "speech_synthesize": {
+     "media.transcription": 4.0
+    },
+    "speech_from_document": {
+     "media.transcription": 4.0
+    },
+    "speech_from_image": {
+     "media.transcription": 4.0
+    },
+    "speech_multi_speaker": {
+     "media.transcription": 4.0
+    },
+    "transcription_create": {
+     "media.transcription": 9.0
+    },
+    "transcription_summarize": {
+     "media.transcription": 9.0
+    },
+    "translation_audio": {
+     "media.transcription": 7.0
+    },
+    "translation_image": {
+     "media.transcription": 7.0
+    },
+    "voice_clone": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "voice_design_publish": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "speech_to_speech": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "podcast_generate": {
+     "media.transcription": 7.0
+    },
+    "podcast_from_file": {
+     "media.transcription": 7.0
+    },
+    "podcast_series_plan": {
+     "media.transcription": 7.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "apify-business-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "corp.company_data"
+   ],
+   "capabilities": [
+    "corp.company_data"
+   ],
+   "tools": {
+    "search-actors": {
+     "corp.company_data": 3.0
+    },
+    "fetch-actor-details": {
+     "corp.company_data": 3.0
+    },
+    "call-actor": {
+     "corp.company_data": 3.0
+    },
+    "get-actor-run": {
+     "corp.company_data": 3.0
+    },
+    "get-dataset-items": {
+     "corp.company_data": 3.0
+    },
+    "abort-actor-run": {
+     "corp.company_data": 3.0
+    },
+    "search-apify-docs": {
+     "corp.company_data": 3.0
+    },
+    "fetch-apify-docs": {
+     "corp.company_data": 3.0
+    },
+    "apify--rag-web-browser": {
+     "corp.company_data": 3.0
+    },
+    "apify--web-fetch": {
+     "corp.company_data": 3.0
+    },
+    "report-problem": {
+     "corp.company_data": 3.0
+    },
+    "get-actor-run-list": {
+     "corp.company_data": 3.0
+    },
+    "get-actor-log": {
+     "corp.company_data": 3.0
+    },
+    "get-dataset": {
+     "corp.company_data": 3.0
+    },
+    "get-dataset-schema": {
+     "corp.company_data": 3.0
+    },
+    "get-dataset-list": {
+     "corp.company_data": 3.0
+    },
+    "create-actor-task": {
+     "corp.company_data": 3.0
+    },
+    "get-actor-task": {
+     "corp.company_data": 3.0
+    },
+    "update-actor-task": {
+     "corp.company_data": 3.0
+    },
+    "publish-actor-task": {
+     "corp.company_data": 3.0
+    },
+    "unpublish-actor-task": {
+     "corp.company_data": 3.0
+    }
+   },
+   "admin": [
+    "get-key-value-store-record",
+    "get-key-value-store",
+    "get-key-value-store-keys",
+    "get-key-value-store-list"
+   ],
+   "withheld": []
+  },
+  "apollo-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "apollo",
+   "primary": [],
+   "capabilities": [
+    "people.contacts",
+    "people.linkedin_actions",
+    "people.profiles"
+   ],
+   "tools": {
+    "apollo_mixed_people_api_search": {
+     "people.contacts": 2.0,
+     "people.profiles": 2.0
+    },
+    "apollo_mixed_companies_search": {
+     "people.profiles": 2.0
+    },
+    "apollo_people_match": {
+     "people.linkedin_actions": 4.0
+    },
+    "apollo_people_bulk_match": {
+     "people.contacts": 1.0
+    },
+    "apollo_organizations_enrich": {
+     "people.contacts": 1.0
+    },
+    "apollo_organizations_bulk_enrich": {
+     "people.contacts": 1.0
+    },
+    "apollo_contacts_create": {
+     "people.contacts": 4.0
+    },
+    "apollo_emailer_campaigns_search": {
+     "people.contacts": 1.0
+    },
+    "apollo_emailer_campaigns_add_contact_ids": {
+     "people.profiles": 2.0
+    },
+    "apollo_emailer_campaigns_remove_or_stop_contact_ids": {
+     "people.contacts": 1.0
+    },
+    "apollo_email_accounts_index": {
+     "people.contacts": 1.0
+    },
+    "apollo_analytics_sync_report": {
+     "people.contacts": 1.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "arxiv-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "research.preprints"
+   ],
+   "capabilities": [
+    "research.preprints"
+   ],
+   "tools": {
+    "search_papers": {
+     "research.preprints": 6.0
+    },
+    "get_abstract": {
+     "research.preprints": 5.0
+    },
+    "download_paper": {
+     "research.preprints": 5.0
+    },
+    "list_papers": {
+     "research.preprints": 5.0
+    },
+    "read_paper": {
+     "research.preprints": 4.0
+    },
+    "get_paper_outline": {
+     "research.preprints": 4.0
+    },
+    "read_paper_section": {
+     "research.preprints": 4.0
+    },
+    "search_paper_text": {
+     "research.preprints": 4.0
+    },
+    "get_paper_latex": {
+     "research.preprints": 4.0
+    },
+    "list_paper_latex_sections": {
+     "research.preprints": 4.0
+    },
+    "get_paper_latex_section": {
+     "research.preprints": 4.0
+    },
+    "citation_graph": {
+     "research.preprints": 5.0
+    },
+    "export_citations": {
+     "research.preprints": 6.0
+    },
+    "watch_topic": {
+     "research.preprints": 5.0
+    },
+    "check_alerts": {
+     "research.preprints": 3.0
+    },
+    "list_watches": {
+     "research.preprints": 3.0
+    },
+    "unwatch_topic": {
+     "research.preprints": 3.0
+    },
+    "semantic_search": {
+     "research.preprints": 4.0
+    },
+    "reindex": {
+     "research.preprints": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "blitzreels-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.video"
+   ],
+   "capabilities": [
+    "media.speech",
+    "media.transcription",
+    "media.video"
+   ],
+   "tools": {
+    "projects_list": {
+     "media.video": 3.0
+    },
+    "projects_get": {
+     "media.video": 4.0
+    },
+    "projects_inspect": {
+     "media.video": 3.0
+    },
+    "projects_create": {
+     "media.video": 4.0
+    },
+    "media_list": {
+     "media.video": 3.0
+    },
+    "media_assets_get": {
+     "media.video": 3.0
+    },
+    "media_import_inspect": {
+     "media.video": 3.0
+    },
+    "media_import_url": {
+     "media.video": 3.0
+    },
+    "media_upload_file": {
+     "media.video": 3.0
+    },
+    "media_upload_start": {
+     "media.video": 3.0
+    },
+    "media_upload_finish": {
+     "media.video": 3.0
+    },
+    "media_transcript_get": {
+     "media.transcription": 7.0
+    },
+    "clips_create": {
+     "media.video": 10.0
+    },
+    "clips_get": {
+     "media.video": 8.0
+    },
+    "clips_manage": {
+     "media.video": 6.0
+    },
+    "clips_presets_list": {
+     "media.video": 6.0
+    },
+    "generation_options_list": {
+     "media.video": 3.0
+    },
+    "generation_plan_brief": {
+     "media.video": 3.0
+    },
+    "generation_video_create": {
+     "media.video": 3.0
+    },
+    "generation_image_create": {
+     "media.video": 3.0
+    },
+    "generation_voiceover_create": {
+     "media.speech": 5.0
+    },
+    "generation_music_create": {
+     "media.video": 3.0
+    },
+    "generation_faceless_create": {
+     "media.video": 4.0
+    },
+    "generation_jobs_get": {
+     "media.video": 3.0
+    },
+    "timeline_media_add": {
+     "media.video": 5.0
+    },
+    "timeline_audio_add": {
+     "media.video": 3.0
+    },
+    "timeline_edit_apply": {
+     "media.video": 3.0
+    },
+    "update_timeline_clip": {
+     "media.video": 5.0
+    },
+    "delete_timeline_items": {
+     "media.video": 3.0
+    },
+    "add_text_overlay": {
+     "media.video": 3.0
+    },
+    "add_transition": {
+     "media.video": 3.0
+    },
+    "captions_themes_list": {
+     "media.video": 3.0
+    },
+    "exports_start": {
+     "media.video": 4.0
+    },
+    "exports_list": {
+     "media.video": 3.0
+    },
+    "carousels_compile": {
+     "media.video": 3.0
+    },
+    "carousels_preview": {
+     "media.video": 3.0
+    },
+    "series_list": {
+     "media.video": 3.0
+    },
+    "story_kits_list": {
+     "media.video": 3.0
+    },
+    "workflows_list": {
+     "media.video": 3.0
+    },
+    "workflow_runs_create": {
+     "media.video": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "bookstack-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "wiki.internal"
+   ],
+   "capabilities": [
+    "wiki.internal"
+   ],
+   "tools": {
+    "search_content": {
+     "wiki.internal": 5.0
+    },
+    "search_pages": {
+     "wiki.internal": 4.0
+    },
+    "get_books": {
+     "wiki.internal": 5.0
+    },
+    "get_book": {
+     "wiki.internal": 3.0
+    },
+    "get_pages": {
+     "wiki.internal": 5.0
+    },
+    "get_page": {
+     "wiki.internal": 3.0
+    },
+    "get_chapters": {
+     "wiki.internal": 3.0
+    },
+    "get_chapter": {
+     "wiki.internal": 3.0
+    },
+    "export_page": {
+     "wiki.internal": 3.0
+    },
+    "export_book": {
+     "wiki.internal": 3.0
+    },
+    "export_chapter": {
+     "wiki.internal": 3.0
+    },
+    "get_recent_changes": {
+     "wiki.internal": 3.0
+    },
+    "get_shelves": {
+     "wiki.internal": 5.0
+    },
+    "get_shelf": {
+     "wiki.internal": 3.0
+    },
+    "get_attachments": {
+     "wiki.internal": 5.0
+    },
+    "get_attachment": {
+     "wiki.internal": 3.0
+    },
+    "get_comments": {
+     "wiki.internal": 5.0
+    },
+    "get_comment": {
+     "wiki.internal": 4.0
+    },
+    "get_recycle_bin": {
+     "wiki.internal": 4.0
+    },
+    "create_book": {
+     "wiki.internal": 4.0
+    },
+    "create_chapter": {
+     "wiki.internal": 3.0
+    },
+    "update_book": {
+     "wiki.internal": 3.0
+    },
+    "update_chapter": {
+     "wiki.internal": 3.0
+    },
+    "create_page": {
+     "wiki.internal": 4.0
+    },
+    "update_page": {
+     "wiki.internal": 3.0
+    },
+    "create_shelf": {
+     "wiki.internal": 3.0
+    },
+    "update_shelf": {
+     "wiki.internal": 3.0
+    },
+    "delete_shelf": {
+     "wiki.internal": 3.0
+    },
+    "create_attachment": {
+     "wiki.internal": 3.0
+    },
+    "update_attachment": {
+     "wiki.internal": 3.0
+    },
+    "delete_attachment": {
+     "wiki.internal": 3.0
+    },
+    "delete_book": {
+     "wiki.internal": 3.0
+    },
+    "delete_chapter": {
+     "wiki.internal": 3.0
+    },
+    "delete_page": {
+     "wiki.internal": 3.0
+    },
+    "create_comment": {
+     "wiki.internal": 4.0
+    },
+    "update_comment": {
+     "wiki.internal": 4.0
+    },
+    "delete_comment": {
+     "wiki.internal": 4.0
+    },
+    "restore_deleted": {
+     "wiki.internal": 3.0
+    },
+    "permanently_delete": {
+     "wiki.internal": 3.0
+    }
+   },
+   "admin": [
+    "find_users"
+   ],
+   "withheld": []
+  },
+  "census-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "gov.census"
+   ],
+   "capabilities": [
+    "gov.census"
+   ],
+   "tools": {
+    "fetch-aggregate-data": {
+     "gov.census": 9.0
+    },
+    "fetch-dataset-geography": {
+     "gov.census": 4.0
+    },
+    "list-datasets": {
+     "gov.census": 6.0
+    },
+    "resolve-geography-fips": {
+     "gov.census": 4.0
+    },
+    "search-data-tables": {
+     "gov.census": 8.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "chooseflow-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": false,
+   "namespace": null,
+   "primary": [
+    "people.linkedin_actions"
+   ],
+   "capabilities": [
+    "people.linkedin_actions"
+   ],
+   "tools": {},
+   "admin": [],
+   "withheld": []
+  },
+  "crawlbase-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "web.proxy_read"
+   ],
+   "capabilities": [
+    "media.render",
+    "web.proxy_read"
+   ],
+   "tools": {
+    "crawl": {
+     "web.proxy_read": 3.0
+    },
+    "crawl_markdown": {
+     "web.proxy_read": 3.0
+    },
+    "crawl_screenshot": {
+     "media.render": 9.0
+    },
+    "storage_get": {
+     "web.proxy_read": 3.0
+    },
+    "storage_delete": {
+     "web.proxy_read": 3.0
+    },
+    "storage_list": {
+     "web.proxy_read": 3.0
+    },
+    "storage_count": {
+     "web.proxy_read": 3.0
+    },
+    "storage_bulk_get": {
+     "web.proxy_read": 3.0
+    },
+    "storage_bulk_delete": {
+     "web.proxy_read": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "creator-insights-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": false,
+   "namespace": null,
+   "primary": [
+    "social.creators"
+   ],
+   "capabilities": [
+    "social.creators"
+   ],
+   "tools": {},
+   "admin": [],
+   "withheld": []
+  },
+  "cred1-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "integrity.source_credibility"
+   ],
+   "capabilities": [
+    "integrity.source_credibility"
+   ],
+   "tools": {
+    "check_domain": {
+     "integrity.source_credibility": 3.0
+    },
+    "batch_check": {
+     "integrity.source_credibility": 3.0
+    },
+    "search_domains": {
+     "integrity.source_credibility": 3.0
+    },
+    "get_stats": {
+     "integrity.source_credibility": 3.0
+    },
+    "get_categories": {
+     "integrity.source_credibility": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "crewai-fact-verification-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "integrity.fact_check"
+   ],
+   "capabilities": [
+    "integrity.fact_check"
+   ],
+   "tools": {
+    "quick_verify": {
+     "integrity.fact_check": 3.0
+    },
+    "deep_fact_check": {
+     "integrity.fact_check": 6.0
+    },
+    "check_specific_statistic": {
+     "integrity.fact_check": 3.0
+    },
+    "get_history_summary": {
+     "integrity.fact_check": 4.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "crime-life-tracker-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "crime.incidents"
+   ],
+   "capabilities": [
+    "crime.incidents"
+   ],
+   "tools": {
+    "get_incidents": {
+     "crime.incidents": 4.0
+    },
+    "get_crime_stats": {
+     "crime.incidents": 3.0
+    },
+    "list_sources": {
+     "crime.incidents": 3.0
+    },
+    "get_alerts": {
+     "crime.incidents": 3.0
+    },
+    "get_map_html": {
+     "crime.incidents": 3.0
+    },
+    "get_crime_data": {
+     "crime.incidents": 3.0
+    },
+    "compare_zips": {
+     "crime.incidents": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "customjs-api": {
+   "status": "catalog",
+   "kind": "api",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.render"
+   ],
+   "capabilities": [
+    "media.render",
+    "web.page_read"
+   ],
+   "tools": {
+    "html-to-pdf": {
+     "media.render": 9.0
+    },
+    "markdown-to-pdf": {
+     "media.render": 9.0
+    },
+    "screenshot": {
+     "media.render": 5.0
+    },
+    "scrape": {
+     "web.page_read": 3.0
+    },
+    "run-javascript": {
+     "media.render": 3.0
+    },
+    "call-stored-function": {
+     "media.render": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "customjs-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "customjs",
+   "primary": [
+    "media.render"
+   ],
+   "capabilities": [
+    "media.render",
+    "web.page_read"
+   ],
+   "tools": {
+    "customjs_host_html_page": {
+     "media.render": 3.0
+    },
+    "customjs_list_html_pages": {
+     "media.render": 3.0
+    },
+    "customjs_delete_html_page": {
+     "media.render": 3.0
+    },
+    "customjs_html_to_pdf": {
+     "media.render": 9.0
+    },
+    "customjs_markdown_to_pdf": {
+     "media.render": 9.0
+    },
+    "customjs_screenshot": {
+     "media.render": 6.0
+    },
+    "customjs_scrape_html": {
+     "web.page_read": 2.0
+    },
+    "customjs_run_code": {
+     "media.render": 3.0
+    },
+    "customjs_help": {
+     "media.render": 5.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "customjs-pages": {
+   "status": "catalog",
+   "kind": "api",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.render"
+   ],
+   "capabilities": [
+    "media.render"
+   ],
+   "tools": {
+    "list-pages": {
+     "media.render": 3.0
+    },
+    "upload-page": {
+     "media.render": 3.0
+    },
+    "update-page": {
+     "media.render": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "databroker-optout-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "footprint",
+   "primary": [
+    "people.exposure"
+   ],
+   "capabilities": [
+    "people.exposure"
+   ],
+   "tools": {
+    "footprint_add_person": {
+     "people.exposure": 4.0
+    },
+    "footprint_list_persons": {
+     "people.exposure": 4.0
+    },
+    "footprint_get_person": {
+     "people.exposure": 3.0
+    },
+    "footprint_update_person": {
+     "people.exposure": 3.0
+    },
+    "footprint_list_brokers": {
+     "people.exposure": 5.0
+    },
+    "footprint_get_broker": {
+     "people.exposure": 5.0
+    },
+    "footprint_broker_stats": {
+     "people.exposure": 3.0
+    },
+    "footprint_status": {
+     "people.exposure": 4.0
+    },
+    "footprint_scan": {
+     "people.exposure": 3.0
+    },
+    "footprint_breach_check": {
+     "people.exposure": 3.0
+    },
+    "footprint_username_search": {
+     "people.exposure": 3.0
+    },
+    "footprint_exposure_report": {
+     "people.exposure": 3.0
+    },
+    "footprint_google_dork": {
+     "people.exposure": 3.0
+    },
+    "footprint_broker_check": {
+     "people.exposure": 4.0
+    },
+    "footprint_broker_remove": {
+     "people.exposure": 4.0
+    },
+    "footprint_removal_status": {
+     "people.exposure": 3.0
+    },
+    "footprint_verify_removals": {
+     "people.exposure": 3.0
+    },
+    "footprint_dark_web_monitor": {
+     "people.exposure": 3.0
+    },
+    "footprint_social_audit": {
+     "people.exposure": 3.0
+    },
+    "footprint_schedule_status": {
+     "people.exposure": 3.0
+    },
+    "footprint_protect": {
+     "people.exposure": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "equibles-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "fin.macro"
+   ],
+   "capabilities": [
+    "fin.macro"
+   ],
+   "tools": {
+    "GetEconomicIndicator": {
+     "fin.macro": 5.0
+    },
+    "GetLatestEconomicIndicators": {
+     "fin.macro": 7.0
+    },
+    "SearchEconomicIndicators": {
+     "fin.macro": 5.0
+    },
+    "GetEconomicCalendar": {
+     "fin.macro": 3.0
+    },
+    "GetMarketStatus": {
+     "fin.macro": 3.0
+    },
+    "GetMarketHolidayCalendar": {
+     "fin.macro": 3.0
+    },
+    "GetCftcPositioning": {
+     "fin.macro": 3.0
+    },
+    "GetLatestCftcPositioning": {
+     "fin.macro": 3.0
+    },
+    "SearchCftcMarkets": {
+     "fin.macro": 3.0
+    },
+    "GetPutCallRatios": {
+     "fin.macro": 3.0
+    },
+    "GetVixHistory": {
+     "fin.macro": 3.0
+    },
+    "ReportProblem": {
+     "fin.macro": 3.0
+    }
+   },
+   "admin": [
+    "SuggestToolImprovement"
+   ],
+   "withheld": []
+  },
+  "exa-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "web.search"
+   ],
+   "capabilities": [
+    "people.linkedin_actions",
+    "web.search"
+   ],
+   "tools": {
+    "web_search_exa": {
+     "web.search": 8.0
+    },
+    "web_fetch_exa": {
+     "web.search": 3.0
+    },
+    "web_search_advanced_exa": {
+     "web.search": 7.0
+    },
+    "agent_run": {
+     "web.search": 3.0
+    },
+    "get_code_context_exa": {
+     "web.search": 4.0
+    },
+    "company_research_exa": {
+     "web.search": 4.0
+    },
+    "people_search_exa": {
+     "web.search": 3.0
+    },
+    "linkedin_search_exa": {
+     "people.linkedin_actions": 8.0
+    },
+    "deep_researcher_start": {
+     "web.search": 3.0
+    },
+    "deep_researcher_check": {
+     "web.search": 3.0
+    },
+    "deep_search_exa": {
+     "web.search": 5.0
+    },
+    "crawling_exa": {
+     "web.search": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "fbi-cde-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "crime.statistics"
+   ],
+   "capabilities": [
+    "crime.incidents",
+    "crime.statistics"
+   ],
+   "tools": {
+    "get_arrest_data": {
+     "crime.statistics": 8.0
+    },
+    "get_cde_homepage_summary": {
+     "crime.statistics": 4.0
+    },
+    "get_crime_trends": {
+     "crime.statistics": 5.0
+    },
+    "get_expanded_homicide_data": {
+     "crime.statistics": 3.0
+    },
+    "get_expanded_property_data": {
+     "crime.statistics": 4.0
+    },
+    "get_hate_crime_data": {
+     "crime.statistics": 7.0
+    },
+    "get_leoka_data": {
+     "crime.statistics": 3.0
+    },
+    "get_lesdc_data": {
+     "crime.statistics": 3.0
+    },
+    "get_nibrs_data": {
+     "crime.incidents": 7.0
+    },
+    "get_nibrs_estimation": {
+     "crime.incidents": 4.0
+    },
+    "get_police_employment": {
+     "crime.statistics": 3.0
+    },
+    "get_reference_data": {
+     "crime.statistics": 7.0
+    },
+    "get_summarized_crime_data": {
+     "crime.statistics": 5.0
+    },
+    "get_use_of_force_data": {
+     "crime.statistics": 4.0
+    },
+    "lookup_agency": {
+     "crime.statistics": 4.0
+    },
+    "read_spillover": {
+     "crime.statistics": 3.0
+    }
+   },
+   "admin": [
+    "manage_cache"
+   ],
+   "withheld": []
+  },
+  "fbi-nibrs-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "fbi",
+   "primary": [
+    "crime.incidents"
+   ],
+   "capabilities": [
+    "crime.incidents",
+    "crime.statistics"
+   ],
+   "tools": {
+    "fbi_get_crime_estimates": {
+     "crime.incidents": 5.0
+    },
+    "fbi_get_agency_offenses": {
+     "crime.incidents": 5.0
+    },
+    "fbi_get_leoka": {
+     "crime.incidents": 3.0
+    },
+    "fbi_get_nibrs_breakdown": {
+     "crime.incidents": 7.0
+    },
+    "fbi_get_arson": {
+     "crime.incidents": 3.0
+    },
+    "fbi_search_agencies": {
+     "crime.incidents": 3.0
+    },
+    "fbi_get_agency": {
+     "crime.incidents": 3.0
+    },
+    "fbi_get_arrests": {
+     "crime.statistics": 3.0
+    },
+    "fbi_get_hate_crimes": {
+     "crime.statistics": 3.0
+    },
+    "fbi_get_human_trafficking": {
+     "crime.incidents": 3.0
+    },
+    "fbi_get_participation": {
+     "crime.incidents": 3.0
+    },
+    "fbi_list_code_table": {
+     "crime.incidents": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "fuse-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "people.prospecting"
+   ],
+   "capabilities": [
+    "people.prospecting",
+    "web.answer"
+   ],
+   "tools": {
+    "prospect_search": {
+     "people.prospecting": 3.0
+    },
+    "prospect_lists": {
+     "people.prospecting": 5.0
+    },
+    "campaigns": {
+     "people.prospecting": 4.0
+    },
+    "inbox": {
+     "people.prospecting": 3.0
+    },
+    "agents": {
+     "people.prospecting": 3.0
+    },
+    "smart_actions": {
+     "people.prospecting": 3.0
+    },
+    "analytics": {
+     "people.prospecting": 4.0
+    },
+    "website_intent": {
+     "people.prospecting": 3.0
+    },
+    "power_dialer": {
+     "people.prospecting": 3.0
+    },
+    "research": {
+     "people.prospecting": 3.0
+    },
+    "integrations": {
+     "people.prospecting": 3.0
+    },
+    "deep_research_start": {
+     "web.answer": 3.0
+    },
+    "deep_research_status": {
+     "web.answer": 2.0
+    }
+   },
+   "admin": [
+    "settings"
+   ],
+   "withheld": []
+  },
+  "getregdata-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "regdata",
+   "primary": [
+    "corp.litigation"
+   ],
+   "capabilities": [
+    "corp.litigation",
+    "corp.registry"
+   ],
+   "tools": {
+    "regdata_catalog": {
+     "corp.litigation": 3.0
+    },
+    "regdata_run_result": {
+     "corp.litigation": 3.0
+    },
+    "regdata_describe": {
+     "corp.litigation": 3.0
+    },
+    "regdata_poland_kyb_check": {
+     "corp.litigation": 5.0
+    },
+    "regdata_adverse_media": {
+     "corp.litigation": 3.0
+    },
+    "regdata_austria_ediktsdatei": {
+     "corp.litigation": 12.0
+    },
+    "regdata_bdo_waste_registry": {
+     "corp.litigation": 3.0
+    },
+    "regdata_belgium_kbo_company": {
+     "corp.litigation": 3.0
+    },
+    "regdata_borme_corporate_acts": {
+     "corp.litigation": 3.0
+    },
+    "regdata_california_sos_business": {
+     "corp.litigation": 3.0
+    },
+    "regdata_california_ucc_lien": {
+     "corp.litigation": 3.0
+    },
+    "regdata_crbr_beneficial_owners": {
+     "corp.registry": 4.0
+    },
+    "regdata_czech_isir_insolvency": {
+     "corp.litigation": 10.0
+    },
+    "regdata_ekw_ksiegi_wieczyste": {
+     "corp.litigation": 3.0
+    },
+    "regdata_germany_handelsregister": {
+     "corp.litigation": 3.0
+    },
+    "regdata_germany_insolvency": {
+     "corp.litigation": 11.0
+    },
+    "regdata_italy_pec": {
+     "corp.litigation": 3.0
+    },
+    "regdata_italy_registro_imprese": {
+     "corp.litigation": 3.0
+    },
+    "regdata_knf_registry": {
+     "corp.litigation": 3.0
+    },
+    "regdata_krs_fullnames": {
+     "corp.litigation": 4.0
+    },
+    "regdata_krz_debtor": {
+     "corp.litigation": 8.0
+    },
+    "regdata_msig": {
+     "corp.litigation": 10.0
+    },
+    "regdata_poland_krs_financial": {
+     "corp.litigation": 4.0
+    },
+    "regdata_poland_parliamentary_pep": {
+     "corp.litigation": 3.0
+    },
+    "regdata_polish_premises": {
+     "corp.litigation": 3.0
+    },
+    "regdata_polish_regon": {
+     "corp.litigation": 3.0
+    },
+    "regdata_slovakia_rpvs_ubo": {
+     "corp.litigation": 3.0
+    },
+    "regdata_societe_com": {
+     "corp.litigation": 3.0
+    },
+    "regdata_spain_company_directory": {
+     "corp.litigation": 3.0
+    },
+    "regdata_spain_concursal": {
+     "corp.litigation": 5.0
+    },
+    "regdata_uae_adgm_public_register": {
+     "corp.litigation": 3.0
+    },
+    "regdata_uokik_clauses": {
+     "corp.litigation": 3.0
+    },
+    "regdata_wko_business_directory": {
+     "corp.litigation": 3.0
+    },
+    "regdata_cyprus_drcor": {
+     "corp.litigation": 3.0
+    },
+    "regdata_ireland_cro": {
+     "corp.litigation": 3.0
+    },
+    "regdata_portugal_corporate_acts": {
+     "corp.litigation": 3.0
+    },
+    "regdata_nigeria_cac": {
+     "corp.litigation": 3.0
+    },
+    "regdata_colombia_rues": {
+     "corp.litigation": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "google-people-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "people.contacts"
+   ],
+   "capabilities": [
+    "people.contacts"
+   ],
+   "tools": {
+    "search_directory_people": {
+     "people.contacts": 3.0
+    },
+    "search_contacts": {
+     "people.contacts": 3.0
+    }
+   },
+   "admin": [
+    "get_user_profile"
+   ],
+   "withheld": []
+  },
+  "google-scholar-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "research.citations"
+   ],
+   "capabilities": [
+    "research.citations"
+   ],
+   "tools": {
+    "search_publications": {
+     "research.citations": 4.0
+    },
+    "search_author": {
+     "research.citations": 6.0
+    },
+    "get_author_profile": {
+     "research.citations": 9.0
+    },
+    "get_citations": {
+     "research.citations": 5.0
+    },
+    "generate_bibtex": {
+     "research.citations": 3.0
+    },
+    "get_related_articles": {
+     "research.citations": 4.0
+    },
+    "download_paper": {
+     "research.citations": 4.0
+    },
+    "list_papers": {
+     "research.citations": 3.0
+    },
+    "read_paper": {
+     "research.citations": 3.0
+    },
+    "advanced_search": {
+     "research.citations": 4.0
+    }
+   },
+   "admin": [
+    "get_all_versions"
+   ],
+   "withheld": []
+  },
+  "govinfo-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "gov.federal_documents"
+   ],
+   "capabilities": [
+    "gov.federal_documents"
+   ],
+   "tools": {
+    "searchGovInfo": {
+     "gov.federal_documents": 5.0
+    },
+    "describePackageOrGranule": {
+     "gov.federal_documents": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "herohunt-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "people.profiles"
+   ],
+   "capabilities": [
+    "people.profiles"
+   ],
+   "tools": {
+    "people_search": {
+     "people.profiles": 3.0
+    },
+    "people_search_paginate": {
+     "people.profiles": 3.0
+    }
+   },
+   "admin": [
+    "account_usage_get",
+    "account_searches_list",
+    "account_upgrade_link",
+    "account_billing_portal_link",
+    "api_keys_list",
+    "api_keys_create",
+    "api_keys_rotate",
+    "api_keys_revoke"
+   ],
+   "withheld": []
+  },
+  "legismcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "policy.legislation"
+   ],
+   "capabilities": [
+    "gov.federal_documents",
+    "policy.legislation"
+   ],
+   "tools": {
+    "get-bill": {
+     "policy.legislation": 15.0
+    },
+    "list-recent-bills": {
+     "policy.legislation": 16.0
+    },
+    "analyze-bill": {
+     "policy.legislation": 15.0
+    },
+    "trending-bills": {
+     "policy.legislation": 7.0
+    },
+    "member-details": {
+     "policy.legislation": 6.0
+    },
+    "member-search": {
+     "policy.legislation": 7.0
+    },
+    "subresource": {
+     "policy.legislation": 8.0
+    },
+    "list-house-votes": {
+     "policy.legislation": 10.0
+    },
+    "list-enacted-laws": {
+     "policy.legislation": 9.0
+    },
+    "congress-summary": {
+     "policy.legislation": 8.0
+    },
+    "list-committees": {
+     "policy.legislation": 9.0
+    },
+    "list-nominations": {
+     "policy.legislation": 5.0
+    },
+    "list-hearings": {
+     "policy.legislation": 8.0
+    },
+    "recent-summaries": {
+     "policy.legislation": 10.0
+    },
+    "daily-congressional-record": {
+     "policy.legislation": 4.0,
+     "gov.federal_documents": 3.0
+    },
+    "govinfo-bill-text": {
+     "policy.legislation": 12.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "libgen-mcp": {
+   "status": "blocked",
+   "kind": "mcp",
+   "toolList": false,
+   "namespace": null,
+   "primary": [
+    "books.catalog",
+    "research.academic_search"
+   ],
+   "capabilities": [
+    "books.catalog",
+    "research.academic_search"
+   ],
+   "tools": {},
+   "admin": [],
+   "withheld": []
+  },
+  "linkedin-session-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "people.linkedin_actions"
+   ],
+   "capabilities": [
+    "people.linkedin_actions",
+    "people.profiles"
+   ],
+   "tools": {
+    "get_person_profile": {
+     "people.linkedin_actions": 6.0
+    },
+    "search_people": {
+     "people.linkedin_actions": 5.0
+    },
+    "connect_with_person": {
+     "people.linkedin_actions": 6.0
+    },
+    "get_sidebar_profiles": {
+     "people.linkedin_actions": 6.0
+    },
+    "get_my_profile": {
+     "people.linkedin_actions": 5.0
+    },
+    "get_inbox": {
+     "people.linkedin_actions": 4.0
+    },
+    "get_conversation": {
+     "people.linkedin_actions": 4.0
+    },
+    "search_conversations": {
+     "people.linkedin_actions": 3.0
+    },
+    "send_message": {
+     "people.linkedin_actions": 5.0
+    },
+    "get_company_profile": {
+     "people.linkedin_actions": 4.0
+    },
+    "get_company_posts": {
+     "people.linkedin_actions": 5.0
+    },
+    "search_companies": {
+     "people.linkedin_actions": 4.0
+    },
+    "get_company_employees": {
+     "people.linkedin_actions": 6.0,
+     "people.profiles": 4.0
+    },
+    "search_jobs": {
+     "people.linkedin_actions": 4.0
+    },
+    "get_saved_jobs": {
+     "people.linkedin_actions": 4.0
+    },
+    "get_job_details": {
+     "people.linkedin_actions": 5.0
+    },
+    "get_feed": {
+     "people.linkedin_actions": 4.0
+    },
+    "search_posts": {
+     "people.linkedin_actions": 5.0
+    },
+    "close_session": {
+     "people.linkedin_actions": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "lobehub-biblio-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [],
+   "capabilities": [
+    "books.catalog"
+   ],
+   "tools": {
+    "search_books": {
+     "books.catalog": 5.0
+    },
+    "book_details": {
+     "books.catalog": 5.0
+    },
+    "get_download_links": {
+     "books.catalog": 3.0
+    },
+    "download_book": {
+     "books.catalog": 5.0
+    },
+    "search_papers": {
+     "books.catalog": 1.0
+    },
+    "get_paper": {
+     "books.catalog": 1.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "localtry-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "social.research"
+   ],
+   "capabilities": [
+    "social.research"
+   ],
+   "tools": {
+    "run_social_research": {
+     "social.research": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": [
+    "create_or_update_crm_record",
+    "create_workflow_agent",
+    "get_recent_activity",
+    "get_workspace_customization_status",
+    "get_workspace_overview",
+    "list_workspace_versions",
+    "request_workspace_customization",
+    "restore_workspace_version",
+    "run_localtry_command",
+    "run_workflow",
+    "search_crm",
+    "search_localtry_features"
+   ]
+  },
+  "marketstack-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "fin.quotes"
+   ],
+   "capabilities": [
+    "fin.fundamentals",
+    "fin.quotes",
+    "fin.technicals"
+   ],
+   "tools": {
+    "get_bond_info": {
+     "fin.quotes": 3.0
+    },
+    "get_dividends_data": {
+     "fin.quotes": 4.0,
+     "fin.fundamentals": 3.0
+    },
+    "get_end_of_day_data": {
+     "fin.quotes": 6.0
+    },
+    "get_etf_holdings": {
+     "fin.quotes": 4.0
+    },
+    "get_exchange_details": {
+     "fin.quotes": 3.0
+    },
+    "get_index_info": {
+     "fin.quotes": 3.0
+    },
+    "get_intraday_data": {
+     "fin.quotes": 5.0,
+     "fin.technicals": 3.0
+    },
+    "get_splits_data": {
+     "fin.quotes": 4.0
+    },
+    "get_ticker_details": {
+     "fin.quotes": 7.0
+    },
+    "get_ticker_info": {
+     "fin.quotes": 7.0
+    },
+    "list_bonds_countries": {
+     "fin.quotes": 3.0
+    },
+    "list_currencies": {
+     "fin.quotes": 3.0
+    },
+    "list_etf_tickers": {
+     "fin.quotes": 7.0
+    },
+    "list_exchanges": {
+     "fin.quotes": 3.0
+    },
+    "list_exchange_tickers": {
+     "fin.quotes": 7.0
+    },
+    "list_indices": {
+     "fin.quotes": 3.0
+    },
+    "list_tickers": {
+     "fin.quotes": 9.0
+    },
+    "list_timezones": {
+     "fin.quotes": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "mcp-spec-validator": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "integrity.mcp_compliance"
+   ],
+   "capabilities": [
+    "integrity.mcp_compliance"
+   ],
+   "tools": {
+    "mcp_compliance_test": {
+     "integrity.mcp_compliance": 4.0
+    },
+    "mcp_compliance_explain": {
+     "integrity.mcp_compliance": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "mcprice-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [],
+   "capabilities": [
+    "fin.fundamentals",
+    "fin.news",
+    "fin.quotes",
+    "fin.technicals"
+   ],
+   "tools": {
+    "get_price": {
+     "fin.quotes": 2.0
+    },
+    "get_prices_bulk": {
+     "fin.quotes": 2.0
+    },
+    "get_crypto_price": {
+     "fin.quotes": 4.0
+    },
+    "price_snapshot": {
+     "fin.fundamentals": 1.0
+    },
+    "revolut_price_check": {
+     "fin.quotes": 2.0
+    },
+    "crypto_top_movers": {
+     "fin.fundamentals": 1.0
+    },
+    "portfolio_pnl": {
+     "fin.quotes": 3.0
+    },
+    "market_overview": {
+     "fin.fundamentals": 1.0
+    },
+    "revolut_watchlist": {
+     "fin.fundamentals": 1.0
+    },
+    "revolut_sector_scan": {
+     "fin.fundamentals": 1.0
+    },
+    "fear_greed_index": {
+     "fin.fundamentals": 1.0
+    },
+    "earnings_calendar": {
+     "fin.fundamentals": 5.0
+    },
+    "technical_signals": {
+     "fin.technicals": 3.0,
+     "fin.quotes": 2.0
+    },
+    "insider_flow_scan": {
+     "fin.fundamentals": 1.0
+    },
+    "crypto_funding_rates": {
+     "fin.fundamentals": 1.0
+    },
+    "price_alert_check": {
+     "fin.quotes": 3.0
+    },
+    "financial_news": {
+     "fin.news": 3.0
+    },
+    "deepear_signals": {
+     "fin.fundamentals": 1.0
+    },
+    "news_sentiment_score": {
+     "fin.news": 3.0
+    },
+    "prediction_markets": {
+     "fin.fundamentals": 1.0
+    },
+    "stock_correlation": {
+     "fin.fundamentals": 1.0
+    },
+    "options_analysis": {
+     "fin.fundamentals": 1.0
+    },
+    "geopolitical_energy_risk": {
+     "fin.fundamentals": 1.0
+    },
+    "stock_deep_data": {
+     "fin.fundamentals": 2.0
+    },
+    "options_chain": {
+     "fin.technicals": 2.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "miromiro-api": {
+   "status": "catalog",
+   "kind": "api",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.design_extraction"
+   ],
+   "capabilities": [
+    "media.design_extraction"
+   ],
+   "tools": {
+    "code": {
+     "media.design_extraction": 3.0
+    },
+    "brand": {
+     "media.design_extraction": 3.0
+    },
+    "extract": {
+     "media.design_extraction": 4.0
+    },
+    "images": {
+     "media.design_extraction": 3.0
+    },
+    "svg": {
+     "media.design_extraction": 6.0
+    },
+    "fonts": {
+     "media.design_extraction": 6.0
+    },
+    "videos": {
+     "media.design_extraction": 3.0
+    },
+    "audio": {
+     "media.design_extraction": 3.0
+    },
+    "lottie": {
+     "media.design_extraction": 6.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "miromiro-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "extract",
+   "primary": [
+    "media.design_extraction"
+   ],
+   "capabilities": [
+    "media.design_extraction"
+   ],
+   "tools": {
+    "extract_code": {
+     "media.design_extraction": 5.0
+    },
+    "extract_brand": {
+     "media.design_extraction": 5.0
+    },
+    "extract_design_tokens": {
+     "media.design_extraction": 11.0
+    },
+    "extract_fonts": {
+     "media.design_extraction": 7.0
+    },
+    "extract_videos": {
+     "media.design_extraction": 4.0
+    },
+    "extract_audio": {
+     "media.design_extraction": 4.0
+    },
+    "extract_lottie": {
+     "media.design_extraction": 7.0
+    },
+    "extract_svgs": {
+     "media.design_extraction": 8.0
+    },
+    "extract_assets": {
+     "media.design_extraction": 4.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "narrateai-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.speech",
+    "media.transcription"
+   ],
+   "capabilities": [
+    "media.speech",
+    "media.transcription"
+   ],
+   "tools": {
+    "generate_narration_script": {
+     "media.speech": 6.0
+    },
+    "narrate_video_full": {
+     "media.speech": 4.0
+    },
+    "continue_to_full_video": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "narrate_batch": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "batch_generate_scripts": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "transcribe_video": {
+     "media.transcription": 5.0
+    },
+    "transcribe_and_translate": {
+     "media.transcription": 6.0
+    },
+    "translate_existing_video": {
+     "media.transcription": 4.0
+    },
+    "batch_transcribe": {
+     "media.transcription": 6.0
+    },
+    "dub_video_full": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "batch_dub": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "generate_document": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "list_videos": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "update_transcript": {
+     "media.transcription": 5.0,
+     "media.speech": 4.0
+    },
+    "get_job_result": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "get_upload_url": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    },
+    "abandon_job": {
+     "media.speech": 3.0,
+     "media.transcription": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "news-fact-checker-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "integrity.fact_check"
+   ],
+   "capabilities": [
+    "integrity.fact_check",
+    "news.events",
+    "social.research"
+   ],
+   "tools": {
+    "fact_check_headline": {
+     "integrity.fact_check": 6.0,
+     "news.events": 4.0
+    },
+    "get_trending_topics": {
+     "social.research": 4.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "newsmcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "news.events"
+   ],
+   "capabilities": [
+    "news.events"
+   ],
+   "tools": {
+    "news": {
+     "news.events": 7.0
+    },
+    "get_story": {
+     "news.events": 3.0
+    },
+    "check_coverage": {
+     "news.events": 6.0
+    },
+    "check_limits": {
+     "news.events": 3.0
+    }
+   },
+   "admin": [
+    "check_health"
+   ],
+   "withheld": []
+  },
+  "newzai": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "news.regional"
+   ],
+   "capabilities": [
+    "news.events",
+    "news.regional"
+   ],
+   "tools": {
+    "get_full_article": {
+     "news.regional": 3.0
+    },
+    "get_news_by_category": {
+     "news.regional": 3.0
+    },
+    "get_news_by_preference": {
+     "news.regional": 3.0
+    },
+    "get_news_headlines": {
+     "news.events": 3.0
+    },
+    "get_related_news": {
+     "news.regional": 3.0
+    },
+    "search_news": {
+     "news.regional": 3.0
+    }
+   },
+   "admin": [
+    "get_user_preferences",
+    "set_user_preferences",
+    "set_user_settings",
+    "update_user_preferences"
+   ],
+   "withheld": []
+  },
+  "notte-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "web.browser_session",
+    "web.proxy_read"
+   ],
+   "capabilities": [
+    "media.render",
+    "web.browser_session",
+    "web.page_read",
+    "web.proxy_read"
+   ],
+   "tools": {
+    "list_sessions": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "session_start": {
+     "web.proxy_read": 4.0
+    },
+    "session_status": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "get_session_script": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "session_stop": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "session_cookies_set": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "page_observe": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "page_screenshot": {
+     "media.render": 4.0
+    },
+    "page_execute": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "page_scrape": {
+     "web.page_read": 13.0
+    },
+    "session_network_logs": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "session_replay": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "upload_session_file": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "list_session_files": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "download_session_file": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "agent_start": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "agent_status": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "get_script": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "agent_stop": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "list_agents": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "function_create": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "list_functions": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "function_run_start": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "profile_create": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "profile_list": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "persona_create": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "anything_start": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "scrape_webpage": {
+     "web.page_read": 5.0,
+     "web.proxy_read": 4.0
+    },
+    "search_web": {
+     "web.browser_session": 3.0,
+     "web.proxy_read": 3.0
+    },
+    "scrape_from_html": {
+     "web.page_read": 11.0
+    }
+   },
+   "admin": [
+    "vault_create",
+    "vault_credentials_add",
+    "vault_credentials_get",
+    "list_vaults",
+    "get_usage"
+   ],
+   "withheld": []
+  },
+  "open-library-engine-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "books.catalog"
+   ],
+   "capabilities": [
+    "books.catalog"
+   ],
+   "tools": {
+    "search_books": {
+     "books.catalog": 11.0
+    },
+    "get_book_by_title": {
+     "books.catalog": 10.0
+    },
+    "get_book_by_id": {
+     "books.catalog": 9.0
+    },
+    "get_authors_by_name": {
+     "books.catalog": 4.0
+    },
+    "get_author_info": {
+     "books.catalog": 5.0
+    },
+    "get_author_photo": {
+     "books.catalog": 5.0
+    },
+    "get_book_cover": {
+     "books.catalog": 10.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "opencorporates-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "corp.registry"
+   ],
+   "capabilities": [
+    "corp.registry"
+   ],
+   "tools": {
+    "search_companies": {
+     "corp.registry": 6.0
+    },
+    "get_company": {
+     "corp.registry": 9.0
+    },
+    "search_officers": {
+     "corp.registry": 4.0
+    },
+    "get_company_officers": {
+     "corp.registry": 8.0
+    },
+    "get_company_filings": {
+     "corp.registry": 6.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "openlibrary-metadata-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "openlibrary",
+   "primary": [
+    "books.catalog"
+   ],
+   "capabilities": [
+    "books.catalog"
+   ],
+   "tools": {
+    "openlibrary_search_books": {
+     "books.catalog": 16.0
+    },
+    "openlibrary_search_inside": {
+     "books.catalog": 6.0
+    },
+    "openlibrary_get_work": {
+     "books.catalog": 10.0
+    },
+    "openlibrary_get_editions": {
+     "books.catalog": 13.0
+    },
+    "openlibrary_get_edition": {
+     "books.catalog": 15.0
+    },
+    "openlibrary_search_authors": {
+     "books.catalog": 5.0
+    },
+    "openlibrary_get_author": {
+     "books.catalog": 5.0
+    },
+    "openlibrary_get_author_works": {
+     "books.catalog": 5.0
+    },
+    "openlibrary_get_subject": {
+     "books.catalog": 4.0
+    },
+    "openlibrary_get_cover_url": {
+     "books.catalog": 14.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "opsbliss-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": false,
+   "namespace": null,
+   "primary": [
+    "ops.workspace"
+   ],
+   "capabilities": [
+    "ops.workspace"
+   ],
+   "tools": {},
+   "admin": [],
+   "withheld": []
+  },
+  "paperguide-api": {
+   "status": "catalog",
+   "kind": "api",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "research.academic_search"
+   ],
+   "capabilities": [
+    "research.academic_search"
+   ],
+   "tools": {
+    "search": {
+     "research.academic_search": 3.0
+    }
+   },
+   "admin": [
+    "usage"
+   ],
+   "withheld": []
+  },
+  "paperguide-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": false,
+   "namespace": null,
+   "primary": [
+    "research.academic_search"
+   ],
+   "capabilities": [
+    "research.academic_search"
+   ],
+   "tools": {},
+   "admin": [],
+   "withheld": []
+  },
+  "parallel-search-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "web.search"
+   ],
+   "capabilities": [
+    "web.search"
+   ],
+   "tools": {
+    "web_search": {
+     "web.search": 6.0
+    },
+    "web_fetch": {
+     "web.search": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "pearch-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "people.profiles"
+   ],
+   "capabilities": [
+    "people.profiles"
+   ],
+   "tools": {
+    "search_people": {
+     "people.profiles": 4.0
+    },
+    "search_company_leads": {
+     "people.profiles": 4.0
+    },
+    "get_profile": {
+     "people.profiles": 3.0
+    }
+   },
+   "admin": [
+    "get_user_info"
+   ],
+   "withheld": []
+  },
+  "perplexity-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "perplexity",
+   "primary": [
+    "web.answer"
+   ],
+   "capabilities": [
+    "web.answer"
+   ],
+   "tools": {
+    "perplexity_ask": {
+     "web.answer": 3.0
+    },
+    "perplexity_research": {
+     "web.answer": 3.0
+    },
+    "perplexity_reason": {
+     "web.answer": 3.0
+    },
+    "perplexity_search": {
+     "web.answer": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "pressranger-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": false,
+   "namespace": null,
+   "primary": [
+    "people.journalists"
+   ],
+   "capabilities": [
+    "people.journalists"
+   ],
+   "tools": {},
+   "admin": [],
+   "withheld": []
+  },
+  "pubmed-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "pubmed",
+   "primary": [
+    "research.biomedical"
+   ],
+   "capabilities": [
+    "research.biomedical"
+   ],
+   "tools": {
+    "pubmed_search_articles": {
+     "research.biomedical": 10.0
+    },
+    "pubmed_fetch_articles": {
+     "research.biomedical": 8.0
+    },
+    "pubmed_fetch_fulltext": {
+     "research.biomedical": 5.0
+    },
+    "pubmed_format_citations": {
+     "research.biomedical": 5.0
+    },
+    "pubmed_find_related": {
+     "research.biomedical": 4.0
+    },
+    "pubmed_spell_check": {
+     "research.biomedical": 6.0
+    },
+    "pubmed_lookup_mesh": {
+     "research.biomedical": 3.0
+    },
+    "pubmed_lookup_citation": {
+     "research.biomedical": 4.0
+    },
+    "pubmed_convert_ids": {
+     "research.biomedical": 4.0
+    },
+    "pubmed_europepmc_search": {
+     "research.biomedical": 5.0
+    },
+    "pubmed_europepmc_fetch": {
+     "research.biomedical": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "research-validator-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "integrity.research_validation"
+   ],
+   "capabilities": [
+    "integrity.fact_check",
+    "integrity.research_validation"
+   ],
+   "tools": {
+    "list_providers": {
+     "integrity.research_validation": 3.0
+    },
+    "search_web": {
+     "integrity.research_validation": 3.0
+    },
+    "llm_context": {
+     "integrity.research_validation": 3.0
+    },
+    "browse_page": {
+     "integrity.research_validation": 3.0
+    },
+    "verify_claim": {
+     "integrity.fact_check": 2.0
+    },
+    "evidence_report": {
+     "integrity.research_validation": 3.0
+    }
+   },
+   "admin": [
+    "clear_cache",
+    "setup_providers"
+   ],
+   "withheld": []
+  },
+  "rival-ads-api": {
+   "status": "catalog",
+   "kind": "api",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "corp.ad_intelligence"
+   ],
+   "capabilities": [
+    "corp.ad_intelligence"
+   ],
+   "tools": {
+    "workspace": {
+     "corp.ad_intelligence": 3.0
+    },
+    "list-monitors": {
+     "corp.ad_intelligence": 3.0
+    },
+    "create-monitor": {
+     "corp.ad_intelligence": 3.0
+    },
+    "get-monitor": {
+     "corp.ad_intelligence": 3.0
+    },
+    "update-monitor": {
+     "corp.ad_intelligence": 3.0
+    },
+    "delete-monitor": {
+     "corp.ad_intelligence": 3.0
+    },
+    "monitor-ads": {
+     "corp.ad_intelligence": 3.0
+    },
+    "monitor-analyses": {
+     "corp.ad_intelligence": 3.0
+    },
+    "request-sync": {
+     "corp.ad_intelligence": 3.0
+    },
+    "get-sync": {
+     "corp.ad_intelligence": 3.0
+    },
+    "list-projects": {
+     "corp.ad_intelligence": 3.0
+    },
+    "create-project": {
+     "corp.ad_intelligence": 3.0
+    },
+    "get-project": {
+     "corp.ad_intelligence": 3.0
+    },
+    "update-project": {
+     "corp.ad_intelligence": 3.0
+    },
+    "delete-project": {
+     "corp.ad_intelligence": 3.0
+    },
+    "list-folders": {
+     "corp.ad_intelligence": 3.0
+    },
+    "create-folder": {
+     "corp.ad_intelligence": 3.0
+    },
+    "update-folder": {
+     "corp.ad_intelligence": 3.0
+    },
+    "delete-folder": {
+     "corp.ad_intelligence": 3.0
+    },
+    "list-saved-ads": {
+     "corp.ad_intelligence": 3.0
+    },
+    "save-ad": {
+     "corp.ad_intelligence": 4.0
+    },
+    "unsave-ad": {
+     "corp.ad_intelligence": 3.0
+    },
+    "get-report-share": {
+     "corp.ad_intelligence": 3.0
+    },
+    "update-report-share": {
+     "corp.ad_intelligence": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "rival-ads-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "corp.ad_intelligence"
+   ],
+   "capabilities": [
+    "corp.ad_intelligence"
+   ],
+   "tools": {
+    "list_workspaces": {
+     "corp.ad_intelligence": 3.0
+    },
+    "list_monitors": {
+     "corp.ad_intelligence": 3.0
+    },
+    "get_monitor": {
+     "corp.ad_intelligence": 3.0
+    },
+    "get_project": {
+     "corp.ad_intelligence": 3.0
+    },
+    "get_monitor_ads": {
+     "corp.ad_intelligence": 3.0
+    },
+    "list_monitor_analyses": {
+     "corp.ad_intelligence": 3.0
+    },
+    "list_projects": {
+     "corp.ad_intelligence": 3.0
+    },
+    "create_project": {
+     "corp.ad_intelligence": 3.0
+    },
+    "list_library_ads": {
+     "corp.ad_intelligence": 3.0
+    },
+    "save_library_ad": {
+     "corp.ad_intelligence": 3.0
+    },
+    "create_library_folder": {
+     "corp.ad_intelligence": 3.0
+    },
+    "create_monitor": {
+     "corp.ad_intelligence": 3.0
+    },
+    "update_monitor": {
+     "corp.ad_intelligence": 3.0
+    },
+    "request_monitor_sync": {
+     "corp.ad_intelligence": 3.0
+    },
+    "get_monitor_sync": {
+     "corp.ad_intelligence": 3.0
+    },
+    "update_report_share": {
+     "corp.ad_intelligence": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "rtrvr-api": {
+   "status": "catalog",
+   "kind": "api",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "web.browser_session",
+    "web.search"
+   ],
+   "capabilities": [
+    "web.browser_session",
+    "web.search"
+   ],
+   "tools": {
+    "agent": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "rtrvr-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "web.browser_session",
+    "web.search"
+   ],
+   "capabilities": [
+    "web.browser_session",
+    "web.page_read",
+    "web.search"
+   ],
+   "tools": {
+    "agent": {
+     "web.browser_session": 6.0
+    },
+    "scrape": {
+     "web.browser_session": 6.0,
+     "web.page_read": 4.0
+    },
+    "get_browser_tabs": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "get_page_data": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "extract_from_tab": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "crawl_and_extract_from_tab": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "replay_workflow": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "cloud_scrape": {
+     "web.browser_session": 4.0,
+     "web.page_read": 4.0
+    },
+    "cloud_agent": {
+     "web.browser_session": 4.0
+    },
+    "list_skills": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "get_skill": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "check_results": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "list_devices": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    },
+    "list": {
+     "web.browser_session": 3.0,
+     "web.search": 3.0
+    }
+   },
+   "admin": [
+    "trigger_setup",
+    "get_current_credits"
+   ],
+   "withheld": [
+    "act_on_tab",
+    "planner",
+    "schedule",
+    "take_page_action",
+    "upload_file"
+   ]
+  },
+  "scrapecreators-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": false,
+   "namespace": null,
+   "primary": [
+    "social.creators"
+   ],
+   "capabilities": [
+    "social.creators"
+   ],
+   "tools": {},
+   "admin": [],
+   "withheld": []
+  },
+  "search1api-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "web.page_read",
+    "web.search"
+   ],
+   "capabilities": [
+    "social.research",
+    "web.page_read",
+    "web.search"
+   ],
+   "tools": {
+    "search": {
+     "web.search": 4.0
+    },
+    "news": {
+     "web.search": 4.0
+    },
+    "crawl": {
+     "web.page_read": 4.0
+    },
+    "sitemap": {
+     "web.page_read": 6.0
+    },
+    "trending": {
+     "social.research": 6.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "sec-edgar-xbrlkit": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "corp.filings"
+   ],
+   "capabilities": [
+    "corp.filings"
+   ],
+   "tools": {
+    "list_filings": {
+     "corp.filings": 3.0
+    },
+    "search_filings": {
+     "corp.filings": 9.0
+    },
+    "load_filing": {
+     "corp.filings": 5.0
+    },
+    "unload_filing": {
+     "corp.filings": 3.0
+    },
+    "describe_filing": {
+     "corp.filings": 3.0
+    },
+    "resolve_element": {
+     "corp.filings": 4.0
+    },
+    "fact_grid": {
+     "corp.filings": 3.0
+    },
+    "statement": {
+     "corp.filings": 3.0
+    },
+    "calculation": {
+     "corp.filings": 3.0
+    },
+    "disclosures": {
+     "corp.filings": 3.0
+    },
+    "information_block": {
+     "corp.filings": 3.0
+    },
+    "documents": {
+     "corp.filings": 3.0
+    },
+    "read_document": {
+     "corp.filings": 3.0
+    },
+    "records": {
+     "corp.filings": 3.0
+    },
+    "search_text": {
+     "corp.filings": 3.0
+    },
+    "read_text": {
+     "corp.filings": 3.0
+    },
+    "export_filing": {
+     "corp.filings": 3.0
+    },
+    "view_filing": {
+     "corp.filings": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "shadowbroker-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "safety.telemetry"
+   ],
+   "capabilities": [
+    "safety.telemetry",
+    "web.search"
+   ],
+   "tools": {
+    "get_telemetry": {
+     "safety.telemetry": 7.0
+    },
+    "get_slow_telemetry": {
+     "safety.telemetry": 6.0
+    },
+    "get_summary": {
+     "safety.telemetry": 3.0
+    },
+    "get_report": {
+     "safety.telemetry": 3.0
+    },
+    "get_layer_slice": {
+     "safety.telemetry": 3.0
+    },
+    "find_flights": {
+     "safety.telemetry": 4.0
+    },
+    "find_ships": {
+     "safety.telemetry": 4.0
+    },
+    "find_entity": {
+     "safety.telemetry": 3.0
+    },
+    "correlate_entity": {
+     "safety.telemetry": 3.0
+    },
+    "get_entity_trail": {
+     "safety.telemetry": 3.0
+    },
+    "get_entity_profile": {
+     "safety.telemetry": 3.0
+    },
+    "brief_area": {
+     "safety.telemetry": 3.0
+    },
+    "what_changed": {
+     "safety.telemetry": 3.0
+    },
+    "search_telemetry": {
+     "safety.telemetry": 5.0
+    },
+    "search_news": {
+     "safety.telemetry": 3.0
+    },
+    "entities_near": {
+     "safety.telemetry": 3.0
+    },
+    "get_sigint_totals": {
+     "safety.telemetry": 3.0
+    },
+    "get_prediction_markets": {
+     "safety.telemetry": 3.0
+    },
+    "get_ai_pins": {
+     "safety.telemetry": 3.0
+    },
+    "get_correlations": {
+     "safety.telemetry": 3.0
+    },
+    "channel_status": {
+     "safety.telemetry": 3.0
+    },
+    "list_watches": {
+     "safety.telemetry": 3.0
+    },
+    "timemachine_list": {
+     "safety.telemetry": 3.0
+    },
+    "timemachine_config": {
+     "safety.telemetry": 3.0
+    },
+    "get_layers": {
+     "safety.telemetry": 3.0
+    },
+    "sar_status": {
+     "safety.telemetry": 3.0
+    },
+    "sar_anomalies_recent": {
+     "safety.telemetry": 3.0
+    },
+    "sar_anomalies_near": {
+     "safety.telemetry": 3.0
+    },
+    "sar_scene_search": {
+     "safety.telemetry": 3.0
+    },
+    "sar_coverage_for_aoi": {
+     "safety.telemetry": 3.0
+    },
+    "sar_aoi_list": {
+     "safety.telemetry": 3.0
+    },
+    "sar_pin_click": {
+     "safety.telemetry": 3.0
+    },
+    "list_analysis_zones": {
+     "safety.telemetry": 3.0
+    },
+    "osint_lookup": {
+     "web.search": 3.0
+    },
+    "osint_tools": {
+     "web.search": 3.0
+    },
+    "entity_expand": {
+     "safety.telemetry": 4.0
+    },
+    "route_query": {
+     "safety.telemetry": 3.0
+    },
+    "run_playbook": {
+     "safety.telemetry": 3.0
+    },
+    "gt_risk_heatmap": {
+     "safety.telemetry": 3.0
+    },
+    "gt_dossier": {
+     "safety.telemetry": 3.0
+    },
+    "gt_analyze": {
+     "safety.telemetry": 3.0
+    },
+    "gt_backtest": {
+     "safety.telemetry": 3.0
+    },
+    "gt_rolling_freeze": {
+     "safety.telemetry": 3.0
+    },
+    "gt_rolling_label": {
+     "safety.telemetry": 3.0
+    },
+    "gt_rolling_backtest": {
+     "safety.telemetry": 3.0
+    },
+    "gt_micro_rolling": {
+     "safety.telemetry": 3.0
+    },
+    "gt_top_alerts": {
+     "safety.telemetry": 3.0
+    },
+    "infonet_status": {
+     "safety.telemetry": 3.0
+    },
+    "list_gates": {
+     "safety.telemetry": 3.0
+    },
+    "read_gate_messages": {
+     "safety.telemetry": 3.0
+    },
+    "poll_dms": {
+     "safety.telemetry": 3.0
+    },
+    "place_pin": {
+     "safety.telemetry": 5.0
+    },
+    "inject_data": {
+     "safety.telemetry": 3.0
+    },
+    "take_snapshot": {
+     "safety.telemetry": 3.0
+    },
+    "delete_pin": {
+     "safety.telemetry": 3.0
+    },
+    "timemachine_playback": {
+     "safety.telemetry": 3.0
+    },
+    "create_layer": {
+     "safety.telemetry": 3.0
+    },
+    "update_layer": {
+     "safety.telemetry": 3.0
+    },
+    "delete_layer": {
+     "safety.telemetry": 3.0
+    },
+    "refresh_feed": {
+     "safety.telemetry": 3.0
+    },
+    "add_watch": {
+     "safety.telemetry": 3.0
+    },
+    "track_entity": {
+     "safety.telemetry": 3.0
+    },
+    "watch_area": {
+     "safety.telemetry": 3.0
+    },
+    "remove_watch": {
+     "safety.telemetry": 3.0
+    },
+    "clear_watches": {
+     "safety.telemetry": 3.0
+    },
+    "show_satellite": {
+     "safety.telemetry": 5.0
+    },
+    "show_sentinel": {
+     "safety.telemetry": 3.0
+    },
+    "sar_aoi_add": {
+     "safety.telemetry": 3.0
+    },
+    "sar_aoi_remove": {
+     "safety.telemetry": 3.0
+    },
+    "sar_pin_from_anomaly": {
+     "safety.telemetry": 3.0
+    },
+    "sar_watch_anomaly": {
+     "safety.telemetry": 3.0
+    },
+    "sar_focus_aoi": {
+     "safety.telemetry": 3.0
+    },
+    "place_analysis_zone": {
+     "safety.telemetry": 3.0
+    },
+    "delete_analysis_zone": {
+     "safety.telemetry": 3.0
+    },
+    "clear_analysis_zones": {
+     "safety.telemetry": 3.0
+    },
+    "osint_sweep": {
+     "web.search": 2.0
+    },
+    "ensure_infonet_ready": {
+     "safety.telemetry": 3.0
+    },
+    "join_infonet_swarm": {
+     "safety.telemetry": 3.0
+    },
+    "post_gate_message": {
+     "safety.telemetry": 3.0
+    },
+    "cast_vote": {
+     "safety.telemetry": 3.0
+    },
+    "send_dm": {
+     "safety.telemetry": 3.0
+    }
+   },
+   "admin": [
+    "get_fetch_health"
+   ],
+   "withheld": []
+  },
+  "simple-fact-checker-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [],
+   "capabilities": [
+    "integrity.fact_check"
+   ],
+   "tools": {
+    "fact_check": {
+     "integrity.fact_check": 4.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "sitebeacon-api": {
+   "status": "catalog",
+   "kind": "api",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "people.prospecting"
+   ],
+   "capabilities": [
+    "people.prospecting"
+   ],
+   "tools": {
+    "search-leads": {
+     "people.prospecting": 3.0
+    },
+    "list-searches": {
+     "people.prospecting": 3.0
+    },
+    "get-search": {
+     "people.prospecting": 3.0
+    },
+    "get-lead": {
+     "people.prospecting": 3.0
+    },
+    "enrich-lead": {
+     "people.prospecting": 3.0
+    },
+    "analyze-lead": {
+     "people.prospecting": 3.0
+    },
+    "list-crm-leads": {
+     "people.prospecting": 6.0
+    },
+    "save-lead": {
+     "people.prospecting": 3.0
+    },
+    "get-crm-lead": {
+     "people.prospecting": 6.0
+    },
+    "update-lead": {
+     "people.prospecting": 3.0
+    },
+    "find-contact": {
+     "people.prospecting": 3.0
+    },
+    "set-lead-status": {
+     "people.prospecting": 3.0
+    },
+    "ai-visibility": {
+     "people.prospecting": 3.0
+    }
+   },
+   "admin": [
+    "account"
+   ],
+   "withheld": [
+    "website-audit"
+   ]
+  },
+  "tiingo-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "fin.news",
+    "fin.quotes",
+    "fin.technicals"
+   ],
+   "capabilities": [
+    "corp.filings",
+    "fin.fundamentals",
+    "fin.news",
+    "fin.quotes",
+    "fin.technicals"
+   ],
+   "tools": {
+    "get_stock_metadata": {
+     "fin.quotes": 5.0
+    },
+    "get_stock_prices": {
+     "fin.quotes": 8.0
+    },
+    "get_bulk_eod_prices": {
+     "fin.quotes": 4.0
+    },
+    "get_ticker_metadata": {
+     "fin.quotes": 6.0
+    },
+    "get_realtime_price": {
+     "fin.quotes": 4.0
+    },
+    "get_intraday_prices": {
+     "fin.technicals": 6.0,
+     "fin.quotes": 4.0
+    },
+    "get_iex_market_snapshot": {
+     "fin.news": 3.0,
+     "fin.quotes": 3.0
+    },
+    "get_equity_realtime_snapshot": {
+     "fin.quotes": 5.0
+    },
+    "get_equity_intraday_prices": {
+     "fin.technicals": 6.0,
+     "fin.quotes": 4.0
+    },
+    "get_boats_snapshot": {
+     "fin.quotes": 5.0
+    },
+    "get_boats_prices": {
+     "fin.quotes": 4.0,
+     "fin.technicals": 4.0
+    },
+    "get_fund_metadata": {
+     "fin.quotes": 4.0
+    },
+    "get_fund_fee_metrics": {
+     "fin.quotes": 4.0
+    },
+    "search_tiingo_assets": {
+     "fin.quotes": 4.0
+    },
+    "get_crypto_yield_platforms": {
+     "fin.news": 3.0,
+     "fin.quotes": 3.0
+    },
+    "get_crypto_yield_pools": {
+     "fin.news": 3.0,
+     "fin.quotes": 3.0
+    },
+    "get_crypto_yield_ticks": {
+     "fin.news": 3.0,
+     "fin.quotes": 3.0
+    },
+    "get_crypto_yield_metrics": {
+     "fin.technicals": 4.0
+    },
+    "get_forex_quote": {
+     "fin.quotes": 6.0
+    },
+    "get_forex_quotes": {
+     "fin.quotes": 6.0
+    },
+    "get_forex_prices": {
+     "fin.quotes": 6.0
+    },
+    "get_crypto_quote": {
+     "fin.quotes": 6.0
+    },
+    "get_crypto_prices": {
+     "fin.quotes": 7.0
+    },
+    "get_crypto_metadata": {
+     "fin.quotes": 5.0
+    },
+    "get_news": {
+     "fin.news": 4.0,
+     "fin.quotes": 4.0
+    },
+    "get_fundamentals_definitions": {
+     "fin.fundamentals": 3.0
+    },
+    "get_financial_statements": {
+     "fin.quotes": 4.0,
+     "corp.filings": 3.0
+    },
+    "get_daily_fundamentals": {
+     "fin.quotes": 5.0,
+     "fin.fundamentals": 3.0
+    },
+    "get_company_meta": {
+     "fin.quotes": 4.0
+    },
+    "get_distributions_by_ex_date": {
+     "fin.quotes": 4.0
+    },
+    "get_dividends": {
+     "fin.fundamentals": 5.0,
+     "fin.quotes": 4.0
+    },
+    "get_dividend_yield": {
+     "fin.quotes": 4.0,
+     "fin.fundamentals": 3.0
+    },
+    "get_splits": {
+     "fin.quotes": 4.0
+    },
+    "get_splits_by_ex_date": {
+     "fin.quotes": 4.0
+    },
+    "start_market_data_subscription": {
+     "fin.news": 3.0,
+     "fin.quotes": 3.0
+    },
+    "poll_market_data_subscription": {
+     "fin.news": 3.0,
+     "fin.quotes": 3.0
+    },
+    "update_market_data_subscription": {
+     "fin.news": 3.0,
+     "fin.quotes": 3.0
+    },
+    "stop_market_data_subscription": {
+     "fin.news": 3.0,
+     "fin.quotes": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "toughtongue-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.voice_practice"
+   ],
+   "capabilities": [
+    "media.voice_practice"
+   ],
+   "tools": {
+    "list_organizations": {
+     "media.voice_practice": 3.0
+    },
+    "list_sessions": {
+     "media.voice_practice": 3.0
+    },
+    "get_sessions_batch": {
+     "media.voice_practice": 3.0
+    },
+    "get_analytics": {
+     "media.voice_practice": 3.0
+    },
+    "create_session": {
+     "media.voice_practice": 3.0
+    },
+    "post_process_session": {
+     "media.voice_practice": 3.0
+    },
+    "list_meeting_bots": {
+     "media.voice_practice": 3.0
+    },
+    "schedule_meeting_bot": {
+     "media.voice_practice": 3.0
+    },
+    "delete_meeting_bot": {
+     "media.voice_practice": 3.0
+    },
+    "list_sip_trunks": {
+     "media.voice_practice": 3.0
+    },
+    "list_sip_calls": {
+     "media.voice_practice": 3.0
+    },
+    "create_sip_call": {
+     "media.voice_practice": 3.0
+    },
+    "create_sip_batch": {
+     "media.voice_practice": 3.0
+    },
+    "delete_sip_call": {
+     "media.voice_practice": 3.0
+    },
+    "generate_scenario": {
+     "media.voice_practice": 3.0
+    },
+    "list_scenarios": {
+     "media.voice_practice": 3.0
+    },
+    "create_scenario": {
+     "media.voice_practice": 3.0
+    },
+    "update_scenario": {
+     "media.voice_practice": 3.0
+    },
+    "get_scenario": {
+     "media.voice_practice": 3.0
+    },
+    "get_session": {
+     "media.voice_practice": 3.0
+    },
+    "list_collections": {
+     "media.voice_practice": 3.0
+    },
+    "get_collection": {
+     "media.voice_practice": 3.0
+    },
+    "create_scenario_access_token": {
+     "media.voice_practice": 3.0
+    },
+    "create_self_scenario_access_token": {
+     "media.voice_practice": 3.0
+    }
+   },
+   "admin": [
+    "authenticate_browser",
+    "get_balance",
+    "list_subscriptions"
+   ],
+   "withheld": []
+  },
+  "tracetify-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "corp.seo_growth"
+   ],
+   "capabilities": [
+    "corp.seo_growth"
+   ],
+   "tools": {
+    "search_reports": {
+     "corp.seo_growth": 3.0
+    },
+    "read_report": {
+     "corp.seo_growth": 5.0
+    },
+    "start_trace": {
+     "corp.seo_growth": 3.0
+    },
+    "get_trace": {
+     "corp.seo_growth": 3.0
+    },
+    "unlock_report": {
+     "corp.seo_growth": 4.0
+    },
+    "gsc_overview": {
+     "corp.seo_growth": 5.0
+    },
+    "gsc_queries": {
+     "corp.seo_growth": 4.0
+    },
+    "gsc_pages": {
+     "corp.seo_growth": 4.0
+    },
+    "site_audit_start": {
+     "corp.seo_growth": 5.0
+    },
+    "site_audit_get": {
+     "corp.seo_growth": 5.0
+    },
+    "research_competitors": {
+     "corp.seo_growth": 3.0
+    },
+    "research_domain_overview": {
+     "corp.seo_growth": 4.0
+    },
+    "research_backlinks": {
+     "corp.seo_growth": 6.0
+    },
+    "research_keyword_volume": {
+     "corp.seo_growth": 5.0
+    },
+    "research_brand_lookup": {
+     "corp.seo_growth": 3.0
+    },
+    "backlink_directories": {
+     "corp.seo_growth": 6.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "viralsky-api": {
+   "status": "catalog",
+   "kind": "api",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.social_content"
+   ],
+   "capabilities": [
+    "media.social_content"
+   ],
+   "tools": {
+    "generate-thread": {
+     "media.social_content": 3.0
+    },
+    "generate-ideas": {
+     "media.social_content": 3.0
+    },
+    "generate-news": {
+     "media.social_content": 4.0
+    },
+    "generate-image": {
+     "media.social_content": 5.0
+    }
+   },
+   "admin": [
+    "credits"
+   ],
+   "withheld": []
+  },
+  "viralsky-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.social_content"
+   ],
+   "capabilities": [
+    "media.social_content"
+   ],
+   "tools": {
+    "generate_thread": {
+     "media.social_content": 3.0
+    },
+    "generate_ideas": {
+     "media.social_content": 3.0
+    },
+    "generate_news": {
+     "media.social_content": 3.0
+    },
+    "generate_image": {
+     "media.social_content": 6.0
+    }
+   },
+   "admin": [
+    "get_credits"
+   ],
+   "withheld": []
+  },
+  "world-intel-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "intel",
+   "primary": [
+    "geo.country_risk"
+   ],
+   "capabilities": [
+    "corp.company_data",
+    "corp.filings",
+    "dev.indicators",
+    "fin.fundamentals",
+    "fin.macro",
+    "fin.quotes",
+    "geo.country_risk",
+    "research.biomedical",
+    "research.preprints",
+    "social.research",
+    "threat.monitoring",
+    "web.search"
+   ],
+   "tools": {
+    "intel_market_quotes": {
+     "geo.country_risk": 3.0
+    },
+    "intel_crypto_quotes": {
+     "geo.country_risk": 3.0
+    },
+    "intel_stablecoin_status": {
+     "geo.country_risk": 3.0
+    },
+    "intel_etf_flows": {
+     "geo.country_risk": 3.0
+    },
+    "intel_sector_heatmap": {
+     "geo.country_risk": 3.0
+    },
+    "intel_macro_signals": {
+     "geo.country_risk": 3.0
+    },
+    "intel_commodity_quotes": {
+     "geo.country_risk": 3.0
+    },
+    "intel_gas_prices": {
+     "geo.country_risk": 3.0
+    },
+    "intel_residential_natgas": {
+     "geo.country_risk": 3.0
+    },
+    "intel_electricity_rates": {
+     "geo.country_risk": 3.0
+    },
+    "intel_energy_prices": {
+     "geo.country_risk": 3.0
+    },
+    "intel_fred_series": {
+     "geo.country_risk": 3.0
+    },
+    "intel_world_bank_indicators": {
+     "dev.indicators": 5.0
+    },
+    "intel_country_stocks": {
+     "geo.country_risk": 3.0
+    },
+    "intel_btc_technicals": {
+     "geo.country_risk": 3.0
+    },
+    "intel_central_bank_rates": {
+     "fin.macro": 3.0
+    },
+    "intel_earthquakes": {
+     "threat.monitoring": 3.0
+    },
+    "intel_wildfires": {
+     "geo.country_risk": 3.0
+    },
+    "intel_climate_anomalies": {
+     "geo.country_risk": 3.0
+    },
+    "intel_space_weather": {
+     "geo.country_risk": 3.0
+    },
+    "intel_environmental_events": {
+     "geo.country_risk": 3.0
+    },
+    "intel_disaster_alerts": {
+     "geo.country_risk": 3.0
+    },
+    "intel_weather_alerts": {
+     "geo.country_risk": 3.0
+    },
+    "intel_launch_schedule": {
+     "geo.country_risk": 3.0
+    },
+    "intel_volcano_activity": {
+     "geo.country_risk": 3.0
+    },
+    "intel_cyclones": {
+     "geo.country_risk": 3.0
+    },
+    "intel_meteoalarm_alerts": {
+     "geo.country_risk": 3.0
+    },
+    "intel_jtwc_cyclones": {
+     "geo.country_risk": 3.0
+    },
+    "intel_acled_events": {
+     "geo.country_risk": 5.0
+    },
+    "intel_ucdp_events": {
+     "geo.country_risk": 3.0
+    },
+    "intel_humanitarian_summary": {
+     "geo.country_risk": 3.0
+    },
+    "intel_military_flights": {
+     "geo.country_risk": 3.0
+    },
+    "intel_theater_posture": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aircraft_details": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aircraft_batch": {
+     "geo.country_risk": 3.0
+    },
+    "intel_nuclear_monitor": {
+     "geo.country_risk": 3.0
+    },
+    "intel_usni_fleet": {
+     "geo.country_risk": 3.0
+    },
+    "intel_internet_outages": {
+     "threat.monitoring": 3.0
+    },
+    "intel_cable_health": {
+     "geo.country_risk": 3.0
+    },
+    "intel_nav_warnings": {
+     "geo.country_risk": 3.0
+    },
+    "intel_airport_delays": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aviation_domestic": {
+     "geo.country_risk": 3.0
+    },
+    "intel_traffic_flow": {
+     "geo.country_risk": 3.0
+    },
+    "intel_traffic_incidents": {
+     "geo.country_risk": 3.0
+    },
+    "intel_webcams": {
+     "geo.country_risk": 3.0
+    },
+    "intel_shipping_index": {
+     "geo.country_risk": 3.0
+    },
+    "intel_service_status": {
+     "geo.country_risk": 3.0
+    },
+    "intel_bgp_status": {
+     "geo.country_risk": 3.0
+    },
+    "intel_prediction_markets": {
+     "geo.country_risk": 3.0
+    },
+    "intel_displacement_summary": {
+     "geo.country_risk": 3.0
+    },
+    "intel_cyber_threats": {
+     "geo.country_risk": 3.0
+    },
+    "intel_news_feed": {
+     "geo.country_risk": 5.0
+    },
+    "intel_trending_keywords": {
+     "social.research": 3.0
+    },
+    "intel_gdelt_search": {
+     "geo.country_risk": 3.0
+    },
+    "intel_ai_releases": {
+     "geo.country_risk": 3.0
+    },
+    "intel_disease_outbreaks": {
+     "research.biomedical": 4.0
+    },
+    "intel_sanctions_search": {
+     "geo.country_risk": 7.0
+    },
+    "intel_election_calendar": {
+     "geo.country_risk": 3.0
+    },
+    "intel_social_signals": {
+     "geo.country_risk": 4.0
+    },
+    "intel_hacker_news": {
+     "geo.country_risk": 3.0
+    },
+    "intel_trending_repos": {
+     "social.research": 3.0
+    },
+    "intel_arxiv_papers": {
+     "research.preprints": 4.0
+    },
+    "intel_usa_spending": {
+     "geo.country_risk": 3.0
+    },
+    "intel_country_brief": {
+     "geo.country_risk": 3.0
+    },
+    "intel_country_dossier": {
+     "geo.country_risk": 4.0
+    },
+    "intel_risk_scores": {
+     "geo.country_risk": 4.0
+    },
+    "intel_instability_index": {
+     "geo.country_risk": 3.0
+    },
+    "intel_signal_convergence": {
+     "geo.country_risk": 3.0
+    },
+    "intel_focal_points": {
+     "geo.country_risk": 3.0
+    },
+    "intel_signal_summary": {
+     "geo.country_risk": 3.0
+    },
+    "intel_temporal_anomalies": {
+     "geo.country_risk": 3.0
+    },
+    "intel_unrest_events": {
+     "threat.monitoring": 4.0
+    },
+    "intel_hotspot_escalation": {
+     "geo.country_risk": 3.0
+    },
+    "intel_military_surge": {
+     "geo.country_risk": 3.0
+    },
+    "intel_vessel_snapshot": {
+     "geo.country_risk": 3.0
+    },
+    "intel_cascade_analysis": {
+     "geo.country_risk": 3.0
+    },
+    "intel_alert_digest": {
+     "geo.country_risk": 3.0
+    },
+    "intel_weekly_trends": {
+     "geo.country_risk": 3.0
+    },
+    "intel_military_bases": {
+     "geo.country_risk": 3.0
+    },
+    "intel_strategic_ports": {
+     "geo.country_risk": 3.0
+    },
+    "intel_pipelines": {
+     "geo.country_risk": 3.0
+    },
+    "intel_nuclear_facilities": {
+     "geo.country_risk": 3.0
+    },
+    "intel_undersea_cables": {
+     "geo.country_risk": 3.0
+    },
+    "intel_ai_datacenters": {
+     "geo.country_risk": 3.0
+    },
+    "intel_spaceports": {
+     "geo.country_risk": 3.0
+    },
+    "intel_critical_minerals": {
+     "geo.country_risk": 3.0
+    },
+    "intel_stock_exchanges": {
+     "geo.country_risk": 3.0
+    },
+    "intel_trade_routes": {
+     "geo.country_risk": 3.0
+    },
+    "intel_cloud_regions": {
+     "geo.country_risk": 3.0
+    },
+    "intel_financial_centers": {
+     "geo.country_risk": 3.0
+    },
+    "intel_extract_entities": {
+     "geo.country_risk": 3.0
+    },
+    "intel_classify_event": {
+     "geo.country_risk": 3.0
+    },
+    "intel_news_clusters": {
+     "geo.country_risk": 4.0
+    },
+    "intel_keyword_spikes": {
+     "geo.country_risk": 3.0
+    },
+    "intel_strategic_posture": {
+     "geo.country_risk": 3.0
+    },
+    "intel_world_brief": {
+     "geo.country_risk": 3.0
+    },
+    "intel_fleet_report": {
+     "geo.country_risk": 3.0
+    },
+    "intel_population_exposure": {
+     "geo.country_risk": 3.0
+    },
+    "intel_forex_rates": {
+     "fin.quotes": 3.0
+    },
+    "intel_forex_timeseries": {
+     "fin.quotes": 2.0
+    },
+    "intel_major_crosses": {
+     "geo.country_risk": 3.0
+    },
+    "intel_yield_curve": {
+     "geo.country_risk": 3.0
+    },
+    "intel_bond_indices": {
+     "geo.country_risk": 3.0
+    },
+    "intel_earnings_calendar": {
+     "fin.fundamentals": 4.0
+    },
+    "intel_earnings_surprise": {
+     "fin.fundamentals": 3.0
+    },
+    "intel_sec_filings": {
+     "corp.filings": 9.0
+    },
+    "intel_company_filings": {
+     "geo.country_risk": 3.0
+    },
+    "intel_recent_8k": {
+     "geo.country_risk": 3.0
+    },
+    "intel_company_profile": {
+     "corp.company_data": 3.0
+    },
+    "intel_macro_composite": {
+     "geo.country_risk": 3.0
+    },
+    "intel_semantic_search": {
+     "web.search": 3.0
+    },
+    "intel_similar_events": {
+     "geo.country_risk": 3.0
+    },
+    "intel_timeline": {
+     "geo.country_risk": 3.0
+    },
+    "intel_vector_stats": {
+     "geo.country_risk": 3.0
+    },
+    "intel_collect": {
+     "geo.country_risk": 3.0
+    },
+    "intel_cross_correlate": {
+     "geo.country_risk": 3.0
+    },
+    "intel_domain_summary": {
+     "geo.country_risk": 3.0
+    },
+    "intel_trend_detection": {
+     "geo.country_risk": 3.0
+    },
+    "intel_daily_digest": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aoi_define": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aoi_list": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aoi_delete": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aoi_brief": {
+     "geo.country_risk": 4.0
+    },
+    "intel_aoi_escalation": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aoi_update": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aoi_define_polygon": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aoi_define_corridor": {
+     "geo.country_risk": 3.0
+    },
+    "intel_aoi_changes": {
+     "geo.country_risk": 4.0
+    },
+    "intel_aoi_digest": {
+     "geo.country_risk": 3.0
+    },
+    "intel_situation_brief": {
+     "geo.country_risk": 4.0
+    },
+    "intel_generate_report": {
+     "geo.country_risk": 3.0
+    },
+    "intel_status": {
+     "geo.country_risk": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "worldbank-data360-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": "data360",
+   "primary": [
+    "dev.indicators"
+   ],
+   "capabilities": [
+    "dev.indicators"
+   ],
+   "tools": {
+    "data360_search_indicators": {
+     "dev.indicators": 9.0
+    },
+    "data360_search_datasets": {
+     "dev.indicators": 4.0
+    },
+    "data360_get_metadata": {
+     "dev.indicators": 4.0
+    },
+    "data360_get_data": {
+     "dev.indicators": 4.0
+    },
+    "data360_get_disaggregation": {
+     "dev.indicators": 3.0
+    },
+    "data360_find_codelist_value": {
+     "dev.indicators": 3.0
+    },
+    "data360_list_indicators": {
+     "dev.indicators": 3.0
+    },
+    "data360_get_data_api_url": {
+     "dev.indicators": 4.0
+    },
+    "data360_get_viz_spec": {
+     "dev.indicators": 4.0
+    },
+    "data360_get_multi_indicator_viz_spec": {
+     "dev.indicators": 4.0
+    },
+    "data360_get_supported_chart_types": {
+     "dev.indicators": 4.0
+    },
+    "data360_expand_country_group": {
+     "dev.indicators": 3.0
+    },
+    "data360_summarize_data": {
+     "dev.indicators": 3.0
+    },
+    "data360_rank_countries": {
+     "dev.indicators": 3.0
+    },
+    "data360_compare_countries": {
+     "dev.indicators": 3.0
+    },
+    "data360_interactive_choices": {
+     "dev.indicators": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
+  "worldmonitor": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "threat.monitoring"
+   ],
+   "capabilities": [
+    "geo.country_risk",
+    "gov.census",
+    "threat.monitoring"
+   ],
+   "tools": {
+    "get_toronto_reported_occurrences": {
+     "threat.monitoring": 3.0
+    },
+    "get_toronto_calls_attended": {
+     "threat.monitoring": 3.0
+    },
+    "get_market_data": {
+     "threat.monitoring": 3.0
+    },
+    "get_conflict_events": {
+     "threat.monitoring": 7.0,
+     "geo.country_risk": 5.0
+    },
+    "get_aviation_status": {
+     "threat.monitoring": 3.0
+    },
+    "get_news_intelligence": {
+     "threat.monitoring": 3.0
+    },
+    "get_natural_disasters": {
+     "threat.monitoring": 10.0
+    },
+    "get_military_posture": {
+     "threat.monitoring": 3.0
+    },
+    "get_cyber_threats": {
+     "threat.monitoring": 4.0
+    },
+    "get_economic_data": {
+     "threat.monitoring": 3.0
+    },
+    "get_country_macro": {
+     "threat.monitoring": 3.0
+    },
+    "get_eu_housing_cycle": {
+     "threat.monitoring": 3.0
+    },
+    "get_eu_quarterly_gov_debt": {
+     "threat.monitoring": 3.0
+    },
+    "get_eu_industrial_production": {
+     "threat.monitoring": 3.0
+    },
+    "get_prediction_markets": {
+     "threat.monitoring": 3.0
+    },
+    "get_sanctions_data": {
+     "geo.country_risk": 3.0
+    },
+    "get_displacement_data": {
+     "threat.monitoring": 4.0
+    },
+    "get_energy_intelligence": {
+     "threat.monitoring": 3.0
+    },
+    "get_climate_data": {
+     "threat.monitoring": 3.0
+    },
+    "get_imd_cyclone_marine": {
+     "threat.monitoring": 3.0
+    },
+    "get_infrastructure_status": {
+     "threat.monitoring": 6.0
+    },
+    "get_supply_chain_data": {
+     "threat.monitoring": 3.0
+    },
+    "get_tariff_trends": {
+     "threat.monitoring": 3.0
+    },
+    "get_chokepoint_status": {
+     "threat.monitoring": 3.0
+    },
+    "get_positive_events": {
+     "threat.monitoring": 3.0
+    },
+    "get_radiation_data": {
+     "threat.monitoring": 3.0
+    },
+    "get_research_signals": {
+     "threat.monitoring": 3.0
+    },
+    "get_forecast_predictions": {
+     "threat.monitoring": 3.0
+    },
+    "get_forecast_scorecard": {
+     "threat.monitoring": 3.0
+    },
+    "get_social_velocity": {
+     "threat.monitoring": 3.0
+    },
+    "get_temporal_anomalies": {
+     "threat.monitoring": 3.0
+    },
+    "get_test_site_seismicity": {
+     "threat.monitoring": 4.0
+    },
+    "get_defense_industrial_base": {
+     "threat.monitoring": 3.0
+    },
+    "get_china_decision_signals": {
+     "threat.monitoring": 3.0
+    },
+    "get_procurement_opportunities": {
+     "threat.monitoring": 3.0
+    },
+    "get_wto_trade_flows": {
+     "threat.monitoring": 3.0
+    },
+    "get_world_brief": {
+     "threat.monitoring": 3.0
+    },
+    "get_country_brief": {
+     "threat.monitoring": 3.0
+    },
+    "get_country_risk": {
+     "threat.monitoring": 4.0,
+     "geo.country_risk": 3.0
+    },
+    "get_country_coverage": {
+     "threat.monitoring": 5.0
+    },
+    "list_x_feed": {
+     "threat.monitoring": 3.0
+    },
+    "get_food_stocks": {
+     "threat.monitoring": 3.0
+    },
+    "get_demographics_capability": {
+     "gov.census": 2.0
+    },
+    "get_resilience_indicators": {
+     "threat.monitoring": 3.0
+    },
+    "get_five_factor_scorecard": {
+     "threat.monitoring": 3.0
+    },
+    "list_five_factor_scorecards": {
+     "threat.monitoring": 3.0
+    },
+    "get_consumer_prices": {
+     "threat.monitoring": 3.0
+    },
+    "get_airspace": {
+     "threat.monitoring": 3.0
+    },
+    "get_maritime_activity": {
+     "threat.monitoring": 3.0
+    },
+    "analyze_situation": {
+     "threat.monitoring": 3.0
+    },
+    "generate_forecasts": {
+     "threat.monitoring": 3.0
+    },
+    "search_flights": {
+     "threat.monitoring": 3.0
+    },
+    "search_flight_prices_by_date": {
+     "threat.monitoring": 3.0
+    },
+    "get_commodity_geo": {
+     "threat.monitoring": 3.0
+    },
+    "get_mineral_production": {
+     "threat.monitoring": 3.0
+    },
+    "get_supply_vulnerabilities": {
+     "threat.monitoring": 3.0
+    },
+    "get_chokepoint_dependencies": {
+     "threat.monitoring": 3.0
+    },
+    "get_signal_convergence": {
+     "threat.monitoring": 5.0
+    },
+    "get_focal_points": {
+     "threat.monitoring": 3.0
+    },
+    "simulate_infrastructure_cascade": {
+     "threat.monitoring": 3.0
+    },
+    "get_military_surge": {
+     "threat.monitoring": 3.0
+    },
+    "get_population_exposure": {
+     "threat.monitoring": 5.0
+    },
+    "get_alert_digest": {
+     "threat.monitoring": 4.0
+    },
+    "get_hotspot_escalation": {
+     "threat.monitoring": 4.0
+    },
+    "search_intel_history": {
+     "threat.monitoring": 3.0
+    },
+    "get_intel_timeline": {
+     "threat.monitoring": 3.0
+    },
+    "get_similar_events": {
+     "threat.monitoring": 3.0
+    },
+    "get_company_intelligence": {
+     "threat.monitoring": 3.0
+    },
+    "classify_event": {
+     "threat.monitoring": 3.0
+    },
+    "extract_entities": {
+     "threat.monitoring": 4.0
+    },
+    "get_news_clusters": {
+     "threat.monitoring": 4.0
+    },
+    "get_keyword_spikes": {
+     "threat.monitoring": 3.0
+    },
+    "get_sources": {
+     "threat.monitoring": 3.0
+    }
+   },
+   "admin": [
+    "get_health_signals",
+    "describe_tool"
+   ],
+   "withheld": []
+  },
+  "yahoo-finance-mcp": {
+   "status": "planned",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [],
+   "capabilities": [
+    "corp.filings",
+    "fin.fundamentals",
+    "fin.quotes"
+   ],
+   "tools": {
+    "get_historical_stock_prices": {
+     "fin.quotes": 6.0
+    },
+    "get_stock_info": {
+     "fin.quotes": 4.0,
+     "fin.fundamentals": 3.0
+    },
+    "get_yahoo_finance_news": {
+     "fin.quotes": 3.0
+    },
+    "get_stock_actions": {
+     "fin.quotes": 3.0,
+     "fin.fundamentals": 2.0
+    },
+    "get_financial_statement": {
+     "corp.filings": 6.0
+    },
+    "get_holder_info": {
+     "fin.quotes": 3.0
+    },
+    "get_option_expiration_dates": {
+     "fin.quotes": 3.0
+    },
+    "get_option_chain": {
+     "fin.quotes": 3.0
+    },
+    "get_recommendations": {
+     "fin.quotes": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  }
+ },
+ "capabilityTools": {
+  "books.catalog": [
+   "openlibrary-metadata-mcp/openlibrary_search_books",
+   "openlibrary-metadata-mcp/openlibrary_get_edition",
+   "openlibrary-metadata-mcp/openlibrary_get_cover_url",
+   "openlibrary-metadata-mcp/openlibrary_get_editions",
+   "open-library-engine-mcp/search_books",
+   "open-library-engine-mcp/get_book_by_title",
+   "open-library-engine-mcp/get_book_cover",
+   "openlibrary-metadata-mcp/openlibrary_get_work",
+   "open-library-engine-mcp/get_book_by_id",
+   "openlibrary-metadata-mcp/openlibrary_search_inside",
+   "lobehub-biblio-mcp/book_details",
+   "lobehub-biblio-mcp/download_book",
+   "lobehub-biblio-mcp/search_books",
+   "open-library-engine-mcp/get_author_info",
+   "open-library-engine-mcp/get_author_photo",
+   "openlibrary-metadata-mcp/openlibrary_get_author",
+   "openlibrary-metadata-mcp/openlibrary_get_author_works",
+   "openlibrary-metadata-mcp/openlibrary_search_authors",
+   "open-library-engine-mcp/get_authors_by_name",
+   "openlibrary-metadata-mcp/openlibrary_get_subject",
+   "lobehub-biblio-mcp/get_download_links",
+   "lobehub-biblio-mcp/get_paper",
+   "lobehub-biblio-mcp/search_papers"
+  ],
+  "corp.ad_intelligence": [
+   "rival-ads-api/save-ad",
+   "rival-ads-api/create-folder",
+   "rival-ads-api/create-monitor",
+   "rival-ads-api/create-project",
+   "rival-ads-api/delete-folder",
+   "rival-ads-api/delete-monitor",
+   "rival-ads-api/delete-project",
+   "rival-ads-api/get-monitor",
+   "rival-ads-api/get-project",
+   "rival-ads-api/get-report-share",
+   "rival-ads-api/get-sync",
+   "rival-ads-api/list-folders",
+   "rival-ads-api/list-monitors",
+   "rival-ads-api/list-projects",
+   "rival-ads-api/list-saved-ads",
+   "rival-ads-api/monitor-ads",
+   "rival-ads-api/monitor-analyses",
+   "rival-ads-api/request-sync",
+   "rival-ads-api/unsave-ad",
+   "rival-ads-api/update-folder",
+   "rival-ads-api/update-monitor",
+   "rival-ads-api/update-project",
+   "rival-ads-api/update-report-share",
+   "rival-ads-api/workspace",
+   "rival-ads-mcp/create_library_folder",
+   "rival-ads-mcp/create_monitor",
+   "rival-ads-mcp/create_project",
+   "rival-ads-mcp/get_monitor",
+   "rival-ads-mcp/get_monitor_ads",
+   "rival-ads-mcp/get_monitor_sync",
+   "rival-ads-mcp/get_project",
+   "rival-ads-mcp/list_library_ads",
+   "rival-ads-mcp/list_monitor_analyses",
+   "rival-ads-mcp/list_monitors",
+   "rival-ads-mcp/list_projects",
+   "rival-ads-mcp/list_workspaces",
+   "rival-ads-mcp/request_monitor_sync",
+   "rival-ads-mcp/save_library_ad",
+   "rival-ads-mcp/update_monitor",
+   "rival-ads-mcp/update_report_share"
+  ],
+  "corp.company_data": [
+   "apify-business-mcp/abort-actor-run",
+   "apify-business-mcp/apify--rag-web-browser",
+   "apify-business-mcp/apify--web-fetch",
+   "apify-business-mcp/call-actor",
+   "apify-business-mcp/create-actor-task",
+   "apify-business-mcp/fetch-actor-details",
+   "apify-business-mcp/fetch-apify-docs",
+   "apify-business-mcp/get-actor-log",
+   "apify-business-mcp/get-actor-run",
+   "apify-business-mcp/get-actor-run-list",
+   "apify-business-mcp/get-actor-task",
+   "apify-business-mcp/get-dataset",
+   "apify-business-mcp/get-dataset-items",
+   "apify-business-mcp/get-dataset-list",
+   "apify-business-mcp/get-dataset-schema",
+   "apify-business-mcp/publish-actor-task",
+   "apify-business-mcp/report-problem",
+   "apify-business-mcp/search-actors",
+   "apify-business-mcp/search-apify-docs",
+   "apify-business-mcp/unpublish-actor-task",
+   "apify-business-mcp/update-actor-task",
+   "world-intel-mcp/intel_company_profile"
+  ],
+  "corp.filings": [
+   "sec-edgar-xbrlkit/search_filings",
+   "world-intel-mcp/intel_sec_filings",
+   "yahoo-finance-mcp/get_financial_statement",
+   "sec-edgar-xbrlkit/load_filing",
+   "sec-edgar-xbrlkit/resolve_element",
+   "sec-edgar-xbrlkit/calculation",
+   "sec-edgar-xbrlkit/describe_filing",
+   "sec-edgar-xbrlkit/disclosures",
+   "sec-edgar-xbrlkit/documents",
+   "sec-edgar-xbrlkit/export_filing",
+   "sec-edgar-xbrlkit/fact_grid",
+   "sec-edgar-xbrlkit/information_block",
+   "sec-edgar-xbrlkit/list_filings",
+   "sec-edgar-xbrlkit/read_document",
+   "sec-edgar-xbrlkit/read_text",
+   "sec-edgar-xbrlkit/records",
+   "sec-edgar-xbrlkit/search_text",
+   "sec-edgar-xbrlkit/statement",
+   "sec-edgar-xbrlkit/unload_filing",
+   "sec-edgar-xbrlkit/view_filing",
+   "tiingo-mcp/get_financial_statements"
+  ],
+  "corp.litigation": [
+   "getregdata-mcp/regdata_austria_ediktsdatei",
+   "getregdata-mcp/regdata_germany_insolvency",
+   "getregdata-mcp/regdata_czech_isir_insolvency",
+   "getregdata-mcp/regdata_msig",
+   "getregdata-mcp/regdata_krz_debtor",
+   "getregdata-mcp/regdata_poland_kyb_check",
+   "getregdata-mcp/regdata_spain_concursal",
+   "getregdata-mcp/regdata_krs_fullnames",
+   "getregdata-mcp/regdata_poland_krs_financial",
+   "getregdata-mcp/regdata_adverse_media",
+   "getregdata-mcp/regdata_bdo_waste_registry",
+   "getregdata-mcp/regdata_belgium_kbo_company",
+   "getregdata-mcp/regdata_borme_corporate_acts",
+   "getregdata-mcp/regdata_california_sos_business",
+   "getregdata-mcp/regdata_california_ucc_lien",
+   "getregdata-mcp/regdata_catalog",
+   "getregdata-mcp/regdata_colombia_rues",
+   "getregdata-mcp/regdata_cyprus_drcor",
+   "getregdata-mcp/regdata_describe",
+   "getregdata-mcp/regdata_ekw_ksiegi_wieczyste",
+   "getregdata-mcp/regdata_germany_handelsregister",
+   "getregdata-mcp/regdata_ireland_cro",
+   "getregdata-mcp/regdata_italy_pec",
+   "getregdata-mcp/regdata_italy_registro_imprese",
+   "getregdata-mcp/regdata_knf_registry",
+   "getregdata-mcp/regdata_nigeria_cac",
+   "getregdata-mcp/regdata_poland_parliamentary_pep",
+   "getregdata-mcp/regdata_polish_premises",
+   "getregdata-mcp/regdata_polish_regon",
+   "getregdata-mcp/regdata_portugal_corporate_acts",
+   "getregdata-mcp/regdata_run_result",
+   "getregdata-mcp/regdata_slovakia_rpvs_ubo",
+   "getregdata-mcp/regdata_societe_com",
+   "getregdata-mcp/regdata_spain_company_directory",
+   "getregdata-mcp/regdata_uae_adgm_public_register",
+   "getregdata-mcp/regdata_uokik_clauses",
+   "getregdata-mcp/regdata_wko_business_directory"
+  ],
+  "corp.registry": [
+   "opencorporates-mcp/get_company",
+   "opencorporates-mcp/get_company_officers",
+   "opencorporates-mcp/get_company_filings",
+   "opencorporates-mcp/search_companies",
+   "getregdata-mcp/regdata_crbr_beneficial_owners",
+   "opencorporates-mcp/search_officers"
+  ],
+  "corp.seo_growth": [
+   "tracetify-mcp/backlink_directories",
+   "tracetify-mcp/research_backlinks",
+   "tracetify-mcp/gsc_overview",
+   "tracetify-mcp/read_report",
+   "tracetify-mcp/research_keyword_volume",
+   "tracetify-mcp/site_audit_get",
+   "tracetify-mcp/site_audit_start",
+   "tracetify-mcp/gsc_pages",
+   "tracetify-mcp/gsc_queries",
+   "tracetify-mcp/research_domain_overview",
+   "tracetify-mcp/unlock_report",
+   "tracetify-mcp/get_trace",
+   "tracetify-mcp/research_brand_lookup",
+   "tracetify-mcp/research_competitors",
+   "tracetify-mcp/search_reports",
+   "tracetify-mcp/start_trace"
+  ],
+  "crime.incidents": [
+   "fbi-cde-mcp/get_nibrs_data",
+   "fbi-nibrs-mcp/fbi_get_nibrs_breakdown",
+   "fbi-nibrs-mcp/fbi_get_agency_offenses",
+   "fbi-nibrs-mcp/fbi_get_crime_estimates",
+   "crime-life-tracker-mcp/get_incidents",
+   "fbi-cde-mcp/get_nibrs_estimation",
+   "crime-life-tracker-mcp/compare_zips",
+   "crime-life-tracker-mcp/get_alerts",
+   "crime-life-tracker-mcp/get_crime_data",
+   "crime-life-tracker-mcp/get_crime_stats",
+   "crime-life-tracker-mcp/get_map_html",
+   "crime-life-tracker-mcp/list_sources",
+   "fbi-nibrs-mcp/fbi_get_agency",
+   "fbi-nibrs-mcp/fbi_get_arson",
+   "fbi-nibrs-mcp/fbi_get_human_trafficking",
+   "fbi-nibrs-mcp/fbi_get_leoka",
+   "fbi-nibrs-mcp/fbi_get_participation",
+   "fbi-nibrs-mcp/fbi_list_code_table",
+   "fbi-nibrs-mcp/fbi_search_agencies"
+  ],
+  "crime.statistics": [
+   "fbi-cde-mcp/get_arrest_data",
+   "fbi-cde-mcp/get_hate_crime_data",
+   "fbi-cde-mcp/get_reference_data",
+   "fbi-cde-mcp/get_crime_trends",
+   "fbi-cde-mcp/get_summarized_crime_data",
+   "fbi-cde-mcp/get_cde_homepage_summary",
+   "fbi-cde-mcp/get_expanded_property_data",
+   "fbi-cde-mcp/get_use_of_force_data",
+   "fbi-cde-mcp/lookup_agency",
+   "fbi-cde-mcp/get_expanded_homicide_data",
+   "fbi-cde-mcp/get_leoka_data",
+   "fbi-cde-mcp/get_lesdc_data",
+   "fbi-cde-mcp/get_police_employment",
+   "fbi-cde-mcp/read_spillover",
+   "fbi-nibrs-mcp/fbi_get_arrests",
+   "fbi-nibrs-mcp/fbi_get_hate_crimes"
+  ],
+  "dev.indicators": [
+   "worldbank-data360-mcp/data360_search_indicators",
+   "world-intel-mcp/intel_world_bank_indicators",
+   "worldbank-data360-mcp/data360_get_data",
+   "worldbank-data360-mcp/data360_get_data_api_url",
+   "worldbank-data360-mcp/data360_get_metadata",
+   "worldbank-data360-mcp/data360_get_multi_indicator_viz_spec",
+   "worldbank-data360-mcp/data360_get_supported_chart_types",
+   "worldbank-data360-mcp/data360_get_viz_spec",
+   "worldbank-data360-mcp/data360_search_datasets",
+   "worldbank-data360-mcp/data360_compare_countries",
+   "worldbank-data360-mcp/data360_expand_country_group",
+   "worldbank-data360-mcp/data360_find_codelist_value",
+   "worldbank-data360-mcp/data360_get_disaggregation",
+   "worldbank-data360-mcp/data360_interactive_choices",
+   "worldbank-data360-mcp/data360_list_indicators",
+   "worldbank-data360-mcp/data360_rank_countries",
+   "worldbank-data360-mcp/data360_summarize_data"
+  ],
+  "fin.fundamentals": [
+   "mcprice-mcp/earnings_calendar",
+   "tiingo-mcp/get_dividends",
+   "world-intel-mcp/intel_earnings_calendar",
+   "alpha-vantage-mcp/EARNINGS_CALL_TRANSCRIPT",
+   "marketstack-mcp/get_dividends_data",
+   "tiingo-mcp/get_daily_fundamentals",
+   "tiingo-mcp/get_dividend_yield",
+   "tiingo-mcp/get_fundamentals_definitions",
+   "world-intel-mcp/intel_earnings_surprise",
+   "yahoo-finance-mcp/get_stock_info",
+   "mcprice-mcp/stock_deep_data",
+   "yahoo-finance-mcp/get_stock_actions",
+   "mcprice-mcp/crypto_funding_rates",
+   "mcprice-mcp/crypto_top_movers",
+   "mcprice-mcp/deepear_signals",
+   "mcprice-mcp/fear_greed_index",
+   "mcprice-mcp/geopolitical_energy_risk",
+   "mcprice-mcp/insider_flow_scan",
+   "mcprice-mcp/market_overview",
+   "mcprice-mcp/options_analysis",
+   "mcprice-mcp/prediction_markets",
+   "mcprice-mcp/price_snapshot",
+   "mcprice-mcp/revolut_sector_scan",
+   "mcprice-mcp/revolut_watchlist",
+   "mcprice-mcp/stock_correlation"
+  ],
+  "fin.macro": [
+   "equibles-mcp/GetLatestEconomicIndicators",
+   "equibles-mcp/GetEconomicIndicator",
+   "equibles-mcp/SearchEconomicIndicators",
+   "equibles-mcp/GetCftcPositioning",
+   "equibles-mcp/GetEconomicCalendar",
+   "equibles-mcp/GetLatestCftcPositioning",
+   "equibles-mcp/GetMarketHolidayCalendar",
+   "equibles-mcp/GetMarketStatus",
+   "equibles-mcp/GetPutCallRatios",
+   "equibles-mcp/GetVixHistory",
+   "equibles-mcp/ReportProblem",
+   "equibles-mcp/SearchCftcMarkets",
+   "world-intel-mcp/intel_central_bank_rates"
+  ],
+  "fin.news": [
+   "alpha-vantage-mcp/NEWS_SENTIMENT",
+   "tiingo-mcp/get_news",
+   "mcprice-mcp/financial_news",
+   "mcprice-mcp/news_sentiment_score",
+   "tiingo-mcp/get_crypto_yield_platforms",
+   "tiingo-mcp/get_crypto_yield_pools",
+   "tiingo-mcp/get_crypto_yield_ticks",
+   "tiingo-mcp/get_iex_market_snapshot",
+   "tiingo-mcp/poll_market_data_subscription",
+   "tiingo-mcp/start_market_data_subscription",
+   "tiingo-mcp/stop_market_data_subscription",
+   "tiingo-mcp/update_market_data_subscription"
+  ],
+  "fin.quotes": [
+   "marketstack-mcp/list_tickers",
+   "tiingo-mcp/get_stock_prices",
+   "marketstack-mcp/get_ticker_details",
+   "marketstack-mcp/get_ticker_info",
+   "marketstack-mcp/list_etf_tickers",
+   "marketstack-mcp/list_exchange_tickers",
+   "tiingo-mcp/get_crypto_prices",
+   "alpha-vantage-mcp/CURRENCY_EXCHANGE_RATE",
+   "marketstack-mcp/get_end_of_day_data",
+   "tiingo-mcp/get_crypto_quote",
+   "tiingo-mcp/get_forex_prices",
+   "tiingo-mcp/get_forex_quote",
+   "tiingo-mcp/get_forex_quotes",
+   "tiingo-mcp/get_ticker_metadata",
+   "yahoo-finance-mcp/get_historical_stock_prices",
+   "marketstack-mcp/get_intraday_data",
+   "tiingo-mcp/get_boats_snapshot",
+   "tiingo-mcp/get_crypto_metadata",
+   "tiingo-mcp/get_daily_fundamentals",
+   "tiingo-mcp/get_equity_realtime_snapshot",
+   "tiingo-mcp/get_stock_metadata",
+   "marketstack-mcp/get_dividends_data",
+   "marketstack-mcp/get_etf_holdings",
+   "marketstack-mcp/get_splits_data",
+   "mcprice-mcp/get_crypto_price",
+   "tiingo-mcp/get_boats_prices",
+   "tiingo-mcp/get_bulk_eod_prices",
+   "tiingo-mcp/get_company_meta",
+   "tiingo-mcp/get_distributions_by_ex_date",
+   "tiingo-mcp/get_dividend_yield",
+   "tiingo-mcp/get_dividends",
+   "tiingo-mcp/get_equity_intraday_prices",
+   "tiingo-mcp/get_financial_statements",
+   "tiingo-mcp/get_fund_fee_metrics",
+   "tiingo-mcp/get_fund_metadata",
+   "tiingo-mcp/get_intraday_prices",
+   "tiingo-mcp/get_news",
+   "tiingo-mcp/get_realtime_price",
+   "tiingo-mcp/get_splits",
+   "tiingo-mcp/get_splits_by_ex_date",
+   "tiingo-mcp/search_tiingo_assets",
+   "yahoo-finance-mcp/get_stock_info",
+   "marketstack-mcp/get_bond_info",
+   "marketstack-mcp/get_exchange_details",
+   "marketstack-mcp/get_index_info",
+   "marketstack-mcp/list_bonds_countries",
+   "marketstack-mcp/list_currencies",
+   "marketstack-mcp/list_exchanges",
+   "marketstack-mcp/list_indices",
+   "marketstack-mcp/list_timezones",
+   "mcprice-mcp/portfolio_pnl",
+   "mcprice-mcp/price_alert_check",
+   "tiingo-mcp/get_crypto_yield_platforms",
+   "tiingo-mcp/get_crypto_yield_pools",
+   "tiingo-mcp/get_crypto_yield_ticks",
+   "tiingo-mcp/get_iex_market_snapshot",
+   "tiingo-mcp/poll_market_data_subscription",
+   "tiingo-mcp/start_market_data_subscription",
+   "tiingo-mcp/stop_market_data_subscription",
+   "tiingo-mcp/update_market_data_subscription",
+   "world-intel-mcp/intel_forex_rates",
+   "yahoo-finance-mcp/get_holder_info",
+   "yahoo-finance-mcp/get_option_chain",
+   "yahoo-finance-mcp/get_option_expiration_dates",
+   "yahoo-finance-mcp/get_recommendations",
+   "yahoo-finance-mcp/get_stock_actions",
+   "yahoo-finance-mcp/get_yahoo_finance_news",
+   "mcprice-mcp/get_price",
+   "mcprice-mcp/get_prices_bulk",
+   "mcprice-mcp/revolut_price_check",
+   "mcprice-mcp/technical_signals",
+   "world-intel-mcp/intel_forex_timeseries"
+  ],
+  "fin.technicals": [
+   "alpha-vantage-mcp/STOCH",
+   "alpha-vantage-mcp/MACD",
+   "alpha-vantage-mcp/RSI",
+   "alpha-vantage-mcp/BBANDS",
+   "alpha-vantage-mcp/TIME_SERIES_INTRADAY",
+   "alpha-vantage-mcp/CRYPTO_INTRADAY",
+   "alpha-vantage-mcp/EMA",
+   "alpha-vantage-mcp/FX_INTRADAY",
+   "alpha-vantage-mcp/SMA",
+   "alpha-vantage-mcp/VWAP",
+   "alpha-vantage-mcp/ADX",
+   "alpha-vantage-mcp/ATR",
+   "alpha-vantage-mcp/TIME_SERIES_DAILY",
+   "alpha-vantage-mcp/TIME_SERIES_MONTHLY",
+   "alpha-vantage-mcp/TIME_SERIES_MONTHLY_ADJUSTED",
+   "alpha-vantage-mcp/TIME_SERIES_WEEKLY",
+   "alpha-vantage-mcp/TIME_SERIES_WEEKLY_ADJUSTED",
+   "tiingo-mcp/get_equity_intraday_prices",
+   "tiingo-mcp/get_intraday_prices",
+   "alpha-vantage-mcp/FX_DAILY",
+   "alpha-vantage-mcp/TIME_SERIES_DAILY_ADJUSTED",
+   "alpha-vantage-mcp/DIGITAL_CURRENCY_DAILY",
+   "alpha-vantage-mcp/DIGITAL_CURRENCY_MONTHLY",
+   "alpha-vantage-mcp/DIGITAL_CURRENCY_WEEKLY",
+   "alpha-vantage-mcp/FX_MONTHLY",
+   "alpha-vantage-mcp/FX_WEEKLY",
+   "tiingo-mcp/get_boats_prices",
+   "tiingo-mcp/get_crypto_yield_metrics",
+   "alpha-vantage-mcp/GLOBAL_QUOTE",
+   "alpha-vantage-mcp/INSIDER_TRANSACTIONS",
+   "alpha-vantage-mcp/INSTITUTIONAL_HOLDINGS",
+   "alpha-vantage-mcp/MARKET_STATUS",
+   "alpha-vantage-mcp/REALTIME_BULK_BID_ASK_PRICES",
+   "alpha-vantage-mcp/REALTIME_BULK_QUOTES",
+   "alpha-vantage-mcp/SYMBOL_SEARCH",
+   "alpha-vantage-mcp/TOP_GAINERS_LOSERS",
+   "marketstack-mcp/get_intraday_data",
+   "mcprice-mcp/technical_signals",
+   "mcprice-mcp/options_chain"
+  ],
+  "geo.country_risk": [
+   "world-intel-mcp/intel_sanctions_search",
+   "world-intel-mcp/intel_acled_events",
+   "world-intel-mcp/intel_news_feed",
+   "worldmonitor/get_conflict_events",
+   "world-intel-mcp/intel_aoi_brief",
+   "world-intel-mcp/intel_aoi_changes",
+   "world-intel-mcp/intel_country_dossier",
+   "world-intel-mcp/intel_news_clusters",
+   "world-intel-mcp/intel_risk_scores",
+   "world-intel-mcp/intel_situation_brief",
+   "world-intel-mcp/intel_social_signals",
+   "world-intel-mcp/intel_ai_datacenters",
+   "world-intel-mcp/intel_ai_releases",
+   "world-intel-mcp/intel_aircraft_batch",
+   "world-intel-mcp/intel_aircraft_details",
+   "world-intel-mcp/intel_airport_delays",
+   "world-intel-mcp/intel_alert_digest",
+   "world-intel-mcp/intel_aoi_define",
+   "world-intel-mcp/intel_aoi_define_corridor",
+   "world-intel-mcp/intel_aoi_define_polygon",
+   "world-intel-mcp/intel_aoi_delete",
+   "world-intel-mcp/intel_aoi_digest",
+   "world-intel-mcp/intel_aoi_escalation",
+   "world-intel-mcp/intel_aoi_list",
+   "world-intel-mcp/intel_aoi_update",
+   "world-intel-mcp/intel_aviation_domestic",
+   "world-intel-mcp/intel_bgp_status",
+   "world-intel-mcp/intel_bond_indices",
+   "world-intel-mcp/intel_btc_technicals",
+   "world-intel-mcp/intel_cable_health",
+   "world-intel-mcp/intel_cascade_analysis",
+   "world-intel-mcp/intel_classify_event",
+   "world-intel-mcp/intel_climate_anomalies",
+   "world-intel-mcp/intel_cloud_regions",
+   "world-intel-mcp/intel_collect",
+   "world-intel-mcp/intel_commodity_quotes",
+   "world-intel-mcp/intel_company_filings",
+   "world-intel-mcp/intel_country_brief",
+   "world-intel-mcp/intel_country_stocks",
+   "world-intel-mcp/intel_critical_minerals",
+   "world-intel-mcp/intel_cross_correlate",
+   "world-intel-mcp/intel_crypto_quotes",
+   "world-intel-mcp/intel_cyber_threats",
+   "world-intel-mcp/intel_cyclones",
+   "world-intel-mcp/intel_daily_digest",
+   "world-intel-mcp/intel_disaster_alerts",
+   "world-intel-mcp/intel_displacement_summary",
+   "world-intel-mcp/intel_domain_summary",
+   "world-intel-mcp/intel_election_calendar",
+   "world-intel-mcp/intel_electricity_rates",
+   "world-intel-mcp/intel_energy_prices",
+   "world-intel-mcp/intel_environmental_events",
+   "world-intel-mcp/intel_etf_flows",
+   "world-intel-mcp/intel_extract_entities",
+   "world-intel-mcp/intel_financial_centers",
+   "world-intel-mcp/intel_fleet_report",
+   "world-intel-mcp/intel_focal_points",
+   "world-intel-mcp/intel_fred_series",
+   "world-intel-mcp/intel_gas_prices",
+   "world-intel-mcp/intel_gdelt_search",
+   "world-intel-mcp/intel_generate_report",
+   "world-intel-mcp/intel_hacker_news",
+   "world-intel-mcp/intel_hotspot_escalation",
+   "world-intel-mcp/intel_humanitarian_summary",
+   "world-intel-mcp/intel_instability_index",
+   "world-intel-mcp/intel_jtwc_cyclones",
+   "world-intel-mcp/intel_keyword_spikes",
+   "world-intel-mcp/intel_launch_schedule",
+   "world-intel-mcp/intel_macro_composite",
+   "world-intel-mcp/intel_macro_signals",
+   "world-intel-mcp/intel_major_crosses",
+   "world-intel-mcp/intel_market_quotes",
+   "world-intel-mcp/intel_meteoalarm_alerts",
+   "world-intel-mcp/intel_military_bases",
+   "world-intel-mcp/intel_military_flights",
+   "world-intel-mcp/intel_military_surge",
+   "world-intel-mcp/intel_nav_warnings",
+   "world-intel-mcp/intel_nuclear_facilities",
+   "world-intel-mcp/intel_nuclear_monitor",
+   "world-intel-mcp/intel_pipelines",
+   "world-intel-mcp/intel_population_exposure",
+   "world-intel-mcp/intel_prediction_markets",
+   "world-intel-mcp/intel_recent_8k",
+   "world-intel-mcp/intel_residential_natgas",
+   "world-intel-mcp/intel_sector_heatmap",
+   "world-intel-mcp/intel_service_status",
+   "world-intel-mcp/intel_shipping_index",
+   "world-intel-mcp/intel_signal_convergence",
+   "world-intel-mcp/intel_signal_summary",
+   "world-intel-mcp/intel_similar_events",
+   "world-intel-mcp/intel_space_weather",
+   "world-intel-mcp/intel_spaceports",
+   "world-intel-mcp/intel_stablecoin_status",
+   "world-intel-mcp/intel_status",
+   "world-intel-mcp/intel_stock_exchanges",
+   "world-intel-mcp/intel_strategic_ports",
+   "world-intel-mcp/intel_strategic_posture",
+   "world-intel-mcp/intel_temporal_anomalies",
+   "world-intel-mcp/intel_theater_posture",
+   "world-intel-mcp/intel_timeline",
+   "world-intel-mcp/intel_trade_routes",
+   "world-intel-mcp/intel_traffic_flow",
+   "world-intel-mcp/intel_traffic_incidents",
+   "world-intel-mcp/intel_trend_detection",
+   "world-intel-mcp/intel_ucdp_events",
+   "world-intel-mcp/intel_undersea_cables",
+   "world-intel-mcp/intel_usa_spending",
+   "world-intel-mcp/intel_usni_fleet",
+   "world-intel-mcp/intel_vector_stats",
+   "world-intel-mcp/intel_vessel_snapshot",
+   "world-intel-mcp/intel_volcano_activity",
+   "world-intel-mcp/intel_weather_alerts",
+   "world-intel-mcp/intel_webcams",
+   "world-intel-mcp/intel_weekly_trends",
+   "world-intel-mcp/intel_wildfires",
+   "world-intel-mcp/intel_world_brief",
+   "world-intel-mcp/intel_yield_curve",
+   "worldmonitor/get_country_risk",
+   "worldmonitor/get_sanctions_data"
+  ],
+  "gov.census": [
+   "census-mcp/fetch-aggregate-data",
+   "census-mcp/search-data-tables",
+   "census-mcp/list-datasets",
+   "census-mcp/fetch-dataset-geography",
+   "census-mcp/resolve-geography-fips",
+   "worldmonitor/get_demographics_capability"
+  ],
+  "gov.federal_documents": [
+   "govinfo-mcp/searchGovInfo",
+   "govinfo-mcp/describePackageOrGranule",
+   "legismcp/daily-congressional-record"
+  ],
+  "integrity.fact_check": [
+   "crewai-fact-verification-mcp/deep_fact_check",
+   "news-fact-checker-mcp/fact_check_headline",
+   "crewai-fact-verification-mcp/get_history_summary",
+   "simple-fact-checker-mcp/fact_check",
+   "crewai-fact-verification-mcp/check_specific_statistic",
+   "crewai-fact-verification-mcp/quick_verify",
+   "research-validator-mcp/verify_claim"
+  ],
+  "integrity.mcp_compliance": [
+   "mcp-spec-validator/mcp_compliance_test",
+   "mcp-spec-validator/mcp_compliance_explain"
+  ],
+  "integrity.research_validation": [
+   "research-validator-mcp/browse_page",
+   "research-validator-mcp/evidence_report",
+   "research-validator-mcp/list_providers",
+   "research-validator-mcp/llm_context",
+   "research-validator-mcp/search_web"
+  ],
+  "integrity.source_credibility": [
+   "cred1-mcp/batch_check",
+   "cred1-mcp/check_domain",
+   "cred1-mcp/get_categories",
+   "cred1-mcp/get_stats",
+   "cred1-mcp/search_domains"
+  ],
+  "media.design_extraction": [
+   "miromiro-mcp/extract_design_tokens",
+   "miromiro-mcp/extract_svgs",
+   "miromiro-mcp/extract_fonts",
+   "miromiro-mcp/extract_lottie",
+   "miromiro-api/fonts",
+   "miromiro-api/lottie",
+   "miromiro-api/svg",
+   "miromiro-mcp/extract_brand",
+   "miromiro-mcp/extract_code",
+   "miromiro-api/extract",
+   "miromiro-mcp/extract_assets",
+   "miromiro-mcp/extract_audio",
+   "miromiro-mcp/extract_videos",
+   "miromiro-api/audio",
+   "miromiro-api/brand",
+   "miromiro-api/code",
+   "miromiro-api/images",
+   "miromiro-api/videos"
+  ],
+  "media.render": [
+   "crawlbase-mcp/crawl_screenshot",
+   "customjs-api/html-to-pdf",
+   "customjs-api/markdown-to-pdf",
+   "customjs-mcp/customjs_html_to_pdf",
+   "customjs-mcp/customjs_markdown_to_pdf",
+   "customjs-mcp/customjs_screenshot",
+   "customjs-api/screenshot",
+   "customjs-mcp/customjs_help",
+   "notte-mcp/page_screenshot",
+   "customjs-api/call-stored-function",
+   "customjs-api/run-javascript",
+   "customjs-mcp/customjs_delete_html_page",
+   "customjs-mcp/customjs_host_html_page",
+   "customjs-mcp/customjs_list_html_pages",
+   "customjs-mcp/customjs_run_code",
+   "customjs-pages/list-pages",
+   "customjs-pages/update-page",
+   "customjs-pages/upload-page"
+  ],
+  "media.social_content": [
+   "viralsky-mcp/generate_image",
+   "viralsky-api/generate-image",
+   "viralsky-api/generate-news",
+   "viralsky-api/generate-ideas",
+   "viralsky-api/generate-thread",
+   "viralsky-mcp/generate_ideas",
+   "viralsky-mcp/generate_news",
+   "viralsky-mcp/generate_thread"
+  ],
+  "media.speech": [
+   "narrateai-mcp/generate_narration_script",
+   "blitzreels-mcp/generation_voiceover_create",
+   "narrateai-mcp/narrate_video_full",
+   "narrateai-mcp/update_transcript",
+   "anytospeech-mcp/speech_to_speech",
+   "anytospeech-mcp/voice_clone",
+   "anytospeech-mcp/voice_design_publish",
+   "narrateai-mcp/abandon_job",
+   "narrateai-mcp/batch_dub",
+   "narrateai-mcp/batch_generate_scripts",
+   "narrateai-mcp/continue_to_full_video",
+   "narrateai-mcp/dub_video_full",
+   "narrateai-mcp/generate_document",
+   "narrateai-mcp/get_job_result",
+   "narrateai-mcp/get_upload_url",
+   "narrateai-mcp/list_videos",
+   "narrateai-mcp/narrate_batch"
+  ],
+  "media.transcription": [
+   "anytospeech-mcp/transcription_create",
+   "anytospeech-mcp/transcription_summarize",
+   "anytospeech-mcp/podcast_from_file",
+   "anytospeech-mcp/podcast_generate",
+   "anytospeech-mcp/podcast_series_plan",
+   "anytospeech-mcp/translation_audio",
+   "anytospeech-mcp/translation_image",
+   "blitzreels-mcp/media_transcript_get",
+   "narrateai-mcp/batch_transcribe",
+   "narrateai-mcp/transcribe_and_translate",
+   "narrateai-mcp/transcribe_video",
+   "narrateai-mcp/update_transcript",
+   "anytospeech-mcp/speech_from_document",
+   "anytospeech-mcp/speech_from_image",
+   "anytospeech-mcp/speech_multi_speaker",
+   "anytospeech-mcp/speech_synthesize",
+   "narrateai-mcp/translate_existing_video",
+   "alpha-vantage-mcp/EARNINGS_CALL_TRANSCRIPT",
+   "anytospeech-mcp/speech_to_speech",
+   "anytospeech-mcp/voice_clone",
+   "anytospeech-mcp/voice_design_publish",
+   "narrateai-mcp/abandon_job",
+   "narrateai-mcp/batch_dub",
+   "narrateai-mcp/batch_generate_scripts",
+   "narrateai-mcp/continue_to_full_video",
+   "narrateai-mcp/dub_video_full",
+   "narrateai-mcp/generate_document",
+   "narrateai-mcp/get_job_result",
+   "narrateai-mcp/get_upload_url",
+   "narrateai-mcp/list_videos",
+   "narrateai-mcp/narrate_batch"
+  ],
+  "media.video": [
+   "blitzreels-mcp/clips_create",
+   "blitzreels-mcp/clips_get",
+   "blitzreels-mcp/clips_manage",
+   "blitzreels-mcp/clips_presets_list",
+   "blitzreels-mcp/timeline_media_add",
+   "blitzreels-mcp/update_timeline_clip",
+   "blitzreels-mcp/exports_start",
+   "blitzreels-mcp/generation_faceless_create",
+   "blitzreels-mcp/projects_create",
+   "blitzreels-mcp/projects_get",
+   "blitzreels-mcp/add_text_overlay",
+   "blitzreels-mcp/add_transition",
+   "blitzreels-mcp/captions_themes_list",
+   "blitzreels-mcp/carousels_compile",
+   "blitzreels-mcp/carousels_preview",
+   "blitzreels-mcp/delete_timeline_items",
+   "blitzreels-mcp/exports_list",
+   "blitzreels-mcp/generation_image_create",
+   "blitzreels-mcp/generation_jobs_get",
+   "blitzreels-mcp/generation_music_create",
+   "blitzreels-mcp/generation_options_list",
+   "blitzreels-mcp/generation_plan_brief",
+   "blitzreels-mcp/generation_video_create",
+   "blitzreels-mcp/media_assets_get",
+   "blitzreels-mcp/media_import_inspect",
+   "blitzreels-mcp/media_import_url",
+   "blitzreels-mcp/media_list",
+   "blitzreels-mcp/media_upload_file",
+   "blitzreels-mcp/media_upload_finish",
+   "blitzreels-mcp/media_upload_start",
+   "blitzreels-mcp/projects_inspect",
+   "blitzreels-mcp/projects_list",
+   "blitzreels-mcp/series_list",
+   "blitzreels-mcp/story_kits_list",
+   "blitzreels-mcp/timeline_audio_add",
+   "blitzreels-mcp/timeline_edit_apply",
+   "blitzreels-mcp/workflow_runs_create",
+   "blitzreels-mcp/workflows_list"
+  ],
+  "media.voice_practice": [
+   "toughtongue-mcp/create_scenario",
+   "toughtongue-mcp/create_scenario_access_token",
+   "toughtongue-mcp/create_self_scenario_access_token",
+   "toughtongue-mcp/create_session",
+   "toughtongue-mcp/create_sip_batch",
+   "toughtongue-mcp/create_sip_call",
+   "toughtongue-mcp/delete_meeting_bot",
+   "toughtongue-mcp/delete_sip_call",
+   "toughtongue-mcp/generate_scenario",
+   "toughtongue-mcp/get_analytics",
+   "toughtongue-mcp/get_collection",
+   "toughtongue-mcp/get_scenario",
+   "toughtongue-mcp/get_session",
+   "toughtongue-mcp/get_sessions_batch",
+   "toughtongue-mcp/list_collections",
+   "toughtongue-mcp/list_meeting_bots",
+   "toughtongue-mcp/list_organizations",
+   "toughtongue-mcp/list_scenarios",
+   "toughtongue-mcp/list_sessions",
+   "toughtongue-mcp/list_sip_calls",
+   "toughtongue-mcp/list_sip_trunks",
+   "toughtongue-mcp/post_process_session",
+   "toughtongue-mcp/schedule_meeting_bot",
+   "toughtongue-mcp/update_scenario"
+  ],
+  "news.events": [
+   "newsmcp/news",
+   "newsmcp/check_coverage",
+   "news-fact-checker-mcp/fact_check_headline",
+   "newsmcp/check_limits",
+   "newsmcp/get_story",
+   "newzai/get_news_headlines"
+  ],
+  "news.regional": [
+   "newzai/get_full_article",
+   "newzai/get_news_by_category",
+   "newzai/get_news_by_preference",
+   "newzai/get_related_news",
+   "newzai/search_news"
+  ],
+  "people.contacts": [
+   "apollo-mcp/apollo_contacts_create",
+   "google-people-mcp/search_contacts",
+   "google-people-mcp/search_directory_people",
+   "apollo-mcp/apollo_mixed_people_api_search",
+   "apollo-mcp/apollo_analytics_sync_report",
+   "apollo-mcp/apollo_email_accounts_index",
+   "apollo-mcp/apollo_emailer_campaigns_remove_or_stop_contact_ids",
+   "apollo-mcp/apollo_emailer_campaigns_search",
+   "apollo-mcp/apollo_organizations_bulk_enrich",
+   "apollo-mcp/apollo_organizations_enrich",
+   "apollo-mcp/apollo_people_bulk_match"
+  ],
+  "people.exposure": [
+   "databroker-optout-mcp/footprint_get_broker",
+   "databroker-optout-mcp/footprint_list_brokers",
+   "databroker-optout-mcp/footprint_add_person",
+   "databroker-optout-mcp/footprint_broker_check",
+   "databroker-optout-mcp/footprint_broker_remove",
+   "databroker-optout-mcp/footprint_list_persons",
+   "databroker-optout-mcp/footprint_status",
+   "databroker-optout-mcp/footprint_breach_check",
+   "databroker-optout-mcp/footprint_broker_stats",
+   "databroker-optout-mcp/footprint_dark_web_monitor",
+   "databroker-optout-mcp/footprint_exposure_report",
+   "databroker-optout-mcp/footprint_get_person",
+   "databroker-optout-mcp/footprint_google_dork",
+   "databroker-optout-mcp/footprint_protect",
+   "databroker-optout-mcp/footprint_removal_status",
+   "databroker-optout-mcp/footprint_scan",
+   "databroker-optout-mcp/footprint_schedule_status",
+   "databroker-optout-mcp/footprint_social_audit",
+   "databroker-optout-mcp/footprint_update_person",
+   "databroker-optout-mcp/footprint_username_search",
+   "databroker-optout-mcp/footprint_verify_removals"
+  ],
+  "people.linkedin_actions": [
+   "exa-mcp/linkedin_search_exa",
+   "linkedin-session-mcp/connect_with_person",
+   "linkedin-session-mcp/get_company_employees",
+   "linkedin-session-mcp/get_person_profile",
+   "linkedin-session-mcp/get_sidebar_profiles",
+   "linkedin-session-mcp/get_company_posts",
+   "linkedin-session-mcp/get_job_details",
+   "linkedin-session-mcp/get_my_profile",
+   "linkedin-session-mcp/search_people",
+   "linkedin-session-mcp/search_posts",
+   "linkedin-session-mcp/send_message",
+   "apollo-mcp/apollo_people_match",
+   "linkedin-session-mcp/get_company_profile",
+   "linkedin-session-mcp/get_conversation",
+   "linkedin-session-mcp/get_feed",
+   "linkedin-session-mcp/get_inbox",
+   "linkedin-session-mcp/get_saved_jobs",
+   "linkedin-session-mcp/search_companies",
+   "linkedin-session-mcp/search_jobs",
+   "linkedin-session-mcp/close_session",
+   "linkedin-session-mcp/search_conversations"
+  ],
+  "people.profiles": [
+   "linkedin-session-mcp/get_company_employees",
+   "pearch-mcp/search_company_leads",
+   "pearch-mcp/search_people",
+   "herohunt-mcp/people_search",
+   "herohunt-mcp/people_search_paginate",
+   "pearch-mcp/get_profile",
+   "apollo-mcp/apollo_emailer_campaigns_add_contact_ids",
+   "apollo-mcp/apollo_mixed_companies_search",
+   "apollo-mcp/apollo_mixed_people_api_search"
+  ],
+  "people.prospecting": [
+   "sitebeacon-api/get-crm-lead",
+   "sitebeacon-api/list-crm-leads",
+   "fuse-mcp/prospect_lists",
+   "fuse-mcp/analytics",
+   "fuse-mcp/campaigns",
+   "fuse-mcp/agents",
+   "fuse-mcp/inbox",
+   "fuse-mcp/integrations",
+   "fuse-mcp/power_dialer",
+   "fuse-mcp/prospect_search",
+   "fuse-mcp/research",
+   "fuse-mcp/smart_actions",
+   "fuse-mcp/website_intent",
+   "sitebeacon-api/ai-visibility",
+   "sitebeacon-api/analyze-lead",
+   "sitebeacon-api/enrich-lead",
+   "sitebeacon-api/find-contact",
+   "sitebeacon-api/get-lead",
+   "sitebeacon-api/get-search",
+   "sitebeacon-api/list-searches",
+   "sitebeacon-api/save-lead",
+   "sitebeacon-api/search-leads",
+   "sitebeacon-api/set-lead-status",
+   "sitebeacon-api/update-lead"
+  ],
+  "policy.legislation": [
+   "legismcp/list-recent-bills",
+   "legismcp/analyze-bill",
+   "legismcp/get-bill",
+   "legismcp/govinfo-bill-text",
+   "legismcp/list-house-votes",
+   "legismcp/recent-summaries",
+   "legismcp/list-committees",
+   "legismcp/list-enacted-laws",
+   "legismcp/congress-summary",
+   "legismcp/list-hearings",
+   "legismcp/subresource",
+   "legismcp/member-search",
+   "legismcp/trending-bills",
+   "legismcp/member-details",
+   "legismcp/list-nominations",
+   "legismcp/daily-congressional-record"
+  ],
+  "research.academic_search": [
+   "paperguide-api/search"
+  ],
+  "research.biomedical": [
+   "pubmed-mcp/pubmed_search_articles",
+   "pubmed-mcp/pubmed_fetch_articles",
+   "pubmed-mcp/pubmed_spell_check",
+   "pubmed-mcp/pubmed_europepmc_search",
+   "pubmed-mcp/pubmed_fetch_fulltext",
+   "pubmed-mcp/pubmed_format_citations",
+   "pubmed-mcp/pubmed_convert_ids",
+   "pubmed-mcp/pubmed_find_related",
+   "pubmed-mcp/pubmed_lookup_citation",
+   "world-intel-mcp/intel_disease_outbreaks",
+   "pubmed-mcp/pubmed_europepmc_fetch",
+   "pubmed-mcp/pubmed_lookup_mesh"
+  ],
+  "research.citations": [
+   "google-scholar-mcp/get_author_profile",
+   "google-scholar-mcp/search_author",
+   "google-scholar-mcp/get_citations",
+   "google-scholar-mcp/advanced_search",
+   "google-scholar-mcp/download_paper",
+   "google-scholar-mcp/get_related_articles",
+   "google-scholar-mcp/search_publications",
+   "google-scholar-mcp/generate_bibtex",
+   "google-scholar-mcp/list_papers",
+   "google-scholar-mcp/read_paper"
+  ],
+  "research.preprints": [
+   "arxiv-mcp/export_citations",
+   "arxiv-mcp/search_papers",
+   "arxiv-mcp/citation_graph",
+   "arxiv-mcp/download_paper",
+   "arxiv-mcp/get_abstract",
+   "arxiv-mcp/list_papers",
+   "arxiv-mcp/watch_topic",
+   "arxiv-mcp/get_paper_latex",
+   "arxiv-mcp/get_paper_latex_section",
+   "arxiv-mcp/get_paper_outline",
+   "arxiv-mcp/list_paper_latex_sections",
+   "arxiv-mcp/read_paper",
+   "arxiv-mcp/read_paper_section",
+   "arxiv-mcp/search_paper_text",
+   "arxiv-mcp/semantic_search",
+   "world-intel-mcp/intel_arxiv_papers",
+   "arxiv-mcp/check_alerts",
+   "arxiv-mcp/list_watches",
+   "arxiv-mcp/reindex",
+   "arxiv-mcp/unwatch_topic"
+  ],
+  "safety.telemetry": [
+   "shadowbroker-mcp/get_telemetry",
+   "shadowbroker-mcp/get_slow_telemetry",
+   "shadowbroker-mcp/place_pin",
+   "shadowbroker-mcp/search_telemetry",
+   "shadowbroker-mcp/show_satellite",
+   "shadowbroker-mcp/entity_expand",
+   "shadowbroker-mcp/find_flights",
+   "shadowbroker-mcp/find_ships",
+   "shadowbroker-mcp/add_watch",
+   "shadowbroker-mcp/brief_area",
+   "shadowbroker-mcp/cast_vote",
+   "shadowbroker-mcp/channel_status",
+   "shadowbroker-mcp/clear_analysis_zones",
+   "shadowbroker-mcp/clear_watches",
+   "shadowbroker-mcp/correlate_entity",
+   "shadowbroker-mcp/create_layer",
+   "shadowbroker-mcp/delete_analysis_zone",
+   "shadowbroker-mcp/delete_layer",
+   "shadowbroker-mcp/delete_pin",
+   "shadowbroker-mcp/ensure_infonet_ready",
+   "shadowbroker-mcp/entities_near",
+   "shadowbroker-mcp/find_entity",
+   "shadowbroker-mcp/get_ai_pins",
+   "shadowbroker-mcp/get_correlations",
+   "shadowbroker-mcp/get_entity_profile",
+   "shadowbroker-mcp/get_entity_trail",
+   "shadowbroker-mcp/get_layer_slice",
+   "shadowbroker-mcp/get_layers",
+   "shadowbroker-mcp/get_prediction_markets",
+   "shadowbroker-mcp/get_report",
+   "shadowbroker-mcp/get_sigint_totals",
+   "shadowbroker-mcp/get_summary",
+   "shadowbroker-mcp/gt_analyze",
+   "shadowbroker-mcp/gt_backtest",
+   "shadowbroker-mcp/gt_dossier",
+   "shadowbroker-mcp/gt_micro_rolling",
+   "shadowbroker-mcp/gt_risk_heatmap",
+   "shadowbroker-mcp/gt_rolling_backtest",
+   "shadowbroker-mcp/gt_rolling_freeze",
+   "shadowbroker-mcp/gt_rolling_label",
+   "shadowbroker-mcp/gt_top_alerts",
+   "shadowbroker-mcp/infonet_status",
+   "shadowbroker-mcp/inject_data",
+   "shadowbroker-mcp/join_infonet_swarm",
+   "shadowbroker-mcp/list_analysis_zones",
+   "shadowbroker-mcp/list_gates",
+   "shadowbroker-mcp/list_watches",
+   "shadowbroker-mcp/place_analysis_zone",
+   "shadowbroker-mcp/poll_dms",
+   "shadowbroker-mcp/post_gate_message",
+   "shadowbroker-mcp/read_gate_messages",
+   "shadowbroker-mcp/refresh_feed",
+   "shadowbroker-mcp/remove_watch",
+   "shadowbroker-mcp/route_query",
+   "shadowbroker-mcp/run_playbook",
+   "shadowbroker-mcp/sar_anomalies_near",
+   "shadowbroker-mcp/sar_anomalies_recent",
+   "shadowbroker-mcp/sar_aoi_add",
+   "shadowbroker-mcp/sar_aoi_list",
+   "shadowbroker-mcp/sar_aoi_remove",
+   "shadowbroker-mcp/sar_coverage_for_aoi",
+   "shadowbroker-mcp/sar_focus_aoi",
+   "shadowbroker-mcp/sar_pin_click",
+   "shadowbroker-mcp/sar_pin_from_anomaly",
+   "shadowbroker-mcp/sar_scene_search",
+   "shadowbroker-mcp/sar_status",
+   "shadowbroker-mcp/sar_watch_anomaly",
+   "shadowbroker-mcp/search_news",
+   "shadowbroker-mcp/send_dm",
+   "shadowbroker-mcp/show_sentinel",
+   "shadowbroker-mcp/take_snapshot",
+   "shadowbroker-mcp/timemachine_config",
+   "shadowbroker-mcp/timemachine_list",
+   "shadowbroker-mcp/timemachine_playback",
+   "shadowbroker-mcp/track_entity",
+   "shadowbroker-mcp/update_layer",
+   "shadowbroker-mcp/watch_area",
+   "shadowbroker-mcp/what_changed"
+  ],
+  "social.research": [
+   "search1api-mcp/trending",
+   "news-fact-checker-mcp/get_trending_topics",
+   "localtry-mcp/run_social_research",
+   "world-intel-mcp/intel_trending_keywords",
+   "world-intel-mcp/intel_trending_repos"
+  ],
+  "threat.monitoring": [
+   "worldmonitor/get_natural_disasters",
+   "worldmonitor/get_conflict_events",
+   "worldmonitor/get_infrastructure_status",
+   "worldmonitor/get_country_coverage",
+   "worldmonitor/get_population_exposure",
+   "worldmonitor/get_signal_convergence",
+   "world-intel-mcp/intel_unrest_events",
+   "worldmonitor/extract_entities",
+   "worldmonitor/get_alert_digest",
+   "worldmonitor/get_country_risk",
+   "worldmonitor/get_cyber_threats",
+   "worldmonitor/get_displacement_data",
+   "worldmonitor/get_hotspot_escalation",
+   "worldmonitor/get_news_clusters",
+   "worldmonitor/get_test_site_seismicity",
+   "world-intel-mcp/intel_earthquakes",
+   "world-intel-mcp/intel_internet_outages",
+   "worldmonitor/analyze_situation",
+   "worldmonitor/classify_event",
+   "worldmonitor/generate_forecasts",
+   "worldmonitor/get_airspace",
+   "worldmonitor/get_aviation_status",
+   "worldmonitor/get_china_decision_signals",
+   "worldmonitor/get_chokepoint_dependencies",
+   "worldmonitor/get_chokepoint_status",
+   "worldmonitor/get_climate_data",
+   "worldmonitor/get_commodity_geo",
+   "worldmonitor/get_company_intelligence",
+   "worldmonitor/get_consumer_prices",
+   "worldmonitor/get_country_brief",
+   "worldmonitor/get_country_macro",
+   "worldmonitor/get_defense_industrial_base",
+   "worldmonitor/get_economic_data",
+   "worldmonitor/get_energy_intelligence",
+   "worldmonitor/get_eu_housing_cycle",
+   "worldmonitor/get_eu_industrial_production",
+   "worldmonitor/get_eu_quarterly_gov_debt",
+   "worldmonitor/get_five_factor_scorecard",
+   "worldmonitor/get_focal_points",
+   "worldmonitor/get_food_stocks",
+   "worldmonitor/get_forecast_predictions",
+   "worldmonitor/get_forecast_scorecard",
+   "worldmonitor/get_imd_cyclone_marine",
+   "worldmonitor/get_intel_timeline",
+   "worldmonitor/get_keyword_spikes",
+   "worldmonitor/get_maritime_activity",
+   "worldmonitor/get_market_data",
+   "worldmonitor/get_military_posture",
+   "worldmonitor/get_military_surge",
+   "worldmonitor/get_mineral_production",
+   "worldmonitor/get_news_intelligence",
+   "worldmonitor/get_positive_events",
+   "worldmonitor/get_prediction_markets",
+   "worldmonitor/get_procurement_opportunities",
+   "worldmonitor/get_radiation_data",
+   "worldmonitor/get_research_signals",
+   "worldmonitor/get_resilience_indicators",
+   "worldmonitor/get_similar_events",
+   "worldmonitor/get_social_velocity",
+   "worldmonitor/get_sources",
+   "worldmonitor/get_supply_chain_data",
+   "worldmonitor/get_supply_vulnerabilities",
+   "worldmonitor/get_tariff_trends",
+   "worldmonitor/get_temporal_anomalies",
+   "worldmonitor/get_toronto_calls_attended",
+   "worldmonitor/get_toronto_reported_occurrences",
+   "worldmonitor/get_world_brief",
+   "worldmonitor/get_wto_trade_flows",
+   "worldmonitor/list_five_factor_scorecards",
+   "worldmonitor/list_x_feed",
+   "worldmonitor/search_flight_prices_by_date",
+   "worldmonitor/search_flights",
+   "worldmonitor/search_intel_history",
+   "worldmonitor/simulate_infrastructure_cascade"
+  ],
+  "web.answer": [
+   "fuse-mcp/deep_research_start",
+   "perplexity-mcp/perplexity_ask",
+   "perplexity-mcp/perplexity_reason",
+   "perplexity-mcp/perplexity_research",
+   "perplexity-mcp/perplexity_search",
+   "fuse-mcp/deep_research_status"
+  ],
+  "web.browser_session": [
+   "rtrvr-mcp/agent",
+   "rtrvr-mcp/scrape",
+   "rtrvr-mcp/cloud_agent",
+   "rtrvr-mcp/cloud_scrape",
+   "notte-mcp/agent_start",
+   "notte-mcp/agent_status",
+   "notte-mcp/agent_stop",
+   "notte-mcp/anything_start",
+   "notte-mcp/download_session_file",
+   "notte-mcp/function_create",
+   "notte-mcp/function_run_start",
+   "notte-mcp/get_script",
+   "notte-mcp/get_session_script",
+   "notte-mcp/list_agents",
+   "notte-mcp/list_functions",
+   "notte-mcp/list_session_files",
+   "notte-mcp/list_sessions",
+   "notte-mcp/page_execute",
+   "notte-mcp/page_observe",
+   "notte-mcp/persona_create",
+   "notte-mcp/profile_create",
+   "notte-mcp/profile_list",
+   "notte-mcp/search_web",
+   "notte-mcp/session_cookies_set",
+   "notte-mcp/session_network_logs",
+   "notte-mcp/session_replay",
+   "notte-mcp/session_status",
+   "notte-mcp/session_stop",
+   "notte-mcp/upload_session_file",
+   "rtrvr-api/agent",
+   "rtrvr-mcp/check_results",
+   "rtrvr-mcp/crawl_and_extract_from_tab",
+   "rtrvr-mcp/extract_from_tab",
+   "rtrvr-mcp/get_browser_tabs",
+   "rtrvr-mcp/get_page_data",
+   "rtrvr-mcp/get_skill",
+   "rtrvr-mcp/list",
+   "rtrvr-mcp/list_devices",
+   "rtrvr-mcp/list_skills",
+   "rtrvr-mcp/replay_workflow"
+  ],
+  "web.page_read": [
+   "notte-mcp/page_scrape",
+   "notte-mcp/scrape_from_html",
+   "search1api-mcp/sitemap",
+   "notte-mcp/scrape_webpage",
+   "rtrvr-mcp/cloud_scrape",
+   "rtrvr-mcp/scrape",
+   "search1api-mcp/crawl",
+   "customjs-api/scrape",
+   "customjs-mcp/customjs_scrape_html"
+  ],
+  "web.proxy_read": [
+   "notte-mcp/scrape_webpage",
+   "notte-mcp/session_start",
+   "crawlbase-mcp/crawl",
+   "crawlbase-mcp/crawl_markdown",
+   "crawlbase-mcp/storage_bulk_delete",
+   "crawlbase-mcp/storage_bulk_get",
+   "crawlbase-mcp/storage_count",
+   "crawlbase-mcp/storage_delete",
+   "crawlbase-mcp/storage_get",
+   "crawlbase-mcp/storage_list",
+   "notte-mcp/agent_start",
+   "notte-mcp/agent_status",
+   "notte-mcp/agent_stop",
+   "notte-mcp/anything_start",
+   "notte-mcp/download_session_file",
+   "notte-mcp/function_create",
+   "notte-mcp/function_run_start",
+   "notte-mcp/get_script",
+   "notte-mcp/get_session_script",
+   "notte-mcp/list_agents",
+   "notte-mcp/list_functions",
+   "notte-mcp/list_session_files",
+   "notte-mcp/list_sessions",
+   "notte-mcp/page_execute",
+   "notte-mcp/page_observe",
+   "notte-mcp/persona_create",
+   "notte-mcp/profile_create",
+   "notte-mcp/profile_list",
+   "notte-mcp/search_web",
+   "notte-mcp/session_cookies_set",
+   "notte-mcp/session_network_logs",
+   "notte-mcp/session_replay",
+   "notte-mcp/session_status",
+   "notte-mcp/session_stop",
+   "notte-mcp/upload_session_file"
+  ],
+  "web.search": [
+   "exa-mcp/web_search_exa",
+   "exa-mcp/web_search_advanced_exa",
+   "parallel-search-mcp/web_search",
+   "exa-mcp/deep_search_exa",
+   "exa-mcp/company_research_exa",
+   "exa-mcp/get_code_context_exa",
+   "search1api-mcp/news",
+   "search1api-mcp/search",
+   "exa-mcp/agent_run",
+   "exa-mcp/crawling_exa",
+   "exa-mcp/deep_researcher_check",
+   "exa-mcp/deep_researcher_start",
+   "exa-mcp/people_search_exa",
+   "exa-mcp/web_fetch_exa",
+   "parallel-search-mcp/web_fetch",
+   "rtrvr-api/agent",
+   "rtrvr-mcp/check_results",
+   "rtrvr-mcp/crawl_and_extract_from_tab",
+   "rtrvr-mcp/extract_from_tab",
+   "rtrvr-mcp/get_browser_tabs",
+   "rtrvr-mcp/get_page_data",
+   "rtrvr-mcp/get_skill",
+   "rtrvr-mcp/list",
+   "rtrvr-mcp/list_devices",
+   "rtrvr-mcp/list_skills",
+   "rtrvr-mcp/replay_workflow",
+   "shadowbroker-mcp/osint_lookup",
+   "shadowbroker-mcp/osint_tools",
+   "world-intel-mcp/intel_semantic_search",
+   "shadowbroker-mcp/osint_sweep"
+  ],
+  "wiki.internal": [
+   "bookstack-mcp/get_attachments",
+   "bookstack-mcp/get_books",
+   "bookstack-mcp/get_comments",
+   "bookstack-mcp/get_pages",
+   "bookstack-mcp/get_shelves",
+   "bookstack-mcp/search_content",
+   "bookstack-mcp/create_book",
+   "bookstack-mcp/create_comment",
+   "bookstack-mcp/create_page",
+   "bookstack-mcp/delete_comment",
+   "bookstack-mcp/get_comment",
+   "bookstack-mcp/get_recycle_bin",
+   "bookstack-mcp/search_pages",
+   "bookstack-mcp/update_comment",
+   "bookstack-mcp/create_attachment",
+   "bookstack-mcp/create_chapter",
+   "bookstack-mcp/create_shelf",
+   "bookstack-mcp/delete_attachment",
+   "bookstack-mcp/delete_book",
+   "bookstack-mcp/delete_chapter",
+   "bookstack-mcp/delete_page",
+   "bookstack-mcp/delete_shelf",
+   "bookstack-mcp/export_book",
+   "bookstack-mcp/export_chapter",
+   "bookstack-mcp/export_page",
+   "bookstack-mcp/get_attachment",
+   "bookstack-mcp/get_book",
+   "bookstack-mcp/get_chapter",
+   "bookstack-mcp/get_chapters",
+   "bookstack-mcp/get_page",
+   "bookstack-mcp/get_recent_changes",
+   "bookstack-mcp/get_shelf",
+   "bookstack-mcp/permanently_delete",
+   "bookstack-mcp/restore_deleted",
+   "bookstack-mcp/update_attachment",
+   "bookstack-mcp/update_book",
+   "bookstack-mcp/update_chapter",
+   "bookstack-mcp/update_page",
+   "bookstack-mcp/update_shelf"
+  ]
+ },
+ "capabilityAgents": {
+  "geo.country_risk": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a9"
+   ]
+  },
+  "gov.federal_documents": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a9"
+   ]
+  },
+  "gov.census": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a9"
+   ]
+  },
+  "web.search": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a5",
+    "a6",
+    "a7",
+    "a8"
+   ]
+  },
+  "web.answer": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a5",
+    "a6",
+    "a7",
+    "a8"
+   ]
+  },
+  "web.page_read": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a5",
+    "a6",
+    "a7",
+    "a8"
+   ]
+  },
+  "web.browser_session": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a5",
+    "a6",
+    "a7",
+    "a8"
+   ]
+  },
+  "web.proxy_read": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a7",
+    "a8",
+    "a9",
+    "a12"
+   ]
+  },
+  "news.events": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a7",
+    "a8",
+    "a9",
+    "a12"
+   ]
+  },
+  "news.regional": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a7",
+    "a8",
+    "a9",
+    "a12"
+   ]
+  },
+  "threat.monitoring": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a7",
+    "a8",
+    "a9",
+    "a12"
+   ]
+  },
+  "dev.indicators": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a7",
+    "a8",
+    "a9",
+    "a12"
+   ]
+  },
+  "ops.workspace": {
+   "primary": [
+    "a3"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a7",
+    "a8",
+    "a9",
+    "a12"
+   ]
+  },
+  "corp.filings": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a5",
+    "a7",
+    "a10"
+   ]
+  },
+  "corp.registry": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a5",
+    "a7",
+    "a10"
+   ]
+  },
+  "corp.litigation": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a5",
+    "a7",
+    "a10"
+   ]
+  },
+  "corp.company_data": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a5",
+    "a7",
+    "a10"
+   ]
+  },
+  "corp.ad_intelligence": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a5",
+    "a7",
+    "a10"
+   ]
+  },
+  "corp.seo_growth": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a5",
+    "a7",
+    "a10"
+   ]
+  },
+  "people.profiles": {
+   "primary": [
+    "a5"
+   ],
+   "eligible": [
+    "a4",
+    "a5",
+    "a7",
+    "a12"
+   ]
+  },
+  "people.contacts": {
+   "primary": [
+    "a5"
+   ],
+   "eligible": [
+    "a4",
+    "a5",
+    "a7",
+    "a12"
+   ]
+  },
+  "people.exposure": {
+   "primary": [
+    "a5"
+   ],
+   "eligible": [
+    "a4",
+    "a5",
+    "a7",
+    "a12"
+   ]
+  },
+  "people.journalists": {
+   "primary": [
+    "a5"
+   ],
+   "eligible": [
+    "a4",
+    "a5",
+    "a7",
+    "a12"
+   ]
+  },
+  "people.linkedin_actions": {
+   "primary": [
+    "a5"
+   ],
+   "eligible": [
+    "a4",
+    "a5",
+    "a7",
+    "a12"
+   ]
+  },
+  "people.prospecting": {
+   "primary": [
+    "a5"
+   ],
+   "eligible": [
+    "a4",
+    "a5",
+    "a7",
+    "a12"
+   ]
+  },
+  "policy.legislation": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a8",
+    "a10"
+   ]
+  },
+  "research.preprints": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a8",
+    "a10"
+   ]
+  },
+  "research.biomedical": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a8",
+    "a10"
+   ]
+  },
+  "research.citations": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a8",
+    "a10"
+   ]
+  },
+  "research.academic_search": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a8",
+    "a10"
+   ]
+  },
+  "books.catalog": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a7",
+    "a8",
+    "a11"
+   ]
+  },
+  "wiki.internal": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a7",
+    "a8",
+    "a11"
+   ]
+  },
+  "fin.quotes": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a7",
+    "a10"
+   ]
+  },
+  "fin.technicals": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a7",
+    "a10"
+   ]
+  },
+  "fin.fundamentals": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a7",
+    "a10"
+   ]
+  },
+  "fin.macro": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a7",
+    "a10"
+   ]
+  },
+  "fin.news": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a7",
+    "a10"
+   ]
+  },
+  "crime.statistics": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a9"
+   ]
+  },
+  "crime.incidents": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a9"
+   ]
+  },
+  "safety.telemetry": {
+   "primary": [
+    "a7"
+   ],
+   "eligible": [
+    "a6",
+    "a7",
+    "a9"
+   ]
+  },
+  "integrity.source_credibility": {
+   "primary": [
+    "a6"
+   ],
+   "eligible": [
+    "a2",
+    "a6",
+    "a11",
+    "a12"
+   ]
+  },
+  "integrity.fact_check": {
+   "primary": [
+    "a6"
+   ],
+   "eligible": [
+    "a2",
+    "a6",
+    "a11",
+    "a12"
+   ]
+  },
+  "integrity.research_validation": {
+   "primary": [
+    "a6"
+   ],
+   "eligible": [
+    "a2",
+    "a6",
+    "a11",
+    "a12"
+   ]
+  },
+  "integrity.mcp_compliance": {
+   "primary": [
+    "a6"
+   ],
+   "eligible": [
+    "a2",
+    "a6",
+    "a11",
+    "a12"
+   ]
+  },
+  "social.creators": {
+   "primary": [
+    "a4"
+   ],
+   "eligible": [
+    "a3",
+    "a4",
+    "a6",
+    "a7",
+    "a12"
+   ]
+  },
+  "social.research": {
+   "primary": [
+    "a4"
+   ],
+   "eligible": [
+    "a3",
+    "a4",
+    "a6",
+    "a7",
+    "a12"
+   ]
+  },
+  "media.transcription": {
+   "primary": [
+    "a8"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a8",
+    "a10",
+    "a12"
+   ]
+  },
+  "media.speech": {
+   "primary": [
+    "a8"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a8",
+    "a10",
+    "a12"
+   ]
+  },
+  "media.video": {
+   "primary": [
+    "a8"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a8",
+    "a10",
+    "a12"
+   ]
+  },
+  "media.render": {
+   "primary": [
+    "a8"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a8",
+    "a10",
+    "a12"
+   ]
+  },
+  "media.design_extraction": {
+   "primary": [
+    "a8"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a8",
+    "a10",
+    "a12"
+   ]
+  },
+  "media.social_content": {
+   "primary": [
+    "a8"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a8",
+    "a10",
+    "a12"
+   ]
+  },
+  "media.voice_practice": {
+   "primary": [
+    "a8"
+   ],
+   "eligible": [
+    "a3",
+    "a6",
+    "a8",
+    "a10",
+    "a12"
+   ]
+  }
+ }
+}

@@ -1,0 +1,268 @@
+import json
+import random
+import tempfile
+import unittest
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+
+from mission_router.lexicon import build, evaluate
+from mission_router.lexicon.formula import Intake, Router, plan
+from mission_router.lexicon.identifiers import identifier_hits, isbn_valid
+from mission_router.lexicon.text import analyze, singular, split_identifier, stem_matches, strip_punctuation_if_word, tokenize, verb_forms
+
+TODAY = date(2026, 9, 27)
+
+
+def token(text: str, word: str):
+    return next(item for item in analyze(text) if item.text == word)
+
+
+class TextRulesTest(unittest.TestCase):
+    def test_tokens_follow_vader_and_split_inside_slashes_and_brackets(self) -> None:
+        self.assertEqual(strip_punctuation_if_word(":)"), ":)")
+        self.assertEqual(tokenize("EOD/intraday prices, (UCDP)"), ["eod", "intraday", "prices", "ucdp"])
+
+    def test_negation_stays_in_its_sentence_and_stops_at_a_contrast_word(self) -> None:
+        self.assertTrue(token("Not sanctions but coups.", "sanctions").negated)
+        self.assertFalse(token("Not sanctions but coups.", "coups").negated)
+        self.assertFalse(token("Skip the census. Pull filings.", "filings").negated)
+        self.assertTrue(token("not the census", "census").negated)
+        self.assertFalse(token("not a b c census", "census").negated, "VADER looks back three tokens")
+        self.assertFalse(token("without a doubt census", "census").negated)
+
+    def test_but_keeps_what_comes_before_and_stresses_what_follows(self) -> None:
+        self.assertEqual(token("sanctions but census", "sanctions").factor, 1.0)
+        self.assertEqual(token("sanctions but census", "census").factor, 1.5)
+
+    def test_boosters_and_dampeners_decay_with_distance(self) -> None:
+        self.assertAlmostEqual(token("very census", "census").factor, 1.293)
+        self.assertAlmostEqual(token("very big census", "census").factor, 1 + 0.293 * 0.95)
+        self.assertAlmostEqual(token("slightly census", "census").factor, 1 - 0.293)
+
+    def test_identifiers_plurals_stems_and_verb_forms(self) -> None:
+        self.assertEqual(split_identifier("get_conflictEvents"), ["get", "conflict", "events"])
+        self.assertEqual(split_identifier("TIME_SERIES_DAILY"), ["time", "series", "daily"])
+        self.assertEqual([singular(word) for word in ("news", "series", "companies", "sanctions", "business")], ["news", "series", "company", "sanction", "business"])
+        self.assertTrue(stem_matches("court", "courts"))
+        self.assertFalse(stem_matches("court", "courteous"))
+        self.assertFalse(stem_matches("sec", "second"))
+        self.assertTrue(stem_matches("company", "companies"))
+        self.assertTrue({"searched", "searching", "searches"} <= verb_forms("search"))
+        self.assertTrue({"mapped", "mapping"} <= verb_forms("map"))
+        self.assertTrue({"verified", "verifies"} <= verb_forms("verify"))
+        self.assertIn("found", verb_forms("find"))
+        self.assertIn("fact-checked", verb_forms("fact-check"))
+
+
+class IdentifierTest(unittest.TestCase):
+    def test_isbn_checksums_are_validated(self) -> None:
+        self.assertTrue(isbn_valid("978-0-306-40615-7"))
+        self.assertFalse(isbn_valid("978-0-306-40615-8"))
+        self.assertTrue(isbn_valid("0-306-40615-2"))
+        self.assertTrue(isbn_valid("0-8044-2957-X"))
+
+    def test_each_identifier_names_its_capability_and_look_alikes_do_not(self) -> None:
+        found = dict(identifier_hits("CIK 0000320193, arXiv:2101.00001, doi 10.1000/xyz123, PMID: 12345678, $AAPL, H.R. 1234, ISBN 978-0-306-40615-7"))
+        self.assertEqual(found, {"cik": "corp.filings", "arxiv_id": "research.preprints", "doi": "research.citations", "pmid": "research.biomedical",
+                                 "ticker": "fin.quotes", "bill_number": "policy.legislation", "isbn": "books.catalog"})
+        self.assertEqual(identifier_hits("U.S. 500 firms and the number 1234567890 and ISBN 978-0-306-40615-8"), [])
+
+
+class BuildTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.capabilities = build.load_capabilities()
+        cls.registry = build.load_registry()
+        cls.doctrine = build.load_doctrine()
+        cls.kept, _, _ = build.stable_entries(cls.capabilities, cls.registry, cls.doctrine, {})
+        cls.phrases = build.strong_phrases(cls.kept)
+
+    def test_candidates_skip_plumbing_common_words_provider_names_and_inflected_stop_words(self) -> None:
+        terms = {candidate.term for candidate in build.ngrams(["get", "crime", "data"], 4, "x")}
+        self.assertIn("crime data", terms)
+        self.assertNotIn("get crime", terms)
+        self.assertEqual(build.ngrams(["company", "name"], 4, "x"), [])
+        self.assertEqual(build.ngrams(["wants"], 2, "x"), [])
+        self.assertEqual(build.ngrams(["ANDs".lower()], 2, "x"), [])
+        self.assertEqual(build.ngrams(["exa", "agent"], 4, "x", brands=frozenset({"exa"})), [])
+
+    def test_account_tools_are_left_unrouted_and_namespaces_are_stripped(self) -> None:
+        self.assertTrue(build.admin_tool(["api", "keys", "rotate"]))
+        self.assertTrue(build.admin_tool(["account", "billing", "portal", "link"]))
+        self.assertFalse(build.admin_tool(["get", "crime", "data"]))
+        tools = [{"name": f"intel_{name}"} for name in ("a", "b", "c", "d")]
+        self.assertEqual(build.namespace(tools), "intel")
+        self.assertEqual(build.tool_words("intel_crypto_quotes", "intel"), ["crypto", "quotes"])
+
+    def test_a_tool_the_taxonomy_has_never_seen_is_profiled_from_its_own_words(self) -> None:
+        catalog = {"acme-edgar-mcp": {"status": "catalog", "tools": [{"name": "search_sec_filings", "description": "Search SEC filings."},
+                                                                     {"name": "list_items", "description": "List stored items."}]}}
+        app = {"acme-edgar-mcp": {"id": "acme-edgar-mcp", "name": "Acme EDGAR", "kind": "mcp", "description": "SEC EDGAR filings and XBRL financial statements.", "tools": [], "toolList": False}}
+        profiles = build.profile_tools(catalog, self.capabilities, self.phrases, self.registry, app)
+        self.assertEqual(profiles["acme-edgar-mcp"]["primary"], ["corp.filings"])
+        self.assertEqual(list(profiles["acme-edgar-mcp"]["tools"]["search_sec_filings"]), ["corp.filings"])
+        self.assertEqual(list(profiles["acme-edgar-mcp"]["tools"]["list_items"]), ["corp.filings"], "its provider's description decides")
+
+    def test_pins_only_correct_the_profiler(self) -> None:
+        catalog = {"bookstack-mcp": {"status": "planned", "tools": [{"name": "get_books", "description": "List books on the shelf."}]}}
+        pinned = build.profile_tools(catalog, self.capabilities, self.phrases, self.registry, {}, {"bookstack-mcp": {"only": ["wiki.internal"]}})
+        self.assertEqual(list(pinned["bookstack-mcp"]["tools"]["get_books"]), ["wiki.internal"])
+
+    def test_the_app_exposure_rules_narrow_connected_tools_and_add_reviewed_apis(self) -> None:
+        catalog = {"localtry-mcp": {"status": "catalog", "tools": [{"name": "run_social_research"}, {"name": "search_crm"}]}}
+        app = {"localtry-mcp": {"kind": "mcp", "toolList": True, "withheld": ["search_crm"], "tools": [{"name": "run_social_research", "title": "Run social research", "available": True}]},
+               "sitebeacon-api": {"kind": "api", "toolList": True, "tools": [{"name": "search-leads", "title": "Search leads", "effect": "read", "available": True, "parameters": []},
+                                                                            {"name": "website-audit", "title": "Website audit", "effect": "unknown", "available": False, "parameters": []}]}}
+        effective, withheld = build.effective_catalog(catalog, app)
+        self.assertEqual([tool["name"] for tool in effective["localtry-mcp"]["tools"]], ["run_social_research"])
+        self.assertEqual([tool["name"] for tool in effective["sitebeacon-api"]["tools"]], ["search-leads"])
+        self.assertEqual(withheld, {"localtry-mcp": ["search_crm"], "sitebeacon-api": ["website-audit"]})
+
+    def test_the_lexicon_does_not_change_when_tools_are_added_removed_or_renamed(self) -> None:
+        catalog = {"x-mcp": {"status": "catalog", "tools": [{"name": "hate_crime_statistics", "description": "Offense counts and hate crime statistics by agency."}]}}
+        with_tools = build.build(catalog, self.capabilities, {}, self.registry, {}, {}, self.doctrine, {})
+        without = build.build({}, self.capabilities, {}, self.registry, {}, {}, self.doctrine, {})
+        self.assertEqual(build.lexicon_rows(with_tools), build.lexicon_rows(without))
+        self.assertTrue(with_tools.candidates, "tool terms become review candidates instead")
+        self.assertTrue(all(entry.status in ("curated", "doctrine", "reviewed") for entry in with_tools.kept))
+
+    def test_doctrine_joins_as_a_rater_and_rejects_unknown_capabilities(self) -> None:
+        by_pair = {(entry.term, entry.capability): entry for entry in self.kept}
+        self.assertEqual(by_pair[("osint", "web.search")].ratings, {"doctrine": 3.0})
+        self.assertEqual(by_pair[("i&w", "threat.monitoring")].weight, 3.5)
+        self.assertNotIn(("pir", "web.search"), by_pair)
+        with self.assertRaises(ValueError):
+            build.doctrine_weights([{"term": "x", "capabilities": {"nowhere.none": 3.0}}], {capability.id for capability in self.capabilities})
+
+    def test_reviewers_decide_once_two_have_rated_and_their_ratings_survive_rebuilds(self) -> None:
+        entry = build.Entry("committee", "policy.legislation", {"specificity": 4.0, "reviewer_1": 1.0, "reviewer_2": 2.0})
+        self.assertEqual(entry.weight, 1.5)
+        with tempfile.TemporaryDirectory() as folder:
+            sheet = Path(folder) / "review.tsv"
+            result = build.build({}, self.capabilities, {}, self.registry, {}, {}, self.doctrine, {})
+            reviews = {("corp.filings", "obscure filing phrase"): [3.0, 4.0]}
+            build.write_review_sheet(result, reviews, sheet)
+            self.assertEqual(build.read_reviews(sheet), reviews)
+            rebuilt = build.build({}, self.capabilities, reviews, self.registry, {}, {}, self.doctrine, {})
+            self.assertIn(("obscure filing phrase", "corp.filings", "reviewed"), {(entry.term, entry.capability, entry.status) for entry in rebuilt.kept})
+
+    def test_the_tsv_round_trips_with_a_stable_version(self) -> None:
+        result = build.build({}, self.capabilities, {}, self.registry, {}, {}, self.doctrine, {})
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "lexicon.tsv"
+            version = build.write_lexicon(result, path)
+            entries, read_version = build.read_lexicon(path)
+        self.assertEqual(version, read_version)
+        self.assertEqual(len(entries), len(result.kept) + len(result.anti))
+
+    def test_the_committed_artifacts_match_a_fresh_build(self) -> None:
+        summary = build.run(write=False)
+        self.assertEqual(summary["version"], build.read_lexicon()[1], "Run python3 -m mission_router.lexicon build after editing the routing data.")
+        self.assertTrue(next(gate for gate in summary["gates"] if gate["name"].startswith("The lexicon is independent"))["passed"])
+        profiles = json.loads(build.PROFILES_PATH.read_text())
+        self.assertEqual(set(profiles["capabilityAgents"]), {capability.id for capability in self.capabilities})
+
+    def test_held_out_paraphrases_are_never_lexicon_terms(self) -> None:
+        terms = {entry.term for entry in self.kept}
+        heldout = evaluate.load_heldout()
+        self.assertEqual(set(heldout), {capability.id for capability in self.capabilities})
+        self.assertFalse({build.term_key(phrase) for phrases in heldout.values() for phrase in phrases} & terms)
+
+
+class FormulaTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.router = Router.load(today=TODAY)
+
+    def decide(self, **fields) -> frozenset[str]:
+        return self.router.decide(Intake(**fields)).capabilities
+
+    def test_a_seed_in_the_wording_decides_but_a_lone_keyword_needs_corroboration(self) -> None:
+        self.assertIn("corp.filings", self.decide(description="Pull their SEC filings and the latest 10-K."))
+        self.assertNotIn("corp.filings", self.decide(description="Look into Harbor Ledger.", keywords=("sec filing",)))
+        self.assertEqual(self.decide(description="PULL THEIR SEC FILINGS AND THE LATEST 10-K."), self.decide(description="Pull their SEC filings and the latest 10-K."))
+
+    def test_wording_negations_exclude_and_x_but_not_y_keeps_x(self) -> None:
+        decision = self.router.decide(Intake(description="Pull the census data but skip the sanctions."))
+        self.assertIn("gov.census", decision.capabilities)
+        self.assertIn("geo.country_risk", decision.excluded)
+        self.assertNotIn("geo.country_risk", self.decide(description="Check crime statistics. Do not use sanctions.", keywords=("sanctions",)))
+
+    def test_known_names_are_masked_and_unrelated_attachments_ignored(self) -> None:
+        self.assertIn("books.catalog", self.decide(description="Assess Lumen Books."))
+        self.assertNotIn("books.catalog", self.decide(description="Assess Lumen Books.", targets=(("organization", "Lumen Books"),)))
+        self.assertEqual(self.decide(description="Look into Harbor Ledger.", supporting="Zephyrine Quarry census bulletin."), frozenset())
+
+    def test_hosts_identifiers_recordings_and_toggles(self) -> None:
+        self.assertIn("corp.filings", self.decide(description="Review this filing.", content_url="https://www.sec.gov/cgi-bin/browse-edgar?CIK=0000320193"))
+        self.assertIn("media.transcription", self.decide(description="What did the minister say?", content_file="speech.mp3"))
+        self.assertNotIn("media.transcription", self.decide(description="Do not transcribe anything.", content_file="speech.mp3"))
+        self.assertNotIn("news.regional", self.decide(description="Look into Harbor Ledger.", features=("regional",)))
+        self.assertIn("news.regional", self.decide(description="Look into Harbor Ledger.", features=("regional",), focus=("News",)))
+
+    def test_actions_name_boost_and_exclude_capabilities_and_maneuver_tasks_route_nothing(self) -> None:
+        self.assertIn("media.transcription", self.decide(description="Transcribe the interview."))
+        self.assertIn("media.transcription", self.router.decide(Intake(description="Do not translate the posts.")).excluded)
+        plain = self.router.text_evidence("the SEC filings").capabilities["corp.filings"]
+        asked = self.router.text_evidence("Pull the SEC filings").capabilities["corp.filings"]
+        self.assertAlmostEqual(asked / plain, 1.293, places=3)
+        self.assertIn("news.events", self.router.text_evidence("Please monitor Harbor Ledger.").capabilities)
+        self.assertEqual(self.decide(description="Seize and secure the objective, then clear the town."), frozenset())
+        self.assertEqual(self.router.decide(Intake(description="Determine and contextualize the SEC filings.")).actions, ("analyze",))
+
+    def test_doctrinal_terms_route_and_order_structure_routes_nothing(self) -> None:
+        self.assertIn("threat.monitoring", self.decide(description="Provide indications and warning for the port."))
+        self.assertIn("safety.telemetry", self.decide(description="Build maritime domain awareness of the strait."))
+        structure = "Situation: see the brief. Mission: support the planning cell. Commander's intent: an informed decision. PIR 1 and EEI are in annex B."
+        self.assertEqual(self.decide(description=structure), frozenset())
+
+    def test_a_stored_mission_maps_to_the_intake(self) -> None:
+        intake = Intake.from_mission({"name": "Op", "description": "Watch the port.", "keywords": ["ais"], "focus": ["News"],
+                                      "sourceScope": {"mode": "all", "sources": ["web"]}, "features": {"regional": True, "validation": False},
+                                      "contentSource": {"name": "brief.mp3", "kind": "file", "text": "x" * 30, "mimeType": "audio/mpeg"},
+                                      "outputLanguage": {"mode": "translated", "language": "ar"},
+                                      "intake": {"messages": [{"role": "user", "content": "Track ships."}, {"role": "assistant", "content": "Understood."}],
+                                                 "details": {"where": "Red Sea"}}})
+        self.assertEqual((intake.sources, intake.features, intake.content_file, intake.translated), ((), ("regional",), "brief.mp3", True))
+        self.assertEqual(intake.wording(), "Watch the port. . Track ships.")
+        self.assertEqual(intake.cues, (("where", "Red Sea"),))
+
+    def test_the_decision_never_reads_tools_and_the_plan_correlates_agents_and_current_tools(self) -> None:
+        decision = self.router.decide(Intake(description="Please transcribe the interview and pull their SEC filings."))
+        profiles = json.loads(build.PROFILES_PATH.read_text())
+        mapped = plan(decision, profiles)
+        self.assertEqual(mapped["capabilities"]["corp.filings"]["agents"], {"primary": ["a7"], "eligible": ["a5", "a7", "a10"]})
+        self.assertIn("a8", mapped["actions"]["lanes"])
+        for capability in profiles["capabilityTools"]:
+            profiles["capabilityTools"][capability] = []
+        self.assertEqual(self.router.decide(Intake(description="Please transcribe the interview and pull their SEC filings.")), decision)
+        self.assertEqual(plan(decision, profiles)["capabilities"]["corp.filings"]["tools"], [])
+
+
+class EvaluateTest(unittest.TestCase):
+    def test_the_gold_set_scores_capabilities_and_approved_tools_and_skips_unlabelled_missions(self) -> None:
+        lines = [{"id": "m1", "intake": {"description": "Transcribe the interview."}, "expected": ["media.transcription"]},
+                 {"id": "m2", "intake": {"description": "Pull their SEC filings and the latest 10-K."}, "tools": ["sec-edgar-xbrlkit"]},
+                 {"id": "m3", "intake": {"description": "Anything."}, "expected": None, "tools": None}]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "gold.jsonl"
+            path.write_text("\n".join(json.dumps(line) for line in lines))
+            result = evaluate.evaluate_gold(path, Router.load(today=TODAY))
+            self.assertEqual((result["missions"], result["unlabelled"], result["exact"]), (2, 1, 1.0))
+            missions = Path(folder) / "missions.json"
+            missions.write_text(json.dumps([{"id": "a", "description": "x"}]))
+            self.assertEqual(evaluate.write_template(missions, Path(folder) / "template.jsonl"), 1)
+            with self.assertRaises(FileExistsError):
+                evaluate.write_template(missions, path)
+
+    def test_synthetic_intakes_repeat_and_the_formula_keeps_its_properties(self) -> None:
+        generator = evaluate.Generator.load()
+        first = [generator.intake(random.Random(3), evaluate.Condition("x")) for _ in range(3)]
+        again = [generator.intake(random.Random(3), evaluate.Condition("x")) for _ in range(3)]
+        self.assertEqual(first, again)
+        self.assertEqual(set(evaluate.properties(Router.load(today=TODAY), generator, 150).values()), {0})
+
+
+if __name__ == "__main__":
+    unittest.main()
