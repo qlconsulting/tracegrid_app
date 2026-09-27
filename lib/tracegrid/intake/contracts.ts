@@ -21,7 +21,7 @@ export const intakeSettingsSchema=z.object({
  messages:z.array(z.object({role:z.enum(['user','assistant']),content:z.string().min(1).max(16000)}).strict()).max(30).optional(),
  axiomEnabled:z.boolean().default(false),
  draft:z.string().max(16000).optional(),qualificationId:z.string().uuid().optional(),prompt:promptArtifactSchema.optional(),
- optimization:z.object({intent:z.string().min(1).max(6000),context:z.string().max(6000),endstate:z.string().max(2000),brief:z.string().max(4000)}).strict().optional(),
+ optimization:z.object({formula:z.string().min(1).max(80),endstate:z.string().min(1).max(2000),brief:z.string().min(1).max(4000)}).strict().optional(),
 }).strict();
 export type Qualification=z.infer<typeof qualificationSchema>;
 export type PromptArtifact=z.infer<typeof promptArtifactSchema>;

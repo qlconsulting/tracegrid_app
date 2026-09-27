@@ -10,6 +10,7 @@ import { withConductorScope } from './scope';
 import { withWorkspaceSession } from '../runtime/session-workspace';
 import { localMissionInput } from './local-input';
 import { stripSuggestionLabels, withoutSuggestionLabels } from '../intake/suggestion-labels';
+import { connectedMcpProviders, refreshOptimization } from '../intake/mission-optimize';
 import { projectedRun } from './store';
 import { terminal } from './contracts';
 import { repositoryFromRun } from '../mission-repository';
@@ -69,7 +70,8 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         const action=input.data;
         if(action.action==='start') {
           const qualified=action.mission.intake?await store.intakeReady(actor,action.mission):undefined;
-          const mission=withoutSuggestionLabels(action.mission);
+          const labeled=withoutSuggestionLabels(action.mission);
+          const mission=labeled.intake?.optimization?refreshOptimization(labeled,connectedMcpProviders((await store.conductorSnapshot(caller)).connections)):labeled;
           const missionInput=localMissionInput(mission);if(qualified?.qualification?.objective)missionInput.missionRequest.objective=stripSuggestionLabels(qualified.qualification.objectiveQuote??qualified.qualification.objective);
           const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,mission,action.revision);
           return inMissionWorkspace(caller,reservation.record.run.id,async()=>reply(await service.view(caller,reservation.record.run.id)));
