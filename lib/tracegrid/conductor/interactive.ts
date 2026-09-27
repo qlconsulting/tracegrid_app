@@ -28,6 +28,8 @@ import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, reviewedPlanningRevision } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
+import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
+import { agentToolNeeds, recordedSplitOps } from './tool-needs';
 import { applyExternalSearchDirective, identifiedSources, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
@@ -184,13 +186,19 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const agent=state.agents.find(item=>item.id===agentId&&item.enabled);if(!agent)throw new RuntimeFailure('permission_denied','A required review agent is no longer available.',409);
           run.agents.push({id:agentId,name:agent.name,task,expertise:[agent.role],status:'Assigned after plan acceptance',toolIds:[]});
         }
+        const directives:string[]=[];
         for(const agentId of new Set([...planned.tasks.map(task=>task.agentId),...(flow.analyticAssignment??[])])) {
           const agent=state.agents.find(item=>item.id===agentId&&item.enabled);if(!agent)throw new RuntimeFailure('permission_denied','An accepted specialist is no longer available.',409);
+          const allocation=allocateAgentTools(agentToolNeeds(agentId,planned.tasks));
+          const dropped=planned.tasks.filter(task=>task.agentId===agentId&&allocation.unassigned.includes(task.toolId));
+          for(const task of dropped)if(planned.gaps.length<30)planned.gaps.push(`${agent.name} was not given ${task.toolId}: ${SPLIT_OPS_NAME} holds at most 30 required tools. This task was not run.`);
+          planned.tasks=planned.tasks.filter(task=>!dropped.includes(task));
           const tasks=planned.tasks.filter(task=>task.agentId===agentId);
-          run.agents.push({id:agentId,name:agent.name,task:tasks.length?tasks.map(task=>task.task).join('\n'):agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from validated original sources.':'Analyze the validated sources for the requested mission features.',expertise:tailorAgent(agentId,automationMissionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:[...new Set(tasks.map(task=>task.toolId))],status:'Assigned after plan acceptance'});
+          const directive=allocation.splitOps?splitOpsDirective(agent.name,allocation.splitOps):'';if(directive)directives.push(directive);
+          run.agents.push({id:agentId,name:agent.name,task:[tasks.length?tasks.map(task=>task.task).join('\n'):agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from validated original sources.':'Analyze the validated sources for the requested mission features.',directive].filter(Boolean).join('\n'),expertise:tailorAgent(agentId,automationMissionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:allocation.toolIds,...(allocation.splitOps?{splitOps:allocation.splitOps}:{}),status:allocation.splitOps?`Assigned after plan acceptance · ${SPLIT_OPS_NAME}`:'Assigned after plan acceptance'});
         }
         run=await store.conductorAssign(caller,id,record.token,run.agents);
-        finish('planning',`${planned.tasks.length} owner-accepted collection tasks assigned.`);flow.step='define-agents';
+        finish('planning',[`${planned.tasks.length} owner-accepted collection tasks assigned.`,...directives].join(' ').slice(0,4000));flow.step='define-agents';
       } else if(flow.step==='define-agents') {
         const agent=run.agents.find(agent=>!agent.artifacts);
         await stage('specifying','specifying',agent?`Generating and applying ${agent.name}’s AxiomForge definition.`:'All selected agents have applied definitions.');
@@ -228,13 +236,19 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const plannedAlternate=Boolean(next&&next.agentId===task.agentId&&next.toolId!==task.toolId);
           const retried=(flow.toolRetry??= {})[retryKey]??0;
           const state=await store.conductorSnapshot(caller);
-          const alternate=retried<1&&!plannedAlternate?alternateCollectorTool(planningCatalog(state,8,await missionToolMap(state)).tools,task.agentId,task.toolId):undefined;
+          const replacement=retried<1&&!plannedAlternate?alternateCollectorTool(planningCatalog(state,8,await missionToolMap(state)).tools,task.agentId,task.toolId):undefined;
+          const holder=run.agents.find(agent=>agent.id===task.agentId);
+          const withReplacement=replacement?flow.plan!.tasks.map((item,index)=>index===flow.index?{...item,toolId:replacement.id}:item):[];
+          const allocation=replacement?allocateAgentTools(agentToolNeeds(task.agentId,withReplacement,holder?.toolIds??[])):undefined;
+          const alternate=allocation&&withReplacement.every(item=>item.agentId!==task.agentId||allocation.toolIds.includes(item.toolId))?replacement:undefined;
           switchedTool=Boolean(alternate);
           flow.plan!.gaps.push(`Task ${flow.taskId}: ${reason}`.slice(0,2000));
+          if(replacement&&!alternate)flow.plan!.gaps.push(`No replacement tool was assigned to ${holder?.name??task.agentId}: it already holds the 30 required tools ${SPLIT_OPS_NAME} allows.`);
           (flow.recoveryActions??=[]).push({taskId:flow.taskId!,invocationId:invocation.id,at:new Date().toISOString(),reason,nextAction:alternate?'Run the same collector again with a different reviewed tool.':flow.index+1<flow.plan!.tasks.length?'Continue only with the next independently planned and authorized task.':'No remaining assigned collection task; disclose coverage limits and escalate if validation cannot pass.'});
-          if(alternate){
+          if(alternate&&allocation){
             flow.toolRetry![retryKey]=retried+1;task.toolId=alternate.id;
-            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,toolIds:[...new Set([...agent.toolIds,alternate.id])],status:'Collection failed. Running again with a different tool.'}:agent);
+            const directive=allocation.splitOps&&!holder?.splitOps?splitOpsDirective(holder?.name??task.agentId,allocation.splitOps):'';
+            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,task:directive?`${agent.task}\n${directive}`:agent.task,toolIds:allocation.toolIds,splitOps:allocation.splitOps,status:allocation.splitOps?`Collection failed. Running again with a different tool under ${SPLIT_OPS_NAME}.`:'Collection failed. Running again with a different tool.'}:agent);
             run=await store.conductorAssign(caller,id,record.token,run.agents);
             flow.taskId=undefined;flow.step='prepare-task';
           }
@@ -249,7 +263,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         let repeatSearch=false;
         if(!switchedTool&&invocation.status==='succeeded'&&task.duty==='search'){
           const claimed=new Set(flow.claimedSources??[]);
-          const queued=queueSourceReplicas(flow.plan!.tasks,flow.index,returned.flatMap(item=>identifiedSources(item.data)),claimed);
+          const queued=queueSourceReplicas(flow.plan!.tasks,flow.index,returned.flatMap(item=>identifiedSources(item.data)),claimed,recordedSplitOps(run.agents.find(agent=>agent.id===task.agentId)?.splitOps));
           flow.plan!.tasks=queued.tasks;
           const opened=queued.tasks.filter(item=>item.duty==='extract').map(item=>item.sourceRef).filter((id):id is string=>Boolean(id));
           flow.claimedSources=[...new Set([...(flow.claimedSources??[]),...opened])];
@@ -277,7 +291,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
             expanded.add(task.sourceRef);flow.expandedPages=[...expanded];
             const links=returned.flatMap(item=>pageLinks(item.data));
             const claimed=new Set(flow.claimedSources??[]);
-            const queued=queuePageLinks(flow.plan!.tasks,flow.index,links,claimed);
+            const queued=queuePageLinks(flow.plan!.tasks,flow.index,links,claimed,recordedSplitOps(run.agents.find(agent=>agent.id===task.agentId)?.splitOps));
             flow.plan!.tasks=queued.tasks;
             flow.claimedSources=[...new Set([...(flow.claimedSources??[]),...queued.opened])];
             flow.pageLinkSources=[...new Set([...(flow.pageLinkSources??[]),...queued.opened,...queued.waiting])];

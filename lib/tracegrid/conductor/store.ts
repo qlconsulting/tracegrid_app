@@ -9,6 +9,8 @@ import { RuntimeFailure, type Identity, type JsonObject } from '../runtime/contr
 import { validateArguments } from '../runtime/validation';
 import type { Mission } from '../intelligence-types';
 import { assignmentAllowed, commandAgentHoldsMcp } from '../governance/command-tool-authority';
+import { toolAssignmentViolation } from '../governance/split-ops';
+import { recordedSplitOps } from './tool-needs';
 import { providerAppToolBlocked } from '../result-access';
 import { agentMayUse, connectionScope } from '../tool-access';
 import { providerDefinition } from '../provider-catalog';
@@ -147,7 +149,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-assign',state=>{
         const record=ownedRun(state,caller,id);assertActive(record,token);
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&assignments.some(agent=>!['a1','a2'].includes(agent.id)||agent.toolIds.length))throw new RuntimeFailure('approval_required','Only the Conductor and Planning Agent may be prepared before explicit plan acceptance.',409);
-        for(const assignment of assignments){const agent=state.agents.find(item=>item.id===assignment.id&&item.enabled);if(!agent||assignment.toolIds.some(toolId=>!assignmentAllowed(validGrant(state,agent.id,toolId),acceptedPlan(record),agent.id,connectedMissionMcp(state,toolId),specialistGrantRevoked(state,agent.id,toolId))))throw new RuntimeFailure('permission_denied','An assigned agent or exact tool grant is unavailable.',403);if(!agent.missionIds.includes(id))agent.missionIds.push(id);}
+        for(const assignment of assignments){const violation=toolAssignmentViolation(assignment.toolIds,recordedSplitOps(assignment.splitOps));if(violation)throw new RuntimeFailure('permission_denied',violation,403);const agent=state.agents.find(item=>item.id===assignment.id&&item.enabled);if(!agent||assignment.toolIds.some(toolId=>!assignmentAllowed(validGrant(state,agent.id,toolId),acceptedPlan(record),agent.id,connectedMissionMcp(state,toolId),specialistGrantRevoked(state,agent.id,toolId))))throw new RuntimeFailure('permission_denied','An assigned agent or exact tool grant is unavailable.',403);if(!agent.missionIds.includes(id))agent.missionIds.push(id);}
         record.toolGrants=assignments.flatMap(agent=>agent.toolIds.map(toolId=>{const tool=state.tools.find(item=>item.id===toolId)!;return {agentId:agent.id,connectionId:tool.connectionId,toolId,enabled:true,connectionRevision:tool.connectionRevision,schemaDigest:tool.schemaDigest};}));
         record.run.agents=assignments;record.run.updatedAt=new Date().toISOString();return {value:record.run};
       });

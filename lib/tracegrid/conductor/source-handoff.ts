@@ -1,4 +1,5 @@
 import { unauthorizedSources } from '../agent-contracts';
+import { AGENT_REPLICA_COUNT, replicaRoom, type SplitOps } from '../governance/split-ops';
 import { collectedEvidenceUrl } from '../source-retrieval/url';
 import { type SourceId } from '../source-governance';
 
@@ -15,7 +16,7 @@ export function isExternalCollector(agentId: string) {
 }
 
 /** How many source replicas one parent collector may open. */
-export const SOURCE_REPLICA_LIMIT = 32;
+export const SOURCE_REPLICA_LIMIT = AGENT_REPLICA_COUNT;
 /** How many times a parent may continue its source search after queueing replicas. */
 export const SEARCH_CONTINUE_LIMIT = 8;
 
@@ -110,14 +111,20 @@ export function extractTaskText(sourceRef: string, openedFromPage = false) {
   return `Own only this source: ${sourceRef}. ${follow} Reuse the parent collector’s connected tools, search mediums, and the Mission Conductor’s applied Axiom Forge specification. Do not search for additional sources. When this source is finished, take the next source still waiting.`.slice(0, 3000);
 }
 
-/** Each parent opens at most 32 replicas. Sources beyond that wait until one of that parent's replicas finishes and is re-tasked. Another parent keeps its own 32. */
-export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[], claimed: ReadonlySet<string> = new Set()): { tasks: UpdatedTask<T>[]; added: number; waiting: string[] } {
+function openReplicaTools(tasks: readonly HandoffTask[], agentId: string) {
+  return tasks.filter(item => item.duty === 'extract' && item.agentId === agentId).map(item => item.toolId);
+}
+
+/**
+ * Each parent opens at most 32 replicas. Sources beyond that wait until one of that parent's replicas finishes and is re-tasked.
+ * Another parent keeps its own 32. Under TraceGrid split ops each half opens at most 16, only on its own tools.
+ */
+export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[], claimed: ReadonlySet<string> = new Set(), splitOps?: SplitOps): { tasks: UpdatedTask<T>[]; added: number; waiting: string[] } {
   const task = tasks[index];
   if (!task || task.duty === 'extract' || !isExternalCollector(task.agentId) || !searchesExternal(task.sources)) return { tasks, added: 0, waiting: [] as string[] };
   const owned = new Set<string>([...claimed, ...tasks.filter(item => item.duty === 'extract').map(item => item.sourceRef).filter((id): id is string => Boolean(id))]);
   const fresh = found.filter(id => !owned.has(id));
-  const openForParent = tasks.filter(item => item.duty === 'extract' && item.agentId === task.agentId).length;
-  const room = Math.max(0, SOURCE_REPLICA_LIMIT - openForParent);
+  const room = replicaRoom(openReplicaTools(tasks, task.agentId), task.toolId, splitOps);
   const accepted = fresh.slice(0, room);
   const replicas = accepted.map(sourceRef => ({ ...task, duty: 'extract' as const, sourceRef, task: extractTaskText(sourceRef) }));
   const next: UpdatedTask<T>[] = tasks.slice();
@@ -126,13 +133,12 @@ export function queueSourceReplicas<T extends HandoffTask>(tasks: T[], index: nu
 }
 
 /** Links found on a collected page. One hop only: the caller does not pass links from a page that was itself opened from a link. */
-export function queuePageLinks<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[], claimed: ReadonlySet<string> = new Set()): { tasks: UpdatedTask<T>[]; added: number; waiting: string[]; opened: string[] } {
+export function queuePageLinks<T extends HandoffTask>(tasks: T[], index: number, found: readonly string[], claimed: ReadonlySet<string> = new Set(), splitOps?: SplitOps): { tasks: UpdatedTask<T>[]; added: number; waiting: string[]; opened: string[] } {
   const task = tasks[index];
   if (!task || task.duty !== 'extract' || !isExternalCollector(task.agentId)) return { tasks, added: 0, waiting: [] as string[], opened: [] as string[] };
   const owned = new Set<string>([...claimed, ...tasks.filter(item => item.duty === 'extract').map(item => item.sourceRef).filter((id): id is string => Boolean(id))]);
   const fresh = found.filter(id => !owned.has(id));
-  const openForParent = tasks.filter(item => item.duty === 'extract' && item.agentId === task.agentId).length;
-  const room = Math.max(0, SOURCE_REPLICA_LIMIT - openForParent);
+  const room = replicaRoom(openReplicaTools(tasks, task.agentId), task.toolId, splitOps);
   const accepted = fresh.slice(0, room);
   const replicas = accepted.map(sourceRef => ({ ...task, duty: 'extract' as const, sourceRef, task: extractTaskText(sourceRef, true) }));
   const next: UpdatedTask<T>[] = tasks.slice();
