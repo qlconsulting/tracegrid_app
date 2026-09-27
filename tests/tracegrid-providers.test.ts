@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIRECT_PROVIDER_SECRETS, PROVIDERS, RTRVR_CREDIT_CHECK_ENDPOINT, classifyNetlifyEnvironmentKeys, directProviderAuth, providerDefinition, providerApiTools, selectProviderTools } from '../lib/tracegrid/provider-catalog';
+import { DIRECT_PROVIDER_SECRETS, PROVIDERS, RTRVR_CREDIT_CHECK_ENDPOINT, classifyGrantedSecrets, directProviderAuth, providerDefinition, providerApiTools, selectProviderTools } from '../lib/tracegrid/provider-catalog';
 import { providerAppToolBlocked } from '../lib/tracegrid/result-access';
-import { collectNetlifyProviderKeys } from '../lib/tracegrid/netlify-provider-sync';
-import type { NetlifyEnvironmentMetadata, NetlifySource } from '../lib/tracegrid/netlify-settings';
 import { createProviderSetup } from '../lib/tracegrid/runtime/provider-setup';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import { createAdapters } from '../lib/tracegrid/runtime/adapters';
@@ -316,7 +314,7 @@ test('API image responses are stored so TraceGrid can render them', async () => 
 
 test('the discarded Yorby integration cannot be reinstalled or dispatched', () => {
   assert.equal(providerDefinition('anything-yorby-mcp'), undefined);
-  assert.deepEqual(classifyNetlifyEnvironmentKeys(['NOTTE_API_KEY']).providerIds, ['notte-mcp']);
+  assert.deepEqual(classifyGrantedSecrets(['NOTTE_API_KEY']).providerIds, ['notte-mcp']);
   const base = connection();
   assert.throws(() => createDirectProviderTransport({ ...base, providerId: 'anything-yorby-mcp', credential: { kind: 'worker', alias: base.id, audience: base.endpoint, provider: 'anything-yorby-mcp' } } as unknown as Connection, credentialHeader('miromiro-mcp'), [], recorder([])), { code: 'destination_blocked' });
 });
@@ -388,31 +386,20 @@ test('provider rate limits fail the call without returning the response body or 
   assert.equal(f.calls.length, 1);
 });
 
-test('Netlify variable names install only catalog providers and leave platform and unknown keys unmapped', async () => {
-  const classified = classifyNetlifyEnvironmentKeys(['NOTTE_API_KEY', 'RTRVR_API_KEY', 'PAPERGUIDE_API_KEY', 'CUSTOM_RESEARCH_KEY', 'TEABLE_APP_TOKEN', 'NETLIFY_ACCESS_TOKEN', 'TRACEGRID_WORKER_SIGNING_KEY', 'NEXT_PUBLIC_AUTH_PROVIDERS', 'AXIOM_FORGE_API_KEY', '']);
-  assert.deepEqual(classified.providerIds, ['paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp']);
-  assert.deepEqual(classified.unmapped, ['CUSTOM_RESEARCH_KEY']);
+test('granted TraceGrid secrets install only the providers that use them and leave platform and unknown names unmapped', async () => {
+  const classified = classifyGrantedSecrets(['NOTTE_API_KEY', 'RTRVR_API_KEY', 'PAPER_GUIDE_API_KEY', 'PAPERGUIDE_API_KEY', 'CUSTOM_RESEARCH_KEY', 'TEABLE_APP_TOKEN', 'NETLIFY_ACCESS_TOKEN', 'TRACEGRID_WORKER_SIGNING_KEY', 'NEXT_PUBLIC_AUTH_PROVIDERS', 'AXIOM_FORGE_API_KEY', 'VIRALSKY_API_KEY', '']);
+  assert.deepEqual(classified.providerIds, ['paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'viralsky-api']);
+  assert.deepEqual(classified.unmapped, ['CUSTOM_RESEARCH_KEY', 'PAPERGUIDE_API_KEY']);
   const rows: Commit[] = [seedCommit()]; rows[0].state.connections = []; rows[0].state.tools = []; rows[0].state.grants = [];
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   const first = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY', 'UNMAPPED_API_TOKEN', 'NETLIFY_ACCESS_TOKEN'], administrator);
   assert.deepEqual(first.installed, ['miromiro-mcp', 'miromiro-api', 'sitebeacon-api']); assert.deepEqual(first.alreadyPresent, []); assert.deepEqual(first.unmapped, ['UNMAPPED_API_TOKEN']);
   const registry = await store.registry(administrator); assert.equal(registry.connections.length, 3); assert.equal(registry.grants.length, 0);
+  assert(registry.connections.every(item => item.credential.kind === 'worker'));
   const writes = rows.length; const second = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY'], administrator);
   assert.deepEqual(second.installed, []); assert.deepEqual(second.alreadyPresent, ['miromiro-mcp', 'miromiro-api', 'sitebeacon-api']); assert.equal(rows.length, writes);
   await assert.rejects(() => setup.sync(['MIRO_MIRO_API_KEY'], { ...administrator, role: 'worker' }), { code: 'permission_denied' });
-  const source: NetlifySource = { siteId: '1d77afce-570d-4309-8ec6-7ff9d0e64c47', context: 'production', scope: 'runtime' };
-  const seen: string[] = [];
-  const collected = await collectNetlifyProviderKeys(source, async input => {
-    seen.push(input.scope);
-    const variables = input.scope === 'functions'
-      ? [{ key: 'NARRATE_AI_API_KEY', source: 'site' as const, scopes: ['functions'], contexts: ['production'], availability: 'netlify-only' as const }, { key: 'UNUSED_KEY', source: 'site' as const, scopes: ['functions'], contexts: ['production'], availability: 'not-set' as const }]
-      : [{ key: 'CREATOR_INSIGHTS_API_KEY', source: 'site' as const, scopes: [input.scope], contexts: ['production'], availability: 'available' as const }];
-    return { site: { id: source.siteId, name: 'worker-site', accountId: 'account' }, variables, sharedVariablesAvailable: input.scope !== 'builds' } satisfies NetlifyEnvironmentMetadata;
-  });
-  assert.deepEqual(seen, ['builds', 'functions', 'runtime']);
-  assert.deepEqual(collected.keys, ['CREATOR_INSIGHTS_API_KEY', 'NARRATE_AI_API_KEY']);
-  assert.equal(collected.sharedVariablesAvailable, false);
 });
 
 test('Rival Ads accepts the workspace read and rejects keys in URLs or unknown routes', async () => {

@@ -51,11 +51,11 @@ Paperguide documents browser sign-in for MCP separately from its REST key. The A
 
 TraceGrid confirms each secret's Teable grant before use, reads the value from its own server environment, and sends it only to that provider's registered origin in the provider's documented header. Requests go only to fixed provider IDs, routes and methods. MCP connections accept one reviewed JSON-RPC message per request: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`, `ping`, `notifications/cancelled`, or a reply to the server. REST providers keep their reviewed operation contracts in `lib/tracegrid/runtime/provider-request-contracts.ts`. Keys in URLs or request bodies, other origins, redirects and caller-supplied credential headers are rejected. Provider output is redacted with the resolved secret before it is stored. TraceGrid's durable task reservation prevents automatic re-execution, and the transport never retries.
 
-## Sync Netlify connections
+## Sync granted connections
 
-Admin → Integrations → **Sync Netlify connections** reads environment-variable names for the saved strats-sight site across builds, functions, and runtime. Only names mapped to the supplied provider catalog can add connections. Platform variables and unknown names do not become arbitrary endpoints, and credential values remain in Netlify. Existing connections remain in place; missing declared contracts can be repaired without creating grants. The status message reports when shared variable names were unavailable.
+Admin → Integrations → **Sync granted connections** reads the names of the secrets granted to the TraceGrid app in Teable. Only aliases used by the supplied provider catalog add connections; platform names and unknown aliases are reported and never become endpoints. Secret values are never read into the response. Existing connections remain in place; missing declared contracts can be repaired without creating grants.
 
-The sync is an explicit administrator action. It does not test connectivity, deploy the worker, start collection, or grant tools. Worker-backed providers still need credentials available in Production / Functions and a deployed worker route. Direct providers can be added individually and require their app credential grants instead.
+The sync is an explicit administrator action. It does not test connectivity, start collection, or grant tools to agents. Providers can also be added individually.
 
 ## Agent permissions and execution
 

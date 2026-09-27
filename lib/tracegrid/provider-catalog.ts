@@ -103,14 +103,14 @@ export function selectProviderTools<T extends { remoteName: string; effect: 'rea
 /** App infrastructure. These names are not MCP or REST provider credentials. */
 const PLATFORM_ENVIRONMENT_KEY = /^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_|NETLIFY_|TRACEGRID_|AXIOMFORGE_|AXIOM_FORGE_|MCP_TOKEN_VAULT_KEY$)/;
 
-export function classifyNetlifyEnvironmentKeys(keys: readonly string[]) {
-  const present = [...new Set(keys.filter(key => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key)))].sort();
-  const names = (provider: ProviderDefinition) => [provider.credentialKey, ...(provider.credentialAliases ?? [])].filter((name): name is string => Boolean(name));
-  const providerIds = PROVIDERS.filter(provider => names(provider).some(name => present.includes(name))).map(provider => provider.id);
-  const catalogKeys = new Set(PROVIDERS.flatMap(names));
+/** Secrets granted to TraceGrid enable exactly the providers that use those aliases. */
+export function classifyGrantedSecrets(aliases: readonly string[]) {
+  const present = [...new Set(aliases.filter(alias => /^[A-Za-z_][A-Za-z0-9_]*$/.test(alias)))].sort();
+  const providerIds = PROVIDERS.filter(provider => present.includes(DIRECT_PROVIDER_SECRETS[provider.id] ?? '')).map(provider => provider.id);
+  const catalogAliases = new Set(Object.values(DIRECT_PROVIDER_SECRETS));
   return {
     providerIds,
-    unmapped: present.filter(key => !catalogKeys.has(key) && !PLATFORM_ENVIRONMENT_KEY.test(key)),
+    unmapped: present.filter(alias => !catalogAliases.has(alias) && !PLATFORM_ENVIRONMENT_KEY.test(alias)),
   };
 }
 export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };

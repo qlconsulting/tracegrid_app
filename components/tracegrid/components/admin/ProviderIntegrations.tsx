@@ -15,18 +15,17 @@ export default function ProviderIntegrations() {
     if (!response.ok) throw new Error(body.error?.message ?? 'Could not load supplied integrations.'); setProviders(body.providers);
   }, []);
   useEffect(() => { load().catch(error => setMessage(error.message)); }, [load]);
-  async function syncNetlify() {
+  async function syncGranted() {
     setBusy('sync'); setMessage('');
     try {
-      const response = await fetch('/api/provider-integrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-netlify' }) });
+      const response = await fetch('/api/provider-integrations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-granted' }) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message ?? 'Could not sync Netlify connections.');
+      if (!response.ok) throw new Error(data.error?.message ?? 'Could not sync granted connections.');
       const added = data.installed?.length ?? 0;
       const present = data.alreadyPresent?.length ?? 0;
       const unmapped = Array.isArray(data.unmapped) ? data.unmapped as string[] : [];
-      const coverage = data.sharedVariablesAvailable === false ? ' Shared Netlify variable names were unavailable; this sync covers accessible variables only.' : '';
-      setMessage(`Synced ${added + present} supplied connections (${added} added). ${unmapped.length ? `No supplied endpoint for: ${unmapped.join(', ')}.` : 'All accessible non-platform variable names match supplied connections.'}${coverage}`);
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'The Netlify sync failed.'); }
+      setMessage(`Synced ${added + present} supplied connections from TraceGrid secrets (${added} added). ${unmapped.length ? `No supplied provider uses: ${unmapped.join(', ')}.` : 'Every granted provider secret matches a supplied connection.'}`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'The granted-secret sync failed.'); }
     finally { await Promise.all([load().catch(() => undefined), runtime.refresh()]); setBusy(''); }
   }
   async function run(item: Item) {
@@ -42,7 +41,7 @@ export default function ProviderIntegrations() {
     finally { await Promise.all([load().catch(() => undefined), runtime.refresh()]); setBusy(''); }
   }
   return <GlassPanel className="overflow-hidden">
-    <div className="flex flex-col justify-between gap-3 border-b border-slate-800 p-5 sm:flex-row sm:items-center"><div><h2 className="font-semibold text-white">Supplied tool integrations</h2><p className="mt-1 text-xs text-slate-400">Browser, research, media and lead intelligence · Credentials stay server-side in TraceGrid.</p></div><button type="button" disabled={Boolean(busy) || !runtime.readiness?.canConfigure} onClick={syncNetlify} className="self-start rounded-md border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{busy === 'sync' ? 'Syncing…' : 'Sync Netlify connections'}</button></div>
+    <div className="flex flex-col justify-between gap-3 border-b border-slate-800 p-5 sm:flex-row sm:items-center"><div><h2 className="font-semibold text-white">Supplied tool integrations</h2><p className="mt-1 text-xs text-slate-400">Browser, research, media and lead intelligence · Credentials stay server-side in TraceGrid.</p></div><button type="button" disabled={Boolean(busy) || !runtime.readiness?.canConfigure} onClick={syncGranted} className="self-start rounded-md border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{busy === 'sync' ? 'Syncing…' : 'Sync granted connections'}</button></div>
     <div className="space-y-4 p-5">
       {message && <p role="status" className="rounded-md border border-slate-700 p-3 text-sm text-slate-300">{message}</p>}
       {!providers.length && !message && <p role="status" className="text-xs text-slate-400">Loading integrations…</p>}

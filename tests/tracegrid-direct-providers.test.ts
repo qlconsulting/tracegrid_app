@@ -45,6 +45,16 @@ test('vault verifies app grants and supplies direct headers with no worker signi
  try{const vault=new TeableCredentialVault();for(const id of Object.keys(DIRECT_PROVIDER_SECRETS) as ProviderId[]){const auth=directProviderAuth(id)!;process.env[auth.alias]=key;const resolved=await vault.resolve(connection(id).credential);assert.equal(resolved.headers[auth.header],auth.header==='Authorization'?`Bearer ${key}`:key);assert.deepEqual(resolved.secretValues,[key]);}granted=false;await assert.rejects(()=>vault.resolve(connection('search1api-mcp').credential),/not granted/);granted=true;delete process.env.SEARCH_ONE_API_KEY;await assert.rejects(()=>vault.resolve(connection('search1api-mcp').credential),/not available/);}finally{globalThis.fetch=original;for(const name of Object.keys(process.env))if(!(name in saved))delete process.env[name];Object.assign(process.env,saved);}
 });
 
+test('the vault lists only granted secret names, never values, and fails closed when grants cannot be read',async()=>{
+ const saved={...process.env},original=globalThis.fetch;process.env.TEABLE_API_URL='https://teable.test';process.env.TEABLE_APP_TOKEN='controlled-platform-token';process.env.TEABLE_APP_ID='appbZgHbvZ5bQ0pmIeb';process.env.RTRVR_API_KEY=key;
+ let body:unknown={grants:[{alias:'RTRVR_API_KEY',credentialType:'secret'},{alias:'NOTTE_API_KEY',credentialType:'secret'},{alias:'RTRVR_API_KEY',credentialType:'secret'},{alias:'GOOGLE_DRIVE',credentialType:'connection'}]};let ok=true;
+ globalThis.fetch=async()=>ok?Response.json(body):new Response(null,{status:500});
+ try{const vault=new TeableCredentialVault();const names=await vault.grantedSecretAliases();assert.deepEqual(names,['NOTTE_API_KEY','RTRVR_API_KEY']);assert(!JSON.stringify(names).includes(key));
+  body={unexpected:true};await assert.rejects(()=>vault.grantedSecretAliases(),{code:'authentication_required'});
+  ok=false;await assert.rejects(()=>vault.grantedSecretAliases(),{code:'authentication_required'});
+ }finally{globalThis.fetch=original;for(const name of Object.keys(process.env))if(!(name in saved))delete process.env[name];Object.assign(process.env,saved);}
+});
+
 test('every keyed MCP uses its exact TraceGrid alias and token-based MCPs keep their OAuth tokens',()=>{
  assert.deepEqual(directProviderAuth('narrateai-mcp'),{alias:'NARRATE_AI_API_KEY',header:'x-api-key'});
  assert.deepEqual(directProviderAuth('scrapecreators-mcp'),{alias:'SCRAPE_CREATORS_API_KEY',header:'x-api-key'});

@@ -1,4 +1,4 @@
-import { directProviderAuth, PROVIDERS, classifyNetlifyEnvironmentKeys, providerApiTools, providerDefinition, RTRVR_CREDIT_CHECK_ENDPOINT, type ProviderId } from '../provider-catalog';
+import { directProviderAuth, PROVIDERS, classifyGrantedSecrets, providerApiTools, providerDefinition, RTRVR_CREDIT_CHECK_ENDPOINT, type ProviderId } from '../provider-catalog';
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type RuntimeStore } from './contracts';
 import { requireAdministrator } from './engine';
 import { digest, toolIdentity } from './validation';
@@ -33,7 +33,7 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
     },
     async sync(keys: readonly string[], actor: Identity) {
       requireAdministrator(actor);
-      const { providerIds, unmapped } = classifyNetlifyEnvironmentKeys(keys);
+      const { providerIds, unmapped } = classifyGrantedSecrets(keys);
       const registry = await store.registry(actor);
       const installed: ProviderId[] = [];
       const alreadyPresent: ProviderId[] = [];
