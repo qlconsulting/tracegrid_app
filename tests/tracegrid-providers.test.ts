@@ -377,8 +377,9 @@ test('Search1, CustomJS, and Creator Insights use signed TraceGrid secrets and i
       const parsed = JSON.parse(sent);
       assert.equal(parsed.credential, secret);
       assert.equal(parsed.providerId, id);
+      delete process.env[alias];
+      await assert.rejects(() => createWorkerTransport(connection(id), { signingKey, network: { close: async () => undefined, fetch: async () => new Response(null) } }).fetch(provider.endpoint, { method: 'POST', body: '{}' }), { code: 'authentication_required' });
     } finally { if (previous === undefined) delete process.env[alias]; else process.env[alias] = previous; }
-    await assert.rejects(() => createWorkerTransport(connection(id), { signingKey, network: { close: async () => undefined, fetch: async () => new Response(null) } }).fetch(provider.endpoint, { method: 'POST', body: '{}' }), { code: 'authentication_required' });
   }
 });
 
