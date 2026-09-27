@@ -1,0 +1,3195 @@
+{
+ "note": "Generated from lib/tracegrid/provider-catalog.ts by scripts/export-routing-providers.ts; do not edit. MCP tool lists are the documented tools in tool-catalog.json that the app would expose; tools the app withholds are listed as withheld.",
+ "providers": [
+  {
+   "id": "miromiro-mcp",
+   "name": "MiroMiro MCP",
+   "kind": "mcp",
+   "description": "Public-page code, design tokens, fonts and media. Extraction uses provider credits.",
+   "agentIds": [
+    "a8",
+    "a10"
+   ],
+   "toolList": true,
+   "documented": 9,
+   "tools": [
+    {
+     "name": "extract_code",
+     "title": "extract_code",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_brand",
+     "title": "extract_brand",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_design_tokens",
+     "title": "extract_design_tokens",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_fonts",
+     "title": "extract_fonts",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_videos",
+     "title": "extract_videos",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_audio",
+     "title": "extract_audio",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_lottie",
+     "title": "extract_lottie",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_svgs",
+     "title": "extract_svgs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_assets",
+     "title": "extract_assets",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "miromiro-api",
+   "name": "MiroMiro API",
+   "kind": "api",
+   "description": "Reviewed GET extraction calls for code, brand, tokens, images, SVG, fonts, video, audio, and Lottie. Each call spends credits and needs an approved task.",
+   "agentIds": [
+    "a8",
+    "a10"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "code",
+     "title": "Rebuild one page section as code · 25 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "framework",
+       "type": "string",
+       "enum": [
+        "tailwind",
+        "html",
+        "jsx",
+        "vue"
+       ]
+      },
+      {
+       "name": "section",
+       "type": "string",
+       "enum": [
+        "hero",
+        "header",
+        "footer",
+        "pricing",
+        "features",
+        "testimonials",
+        "faq",
+        "cta"
+       ]
+      },
+      {
+       "name": "selector",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "theme",
+       "type": "string",
+       "enum": [
+        "light",
+        "dark"
+       ]
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "brand",
+     "title": "Read brand colors, logo, and social profiles · 15 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "extract",
+     "title": "Extract the design-token system · 10 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "format",
+       "type": "string",
+       "enum": [
+        "json",
+        "css",
+        "tailwind",
+        "dtcg"
+       ]
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "images",
+     "title": "List images declared on a page · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "svg",
+     "title": "Extract inline and external SVGs · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fonts",
+     "title": "List font files a page loads · 5 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "videos",
+     "title": "List videos declared on a page · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "audio",
+     "title": "List audio files declared on a page · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lottie",
+     "title": "List Lottie animations declared on a page · 3 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "paperguide-mcp",
+   "name": "Paperguide MCP",
+   "kind": "mcp",
+   "description": "Requires a Paperguide OAuth access token. Its REST API key is a separate credential.",
+   "agentIds": [
+    "a7",
+    "a6"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "paperguide-api",
+   "name": "Paperguide API",
+   "kind": "api",
+   "description": "Academic search and account usage through the documented REST API. TraceGrid connects directly using its granted PAPER_GUIDE_API_KEY as x-api-key. The Paperguide MCP connection keeps its own OAuth token.",
+   "agentIds": [
+    "a7",
+    "a6"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "usage",
+     "title": "Paperguide account usage",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "search",
+     "title": "Search academic publications",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string"
+      },
+      {
+       "name": "source",
+       "type": "string",
+       "enum": [
+        "arxiv",
+        "pubmed",
+        "semantic_scholar"
+       ]
+      },
+      {
+       "name": "field_of_study",
+       "type": "string",
+       "enum": [
+        "computer_science",
+        "medicine",
+        "biology",
+        "physics",
+        "chemistry",
+        "mathematics",
+        "engineering",
+        "economics",
+        "psychology",
+        "environmental_science"
+       ]
+      },
+      {
+       "name": "year",
+       "type": "integer"
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rtrvr-mcp",
+   "name": "rtrvr MCP",
+   "kind": "mcp",
+   "description": "Primary web collector. MCP and HTTP share https://mcp.rtrvr.ai/. TraceGrid uses Bearer auth and JSON-RPC discovery. Account checks call get_current_credits. Signed-in Chrome tools, schedules, triggers, and enrichment stay undispatched until a task is approved.",
+   "agentIds": [
+    "a3"
+   ],
+   "toolList": true,
+   "documented": 21,
+   "tools": [
+    {
+     "name": "agent",
+     "title": "agent",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "scrape",
+     "title": "scrape",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_browser_tabs",
+     "title": "get_browser_tabs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_page_data",
+     "title": "get_page_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "take_page_action",
+     "title": "take_page_action",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "planner",
+     "title": "planner",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "act_on_tab",
+     "title": "act_on_tab",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "extract_from_tab",
+     "title": "extract_from_tab",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "crawl_and_extract_from_tab",
+     "title": "crawl_and_extract_from_tab",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "replay_workflow",
+     "title": "replay_workflow",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "schedule",
+     "title": "schedule",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "trigger_setup",
+     "title": "trigger_setup",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "cloud_scrape",
+     "title": "cloud_scrape",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "cloud_agent",
+     "title": "cloud_agent",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_skills",
+     "title": "list_skills",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_skill",
+     "title": "get_skill",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "check_results",
+     "title": "check_results",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_devices",
+     "title": "list_devices",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_current_credits",
+     "title": "get_current_credits",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "upload_file",
+     "title": "upload_file",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "list",
+     "title": "list",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "rtrvr-api",
+   "name": "rtrvr Agent API",
+   "kind": "api",
+   "description": "Explicitly approved agent tasks. May act in browser sessions and uses provider credits. Tool mode stays off, so a task cannot call the account’s other MCP servers, custom tools, or sheets.",
+   "agentIds": [
+    "a3"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "agent",
+     "title": "Run an approved rtrvr agent task",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "input",
+       "type": "string"
+      },
+      {
+       "name": "urls",
+       "type": "array"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notte-mcp",
+   "name": "Notte MCP",
+   "kind": "mcp",
+   "description": "Backup web collector after rtrvr fails, and the reader for a proxy or a page that is hard to navigate. Cloud browser sessions at the supplied MCP URL. The worker sends Authorization: Bearer from NOTTE_API_KEY. Tools appear after discovery. A call by an agent records the grant unless that agent’s permission was revoked.",
+   "agentIds": [
+    "a3",
+    "a8"
+   ],
+   "toolList": true,
+   "documented": 35,
+   "tools": [
+    {
+     "name": "list_sessions",
+     "title": "list_sessions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "session_start",
+     "title": "session_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "session_status",
+     "title": "session_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_session_script",
+     "title": "get_session_script",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "session_stop",
+     "title": "session_stop",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "session_cookies_set",
+     "title": "session_cookies_set",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "page_observe",
+     "title": "page_observe",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "page_screenshot",
+     "title": "page_screenshot",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "page_execute",
+     "title": "page_execute",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "page_scrape",
+     "title": "page_scrape",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "session_network_logs",
+     "title": "session_network_logs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "session_replay",
+     "title": "session_replay",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "upload_session_file",
+     "title": "upload_session_file",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_session_files",
+     "title": "list_session_files",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "download_session_file",
+     "title": "download_session_file",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "agent_start",
+     "title": "agent_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "agent_status",
+     "title": "agent_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_script",
+     "title": "get_script",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "agent_stop",
+     "title": "agent_stop",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_agents",
+     "title": "list_agents",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "function_create",
+     "title": "function_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_functions",
+     "title": "list_functions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "function_run_start",
+     "title": "function_run_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "vault_create",
+     "title": "vault_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "vault_credentials_add",
+     "title": "vault_credentials_add",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "vault_credentials_get",
+     "title": "vault_credentials_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_vaults",
+     "title": "list_vaults",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "profile_create",
+     "title": "profile_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "profile_list",
+     "title": "profile_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "persona_create",
+     "title": "persona_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_usage",
+     "title": "get_usage",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "anything_start",
+     "title": "anything_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "scrape_webpage",
+     "title": "scrape_webpage",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_web",
+     "title": "search_web",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "scrape_from_html",
+     "title": "scrape_from_html",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "narrateai-mcp",
+   "name": "NarrateAI MCP",
+   "kind": "mcp",
+   "description": "Hosted MCP for narration, transcription, translation and media jobs. Connects directly using the app-granted NARRATE_AI_API_KEY in the provider’s x-api-key header.",
+   "agentIds": [
+    "a8",
+    "a12"
+   ],
+   "toolList": true,
+   "documented": 17,
+   "tools": [
+    {
+     "name": "generate_narration_script",
+     "title": "generate_narration_script",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "narrate_video_full",
+     "title": "narrate_video_full",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "continue_to_full_video",
+     "title": "continue_to_full_video",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "narrate_batch",
+     "title": "narrate_batch",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "batch_generate_scripts",
+     "title": "batch_generate_scripts",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "transcribe_video",
+     "title": "transcribe_video",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "transcribe_and_translate",
+     "title": "transcribe_and_translate",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "translate_existing_video",
+     "title": "translate_existing_video",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "batch_transcribe",
+     "title": "batch_transcribe",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "dub_video_full",
+     "title": "dub_video_full",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "batch_dub",
+     "title": "batch_dub",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generate_document",
+     "title": "generate_document",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_videos",
+     "title": "list_videos",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "update_transcript",
+     "title": "update_transcript",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_job_result",
+     "title": "get_job_result",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_upload_url",
+     "title": "get_upload_url",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "abandon_job",
+     "title": "abandon_job",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "sitebeacon-api",
+   "name": "SiteBeacon API",
+   "kind": "api",
+   "description": "Lead search, stored results, CRM and outreach drafts from the reviewed SiteBeacon REST API. The local npx package is not spawned. Search: 2 credits; analysis: 1; AI visibility: 3. Account checks and stored reads are free. The 3-minute website audit needs a longer-running worker and is unavailable.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "account",
+     "title": "SiteBeacon account and credit pools · free",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "search-leads",
+     "title": "Search leads · 2 credits, refunded on failure",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "keyword",
+       "type": "string"
+      },
+      {
+       "name": "location",
+       "type": "string"
+      },
+      {
+       "name": "searchMode",
+       "type": "string",
+       "enum": [
+        "website",
+        "reputation",
+        "gmb"
+       ]
+      },
+      {
+       "name": "radiusMeters",
+       "type": "number"
+      },
+      {
+       "name": "maxRating",
+       "type": "string"
+      },
+      {
+       "name": "country",
+       "type": "string"
+      },
+      {
+       "name": "teamId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "list-searches",
+     "title": "List stored searches · free",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    },
+    {
+     "name": "get-search",
+     "title": "Read stored search results · free",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "searchId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "get-lead",
+     "title": "Read a lead without email enrichment · free",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "placeId",
+       "type": "string"
+      },
+      {
+       "name": "searchId",
+       "type": "string"
+      },
+      {
+       "name": "findEmail",
+       "type": "boolean"
+      }
+     ]
+    },
+    {
+     "name": "enrich-lead",
+     "title": "Enrich a lead email · 1 credit only if found",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "placeId",
+       "type": "string"
+      },
+      {
+       "name": "searchId",
+       "type": "string"
+      },
+      {
+       "name": "findEmail",
+       "type": "boolean"
+      },
+      {
+       "name": "teamId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "analyze-lead",
+     "title": "Analyze a lead and draft outreach · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "placeId",
+       "type": "string"
+      },
+      {
+       "name": "searchId",
+       "type": "string"
+      },
+      {
+       "name": "teamId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "list-crm-leads",
+     "title": "List CRM leads and suppression flags · free",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "teamId",
+       "type": "string"
+      },
+      {
+       "name": "status",
+       "type": "string",
+       "enum": [
+        "New Lead",
+        "Contacted",
+        "Responded",
+        "Meeting Scheduled",
+        "Proposal Sent",
+        "Closed - Won",
+        "Closed - Lost"
+       ]
+      },
+      {
+       "name": "suppressed",
+       "type": "boolean"
+      },
+      {
+       "name": "outreachStatus",
+       "type": "string",
+       "enum": [
+        "sent",
+        "replied",
+        "suppressed"
+       ]
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    },
+    {
+     "name": "save-lead",
+     "title": "Save a lead from a recorded search · free",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "placeId",
+       "type": "string"
+      },
+      {
+       "name": "searchId",
+       "type": "string"
+      },
+      {
+       "name": "category",
+       "type": "string"
+      },
+      {
+       "name": "city",
+       "type": "string"
+      },
+      {
+       "name": "teamId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "get-crm-lead",
+     "title": "Read CRM lead and outreach state · free",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "leadId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-lead",
+     "title": "Update CRM status, notes or email · free",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "leadId",
+       "type": "string"
+      },
+      {
+       "name": "status",
+       "type": "string",
+       "enum": [
+        "New Lead",
+        "Contacted",
+        "Responded",
+        "Meeting Scheduled",
+        "Proposal Sent",
+        "Closed - Won",
+        "Closed - Lost"
+       ]
+      },
+      {
+       "name": "notes",
+       "type": "string"
+      },
+      {
+       "name": "contactEmail",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "find-contact",
+     "title": "Find contact and draft outreach · 1–2 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "leadId",
+       "type": "string"
+      },
+      {
+       "name": "category",
+       "type": "string"
+      },
+      {
+       "name": "city",
+       "type": "string"
+      },
+      {
+       "name": "teamId",
+       "type": "string"
+      },
+      {
+       "name": "force",
+       "type": "boolean"
+      }
+     ]
+    },
+    {
+     "name": "set-lead-status",
+     "title": "Record outreach status or permanent suppression · free",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "leadId",
+       "type": "string"
+      },
+      {
+       "name": "action",
+       "type": "string",
+       "enum": [
+        "sent",
+        "replied",
+        "no-thanks",
+        "clear"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ai-visibility",
+     "title": "AI visibility · 3 credits per category, city and language",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "category",
+       "type": "string"
+      },
+      {
+       "name": "city",
+       "type": "string"
+      },
+      {
+       "name": "language",
+       "type": "string"
+      },
+      {
+       "name": "teamId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "website-audit",
+     "title": "Website audit · unavailable: requires a 3-minute worker",
+     "effect": "unknown",
+     "available": false,
+     "parameters": [
+      {
+       "name": "websiteUrl",
+       "type": "string"
+      },
+      {
+       "name": "businessName",
+       "type": "string"
+      },
+      {
+       "name": "selectedContextId",
+       "type": "string"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "creator-insights-mcp",
+   "name": "Creator Insights MCP",
+   "kind": "mcp",
+   "description": "Hosted MCP at the canonical API endpoint. TraceGrid connects directly using its granted CREATOR_INSIGHTS_API_KEY as Authorization: Bearer. The stdio package radix-creator-insights-mcp is not published and is not spawned here. Tools appear after authenticated discovery.",
+   "agentIds": [
+    "a4",
+    "a7",
+    "a12"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "search1api-mcp",
+   "name": "Search1API MCP",
+   "kind": "mcp",
+   "description": "Hosted web search, news, page reads, sitemaps, and trends. TraceGrid connects directly using its granted SEARCH_ONE_API_KEY as Authorization: Bearer. Tools appear after discovery.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 5,
+   "tools": [
+    {
+     "name": "search",
+     "title": "search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "news",
+     "title": "news",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "crawl",
+     "title": "crawl",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "sitemap",
+     "title": "sitemap",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "trending",
+     "title": "trending",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "rival-ads-mcp",
+   "name": "Rival Ads MCP",
+   "kind": "mcp",
+   "description": "Competitor monitors, projects, ad movement, and swipe files. The worker sends Authorization: Bearer from RIVAL_ADS_API_KEY. Tools appear after discovery.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 16,
+   "tools": [
+    {
+     "name": "list_workspaces",
+     "title": "list_workspaces",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_monitors",
+     "title": "list_monitors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_monitor",
+     "title": "get_monitor",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_project",
+     "title": "get_project",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_monitor_ads",
+     "title": "get_monitor_ads",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_monitor_analyses",
+     "title": "list_monitor_analyses",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_projects",
+     "title": "list_projects",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "create_project",
+     "title": "create_project",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_library_ads",
+     "title": "list_library_ads",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "save_library_ad",
+     "title": "save_library_ad",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "create_library_folder",
+     "title": "create_library_folder",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "create_monitor",
+     "title": "create_monitor",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "update_monitor",
+     "title": "update_monitor",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "request_monitor_sync",
+     "title": "request_monitor_sync",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_monitor_sync",
+     "title": "get_monitor_sync",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "update_report_share",
+     "title": "update_report_share",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "rival-ads-api",
+   "name": "Rival Ads API",
+   "kind": "api",
+   "description": "Versioned REST API for the same workspace. The workspace read is the connection check. Writes require an approved task. Sync returns a job to poll.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "workspace",
+     "title": "Read the Rival Ads workspace",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "list-monitors",
+     "title": "List monitors",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "cursor",
+       "type": "string"
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    },
+    {
+     "name": "create-monitor",
+     "title": "Create a monitor",
+     "effect": "write",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "get-monitor",
+     "title": "Read a monitor",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-monitor",
+     "title": "Update a monitor",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "regions",
+       "type": "array"
+      },
+      {
+       "name": "defaultRegion",
+       "type": "string"
+      },
+      {
+       "name": "projectId",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "facebookPageUrl",
+       "type": "string"
+      },
+      {
+       "name": "googleDomain",
+       "type": "string"
+      },
+      {
+       "name": "tiktokAdvertiser",
+       "type": "string"
+      },
+      {
+       "name": "linkedinAdvertiser",
+       "type": "string"
+      },
+      {
+       "name": "isActive",
+       "type": "boolean"
+      },
+      {
+       "name": "alertsEnabled",
+       "type": "boolean"
+      },
+      {
+       "name": "clearHistory",
+       "type": "boolean"
+      }
+     ]
+    },
+    {
+     "name": "delete-monitor",
+     "title": "Delete a monitor",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "monitor-ads",
+     "title": "Read ad movement",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "period",
+       "type": "string",
+       "enum": [
+        "day",
+        "week",
+        "month"
+       ]
+      },
+      {
+       "name": "region",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "monitor-analyses",
+     "title": "Read stored strategy analyses",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    },
+    {
+     "name": "request-sync",
+     "title": "Enqueue a monitor sync",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "get-sync",
+     "title": "Read a monitor sync job",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "jobId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "list-projects",
+     "title": "List projects",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "create-project",
+     "title": "Create a project",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "locale",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "get-project",
+     "title": "Read a project",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "projectId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-project",
+     "title": "Update a project",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "projectId",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "locale",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "delete-project",
+     "title": "Delete a project",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "projectId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "list-folders",
+     "title": "List swipe-file folders",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "create-folder",
+     "title": "Create a swipe-file folder",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "name",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-folder",
+     "title": "Rename a swipe-file folder",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "folderId",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "delete-folder",
+     "title": "Delete a swipe-file folder",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "folderId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "list-saved-ads",
+     "title": "List saved ads",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "folderId",
+       "type": "string"
+      },
+      {
+       "name": "cursor",
+       "type": "string"
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    },
+    {
+     "name": "save-ad",
+     "title": "Save an ad to the swipe file",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "adId",
+       "type": "string"
+      },
+      {
+       "name": "folderId",
+       "type": "string"
+      },
+      {
+       "name": "note",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "unsave-ad",
+     "title": "Remove a saved ad",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "adId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "get-report-share",
+     "title": "Read a public report link",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-report-share",
+     "title": "Update a public report link",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "enabled",
+       "type": "boolean"
+      },
+      {
+       "name": "rotate",
+       "type": "boolean"
+      },
+      {
+       "name": "locale",
+       "type": "string"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "anytospeech-mcp",
+   "name": "AnyToSpeech MCP",
+   "kind": "mcp",
+   "description": "Hosted speech, transcription, and translation. Connects directly using the app-granted ANY_TO_SPEECH_API_KEY as Authorization: Bearer. Tools appear after discovery. Generation uses account credits.",
+   "agentIds": [
+    "a8",
+    "a12"
+   ],
+   "toolList": true,
+   "documented": 14,
+   "tools": [
+    {
+     "name": "speech_synthesize",
+     "title": "speech_synthesize",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "speech_from_document",
+     "title": "speech_from_document",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "speech_from_image",
+     "title": "speech_from_image",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "speech_multi_speaker",
+     "title": "speech_multi_speaker",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "transcription_create",
+     "title": "transcription_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "transcription_summarize",
+     "title": "transcription_summarize",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "translation_audio",
+     "title": "translation_audio",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "translation_image",
+     "title": "translation_image",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "voice_clone",
+     "title": "voice_clone",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "voice_design_publish",
+     "title": "voice_design_publish",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "speech_to_speech",
+     "title": "speech_to_speech",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "podcast_generate",
+     "title": "podcast_generate",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "podcast_from_file",
+     "title": "podcast_from_file",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "podcast_series_plan",
+     "title": "podcast_series_plan",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "tracetify-mcp",
+   "name": "Tracetify MCP",
+   "kind": "mcp",
+   "description": "Growth reports, Search Console, audits, and SEO research. The worker sends Authorization: Bearer from TRACETIFY_API_KEY. The npx package is not spawned. Reading reports is free. Traces, unlocks, audits, and research spend credits and need an approved task.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 16,
+   "tools": [
+    {
+     "name": "search_reports",
+     "title": "search_reports",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "read_report",
+     "title": "read_report",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "start_trace",
+     "title": "start_trace",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_trace",
+     "title": "get_trace",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "unlock_report",
+     "title": "unlock_report",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "gsc_overview",
+     "title": "gsc_overview",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "gsc_queries",
+     "title": "gsc_queries",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "gsc_pages",
+     "title": "gsc_pages",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "site_audit_start",
+     "title": "site_audit_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "site_audit_get",
+     "title": "site_audit_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "research_competitors",
+     "title": "research_competitors",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "research_domain_overview",
+     "title": "research_domain_overview",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "research_backlinks",
+     "title": "research_backlinks",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "research_keyword_volume",
+     "title": "research_keyword_volume",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "research_brand_lookup",
+     "title": "research_brand_lookup",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "backlink_directories",
+     "title": "backlink_directories",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "localtry-mcp",
+   "name": "LocalTry MCP",
+   "kind": "mcp",
+   "description": "Public social and web research through LocalTry run_social_research. TraceGrid keeps only that tool. The workspace comes from the OAuth token. The search is saved in that workspace, so it needs an approved task. CRM, workflow, and customization tools are not registered.",
+   "agentIds": [
+    "a4",
+    "a7",
+    "a12"
+   ],
+   "allowedRemoteNames": [
+    "run_social_research"
+   ],
+   "toolList": true,
+   "documented": 13,
+   "tools": [
+    {
+     "name": "run_social_research",
+     "title": "Run social research",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "get_workspace_overview",
+    "search_localtry_features",
+    "search_crm",
+    "create_or_update_crm_record",
+    "create_workflow_agent",
+    "request_workspace_customization",
+    "get_workspace_customization_status",
+    "list_workspace_versions",
+    "restore_workspace_version",
+    "run_workflow",
+    "run_localtry_command",
+    "get_recent_activity"
+   ]
+  },
+  {
+   "id": "customjs-api",
+   "name": "CustomJS API",
+   "kind": "api",
+   "description": "HTML and Markdown to PDF, screenshots, the documented browser scraper, inline JavaScript, and saved functions. Inline code uses POST /__js1- and a saved function uses an alphanumeric script ID. The scraper takes either a goal or exact browser commands. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. The key is not placed in the URL. There is no free probe on this host, so Test connection does not call it. Each call needs an approved task.",
+   "agentIds": [
+    "a3",
+    "a8"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "html-to-pdf",
+     "title": "Convert HTML to PDF",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "input",
+       "type": "object"
+      }
+     ]
+    },
+    {
+     "name": "markdown-to-pdf",
+     "title": "Convert Markdown to PDF",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "input",
+       "type": "object"
+      }
+     ]
+    },
+    {
+     "name": "screenshot",
+     "title": "Capture a page as PNG",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "input",
+       "type": "object"
+      }
+     ]
+    },
+    {
+     "name": "scrape",
+     "title": "Scrape a page with an agent prompt or exact browser steps",
+     "effect": "unknown",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "run-javascript",
+     "title": "Run inline JavaScript on CustomJS",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "code",
+       "type": "string"
+      },
+      {
+       "name": "input"
+      },
+      {
+       "name": "returnBinary"
+      }
+     ]
+    },
+    {
+     "name": "call-stored-function",
+     "title": "Call a saved CustomJS function",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "scriptId",
+       "type": "string"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "customjs-pages",
+   "name": "CustomJS HTML pages",
+   "kind": "api",
+   "description": "List, host, and replace HTML pages at api.app.customjs.io. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. Listing pages is the connection check. Uploads and replacements need an approved task. Publishing again lists pages, matches the name, then updates or creates. There is no upsert route.",
+   "agentIds": [
+    "a8"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "list-pages",
+     "title": "List hosted HTML pages",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "upload-page",
+     "title": "Host an HTML page",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "htmlContent",
+       "type": "string"
+      },
+      {
+       "name": "slug",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-page",
+     "title": "Replace a hosted HTML page",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "pageId",
+       "type": "string"
+      },
+      {
+       "name": "htmlContent",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "customjs-mcp",
+   "name": "CustomJS MCP",
+   "kind": "mcp",
+   "description": "Remote MCP for PDFs, screenshots, scraping, and JavaScript. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.",
+   "agentIds": [
+    "a3",
+    "a8"
+   ],
+   "toolList": true,
+   "documented": 9,
+   "tools": [
+    {
+     "name": "customjs_host_html_page",
+     "title": "customjs_host_html_page",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "customjs_list_html_pages",
+     "title": "customjs_list_html_pages",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "customjs_delete_html_page",
+     "title": "customjs_delete_html_page",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "customjs_html_to_pdf",
+     "title": "customjs_html_to_pdf",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "customjs_markdown_to_pdf",
+     "title": "customjs_markdown_to_pdf",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "customjs_screenshot",
+     "title": "customjs_screenshot",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "customjs_scrape_html",
+     "title": "customjs_scrape_html",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "customjs_run_code",
+     "title": "customjs_run_code",
+     "effect": "unknown",
+     "available": true
+    },
+    {
+     "name": "customjs_help",
+     "title": "customjs_help",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "fuse-mcp",
+   "name": "Fuse MCP",
+   "kind": "mcp",
+   "description": "Fuse prospecting, lists, campaigns, inbox, signal agents, research, and read-only analytics through one natural-language request per tool. Sign in with Fuse OAuth. There is no API key. Tools appear after that sign-in. Campaigns stay drafts until a request explicitly launches them. Deep Research start and status return immediately; a run itself takes minutes.",
+   "agentIds": [
+    "a4",
+    "a5",
+    "a7",
+    "a12"
+   ],
+   "allowedRemoteNames": [
+    "prospect_search",
+    "prospect_lists",
+    "campaigns",
+    "inbox",
+    "agents",
+    "smart_actions",
+    "analytics",
+    "website_intent",
+    "power_dialer",
+    "research",
+    "settings",
+    "integrations",
+    "deep_research_start",
+    "deep_research_status"
+   ],
+   "toolList": true,
+   "documented": 14,
+   "tools": [
+    {
+     "name": "prospect_search",
+     "title": "prospect_search",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "prospect_lists",
+     "title": "prospect_lists",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "campaigns",
+     "title": "campaigns",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "inbox",
+     "title": "inbox",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "agents",
+     "title": "agents",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "smart_actions",
+     "title": "smart_actions",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "analytics",
+     "title": "analytics",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "website_intent",
+     "title": "website_intent",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "power_dialer",
+     "title": "power_dialer",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "research",
+     "title": "research",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "settings",
+     "title": "settings",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "integrations",
+     "title": "integrations",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "deep_research_start",
+     "title": "deep_research_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "deep_research_status",
+     "title": "deep_research_status",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "pressranger-mcp",
+   "name": "Press Ranger MCP",
+   "kind": "mcp",
+   "description": "Journalist-database search for the authorized Press Ranger account. TraceGrid keeps only that search. Saving a shortlist, companies, drafts, publishing, and distribution reports are not registered. Email reveals use export credits, so the search needs an approved task. Generate an access token under Settings → Integrations.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "chooseflow-mcp",
+   "name": "Flow MCP",
+   "kind": "mcp",
+   "description": "Connects directly with the app-granted CHOOSE_FLOW_API_KEY as Authorization: Bearer. LinkedIn operations appear through discovery. Messages and account changes need explicit task approval.",
+   "agentIds": [
+    "a4",
+    "a7"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "toughtongue-mcp",
+   "name": "Tough Tongue MCP",
+   "kind": "mcp",
+   "description": "Connects directly with the app-granted TOUGH_TOUNGE_API_KEY as a Bearer PAT. Voice scenarios, sessions, evaluations and analytics appear through discovery. Calls, meetings and account changes require explicit task approval.",
+   "agentIds": [
+    "a8",
+    "a12"
+   ],
+   "toolList": true,
+   "documented": 27,
+   "tools": [
+    {
+     "name": "list_organizations",
+     "title": "list_organizations",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_sessions",
+     "title": "list_sessions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_sessions_batch",
+     "title": "get_sessions_batch",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_analytics",
+     "title": "get_analytics",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "create_session",
+     "title": "create_session",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "post_process_session",
+     "title": "post_process_session",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_meeting_bots",
+     "title": "list_meeting_bots",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "schedule_meeting_bot",
+     "title": "schedule_meeting_bot",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "delete_meeting_bot",
+     "title": "delete_meeting_bot",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_sip_trunks",
+     "title": "list_sip_trunks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_sip_calls",
+     "title": "list_sip_calls",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "create_sip_call",
+     "title": "create_sip_call",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "create_sip_batch",
+     "title": "create_sip_batch",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "delete_sip_call",
+     "title": "delete_sip_call",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generate_scenario",
+     "title": "generate_scenario",
+     "effect": "unknown",
+     "available": true
+    },
+    {
+     "name": "authenticate_browser",
+     "title": "authenticate_browser",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_balance",
+     "title": "get_balance",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_scenarios",
+     "title": "list_scenarios",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "create_scenario",
+     "title": "create_scenario",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "update_scenario",
+     "title": "update_scenario",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_scenario",
+     "title": "get_scenario",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_session",
+     "title": "get_session",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_collections",
+     "title": "list_collections",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_collection",
+     "title": "get_collection",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "create_scenario_access_token",
+     "title": "create_scenario_access_token",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "create_self_scenario_access_token",
+     "title": "create_self_scenario_access_token",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_subscriptions",
+     "title": "list_subscriptions",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "blitzreels-mcp",
+   "name": "BlitzReels MCP",
+   "kind": "mcp",
+   "description": "Hosted MCP for BlitzReels video projects, media, timelines, captions, generation, and exports. Add an OAuth access token in Configure Connection. There is no API key. Tools appear after that token is saved. Writes, deletes, generation, and exports need an approved task.",
+   "agentIds": [
+    "a8",
+    "a12"
+   ],
+   "toolList": true,
+   "documented": 40,
+   "tools": [
+    {
+     "name": "projects_list",
+     "title": "projects_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "projects_get",
+     "title": "projects_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "projects_inspect",
+     "title": "projects_inspect",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "projects_create",
+     "title": "projects_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "media_list",
+     "title": "media_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "media_assets_get",
+     "title": "media_assets_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "media_import_inspect",
+     "title": "media_import_inspect",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "media_import_url",
+     "title": "media_import_url",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "media_upload_file",
+     "title": "media_upload_file",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "media_upload_start",
+     "title": "media_upload_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "media_upload_finish",
+     "title": "media_upload_finish",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "media_transcript_get",
+     "title": "media_transcript_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "clips_create",
+     "title": "clips_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "clips_get",
+     "title": "clips_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "clips_manage",
+     "title": "clips_manage",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "clips_presets_list",
+     "title": "clips_presets_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "generation_options_list",
+     "title": "generation_options_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "generation_plan_brief",
+     "title": "generation_plan_brief",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "generation_video_create",
+     "title": "generation_video_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generation_image_create",
+     "title": "generation_image_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generation_voiceover_create",
+     "title": "generation_voiceover_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generation_music_create",
+     "title": "generation_music_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generation_faceless_create",
+     "title": "generation_faceless_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generation_jobs_get",
+     "title": "generation_jobs_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "timeline_media_add",
+     "title": "timeline_media_add",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "timeline_audio_add",
+     "title": "timeline_audio_add",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "timeline_edit_apply",
+     "title": "timeline_edit_apply",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "update_timeline_clip",
+     "title": "update_timeline_clip",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "delete_timeline_items",
+     "title": "delete_timeline_items",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "add_text_overlay",
+     "title": "add_text_overlay",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "add_transition",
+     "title": "add_transition",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "captions_themes_list",
+     "title": "captions_themes_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "exports_start",
+     "title": "exports_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "exports_list",
+     "title": "exports_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "carousels_compile",
+     "title": "carousels_compile",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "carousels_preview",
+     "title": "carousels_preview",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "series_list",
+     "title": "series_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "story_kits_list",
+     "title": "story_kits_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "workflows_list",
+     "title": "workflows_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "workflow_runs_create",
+     "title": "workflow_runs_create",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "viralsky-mcp",
+   "name": "ViralSky MCP",
+   "kind": "mcp",
+   "description": "Threads, ideas, news, and images for the authorized ViralSky account. TraceGrid keeps the five documented tools. Reading credits is free. Generation spends plan credits and needs an approved task.",
+   "agentIds": [
+    "a8",
+    "a12"
+   ],
+   "allowedRemoteNames": [
+    "generate_thread",
+    "generate_ideas",
+    "generate_news",
+    "generate_image",
+    "get_credits"
+   ],
+   "toolList": true,
+   "documented": 5,
+   "tools": [
+    {
+     "name": "generate_thread",
+     "title": "generate_thread",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generate_ideas",
+     "title": "generate_ideas",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generate_news",
+     "title": "generate_news",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generate_image",
+     "title": "generate_image",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_credits",
+     "title": "get_credits",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "viralsky-api",
+   "name": "ViralSky API",
+   "kind": "api",
+   "description": "Reviewed ViralSky REST calls for credits, threads, ideas, news, and images. Credit reads are free. Generation spends plan credits and needs an approved task.",
+   "agentIds": [
+    "a8",
+    "a12"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "credits",
+     "title": "Read ViralSky credits",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "generate-thread",
+     "title": "Generate a thread · 2 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "topic",
+       "type": "string"
+      },
+      {
+       "name": "outputFormat",
+       "type": "string",
+       "enum": [
+        "twitter",
+        "linkedin",
+        "facebook",
+        "threads"
+       ]
+      },
+      {
+       "name": "writingStyle",
+       "type": "string",
+       "enum": [
+        "viral",
+        "educational",
+        "storytelling",
+        "list",
+        "default"
+       ]
+      },
+      {
+       "name": "emojiLevel",
+       "type": "integer"
+      },
+      {
+       "name": "aiProvider",
+       "type": "string",
+       "enum": [
+        "openai",
+        "claude",
+        "gemini",
+        "xai"
+       ]
+      },
+      {
+       "name": "language",
+       "type": "string"
+      },
+      {
+       "name": "cta",
+       "type": "object"
+      },
+      {
+       "name": "sources",
+       "type": "array"
+      }
+     ]
+    },
+    {
+     "name": "generate-ideas",
+     "title": "Generate 10 ideas · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "niche",
+       "type": "string"
+      },
+      {
+       "name": "language",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "generate-news",
+     "title": "Generate a news post · 2 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "topic",
+       "type": "string"
+      },
+      {
+       "name": "outputType",
+       "type": "string"
+      },
+      {
+       "name": "isCustomTopic",
+       "type": "boolean"
+      }
+     ]
+    },
+    {
+     "name": "generate-image",
+     "title": "Generate an image · 5 or 10 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "prompt",
+       "type": "string"
+      },
+      {
+       "name": "model",
+       "type": "string",
+       "enum": [
+        "nano-banana-2",
+        "nano-banana-pro"
+       ]
+      },
+      {
+       "name": "size",
+       "type": "string",
+       "enum": [
+        "square",
+        "portrait",
+        "landscape",
+        "social",
+        "photo"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "opsbliss-mcp",
+   "name": "OpsBliss MCP",
+   "kind": "mcp",
+   "description": "Hosted OpsBliss workspace tools. TraceGrid uses an OAuth access token from Configure Connection. No API key is stored. Tools appear after an authorized connection check. Writes and unknown-effect actions need an approved task.",
+   "agentIds": [
+    "a7",
+    "a12"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "scrapecreators-mcp",
+   "name": "ScrapeCreators MCP",
+   "kind": "mcp",
+   "description": "Hosted social and creator collection. TraceGrid connects directly using its granted SCRAPE_CREATORS_API_KEY as x-api-key. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.",
+   "agentIds": [
+    "a3",
+    "a4"
+   ],
+   "toolList": false,
+   "tools": []
+  }
+ ]
+}
