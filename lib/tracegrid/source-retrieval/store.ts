@@ -2,6 +2,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { assertCaller } from '../conductor/auth';
 import type { Caller } from '../conductor/contracts';
+import { PROTOCOL } from '../conductor/protocol';
 import type { AtomicStore } from '../runtime/durable-store';
 import type { Journal, RuntimeState } from '../runtime/persistence-types';
 import { grantCalledTool } from '../runtime/call-grant';
@@ -30,7 +31,8 @@ function active(record: StoredSourceRetrieval, token: string) {
   if (record.token !== token || record.settled || Date.now() >= Date.parse(record.deadline)) throw new RuntimeFailure('timeout', 'Source recovery is settled or its execution lease expired. No replay is allowed.', 409);
 }
 export function projectedSource(state: RuntimeState, record: StoredSourceRetrieval): BrowserSourceResponse {
-  const result = structuredClone(record.response);
+  // Saved records may carry an earlier version tag; projections always report the current one.
+  const result = { ...structuredClone(record.response), protocol: PROTOCOL };
   if (!record.settled && record.activeTask && !result.attempts.some(item => item.provider === record.activeTask!.provider)) {
     const invocation = state.invocations.find(item => item.missionId === record.id && item.taskId === record.activeTask!.taskId && record.taskIds.includes(item.taskId));
     if (invocation) result.attempts.push({ provider: record.activeTask.provider, status: 'indeterminate', detail: 'A durable invocation reservation exists. Its final recovery outcome has not been committed; no provider will be retried.', connectionId: invocation.connectionId, toolId: invocation.toolId, agentId: invocation.agentId, taskId: invocation.taskId, invocationId: invocation.id, startedAt: invocation.startedAt });
@@ -66,7 +68,7 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
         if (state.conductorRuns?.some(item => item.caller.subject === caller.subject && item.run.requestId === requestId)) throw new RuntimeFailure('invalid_arguments', 'This request ID already belongs to a mission command.', 409);
         const existing = state.sourceRetrievals?.find(item => item.caller.subject === caller.subject && item.response.requestId === requestId);
         if (existing) { if (existing.bodyDigest !== bodyDigest) throw new RuntimeFailure('invalid_arguments', 'This request ID was already used with a different signed body.', 409); return { changed: false, value: { acquired: false, record: existing } }; }
-        const record: StoredSourceRetrieval = { id, caller, bodyDigest, url, token: randomUUID(), createdAt: now, deadline: new Date(Date.now() + SOURCE_BUDGET_MS).toISOString(), settled: false, taskIds: [], agentIds: [], dispatchedTasks: [], response: { protocol: 'stratsight-conductor-v1', requestId, status: 'indeterminate', attempts: [], blockers: ['Source recovery has been reserved; its outcome is not yet available.'] } };
+        const record: StoredSourceRetrieval = { id, caller, bodyDigest, url, token: randomUUID(), createdAt: now, deadline: new Date(Date.now() + SOURCE_BUDGET_MS).toISOString(), settled: false, taskIds: [], agentIds: [], dispatchedTasks: [], response: { protocol: PROTOCOL, requestId, status: 'indeterminate', attempts: [], blockers: ['Source recovery has been reserved; its outcome is not yet available.'] } };
         (state.sourceRetrievals ??= []).push(record); return { value: { acquired: true, record }, entityKey: `${caller.subject}:${requestId}` };
       });
     },

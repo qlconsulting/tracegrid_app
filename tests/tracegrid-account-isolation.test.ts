@@ -18,7 +18,7 @@ function store() {
   const state = rows[0].state as RuntimeState;
   state.conductorRuns = [run('conductor_casey', customer.subject), run('conductor_riley', otherCustomer), run('conductor_admin', administrator.subject)] as unknown as RuntimeState['conductorRuns'];
   state.missions = [...state.missions, ...['conductor_casey', 'conductor_riley', 'conductor_admin'].map(id => ({ ...state.missions[0], id, name: id, authorizedSubjects: [] }))];
-  state.sourceRetrievals = ['retrieval_casey', 'retrieval_riley'].map((id, index) => ({ id, caller: caller(index ? otherCustomer : customer.subject), settled: true, response: { protocol: 'stratsight-conductor-v1', requestId: id, status: 'completed', attempts: [], blockers: [] } })) as unknown as RuntimeState['sourceRetrievals'];
+  state.sourceRetrievals = ['retrieval_casey', 'retrieval_riley'].map((id, index) => ({ id, caller: caller(index ? otherCustomer : customer.subject), settled: true, response: { protocol: 'tracegrid-conductor-v1', requestId: id, status: 'completed', attempts: [], blockers: [] } })) as unknown as RuntimeState['sourceRetrievals'];
   state.workspaceHistory = [customer.subject, otherCustomer, administrator.subject].map(actor => ({ id: `archive-${actor}`, at: now, actor, reason: 'New mission workspace', workspace: structuredClone(initialWorkspace) }));
   state.workspaceAudits = [customer.subject, otherCustomer].map(actor => ({ id: `audit-${actor}`, type: 'workspace-reset' as const, at: now, actor, message: 'Saved draft to workspace history.' }));
   state.sessionWorkspaces = { 'riley-session': { workspace: { ...structuredClone(initialWorkspace), draft: { ...structuredClone(initialWorkspace.draft), name: 'Riley private draft' } }, updatedAt: now } };
