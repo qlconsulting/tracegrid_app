@@ -15,11 +15,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(publicUrl(req, "/login?error=teable_failed"));
   }
   const result = await exchangeOAuthCode(code);
-  if (result.success === false) {
+  if (!result.success) {
     const url = publicUrl(req, "/login");
     url.searchParams.set("error", "teable_failed");
     url.searchParams.set("message", result.error);
     return NextResponse.redirect(url);
   }
-  return NextResponse.redirect(publicUrl(req, "/"));
+  const from = req.nextUrl.searchParams.get("from") ?? "/";
+  const target = from.startsWith("/") && !from.startsWith("//") ? from : "/";
+  return NextResponse.redirect(publicUrl(req, target));
 }
