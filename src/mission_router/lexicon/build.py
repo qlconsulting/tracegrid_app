@@ -655,6 +655,23 @@ def learned_entries(observations: list, capabilities: list[Capability], kept: li
     from .learning import learned_terms
     present = {(entry.capability, entry.term) for entry in kept} | set(reviews)
     confirmed, pending = learned_terms(observations, {capability.id for capability in capabilities})
+    # A learned word never overrides a person's decision: doctrine already says where its terms route (or that they route
+    # nothing), curated terms belong to their capability, anti terms count against theirs, and held-out phrases stay out
+    # so the evaluation stays honest.
+    doctrinal = {term_key(term) for item in load_doctrine() for term in (item["term"], *item.get("aliases", ()))}
+    curated: dict[str, set[str]] = defaultdict(set)
+    anti = {(term, capability.id) for capability in capabilities for term, _ in capability.anti}
+    for capability in capabilities:
+        for term in capability.seeds + capability.paraphrases:
+            curated[term].add(capability.id)
+    heldout_path = DATA / "eval" / "heldout-paraphrases.json"
+    heldout = {term_key(phrase) for phrases in json.loads(heldout_path.read_text())["paraphrases"].values() for phrase in phrases} if heldout_path.exists() else set()
+
+    def allowed(item) -> bool:
+        return item.term not in doctrinal and item.term not in heldout and (item.term, item.capability) not in anti and not curated.get(item.term, set()) - {item.capability}
+
+    confirmed = [item for item in confirmed if allowed(item)]
+    pending = [item for item in pending if allowed(item)]
     observed = [Entry(item.term, item.capability, {"observed": item.rating}, [f"observed in {item.missions} missions"])
                 for item in confirmed if (item.capability, item.term) not in present]
     waiting = [Entry(item.term, item.capability, {"observed": item.rating}, [f"observed in {item.missions} missions"])

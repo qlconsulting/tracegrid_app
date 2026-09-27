@@ -26,6 +26,10 @@ def main(argv: list[str] | None = None) -> int:
     observe.add_argument("mission", type=Path, help="a TraceGrid mission as JSON")
     observe.add_argument("--served", required=True, help="comma-separated capabilities that served the mission")
     observe.add_argument("--subject", default="unknown", help="the owner's account; stored only as a one-way hash")
+    observe.add_argument("--source", choices=("mission-run", "agent-execution"), default="mission-run")
+    observe.add_argument("--unvalidated", action="store_true", help="validation did not accept the run; agent words from it are ignored")
+    gate = commands.add_parser("learn-check", help="shadow-test learned terms before they go live; exits 1 if they make anything worse")
+    gate.add_argument("--runs", type=int, default=1000)
     args = parser.parse_args(argv)
 
     if args.command == "build":
@@ -45,7 +49,14 @@ def main(argv: list[str] | None = None) -> int:
         mission = json.loads(args.mission.read_text())
         intake, router = Intake.from_mission(mission), Router.load()
         text = " . ".join([intake.wording(), *(value for _, value in intake.cues)])
-        result = record(str(mission.get("id") or args.mission.stem), args.subject, text, args.served.split(","), router.vocabulary | router.known).__dict__
+        inferred = router.decide(intake).inferred
+        excluded = frozenset(word for target in inferred["searchTargets"] for word in build.tokenize(target["value"]))
+        result = record(str(mission.get("id") or args.mission.stem), args.subject, text, args.served.split(","), router.vocabulary | router.known,
+                        source=args.source, excluded=excluded, validated=not args.unvalidated).__dict__
+    elif args.command == "learn-check":
+        result = evaluate.learning_gate(args.runs)
+        print(json.dumps(result, indent=1))
+        return 0 if result["passed"] else 1
     else:
         result = evaluate.explain(json.loads(args.mission.read_text()))
     print(json.dumps(result, indent=1))

@@ -431,6 +431,23 @@ def run_synthetic(runs: int = 5000, seed: int = 11, write: bool = True) -> dict:
     return report
 
 
+def learning_gate(runs: int = 1000, seed: int = 11, tolerance: float = 0.005) -> dict:
+    """The shadow check learned terms must pass before they go live: with them, the formula may not score below the
+    formula without them on realistic, held-out or worst-case missions, and no structural property may break."""
+    entries, version = read_lexicon()
+    capabilities, registry, actions = load_capabilities(), load_registry(), load_actions()
+    generator = Generator.load()
+    with_terms = Router(entries, capabilities, registry, version, today=TODAY, actions=actions)
+    without = Router([entry for entry in entries if entry.status != "observed"], capabilities, registry, version, today=TODAY, actions=actions)
+    variants = {"with": (with_terms, None), "without": (without, None)}
+    scores = {condition.name: measure(variants, generator, condition, runs, seed) for condition in (CONDITIONS[0], CONDITIONS[-1])}
+    scores["worst case"] = measure_minimal(variants, generator, runs, seed, 0.15)
+    drops = {name: round(result["without"]["exact"] - result["with"]["exact"], 4) for name, result in scores.items()}
+    violations = {name: count for name, count in properties(with_terms, generator, max(200, runs // 5)).items() if count and name != "all_caps_disagreements"}
+    return {"passed": all(drop <= tolerance for drop in drops.values()) and not violations, "lexicon": version,
+            "observed_terms": sum(entry.status == "observed" for entry in entries), "exact_drop": drops, "property_violations": violations}
+
+
 def write_formula_report(report: dict, path: Path = REPORT_PATH) -> None:
     lines = [
         "# Formula evaluation", "",

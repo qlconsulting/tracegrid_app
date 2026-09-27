@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -23,6 +24,18 @@ LEDGER_PATH = Path(__file__).resolve().parents[3] / "data" / "routing" / "learni
 MIN_MISSIONS = 10
 MIN_SUBJECTS = 2
 MIN_CONFIDENCE = 0.8
+# No single account may supply more than half of a pair's support, so one account cannot teach the lexicon a word.
+MAX_SUBJECT_SHARE = 0.5
+# Words surfaced by agents, rather than typed by owners, may be model output: they count only when validation accepted
+# the run, and at half weight.
+AGENT_WEIGHT = 0.5
+# Personal data, identifiers and handles are never learned.
+INADMISSIBLE = re.compile(r"[\d@#/\\:]|^https?|^www|\.(?:com|org|net|gov|io)$")
+
+
+def admissible(term: str, excluded: frozenset[str] = frozenset()) -> bool:
+    words = term.split()
+    return all(not INADMISSIBLE.search(word) and word not in excluded for word in words)
 # 3.2 x 0.75 = 2.4, just under the 2.5 threshold: an observed term supports a decision but never decides alone.
 OBSERVED_CAP = 3.2
 
@@ -35,23 +48,25 @@ class Observation:
     terms: tuple[str, ...]
     served: tuple[str, ...]
     source: str = "mission-run"
+    validated: bool = True
 
 
-def unknown_terms(text: str, known: frozenset[str]) -> tuple[str, ...]:
-    """Words and word pairs the lexicon does not know, keyed singular, in first-seen order."""
+def unknown_terms(text: str, known: frozenset[str], excluded: frozenset[str] = frozenset()) -> tuple[str, ...]:
+    """Words and word pairs the lexicon does not know, keyed singular, in first-seen order. ``excluded`` holds the
+    mission's own names and places, which describe this mission rather than the language owners use."""
     words = [singular(word) for word in tokenize(text)]
-    fresh = [word for word in words if word.isalpha() and len(word) >= 3 and word not in known and word not in STOP_WORDS]
+    fresh = [word for word in words if word.isalpha() and len(word) >= 3 and word not in known and word not in STOP_WORDS and admissible(word, excluded)]
     pairs = [f"{first} {second}" for first, second in zip(words, words[1:])
-             if (first in fresh or second in fresh) and first not in STOP_WORDS and second not in STOP_WORDS]
+             if (first in fresh or second in fresh) and first not in STOP_WORDS and second not in STOP_WORDS and admissible(f"{first} {second}", excluded)]
     return tuple(dict.fromkeys(fresh + pairs))
 
 
 def observe(mission_id: str, subject: str, text: str, served: list[str], known: frozenset[str], source: str = "mission-run",
-            at: datetime | None = None, path: Path = LEDGER_PATH) -> Observation:
+            at: datetime | None = None, path: Path = LEDGER_PATH, excluded: frozenset[str] = frozenset(), validated: bool = True) -> Observation:
     """Append one mission's observation. The subject is stored only as a one-way hash."""
     record = Observation(mission=mission_id, subject=hashlib.sha256(subject.encode()).hexdigest()[:16],
-                         at=(at or datetime.now(timezone.utc)).isoformat(timespec="seconds"), terms=unknown_terms(text, known),
-                         served=tuple(sorted(set(served))), source=source)
+                         at=(at or datetime.now(timezone.utc)).isoformat(timespec="seconds"), terms=unknown_terms(text, known, excluded),
+                         served=tuple(sorted(set(served))), source=source, validated=validated)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as handle:
         handle.write(json.dumps(record.__dict__) + "\n")
@@ -65,8 +80,8 @@ def read_ledger(path: Path = LEDGER_PATH) -> list[Observation]:
     latest: dict[str, dict] = {}
     for row in rows:
         latest[row["mission"]] = row
-    return [Observation(row["mission"], row["subject"], row["at"], tuple(row["terms"]), tuple(row["served"]), row.get("source", "mission-run"))
-            for row in latest.values()]
+    return [Observation(row["mission"], row["subject"], row["at"], tuple(row["terms"]), tuple(row["served"]), row.get("source", "mission-run"),
+                        row.get("validated", True)) for row in latest.values()]
 
 
 @dataclass(frozen=True)
@@ -86,17 +101,23 @@ def learned_terms(observations: list[Observation], capabilities: set[str]) -> tu
     """Pairs that meet every bar (kept as observed terms) and pairs still short of one (sent to review). A mission's
     latest observation counts once, so a rerun corrects rather than doubles its evidence."""
     missions: Counter[str] = Counter()
-    together: dict[tuple[str, str], set[str]] = defaultdict(set)
-    subjects: dict[tuple[str, str], set[str]] = defaultdict(set)
+    together: dict[tuple[str, str], float] = defaultdict(float)
+    subjects: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
     for observation in observations:
+        if observation.source != "mission-run" and not observation.validated:
+            continue
+        weight = 1.0 if observation.source == "mission-run" else AGENT_WEIGHT
         for term in set(observation.terms):
-            missions[term] += 1
+            if not admissible(term):
+                continue
+            missions[term] += weight
             for capability in set(observation.served) & capabilities:
-                together[(term, capability)].add(observation.mission)
-                subjects[(term, capability)].add(observation.subject)
+                together[(term, capability)] += weight
+                subjects[(term, capability)][observation.subject] += weight
     kept, pending = [], []
     for (term, capability), seen in sorted(together.items()):
-        learned = Learned(term, capability, len(seen), len(subjects[(term, capability)]), round(len(seen) / missions[term], 3))
-        meets = learned.missions >= MIN_MISSIONS and learned.subjects >= MIN_SUBJECTS and learned.confidence >= MIN_CONFIDENCE
+        share = max(subjects[(term, capability)].values()) / seen
+        learned = Learned(term, capability, int(seen), len(subjects[(term, capability)]), round(seen / missions[term], 3))
+        meets = learned.missions >= MIN_MISSIONS and learned.subjects >= MIN_SUBJECTS and learned.confidence >= MIN_CONFIDENCE and share <= MAX_SUBJECT_SHARE
         (kept if meets else pending).append(learned)
     return kept, pending

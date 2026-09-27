@@ -335,3 +335,33 @@ class FacetTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LearningSafeguardTest(unittest.TestCase):
+    def observations(self, term: str, subjects: list[str], source: str = "mission-run", validated: bool = True) -> list:
+        from mission_router.lexicon.learning import Observation
+        return [Observation(f"m{index}", subject, "2026-09-27T00:00:00+00:00", (term,), ("social.research",), source, validated)
+                for index, subject in enumerate(subjects)]
+
+    def test_personal_data_identifiers_and_the_missions_own_names_are_never_learned(self) -> None:
+        from mission_router.lexicon.learning import admissible, unknown_terms
+        self.assertFalse(admissible("jdoe@example.com"))
+        self.assertFalse(admissible("route 66"))
+        self.assertFalse(admissible("acme.com"))
+        self.assertNotIn("yusuf", unknown_terms("Ask about Yusuf and the skeetstorm", frozenset(), frozenset({"yusuf"})))
+
+    def test_one_account_cannot_teach_a_word_and_agent_words_need_validation(self) -> None:
+        from mission_router.lexicon.learning import learned_terms
+        capabilities = {"social.research"}
+        self.assertEqual(learned_terms(self.observations("skeetstorm", ["a"] * 9 + ["b"]), capabilities)[0], [])
+        self.assertEqual([item.term for item in learned_terms(self.observations("skeetstorm", ["a", "b"] * 5), capabilities)[0]], ["skeetstorm"])
+        self.assertEqual(learned_terms(self.observations("skeetstorm", ["a", "b"] * 10, "agent-execution", False), capabilities), ([], []))
+        agent = learned_terms(self.observations("skeetstorm", ["a", "b"] * 10, "agent-execution"), capabilities)[0]
+        self.assertEqual([item.missions for item in agent], [10])
+
+    def test_learned_words_never_override_doctrine_curated_terms_or_held_out_phrases(self) -> None:
+        capabilities = build.load_capabilities()
+        observations = self.observations("osint", ["a", "b"] * 6) + self.observations("sanction", ["a", "b"] * 6)
+        observations = [replace(item, mission=f"{item.terms[0]}-{item.mission}") for item in observations]
+        observed, waiting = build.learned_entries(observations, capabilities, [], {})
+        self.assertEqual((observed, waiting), ([], []))
