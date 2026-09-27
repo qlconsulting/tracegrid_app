@@ -35,6 +35,9 @@ const CollectionRequirementAssignment = () => {
                 <SafeIcon name="Activity" size={13} className="text-slate-500" />
                 <span>{assignment.tools ? `${assignment.tools} tools for this task` : 'No tool assigned yet'}</span>
               </div>
+              {assignment.splitOps && (
+                <p className="mt-2 text-xs text-amber-300">TraceGrid split ops · replicas 1–16 hold {assignment.splitOps.first} tools, replicas 17–32 hold {assignment.splitOps.second}</p>
+              )}
             </div>
         ))}
       </div>
