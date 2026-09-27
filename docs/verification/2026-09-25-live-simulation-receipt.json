@@ -108,7 +108,7 @@
       "family": "conductor:plan",
       "status": "succeeded",
       "contract": {
-        "protocol": "stratsight-conductor-v1",
+        "protocol": "tracegrid-conductor-v1",
         "phase": "plan",
         "version": 6
       },
@@ -121,7 +121,7 @@
       "family": "conductor:plan",
       "status": "succeeded",
       "contract": {
-        "protocol": "stratsight-conductor-v1",
+        "protocol": "tracegrid-conductor-v1",
         "phase": "plan",
         "version": 5
       },
@@ -134,7 +134,7 @@
       "family": "conductor:specify",
       "status": "succeeded",
       "contract": {
-        "protocol": "stratsight-conductor-v1",
+        "protocol": "tracegrid-conductor-v1",
         "phase": "specify",
         "version": 5
       },
@@ -147,7 +147,7 @@
       "family": "conductor:foundation",
       "status": "succeeded",
       "contract": {
-        "protocol": "stratsight-conductor-v1",
+        "protocol": "tracegrid-conductor-v1",
         "phase": "foundation",
         "version": 4
       },

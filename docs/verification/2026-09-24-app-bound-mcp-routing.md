@@ -45,4 +45,4 @@ Targeted routing/provider/OAuth tests pass. Tests cover exact aliases and authen
 
 The initial full-suite command reached its 60-second harness timeout. A serialized rerun completed in 69 seconds: **241 passing tests, zero failures**. Changed-file lint is clean. TypeScript reports only the four known platform diagnostics in the Google/Teable callback routes, `lib/auth.ts`, and `lib/credentials.ts`; no changed-file errors remain.
 
-A read-only authenticated browser check confirmed Flow's direct app-secret label and Test Connection control, Notte's retained strats-sight label, and zero client runtime errors. No production build was run. No publishing, worker deployment, GitHub push or key rotation was performed.
+A read-only authenticated browser check confirmed Flow's direct app-secret label and Test Connection control, Notte's then-current worker label, and zero client runtime errors. No production build was run. No publishing, worker deployment, GitHub push or key rotation was performed.

@@ -49,7 +49,7 @@ function plainText(element: Element) {
   copy.querySelectorAll('p,div,section,article,li,tr,h1,h2,h3,h4,blockquote').forEach(node => node.append('\n'));
   return (copy.textContent || '').split('\n').map(line => line.replace(/[\t\r ]+/g, ' ').trim()).filter(Boolean).join('\n\n');
 }
-/** Based on StratSight's main/article extraction; metadata alone never stands in for a body. */
+/** Main/article extraction. Metadata alone never stands in for a body. */
 export function extractPublicHtml(html: string, url: URL) {
   const { document } = parseHTML(html);
   Object.defineProperty(document, 'documentURI', { value: url.href });

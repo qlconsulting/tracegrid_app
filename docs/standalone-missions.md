@@ -12,7 +12,7 @@ Before a mission starts, the guided intake can ground an explicit objective and 
 
 ## Request workspace and automatic suggestions
 
-The grounded-request panel follows StratSight’s request-workspace interaction in TraceGrid’s existing colors: source context, conversation, a five-point Who/What/When/Where/Why spectrum, editable details, readiness, and optional AxiomForge artifacts. The other Mission Intake controls remain available.
+The grounded-request panel uses a request-workspace layout in TraceGrid’s existing colors: source context, conversation, a five-point Who/What/When/Where/Why spectrum, editable details, readiness, and optional AxiomForge artifacts. The other Mission Intake controls remain available.
 
 Pasted text, extracted uploads, public URL results, and edits to supporting material automatically enter a debounced source review. URL input starts governed retrieval only after a complete HTTPS address has settled. Failed or unavailable retrieval is shown explicitly; no text or successful provider outcome is invented. An uncertain retrieval reuses its saved request ID when checked again.
 
