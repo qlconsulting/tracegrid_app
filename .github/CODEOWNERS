@@ -1,0 +1,37 @@
+# Owner-approval governance locks. Only @qlconsulting approves changes to these paths.
+# Enable "Require review from Code Owners" on the default branch so this is enforced.
+
+/lib/tracegrid/intake/mission-optimize.ts @qlconsulting
+/tests/tracegrid-mission-optimize.test.ts @qlconsulting
+/tests/tracegrid-mission-optimize-million.test.ts @qlconsulting
+/tests/tracegrid-axiom-optimize-lock.test.ts @qlconsulting
+
+/lib/tracegrid/governance/command-tool-authority.ts @qlconsulting
+/tests/tracegrid-command-tool-authority-lock.test.ts @qlconsulting
+
+/lib/tracegrid/intake/coherence.ts @qlconsulting
+/lib/tracegrid/intake/unsupported-claims.ts @qlconsulting
+/lib/tracegrid/intake/intake-gates.ts @qlconsulting
+/lib/tracegrid/intake/qualification.ts @qlconsulting
+/lib/tracegrid/intake/ingestion-analysis.ts @qlconsulting
+/lib/tracegrid/intake/suggestion-grounding.ts @qlconsulting
+/lib/tracegrid/intake/prefill.ts @qlconsulting
+/lib/tracegrid/intake/chat-prefill.ts @qlconsulting
+/lib/tracegrid/intake/suggestion-completion.ts @qlconsulting
+/lib/tracegrid/intake/prefill-contracts.ts @qlconsulting
+/lib/tracegrid/intake/mission-anchor.ts @qlconsulting
+/tests/tracegrid-intake-gates-lock.test.ts @qlconsulting
+
+/src/localization_sandbox/gridicon_production_lexicon.json @qlconsulting
+/lib/tracegrid/vader/gridicon-lexicon.ts @qlconsulting
+/lib/tracegrid/vader/gridicon-score.ts @qlconsulting
+/lib/tracegrid/vader/gridicon-handoff.ts @qlconsulting
+/components/tracegrid/GridiconBadge.tsx @qlconsulting
+/automation/gridicon-weekly.mjs @qlconsulting
+/tests/tracegrid-gridicon-lock.test.ts @qlconsulting
+
+/docs/governance/ @qlconsulting
+/.cursor/rules/ @qlconsulting
+/.github/ @qlconsulting
+/teable.md @qlconsulting
+/axiom-forge/teable.md @qlconsulting
