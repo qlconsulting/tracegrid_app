@@ -647,13 +647,14 @@ class Build:
     flagged: list[Entry] = field(default_factory=list)
     disputed: list[Entry] = field(default_factory=list)
     safeguards: list[str] = field(default_factory=list)
+    standard: str = "current"
 
 
 def learned_entries(observations: list, capabilities: list[Capability], kept: list[Entry],
                     reviews: dict[tuple[str, str], list[float]]) -> tuple[list[Entry], list[Entry]]:
     """Terms learned from mission runs (see ``learning``): observed entries capped below the trigger threshold, and
     pairs still short of the bars, which go to the review sheet. Reviewed pairs are already in the lexicon."""
-    from .learning import learned_terms
+    from .learning import OBSERVED_CAP, last_validated, learned_terms
     present = {(entry.capability, entry.term) for entry in kept} | set(reviews)
     confirmed, pending = learned_terms(observations, {capability.id for capability in capabilities})
     # A learned word never overrides a person's decision: doctrine already says where its terms route (or that they route
@@ -668,16 +669,24 @@ def learned_entries(observations: list, capabilities: list[Capability], kept: li
     heldout_path = DATA / "eval" / "heldout-paraphrases.json"
     heldout = {term_key(phrase) for phrases in json.loads(heldout_path.read_text())["paraphrases"].values() for phrase in phrases} if heldout_path.exists() else set()
 
-    def allowed(item) -> bool:
-        return item.term not in doctrinal and item.term not in heldout and (item.term, item.capability) not in anti and not curated.get(item.term, set()) - {item.capability}
+    def allowed(term: str, capability: str) -> bool:
+        return term not in doctrinal and term not in heldout and (term, capability) not in anti and not curated.get(term, set()) - {capability}
 
-    confirmed = [item for item in confirmed if allowed(item)]
-    pending = [item for item in pending if allowed(item)]
-    observed = [Entry(item.term, item.capability, {"observed": item.rating}, [f"observed in {item.missions} missions"])
+    confirmed = [item for item in confirmed if allowed(item.term, item.capability)]
+    pending = [item for item in pending if allowed(item.term, item.capability)]
+    # A validated word keeps the rating it was validated at. If its support dips below the bars it is held at that rating
+    # and flagged for review: people's ratings, or a rule it now breaks, drop it, not a shortfall in counts.
+    ids = {capability.id for capability in capabilities}
+    validated = {(row["capability"], row["term"]): min(OBSERVED_CAP, row["rating"]) for row in last_validated().get("terms", [])}
+    current = {(item.capability, item.term) for item in confirmed}
+    held = [Entry(term, capability, {"observed": rating}, ["held at the last validated standard"]) for (capability, term), rating in sorted(validated.items())
+            if (capability, term) not in current and (capability, term) not in present and capability in ids and allowed(term, capability)]
+    observed = [Entry(item.term, item.capability, {"observed": validated.get((item.capability, item.term), item.rating)}, [f"observed in {item.missions} missions"])
                 for item in confirmed if (item.capability, item.term) not in present]
-    waiting = [Entry(item.term, item.capability, {"observed": item.rating}, [f"observed in {item.missions} missions"])
-               for item in pending if (item.capability, item.term) not in present and item.rating >= KEEP_WEIGHT]
-    return observed, waiting
+    sustained = {(entry.capability, entry.term) for entry in held}
+    waiting = [Entry(item.term, item.capability, {"observed": item.rating}, [f"observed in {item.missions} missions"]) for item in pending
+               if (item.capability, item.term) not in present and (item.capability, item.term) not in sustained and item.rating >= KEEP_WEIGHT]
+    return observed + held, waiting + held
 
 
 def build(catalog: dict[str, dict], capabilities: list[Capability], reviews: dict[tuple[str, str], list[float]] | None = None,
@@ -689,9 +698,9 @@ def build(catalog: dict[str, dict], capabilities: list[Capability], reviews: dic
     registry = registry or load_registry()
     app = app or {}
     kept, flagged, disputed = stable_entries(capabilities, registry, doctrine if doctrine is not None else load_doctrine(), reviews)
-    from .learning import policy_review
-    safeguards = policy_review()
-    observed, waiting = ([], []) if safeguards else learned_entries(observations or [], capabilities, kept, reviews)
+    from .learning import policy_standard
+    standard, safeguards = policy_standard()
+    observed, waiting = learned_entries((observations or []) if standard != "frozen" else [], capabilities, kept, reviews)
     kept += observed
     profiles = profile_tools(catalog, capabilities, strong_phrases(kept), registry, app, pins)
     for server, profile in profiles.items():
@@ -700,7 +709,7 @@ def build(catalog: dict[str, dict], capabilities: list[Capability], reviews: dic
     candidates = sorted(waiting + candidates, key=lambda entry: (entry.capability, entry.status != "observed", entry.stdev > MAX_STDEV, -entry.weight, entry.term))
     kept.sort(key=lambda entry: (entry.capability, -entry.weight, entry.term))
     anti = [Entry(term, capability.id, {"curated": weight}, ["anti"]) for capability in capabilities for term, weight in capability.anti]
-    return Build(capabilities, profiles, kept, candidates, plumbing, anti, flagged, disputed, safeguards)
+    return Build(capabilities, profiles, kept, candidates, plumbing, anti, flagged, disputed, safeguards, standard)
 
 
 HEADER = ("# GRIDLOCK, the TraceGrid routing lexicon. One row per term and capability, in VADER's lexicon layout: the weight is the mean\n"
@@ -804,6 +813,20 @@ class Gate:
     detail: str
 
 
+def safeguard_detail(result: Build) -> str:
+    from .learning import last_validated
+    recorded = last_validated().get("at")
+    problems = " ".join(result.safeguards)
+    if result.standard == "current":
+        return "The code's learning thresholds match the word and methodology policy (data/routing/policy.json) and stay within its limits."
+    if result.standard == "last validated":
+        return f"A policy change failed review and was not adopted; learning continues under the last validated standard, recorded {recorded}. {problems}"
+    if not recorded:
+        return f"Nothing new was learned, and with no validated standard yet no learned term routes. {problems}"
+    sustained = sum(1 for entry in result.kept if entry.status == "observed")
+    return f"Nothing new was learned; GRIDLOCK keeps serving the last validated standard, recorded {recorded} (learned terms: {sustained}). {problems}"
+
+
 def connected_providers(registry: dict, app: dict[str, dict]) -> list[str]:
     """Every provider TraceGrid connects: the registry's connected MCP servers and the app's reviewed REST APIs."""
     return sorted({server["id"] for server in registry["servers"] if server["status"] == "catalog"} | set(app))
@@ -828,9 +851,7 @@ def gates(result: Build, registry: dict, reviews: dict[tuple[str, str], list[flo
     rated = sum(1 for key in reviews)
     share = rated / review_count if review_count else 0.0
     results = [
-        Gate("Learning safeguards reviewed on this run", not result.safeguards,
-             "The code's learning thresholds match the word and methodology policy (data/routing/policy.json)." if not result.safeguards
-             else "No learned term was admitted: " + " ".join(result.safeguards)),
+        Gate("Learning safeguards reviewed on this run", result.standard == "current", safeguard_detail(result)),
         Gate("The lexicon is independent of the tool catalog", tool_independent,
              "Rebuilt with no tools at all, the lexicon keeps the same version: tools change only which tools serve a capability."),
         Gate("Every connected tool maps to a capability", not missing_lists and not unmapped,

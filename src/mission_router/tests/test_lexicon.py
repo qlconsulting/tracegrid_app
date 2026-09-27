@@ -5,6 +5,7 @@ import unittest
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 from mission_router.lexicon import build, evaluate
 from mission_router.lexicon.formula import Intake, Router, plan
@@ -270,7 +271,7 @@ class LearningTest(unittest.TestCase):
     def test_words_learned_from_missions_support_but_never_decide_and_drift_away(self) -> None:
         from mission_router.lexicon import learning
         capabilities = build.load_capabilities()
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(learning, "VALIDATED_PATH", Path(folder) / "validated.json"):
             ledger = Path(folder) / "observations.jsonl"
             for index in range(12):
                 learning.observe(f"m{index}", f"user{index % 3}", "Track the grift farms near the border", ["threat.monitoring"], frozenset({"track", "border"}), path=ledger)
@@ -284,7 +285,10 @@ class LearningTest(unittest.TestCase):
             drifted = build.build({}, capabilities, {}, build.load_registry(), {}, {}, build.load_doctrine(), {}, learning.read_ledger(ledger))
             self.assertNotIn(("grift farm", "threat.monitoring"), {(entry.term, entry.capability) for entry in drifted.kept})
             self.assertIn(("grift farm", "social.research"), {(entry.term, entry.capability) for entry in drifted.candidates})
-            router = Router([build.LexiconEntry("grift farm", "threat.monitoring", 3.2, "observed")], capabilities, build.load_registry(), today=TODAY)
+            validated = {"terms": [{"term": "grift farm", "capability": "threat.monitoring", "rating": 3.2}]}
+            router = Router([build.LexiconEntry("grift farm", "threat.monitoring", 3.2, "observed")], capabilities, build.load_registry(), today=TODAY,
+                            standard=validated)
+            self.assertIn("grift", router.terms, "validated, so it routes")
             self.assertNotIn("threat.monitoring", router.decide(Intake(description="grift farms")).capabilities)
 
 
@@ -331,10 +335,6 @@ class FacetTest(unittest.TestCase):
                  "Background on Kestrel Mining and its chief executive": "people.profiles"}
         for text, capability in cases.items():
             self.assertIn(capability, self.router.decide(Intake(description=text)).capabilities, text)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class LearningSafeguardTest(unittest.TestCase):
@@ -398,21 +398,119 @@ class CapabilityFirstExecutionTest(unittest.TestCase):
 
 class SafeguardReviewTest(unittest.TestCase):
     def test_every_run_reviews_the_safeguards_against_the_word_and_methodology_policy(self) -> None:
-        from mission_router.lexicon.learning import POLICY_PATH, policy_review
-        self.assertEqual(policy_review(), [])
+        from mission_router.lexicon.learning import POLICY_PATH, policy_standard
+        self.assertEqual(policy_standard(), ("current", []))
         policy = json.loads(POLICY_PATH.read_text())
         self.assertTrue(policy["verification"] and policy["selfAdjustment"] and policy["never"])
         policy["thresholds"]["minMissions"] = 3
         with tempfile.TemporaryDirectory() as folder:
             loosened = Path(folder) / "policy.json"
             loosened.write_text(json.dumps(policy))
-            self.assertEqual(policy_review(loosened), ["minMissions is 10 in code but 3 in the policy."])
-            self.assertEqual(policy_review(Path(folder) / "missing.json"), ["The word and methodology policy is missing (missing.json)."])
+            nothing = Path(folder) / "none.json"
+            self.assertEqual(policy_standard(loosened, nothing), ("frozen", ["minMissions is 10 in code but 3 in the policy."]))
+            self.assertEqual(policy_standard(Path(folder) / "missing.json", nothing), ("frozen", ["The word and methodology policy is missing (missing.json)."]))
 
-    def test_the_router_holds_learned_terms_above_the_cap_on_every_load(self) -> None:
-        from mission_router.lexicon.build import LexiconEntry
-        entries = [LexiconEntry("skeetstorm", "social.research", 3.8, "observed"), LexiconEntry("doomposting", "social.research", 3.0, "observed")]
-        router = Router(entries, build.load_capabilities(), build.load_registry(), today=TODAY)
-        self.assertEqual(router.held, ["skeetstorm"])
-        self.assertNotIn("skeetstorm", router.terms)
-        self.assertIn("doomposting", router.terms)
+
+class LastValidatedStandardTest(unittest.TestCase):
+    """A newly surfaced word or safeguard that fails its check changes nothing: GRIDLOCK keeps the last validated standard."""
+
+    def setUp(self) -> None:
+        from mission_router.lexicon import learning
+        self.learning = learning
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.validated = self.folder / "validated.json"
+        patcher = mock.patch.object(learning, "VALIDATED_PATH", self.validated)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def record(self, *terms: tuple[str, str, float]) -> dict:
+        return self.learning.promote(self.learning.standard(list(terms), "v1"))
+
+    def policy(self, **thresholds: float) -> Path:
+        policy = json.loads(self.learning.POLICY_PATH.read_text())
+        policy["thresholds"].update(thresholds)
+        path = self.folder / "policy.json"
+        path.write_text(json.dumps(policy))
+        return path
+
+    def test_a_policy_change_that_fails_review_is_not_adopted_and_the_last_validated_thresholds_stay(self) -> None:
+        loosened = self.policy(minMissions=3)
+        self.assertEqual(self.learning.policy_standard(loosened)[0], "frozen", "with nothing validated yet, nothing learned is admitted")
+        self.record()
+        self.assertEqual(self.learning.policy_standard(loosened), ("last validated", ["minMissions is 10 in code but 3 in the policy."]))
+
+    def test_a_safeguard_that_breaks_a_never_rule_is_not_adopted_even_when_policy_and_code_agree(self) -> None:
+        self.record()
+        raised = self.policy(observedCap=4.0)
+        with mock.patch.object(self.learning, "OBSERVED_CAP", 4.0):
+            self.assertEqual(self.learning.policy_standard(raised), ("frozen", ["observedCap 4.0 would let a learned term decide a capability alone."]))
+        with mock.patch.object(self.learning, "MIN_SUBJECTS", 1):
+            self.assertIn("minSubjects 1 would let one account teach a word.", self.learning.policy_standard(self.policy(minSubjects=1))[1])
+
+    def test_a_validated_word_keeps_its_rating_and_is_held_for_review_when_its_support_dips(self) -> None:
+        from mission_router.lexicon.learning import Observation
+        self.record(("doomposting", "social.research", 3.0), ("osint", "social.research", 3.0))
+        capabilities = build.load_capabilities()
+        observed, waiting = build.learned_entries([], capabilities, [], {})
+        self.assertEqual([(entry.term, entry.weight, entry.sources) for entry in observed], [("doomposting", 3.0, ["held at the last validated standard"])],
+                         "osint is doctrinal now, so it is not held")
+        self.assertIn("doomposting", [entry.term for entry in waiting], "it stays on the review sheet for people to decide")
+        support = [Observation(f"m{index}", subject, "2026-09-27T00:00:00+00:00", ("doomposting",), ("social.research",)) for index, subject in enumerate("ab" * 6)]
+        self.assertEqual([(entry.term, entry.weight) for entry in build.learned_entries(support, capabilities, [], {})[0]], [("doomposting", 3.0)],
+                         "12 missions would rate it 2.4; it keeps the 3.0 it was validated at")
+
+    def test_frozen_safeguards_learn_nothing_new_and_keep_serving_the_validated_terms(self) -> None:
+        from mission_router.lexicon.learning import Observation
+        self.record(("doomposting", "social.research", 3.0))
+        observations = [Observation(f"m{index}", subject, "2026-09-27T00:00:00+00:00", ("skeetstorm",), ("social.research",)) for index, subject in enumerate("ab" * 6)]
+        capabilities, registry, doctrine = build.load_capabilities(), build.load_registry(), build.load_doctrine()
+
+        def learned(result: build.Build) -> set[tuple[str, float]]:
+            return {(entry.term, entry.weight) for entry in result.kept if entry.status == "observed"}
+
+        self.assertEqual(learned(build.build({}, capabilities, {}, registry, {}, {}, doctrine, {}, observations)), {("skeetstorm", 2.4), ("doomposting", 3.0)})
+        with mock.patch.object(self.learning, "MIN_MISSIONS", 3):
+            frozen = build.build({}, capabilities, {}, registry, {}, {}, doctrine, {}, observations)
+            gate = build.gates(frozen, registry, {}, 0, None)[0]
+        self.assertEqual((frozen.standard, learned(frozen)), ("frozen", {("doomposting", 3.0)}))
+        self.assertFalse(gate.passed)
+        self.assertIn("keeps serving the last validated standard", gate.detail)
+
+    def test_learned_terms_route_only_from_the_last_validated_standard_and_never_above_it(self) -> None:
+        entries = [build.LexiconEntry("skeetstorm", "social.research", 3.8, "observed"), build.LexiconEntry("doomposting", "social.research", 3.0, "observed"),
+                   build.LexiconEntry("grift farm", "threat.monitoring", 2.0, "observed")]
+        capabilities, registry = build.load_capabilities(), build.load_registry()
+        self.assertEqual(Router(entries, capabilities, registry, today=TODAY).held, ["doomposting", "grift farm", "skeetstorm"], "nothing is validated yet")
+        recorded = self.record(("doomposting", "social.research", 2.0), ("skeetstorm", "social.research", 3.8))
+        router = Router(entries, capabilities, registry, today=TODAY)
+        self.assertEqual(router.held, ["grift farm", "skeetstorm"], "grift farm awaits the shadow check; skeetstorm is above the cap")
+        self.assertEqual([weight for _, _, weight, *_ in router.terms["doomposting"]], [2.0 * 0.75], "never above the rating it was validated at")
+        self.assertEqual(router.decide(Intake(description="doomposting")).standard, recorded["at"])
+
+    def test_only_a_candidate_that_passes_the_shadow_check_while_the_safeguards_hold_becomes_the_standard(self) -> None:
+        recorded = self.record()
+        recorded["at"] = "2026-01-01T00:00:00+00:00"
+        self.validated.write_text(json.dumps(recorded))
+        unchanged = evaluate.learning_gate(runs=60, write=True)
+        self.assertEqual((unchanged["passed"], unchanged["last_validated"]), (True, "2026-01-01T00:00:00+00:00"), "an unchanged standard keeps its record")
+        entries, version = build.read_lexicon()
+        harmful = [*entries, build.LexiconEntry("picture", "media.transcription", 3.2, "observed")]
+        with mock.patch.object(evaluate, "read_lexicon", return_value=(harmful, version)):
+            failed = evaluate.learning_gate(runs=60, write=True)
+        self.assertEqual((failed["passed"], failed["kept"]), (False, "the last validated standard"))
+        self.assertEqual(json.loads(self.validated.read_text()), recorded)
+        with mock.patch.object(self.learning, "MIN_MISSIONS", 3):
+            frozen = evaluate.learning_gate(runs=60, write=True)
+        self.assertEqual((frozen["passed"], frozen["safeguards"]), (False, "frozen"))
+        self.assertEqual(json.loads(self.validated.read_text()), recorded)
+        grown = [*entries, build.LexiconEntry("doomposting", "social.research", 3.0, "observed")]
+        with mock.patch.object(evaluate, "read_lexicon", return_value=(grown, version)):
+            passed = evaluate.learning_gate(runs=60, write=True)
+        self.assertTrue(passed["passed"])
+        self.assertEqual(json.loads(self.validated.read_text())["terms"], [{"term": "doomposting", "capability": "social.research", "rating": 3.0}])
+
+
+if __name__ == "__main__":
+    unittest.main()

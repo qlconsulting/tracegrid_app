@@ -1,4 +1,4 @@
-"""python3 -m mission_router.lexicon {build,evaluate,gold,template,explain} (run from ``src``)."""
+"""python3 -m mission_router.lexicon {build,evaluate,gold,template,explain,observe,learn-check} (run from ``src``)."""
 import argparse
 import json
 import sys
@@ -28,8 +28,10 @@ def main(argv: list[str] | None = None) -> int:
     observe.add_argument("--subject", default="unknown", help="the owner's account; stored only as a one-way hash")
     observe.add_argument("--source", choices=("mission-run", "agent-execution"), default="mission-run")
     observe.add_argument("--unvalidated", action="store_true", help="validation did not accept the run; agent words from it are ignored")
-    gate = commands.add_parser("learn-check", help="shadow-test learned terms before they go live; exits 1 if they make anything worse")
+    gate = commands.add_parser("learn-check", help="shadow-test learned terms; a passing set becomes the last validated standard, "
+                                                    "otherwise the last one stays in force and this exits 1")
     gate.add_argument("--runs", type=int, default=1000)
+    gate.add_argument("--no-write", action="store_true", help="check only; do not record a passing set as the last validated standard")
     args = parser.parse_args(argv)
 
     if args.command == "build":
@@ -54,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         result = record(str(mission.get("id") or args.mission.stem), args.subject, text, args.served.split(","), router.vocabulary | router.known,
                         source=args.source, excluded=excluded, validated=not args.unvalidated).__dict__
     elif args.command == "learn-check":
-        result = evaluate.learning_gate(args.runs)
+        result = evaluate.learning_gate(args.runs, write=not args.no_write)
         print(json.dumps(result, indent=1))
         return 0 if result["passed"] else 1
     else:

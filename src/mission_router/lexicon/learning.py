@@ -3,10 +3,15 @@
 Each finished mission can append an observation to an append-only ledger: the words its intake used that the lexicon
 did not know, and the capabilities that actually served the mission (those the owner approved or whose agents returned
 accepted evidence). Every build recomputes, deterministically, how consistently each new word goes with each
-capability. A word that meets every bar joins the lexicon as an ``observed`` term, rated like any other, but capped
-below the trigger threshold: it can support a decision and never make one alone. The same pairs go to the review sheet,
-and once two people rate them their ratings decide, as for every term. A word whose association weakens drops out on
-the next build, so the lexicon follows changing terms and realities without unreviewed words deciding anything.
+capability. A word that meets every bar joins the built lexicon as an ``observed`` term, rated like any other, but
+capped below the trigger threshold: it can support a decision and never make one alone. The same pairs go to the review
+sheet, and once two people rate them their ratings decide, as for every term.
+
+Nothing learned routes until it qualifies. The shadow check (``learn-check``) tests the built lexicon's learned terms and,
+only if they pass while the safeguards hold, records them as the last validated standard; the router serves learned terms
+from that standard alone. A newly surfaced word or safeguard that fails its check therefore changes nothing: GRIDLOCK
+keeps the last validated standard, and a validated word whose support later dips keeps its validated rating, flagged
+for review, until people decide.
 """
 from __future__ import annotations
 
@@ -36,16 +41,72 @@ INADMISSIBLE = re.compile(r"[\d@#/\\:]|^https?|^www|\.(?:com|org|net|gov|io)$")
 POLICY_PATH = LEDGER_PATH.parents[1] / "policy.json"
 POLICY_THRESHOLDS = {"minMissions": "MIN_MISSIONS", "minSubjects": "MIN_SUBJECTS", "minConfidence": "MIN_CONFIDENCE",
                      "maxSubjectShare": "MAX_SUBJECT_SHARE", "agentWeight": "AGENT_WEIGHT", "observedCap": "OBSERVED_CAP"}
+VALIDATED_PATH = LEDGER_PATH.parent / "validated.json"
 
 
-def policy_review(path: Path = POLICY_PATH) -> list[str]:
-    """The quick safeguard review every run performs: the word and methodology policy must exist and the thresholds this
-    code enforces must match it. Any problem means no learned term is admitted on this run."""
-    if not path.exists():
-        return [f"The word and methodology policy is missing ({path.name})."]
-    thresholds = json.loads(path.read_text()).get("thresholds", {})
-    return [f"{name} is {globals()[constant]} in code but {thresholds.get(name)} in the policy." for name, constant in POLICY_THRESHOLDS.items()
-            if thresholds.get(name) != globals()[constant]]
+def enforced() -> dict:
+    """The learning thresholds this code enforces, keyed as the policy names them."""
+    return {name: globals()[constant] for name, constant in POLICY_THRESHOLDS.items()}
+
+
+def beyond_limits(thresholds: dict) -> list[str]:
+    """The policy's "never" rules as limits no threshold may cross, even when the policy and the code agree on it: a learned
+    term never decides a capability alone, one account never supplies most of a word's support, and agent output never
+    counts more than half."""
+    from .formula import TERM_SCALE, THRESHOLD
+    checks = {"observedCap": (thresholds["observedCap"] * TERM_SCALE < THRESHOLD, "would let a learned term decide a capability alone"),
+              "minSubjects": (thresholds["minSubjects"] >= 2, "would let one account teach a word"),
+              "maxSubjectShare": (thresholds["maxSubjectShare"] <= 0.5, "would let one account supply most of a word's support"),
+              "agentWeight": (thresholds["agentWeight"] <= 0.5, "would count agent output at more than half weight")}
+    return [f"{name} {thresholds[name]} {reason}." for name, (within, reason) in checks.items() if not within]
+
+
+def _mismatches(thresholds: dict) -> list[str]:
+    return [f"{name} is {value} in code but {thresholds.get(name)} in the policy." for name, value in enforced().items() if thresholds.get(name) != value]
+
+
+def last_validated(path: Path | None = None) -> dict:
+    """The last standard that passed the shadow check: the thresholds it was learned under and its learned terms."""
+    path = path or VALIDATED_PATH
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def policy_standard(path: Path | None = None, validated: Path | None = None) -> tuple[str, list[str]]:
+    """The quick safeguard review every build performs, and the standard it leaves in force, with the problems it found.
+
+    ``current``: the policy matches the thresholds this code enforces, and they stay within the policy's limits.
+    ``last validated``: a policy change failed review and is not adopted. The code still enforces the thresholds of the
+    last validated standard, so learning continues under them.
+    ``frozen``: the code's thresholds match neither the policy nor the last validated standard, or cross a limit. Nothing
+    new is learned, and GRIDLOCK keeps serving the last validated standard's terms as they were validated."""
+    path = path or POLICY_PATH
+    limits = beyond_limits(enforced())
+    problems = limits + ([f"The word and methodology policy is missing ({path.name})."] if not path.exists()
+                         else _mismatches(json.loads(path.read_text()).get("thresholds", {})))
+    if not problems:
+        return "current", []
+    snapshot = last_validated(validated).get("policy")
+    return ("last validated", problems) if snapshot and not limits and not _mismatches(snapshot) else ("frozen", problems)
+
+
+def standard(terms: list[tuple[str, str, float]], version: str) -> dict:
+    """A learned standard as the shadow check tests it and promotion records it: the thresholds it was learned under and
+    each learned term with its rating."""
+    return {"lexicon": version, "policy": enforced(),
+            "terms": [{"term": term, "capability": capability, "rating": rating} for term, capability, rating in sorted(terms)]}
+
+
+def promote(candidate: dict, path: Path | None = None) -> dict:
+    """Record a candidate that passed the shadow check as the last validated standard. A candidate with the same terms and
+    thresholds as the recorded standard leaves the record, and its date, unchanged."""
+    path = path or VALIDATED_PATH
+    recorded = last_validated(path)
+    if recorded and (recorded["policy"], recorded["terms"]) == (candidate["policy"], candidate["terms"]):
+        return recorded
+    record = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), **candidate}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=1) + "\n")
+    return record
 
 
 def admissible(term: str, excluded: frozenset[str] = frozenset()) -> bool:

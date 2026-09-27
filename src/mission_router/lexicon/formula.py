@@ -30,7 +30,7 @@ from datetime import date, timedelta
 from .build import GENERIC, GENERIC_VERBS, MODIFIERS, PLUMBING, PROFILES_PATH, Capability, LexiconEntry, load_actions, load_capabilities, load_registry, read_lexicon
 from .facets import FacetReader, Facets
 from .identifiers import identifier_hits
-from .learning import OBSERVED_CAP, policy_review
+from .learning import OBSERVED_CAP, last_validated
 from .text import B_INCR, NEGATE, STOP_WORDS, analyze, correction, singular, stem_matches, tokenize, verb_forms
 
 THRESHOLD = 2.5
@@ -164,6 +164,7 @@ class Decision:
     actions: tuple[str, ...]
     version: str
     inferred: dict = field(default_factory=dict)
+    standard: str = ""
 
 
 @dataclass(frozen=True)
@@ -196,7 +197,7 @@ def action_index(actions: dict) -> tuple[dict[str, list[tuple[tuple[str, ...], A
 class Router:
     def __init__(self, entries: list[LexiconEntry], capabilities: list[Capability], registry: dict, version: str = "",
                  today: date | None = None, fields: tuple[str, ...] | None = None, actions: dict | None = None,
-                 facets: bool = True, spelling: bool = True):
+                 facets: bool = True, spelling: bool = True, standard: dict | None = None):
         self.version = version
         self.today = today or date.today()
         self.fields = tuple(fields or WEIGHTS)
@@ -205,10 +206,17 @@ class Router:
         self.corrected: dict[str, str | None] = {}
         self.domain_of = {capability.id: capability.domain for capability in capabilities}
         self.terms: dict[str, list[tuple[tuple[str, ...], str, float, bool]]] = defaultdict(list)
-        # The safeguard review runs on every load: learned terms route only while the policy check passes and within the cap.
-        self.safeguards = policy_review()
-        self.held = sorted(entry.term for entry in entries if entry.status == "observed" and (self.safeguards or entry.weight > OBSERVED_CAP))
-        entries = [entry for entry in entries if not (entry.status == "observed" and (self.safeguards or entry.weight > OBSERVED_CAP))]
+        # Learned terms route only from a standard that passed the shadow check (by default the last validated one), never
+        # above the rating they were validated at or the cap. A learned term the standard lacks waits in ``held``.
+        standard = last_validated() if standard is None else standard
+        self.standard = standard.get("at", "")
+        validated = {(row["capability"], row["term"]): row["rating"] for row in standard.get("terms", [])}
+        learned = {(entry.capability, entry.term): min(entry.weight, validated[(entry.capability, entry.term)]) for entry in entries
+                   if entry.status == "observed" and (entry.capability, entry.term) in validated}
+        learned = {pair: weight for pair, weight in learned.items() if weight <= OBSERVED_CAP}
+        self.held = sorted({entry.term for entry in entries if entry.status == "observed" and (entry.capability, entry.term) not in learned})
+        entries = [replace(entry, weight=learned[(entry.capability, entry.term)]) if entry.status == "observed" else entry
+                   for entry in entries if entry.status != "observed" or (entry.capability, entry.term) in learned]
         for entry in entries:
             weight = entry.weight * TERM_SCALE
             if weight:
@@ -474,7 +482,7 @@ class Router:
         actions = tuple(dict.fromkeys(action for name in ("wording", "cues") if name in self.fields for action in fields[name].actions))
         facets = fields["inferred"].facets if "inferred" in fields and fields["inferred"].facets else Facets()
         return Decision(frozenset(needed), totals, excluded, {capability: tuple(sorted(support[capability])) for capability in needed}, actions, self.version,
-                        facets.intake())
+                        facets.intake(), self.standard)
 
 
 def plan(decision: Decision, profiles: dict | None = None, actions: dict | None = None, tools_per_capability: int = 8) -> dict:
@@ -483,7 +491,7 @@ def plan(decision: Decision, profiles: dict | None = None, actions: dict | None 
     profiles = profiles or json.loads(PROFILES_PATH.read_text())
     actions = actions or load_actions()
     lanes = sorted({lane for name in decision.actions for lane in actions["classes"][name].get("lanes", ())}, key=lambda lane: int(lane[1:]))
-    return {"lexicon": decision.version,
+    return {"lexicon": decision.version, "learned_standard": decision.standard or None,
             "capabilities": {capability: {"total": decision.totals[capability], "fields": list(decision.fields[capability]),
                                           "agents": profiles["capabilityAgents"].get(capability, {"primary": [], "eligible": []}),
                                           "tools": profiles["capabilityTools"].get(capability, [])[:tools_per_capability]}

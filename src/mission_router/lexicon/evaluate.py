@@ -431,21 +431,36 @@ def run_synthetic(runs: int = 5000, seed: int = 11, write: bool = True) -> dict:
     return report
 
 
-def learning_gate(runs: int = 1000, seed: int = 11, tolerance: float = 0.005) -> dict:
-    """The shadow check learned terms must pass before they go live: with them, the formula may not score below the
-    formula without them on realistic, held-out or worst-case missions, and no structural property may break."""
+def learning_gate(runs: int = 1000, seed: int = 11, tolerance: float = 0.005, write: bool = False) -> dict:
+    """The shadow check a learned standard must pass before it routes. The candidate (the built lexicon's learned terms,
+    within the cap) may not score below the last validated standard or the lexicon without learned terms on realistic,
+    held-out or worst-case missions, and may break no structural property. With ``write``, a candidate that passes while
+    the safeguards hold becomes the last validated standard; otherwise the last validated standard stays in force."""
+    from .learning import OBSERVED_CAP, last_validated, policy_standard, promote, standard
     entries, version = read_lexicon()
     capabilities, registry, actions = load_capabilities(), load_registry(), load_actions()
     generator = Generator.load()
-    with_terms = Router(entries, capabilities, registry, version, today=TODAY, actions=actions)
-    without = Router([entry for entry in entries if entry.status != "observed"], capabilities, registry, version, today=TODAY, actions=actions)
-    variants = {"with": (with_terms, None), "without": (without, None)}
+    candidate = standard([(entry.term, entry.capability, entry.weight) for entry in entries if entry.status == "observed" and entry.weight <= OBSERVED_CAP], version)
+    recorded = last_validated()
+
+    def router(learned: dict) -> Router:
+        return Router(entries, capabilities, registry, version, today=TODAY, actions=actions, standard=learned)
+
+    variants = {"candidate": (router(candidate), None), "last validated": (router(recorded), None), "without learned terms": (router({}), None)}
     scores = {condition.name: measure(variants, generator, condition, runs, seed) for condition in (CONDITIONS[0], CONDITIONS[-1])}
     scores["worst case"] = measure_minimal(variants, generator, runs, seed, 0.15)
-    drops = {name: round(result["without"]["exact"] - result["with"]["exact"], 4) for name, result in scores.items()}
-    violations = {name: count for name, count in properties(with_terms, generator, max(200, runs // 5)).items() if count and name != "all_caps_disagreements"}
-    return {"passed": all(drop <= tolerance for drop in drops.values()) and not violations, "lexicon": version,
-            "observed_terms": sum(entry.status == "observed" for entry in entries), "exact_drop": drops, "property_violations": violations}
+    drops = {name: round(max(result["last validated"]["exact"], result["without learned terms"]["exact"]) - result["candidate"]["exact"], 4)
+             for name, result in scores.items()}
+    violations = {name: count for name, count in properties(variants["candidate"][0], generator, max(200, runs // 5)).items()
+                  if count and name != "all_caps_disagreements"}
+    state, problems = policy_standard()
+    passed = all(drop <= tolerance for drop in drops.values()) and not violations and state != "frozen"
+    result = {"passed": passed, "lexicon": version, "safeguards": state, "learned_terms": len(candidate["terms"]), "exact_drop": drops,
+              "property_violations": violations, **({"safeguard_problems": problems} if problems else {})}
+    result["last_validated"] = promote(candidate)["at"] if passed and write else recorded.get("at")
+    if not passed:
+        result["kept"] = "the last validated standard" if recorded else "no learned terms: there is no validated standard yet"
+    return result
 
 
 def write_formula_report(report: dict, path: Path = REPORT_PATH) -> None:
