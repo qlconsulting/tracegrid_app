@@ -2,7 +2,7 @@
 
 ## Current operating status
 
-Native Teable email-OTP login and durable runtime storage are connected. The authorized administrator email is **quintin@tracegrid.ai**. The existing Users record was updated in place, preserving its ID and mission ownership. The platform uses existing-only login against TraceGrid Users; the app additionally checks the session, matching record ID/email, enabled flag, and Administrator role on protected server requests. Native OTP and logout remain integrated with the platform scaffold, with the explicitly requested development-preview extension below.
+Native Teable email-OTP login and durable runtime storage are connected. The authorized administrator email is **quintin@tracegrid.ai**. The existing Users record was updated in place, preserving its ID and mission ownership. Google, Teable, email, and developer-preview sign-in can open a session only for an enabled TraceGrid Users row whose record ID matches the session. Role `User` identifies a customer. Role `Administrator` is honored only for an email in the chosen administrator list. A Google account that is not listed does not receive a session. A customer sees only the missions, evidence, drafts, and workspace history that belong to that customer's own account; configuration and the Admin page stay with the administrator. Native OTP and logout remain integrated with the platform scaffold, with the explicitly requested development-preview extension below.
 
 The reference logo, animated globe, authorization composition, and violet/charcoal palette remain installed. Sample connections, intelligence, metrics and run histories have been removed. Screens show stored data or empty states. Integrations keeps shared connections above per-agent configuration and Success/Failure tables; see `agent-learning.md`.
 
@@ -30,7 +30,7 @@ A random HTTP-only nonce rotates after each successful native or developer sign-
 
 The user authorized the following two tables in this app's base:
 
-- **TraceGrid Users** (`tblPmw8lH6I0avPJ8uX`): unique required Email, Name, Role, and Enabled. One enabled Administrator exists for the exact authorized email.
+- **TraceGrid Users** (`tblPmw8lH6I0avPJ8uX`): unique required Email, Name, Role, and Enabled. Role `User` identifies a customer. Role `Administrator` applies only to an email the owner has chosen. One enabled Administrator exists for the exact authorized email.
 - **TraceGrid Runtime** (`tblxoLPeQMQt0CYUwoF`): unique required Commit Key, Revision, Operation, State, Committed At, and Entity Key. Production commit keys are `runtime:<version>`.
 
 `durable-store.ts` implements `RuntimeStore` using immutable versioned commits. Inserting the next unique version key provides database-enforced compare-and-swap across app instances. Conflicting mutations reload the latest state and reapply their configuration change; provider calls never run inside that retry loop. Failed writes cannot become successful process-local saves.

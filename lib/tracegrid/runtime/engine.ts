@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { AUTHORIZED_EMAIL } from "../access-policy";
+import { AUTHORIZED_EMAIL, chosenAdministratorEmail } from "../access-policy";
 import { RuntimeFailure, type Identity, type IdentitySource, type Invocation, type RuntimeStore, type TaskContext, type ToolAdapter } from "./contracts";
 import { digest, validateArguments } from "./validation";
 import { deadline, safeFailure, sanitize } from "./sanitize";
@@ -9,7 +9,11 @@ import { initialEvidenceGovernance } from '../source-governance';
 import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
 
 export function requireAdministrator(identity: Identity): void {
-  if (identity.role !== "administrator" || identity.email.trim().toLowerCase() !== AUTHORIZED_EMAIL) throw new RuntimeFailure("permission_denied", "Only the authorized TraceGrid administrator can change this configuration.", 403);
+  if (identity.role !== "administrator" || !chosenAdministratorEmail(identity.email)) throw new RuntimeFailure("permission_denied", "Only a chosen TraceGrid administrator can change this configuration.", 403);
+}
+export function requireAccount(identity: Identity): void {
+  if (identity.role === "administrator") { requireAdministrator(identity); return; }
+  if (identity.role !== "user" || !identity.email.trim()) throw new RuntimeFailure("permission_denied", "Sign in with a TraceGrid user account.", 403);
 }
 export function taskApprovalDigest(task:TaskContext['task'],connection:TaskContext['connection'],tool:TaskContext['tool']) {
   return digest({taskId:task.id,missionId:task.missionId,agentId:task.agentId,connectionId:connection.id,connectionRevision:connection.revision,toolId:tool.id,arguments:task.arguments,schemaDigest:tool.schemaDigest});

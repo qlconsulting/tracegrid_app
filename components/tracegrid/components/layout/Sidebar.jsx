@@ -19,8 +19,9 @@ const NAV_ITEMS = [
   { path: '/admin', label: 'Admin', icon: 'Settings' },
 ];
 
-const Sidebar = ({ userMenu }) => {
+const Sidebar = ({ userMenu, accountRole = 'administrator' }) => {
   const pathname = usePathname();
+  const items = NAV_ITEMS.filter(item => item.path !== '/admin' || accountRole === 'administrator');
 
   return (
     <div className="w-16 md:w-64 h-screen flex-shrink-0 glass-panel rounded-none flex flex-col z-10 relative">
@@ -30,7 +31,7 @@ const Sidebar = ({ userMenu }) => {
       </div>
 
       <div className="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-1">
-        {NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           <Link
             key={item.path}
             href={item.path}

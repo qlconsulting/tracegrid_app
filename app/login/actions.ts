@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { AUTHORIZED_EMAIL } from "@/lib/tracegrid/access-policy";
+import { DIRECTORY_ACCESS_DENIED, findEnabledListedUser } from "@/lib/tracegrid/runtime/listed-user";
 import {
   sendVerificationCode,
   startDeveloperPreviewSession,
@@ -36,9 +36,10 @@ export async function developerPreviewSignInAction(_from?: string, embedded = fa
 export async function sendCodeAction(email: string): Promise<{ error?: string }> {
   const disabled = ensureProvider("email-otp");
   if (disabled) return { error: disabled };
-  if (email.trim().toLowerCase() !== AUTHORIZED_EMAIL) return { error: "This account is not authorized for TraceGrid." };
   try {
-    await sendVerificationCode(AUTHORIZED_EMAIL);
+    const listed = await findEnabledListedUser(email);
+    if (!listed) return { error: DIRECTORY_ACCESS_DENIED };
+    await sendVerificationCode(listed.email);
     return {};
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to send code" };
@@ -53,9 +54,12 @@ export async function verifyCodeAction(
 ): Promise<{ error?: string }> {
   const disabled = ensureProvider("email-otp");
   if (disabled) return { error: disabled };
-  if (email.trim().toLowerCase() !== AUTHORIZED_EMAIL) return { error: "This account is not authorized for TraceGrid." };
   if (!/^\d{6}$/.test(code)) return { error: "Enter the six-digit verification code." };
-  const result = await verifyCode(AUTHORIZED_EMAIL, code, embedded);
+  let listed;
+  try { listed = await findEnabledListedUser(email); }
+  catch (err) { return { error: err instanceof Error ? err.message : "Sign-in failed" }; }
+  if (!listed) return { error: DIRECTORY_ACCESS_DENIED };
+  const result = await verifyCode(listed.email, code, embedded);
   if (result.success === false) {
     return { error: result.error };
   }

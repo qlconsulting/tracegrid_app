@@ -4,6 +4,7 @@ import { verifyJWT } from "./lib/auth";
 import { publicUrl } from "./lib/public-url";
 import { SESSION_REQUIRED_MESSAGE } from './lib/tracegrid/api-response';
 import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSessionToken } from "./lib/tracegrid/preview-session";
+import { findEnabledListedUser } from "./lib/tracegrid/runtime/listed-user";
 
 import { isConductorMachineRoute } from './lib/tracegrid/conductor/path';
 
@@ -67,7 +68,14 @@ export async function proxy(request: NextRequest) {
     return redirectToLogin(request);
   }
 
-  if (!(await verifyJWT(sessionCookie.value))) {
+  const payload = await verifyJWT(sessionCookie.value);
+  const email = typeof payload?.email === "string" ? payload.email : "";
+  const id = typeof payload?.sub === "string" ? payload.sub : "";
+  if (!email || !id) return redirectToLogin(request);
+  try {
+    const listed = await findEnabledListedUser(email);
+    if (!listed || listed.id !== id) return redirectToLogin(request);
+  } catch {
     return redirectToLogin(request);
   }
 

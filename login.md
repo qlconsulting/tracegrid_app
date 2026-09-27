@@ -11,6 +11,7 @@ The owner explicitly requested a developer bypass on 2026-09-23 and changed the 
 - Keep the preview-only entry above the normal sign-in controls on both the email and verification-code steps. The authorization screen must scroll within short preview panels so every control stays reachable.
 - `lib/auth.ts` and `proxy.ts` recognize the signed, one-hour preview cookies. The existing `UserMenu` logout clears standalone and embedded cookie variants.
 - Actual API authorization still checks the current Users record. The bypass supplies no provider credential, grant, or task approval.
+- Google, Teable, and email sign-in store a session only for an enabled TraceGrid Users row, and the session record ID must match that row. `User` identifies a customer. `Administrator` is accepted only for an email the owner has chosen. An unlisted Google account is refused and does not keep a session cookie.
 
 This owner-requested extension is the exception to the scaffold-only guidance above. Normal deployed sign-in uses the platform's email verification and configured OAuth providers.
 

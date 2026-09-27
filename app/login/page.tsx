@@ -38,7 +38,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export default function LoginPage() {
-  const email = AUTHORIZED_EMAIL;
+  const [email, setEmail] = useState(AUTHORIZED_EMAIL);
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [error, setError] = useState("");
@@ -256,7 +256,7 @@ export default function LoginPage() {
                       required
                       autoComplete="email"
                       value={email}
-                      readOnly
+                      onChange={(event) => setEmail(event.target.value)}
                     />
                   </div>
                   <Button type="submit" className="w-full" disabled={emailLoading || previewLoading || Boolean(oauthLoadingProvider)}>

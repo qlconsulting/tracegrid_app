@@ -24,7 +24,7 @@ export function createIntakeService(store:ReturnType<typeof createDurableStore>,
   const reservation=await store.intakeBegin(actor,id,operation,mission);if(!reservation.acquired)return reservation.record;
   const record=reservation.record;
   try{
-   const configurations=await store.agentConfigurations(actor);if(!hasKnownSkillAgents(mission,configurations))throw new RuntimeFailure('invalid_arguments','Choose existing agents for the selected skills.',400);
+   const configurations=await store.missionAgentConfigurations(actor);if(!hasKnownSkillAgents(mission,configurations))throw new RuntimeFailure('invalid_arguments','Choose existing agents for the selected skills.',400);
    const capabilities=await store.intakeCapabilities(actor,mission);
    const configuration=configurations.find(item=>item.id==='a1')?.configuration;const revision=configuration?.learningMethod as MethodRevision|undefined;
    const cognitive=async<T,>(phase:StoredIntakeOperation['operation'],execute:(context:GenerationContext)=>Promise<T>)=>{
