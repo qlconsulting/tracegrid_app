@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
+import { isCommandAgent } from '../lib/tracegrid/governance/command-tool-authority';
 import { BUILT_IN_SKILLS, agentSkillsSchema, builtInSkillIds, intakeSkillIds, missionSkillAssignmentsSchema, resolveAgentConfiguration, selectedSkillIds, skillRoster, withRequiredSkills } from '../lib/tracegrid/skills';
 import sources from '../lib/tracegrid/skill-sources.json';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
@@ -31,7 +32,7 @@ test('intake source buttons assign the matching social skills to the agents that
   assert.deepEqual(intakeSkillIds('a5', tiktok), []);
   assert.deepEqual(intakeSkillIds('a5', { sourceScope: { mode: 'selected', sources: ['linkedin'] } }), ['ad-library-teardown', 'competitor-social-research', 'transcript-intelligence', 'social-listening-brief', 'creator-profile-teardown', 'content-repurposing']);
   assert.deepEqual(selectedSkillIds('a4', {}, tiktok)[0], 'refract');
-  assert.deepEqual(selectedSkillIds('a1', config, { sourceScope: { mode: 'all', sources: [] } }), ['refract', 'human-touch']);
+  assert.deepEqual(selectedSkillIds('a1', config, { sourceScope: { mode: 'all', sources: [] } }), withRequiredSkills(builtInSkillIds));
   const resolved = resolveAgentConfiguration('a4', {}, { sourceScope: { mode: 'selected', sources: ['facebook'] } });
   assert((resolved.resolvedSkills as { id: string }[]).some(skill => skill.id === 'meta-ad-library-monitoring'));
   assert(!(resolved.resolvedSkills as { id: string }[]).some(skill => skill.id === 'instagram-reels-research'));
@@ -39,7 +40,7 @@ test('intake source buttons assign the matching social skills to the agents that
 
 test('old custom skills remain valid and Refract is always included', () => {
   assert(agentSkillsSchema.safeParse({ skills: ['Custom'], details: { Custom: { markdown: 'Original instructions' } } }).success);
-  assert.deepEqual(selectedSkillIds('a1', {}), ['refract']);
+  assert.deepEqual(selectedSkillIds('a1', {}), withRequiredSkills(builtInSkillIds));
   assert(!agentSkillsSchema.safeParse({ skills: [], details: {}, builtinSkillIds: ['invented'] }).success);
   assert(!missionSkillAssignmentsSchema.safeParse([{ agentId: 'a1', skillIds: ['refract', 'refract'] }]).success);
   assert(!missionSkillAssignmentsSchema.safeParse([{ agentId: 'a1', skillIds: [] }, { agentId: 'a1', skillIds: ['notte'] }]).success);
@@ -47,14 +48,15 @@ test('old custom skills remain valid and Refract is always included', () => {
 
 test('mission overrides and clearing are isolated from other agents and agent defaults', () => {
   const mission = { skillAssignments: [{ agentId: 'a1', skillIds: ['refract' as const] }, { agentId: 'a3', skillIds: [] }] };
-  assert.deepEqual(selectedSkillIds('a1', config, mission), ['refract']);
-  assert.deepEqual(selectedSkillIds('a2', config, mission), ['refract', 'human-touch']);
+  const commandSkills = withRequiredSkills(builtInSkillIds);
+  assert.deepEqual(selectedSkillIds('a1', config, mission), commandSkills);
+  assert.deepEqual(selectedSkillIds('a2', config, mission), commandSkills);
   assert.deepEqual(selectedSkillIds('a3', config, mission), ['refract']);
-  assert.deepEqual(selectedSkillIds('a1', config), ['refract', 'human-touch']);
+  assert.deepEqual(selectedSkillIds('a1', config), commandSkills);
   const resolved = resolveAgentConfiguration('a1', { ...config, resolvedSkills: [{ instructions: 'FORGED_INSTRUCTIONS' }] }, mission);
   assert(JSON.stringify(resolved).includes('Refract')); assert(!JSON.stringify(resolved).includes('UNASSIGNED_DRAFT')); assert(!JSON.stringify(resolved).includes('UNSELECTED_CUSTOM_SKILL')); assert(!JSON.stringify(resolved).includes('FORGED_INSTRUCTIONS'));
   const roster = skillRoster([{ id: 'a1', name: 'Conductor', role: 'Orchestration' }, { id: 'a2', name: 'Writer', role: 'Writing' }], [{ id: 'a1', configuration: config }, { id: 'a2', configuration: config }], mission);
-  assert.deepEqual(roster.map(agent => agent.skills.map(skill => skill.id)), [['refract'], ['refract', 'human-touch']]);
+  assert.deepEqual(roster.map(agent => agent.skills.map(skill => skill.id)), [commandSkills, commandSkills]);
 });
 
 test('Refract cannot be removed by empty overrides, old defaults or forged instructions', () => {
@@ -64,7 +66,8 @@ test('Refract cannot be removed by empty overrides, old defaults or forged instr
     for (const configuration of [{}, config, { skills: { skills: [], details: {}, builtinSkillIds: [] } }]) {
       const mission = { skillAssignments: [{ agentId, skillIds: [] }] };
       const resolved = resolveAgentConfiguration(agentId, { ...configuration, resolvedSkills: [{ id: 'refract', instructions: 'FORGED' }] }, mission);
-      assert.deepEqual(resolved.resolvedSkills, [{ id, name, version, instructions }]);
+      if (isCommandAgent(agentId)) assert.deepEqual((resolved.resolvedSkills as { id: string }[]).map(skill => skill.id), [...builtInSkillIds]);
+      else assert.deepEqual(resolved.resolvedSkills, [{ id, name, version, instructions }]);
     }
   }
   assert.deepEqual(config, original);
@@ -86,8 +89,9 @@ test('all twelve agents receive Refract in both mission and preparation runs wit
         assert(db.learning.reads.includes(`${agentId}:success`)); assert(db.learning.reads.includes(`${agentId}:failure`));
         const resolved = configuration.resolvedSkills as { id: string; instructions: string }[];
         const scopeForRun = preparation ? scope : state.missions[0].specification;
-        assert.deepEqual(resolved.map(skill => skill.id), ['refract', ...intakeSkillIds(agentId, scopeForRun)]);
-        assert.match(resolved[0].instructions, /eight valid candidates/);
+        const ordinary = ['refract', ...intakeSkillIds(agentId, scopeForRun)];
+        assert.deepEqual(resolved.map(skill => skill.id), isCommandAgent(agentId) ? [...builtInSkillIds] : ordinary);
+        assert.match(resolved.find(skill => skill.id === 'refract')?.instructions ?? '', /eight valid candidates/);
         assert.equal(Boolean(configuration.lockedFoundation), agentId === 'a1');
         return { verified: true };
       }, preparation ? scope : undefined);

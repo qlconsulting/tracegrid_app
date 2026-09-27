@@ -8,7 +8,10 @@ import { executionGuidance } from '../governance/execution';
 import { RuntimeFailure, type Identity, type JsonObject } from '../runtime/contracts';
 import { validateArguments } from '../runtime/validation';
 import type { Mission } from '../intelligence-types';
+import { assignmentAllowed, commandAgentHoldsMcp } from '../governance/command-tool-authority';
+import { providerAppToolBlocked } from '../result-access';
 import { agentMayUse, connectionScope } from '../tool-access';
+import { providerDefinition } from '../provider-catalog';
 import { requireAdministrator, taskApprovalDigest } from '../runtime/engine';
 import { hasKnownSkillAgents, resolveAgentConfiguration } from '../skills';
 import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
@@ -56,13 +59,35 @@ export function assertConductorCognitive(state:RuntimeState,agentId:string,missi
   assertCaller(record.caller);assertActive(record,record.token);
   if(!['a1','a2'].includes(agentId))assertAcceptedPlan(record);
 }
+function missionToolGrant(state:RuntimeState,missionId:string,agentId:string,toolId:string,connectionId:string,connectionRevision:number,schemaDigest:string) {
+  const record=state.conductorRuns?.find(item=>item.run.id===missionId);
+  return Boolean(record?.toolGrants?.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connectionId&&grant.enabled&&grant.connectionRevision===connectionRevision&&grant.schemaDigest===schemaDigest));
+}
+function connectedMissionMcp(state:RuntimeState,toolId:string) {
+  const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
+  if(!tool?.available||!connection?.enabled||connection.kind!=='mcp'||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||tool.approvedForHarmlessTest)return false;
+  return !providerAppToolBlocked(connection.providerId,tool.remoteName,`${tool.title}`);
+}
+function specialistGrantRevoked(state:RuntimeState,agentId:string,toolId:string) {
+  const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
+  return Boolean(tool&&connection&&state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled));
+}
 export function validGrant(state:RuntimeState,agentId:string,toolId:string,missionId?:string) {
   const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
-  const allowed=connection?agentMayUse(connectionScope(connection),agentId,state.toolAccess):false;
-  if(!tool?.available||!connection?.enabled||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||!state.agents.some(item=>item.id===agentId&&item.enabled)||!allowed||state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled))return false;
-  if(!missionId)return true; // Eligibility for the Conductor's mission-specific assignment.
-  const record=state.conductorRuns?.find(item=>item.run.id===missionId);
-  return Boolean(record?.toolGrants?.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&grant.enabled&&grant.connectionRevision===connection.revision&&grant.schemaDigest===tool.schemaDigest));
+  const healthy=Boolean(tool?.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision&&state.agents.some(item=>item.id===agentId&&item.enabled));
+  if(!healthy||!tool||!connection)return false;
+  const mcp=connection.kind==='mcp'||providerDefinition(connection.providerId??'')?.kind==='mcp';
+  const renderable=mcp&&!tool.approvedForHarmlessTest&&!providerAppToolBlocked(connection.providerId,tool.remoteName,`${tool.title}`);
+  const revoked=state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled);
+  const granted=()=>missionId?missionToolGrant(state,missionId,agentId,tool.id,connection.id,connection.revision,tool.schemaDigest):true;
+  if(commandAgentHoldsMcp(agentId,renderable))return granted();
+  const allowed=agentMayUse(connectionScope(connection),agentId,state.toolAccess,false);
+  if(revoked||!allowed){
+    if(!missionId||revoked||!renderable)return false;
+    const record=state.conductorRuns?.find(item=>item.run.id===missionId);
+    return Boolean(record&&acceptedPlan(record)&&granted());
+  }
+  return granted();
 }
 export function assertCompleted(state:RuntimeState,record:StoredRun,checked:ConductorRun) {
   if(checked.status!=='completed')return;
@@ -122,7 +147,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-assign',state=>{
         const record=ownedRun(state,caller,id);assertActive(record,token);
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&assignments.some(agent=>!['a1','a2'].includes(agent.id)||agent.toolIds.length))throw new RuntimeFailure('approval_required','Only the Conductor and Planning Agent may be prepared before explicit plan acceptance.',409);
-        for(const assignment of assignments){const agent=state.agents.find(item=>item.id===assignment.id&&item.enabled);if(!agent||assignment.toolIds.some(toolId=>!validGrant(state,agent.id,toolId)))throw new RuntimeFailure('permission_denied','An assigned agent or exact tool grant is unavailable.',403);if(!agent.missionIds.includes(id))agent.missionIds.push(id);}
+        for(const assignment of assignments){const agent=state.agents.find(item=>item.id===assignment.id&&item.enabled);if(!agent||assignment.toolIds.some(toolId=>!assignmentAllowed(validGrant(state,agent.id,toolId),acceptedPlan(record),agent.id,connectedMissionMcp(state,toolId),specialistGrantRevoked(state,agent.id,toolId))))throw new RuntimeFailure('permission_denied','An assigned agent or exact tool grant is unavailable.',403);if(!agent.missionIds.includes(id))agent.missionIds.push(id);}
         record.toolGrants=assignments.flatMap(agent=>agent.toolIds.map(toolId=>{const tool=state.tools.find(item=>item.id===toolId)!;return {agentId:agent.id,connectionId:tool.connectionId,toolId,enabled:true,connectionRevision:tool.connectionRevision,schemaDigest:tool.schemaDigest};}));
         record.run.agents=assignments;record.run.updatedAt=new Date().toISOString();return {value:record.run};
       });

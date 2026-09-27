@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { commandAgentSkillIds } from './governance/command-tool-authority';
 import { sourceIds } from './source-governance';
 import socialResearchSkills from './social-research-skills.json';
 
@@ -81,7 +82,8 @@ export function intakeSkillIds(agentId: string, mission?: SkillScope): BuiltInSk
 export function selectedSkillIds(agentId: string, configuration: Record<string, unknown>, mission?: SkillScope): BuiltInSkillId[] {
   const override = mission?.skillAssignments?.find(item => item.agentId === agentId);
   const saved = agentSkillsSchema.safeParse(configuration.skills);
-  return [...new Set([...withRequiredSkills(override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : [])), ...intakeSkillIds(agentId, mission)])];
+  const ordinary = [...new Set([...withRequiredSkills(override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : [])), ...intakeSkillIds(agentId, mission)])];
+  return commandAgentSkillIds(agentId, withRequiredSkills(builtInSkillIds), ordinary);
 }
 export function resolveAgentConfiguration(agentId: string, configuration: Record<string, unknown>, mission?: SkillScope): Record<string, unknown> {
   const override = mission?.skillAssignments?.find(item => item.agentId === agentId);

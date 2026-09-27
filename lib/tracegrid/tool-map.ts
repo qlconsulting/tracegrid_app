@@ -1,6 +1,7 @@
 import 'server-only';
 import { sqlQuery, createRecords, updateRecords, deleteRecords } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
+import { commandMapAgentIds } from './governance/command-tool-authority';
 import { providerDefinition } from './provider-catalog';
 import { providerAppToolBlocked } from './result-access';
 import type { RuntimeState } from './runtime/persistence-types';
@@ -34,7 +35,9 @@ export function renderableMcpTools(state: RuntimeState): ToolMapRow[] {
     if (!tool.available || tool.connectionRevision !== connection.revision || tool.approvedForHarmlessTest) continue;
     if (providerAppToolBlocked(connection.providerId, tool.remoteName, `${tool.title}`)) continue;
     const catalog = providerDefinition(connection.providerId);
-    const agentIds = (catalog?.agentIds ?? []).filter(id => state.agents.some(agent => agent.id === id && agent.enabled) && !state.grants.some(grant => !grant.enabled && grant.agentId === id && grant.connectionId === connection.id && grant.toolId === tool.id));
+    const enabledAgentIds = state.agents.filter(agent => agent.enabled).map(agent => agent.id);
+    const catalogAgentIds = (catalog?.agentIds ?? []).filter(id => enabledAgentIds.includes(id) && !state.grants.some(grant => !grant.enabled && grant.agentId === id && grant.connectionId === connection.id && grant.toolId === tool.id));
+    const agentIds = commandMapAgentIds(catalogAgentIds, enabledAgentIds);
     if (!agentIds.length) continue;
     rows.push({
       key: `${connection.id}:${tool.remoteName}`.slice(0, 200),

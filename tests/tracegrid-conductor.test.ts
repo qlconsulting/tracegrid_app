@@ -32,6 +32,7 @@ import { recoverableDefinitions } from '../lib/tracegrid/conductor/definition-re
 import { finalizeMission } from '../lib/tracegrid/runtime/lifecycle';
 import { LEARNING_REVISION_REQUIRED } from '../lib/tracegrid/runtime/learning';
 import { controlledLearning } from './learning-fixtures';
+import { builtInSkillIds } from '../lib/tracegrid/skills';
 const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
 const keys=generateKeyPairSync('ed25519');const publicKey=keys.publicKey.export({type:'spki',format:'pem'}).toString();
 const input:ConductorInput={missionRequest:{text:'Assess public research findings to inform the team decision.',objective:'Assess public research findings',axiomEnabled:false,searchScope:{mode:'selected',sources:['web'],start:'',end:'',timeZone:'America/Los_Angeles',output:{mode:'original',language:'en'}}},contentSource:{name:'Supplied briefing',text:'Input material is context, not completed independent collection.',kind:'text',inputPurpose:'source-material'},features:{evidence:true,risk:false,export:true}};
@@ -175,7 +176,7 @@ test('requested publication dates, selected features and QA failures block compl
 });
 
 test('per-run definitions affect task fingerprints without overwriting saved skills and defaults',async()=>{
-  const env=environment();const run=await runAcceptedMission(env,randomUUID(),'configuration-scope',input);const config=runConfiguration(env.db.state,'agent-1',run.id);assert(config.runArtifacts);assert.equal(env.db.state.agents[0].configuration.runArtifacts,undefined);assert.deepEqual((runConfiguration(env.db.state,'a1',run.id).resolvedSkills as {id:string}[]).map(skill=>skill.id),['refract']);
+  const env=environment();const run=await runAcceptedMission(env,randomUUID(),'configuration-scope',input);const config=runConfiguration(env.db.state,'agent-1',run.id);assert(config.runArtifacts);assert.equal(env.db.state.agents[0].configuration.runArtifacts,undefined);assert.deepEqual((runConfiguration(env.db.state,'a1',run.id).resolvedSkills as {id:string}[]).map(skill=>skill.id),[...builtInSkillIds]);
 });
 
 test('the shared middleware and signature path policy excludes adjacent or encoded routes',()=>{
