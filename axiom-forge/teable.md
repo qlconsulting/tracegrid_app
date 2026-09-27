@@ -277,6 +277,6 @@ Available tables (id → name → schema file):
 - `tblnTP47x70Ck5NxOi4` → Sentiment Analysis Agent — Success → `schema/table-tblnTP47x70Ck5NxOi4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblnTP47x70Ck5NxOi4"`)
 - `tblfi4HjzZPtyegFzH4` → Sentiment Analysis Agent — Failure → `schema/table-tblfi4HjzZPtyegFzH4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblfi4HjzZPtyegFzH4"`)
 - `tblJuD9N3rLLnbtoGW6` → Mission Conductor — Failure → `schema/table-tblJuD9N3rLLnbtoGW6.json` (SQL: `"bsefETWqluitbiLBUXL"."tblJuD9N3rLLnbtoGW6"`)
-- `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
+- `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`). Role choices: `Administrator` and `User`; the live field was verified on 2026-09-27. Only owner-chosen administrator emails receive configuration access.
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
 

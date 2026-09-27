@@ -72,13 +72,14 @@ export async function getOAuthAuthorizeUrlAction(
   provider: "google" | "teable",
   _from?: string,
   popup?: boolean,
-  nonce?: string
+  nonce?: string,
+  loginEmail?: string
 ): Promise<{ url?: string; error?: string }> {
   const disabled = ensureProvider(provider);
   if (disabled) return { error: disabled };
   try {
     const url = await getOAuthAuthorizeUrl(provider, "/", popup, nonce);
-    return { url: provider === 'google' ? googleAccountHint(url) : url };
+    return { url: provider === 'google' ? googleAccountHint(url, loginEmail) : url };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to start sign-in" };
   }
@@ -97,7 +98,7 @@ export async function pollRelayResultAction(
     if (data.token) {
       await setSessionFromToken(data.token, true);
       const account = await confirmOAuthAccount();
-      if (!account.success) return { error: account.error };
+      if (account.success === false) return { error: account.error };
       return { success: true };
     }
     if (data.error) {

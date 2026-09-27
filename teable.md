@@ -280,7 +280,7 @@ Available tables (id → name → schema file):
 - `tblXUbv1nuRZxla9LFy` → Country PMESII → `schema/table-tblXUbv1nuRZxla9LFy.json` (SQL: `"bsefETWqluitbiLBUXL"."tblXUbv1nuRZxla9LFy"`)
 - `tblflXbmIg47zylRcZv` → Planning Agent — Success → `schema/table-tblflXbmIg47zylRcZv.json` (SQL: `"bsefETWqluitbiLBUXL"."tblflXbmIg47zylRcZv"`)
 - `tblAZ3kiy9z5nZammqU` → Mission Tool Map → `schema/table-tblAZ3kiy9z5nZammqU.json` (SQL: `"bsefETWqluitbiLBUXL"."tblAZ3kiy9z5nZammqU"`)
-- `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`)
+- `tblPmw8lH6I0avPJ8uX` → TraceGrid Users → `schema/table-tblPmw8lH6I0avPJ8uX.json` (SQL: `"bsefETWqluitbiLBUXL"."tblPmw8lH6I0avPJ8uX"`). Role choices: `Administrator` and `User`; the live field was verified on 2026-09-27. Only owner-chosen administrator emails receive configuration access.
 - `tblxoLPeQMQt0CYUwoF` → TraceGrid Runtime → `schema/table-tblxoLPeQMQt0CYUwoF.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxoLPeQMQt0CYUwoF"`)
 - `tble94fROeKDSeuBvtH` → Agent Contracts → `schema/table-tble94fROeKDSeuBvtH.json` (SQL: `"bsefETWqluitbiLBUXL"."tble94fROeKDSeuBvtH"`)
 - `tblGypZCq1UmEppkb7m` → Mission Repository → `schema/table-tblGypZCq1UmEppkb7m.json` (SQL: `"bsefETWqluitbiLBUXL"."tblGypZCq1UmEppkb7m"`)

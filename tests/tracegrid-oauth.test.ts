@@ -28,6 +28,25 @@ test('Google receives the authorized address without changing native state, call
   for (const key of ['state', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope']) assert.equal(output.searchParams.get(key), input.searchParams.get(key));
 });
 
+test('Google hints the entered customer email without granting it access', () => {
+  const output = new URL(googleAccountHint('https://accounts.google.com/o/oauth2/v2/auth?state=unchanged', ' Casey@Example.com '));
+  assert.equal(output.searchParams.get('login_hint'), 'casey@example.com');
+  assert.equal(output.searchParams.get('state'), 'unchanged');
+  assert.equal(output.searchParams.get('prompt'), 'select_account');
+});
+
+test('a verified listed customer completes Google and popup sign-in', async () => {
+  const current = session({ ...administrator, subject: 'recListedCustomer', email: 'casey@example.com', role: 'user' }, 'casey@example.com');
+  assert.deepEqual(await checkOAuthAccount(current.dependencies), { success: true });
+  assert.equal(current.cleared, 0);
+});
+
+test('an unchosen administrator record cannot complete sign-in', async () => {
+  const current = session({ ...administrator, email: 'another@example.test' }, 'another@example.test');
+  assert.equal((await checkOAuthAccount(current.dependencies)).success, false);
+  assert.equal(current.cleared, 1);
+});
+
 test('interactive sign-in replaces a silent prompt and leaves broker URLs intact', () => {
   const hinted = new URL(googleAccountHint('https://accounts.google.com/o/oauth2/v2/auth?prompt=none'));
   assert.equal(hinted.searchParams.get('prompt'), 'select_account');
