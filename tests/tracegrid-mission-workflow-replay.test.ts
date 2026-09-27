@@ -14,7 +14,7 @@ import {createInteractiveConductor} from '../lib/tracegrid/conductor/interactive
 import {traceGridCaller} from '../lib/tracegrid/conductor/auth';
 import {administrator} from './runtime-fixtures';
 const caller = traceGridCaller(administrator);
-const source = { url: 'https://evidence.example.org/report', publishedAt: '2026-09-20T00:00:00Z', text: 'The source reports that the program launched in September.' };
+const source = { url: 'https://evidence.example.org/report', publishedAt: '2026-09-20T00:00:00Z', text: 'The public research program launched in September.' };
 const runs = Number(process.env.WORKFLOW_RUNS ?? 1000);
 
 function missionAt(index: number): ConductorInput {

@@ -160,7 +160,8 @@ test('Mission Conductor planning receives selected skill instructions and the sc
   const output = { ...plan, requirements: [{ ...plan.requirements[0], suggestedAgent: 'Mission Conductor', suggestedSkills: ['refract'] }] };
   const calls = mockAI(output); const result = await modelPlan(scopedMission, context);
   assert.deepEqual(result.result.requirements[0].suggestedSkills, ['refract']);
-  const prompt = JSON.stringify(calls[0].body.messages); assert(prompt.includes('Refract')); assert(prompt.includes('Human Touch')); assert(prompt.includes('Compare the revision')); assert(!prompt.includes('Velocity to $1'));
+  const prompt = JSON.stringify(calls[0].body.messages); assert(prompt.includes('Refract')); assert(prompt.includes('Human Touch')); assert(prompt.includes('Compare the revision'));
+  assert(prompt.includes('Velocity to $1'), 'The Mission Conductor holds every built-in skill under the locked command tool authority rule.');
   assert.equal(result.billing, 'tracegrid-axiomforge'); assert.match(String(calls[0].body.system), /never override.*permissions/);
 });
 

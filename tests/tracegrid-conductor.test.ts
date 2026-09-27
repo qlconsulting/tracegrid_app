@@ -36,7 +36,7 @@ import { builtInSkillIds } from '../lib/tracegrid/skills';
 const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
 const keys=generateKeyPairSync('ed25519');const publicKey=keys.publicKey.export({type:'spki',format:'pem'}).toString();
 const input:ConductorInput={missionRequest:{text:'Assess public research findings to inform the team decision.',objective:'Assess public research findings',axiomEnabled:false,searchScope:{mode:'selected',sources:['web'],start:'',end:'',timeZone:'America/Los_Angeles',output:{mode:'original',language:'en'}}},contentSource:{name:'Supplied briefing',text:'Input material is context, not completed independent collection.',kind:'text',inputPurpose:'source-material'},features:{evidence:true,risk:false,export:true}};
-const source={url:'https://evidence.example.org/report',publishedAt:'2026-09-20T00:00:00Z',text:'The source reports that the program launched in September.'};
+const source={url:'https://evidence.example.org/report',publishedAt:'2026-09-20T00:00:00Z',text:'The public research program launched in September.'};
 function database() {
   const rows:Commit[]=[seedCommit()];const state=rows[0].state;state.tools[0].approvedForHarmlessTest=false;
   for(const id of ['a1','a2','a6','a11'])state.agents.push({id,name:`Controlled ${id}`,role:id==='a11'?'QA':'Reasoning',enabled:true,missionIds:[],configuration:{skills:{skills:[],details:{},builtinSkillIds:id==='a1'?['refract']:[]}}});
@@ -282,7 +282,7 @@ function sourceFindings(payload:{evidence:{id:string;text:string}[]}) {
 test('an external collector queues a replica extract for each source it finds',async()=>{
   const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
   enableCollector(env,'a3','Browser Collector');
-  let calls=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();calls++;return {data:calls===1?{signals:['https://evidence.example.org/a','https://evidence.example.org/b']}:source};}};
+  let calls=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();calls++;return {data:calls===1?{signals:['https://evidence.example.org/a','https://evidence.example.org/b'],note:'Public research program leads.'}:source};}};
   const view=await driveLocal(env,await beginLocal(env));
   assert.equal(view.run.status,'completed');assert.equal(calls,3);
   const tasks=env.db.state.conductorRuns![0].workflow!.plan!.tasks;
@@ -294,8 +294,8 @@ test('a source already tasked on the mission is not sent to another replica',asy
   const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
   enableCollector(env,'a3','Browser Collector');
   let calls=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();calls++;
-    if(calls===1)return {data:{signals:['https://evidence.example.org/a','https://evidence.example.org/b'],continueSearch:true}};
-    if(calls===2)return {data:{signals:['https://evidence.example.org/a','https://evidence.example.org/c']}};
+    if(calls===1)return {data:{signals:['https://evidence.example.org/a','https://evidence.example.org/b'],continueSearch:true,note:'Public research program leads.'}};
+    if(calls===2)return {data:{signals:['https://evidence.example.org/a','https://evidence.example.org/c'],note:'More public research program leads.'}};
     return {data:source};}};
   const view=await driveLocal(env,await beginLocal(env));
   assert.equal(view.run.status,'completed');assert.equal(calls,5);
