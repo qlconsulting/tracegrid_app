@@ -394,3 +394,25 @@ class CapabilityFirstExecutionTest(unittest.TestCase):
         served = self.executor.next_step("web.page_read", "a3", [Attempt("reader-mcp/read", "web.page_read", "ok")])
         self.assertEqual(served, {"status": "served"})
         self.assertEqual(self.executor.next_step("web.page_read", "a12", [])["status"], "gap")
+
+
+class SafeguardReviewTest(unittest.TestCase):
+    def test_every_run_reviews_the_safeguards_against_the_word_and_methodology_policy(self) -> None:
+        from mission_router.lexicon.learning import POLICY_PATH, policy_review
+        self.assertEqual(policy_review(), [])
+        policy = json.loads(POLICY_PATH.read_text())
+        self.assertTrue(policy["verification"] and policy["selfAdjustment"] and policy["never"])
+        policy["thresholds"]["minMissions"] = 3
+        with tempfile.TemporaryDirectory() as folder:
+            loosened = Path(folder) / "policy.json"
+            loosened.write_text(json.dumps(policy))
+            self.assertEqual(policy_review(loosened), ["minMissions is 10 in code but 3 in the policy."])
+            self.assertEqual(policy_review(Path(folder) / "missing.json"), ["The word and methodology policy is missing (missing.json)."])
+
+    def test_the_router_holds_learned_terms_above_the_cap_on_every_load(self) -> None:
+        from mission_router.lexicon.build import LexiconEntry
+        entries = [LexiconEntry("skeetstorm", "social.research", 3.8, "observed"), LexiconEntry("doomposting", "social.research", 3.0, "observed")]
+        router = Router(entries, build.load_capabilities(), build.load_registry(), today=TODAY)
+        self.assertEqual(router.held, ["skeetstorm"])
+        self.assertNotIn("skeetstorm", router.terms)
+        self.assertIn("doomposting", router.terms)

@@ -14,6 +14,7 @@ Lexicon version `eb58c1d81014`. Not approved for use yet: see the gates below.
 
 | Gate | Result | Detail |
 | --- | --- | --- |
+| Learning safeguards reviewed on this run | pass | The code's learning thresholds match the word and methodology policy (data/routing/policy.json). |
 | The lexicon is independent of the tool catalog | pass | Rebuilt with no tools at all, the lexicon keeps the same version: tools change only which tools serve a capability. |
 | Every connected tool maps to a capability | not yet | 28 connected providers; 6 without a tool list (chooseflow-mcp, creator-insights-mcp, opsbliss-mcp, paperguide-mcp, pressranger-mcp, scrapecreators-mcp); 0 unmapped tools. |
 | Every capability has enough rated terms, including paraphrases | pass | At least 10 kept terms and 2 paraphrases each. Short: none. |

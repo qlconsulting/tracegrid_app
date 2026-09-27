@@ -33,6 +33,21 @@ AGENT_WEIGHT = 0.5
 INADMISSIBLE = re.compile(r"[\d@#/\\:]|^https?|^www|\.(?:com|org|net|gov|io)$")
 
 
+POLICY_PATH = LEDGER_PATH.parents[1] / "policy.json"
+POLICY_THRESHOLDS = {"minMissions": "MIN_MISSIONS", "minSubjects": "MIN_SUBJECTS", "minConfidence": "MIN_CONFIDENCE",
+                     "maxSubjectShare": "MAX_SUBJECT_SHARE", "agentWeight": "AGENT_WEIGHT", "observedCap": "OBSERVED_CAP"}
+
+
+def policy_review(path: Path = POLICY_PATH) -> list[str]:
+    """The quick safeguard review every run performs: the word and methodology policy must exist and the thresholds this
+    code enforces must match it. Any problem means no learned term is admitted on this run."""
+    if not path.exists():
+        return [f"The word and methodology policy is missing ({path.name})."]
+    thresholds = json.loads(path.read_text()).get("thresholds", {})
+    return [f"{name} is {globals()[constant]} in code but {thresholds.get(name)} in the policy." for name, constant in POLICY_THRESHOLDS.items()
+            if thresholds.get(name) != globals()[constant]]
+
+
 def admissible(term: str, excluded: frozenset[str] = frozenset()) -> bool:
     words = term.split()
     return all(not INADMISSIBLE.search(word) and word not in excluded for word in words)

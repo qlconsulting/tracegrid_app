@@ -30,6 +30,7 @@ from datetime import date, timedelta
 from .build import GENERIC, GENERIC_VERBS, MODIFIERS, PLUMBING, PROFILES_PATH, Capability, LexiconEntry, load_actions, load_capabilities, load_registry, read_lexicon
 from .facets import FacetReader, Facets
 from .identifiers import identifier_hits
+from .learning import OBSERVED_CAP, policy_review
 from .text import B_INCR, NEGATE, STOP_WORDS, analyze, correction, singular, stem_matches, tokenize, verb_forms
 
 THRESHOLD = 2.5
@@ -204,6 +205,10 @@ class Router:
         self.corrected: dict[str, str | None] = {}
         self.domain_of = {capability.id: capability.domain for capability in capabilities}
         self.terms: dict[str, list[tuple[tuple[str, ...], str, float, bool]]] = defaultdict(list)
+        # The safeguard review runs on every load: learned terms route only while the policy check passes and within the cap.
+        self.safeguards = policy_review()
+        self.held = sorted(entry.term for entry in entries if entry.status == "observed" and (self.safeguards or entry.weight > OBSERVED_CAP))
+        entries = [entry for entry in entries if not (entry.status == "observed" and (self.safeguards or entry.weight > OBSERVED_CAP))]
         for entry in entries:
             weight = entry.weight * TERM_SCALE
             if weight:

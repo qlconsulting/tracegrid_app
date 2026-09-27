@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "name": "GRIDLOCK word and methodology policy",
+  "note": "Governs every change to GRIDLOCK's words. Every build reviews its learning safeguards against this policy before it admits anything learned; if the code's thresholds differ from these, it admits no learned terms and fails the learning gate. Change this file only with the owner's approval.",
+  "credibility": {
+    "A": {"label": "Authoritative publication", "examples": ["DOD Dictionary of Military and Associated Terms", "joint and service doctrine", "ISO standards", "official government registers"], "may": "Add doctrinal, place, language and identifier entries once a reviewer confirms the citation."},
+    "B": {"label": "Owner or analyst rating", "may": "Set a term's weight once two reviewers agree, with a standard deviation of at most 1.25."},
+    "C": {"label": "Observed in validated mission runs", "may": "Add a supporting term, capped below the trigger threshold."},
+    "D": {"label": "Agent output", "may": "Count toward C at half weight, only from runs that validation accepted. Never on its own."}
+  },
+  "thresholds": {"minMissions": 10, "minSubjects": 2, "minConfidence": 0.8, "maxSubjectShare": 0.5, "agentWeight": 0.5, "observedCap": 3.2,
+                 "reviewersToDecide": 2, "maxReviewerStdev": 1.25, "shadowTolerance": 0.005},
+  "verification": [
+    "The word appears verbatim in owner text or in an authoritative source. Nothing is generated.",
+    "It is not personal data, an identifier, or a name or place that belongs to one mission.",
+    "Its association holds across at least 10 validated missions from at least 2 accounts, and no account supplies more than half of them.",
+    "It does not contradict doctrine, a term curated for another capability, an anti term or a held-out test phrase.",
+    "The shadow evaluation shows no drop in exact match beyond half a point and no broken property."
+  ],
+  "selfAdjustment": [
+    "Read the ledger and the review sheet, and recompute every association from scratch.",
+    "Review these safeguards: if the code's thresholds differ from this policy, admit no learned terms and fail the learning gate.",
+    "Quarantine words that fail verification. They appear only on the review sheet.",
+    "Admit verified words as observed terms, capped below the trigger threshold.",
+    "Let the reviewers' ratings decide every pair that two people have rated.",
+    "Drop observed terms whose association has weakened.",
+    "Run learn-check before promotion, and hold every learned change if it fails.",
+    "Record the new lexicon version. Every decision carries it, and reverting the ledger or the sheet rolls it back."
+  ],
+  "never": [
+    "Learn from agent output that validation did not accept.",
+    "Let a learned term decide a capability alone, or rise above the cap without two reviewers.",
+    "Change or remove a curated seed, doctrinal term or anti term automatically. Flag it for review instead.",
+    "Learn personal data, identifiers, or a mission's own names and places.",
+    "Admit a held-out test phrase."
+  ]
+}

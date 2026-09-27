@@ -646,6 +646,7 @@ class Build:
     anti: list[Entry]
     flagged: list[Entry] = field(default_factory=list)
     disputed: list[Entry] = field(default_factory=list)
+    safeguards: list[str] = field(default_factory=list)
 
 
 def learned_entries(observations: list, capabilities: list[Capability], kept: list[Entry],
@@ -688,7 +689,9 @@ def build(catalog: dict[str, dict], capabilities: list[Capability], reviews: dic
     registry = registry or load_registry()
     app = app or {}
     kept, flagged, disputed = stable_entries(capabilities, registry, doctrine if doctrine is not None else load_doctrine(), reviews)
-    observed, waiting = learned_entries(observations or [], capabilities, kept, reviews)
+    from .learning import policy_review
+    safeguards = policy_review()
+    observed, waiting = ([], []) if safeguards else learned_entries(observations or [], capabilities, kept, reviews)
     kept += observed
     profiles = profile_tools(catalog, capabilities, strong_phrases(kept), registry, app, pins)
     for server, profile in profiles.items():
@@ -697,7 +700,7 @@ def build(catalog: dict[str, dict], capabilities: list[Capability], reviews: dic
     candidates = sorted(waiting + candidates, key=lambda entry: (entry.capability, entry.status != "observed", entry.stdev > MAX_STDEV, -entry.weight, entry.term))
     kept.sort(key=lambda entry: (entry.capability, -entry.weight, entry.term))
     anti = [Entry(term, capability.id, {"curated": weight}, ["anti"]) for capability in capabilities for term, weight in capability.anti]
-    return Build(capabilities, profiles, kept, candidates, plumbing, anti, flagged, disputed)
+    return Build(capabilities, profiles, kept, candidates, plumbing, anti, flagged, disputed, safeguards)
 
 
 HEADER = ("# GRIDLOCK, the TraceGrid routing lexicon. One row per term and capability, in VADER's lexicon layout: the weight is the mean\n"
@@ -825,6 +828,9 @@ def gates(result: Build, registry: dict, reviews: dict[tuple[str, str], list[flo
     rated = sum(1 for key in reviews)
     share = rated / review_count if review_count else 0.0
     results = [
+        Gate("Learning safeguards reviewed on this run", not result.safeguards,
+             "The code's learning thresholds match the word and methodology policy (data/routing/policy.json)." if not result.safeguards
+             else "No learned term was admitted: " + " ".join(result.safeguards)),
         Gate("The lexicon is independent of the tool catalog", tool_independent,
              "Rebuilt with no tools at all, the lexicon keeps the same version: tools change only which tools serve a capability."),
         Gate("Every connected tool maps to a capability", not missing_lists and not unmapped,
