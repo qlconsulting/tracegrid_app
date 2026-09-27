@@ -15,9 +15,10 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/mission-optimize.ts': '6f1058e927daa46efa53752e94e467798ab35d37b89bd4ca9e835d7a9a73593b',
   'tests/tracegrid-mission-optimize.test.ts': 'a5c13f19d22e017a1e608a5789d1758589d8dfa6d96c99183a861caa545f4582',
   'tests/tracegrid-mission-optimize-million.test.ts': '23f6a361b8f7215ecc829e83ad37dc79040b8717bc5224df64aed0792a154898',
-  'docs/governance/axiom-forge-optimize-lock.md': '584a61cbb77c476751f7644c748de94fafa193d28c3af7d6ac99509d766692cd',
-  '.cursor/rules/owner-governance-locks.mdc': '7a147751fec32c602503942b2127f95a46bff0f5b77d0e268f3e5378ae6309b1',
+  'docs/governance/axiom-forge-optimize-lock.md': 'adab8b4d580c1342d6533762f46f2486d140324322300d707c121b6e772e92dc',
+  '.cursor/rules/owner-governance-locks.mdc': 'a1adc6e4775326e5f4444a1a1dd4acaf6a5a150adedc455fe82b5de7e58f5227',
   '.github/CODEOWNERS': 'c40e1f635bcb219a438efabc9aec38714bab05f9dd77dabedc785fef454165e1',
+  '.github/workflows/governance-locks.yml': '3f72658adcaa3243127eef38035a9f439a62fe61cd0df575b9e47395bb83dd3a',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
@@ -74,6 +75,12 @@ test('Cursor, Teable, and GitHub all carry the owner-only lock', () => {
   for (const path of ['lib/tracegrid/intake/mission-optimize.ts', 'tests/tracegrid-mission-optimize.test.ts', 'tests/tracegrid-mission-optimize-million.test.ts', 'tests/tracegrid-axiom-optimize-lock.test.ts', 'docs/governance/', '.cursor/rules/', '.github/', 'teable.md', 'axiom-forge/teable.md']) {
     assert.match(owners, new RegExp(`^/${escape(path)} @qlconsulting$`, 'm'), path);
   }
+});
+
+test('CI runs every owner-approval lock test on pull requests and on main', () => {
+  const workflow = read('.github/workflows/governance-locks.yml');
+  assert.match(workflow, /on:\n  pull_request:\n  push:\n    branches: \[main\]/);
+  for (const file of ['tests/tracegrid-axiom-optimize-lock.test.ts', 'tests/tracegrid-command-tool-authority-lock.test.ts', 'tests/tracegrid-intake-gates-lock.test.ts', 'tests/tracegrid-gridicon-lock.test.ts', 'tests/tracegrid-mission-optimize.test.ts']) assert.ok(workflow.includes(file), file);
 });
 
 test('the proofs stay runnable, and the million-run proof stays out of the default suite', () => {

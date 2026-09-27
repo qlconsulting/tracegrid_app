@@ -12,6 +12,7 @@ The Axiom Forge optimize formula is hard-governing logic. **Only repository owne
 | `docs/governance/axiom-forge-optimize-lock.md` | This document and its approval ledger. |
 | `.cursor/rules/owner-governance-locks.mdc` | Cursor rule that applies every owner lock to every Cursor agent. |
 | `.github/CODEOWNERS` | Names the owner as the required reviewer for locked paths. |
+| `.github/workflows/governance-locks.yml` | Runs every owner-approval lock test in CI. |
 
 `tests/tracegrid-axiom-optimize-lock.test.ts` enforces the SHA-256 of every governed file, checks this ledger, verifies the runtime fingerprint, and checks the wiring below. Any edit, including whitespace, fails that test.
 
@@ -38,6 +39,7 @@ The Axiom Forge optimize formula is hard-governing logic. **Only repository owne
 4. **Cursor.** `.cursor/rules/owner-governance-locks.mdc` is always applied to Cursor agents in this repository.
 5. **Teable.** `teable.md` and `axiom-forge/teable.md` carry the owner-locked notice that Teable's app builder reads. Teable automations and routines have no approval to edit a governed file.
 6. **GitHub.** `.github/CODEOWNERS` names `@qlconsulting` for every locked path. With "Require review from Code Owners" enabled on the default branch, only the owner can approve a pull request that touches one.
+7. **CI.** `.github/workflows/governance-locks.yml` runs every owner-approval lock test and the optimize unit proof on each pull request and each push to `main`, including commits Teable publishes. A failing check marks the change as unapproved. The million-run proof runs on demand with `npm run test:mission-optimize-million`.
 
 The lock test also checks this wiring. Removing any of it is a lock violation:
 
