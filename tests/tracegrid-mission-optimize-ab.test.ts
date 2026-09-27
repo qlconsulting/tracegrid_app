@@ -22,7 +22,8 @@ import { sourceIds, type SourceId } from '../lib/tracegrid/source-governance';
 /**
  * A/B stress test. Arm A is varied intake. Arm B is foreign-centric and localized with no U.S. entities:
  * foreign-language requests, real outlets, think tanks and universities from the Command Source Reference catalog,
- * GRIDICON slang, doctrine, customs, and live headlines when AB_LIVE_FILE points at a fetched snapshot.
+ * GRIDICON slang, doctrine, customs, country names written in their own language, dense multi-country and multi-language requests
+ * that test the brief limit, and live headlines when AB_LIVE_FILE points at a fetched snapshot.
  * Every mission is checked against invariants computed here, then played through the paired agent-loop model.
  */
 const RUNS = Number(process.env.AB_RUNS ?? 250_000);
@@ -75,23 +76,23 @@ const slang = (JSON.parse(readFileSync(new URL('../src/localization_sandbox/grid
   .map(entry => ({ token: entry.token, region: entry.cultural_markers![0].region }));
 const outlets = COMMAND_SOURCE_REFERENCE.filter(item => item.side === 'country' && item.country !== 'United States');
 
-type Pack = { lang: string; label: string; script: string | null; country: string; cities: string[]; orgs: string[]; people: string[]; topics: string[]; goals: string[]; custom: string; doctrine: string; template: (parts: Record<string, string>) => string };
+type Pack = { lang: string; label: string; script: string | null; country: string; native: string; cities: string[]; orgs: string[]; people: string[]; topics: string[]; goals: string[]; custom: string; doctrine: string; template: (parts: Record<string, string>) => string };
 const packs: Pack[] = [
-  { lang: 'ja', label: 'Japanese', script: 'Japanese', country: 'Japan', cities: ['東京', '大阪', '那覇'], orgs: ['東京電力', 'NHK', '防衛省'], people: ['佐藤 健', '鈴木 花子'], topics: ['台風の被害状況', '港湾の運用変更'], goals: ['避難計画を立てる', '報告書を作成する'], custom: 'Obon', doctrine: 'Yoshida Doctrine', template: p => `${p.city}の${p.org}に関する${p.topic}を評価し、${p.person}が${p.goal}ことができるようにする。` },
-  { lang: 'zh', label: 'Chinese', script: 'Chinese', country: 'China', cities: ['北京', '上海', '深圳'], orgs: ['新华社', '国家能源局', '清华大学'], people: ['王伟', '李娜'], topics: ['港口运营变化', '能源供应中断'], goals: ['制定应对计划', '完成简报'], custom: 'Lunar New Year', doctrine: 'Three Warfares', template: p => `评估${p.city}${p.org}的${p.topic}，以便${p.person}能够${p.goal}。` },
-  { lang: 'ko', label: 'Korean', script: 'Korean', country: 'South Korea', cities: ['서울', '부산'], orgs: ['연합뉴스', '국방부'], people: ['김민준', '이서연'], topics: ['항만 운영 변경', '태풍 피해'], goals: ['대응 계획을 세우다', '보고서를 작성하다'], custom: 'Chuseok', doctrine: 'Sunshine Policy', template: p => `${p.city}의 ${p.org} 관련 ${p.topic}를 평가하여 ${p.person}이 ${p.goal}ㄹ 수 있도록 한다.` },
-  { lang: 'ar', label: 'Arabic', script: 'Arabic', country: 'Iraq', cities: ['بغداد', 'البصرة'], orgs: ['وزارة النفط', 'جامعة بغداد'], people: ['أحمد علي', 'فاطمة حسن'], topics: ['تعطل ميناء أم قصر', 'تقرير الصيانة'], goals: ['اتخاذ القرار', 'إعداد الإحاطة'], custom: 'Eid al-Fitr', doctrine: 'Forward Defense', template: p => `قيّم ${p.topic} الخاص بـ${p.org} في ${p.city} حتى يتمكن ${p.person} من ${p.goal}.` },
-  { lang: 'fa', label: 'Persian', script: 'Persian', country: 'Iran', cities: ['تهران', 'بندرعباس'], orgs: ['سازمان بنادر', 'دانشگاه تهران'], people: ['علی رضایی', 'مریم کریمی'], topics: ['بازگشایی تنگه هرمز', 'تغییر مقررات گمرکی'], goals: ['تصمیم بگیرد', 'گزارش تهیه کند'], custom: 'Nowruz', doctrine: 'Forward Defense', template: p => `${p.topic} مربوط به ${p.org} در ${p.city} را ارزیابی کنید تا ${p.person} بتواند ${p.goal}.` },
-  { lang: 'ru', label: 'Russian', script: 'Cyrillic', country: 'Russia', cities: ['Москва', 'Мурманск'], orgs: ['Росморпорт', 'МГИМО'], people: ['Иван Петров', 'Анна Смирнова'], topics: ['изменения в работе порта', 'перебои с поставками'], goals: ['подготовить решение', 'составить сводку'], custom: 'Maslenitsa', doctrine: 'Gerasimov Doctrine', template: p => `Оцените ${p.topic} ${p.org} в городе ${p.city}, чтобы ${p.person} мог ${p.goal}.` },
-  { lang: 'hi', label: 'Hindi', script: 'Devanagari', country: 'India', cities: ['मुंबई', 'दिल्ली'], orgs: ['भारतीय रेलवे', 'आईआईटी दिल्ली'], people: ['राहुल शर्मा', 'प्रिया सिंह'], topics: ['बंदरगाह संचालन में बदलाव', 'बाढ़ की स्थिति'], goals: ['निर्णय ले', 'रिपोर्ट तैयार करे'], custom: 'Diwali', doctrine: 'Cold Start Doctrine', template: p => `${p.city} में ${p.org} के ${p.topic} का आकलन करें ताकि ${p.person} ${p.goal} सके।` },
-  { lang: 'fr', label: 'French', script: null, country: 'France', cities: ['Marseille', 'Lyon'], orgs: ['SNCF', 'Institut Montaigne', 'Sciences Po'], people: ['Camille Durand', 'Lucas Martin'], topics: ['la grève des dockers', 'le rapport de maintenance'], goals: ['préparer la décision', 'rédiger la note'], custom: 'Fête nationale', doctrine: 'Doctrine Mitterrand', template: p => `Évaluer ${p.topic} pour ${p.org} à ${p.city} afin que ${p.person} puisse ${p.goal}.` },
-  { lang: 'es', label: 'Spanish', script: null, country: 'Mexico', cities: ['Veracruz', 'Monterrey'], orgs: ['Pemex', 'El Colegio de México', 'Reforma'], people: ['María González', 'José Hernández'], topics: ['el cierre del puerto', 'el informe de mantenimiento'], goals: ['tomar la decisión', 'preparar el informe'], custom: 'Día de Muertos', doctrine: 'Doctrina Estrada', template: p => `Evaluar ${p.topic} de ${p.org} en ${p.city} para que ${p.person} pueda ${p.goal}.` },
-  { lang: 'pt', label: 'Portuguese', script: null, country: 'Brazil', cities: ['Santos', 'Recife'], orgs: ['Petrobras', 'Fundação Getulio Vargas'], people: ['Ana Souza', 'João Silva'], topics: ['a paralisação do porto', 'o relatório de manutenção'], goals: ['tomar a decisão', 'preparar o relatório'], custom: 'Carnaval', doctrine: 'Doutrina Rio Branco', template: p => `Avaliar ${p.topic} da ${p.org} em ${p.city} para que ${p.person} possa ${p.goal}.` },
-  { lang: 'de', label: 'German', script: null, country: 'Germany', cities: ['Hamburg', 'Bremerhaven'], orgs: ['Deutsche Bahn', 'Stiftung Wissenschaft und Politik'], people: ['Lukas Müller', 'Anna Schmidt'], topics: ['die Hafenschließung', 'den Wartungsbericht'], goals: ['die Entscheidung vorbereiten', 'den Bericht schreiben'], custom: 'Oktoberfest', doctrine: 'Innere Führung', template: p => `Bewerten Sie ${p.topic} von ${p.org} in ${p.city}, damit ${p.person} ${p.goal} kann.` },
-  { lang: 'tr', label: 'Turkish', script: null, country: 'Türkiye', cities: ['İstanbul', 'İzmir'], orgs: ['Türk Hava Yolları', 'Boğaziçi Üniversitesi'], people: ['Mehmet Yılmaz', 'Ayşe Kaya'], topics: ['liman kapanışı', 'bakım raporu'], goals: ['karar verebilsin', 'rapor hazırlayabilsin'], custom: 'Ramazan Bayramı', doctrine: 'Mavi Vatan', template: p => `${p.city} bölgesindeki ${p.org} için ${p.topic} değerlendirilsin ki ${p.person} ${p.goal}.` },
-  { lang: 'vi', label: 'Vietnamese', script: null, country: 'Vietnam', cities: ['Hải Phòng', 'Đà Nẵng'], orgs: ['Vietnam Airlines', 'Đại học Quốc gia Hà Nội'], people: ['Nguyễn Văn An', 'Trần Thị Mai'], topics: ['việc đóng cửa cảng', 'báo cáo bảo trì'], goals: ['ra quyết định', 'chuẩn bị báo cáo'], custom: 'Tết', doctrine: 'Four Nos', template: p => `Đánh giá ${p.topic} của ${p.org} tại ${p.city} để ${p.person} có thể ${p.goal}.` },
-  { lang: 'id', label: 'Indonesian', script: null, country: 'Indonesia', cities: ['Surabaya', 'Makassar'], orgs: ['Pertamina', 'Universitas Indonesia'], people: ['Budi Santoso', 'Siti Rahayu'], topics: ['penutupan pelabuhan', 'laporan pemeliharaan'], goals: ['mengambil keputusan', 'menyiapkan laporan'], custom: 'Lebaran', doctrine: 'Total People’s Defense', template: p => `Tinjau ${p.topic} dari ${p.org} di ${p.city} agar ${p.person} bisa ${p.goal}.` },
-  { lang: 'sw', label: 'Swahili', script: null, country: 'Kenya', cities: ['Mombasa', 'Nairobi'], orgs: ['Safaricom', 'Chuo Kikuu cha Nairobi'], people: ['Wanjiru Kamau', 'Otieno Odhiambo'], topics: ['kufungwa kwa bandari', 'ripoti ya matengenezo'], goals: ['kufanya uamuzi', 'kuandaa ripoti'], custom: 'Jamhuri Day', doctrine: 'Harambee', template: p => `Tathmini ${p.topic} ya ${p.org} huko ${p.city} ili ${p.person} aweze ${p.goal}.` },
+  { lang: 'ja', label: 'Japanese', script: 'Japanese', country: 'Japan', native: '日本', cities: ['東京', '大阪', '那覇'], orgs: ['東京電力', 'NHK', '防衛省'], people: ['佐藤 健', '鈴木 花子'], topics: ['台風の被害状況', '港湾の運用変更'], goals: ['避難計画を立てる', '報告書を作成する'], custom: 'Obon', doctrine: 'Yoshida Doctrine', template: p => `${p.city}の${p.org}に関する${p.topic}を評価し、${p.person}が${p.goal}ことができるようにする。` },
+  { lang: 'zh', label: 'Chinese', script: 'Chinese', country: 'China', native: '中国', cities: ['北京', '上海', '深圳'], orgs: ['新华社', '国家能源局', '清华大学'], people: ['王伟', '李娜'], topics: ['港口运营变化', '能源供应中断'], goals: ['制定应对计划', '完成简报'], custom: 'Lunar New Year', doctrine: 'Three Warfares', template: p => `评估${p.city}${p.org}的${p.topic}，以便${p.person}能够${p.goal}。` },
+  { lang: 'ko', label: 'Korean', script: 'Korean', country: 'South Korea', native: '한국', cities: ['서울', '부산'], orgs: ['연합뉴스', '국방부'], people: ['김민준', '이서연'], topics: ['항만 운영 변경', '태풍 피해'], goals: ['대응 계획을 세우다', '보고서를 작성하다'], custom: 'Chuseok', doctrine: 'Sunshine Policy', template: p => `${p.city}의 ${p.org} 관련 ${p.topic}를 평가하여 ${p.person}이 ${p.goal}ㄹ 수 있도록 한다.` },
+  { lang: 'ar', label: 'Arabic', script: 'Arabic', country: 'Iraq', native: 'العراق', cities: ['بغداد', 'البصرة'], orgs: ['وزارة النفط', 'جامعة بغداد'], people: ['أحمد علي', 'فاطمة حسن'], topics: ['تعطل ميناء أم قصر', 'تقرير الصيانة'], goals: ['اتخاذ القرار', 'إعداد الإحاطة'], custom: 'Eid al-Fitr', doctrine: 'Forward Defense', template: p => `قيّم ${p.topic} الخاص بـ${p.org} في ${p.city} حتى يتمكن ${p.person} من ${p.goal}.` },
+  { lang: 'fa', label: 'Persian', script: 'Persian', country: 'Iran', native: 'ایران', cities: ['تهران', 'بندرعباس'], orgs: ['سازمان بنادر', 'دانشگاه تهران'], people: ['علی رضایی', 'مریم کریمی'], topics: ['بازگشایی تنگه هرمز', 'تغییر مقررات گمرکی'], goals: ['تصمیم بگیرد', 'گزارش تهیه کند'], custom: 'Nowruz', doctrine: 'Forward Defense', template: p => `${p.topic} مربوط به ${p.org} در ${p.city} را ارزیابی کنید تا ${p.person} بتواند ${p.goal}.` },
+  { lang: 'ru', label: 'Russian', script: 'Cyrillic', country: 'Russia', native: 'Россия', cities: ['Москва', 'Мурманск'], orgs: ['Росморпорт', 'МГИМО'], people: ['Иван Петров', 'Анна Смирнова'], topics: ['изменения в работе порта', 'перебои с поставками'], goals: ['подготовить решение', 'составить сводку'], custom: 'Maslenitsa', doctrine: 'Gerasimov Doctrine', template: p => `Оцените ${p.topic} ${p.org} в городе ${p.city}, чтобы ${p.person} мог ${p.goal}.` },
+  { lang: 'hi', label: 'Hindi', script: 'Devanagari', country: 'India', native: 'भारत', cities: ['मुंबई', 'दिल्ली'], orgs: ['भारतीय रेलवे', 'आईआईटी दिल्ली'], people: ['राहुल शर्मा', 'प्रिया सिंह'], topics: ['बंदरगाह संचालन में बदलाव', 'बाढ़ की स्थिति'], goals: ['निर्णय ले', 'रिपोर्ट तैयार करे'], custom: 'Diwali', doctrine: 'Cold Start Doctrine', template: p => `${p.city} में ${p.org} के ${p.topic} का आकलन करें ताकि ${p.person} ${p.goal} सके।` },
+  { lang: 'fr', label: 'French', script: null, country: 'France', native: 'France', cities: ['Marseille', 'Lyon'], orgs: ['SNCF', 'Institut Montaigne', 'Sciences Po'], people: ['Camille Durand', 'Lucas Martin'], topics: ['la grève des dockers', 'le rapport de maintenance'], goals: ['préparer la décision', 'rédiger la note'], custom: 'Fête nationale', doctrine: 'Doctrine Mitterrand', template: p => `Évaluer ${p.topic} pour ${p.org} à ${p.city} afin que ${p.person} puisse ${p.goal}.` },
+  { lang: 'es', label: 'Spanish', script: null, country: 'Mexico', native: 'México', cities: ['Veracruz', 'Monterrey'], orgs: ['Pemex', 'El Colegio de México', 'Reforma'], people: ['María González', 'José Hernández'], topics: ['el cierre del puerto', 'el informe de mantenimiento'], goals: ['tomar la decisión', 'preparar el informe'], custom: 'Día de Muertos', doctrine: 'Doctrina Estrada', template: p => `Evaluar ${p.topic} de ${p.org} en ${p.city} para que ${p.person} pueda ${p.goal}.` },
+  { lang: 'pt', label: 'Portuguese', script: null, country: 'Brazil', native: 'Brasil', cities: ['Santos', 'Recife'], orgs: ['Petrobras', 'Fundação Getulio Vargas'], people: ['Ana Souza', 'João Silva'], topics: ['a paralisação do porto', 'o relatório de manutenção'], goals: ['tomar a decisão', 'preparar o relatório'], custom: 'Carnaval', doctrine: 'Doutrina Rio Branco', template: p => `Avaliar ${p.topic} da ${p.org} em ${p.city} para que ${p.person} possa ${p.goal}.` },
+  { lang: 'de', label: 'German', script: null, country: 'Germany', native: 'Deutschland', cities: ['Hamburg', 'Bremerhaven'], orgs: ['Deutsche Bahn', 'Stiftung Wissenschaft und Politik'], people: ['Lukas Müller', 'Anna Schmidt'], topics: ['die Hafenschließung', 'den Wartungsbericht'], goals: ['die Entscheidung vorbereiten', 'den Bericht schreiben'], custom: 'Oktoberfest', doctrine: 'Innere Führung', template: p => `Bewerten Sie ${p.topic} von ${p.org} in ${p.city}, damit ${p.person} ${p.goal} kann.` },
+  { lang: 'tr', label: 'Turkish', script: null, country: 'Türkiye', native: 'Türkiye', cities: ['İstanbul', 'İzmir'], orgs: ['Türk Hava Yolları', 'Boğaziçi Üniversitesi'], people: ['Mehmet Yılmaz', 'Ayşe Kaya'], topics: ['liman kapanışı', 'bakım raporu'], goals: ['karar verebilsin', 'rapor hazırlayabilsin'], custom: 'Ramazan Bayramı', doctrine: 'Mavi Vatan', template: p => `${p.city} bölgesindeki ${p.org} için ${p.topic} değerlendirilsin ki ${p.person} ${p.goal}.` },
+  { lang: 'vi', label: 'Vietnamese', script: null, country: 'Vietnam', native: 'Việt Nam', cities: ['Hải Phòng', 'Đà Nẵng'], orgs: ['Vietnam Airlines', 'Đại học Quốc gia Hà Nội'], people: ['Nguyễn Văn An', 'Trần Thị Mai'], topics: ['việc đóng cửa cảng', 'báo cáo bảo trì'], goals: ['ra quyết định', 'chuẩn bị báo cáo'], custom: 'Tết', doctrine: 'Four Nos', template: p => `Đánh giá ${p.topic} của ${p.org} tại ${p.city} để ${p.person} có thể ${p.goal}.` },
+  { lang: 'id', label: 'Indonesian', script: null, country: 'Indonesia', native: 'Indonesia', cities: ['Surabaya', 'Makassar'], orgs: ['Pertamina', 'Universitas Indonesia'], people: ['Budi Santoso', 'Siti Rahayu'], topics: ['penutupan pelabuhan', 'laporan pemeliharaan'], goals: ['mengambil keputusan', 'menyiapkan laporan'], custom: 'Lebaran', doctrine: 'Total People’s Defense', template: p => `Tinjau ${p.topic} dari ${p.org} di ${p.city} agar ${p.person} bisa ${p.goal}.` },
+  { lang: 'sw', label: 'Swahili', script: null, country: 'Kenya', native: 'Kenya', cities: ['Mombasa', 'Nairobi'], orgs: ['Safaricom', 'Chuo Kikuu cha Nairobi'], people: ['Wanjiru Kamau', 'Otieno Odhiambo'], topics: ['kufungwa kwa bandari', 'ripoti ya matengenezo'], goals: ['kufanya uamuzi', 'kuandaa ripoti'], custom: 'Jamhuri Day', doctrine: 'Harambee', template: p => `Tathmini ${p.topic} ya ${p.org} huko ${p.city} ili ${p.person} aweze ${p.goal}.` },
 ];
 const englishForeign = [
   { country: 'Nigeria', city: 'Lagos', org: 'Nigerian Ports Authority', person: 'Chinedu Okafor' },
@@ -107,7 +108,7 @@ const englishForeign = [
 ];
 
 type Tags = Record<string, string | boolean>;
-type Case = { mission: Mission; clientConnected?: string[]; envConnected: string[]; tags: Tags; markers: string[]; foreign: boolean; language: string | null; country: string | null };
+type Case = { mission: Mission; clientConnected?: string[]; envConnected: string[]; tags: Tags; markers: string[]; foreign: boolean; language: string | null; country: string | null; native: { name: string; country: string } | null; named: string[] };
 
 function commonFields(next: () => number, pick: <T,>(items: readonly T[]) => T, chance: (p: number) => boolean) {
   const netRoll = next();
@@ -155,7 +156,7 @@ function missionA(index: number): Case {
     sourceScope: selected ? { mode: 'selected', sources: [...new Set(selected)], explicit: true } : { mode: 'all', sources: [], explicit: false },
     intake: { axiomEnabled: false, ...(Object.keys(details).length ? { details } : {}), ...(common.optimization ? { optimization: common.optimization } : {}) },
   }) as Mission;
-  return { mission, clientConnected: common.clientConnected, envConnected: common.envConnected, tags: { arm: 'A', kind, net: common.net, prior: common.prior, context, scope: selected ? 'selected' : 'all' }, markers: context === 'unrelated' ? ['zephyrine', 'quarry', 'granite'] : [], foreign: false, language, country: null };
+  return { mission, clientConnected: common.clientConnected, envConnected: common.envConnected, tags: { arm: 'A', kind, net: common.net, prior: common.prior, context, scope: selected ? 'selected' : 'all' }, markers: context === 'unrelated' ? ['zephyrine', 'quarry', 'granite'] : [], foreign: false, language, country: null, native: null, named: [] };
 }
 
 export function missionB(index: number): Case {
@@ -163,7 +164,8 @@ export function missionB(index: number): Case {
   const pick = <T,>(items: readonly T[]) => items[Math.floor(next() * items.length)];
   const chance = (p: number) => next() < p;
   const some = <T,>(items: readonly T[], count: number) => { const pool = [...items]; const out: T[] = []; while (out.length < count && pool.length) out.push(pool.splice(Math.floor(next() * pool.length), 1)[0]); return out; };
-  const style = next() < 0.4 ? 'english' : next() < 0.75 ? 'local' : 'mixed';
+  const styleRoll = next();
+  const style = styleRoll < 0.03 ? 'dense' : styleRoll < 0.41 ? 'english' : styleRoll < 0.85 ? 'local' : 'mixed';
   const pack = pick(packs);
   const english = pick(englishForeign);
   const headlines = live.feeds[pack.lang] ?? [];
@@ -174,10 +176,20 @@ export function missionB(index: number): Case {
   let intent: string;
   let language: string | null = null;
   let country: string | null = null;
+  let native: Case['native'] = null;
+  let named: string[] = [];
   const roll = next();
   const kind = roll < 0.03 ? 'incoherent' : 'coherent';
+  const places = some(englishForeign, 3);
+  const chosen = some(packs, 2 + Math.floor(next() * 2));
   if (kind === 'incoherent') intent = pick(['qxzv trelmo quandr pliv', 'ghrm zvek plorth tzuk']);
-  else if (style === 'english') {
+  else if (style === 'dense') {
+    country = places[0].country;
+    language = chosen[0].label;
+    named = places.map(place => place.country);
+    intent = `Assess the port disruption across ${places[0].country}, ${places[1].country} and ${places[2].country}, including the customs backlog, the rail interchanges, the bonded warehouses and the pilotage rosters reported by ${places.map(place => place.org).join(', ')}, so the regional crisis cell can ${pick(['plan the response', 'brief the team', 'estimate the risk'])}.`;
+    intent += ` ${chosen.map(item => item.template({ city: pick(item.cities), org: pick(item.orgs), person: pick(item.people), topic: pick(item.topics), goal: pick(item.goals) })).join(' ')}`;
+  } else if (style === 'english') {
     country = english.country;
     intent = `${pick(['Assess', 'Determine', 'Investigate', 'Examine', 'Review'])} the port disruption reported by ${english.org} in ${english.city}, ${english.country}, so ${english.person} can ${pick(['plan the response', 'brief the team', 'estimate the risk'])}.`;
     if (chance(0.4)) intent += ` Compare coverage from ${outlet.name} and ${tank.name}.`;
@@ -188,6 +200,7 @@ export function missionB(index: number): Case {
     language = pack.label;
     const parts = { city: pick(pack.cities), org: pick(pack.orgs), person: pick(pack.people), topic: headline ? headline.title.slice(0, 80) : pick(pack.topics), goal: pick(pack.goals) };
     intent = pack.template(parts);
+    if (style === 'local' && chance(0.4)) { intent = `${pack.native}: ${intent}`; native = { name: pack.native, country: pack.country }; }
     if (style === 'mixed') {
       country = pack.country;
       intent = `Assess this ${pack.country} request and compare it with ${outlet.name}. ${intent}`;
@@ -195,14 +208,17 @@ export function missionB(index: number): Case {
     }
   }
   const common = commonFields(next, pick, chance);
+  const dense = style === 'dense' && kind === 'coherent';
+  if (dense && chance(0.5)) { common.envConnected = []; if (common.clientConnected) common.clientConnected = []; common.net = 'none'; }
   const foreignSources = ['foreign-media', 'foreign-local', 'foreign-government', 'think-tanks', 'academic', 'weibo', 'vk', 'line', 'web', 'media-journals', 'intelligence', 'youtube', 'x', 'facebook'] as SourceId[];
   const scopeRoll = next();
-  let selected: SourceId[] | null = scopeRoll < 0.3 ? null : some(foreignSources, 1 + Math.floor(next() * 5));
+  let selected: SourceId[] | null = scopeRoll < (dense ? 0.7 : 0.3) ? null : some(foreignSources, 1 + Math.floor(next() * 5));
   if (selected && chance(0.2)) selected.push(pick(['telegram', 'wechat', 'whatsapp'] as SourceId[]));
   if (selected) selected = [...new Set(selected)];
   const values: Record<string, string> = style === 'english'
     ? { who: english.person, what: 'port disruption', when: '2026-09-20 to 2026-09-27', where: `${english.city}, ${english.country}`, why: 'plan the response' }
-    : { who: pick(pack.people), what: pick(pack.topics), when: '2026-09-20 to 2026-09-27', where: pick(pack.cities), why: pick(pack.goals) };
+    : dense ? { who: places[0].person, what: 'port disruption', when: '2026-09-20 to 2026-09-27', where: `${places[0].city}, ${places[0].country}`, why: 'plan the regional response to the port disruption and protect the essential logistics chains during the storm season' }
+      : { who: pick(pack.people), what: pick(pack.topics), when: '2026-09-20 to 2026-09-27', where: pick(pack.cities), why: pick(pack.goals) };
   const details: Record<string, string> = {};
   for (const key of descriptorKeys) if (chance(0.45)) details[key] = values[key];
   const contextRoll = next();
@@ -217,17 +233,17 @@ export function missionB(index: number): Case {
   const grounded = descriptorKeys.filter(key => descriptors[key]);
   const objective = intent.split(/(?<=[.!?])\s+|(?<=[。！？؟।])/u)[0]?.slice(0, 1200) ?? '';
   const mission = missionDraftSchema.parse({
-    name: chance(0.7) ? (style === 'english' ? english.org : pick(pack.orgs)) : '',
+    name: dense ? 'Regional Maritime Coordination Authority for the Western Indian Ocean, the Gulf of Aden, the Red Sea and the Eastern Mediterranean Ports' : chance(0.7) ? (style === 'english' ? english.org : pick(pack.orgs)) : '',
     description: intent.slice(0, 5900), priority: 'High', startDate: '', endDate: '',
     focus: some(collectionFocus, Math.floor(next() * 3)), confidence: 70,
     ...(chance(0.3) ? { timeZone: pick(['Asia/Tokyo', 'Europe/Paris', 'Africa/Nairobi', 'Asia/Tehran', 'America/Mexico_City', 'Asia/Kolkata']) } : {}),
-    ...(chance(0.3) ? { outputLanguage: { mode: 'translated', language: pick(['en', 'es', 'fr', 'ar'] as const) } } : {}),
+    ...(chance(dense ? 0.6 : 0.3) ? { outputLanguage: { mode: 'translated', language: pick(['en', 'es', 'fr', 'ar'] as const) } } : {}),
     ...(supportingMaterial ? { supportingMaterial: supportingMaterial.slice(0, 4000) } : {}),
     sourceScope: selected ? { mode: 'selected', sources: selected, explicit: true } : { mode: 'all', sources: [], explicit: false },
     intake: { axiomEnabled: false, ...(Object.keys(details).length ? { details } : {}), ...(qualified && objective.length >= 1 ? { qualification: { descriptors, objective, objectiveQuote: objective, answer: '', ready: grounded.length >= 3, count: grounded.length, missing: descriptorKeys.filter(key => !descriptors[key]), clarifications: [] } } : {}), ...(common.optimization ? { optimization: common.optimization } : {}) },
   }) as Mission;
   const markers = context === 'unrelated' && unrelatedHeadline ? [] : context === 'unrelated' ? ['obsidian', 'kiteworks'] : [];
-  return { mission, clientConnected: common.clientConnected, envConnected: common.envConnected, tags: { arm: 'B', style, lang: style === 'english' ? 'en' : pack.lang, kind, net: common.net, prior: common.prior, context, scope: selected ? 'selected' : 'all', live: Boolean(headline) }, markers, foreign: true, language, country };
+  return { mission, clientConnected: common.clientConnected, envConnected: common.envConnected, tags: { arm: 'B', style, lang: style === 'english' ? 'en' : style === 'dense' ? chosen[0].lang : pack.lang, kind, net: common.net, prior: common.prior, context, scope: selected ? 'selected' : 'all', live: Boolean(headline) }, markers, foreign: true, language, country, native, named };
 }
 
 function policySources(mission: Mission) {
@@ -439,8 +455,22 @@ export function runShard(arm: 'A' | 'B', start: number, end: number, mode: 'rand
     if (item.markers.some(marker => brief.toLowerCase().includes(marker) && !request.toLowerCase().includes(marker))) fail('unrelated context leaked into the brief', index);
     const allowed = new Set([...distinctive(request), ...distinctive(before.intake?.qualification?.objective ?? ''), ...distinctive(before.intake?.details?.why ?? ''), ...distinctive(before.intake?.qualification?.descriptors?.why?.value ?? ''), 'purpose', 'endstate']);
     if (distinctive(optimization.endstate).some(mark => !allowed.has(mark))) fail('endstate introduced a new subject', index);
+    const planAt = brief.indexOf(' Mission Conductor and Planning Agent: plan every lane below toward this endstate for ');
+    const shown = brief.startsWith('Endstate: ') && planAt > 0 ? brief.slice('Endstate: '.length, planAt) : null;
+    if (shown === null) fail('command lines missing', index);
+    else if (shown !== optimization.endstate) { add(totals, 'compact', 1); if (distinctive(shown).some(mark => !allowed.has(mark))) fail('brief endstate introduced a new subject', index); }
+    if (!/[.!?。！？؟।॥]$/u.test(brief)) fail('brief ends mid-sentence', index);
+    const planned = brief.match(/toward this endstate for (.+?)\. Every connected MCP tool/)?.[1];
+    if (!planned || !brief.includes(`At Perform the AxiomForge self-check, confirm each return serves ${planned}.`)) fail('self-check names a different subject than the plan', index);
     if (item.foreign) {
       add(totals, 'foreign.n', 1);
+      if (item.tags.style === 'dense') add(totals, 'dense', 1);
+      if (item.native && request.includes(item.native.name) && !new RegExp(`Locality: [^.]*${escape(item.native.country)}`).test(brief)) fail('locality named in its own language missing from the brief', index);
+      if (item.named.length) {
+        const listed = brief.match(/Locality: ([^.]+)\./)?.[1] ?? '';
+        const at = item.named.map(country => listed.indexOf(country));
+        if (at.some(position => position < 0) || at.some((position, order) => order > 0 && position < at[order - 1])) fail('localities not listed in the order the request names them', index);
+      }
       if (usTerms.test(brief) && !usTerms.test(request)) fail('brief introduced a U.S. entity into a foreign mission', index);
       if (item.language && !new RegExp(`Search and quote in [^.]*${escape(item.language)}`).test(brief)) fail('foreign-language request has no language guidance', index);
       if (item.country && request.includes(item.country) && !new RegExp(`Locality: [^.]*${escape(item.country)}`).test(brief)) fail('named foreign locality missing from the brief', index);
@@ -478,7 +508,7 @@ function summarize(totals: Totals, failures: Totals, examples: Record<string, nu
   const languages = Object.fromEntries(Object.keys(totals).filter(key => key.startsWith('language.') && key.endsWith('.n')).map(key => { const name = key.slice(9, -2); return [name, { n: totals[key], eligible: ratio(`language.${name}.eligible`, key) }]; }));
   return {
     runs: totals.runs, eligible: totals.eligible ?? 0, invariantFailures: failures, firstFailure: examples,
-    brief: { meanChars: Math.round((totals.briefChars ?? 0) / Math.max(totals.eligible ?? 0, 1)), maxChars: totals.briefMax ?? 0 },
+    brief: { meanChars: Math.round((totals.briefChars ?? 0) / Math.max(totals.eligible ?? 0, 1)), maxChars: totals.briefMax ?? 0, compact: totals.compact ?? 0, denseMissions: totals.dense ?? 0 },
     anchor: { runnableSampled: totals.runnable ?? 0, unrelatedAdmitted: totals.unrelatedAdmitted ?? 0, byLanguage: Object.fromEntries(Object.keys(totals).filter(key => key.startsWith('anchor.admitted.')).map(key => [key.slice(16), totals[key]])) },
     context: { alignedCases: totals['context.aligned.n'] ?? 0, anchorMissedAligned: ratio('context.aligned.anchorMissed', 'context.aligned.n'), briefCalledAlignedUnrelated: ratio('context.aligned.briefSaysUnrelated', 'context.aligned.n') },
     languages, lanesCurated: ratio('lanesCurated', 'lanes'), simulated: totals.simulated ?? 0,
@@ -549,6 +579,7 @@ if (shardArg) {
       if (arm === 'A') assert.equal(summary.anchor.unrelatedAdmitted, 0, 'arm A anchor');
       assert.equal(summary.lanesCurated, 1, `arm ${arm} curation`);
       if (MODE === 'random') {
+        if (arm === 'B') assert.ok(summary.brief.compact > 0, 'arm B exercised the compact brief');
         assert.ok(summary.optimized.sources > summary.baseline.sources, `arm ${arm} sources`);
         assert.ok(summary.optimized.quality > summary.baseline.quality, `arm ${arm} quality`);
         assert.ok(summary.optimized.success > summary.baseline.success, `arm ${arm} success`);

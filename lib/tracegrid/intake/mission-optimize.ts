@@ -16,7 +16,7 @@ import { stripSuggestionLabels } from './suggestion-labels';
  * Owner-locked Axiom Forge optimize formula. See docs/governance/axiom-forge-optimize-lock.md.
  * Only repository owner Quintin may approve a change to this file.
  */
-export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/3';
+export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/4';
 /** Same fourteen steps as the locked agentic loop. Kept here so the intake page does not load the execution package. */
 export const OPTIMIZATION_LOOP = [
   'Read the assigned mission task', 'Load governing context', 'Review prior performance',
@@ -97,9 +97,32 @@ const LOCALITIES: readonly (readonly [string, readonly string[], readonly string
   ['United Arab Emirates', ['Arabic'], ['UAE']], ['United Kingdom', ['English'], ['UK', 'Britain', 'British']], ['Venezuela', ['Spanish'], ['Venezuelan']], ['Vietnam', ['Vietnamese'], ['Vietnamese']],
   ['Yemen', ['Arabic'], ['Yemeni']], ['Zimbabwe', ['English', 'Shona'], []],
 ];
-const bounded = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u');
-const localityPatterns = LOCALITIES.map(([country, languages, aliases]) => ({ country, languages, pattern: [country, ...aliases].map(bounded) }));
-const unitedStates = /(?<![\p{L}\p{N}])(?:United States|U\.S\.A?\.?|USA|Americans?|(?<!(?:Latin|South|Central) )America|Washington|Pentagon|Congress|White House|FBI|CIA|NSA|FDA|NASA|CDC|FEMA|Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Wisconsin|Wyoming|Seattle|Chicago|Boston|Denver|Austin|Phoenix|Portland|Los Angeles|San Francisco|Houston|Dallas|Miami|Atlanta|Philadelphia|Detroit|Estados Unidos|États-Unis|Vereinigte Staaten|Marekani|Amerika Serikat|Hoa Kỳ|ABD)(?![\p{L}\p{N}])|アメリカ|米国|美国|미국|أمريكا|الولايات المتحدة|واشنطن|آمریکا|ایالات متحده|США|Америк|अमेरिका/u;
+/** Country names written in the country's own language. Homographs are left out, such as المغرب (also the evening prayer) and
+ * قطر (also diameter), or guarded, such as 中国地方 (a region of Japan) and 북한산 (a mountain in Seoul). */
+const NATIVE_NAMES: Readonly<Record<string, readonly string[]>> = {
+  Afghanistan: ['افغانستان'], Algeria: ['Algérie'], Austria: ['Österreich'], Belarus: ['Беларусь', 'Беларуси'], Belgium: ['België', 'Belgique'], Brazil: ['Brasil'],
+  Cameroon: ['Cameroun'], China: ['中国', '中國'], 'Czech Republic': ['Česko', 'Česká republika'], Denmark: ['Danmark'], Egypt: ['مصر'], Ethiopia: ['ኢትዮጵያ'],
+  Finland: ['Suomi'], Germany: ['Deutschland'], Greece: ['Ελλάδα', 'Ελλάδας'], Haiti: ['Haïti'], Hungary: ['Magyarország'], India: ['भारत'], Iran: ['ایران', 'إيران'],
+  Iraq: ['العراق'], Israel: ['ישראל', 'إسرائيل'], Italy: ['Italia'], Japan: ['日本'], Kazakhstan: ['Қазақстан', 'Казахстан', 'Казахстана', 'Казахстане'], Lebanon: ['لبنان'],
+  Libya: ['ليبيا'], Mexico: ['México'], Morocco: ['Maroc'], Netherlands: ['Nederland'], 'North Korea': ['북한', '北朝鮮'], Norway: ['Norge'], Pakistan: ['پاکستان'],
+  Panama: ['Panamá'], Peru: ['Perú'], Philippines: ['Pilipinas'], Poland: ['Polska'], Romania: ['România'], Russia: ['Россия', 'России', 'Россию', 'Россией', 'Российская Федерация', 'Российской Федерации'],
+  'Saudi Arabia': ['السعودية'], Senegal: ['Sénégal'], Serbia: ['Србија', 'Srbija'], Somalia: ['Soomaaliya'], 'South Korea': ['한국', '대한민국', '韓国'], Spain: ['España'],
+  Sudan: ['السودان'], Sweden: ['Sverige'], Switzerland: ['Schweiz', 'Suisse', 'Svizzera'], Syria: ['سوريا', 'سورية'], Taiwan: ['台湾', '台灣', '臺灣'], Thailand: ['ไทย'],
+  Tunisia: ['Tunisie', 'تونس'], Ukraine: ['Україна', 'України', 'Україні', 'Україну', 'Україною', 'Украина', 'Украины', 'Украине', 'Украину', 'Украиной'], Vietnam: ['Việt Nam'], Yemen: ['اليمن'],
+};
+const GUARDS: Readonly<Record<string, string>> = { Indian: '(?! Ocean)', 中国: '(?!地方)', 북한: '(?!산)' };
+const escapeText = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const bounded = (name: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeText(name)}(?![\\p{L}\\p{N}])${GUARDS[name] ?? ''}`, 'u');
+/** Particles attach after a name in scripts without word spacing and in Korean. Prepositions and articles attach before it in Arabic and Hebrew. */
+function nativePattern(name: string) {
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u.test(name)) return new RegExp(`${escapeText(name)}${GUARDS[name] ?? ''}`, 'u');
+  const forms = /\p{Script=Hebrew}/u.test(name) ? [`[והבכלמש]{0,2}${escapeText(name)}`]
+    : !/\p{Script=Arabic}/u.test(name) ? [escapeText(name)]
+      : name.startsWith('ال') ? [`[وفبك]?${escapeText(name)}`, `[وف]?لل${escapeText(name.slice(2))}`] : [`[وفبلك]?${escapeText(name)}`];
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${forms.join('|')})(?![\\p{L}\\p{N}])`, 'u');
+}
+const localityPatterns = LOCALITIES.map(([country, languages, aliases]) => ({ country, languages, pattern: [...[country, ...aliases].map(bounded), ...(NATIVE_NAMES[country] ?? []).map(nativePattern)] }));
+const unitedStates = /(?<![\p{L}\p{N}])(?:United States|U\.S\.A?\.?|USA|Americans?|(?<!(?:Latin|South|Central) )America|Washington|Pentagon|Congress|White House|FBI|CIA|NSA|FDA|NASA|CDC|FEMA|Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Wisconsin|Wyoming|Seattle|Chicago|Boston|Denver|Austin|Phoenix|Portland|Los Angeles|San Francisco|Houston|Dallas|Miami|Atlanta|Philadelphia|Detroit|Estados Unidos|États-Unis|Vereinigte Staaten|Marekani|Amerika Serikat|Hoa Kỳ|ABD|Nuevo México|Nouveau-Mexique)(?![\p{L}\p{N}])|アメリカ|米国|美国|미국|أمريكا|الولايات المتحدة|واشنطن|آمریکا|ایالات متحده|США|Америк|अमेरिका/u;
 const SCRIPTS: readonly (readonly [RegExp, string])[] = [
   [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'Japanese'], [/\p{Script=Hangul}/u, 'Korean'], [/\p{Script=Han}/u, 'Chinese'],
   [/[ٹڈڑںے]/u, 'Urdu'], [/[پچژگ]/u, 'Persian'], [/\p{Script=Arabic}/u, 'Arabic'], [/[ґєії]/iu, 'Ukrainian'], [/\p{Script=Cyrillic}/u, 'Russian or another Cyrillic-script language'],
@@ -119,18 +142,32 @@ const LATIN: readonly (readonly [string, RegExp | null, RegExp | null])[] = [
   ['Swahili', null, /(?<![\p{L}])(?:ya|wa|kwa|katika|ili|huko|aweze|ripoti|kufanya|bandari)(?![\p{L}])/giu],
 ];
 
-/** Localities named in the mission, the languages it is written in, and whether it names the United States. Reads only the mission text. */
+/** Localities named in the mission in the order it names them, the languages it is written in, and whether it names the United States.
+ * Reads only the mission text. */
 function localization(text: string) {
-  const localities = localityPatterns.filter(item => item.pattern.some(pattern => pattern.test(text))).filter(item => item.country !== 'Mexico' || !/New Mexico/.test(text));
+  const newMexico = /New Mexico|Nuevo México|Nouveau-Mexique/.test(text);
+  const localities = localityPatterns
+    .map(item => ({ ...item, at: Math.min(...item.pattern.map(pattern => { const at = text.search(pattern); return at < 0 ? Infinity : at; })) }))
+    .filter(item => item.at < Infinity && (item.country !== 'Mexico' || !newMexico))
+    .sort((left, right) => left.at - right.at)
+    .slice(0, 4);
+  // Japanese, Persian, Urdu and Ukrainian share letters with Chinese, Arabic and Russian, so those labels need a sentence of their own.
+  const sentences = text.split(/(?<=[.!?。！？؟।॥])\s*|\n+/u);
+  const ownChinese = sentences.some(sentence => !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(sentence) && (sentence.match(/\p{Script=Han}/gu)?.length ?? 0) >= 6);
+  const ownArabic = sentences.some(sentence => !/[ٹڈڑںےپچژگکی]/u.test(sentence) && (sentence.match(/\p{Script=Arabic}+/gu)?.length ?? 0) >= 3);
+  const ownRussian = sentences.some(sentence => /[ыэъё]/iu.test(sentence) && !/[ґєії]/iu.test(sentence));
   const written = new Set<string>();
-  for (const [pattern, label] of SCRIPTS) if (pattern.test(text) && !(label === 'Chinese' && written.has('Japanese')) && !(label === 'Arabic' && (written.has('Urdu') || written.has('Persian'))) && !(label.startsWith('Russian') && written.has('Ukrainian'))) written.add(label);
+  for (const [pattern, label] of SCRIPTS) if (pattern.test(text) && !(label === 'Chinese' && written.has('Japanese') && !ownChinese) && !(label === 'Arabic' && (written.has('Urdu') || written.has('Persian')) && !ownArabic) && !(label.startsWith('Russian') && written.has('Ukrainian') && !ownRussian)) written.add(label);
   for (const [label, letters, words] of LATIN) {
     const hits = words ? new Set((text.match(words) ?? []).map(word => word.toLowerCase())).size : 0;
     const marked = letters ? letters.test(text) : false;
     if (words ? (marked && hits >= 2) || hits >= 3 || (!letters && hits >= 2) : marked) written.add(label);
   }
-  const languages = [...new Set([...written, ...localities.flatMap(item => item.languages)])].filter(language => language !== 'English').slice(0, 6);
-  return { localities: localities.map(item => item.country).slice(0, 4), languages, unitedStates: unitedStates.test(text) };
+  // A named locality confirms which language a generic script label stands for, so the language takes the label's place.
+  const named = localities.flatMap(item => item.languages);
+  const confirmed = [...written].map(label => label.includes(' or another ') && named.includes(label.split(' ')[0]) ? label.split(' ')[0] : label);
+  const languages = [...new Set([...confirmed, ...named])].filter(language => language !== 'English').slice(0, 6);
+  return { localities: localities.map(item => item.country), languages, unitedStates: unitedStates.test(text) };
 }
 
 function unspacedScript(text: string) {
@@ -201,9 +238,9 @@ function objectiveOf(mission: Mission, request: string) {
   return firstSentence(request);
 }
 
-function endstateOf(objective: string, purpose: string) {
-  const goal = period(cut(objective, 400));
-  const why = cut(purpose, 160);
+function endstateOf(objective: string, purpose: string, goalLimit = 400, purposeLimit = 160) {
+  const goal = period(cut(objective, goalLimit));
+  const why = cut(purpose, purposeLimit);
   return why && !goal.toLowerCase().includes(why.toLowerCase()) ? `${goal} Purpose: ${period(why)}` : goal;
 }
 
@@ -245,7 +282,11 @@ function toolLine(lane: string, plan: ReturnType<typeof toolPlan>, known: boolea
   return `Use ${plan.first.name} first. ${second}`;
 }
 
-/** Build the brief. Returns null when the request cannot start a run, so nothing is optimized. */
+type BriefLine = { text: string; order: number; rank: number; compact?: { text: string; rank: number } };
+const requiredLength = (lines: readonly BriefLine[]) => lines.filter(line => line.rank === 0).reduce((total, line) => total + line.text.length + 1, 0);
+
+/** Build the brief. Returns null when the request cannot start a run, or when its required lines cannot fit whole even in their
+ * compact form, so nothing is optimized. A brief is never cut mid-sentence. */
 export function buildOptimization(mission: Mission, options: OptimizationOptions = {}): Optimization | null {
   const request = requestOf(mission);
   if (!eligibilityOf(request).ok) return null;
@@ -259,11 +300,14 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
   const localized = (local.localities.length > 0 || local.languages.length > 0) && !local.unitedStates;
   const inScope = optimizationSources(mission, catalog, localized);
   const scoped = new Set(inScope);
-  const lines: { text: string; order: number; rank: number }[] = [];
-  const add = (text: string, order: number, rank = 0) => { if (text) lines.push({ text, order, rank }); };
+  const lines: BriefLine[] = [];
+  const add = (text: string, order: number, rank = 0, compact?: BriefLine['compact']) => { if (text) lines.push({ text, order, rank, compact }); };
+  const shortSubject = cut(subject, 60);
+  const planLine = (named: string) => `Mission Conductor and Planning Agent: plan every lane below toward this endstate for ${named}. Every connected MCP tool and built-in skill stays available to both. Axiom Forge curates each assigned agent inside its standing contract, and the locked foundation stays in force.`;
 
-  add(`Endstate: ${endstate}`, 1);
-  add(`Mission Conductor and Planning Agent: plan every lane below toward this endstate for ${subject}. Every connected MCP tool and built-in skill stays available to both. Axiom Forge curates each assigned agent inside its standing contract, and the locked foundation stays in force.`, 2);
+  // The endstate field keeps the full endstate, so the brief's copy may be the compact one.
+  add(`Endstate: ${endstate}`, 1, 0, { text: `Endstate: ${endstateOf(objective, cues.why, 160, 80)}`, rank: 0 });
+  add(planLine(subject), 2, 0, { text: planLine(shortSubject), rank: 0 });
   if (local.localities.length) add(`Locality: ${series(local.localities)}.`, 2.5);
   if (local.languages.length) add(`Search and quote in ${series(local.languages)}, as well as English. Keep each quotation in its original language with its language tag for GRIDICON.`, 2.6);
   const foreignScope = inScope.some(id => id.startsWith('foreign-'));
@@ -290,13 +334,14 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
     add(`Search every public source category in scope: ${inScope.join(', ')}.`, 5);
     const preferred = focusSources(mission, catalog);
     const first = inScope.filter(id => localized ? id.startsWith('foreign-') || (preferred.has(id) && !id.startsWith('us-')) : preferred.has(id));
-    if (first.length && first.length < inScope.length) add(`Start with ${first.join(', ')}.`, 6, localized ? 0 : 3);
+    if (first.length && first.length < inScope.length) add(`Start with ${first.join(', ')}.`, 6, localized ? 0 : 3, { text: `Start with ${first.join(', ')}.`, rank: localized ? 0.5 : 3 });
   }
   add('Do not switch tools while the listed tool works. After a failure, do not repeat the failed tool.', 7);
   add(inScope.length ? 'Apply GRIDICON to every validated public quotation. Private channels stay unassigned and unscored.' : 'GRIDICON stays off because no public source is in scope. Private channels stay unassigned and unscored.', 8);
   const missing = mission.intake?.qualification ? [...mission.intake.qualification.missing] : descriptorKeys.filter(key => !cues[key]);
   const gapClause = missing.length ? `name the missing ${series(missing.map(titled))} cue${missing.length > 1 ? 's' : ''} instead of guessing` : 'name any gap instead of guessing';
-  add(`Run the fourteen-step agentic loop in order: ${OPTIMIZATION_LOOP.join('; ')}. At Define the task boundary, keep to the sources above. At Select tools and conduits, use the listed tool. At Evaluate the result, test each return against the endstate. At Check gaps and contradictions, ${gapClause}. At Perform the AxiomForge self-check, confirm each return serves ${subject}.`, 9);
+  const loopLine = (named: string) => `Run the fourteen-step agentic loop in order: ${OPTIMIZATION_LOOP.join('; ')}. At Define the task boundary, keep to the sources above. At Select tools and conduits, use the listed tool. At Evaluate the result, test each return against the endstate. At Check gaps and contradictions, ${gapClause}. At Perform the AxiomForge self-check, confirm each return serves ${named}.`;
+  add(loopLine(subject), 9, 0, { text: loopLine(shortSubject), rank: 0 });
   const context = squash([mission.supportingMaterial ?? '', mission.contentSource?.text ?? ''].join(' '));
   if (context) {
     const aligned = sourceAlignsWithMission(context, request);
@@ -306,15 +351,17 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
   const cueList = descriptorKeys.filter(key => cues[key]).map(key => `${titled(key)}: ${cut(cues[key], 160)}`);
   if (cueList.length) add(`Keep these cues: ${cueList.join('; ')}.`, 11, 4);
 
-  const kept = new Set(lines.filter(line => line.rank === 0));
-  let used = [...kept].reduce((total, line) => total + line.text.length + 1, 0);
-  for (const line of lines.filter(item => item.rank > 0).sort((left, right) => left.rank - right.rank)) {
+  const fitted = requiredLength(lines) <= BRIEF_LIMIT ? lines : lines.map(line => line.compact ? { ...line, ...line.compact } : line);
+  let used = requiredLength(fitted);
+  if (used > BRIEF_LIMIT) return null;
+  const kept = new Set(fitted.filter(line => line.rank === 0));
+  for (const line of fitted.filter(item => item.rank > 0).sort((left, right) => left.rank - right.rank)) {
     if (used + line.text.length + 1 > BRIEF_LIMIT) continue;
     kept.add(line);
     used += line.text.length + 1;
   }
-  const brief = lines.filter(line => kept.has(line)).sort((left, right) => left.order - right.order).map(line => line.text).join(' ');
-  return { formula: OPTIMIZATION_FORMULA, endstate, brief: brief.length > BRIEF_LIMIT ? cut(brief, BRIEF_LIMIT) : brief };
+  const brief = fitted.filter(line => kept.has(line)).sort((left, right) => left.order - right.order).map(line => line.text).join(' ');
+  return { formula: OPTIMIZATION_FORMULA, endstate, brief };
 }
 
 const FIXTURE_CATALOG: OptimizationCatalog = {
@@ -358,7 +405,7 @@ export function optimizationFingerprint(): string {
 }
 
 /** Changing the formula changes this fingerprint. Updating it requires the owner's written approval. */
-export const OPTIMIZATION_FINGERPRINT = '055abf09a01497f9108c65075e3caac8f5e65715fae74ed79221d8a6e4f6c8e1';
+export const OPTIMIZATION_FINGERPRINT = '3e3963cbb094c6b0003a7dc6740ee6dd747478208e3a80934e1c1ac878d46a9d';
 let verified: boolean | null = null;
 
 export function verifyOptimizationFormula() {

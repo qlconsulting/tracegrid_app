@@ -392,6 +392,9 @@ export function runShard(start: number, end: number) {
     const analysts = agentContracts.filter(contract => !collectorIds.includes(contract.id) && contract.sources.some(id => inScope.includes(id))).map(contract => contract.lane);
     if (analysts.length && !brief.includes(`Curate ${series(analysts)} only if the plan selects`)) add(totals, 'analystLineDropped', 1);
     if (!brief.startsWith('Endstate: ') || !brief.includes('Mission Conductor and Planning Agent: plan every lane below toward this endstate for ')) fail('command lines missing', index);
+    if (!/[.!?。！？؟।॥]$/u.test(brief)) fail('brief ends mid-sentence', index);
+    const planned = brief.match(/toward this endstate for (.+?)\. Every connected MCP tool/)?.[1];
+    if (!planned || !brief.includes(`At Perform the AxiomForge self-check, confirm each return serves ${planned}.`)) fail('self-check names a different subject than the plan', index);
     if (!brief.includes('Do not switch tools while the listed tool works. After a failure, do not repeat the failed tool.')) fail('tool discipline missing', index);
     if (!brief.includes(inScope.length ? 'Apply GRIDICON to every validated public quotation. Private channels stay unassigned and unscored.' : 'GRIDICON stays off because no public source is in scope.')) fail('GRIDICON line wrong', index);
     let cursor = -1;
