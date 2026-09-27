@@ -4,6 +4,7 @@
 /lib/tracegrid/intake/mission-optimize.ts @qlconsulting
 /tests/tracegrid-mission-optimize.test.ts @qlconsulting
 /tests/tracegrid-mission-optimize-million.test.ts @qlconsulting
+/tests/tracegrid-mission-optimize-ab.test.ts @qlconsulting
 /tests/tracegrid-axiom-optimize-lock.test.ts @qlconsulting
 
 /lib/tracegrid/governance/command-tool-authority.ts @qlconsulting

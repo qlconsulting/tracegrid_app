@@ -9,6 +9,7 @@ The Axiom Forge optimize formula is hard-governing logic. **Only repository owne
 | `lib/tracegrid/intake/mission-optimize.ts` | The formula, its runtime fingerprint, and the server rebuild. |
 | `tests/tracegrid-mission-optimize.test.ts` | Unit proof of the guarantees below. |
 | `tests/tracegrid-mission-optimize-million.test.ts` | One-million-mission proof and paired performance model. |
+| `tests/tracegrid-mission-optimize-ab.test.ts` | A/B stress test: varied intake, and foreign-centric localized missions with no U.S. entities. |
 | `docs/governance/axiom-forge-optimize-lock.md` | This document and its approval ledger. |
 | `.cursor/rules/owner-governance-locks.mdc` | Cursor rule that applies every owner lock to every Cursor agent. |
 | `.github/CODEOWNERS` | Names the owner as the required reviewer for locked paths. |
@@ -27,7 +28,9 @@ The Axiom Forge optimize formula is hard-governing logic. **Only repository owne
 - A selected scope stays selected and a full scope stays full. Private channels are never listed, assigned, or scored.
 - GRIDICON applies to validated public quotations and stays off when no public source is in scope.
 - The fourteen-step agentic loop is written out with mission bindings at the task boundary, tool selection, evaluation against the endstate, the gap check for missing cues, and the AxiomForge self-check.
-- Supporting context that does not share the mission subject stays attached as a reference and does not set scope, expertise, or search terms.
+- Supporting context that does not share the mission subject stays attached as a reference and does not set scope, expertise, or search terms. Context in a script or language that the subject check cannot compare word for word is left for the Mission Conductor to confirm.
+- A mission that names a foreign locality or is written in another language carries that locality and those languages. Agents search and quote in those languages alongside English and keep each quotation in its original language for GRIDICON. Local context is recommended when foreign sources are in scope. In a full scope, a foreign-centric mission lists foreign categories first and U.S. categories last, and U.S. categories serve it only when they report on that locality. A mission that names the United States keeps its standard order. Ambiguous names such as Jordan and Georgia are not read as countries.
+- Sentence breaks and end punctuation follow the request's own script, a translated output language is stated, and no character is ever split.
 - The formula reads no Teable table, so a Teable row cannot change what it writes.
 - When a run or plan starts, the server rebuilds the brief from the current mission and the connected tools. A brief supplied by the browser is discarded.
 
@@ -39,7 +42,7 @@ The Axiom Forge optimize formula is hard-governing logic. **Only repository owne
 4. **Cursor.** `.cursor/rules/owner-governance-locks.mdc` is always applied to Cursor agents in this repository.
 5. **Teable.** `teable.md` and `axiom-forge/teable.md` carry the owner-locked notice that Teable's app builder reads. Teable automations and routines have no approval to edit a governed file.
 6. **GitHub.** `.github/CODEOWNERS` names `@qlconsulting` for every locked path. With "Require review from Code Owners" enabled on the default branch, only the owner can approve a pull request that touches one.
-7. **CI.** `.github/workflows/governance-locks.yml` runs every owner-approval lock test and the optimize unit proof on each pull request and each push to `main`, including commits Teable publishes. A failing check marks the change as unapproved. The million-run proof runs on demand with `npm run test:mission-optimize-million`.
+7. **CI.** `.github/workflows/governance-locks.yml` runs every owner-approval lock test and the optimize unit proof on each pull request and each push to `main`, including commits Teable publishes. A failing check marks the change as unapproved. The million-run proof runs on demand with `npm run test:mission-optimize-million`, and the A/B stress test with `npm run test:mission-optimize-ab`.
 
 The lock test also checks this wiring. Removing any of it is a lock violation:
 
@@ -56,14 +59,15 @@ The lock test also checks this wiring. Removing any of it is a lock violation:
 - Letting the browser, a Teable row, or any stored text supply the brief the agents receive.
 - Naming a tool that is not a connected MCP tool listed for that agent, or listing, assigning, or scoring a private channel.
 - Widening a selected scope or narrowing a full scope.
-- Removing a wiring call listed above, or weakening a threshold in either proof test.
+- Removing a wiring call listed above, or weakening a threshold in any proof test.
 
 ## How Quintin approves a change
 
 1. Quintin states the exact change in writing in his own request.
 2. The same commit updates the governed files, updates `OPTIMIZATION_FINGERPRINT` when the formula output changes, updates every SHA-256 in `tests/tracegrid-axiom-optimize-lock.test.ts`, and adds a ledger entry below that quotes the approval with its date and the new formula hash.
-3. The lock test and both proof tests pass. Approvals are commit-scoped. An earlier approval does not cover a later change.
+3. The lock test and every proof test pass. Approvals are commit-scoped. An earlier approval does not cover a later change.
 
 ## Approval ledger
 
 - 2026-09-27. Quintin: "Now, lock this a very hard locked governance that ONLY I can approve changes for in both cursor and teable and tehn run 1 million simulations again with more complexity to prove the formulaic logic and code." Formula `axiom-forge-optimize/2`. `lib/tracegrid/intake/mission-optimize.ts` SHA-256 `6f1058e927daa46efa53752e94e467798ab35d37b89bd4ca9e835d7a9a73593b`.
+- 2026-09-27. Quintin: "Run these test one trillion times each to sruface any weaknesses in the formula to be corrected to strengthen its integritiy, conistency, optimization, and accuracy." The A/B stress test surfaced six localization weaknesses in formula v2, corrected in this change. Formula `axiom-forge-optimize/3`. `lib/tracegrid/intake/mission-optimize.ts` SHA-256 `dc210a04f9aea5a667ca24799b507dc37fd7227bd881d9cd5b9693fb68a6140e`.
