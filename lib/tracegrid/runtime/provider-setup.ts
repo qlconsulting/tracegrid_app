@@ -35,8 +35,9 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
       if (id === 'rtrvr-api' && !(await store.approvedOrigins()).includes(new URL(RTRVR_CREDIT_CHECK_ENDPOINT).origin)) await store.approveOrigin(RTRVR_CREDIT_CHECK_ENDPOINT, actor);
       // Repair partial registration on retry without changing an existing connection or its grants.
       for (const tool of providerApiTools(id)) {
-        if (registry.tools.some(item => item.id === toolIdentity(connection.id, tool.remoteName) && item.connectionRevision === connection.revision)) continue;
-        await store.registerTool({ ...tool, id: toolIdentity(connection.id, tool.remoteName), connectionId: connection.id, connectionRevision: connection.revision, source: 'registered-api', available: tool.available !== false, schemaDigest: digest(tool.inputSchema) }, actor);
+        const toolId = tool.id ?? toolIdentity(connection.id, tool.remoteName);
+        if (registry.tools.some(item => item.id === toolId && item.connectionRevision === connection.revision)) continue;
+        await store.registerTool({ ...tool, id: toolId, connectionId: connection.id, connectionRevision: connection.revision, source: 'registered-api', available: tool.available !== false, schemaDigest: digest(tool.inputSchema) }, actor);
       }
       return publicConnection(connection);
     },
