@@ -18,7 +18,7 @@
   "toolKeys": {
     "OPEN_WEB_INTEL": ["provider_rtrvr-mcp:*", "provider_notte-mcp:*"],
     "MEDIA_EXTRACTION": ["provider_miromiro-mcp:*"],
-    "REFERENCE_HOLDINGS": ["native:technical_analysis_weg_lookup"]
+    "REFERENCE_HOLDINGS": ["native:technical_analysis_weg_lookup", "native:doctrinal_references_lookup"]
   },
   "servers": {
     "GEOPOLITICAL_RISK": ["world-intel-mcp", "govinfo-mcp", "census-mcp"],

@@ -58,16 +58,17 @@ test('the migration creates, fills and then requires Abstract_MCP_Category, keep
   assert.deepEqual(created.options.choices.map(choice => choice.name), [...abstractMcpCategories]);
   assert.equal(created.options.preventAutoNewOptions, true);
   assert.equal(created.notNull, false, 'deferred: the deployed app may still create rows without the field');
-  assert.deepEqual(table.rows.map(row => row.Abstract_MCP_Category), ['OPEN_WEB_INTEL', 'MEDIA_EXTRACTION', 'OPEN_WEB_INTEL', 'REFERENCE_HOLDINGS'], 'an administrator\'s category is kept and the native reference row is seeded');
+  assert.deepEqual(table.rows.map(row => row.Abstract_MCP_Category), ['OPEN_WEB_INTEL', 'MEDIA_EXTRACTION', 'OPEN_WEB_INTEL', 'REFERENCE_HOLDINGS', 'REFERENCE_HOLDINGS'], 'an administrator\'s category is kept and the native reference rows are seeded');
   assert.equal(table.calls.some(call => call === 'PATCH /api/table/tblAZ3kiy9z5nZammqU/field/fldAbstrMcpCategory'), false);
 
   const ready = await toolMapCategoryReadiness();
   assert.deepEqual([ready.ready, ready.missing, ready.field.required], [true, 0, false]);
 
   const enforced = await migrateMissionToolMapCategories();
-  assert.deepEqual([enforced.field.created, enforced.filled, enforced.kept, enforced.required], [false, 0, 4, true]);
-  assert.equal(enforced.seeded, 0, 'the native reference row is seeded once');
+  assert.deepEqual([enforced.field.created, enforced.filled, enforced.kept, enforced.required], [false, 0, 5, true]);
+  assert.equal(enforced.seeded, 0, 'the native reference rows are seeded once');
   assert.equal(table.rows.some(row => row.Tool_Key === 'native:technical_analysis_weg_lookup' && row.Abstract_MCP_Category === 'REFERENCE_HOLDINGS'), true);
+  assert.equal(table.rows.some(row => row.Tool_Key === 'native:doctrinal_references_lookup' && row.Abstract_MCP_Category === 'REFERENCE_HOLDINGS'), true);
   assert.equal(created.notNull, true, 'the default run makes the field NOT NULL');
   assert.equal((await toolMapCategoryReadiness()).field.required, true);
 

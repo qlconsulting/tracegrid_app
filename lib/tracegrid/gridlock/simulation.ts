@@ -7,7 +7,7 @@ import { resolveIntake, type GatewayResult, type IntakeState } from './gateway';
 import { mapProfiles } from './planner';
 import { semanticLookup } from './semantic';
 import { abstractCategoryFor } from './taxonomy';
-import { nativeWegRows } from '../native-weg';
+import { nativeReferenceRows } from '../native-reference';
 
 type ExportedProvider = { id: string; name: string; kind: string; description?: string; agentIds?: string[]; tools?: { name: string; title?: string; available?: boolean }[] };
 
@@ -25,7 +25,7 @@ export const CATALOG_KEYS = new Set(CONNECTABLE.flatMap(provider => provider.all
 export function snapshotToolMap(options: { connectCatalog?: boolean } = {}): CategoryToolRow[] {
   const providers = EXPORTED;
   const connected = new Set([...providers.map(provider => provider.id), ...(options.connectCatalog ? CONNECTABLE.map(provider => provider.id) : [])]);
-  const rows: CategoryToolRow[] = nativeWegRows().map(row => ({
+  const rows: CategoryToolRow[] = nativeReferenceRows().map(row => ({
     key: row.key, toolId: row.toolId, name: row.name, provider: row.provider, renderable: row.renderable, agentIds: row.agentIds, capability: row.capability, category: row.abstractCategory,
   }));
   for (const provider of options.connectCatalog ? CONNECTABLE : []) {

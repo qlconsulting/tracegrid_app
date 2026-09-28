@@ -12,7 +12,7 @@ import type { IntakeState, WorkspaceMission } from './gridlock/gateway';
 import { ABSTRACT_CATEGORY_FIELD, alignAbstractCategoryChoices, ensureAbstractCategoryField, inspectAbstractCategoryField, requireAbstractCategory, type FieldDetails, type FieldState } from './gridlock/migration';
 import { routeMission, type MissionRouting } from './gridlock/planner';
 import { abstractCategoryFor } from './gridlock/taxonomy';
-import { nativeWegRows } from './native-weg';
+import { nativeReferenceRows } from './native-reference';
 
 export const TOOL_MAP_TABLE = 'tblAZ3kiy9z5nZammqU';
 const fields = {
@@ -122,7 +122,7 @@ function categoryFieldState(): Promise<FieldState | undefined> {
 }
 
 export async function syncMissionToolMap(state: RuntimeState): Promise<ToolMapRow[]> {
-  const rows = [...renderableMcpTools(state), ...nativeWegRows(), ...registryMapRows(state)];
+  const rows = [...renderableMcpTools(state), ...nativeReferenceRows(), ...registryMapRows(state)];
   const withCategory = Boolean((await categoryFieldState())?.present);
   const existing = await sqlQuery(TRACEGRID_BASE_ID, `SELECT "__id", "Tool_Key"${withCategory ? `, "${ABSTRACT_CATEGORY_FIELD.dbFieldName}"` : ''} FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`);
   const saved = new Map(existing.rows.map(row => [String(row.Tool_Key), String(row.__id)]));
@@ -163,7 +163,7 @@ export async function migrateMissionToolMapCategories(options: { deferRequired?:
   }
   for (let index = 0; index < updates.length; index += 20) await updateRecords(TOOL_MAP_TABLE, updates.slice(index, index + 20));
   const present = new Set(rows.map(row => String(row.Tool_Key)));
-  const seeding = nativeWegRows().filter(row => !present.has(row.key));
+  const seeding = nativeReferenceRows().filter(row => !present.has(row.key));
   if (seeding.length) await createRecords(TOOL_MAP_TABLE, seeding.map(row => ({ fields: recordFields(row, true) })));
   for (const row of seeding) categories[row.abstractCategory] = (categories[row.abstractCategory] ?? 0) + 1;
   const required = field.required || !options.deferRequired;
@@ -235,5 +235,5 @@ export async function missionToolMap(state: RuntimeState, intake: IntakeState, h
     if (options.refresh ?? true) await syncMissionToolMap(state);
     if ((await categoryFieldState())?.present) return await routeMission(intake, history, teableToolMapReader, 'Mission Tool Map');
   } catch { /* The connections below hold the same rows. */ }
-  return routeMission(intake, history, memoryToolMap([...renderableMcpTools(state), ...nativeWegRows(), ...registryMapRows(state)].map(categoryRow)), 'Mission Tool Map rows from current connections');
+  return routeMission(intake, history, memoryToolMap([...renderableMcpTools(state), ...nativeReferenceRows(), ...registryMapRows(state)].map(categoryRow)), 'Mission Tool Map rows from current connections');
 }
