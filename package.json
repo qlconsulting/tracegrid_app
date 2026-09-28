@@ -30,6 +30,7 @@
     "test:intake-gates-lock": "node --conditions=react-server --import tsx --test tests/tracegrid-intake-gates-lock.test.ts tests/tracegrid-intake-reference-stays.test.ts",
     "test:command-tool-authority": "node --conditions=react-server --import tsx --test tests/tracegrid-command-tool-authority-lock.test.ts",
     "test:split-ops": "node --conditions=react-server --import tsx --test tests/tracegrid-split-ops-lock.test.ts tests/tracegrid-tool-coverage.test.ts",
+    "test:tool-coverage-10k": "node --conditions=react-server --import tsx --test tests/tracegrid-tool-coverage-10k.test.ts",
     "test:mission-router": "python3 -m unittest discover -s src/mission_router/tests -t src",
     "routing:lexicon": "cd src && python3 -m mission_router.lexicon",
     "routing:providers": "node --conditions=react-server --import tsx scripts/export-routing-providers.ts",
