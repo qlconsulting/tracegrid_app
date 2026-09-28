@@ -18,10 +18,10 @@ function isolated() {
   return root;
 }
 
-test('a clean checkout restores all eight inputs exactly and a second restore changes nothing', () => {
+test('a clean checkout restores every archived input exactly and a second restore changes nothing', () => {
   const root = isolated();
   try {
-    assert.deepEqual(restoreResearchData(root), { verified: 8, restored: 8 });
+    assert.deepEqual(restoreResearchData(root), { verified: manifest.files.length, restored: manifest.files.length });
     for (const file of manifest.files) {
       const original = readFileSync(join(root, file.path));
       assert.equal(original.length, file.bytes);
@@ -30,7 +30,7 @@ test('a clean checkout restores all eight inputs exactly and a second restore ch
     const ignore = readFileSync(join(root, '.gitignore'), 'utf8');
     for (const file of manifest.files) assert(ignore.split('\n').includes(`/${file.path}`));
     assert(!ignore.includes('.br.base64'));
-    assert.deepEqual(restoreResearchData(root), { verified: 8, restored: 0 });
+    assert.deepEqual(restoreResearchData(root), { verified: manifest.files.length, restored: 0 });
     assert.equal(readFileSync(join(root, '.gitignore'), 'utf8'), ignore);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

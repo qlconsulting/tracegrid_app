@@ -1,5 +1,6 @@
-import { commandAgentHoldsMcp } from './governance/command-tool-authority';
-import { providerDefinition, PROVIDERS } from './provider-catalog';
+import { conductorMaySelfAssign } from './governance/command-tool-authority';
+import { candidateAgentIds, registryBlocked, registryMcp, registryServer } from './mcp-registry';
+import { PROVIDERS } from './provider-catalog';
 import type { RuntimeState } from './runtime/persistence-types';
 
 export const COLLECTOR_AGENT = 'a3';
@@ -11,30 +12,30 @@ export function connectionScope(connection: { id: string; providerId?: string })
   return connection.providerId || `connection:${connection.id}`;
 }
 
-function catalogIds(scope: string): string[] | undefined {
-  return providerDefinition(scope)?.agentIds;
-}
-
-/** Catalog assignment, plus Validation on every integration the collector can use, then an explicit administrator row. Command agents always hold connected MCP tools. */
-export function agentMayUse(scope: string, agentId: string, overrides: readonly ToolAccessOverride[] = [], connectedMcp = providerDefinition(scope)?.kind === 'mcp'): boolean {
-  if (commandAgentHoldsMcp(agentId, connectedMcp)) return true;
+/**
+ * An explicit administrator row first, then the Mission Commander's self-assignment of a connected MCP tool, then the
+ * agents registered for the scope's domain, plus Validation on every integration the collector can use. A connection
+ * with no registered domain stays closed to specialists until an administrator selects agents for it.
+ */
+export function agentMayUse(scope: string, agentId: string, overrides: readonly ToolAccessOverride[] = [], connectedMcp = registryMcp(scope)): boolean {
+  if (registryBlocked(scope)) return false;
   const row = overrides.find(item => item.scope === scope && item.agentId === agentId);
   if (row) return row.enabled;
-  const defaults = catalogIds(scope);
+  if (conductorMaySelfAssign(agentId, connectedMcp)) return true;
+  const defaults = candidateAgentIds(scope);
   const collectorRevoked = overrides.some(item => item.scope === scope && item.agentId === COLLECTOR_AGENT && !item.enabled);
   const collectorAdded = overrides.some(item => item.scope === scope && item.agentId === COLLECTOR_AGENT && item.enabled);
   const collectorOn = !collectorRevoked && (Boolean(defaults?.includes(COLLECTOR_AGENT)) || collectorAdded);
   if (agentId === VALIDATION_AGENT && collectorOn) return true;
-  if (!defaults) return true;
-  return defaults.includes(agentId);
+  return Boolean(defaults?.includes(agentId));
 }
 
-export function agentsForScope(scope: string, agentIds: readonly string[], overrides: readonly ToolAccessOverride[] = []) {
-  return agentIds.filter(agentId => agentMayUse(scope, agentId, overrides));
+export function agentsForScope(scope: string, agentIds: readonly string[], overrides: readonly ToolAccessOverride[] = [], connectedMcp = registryMcp(scope)) {
+  return agentIds.filter(agentId => agentMayUse(scope, agentId, overrides, connectedMcp));
 }
 /** Catalog order first, then Validation when it inherits the collector, then other allowed agents. */
 export function preferredAgents(scope: string, agentIds: readonly string[], overrides: readonly ToolAccessOverride[] = []) {
-  const defaults = catalogIds(scope) ?? [];
+  const defaults = candidateAgentIds(scope) ?? [];
   const ordered = [...defaults];
   if ((defaults.includes(COLLECTOR_AGENT) || overrides.some(item => item.scope === scope && item.agentId === COLLECTOR_AGENT && item.enabled)) && !ordered.includes(VALIDATION_AGENT)) ordered.push(VALIDATION_AGENT);
   for (const agentId of agentIds) if (!ordered.includes(agentId)) ordered.push(agentId);
@@ -57,7 +58,8 @@ export function providerAccessView(state: Pick<RuntimeState, 'toolAccess' | 'con
     const scope = connectionScope(connection);
     const tools = state.tools.filter(tool => tool.connectionId === connection.id && tool.connectionRevision === connection.revision);
     const current = rows.get(scope);
-    rows.set(scope, { scope, name: current?.name ?? connection.name, purpose: current?.purpose ?? 'Tools discovered on this connection follow the agents selected here.', toolTitles: [...(current?.toolTitles ?? []), ...tools.map(tool => tool.title)], agentIds: agentsForScope(scope, agentIds, overrides) });
+    const server = registryServer(connection.providerId);
+    rows.set(scope, { scope, name: current?.name ?? server?.name ?? connection.name, purpose: current?.purpose ?? server?.summary ?? 'Tools discovered on this connection follow the agents selected here.', toolTitles: [...(current?.toolTitles ?? []), ...tools.map(tool => tool.title)], agentIds: agentsForScope(scope, agentIds, overrides, connection.kind === 'mcp') });
   }
   return [...rows.values()];
 }

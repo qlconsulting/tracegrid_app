@@ -17,7 +17,7 @@ export const ownerCaller=traceGridCaller(owner);
 export const reviewMission:Mission={name:'Owner-reviewed mission',description:'Assess the public research report to inform the team decision.',priority:'High',focus:['Documents'],startDate:'',endDate:'',confidence:85,features:{evidence:true},timeZone:'America/Los_Angeles'};
 const source={url:'https://evidence.example.org/report',text:'The public research program launched in September.'};
 export function planEnvironment(override?:(phase:Phase,payload:any,context:CognitiveContext)=>unknown) {
-  const rows:Commit[]=[seedCommit()],seed=rows[0].state;seed.tools[0].approvedForHarmlessTest=false;seed.grants=[];
+  const rows:Commit[]=[seedCommit()],seed=rows[0].state;seed.tools[0].approvedForHarmlessTest=false;seed.grants=[];seed.toolAccess=[{scope:'connection:connection-1',agentId:'agent-1',enabled:true}];
   for(const id of ['a1','a2','a6','a8','a9','a10','a11','a12'])seed.agents.push({id,name:`Agent ${id}`,role:id==='a2'?'Planning':'Review',enabled:true,missionIds:[],configuration:{}});
   const learning=controlledLearning(seed.agents.map(agent=>agent.id));
   const journal:Journal={async head(){return structuredClone(rows.at(-1)!);},async append(commit){if(commit.version!==rows.at(-1)!.version+1)throw Error('CAS collision');rows.push(structuredClone(commit));},async completions(id){return structuredClone(rows.flatMap(row=>row.completion&&(!id||row.completion.invocation.id===id)?[row.completion]:[]));}};

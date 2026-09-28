@@ -72,6 +72,78 @@
       "compressedBytes": 11041,
       "archiveBytes": 14725,
       "archiveSha256": "7d52d807bb7af16e13013aa4e9f9dfb8a379fe01925b3401b1d319197decebd1"
+    },
+    {
+      "path": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-1",
+      "archive": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-1.br.base64",
+      "bytes": 4194304,
+      "sha256": "b591c472557589f71fc8111626243129cd667f46986546b42d328987f9cd9ea6",
+      "compressedBytes": 2457956,
+      "archiveBytes": 3277277,
+      "archiveSha256": "f35478e26740b983b8f20247d93ee8f1f211727533875e6ce572f0a9f854e982"
+    },
+    {
+      "path": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-2",
+      "archive": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-2.br.base64",
+      "bytes": 4194304,
+      "sha256": "a6856d82f6843a966cf4240633d8822f9dffbe1fb8aa98f48c4fb8c2e3fd54c6",
+      "compressedBytes": 2555000,
+      "archiveBytes": 3406669,
+      "archiveSha256": "aa37c5124d54b5a95b8484239075c44d944abc309847682c78038fe277c1a799"
+    },
+    {
+      "path": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-3",
+      "archive": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-3.br.base64",
+      "bytes": 4194304,
+      "sha256": "464f82d61a403ebe64cb759c15310fdbb9c022c61036dd883c823551e4fd4f7e",
+      "compressedBytes": 2467533,
+      "archiveBytes": 3290045,
+      "archiveSha256": "03efb736e73c7e332916d34490421f5b2b3c42181334d4e5f5e9e4a05fd09258"
+    },
+    {
+      "path": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-4",
+      "archive": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-4.br.base64",
+      "bytes": 4194304,
+      "sha256": "86b785657fd671f48911ee4ec6316cd6ef0b8b05100c25c64f4cb1ee096a550d",
+      "compressedBytes": 3243248,
+      "archiveBytes": 4324333,
+      "archiveSha256": "0c28fd4deb21f1854b81d57fb9500e46838a4a95aa6a243fa3995f45ab41037c"
+    },
+    {
+      "path": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-5",
+      "archive": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-5.br.base64",
+      "bytes": 4194304,
+      "sha256": "9ea4559599350368cd1b4ab156885803e45c5b8e4ddf772362d0d85bf4fde159",
+      "compressedBytes": 3207411,
+      "archiveBytes": 4276549,
+      "archiveSha256": "dd7e0d5ed5be8985151101ddd6301f3265f917e66daa18f0da2360a44a832f2d"
+    },
+    {
+      "path": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-6",
+      "archive": "data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-6.br.base64",
+      "bytes": 2000850,
+      "sha256": "a75c03f0fceb4ad540d1fa789b1b5742bb3e4cd41d5b07156f135d77f54a9040",
+      "compressedBytes": 1509316,
+      "archiveBytes": 2012425,
+      "archiveSha256": "795dd029882f4c4bac9393316e4f7b71290eddf4799f0bb8ca04d456e73545b9"
+    },
+    {
+      "path": "data/models/all-MiniLM-L6-v2/tokenizer_config.json",
+      "archive": "data/models/all-MiniLM-L6-v2/tokenizer_config.json.br.base64",
+      "bytes": 366,
+      "sha256": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3",
+      "compressedBytes": 191,
+      "archiveBytes": 257,
+      "archiveSha256": "88fd71a4b6a91ee4ce3d1e4ccdb01680248ae8837c938342a3b98b979d311a1f"
+    },
+    {
+      "path": "data/models/all-MiniLM-L6-v2/tokenizer.json",
+      "archive": "data/models/all-MiniLM-L6-v2/tokenizer.json.br.base64",
+      "bytes": 711661,
+      "sha256": "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0",
+      "compressedBytes": 154069,
+      "archiveBytes": 205429,
+      "archiveSha256": "24b1cfc9314f9ffac8c4d454c9dd52312c7315f83c1e8c62df1188cafdabc596"
     }
   ]
 }

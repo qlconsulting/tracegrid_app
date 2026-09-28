@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "name": "GRIDLOCK word and methodology policy",
+  "note": "Governs every change to GRIDLOCK's words. Every build reviews its learning safeguards against this policy before it admits anything learned. A newly surfaced safeguard or word that does not meet this policy is not adopted: GRIDLOCK keeps the last validated standard (data/routing/learning/validated.json). Change this file only with the owner's approval, and together with the code.",
+  "credibility": {
+    "A": {"label": "Authoritative publication", "examples": ["DOD Dictionary of Military and Associated Terms", "joint and service doctrine", "ISO standards", "official government registers"], "may": "Add doctrinal, place, language and identifier entries once a reviewer confirms the citation."},
+    "B": {"label": "Owner or analyst rating", "may": "Set a term's weight once two reviewers agree, with a standard deviation of at most 1.25."},
+    "C": {"label": "Observed in validated mission runs", "may": "Add a supporting term, capped below the trigger threshold."},
+    "D": {"label": "Agent output", "may": "Count toward C at half weight, only from runs that validation accepted. Never on its own."},
+    "S": {"label": "Owner-authorized calibration corpus (generated text)", "may": "Until initial implementation only, add calibrated terms: words and pairs that recur in one capability's generated asks, or that one capability's vocabulary lists and no other capability's asks use. Never a term people placed or a held-out test phrase."}
+  },
+  "calibration": {
+    "authorized": "2026-09-27, by the owner: learning from generated text is allowed for the simulations that calibrate the initial model for proof of concept.",
+    "corpus": "data/routing/calibration/corpus.json",
+    "goldSet": "data/routing/eval/gold-simulated.jsonl, frozen before calibration from its own seed in the stress mix fixed beforehand, and scored only to measure. Tuning uses separate development samples.",
+    "closes": "At initial implementation. The corpus is then frozen and only live production missions teach GRIDLOCK."
+  },
+  "liveLearning": {
+    "from": "Live production missions only: the mission ran on the live site (Netlify CONTEXT=production).",
+    "never": ["deploy previews", "branch deploys", "local development", "simulations"]
+  },
+  "thresholds": {"minMissions": 10, "minSubjects": 2, "minConfidence": 0.8, "maxSubjectShare": 0.5, "agentWeight": 0.5, "observedCap": 3.2,
+                 "reviewersToDecide": 2, "maxReviewerStdev": 1.25, "shadowTolerance": 0.005},
+  "verification": [
+    "The word appears verbatim in owner text from a live production mission, in an authoritative source, or, until initial implementation, in the owner-authorized calibration corpus. Nothing else generated counts.",
+    "It is not personal data, an identifier, or a name or place that belongs to one mission.",
+    "Its association holds across at least 10 validated missions from at least 2 accounts, and no account supplies more than half of them.",
+    "It does not contradict doctrine, a term curated for another capability, an anti term or a held-out test phrase.",
+    "The shadow evaluation shows no drop in exact match beyond half a point against the last validated standard or the lexicon without learned terms, and no broken property."
+  ],
+  "selfAdjustment": [
+    "Read the ledger and the review sheet, and recompute every association from scratch.",
+    "Review these safeguards: the code's thresholds must match this policy and stay within the limits its never rules and verification set. If a change fails, do not adopt it: keep learning under the last validated standard's thresholds, or, if the code matches neither, learn nothing new and keep serving the last validated terms. Fail the learning gate either way.",
+    "Quarantine words that fail verification. They appear only on the review sheet.",
+    "Admit verified words to the built lexicon as observed terms, capped below the trigger threshold. They route only once the shadow check records them.",
+    "Let the reviewers' ratings decide every pair that two people have rated.",
+    "Drop unvalidated observed terms whose association has weakened. Hold validated ones at their validated rating and flag them for review.",
+    "Run learn-check. If it passes while the safeguards hold, record the learned terms and thresholds as the last validated standard; if it fails, keep the last validated standard.",
+    "Record the new lexicon version. Every decision carries it and the date of the learned standard it used; reverting the ledger, the sheet or the validated standard rolls it back."
+  ],
+  "never": [
+    "Learn from agent output that validation did not accept.",
+    "Let learned terms decide a capability alone, or let one rise above the cap without two reviewers.",
+    "Route a learned term the shadow check has not passed, or above the rating it was validated at.",
+    "Adopt a safeguard change that failed review.",
+    "Change or remove a curated seed, doctrinal term or anti term automatically. Flag it for review instead.",
+    "Learn personal data, identifiers, or a mission's own names and places.",
+    "Admit a held-out test phrase.",
+    "Learn from a deploy preview, a branch deploy, local development, or a simulation after calibration closes.",
+    "Tune on the simulated gold set; it only measures."
+  ]
+}

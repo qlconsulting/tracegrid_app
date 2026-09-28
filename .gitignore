@@ -34,6 +34,7 @@ yarn-debug.log
 yarn-error.log
 *.skill
 .env*
+__pycache__/
 
 # Restored byte-for-byte from the tracked research archives during installation.
 /data/fakenewscorpus/news_sample.csv
@@ -44,3 +45,14 @@ yarn-error.log
 /data/pheme/source-tweets.jsonl
 /data/political-sentiment/political_social_media.csv
 /data/rumoureval2019/stance_answer_dev.json
+
+# GRIDLOCK semantic model files, restored locally
+/.cache/
+/data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-1
+/data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-2
+/data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-3
+/data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-4
+/data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-5
+/data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-6
+/data/models/all-MiniLM-L6-v2/tokenizer_config.json
+/data/models/all-MiniLM-L6-v2/tokenizer.json

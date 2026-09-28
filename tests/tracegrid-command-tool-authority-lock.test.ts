@@ -6,14 +6,14 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { validGrant } from '../lib/tracegrid/conductor/store';
 import { executionGuidance } from '../lib/tracegrid/governance/execution';
-import { assignmentAllowed, COMMAND_TOOL_RULE, commandAgentSkillIds, commanderMayTaskSpecialist } from '../lib/tracegrid/governance/command-tool-authority';
+import { assignmentAllowed, COMMAND_TOOL_RULE, commandAgentSkillIds, commandMapAgentIds, conductorMaySelfAssign } from '../lib/tracegrid/governance/command-tool-authority';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/governance/command-tool-authority.ts':
-    'e09f6d56075e1d270c3b57ea99fcd081e17e93d7dafd0b7bbe8836abb443fdf2',
+    'a89ce3dcaddcfbc52ab730fff5dcd0f0cd817c43db21a5030c3e3d4a0409fc10',
 };
 
 function hashFile(relPath: string): string {
@@ -46,7 +46,8 @@ test('command tool authority stays wired and the lock document requires strict o
   assert.match(doc, /circumvent/);
   assert.match(doc, /Mission Commander/);
   assert.match(doc, /Teable/);
-  assert.match(source('lib/tracegrid/tool-access.ts'), /commandAgentHoldsMcp/);
+  assert.match(doc, /## Approval ledger\n\n- \d{4}-\d{2}-\d{2}\. Quintin: "/);
+  assert.match(source('lib/tracegrid/tool-access.ts'), /conductorMaySelfAssign/);
   assert.match(source('lib/tracegrid/tool-map.ts'), /commandMapAgentIds/);
   assert.match(source('lib/tracegrid/skills.ts'), /commandAgentSkillIds/);
   assert.match(source('lib/tracegrid/conductor/store.ts'), /assignmentAllowed/);
@@ -54,25 +55,36 @@ test('command tool authority stays wired and the lock document requires strict o
   assert.match(source('lib/tracegrid/conductor/service.ts'), /COMMAND_TOOL_RULE/);
   assert.match(executionGuidance('a1').toolSelection, /strict written approval/);
   assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-mcp'), true);
-  assert.equal(executionGuidance('a2').tools.some(tool => tool.id === 'search1api-mcp'), true);
+  assert.equal(executionGuidance('a2').tools.some(tool => tool.id === 'search1api-mcp'), false);
   assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-api'), false);
   assert.equal(executionGuidance('a7').tools.some(tool => tool.id === 'rtrvr-mcp'), false);
-  assert.match(COMMAND_TOOL_RULE, /deems that necessary/);
+  assert.equal(executionGuidance('a7').tools.some(tool => tool.id === 'search1api-mcp'), true);
+  assert.match(COMMAND_TOOL_RULE, /Every agent starts each mission with no MCP tools/);
+  assert.match(COMMAND_TOOL_RULE, /Planning Agent first/);
+  assert.match(COMMAND_TOOL_RULE, /never sees a tool outside its domain/);
 });
 
-test('a specialist keeps its own tools until the commander tasks a connected MCP tool during execution', () => {
-  assert.equal(assignmentAllowed(true, false, 'a7', true, false), true);
-  assert.equal(assignmentAllowed(false, false, 'a7', true, false), false);
-  assert.equal(assignmentAllowed(false, true, 'a7', true, false), true);
-  assert.equal(assignmentAllowed(false, true, 'a7', false, false), false);
-  assert.equal(assignmentAllowed(false, true, 'a7', true, true), false);
-  assert.equal(commanderMayTaskSpecialist('a1', true, false), false);
+test('every agent starts blank; the commander assigns itself, then the Planning Agent, and specialists wait for plan acceptance inside their domain', () => {
+  assert.equal(conductorMaySelfAssign('a1', true), true);
+  assert.equal(conductorMaySelfAssign('a1', false), false);
+  assert.equal(conductorMaySelfAssign('a2', true), false);
+  assert.deepEqual(commandMapAgentIds(['a3'], ['a1', 'a2', 'a3', 'a7']), ['a3', 'a1']);
+  assert.deepEqual(commandMapAgentIds(['a3', 'a1'], ['a2', 'a3']), ['a3']);
+  assert.equal(assignmentAllowed(true, false, 'a1', false), true);
+  assert.equal(assignmentAllowed(true, false, 'a2', false), true);
+  assert.equal(assignmentAllowed(false, false, 'a2', false), false);
+  assert.equal(assignmentAllowed(true, false, 'a7', false), false);
+  assert.equal(assignmentAllowed(true, true, 'a7', false), true);
+  assert.equal(assignmentAllowed(false, true, 'a7', false), false);
+  assert.equal(assignmentAllowed(true, true, 'a7', true), false);
+  assert.equal(assignmentAllowed(true, true, 'a1', true), false);
   assert.deepEqual(commandAgentSkillIds('a3', ['refract', 'notte'], ['refract']), ['refract']);
   assert.deepEqual(commandAgentSkillIds('a1', ['refract', 'notte'], ['refract']), ['refract', 'notte']);
 
   const state = {
     agents: [
       { id: 'a1', name: 'Mission Conductor', role: 'Command', enabled: true, missionIds: [], configuration: {} },
+      { id: 'a2', name: 'Planning Agent', role: 'Planning', enabled: true, missionIds: [], configuration: {} },
       { id: 'a7', name: 'Entity Research', role: 'Research', enabled: true, missionIds: [], configuration: {} },
     ],
     connections: [{ id: 'provider_rtrvr-mcp', providerId: 'rtrvr-mcp', name: 'rtrvr MCP', kind: 'mcp', transport: 'streamable-http', endpoint: 'https://mcp.rtrvr.ai/', enabled: true, revision: 1, credential: { kind: 'worker', alias: 'RTRVR_API_KEY', audience: 'https://mcp.rtrvr.ai/', provider: 'rtrvr-mcp' }, health: 'Connected', lastCheckedAt: '2026-09-24T00:00:00.000Z', error: null }],
@@ -83,7 +95,12 @@ test('a specialist keeps its own tools until the commander tasks a connected MCP
     grants: [{ agentId: 'a1', connectionId: 'provider_rtrvr-mcp', toolId: 'cloud', enabled: false }],
     toolAccess: [{ scope: 'rtrvr-mcp', agentId: 'a1', enabled: false }],
   } as unknown as RuntimeState;
-  assert.equal(validGrant(state, 'a1', 'cloud'), true);
+  assert.equal(validGrant(state, 'a1', 'cloud'), false);
   assert.equal(validGrant(state, 'a1', 'chrome'), false);
   assert.equal(validGrant(state, 'a7', 'cloud'), false);
+  const open = { ...state, grants: [], toolAccess: [] } as unknown as RuntimeState;
+  assert.equal(validGrant(open, 'a1', 'cloud'), true);
+  assert.equal(validGrant(open, 'a1', 'chrome'), false);
+  assert.equal(validGrant(open, 'a2', 'cloud'), false);
+  assert.equal(validGrant(open, 'a7', 'cloud'), false);
 });

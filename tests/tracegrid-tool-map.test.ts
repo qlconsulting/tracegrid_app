@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { renderableMcpTools } from '../lib/tracegrid/tool-map';
+import { registryMapRows, renderableMcpTools, type ToolMapRow } from '../lib/tracegrid/tool-map';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 import { planningCatalog } from '../lib/tracegrid/conductor/service';
+import type { MissionRouting } from '../lib/tracegrid/gridlock/planner';
+
+/** A routing in which GRIDLOCK bound every row, so these tests check the map's own filtering. */
+const bound = (rows: ToolMapRow[]): MissionRouting => ({
+  rows: rows.map(row => ({ toolId: row.toolId, agentIds: row.agentIds, capability: row.capability, category: row.abstractCategory, rank: 0 })),
+  gridlock: { status: 'PASS', source: 'test', categories: [], excluded: [], notes: [] },
+});
 
 const state = {
   agents: [{ id: 'a3', name: 'Browser Collector', role: 'Collection', enabled: true, missionIds: [], configuration: {} }, { id: 'a7', name: 'Entity Research', role: 'Research', enabled: true, missionIds: [], configuration: {} }],
@@ -23,12 +30,12 @@ test('the mission tool map keeps renderable MCP tools and drops provider-app too
   assert.deepEqual(rows.map(row => row.remoteName).sort(), ['cloud_scrape', 'crawl']);
   assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a3'), true);
   assert.equal(rows.some(row => row.remoteName === 'act_on_tab'), false);
-  const catalog = planningCatalog(state, 8, rows);
+  const catalog = planningCatalog(state, 8, bound(rows));
   assert.deepEqual(catalog.tools.map(tool => tool.id).sort(), ['cloud', 'crawl']);
   assert.equal(catalog.agents.find(agent => agent.id === 'a3')?.toolIds.includes('chrome'), false);
 });
 
-test('the mission tool map enables every renderable MCP tool for the Mission Commander and Planning Agent', () => {
+test('the mission tool map lists each tool for its domain agents and the Mission Commander, and the Planning Agent starts blank', () => {
   const commanded = {
     ...state,
     agents: [
@@ -40,14 +47,32 @@ test('the mission tool map enables every renderable MCP tool for the Mission Com
   const rows = renderableMcpTools(commanded);
   for (const row of rows) {
     assert.equal(row.agentIds.includes('a1'), true);
-    assert.equal(row.agentIds.includes('a2'), true);
+    assert.equal(row.agentIds.includes('a2'), false);
+    assert.equal(row.renderable, true);
   }
   assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a7'), false);
   assert.equal(rows.find(row => row.remoteName === 'crawl')?.agentIds.includes('a3'), false);
-  const catalog = planningCatalog(commanded, 8, rows);
+  const catalog = planningCatalog(commanded, 8, bound(rows));
   assert.equal(catalog.agents.some(agent => agent.id === 'a1'), false);
-  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds.sort(), ['cloud', 'crawl']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds, []);
   assert.deepEqual(catalog.agents.find(agent => agent.id === 'a3')?.toolIds, ['cloud']);
   assert.deepEqual(catalog.agents.find(agent => agent.id === 'a7')?.toolIds, ['crawl']);
-  assert.match(catalog.selectionRule, /Mission Commander and the Planning Agent/);
+  assert.match(catalog.selectionRule, /Every agent starts each mission with no MCP tools/);
+});
+
+test('every registered server that is not connected appears in the map as a non-renderable row, and a blocked server lists no agent', () => {
+  const commanded = { ...state, agents: [...state.agents, { id: 'a1', name: 'Mission Conductor', role: 'Command', enabled: true, missionIds: [], configuration: {} }] } as unknown as RuntimeState;
+  const rows = registryMapRows(commanded);
+  assert.equal(rows.length, 30, 'Supplied catalog servers appear through their tools once added, not as registry rows');
+  assert.equal(rows.some(row => row.key === 'registry:exa-mcp' || row.key === 'registry:pubmed-mcp'), false);
+  assert.equal(rows.every(row => !row.renderable && row.key.startsWith('registry:') && row.connectionId === ''), true);
+  const edgar = rows.find(row => row.key === 'registry:sec-edgar-xbrlkit');
+  assert.equal(edgar?.provider, 'Corporate Due Diligence & Business Registry');
+  assert.deepEqual(edgar?.agentIds, ['a7', 'a1']);
+  const libgen = rows.find(row => row.key === 'registry:libgen-mcp');
+  assert.deepEqual(libgen?.agentIds, []);
+  assert.match(libgen?.capability ?? '', /^.+ Blocked: Library Genesis/);
+  assert.equal(rows.some(row => row.key === 'registry:census-mcp'), true);
+  const connected = { ...commanded, connections: [...commanded.connections, { ...commanded.connections[0], id: 'custom_census', providerId: 'census-mcp', name: 'Census' }] } as unknown as RuntimeState;
+  assert.equal(registryMapRows(connected).some(row => row.key === 'registry:census-mcp'), false);
 });

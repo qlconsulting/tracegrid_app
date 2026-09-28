@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import packageData from './execution-v1.json';
-import { PROVIDERS } from '../provider-catalog';
+import { PROVIDERS, providerDefinition } from '../provider-catalog';
+import { registryServer } from '../mcp-registry';
 import { COMMAND_TOOL_RULE } from './command-tool-authority';
 import { SPLIT_OPS_RULE } from './split-ops';
 import { agentMayUse, connectionScope } from '../tool-access';
@@ -40,7 +41,7 @@ export function executionGuidance(agentId:string, state?: Pick<RuntimeState, 'to
   const pack=executionGovernancePackage();
   const access=state?.toolAccess??[];
   const catalog=PROVIDERS.filter(provider=>agentMayUse(provider.id,agentId,access)).map(provider=>({id:provider.id,name:provider.name,purpose:provider.description}));
-  const custom=(state?.connections??[]).filter(connection=>!connection.providerId&&agentMayUse(connectionScope(connection),agentId,access,connection.kind==='mcp')).map(connection=>({id:connection.id,name:connection.name,purpose:'Tools discovered on this connection follow the agents selected for it.'}));
+  const custom=(state?.connections??[]).filter(connection=>!providerDefinition(connection.providerId??'')&&agentMayUse(connectionScope(connection),agentId,access,connection.kind==='mcp')).map(connection=>{const server=registryServer(connection.providerId);return {id:connection.id,name:server?.name??connection.name,purpose:server?.summary??'Tools discovered on this connection follow the agents selected for it.'};});
   return { version:pack.version, references:pack.documents.map(({id,sha256})=>({id,sha256})), loop:agentLoop,
     contextOrder:['Current task','Mission-specific RAG','Agent specification','Behavioral documentation','System prompt','Skills','Assigned tools','Authorized conduits and sources'],
     role:roleAddenda[agentId]??'Follow the assigned capability lane; report evidence, uncertainty, limitations and downstream requirements.',

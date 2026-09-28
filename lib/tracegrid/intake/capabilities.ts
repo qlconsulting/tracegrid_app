@@ -12,7 +12,7 @@ export function intakeCapabilityReview(state:RuntimeState,mission:Mission){
  const connections=state.connections.filter(c=>c.kind==='mcp').map(connection=>{
   const connected=connection.enabled&&connection.health==='Connected'&&Boolean(connection.lastCheckedAt);
   const tools=state.tools.filter(t=>t.connectionId===connection.id).map(tool=>{
-   const agentIds=agents.filter(a=>agentMayUse(connectionScope(connection),a.id,state.toolAccess)&&!state.grants.some(g=>g.agentId===a.id&&g.connectionId===connection.id&&g.toolId===tool.id&&!g.enabled)).map(a=>a.id);
+   const agentIds=agents.filter(a=>agentMayUse(connectionScope(connection),a.id,state.toolAccess,true)&&!state.grants.some(g=>g.agentId===a.id&&g.connectionId===connection.id&&g.toolId===tool.id&&!g.enabled)).map(a=>a.id);
    const provider=webBrowserOrder.find(p=>isPublicReaderConnection(connection,p));const args=url&&provider?publicReadArguments(provider,tool,url):null;
    const sourceRead=args&&(tool.effect==='read'||reviewedPublicPageRead(connection,tool,args));
    const available=connected&&tool.available&&tool.connectionRevision===connection.revision&&agentIds.length>0;

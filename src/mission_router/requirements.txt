@@ -1,0 +1,8 @@
+# The routing core uses only the Python standard library (3.10+).
+# These pins are needed only for the LangGraph, CrewAI, and MCP adapters. They resolve together:
+# crewai pins mcp~=1.28.1, and langchain-mcp-adapters accepts mcp>=1.24,<2.
+langgraph==1.2.12
+langchain-mcp-adapters==0.3.2
+crewai==1.15.22
+crewai-tools[mcp]==1.15.22
+mcp~=1.28.1

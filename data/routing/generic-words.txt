@@ -1,0 +1,30 @@
+# Common words that cannot become automatic routing terms on their own. They appear in most intakes whatever tools the
+# mission needs ("the project", "the state regulator", "a risk review"), so a single one must never trigger a capability.
+# A phrase that pairs one with a distinctive word ("crime data", "bill text") can still become an automatic term, and
+# the owner can make any of these a seed or rate it on the review sheet. One word per line or several per line; singular.
+account action activity actor address age agency agent aim analysis analyst analytic answer approach area article aspect
+asset attention audience background base basis behavior board body brand brief briefing business call campaign
+capability case category center change channel chapter check choice city claim client code collection comment community
+company competitor condition connection contact content context control copy corporate cost country county course cover
+coverage customer daily day deal decision degree design development device digital direction director document domain
+effect effort element email employee end engine entity environment evaluation event evidence example exchange experience
+expert export extent fact factor field figure file finance financial focus force form frame free function future general
+generation goal google government group growth guide health history home house idea identity image impact import incident
+index individual industry insight instance intelligence interest internal international internet issue job journal kind
+knowledge language law lead leader leadership legal level library life light line link local location loss management
+manager map market material matter measure media meeting member message method metric minute mission mobile model moment
+money monitor month move nation national nature need network note object objective office officer online operation
+opinion order organization origin outcome overview owner paper part partner party pattern people performance period
+person phone photo picture piece place plan platform point policy political politics position post power practice
+presence press pressure price priority private problem process product production professional profile program progress
+project property proposal publication purpose quality question range rate reach reading reason record region regional
+register registry relation relationship release report reporting request research resource response review right risk
+role rule safety sale scale scenario schedule scope score screen season section sector security series service session
+share side sign signal site situation size social software solution source space speech staff stage standard state
+statement statistic step story strategy strength structure study style subject success supply support surface system
+table target task team technology term test theme thing thought threat top topic total track trade traffic training trend
+trust truth unit update usage use user version view voice volume web website week weight work workflow world year
+happened reported loaded saved continuing reading listing editing matching discovered discovering related relevant
+different similar simple quick deep large small high low long short early late main major minor significant important
+potential possible likely real open closed active previous prior later earlier last past present dashboard
+video audio personal academic committee
