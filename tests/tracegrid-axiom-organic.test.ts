@@ -78,8 +78,8 @@ test('organic generators call Teable credit AI and not the Axiom Forge app', asy
   delete process.env.TEABLE_AI_API_KEY;
   delete process.env.AXIOMFORGE_URL;
   delete process.env.AXIOM_FORGE_API_KEY;
-  assert.deepEqual(await conductorClients.preflight?.(), ['The organic Axiom Forge prompt and agent generators need Teable-credit AI. No remote Axiom Forge request was made.']);
-  assert.deepEqual(conductorClients.blockers(), ['Teable-credit AI is not configured in TraceGrid.']);
+  assert.deepEqual(await conductorClients.preflight?.(), ['The organic Axiom Forge prompt and agent generators need TraceGrid intelligence. No remote Axiom Forge request was made.']);
+  assert.deepEqual(conductorClients.blockers(), ['TraceGrid intelligence is not configured.']);
   await assert.rejects(runOrganicAxiom('final', 'prompt', {}), (error: unknown) => error instanceof RuntimeFailure && error.code === 'not_configured');
   process.env.TEABLE_AI_API_BASE_URL = AI_BASE;
   process.env.TEABLE_AI_API_KEY = 'organic-test-key';

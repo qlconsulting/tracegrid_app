@@ -53,16 +53,17 @@ export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 export function emptyPrefillField(mission:Mission,field:PrefillField){
  const value=mission[field];
- return value===undefined||value===''||Array.isArray(value)&&!value.length||field==='sourceScope'&&!mission.sourceScope?.explicit&&mission.sourceScope?.mode!=='selected'||field==='priority'&&value==='Low'||field==='confidence'&&value===80||field==='expectedDeliverable'&&same(value,defaultDeliverable)||field==='outputLanguage'&&same(value,{mode:'original',language:'en'});
+ return value===undefined||value===null||value===''||Array.isArray(value)&&!value.length||field==='features'&&!Object.values(mission.features??{}).some(Boolean)||field==='sourceScope'&&!mission.sourceScope?.explicit&&(!mission.sourceScope?.sources.length||mission.sourceScope?.mode!=='selected')||field==='priority'&&value==='Low'||field==='confidence'&&value===80||field==='expectedDeliverable'&&same(value,defaultDeliverable)||field==='outputLanguage'&&same(value,{mode:'original',language:'en'});
 }
 export function clearPrefillField(mission:Mission,field:PrefillField){
  const target=mission as unknown as Record<string,unknown>;
  if(['name','description','startDate','endDate'].includes(field))target[field]='';
  else if(['keywords','focus','searchTargets'].includes(field))target[field]=[];
- else if(field==='sourceScope')mission.sourceScope={mode:'all',sources:[],explicit:false};
- else if(field==='priority')mission.priority='Low';
- else if(field==='confidence')mission.confidence=80;
- else if(field==='expectedDeliverable')mission.expectedDeliverable=structuredClone(defaultDeliverable);
+ else if(field==='sourceScope')mission.sourceScope={mode:'selected',sources:[],explicit:false};
+ else if(field==='priority')mission.priority=null;
+ else if(field==='confidence')mission.confidence=null;
+ else if(field==='features')mission.features={};
+ else if(field==='expectedDeliverable')delete mission.expectedDeliverable;
  else delete target[field];
 }
 function clearAutoFields(mission:Mission):Mission {

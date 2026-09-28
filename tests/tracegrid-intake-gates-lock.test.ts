@@ -18,7 +18,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/intake-gates.ts':
     '7e8e3c203d4c7b2fba693c022db54f4ec0c37b4679e5c4ce362230b9feea328f',
   'lib/tracegrid/intake/qualification.ts':
-    'fc7e11555e7f46cc694f7051e4a9afa327650c2827080084b062d18c72a49ae5',
+    'abe25afa8c88ba9054b02efbe617a72ddfd1624ea0b7c72197fdfdc94da7efec',
   'lib/tracegrid/intake/description.ts':
     'b2be6dcb34f81f2db86fde250fcdc09a2e0f18119406bc791587d352e71df6ef',
   'lib/tracegrid/intake/ingestion-analysis.ts':
@@ -26,15 +26,15 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/suggestion-grounding.ts':
     'f9b8d40472b4989cf9b2890b009e91355a8e6affb15db9c00bf85f92e05b4461',
   'lib/tracegrid/intake/prefill.ts':
-    '68a6dff1f788c25b352f60b6b825941cf4fc62b713b9d217356dd65b4492ba7b',
+    '314b5ba92554326a8abdf1e630cb5c6f8dadcd03ee8ba7b82680f05d50f730ce',
   'lib/tracegrid/intake/chat-prefill.ts':
     '07733d20a8b592bff4ca5b4775f33637028a42b41455655e24f7c014a1e3a0e8',
   'lib/tracegrid/intake/suggestion-completion.ts':
     '59d1e915c6590bf422955eecb9b851662ad9bc6fe6dbd61cef0b5d085784005f',
   'lib/tracegrid/intake/prefill-contracts.ts':
-    '46b0dd9807e326aa7f32793a669cc1f6f58068d3b509f7997e8d22947bb2b7cf',
+    '5ea3cdd253c6dfa21da84a052311c90bd9cb61ee075e6775f63f63381e866025',
   'lib/tracegrid/intake/mission-anchor.ts':
-    'b64090c2f3d48cf8872afa65dbfc16b2fd31b1e82576f63548efe2cfe0b6bf26',
+    '4522a9d9533edc523fb8a87f84071a90d176e472ea76aa0d415319a2b6d49579',
 };
 
 function hashFile(relPath: string): string {
@@ -84,5 +84,5 @@ test('mission start, prefill, qualification, reports, and conductor generation k
   assert.match(source('lib/tracegrid/intake/qualification.ts'), /coherentSpan/);
   assert.match(source('lib/tracegrid/deliverables.ts'), /fabricatedClaimExpression/);
   assert.match(source('lib/tracegrid/conductor/clients.ts'), /dynamicIntakeDirective/);
-  assert.match(source('lib/tracegrid/conductor/clients.ts'), /JSON\.stringify\(\{agent:context\.agent[\s\S]*payload/);
+  assert.match(source('lib/tracegrid/conductor/clients.ts'), /contextJson\(\{agent:context\.agent[\s\S]*payload/);
 });

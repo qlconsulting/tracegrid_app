@@ -1,3 +1,4 @@
+import {accountedResult} from './context-fixtures';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deliverableFormats,deliverableProfiles,formattedReportSchema,reportCitationIds,type DeliverableFormat } from '../lib/tracegrid/deliverables';
@@ -13,7 +14,7 @@ import { intakeFingerprint } from '../lib/tracegrid/intake/draft';
 import { missionRequestText } from '../lib/tracegrid/intake/qualification';
 import { generateBriefing,type GenerationContext } from '../lib/tracegrid/ai';
 const date='2026-09-24T17:00:00.000Z';
-const mission=(format:DeliverableFormat='Decision Paper'):Mission=>missionDraftSchema.parse({...structuredClone(emptyMission),name:'Ferry assessment',description:'Assess ferry maintenance for Seattle Transit in Seattle.',focus:['Government'],features:{evidence:true},expectedDeliverable:{format,specifics:'Keep it concise for the operations director.'}});
+const mission=(format:DeliverableFormat='Decision Paper'):Mission=>missionDraftSchema.parse({...structuredClone(emptyMission),name:'Ferry assessment',sourceScope:{mode:'selected',sources:['web'],explicit:true},description:'Assess ferry maintenance for Seattle Transit in Seattle.',focus:['Government'],features:{evidence:true},expectedDeliverable:{format,specifics:'Keep it concise for the operations director.'}});
 const formatted=(format:DeliverableFormat)=>({format,sections:deliverableProfiles[format].headings.map(title=>({title,content:'The collected notice reports planned ferry maintenance. Remaining impacts need verification.',evidenceIds:['e1']}))});
 const consolidation={summary:'Recorded ferry maintenance notice.',sections:[{feature:'evidence' as const,title:'Decision evidence',content:'The notice records maintenance.',evidenceIds:['e1']}],gaps:['Impact has not been independently quantified.']};
 const report=(format:DeliverableFormat)=>({...consolidation,formattedReport:formatted(format)});
@@ -25,7 +26,7 @@ test('deliverables survive draft persistence and native conversion without chang
  const workspace=workspaceSchema.parse({...initialWorkspace,draft:current});assert.deepEqual(JSON.parse(JSON.stringify(workspace)).draft.expectedDeliverable,current.expectedDeliverable);
  const legacy=missionDraftSchema.parse({...current,expectedDeliverable:undefined});assert.equal(localMissionInput(legacy).missionRequest.expectedDeliverable,undefined);assert.equal(briefingSchema.parse(briefing).formattedReport,undefined);
  assert(!missionDraftSchema.safeParse({...current,expectedDeliverable:{format:'Invented format',specifics:''}}).success);assert(!missionDraftSchema.safeParse({...current,expectedDeliverable:{format:'Briefing',specifics:'x'.repeat(2001)}}).success);
- assert.equal(emptyMission.expectedDeliverable.format,'Executive Brief');
+ assert.equal(emptyMission.expectedDeliverable,undefined);
 });
 
 test('all 22 formats require the selected structure and actual citations while preserving exact feature coverage',()=>{
@@ -41,7 +42,7 @@ test('all 22 formats require the selected structure and actual citations while p
 });
 
 test('a single-record report must affirm the named subject',()=>{
- const narrow=localMissionInput(missionDraftSchema.parse({...structuredClone(emptyMission),name:'Seattle Transit',description:'Identify the public company record for Seattle Transit. Return only that company record.',focus:['Corporate'],features:{evidence:true},expectedDeliverable:{format:'Research Summary',specifics:'Keep the summary about Seattle Transit.'}}));
+ const narrow=localMissionInput(missionDraftSchema.parse({...structuredClone(emptyMission),name:'Seattle Transit',sourceScope:{mode:'selected',sources:['web'],explicit:true},description:'Identify the public company record for Seattle Transit. Return only that company record.',focus:['Corporate'],features:{evidence:true},expectedDeliverable:{format:'Research Summary',specifics:'Keep the summary about Seattle Transit.'}}));
  const headings=deliverableProfiles['Research Summary'].headings;
  const pack=(content:string)=>({summary:content,sections:[{feature:'evidence' as const,title:'Evidence',content,evidenceIds:['e1']}],gaps:[],formattedReport:{format:'Research Summary' as const,sections:headings.map(title=>({title,content,evidenceIds:['e1']}))}});
  const evidence=[{id:'e1',text:'The source reports Seattle Transit.'}];
@@ -77,17 +78,17 @@ test('saved result format survives parsing and completion never accepts missing 
  const additional={...report('Decision Paper'),formattedReport:{...formatted('Decision Paper'),sections:formatted('Decision Paper').sections.map(section=>({...section,evidenceIds:['e2']}))}};assert.deepEqual([...reportCitationIds(additional)],['e1','e2']);
  run.result!.formattedReport!.sections[0].evidenceIds=['invented'];assert.equal(hasReviewedMissionResult(run),false);
  const malformed=formatted('Decision Paper');malformed.sections[0].evidenceIds=[];assert.equal(formattedReportSchema.safeParse(malformed).success,false);
- const saved=workspaceSchema.parse({...initialWorkspace,briefing:{result:{...briefing,formattedReport:formatted('Talking Points')},generatedAt:date,modelLabel:'controlled',billing:'tracegrid-axiomforge',missionName:'Earlier mission',evidenceMode:'runtime-evidence'}});assert.equal(saved.briefing?.result.formattedReport?.format,'Talking Points');assert.equal(saved.draft.expectedDeliverable?.format,'Executive Brief');
+ const saved=workspaceSchema.parse({...initialWorkspace,briefing:{result:{...briefing,formattedReport:formatted('Talking Points')},generatedAt:date,modelLabel:'controlled',billing:'tracegrid-axiomforge',missionName:'Earlier mission',evidenceMode:'runtime-evidence'}});assert.equal(saved.briefing?.result.formattedReport?.format,'Talking Points');assert.equal(saved.draft.expectedDeliverable,undefined);
 });
 
 async function mockCreditCalls(run:(calls:any[],setOutput:(value:unknown,name?:string)=>void)=>Promise<void>){
  const original=globalThis.fetch,base=process.env.TEABLE_AI_API_BASE_URL,key=process.env.TEABLE_AI_API_KEY;const calls:any[]=[];let output:unknown={...briefing,formattedReport:formatted('Decision Paper')},toolName='submit_executive_briefing';process.env.TEABLE_AI_API_BASE_URL='https://controlled-credit.test';process.env.TEABLE_AI_API_KEY='controlled-key';
- globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled-credit',label:'Controlled credit model',isInstance:true}]});assert.equal(url,'https://controlled-credit.test/v1/messages');calls.push(JSON.parse(String(init?.body)));return Response.json({id:'controlled',type:'message',role:'assistant',model:'controlled-credit',content:[{type:'tool_use',id:'controlled-tool',name:toolName,input:output}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:10,output_tokens:10}});};
+ globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled-credit',label:'Controlled credit model',isInstance:true}]});assert.equal(url,'https://controlled-credit.test/v1/messages');calls.push(JSON.parse(String(init?.body)));return Response.json({id:'controlled',type:'message',role:'assistant',model:'controlled-credit',content:[{type:'tool_use',id:'controlled-tool',name:toolName,input:accountedResult(calls.at(-1),output)}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:10,output_tokens:10}});};
  try{await run(calls,(value,name)=>{output=value;if(name)toolName=name;});}finally{globalThis.fetch=original;if(base===undefined)delete process.env.TEABLE_AI_API_BASE_URL;else process.env.TEABLE_AI_API_BASE_URL=base;if(key===undefined)delete process.env.TEABLE_AI_API_KEY;else process.env.TEABLE_AI_API_KEY=key;}
 }
 
 test('credit-powered report generation receives the format and specifics and rejects a missing or wrong report without retry',async()=>{
- await mockCreditCalls(async(calls,setOutput)=>{const saved=await generateBriefing(mission(),context);assert.equal(saved.result.formattedReport?.format,'Decision Paper');assert.equal(saved.billing,'tracegrid-axiomforge');assert.equal(calls.length,1);assert.match(JSON.stringify(calls[0].messages),/operations director/);assert.match(JSON.stringify(calls[0].messages),/Decision Required/);assert(calls[0].tools[0].input_schema.required.includes('formattedReport'));
+ await mockCreditCalls(async(calls,setOutput)=>{const saved=await generateBriefing(mission(),context);assert.equal(saved.result.formattedReport?.format,'Decision Paper');assert.equal(saved.billing,'tracegrid-axiomforge');assert.equal(calls.length,1);assert.match(JSON.stringify(calls[0].messages),/operations director/);assert.match(JSON.stringify(calls[0].messages),/Decision Required/);assert(calls[0].tools[0].input_schema.properties.result.required.includes('formattedReport'));
   setOutput(briefing);await assert.rejects(()=>generateBriefing(mission(),context),/selected deliverable/);assert.equal(calls.length,2);
   setOutput({...briefing,formattedReport:formatted('Talking Points')});await assert.rejects(()=>generateBriefing(mission(),context),/selected deliverable/);assert.equal(calls.length,3);
  });
@@ -95,7 +96,7 @@ test('credit-powered report generation receives the format and specifics and rej
 
 test('Conductor consolidation and QA receive format guidance, original scope and governed run context',async()=>{
  await mockCreditCalls(async(calls,setOutput)=>{const current=mission();const cognitive:CognitiveContext={agent:{id:'a1',name:'Mission Conductor',task:'Consolidate the requested intelligence.',expertise:['Analysis'],status:'ready',toolIds:[]},input:localMissionInput(current),mission:current,review:context.review,configuration:context.configuration,signal:AbortSignal.timeout(20000)};
-  setOutput(report('Decision Paper'),'record_stage');const result=await conductorClients.generate('consolidate',{evidence:context.evidence},cognitive);verifyConsolidation(cognitive.input,[{id:'e1'}],result);assert(calls[0].tools[0].input_schema.required.includes('formattedReport'));assert.match(calls[0].system,/Decision Required/);assert.match(calls[0].system,/Independent QA must review both/);assert.match(JSON.stringify(calls[0].messages),/mandatoryLearning/);assert(!calls[0].system.includes(current.expectedDeliverable!.specifics));assert.equal(JSON.parse(calls[0].messages[0].content).input.missionRequest.expectedDeliverable.specifics,current.expectedDeliverable!.specifics);
-  setOutput({passed:true,issues:[],evidenceIds:['e1']});await conductorClients.generate('qa',{result},cognitive);assert(!calls[1].tools[0].input_schema.required.includes('formattedReport'));assert.match(calls[1].system,/Decision Paper/);assert.deepEqual(JSON.parse(calls[1].messages[0].content).input.features,{evidence:true});
+  setOutput(report('Decision Paper'),'record_stage');const result=await conductorClients.generate('consolidate',{evidence:context.evidence},cognitive);verifyConsolidation(cognitive.input,[{id:'e1'}],result);assert(calls[0].tools[0].input_schema.properties.result.required.includes('formattedReport'));assert.match(calls[0].system,/Decision Required/);assert.match(calls[0].system,/Independent QA must review both/);assert.match(JSON.stringify(calls[0].messages),/mandatoryLearning/);assert(!calls[0].system.includes(current.expectedDeliverable!.specifics));assert.equal(JSON.parse(calls[0].messages[0].content.split('\nINTAKE ACCOUNTING INDEX:')[0]).input.missionRequest.expectedDeliverable.specifics,current.expectedDeliverable!.specifics);
+  setOutput({passed:true,issues:[],evidenceIds:['e1']});await conductorClients.generate('qa',{result},cognitive);assert(!calls[1].tools[0].input_schema.properties.result.required.includes('formattedReport'));assert.match(calls[1].system,/Decision Paper/);assert.deepEqual(JSON.parse(calls[1].messages[0].content.split('\nINTAKE ACCOUNTING INDEX:')[0]).input.features,{evidence:true});
  });
 });

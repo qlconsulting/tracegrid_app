@@ -16,7 +16,6 @@ import { SourceScope } from '@/components/tracegrid/intake/SourceScope';
 import { prefillFields } from '@/lib/tracegrid/intake/prefill-contracts';
 import { executionRequestText } from '@/lib/tracegrid/intake/qualification';
 import { missionReadinessErrors } from '@/lib/tracegrid/intake/draft';
-import { chatText } from '@/lib/tracegrid/intake/chat-prefill';
 import { readApiJson } from '@/lib/tracegrid/api-response';
 import { RefinementReview } from '@/components/tracegrid/intake/RefinementReview';
 import { intakeFingerprint } from '@/lib/tracegrid/intake/draft';
@@ -59,7 +58,7 @@ export default function MissionIntake(){
  }
  async function initializeCollection(event,planOnly=false){
   event.preventDefault();if(launching.current||intakeBusy||saving||!ready||refinementPending)return;setShowRequirements(true);setError('');
-  if(requirements.length&&!pendingStart.current&&(planOnly||chatText(mission).trim().length<10))return;
+  if(requirements.length&&!pendingStart.current&&planOnly)return;
   launching.current=true;setIsGenerating(true);
   try{
    if(planOnly){const parsed=missionSchema.parse(mission.intake?{...mission,description:executionRequestText(mission)}:mission);const plan=await requestIntelligence('plan',parsed);await savePlan(plan);toast.success('Plan ready. Collection has not started.');router.push('/planner');return;}

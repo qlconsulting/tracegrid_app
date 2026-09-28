@@ -30,6 +30,17 @@
 /automation/gridicon-weekly.mjs @qlconsulting
 /tests/tracegrid-gridicon-lock.test.ts @qlconsulting
 
+/lib/tracegrid/governance/intake-context.ts @qlconsulting
+/lib/tracegrid/intake/empty-mission.ts @qlconsulting
+/lib/tracegrid/chat/credit-response.ts @qlconsulting
+/lib/tracegrid/chat/context-tools.ts @qlconsulting
+/tests/tracegrid-intake-context-lock.test.ts @qlconsulting
+/tests/tracegrid-intake-context.test.ts @qlconsulting
+/lib/tracegrid/governance/mission-tool-containment.ts @qlconsulting
+/tests/tracegrid-mission-tool-containment-lock.test.ts @qlconsulting
+/lib/tracegrid/governance/split-ops.ts @qlconsulting
+/tests/tracegrid-split-ops-lock.test.ts @qlconsulting
+
 /docs/governance/ @qlconsulting
 /.cursor/rules/ @qlconsulting
 /.github/ @qlconsulting

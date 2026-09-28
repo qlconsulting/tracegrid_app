@@ -1,3 +1,4 @@
+import type { ContextToolRead } from '../chat/context-tools';
 import { SOURCE_TEXT_LIMIT } from './source-content';
 import { z } from 'zod';
 import { prefillFields,sourceReviewSchema,chatUpdatesSchema,type SourceReview } from './prefill-contracts';
@@ -28,4 +29,4 @@ export const intakeSettingsSchema=z.object({
 }).strict();
 export type Qualification=z.infer<typeof qualificationSchema>;
 export type PromptArtifact=z.infer<typeof promptArtifactSchema>;
-export type StoredIntakeOperation={id:string;subject:string;digest:string;sourceReviewContractVersion?:number;intakeReviewContractVersion?:number;preparedDigest?:string;refinedDigest?:string;acceptedAt?:string;operation:'review'|'prompt'|'source-review'|'cues'|'optimize';sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};
+export type StoredIntakeOperation={contextReads?:ContextToolRead[];id:string;subject:string;digest:string;sourceReviewContractVersion?:number;intakeReviewContractVersion?:number;preparedDigest?:string;refinedDigest?:string;acceptedAt?:string;operation:'review'|'prompt'|'source-review'|'cues'|'optimize';sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};

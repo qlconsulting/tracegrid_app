@@ -24,14 +24,14 @@ export function GeneratedPlan({ plan }: { plan: SavedPlan }) {
             <div className="space-y-3 text-sm">
               <div className="flex justify-between text-slate-300"><span>Collection Phase</span><span className="text-cyan-400">Plan ready</span></div>
               <div className="flex justify-between text-slate-300"><span>Requirements</span><span className="text-white">{plan.result.requirements.length} defined</span></div>
-              <div className="flex justify-between text-slate-300"><span>Priority</span><span className="text-white">{plan.mission.priority}</span></div>
-              <div className="flex justify-between text-slate-300"><span>Confidence target</span><span className="text-white">{plan.mission.confidence}%</span></div>
+              <div className="flex justify-between text-slate-300"><span>Priority</span><span className="text-white">{plan.mission.priority??'Not set'}</span></div>
+              <div className="flex justify-between text-slate-300"><span>Confidence target</span><span className="text-white">{plan.mission.confidence===null?'Not set':`${plan.mission.confidence}%`}</span></div>
             </div>
             <div className="mt-5 border-t border-slate-800 pt-4 text-xs text-slate-500">The Conductor selects agents and connected tools for each mission. Fixed per-agent tool setup is not required.</div>
           </div>
           <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-medium text-cyan-300"><Sparkles size={14} /> TraceGrid intelligence</div>
-            <p className="text-xs text-slate-400">{plan.modelLabel}</p>
+            <p className="text-xs text-slate-400">Mission Conductor</p>
             <p className="mt-1 text-xs text-slate-500">{new Date(plan.generatedAt).toLocaleString()}</p>
           </div>
           <Link href="/mission" className="block text-sm text-cyan-400 hover:text-cyan-300">Edit mission parameters <ArrowRight className="ml-1 inline" size={14} /></Link>

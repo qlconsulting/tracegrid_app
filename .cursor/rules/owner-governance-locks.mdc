@@ -15,6 +15,9 @@ Repository owner Quintin (`quintin@tracegrid.ai`, the `AUTHORIZED_EMAIL` in `lib
 | Command tool authority | `lib/tracegrid/governance/command-tool-authority.ts` | `tests/tracegrid-command-tool-authority-lock.test.ts` |
 | Intake gates | The files listed in `docs/governance/intake-gates-lock.md` | `tests/tracegrid-intake-gates-lock.test.ts` |
 | GRIDICON | The files listed in `docs/governance/gridicon-lock.md` | `tests/tracegrid-gridicon-lock.test.ts` |
+| Complete intake and chat context | The files listed in `docs/governance/intake-context-lock.md` | `tests/tracegrid-intake-context-lock.test.ts` |
+| Mission tool containment | `lib/tracegrid/governance/mission-tool-containment.ts` | `tests/tracegrid-mission-tool-containment-lock.test.ts` |
+| Split operations | `lib/tracegrid/governance/split-ops.ts` | `tests/tracegrid-split-ops-lock.test.ts` |
 
 ## Rules for every agent
 

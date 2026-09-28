@@ -21,7 +21,7 @@ import { readApiJson } from '../lib/tracegrid/api-response';
 const draft = missionSchema.parse({ ...initialWorkspace.draft,
   name: 'Assess ferry maintenance', description: 'Determine whether planned ferry maintenance will affect commuter service and identify alternate routes.',
   priority: 'High', startDate: '2026-09-01', endDate: '2026-09-30', timeZone: 'America/Los_Angeles', focus: ['News'], confidence: 80,
-  features: { evidence: true, validation: true }, intake: { axiomEnabled: false, details: {
+  sourceScope:{mode:'selected',sources:['web'],explicit:true},features: { evidence: true, validation: true }, intake: { axiomEnabled: false, details: {
     who: 'Seattle ferry commuters', what: 'planned maintenance impacts', when: 'during September 2026', where: 'Seattle region', why: 'support a service continuity decision',
   } },
 });

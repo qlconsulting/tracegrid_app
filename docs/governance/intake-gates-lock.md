@@ -81,6 +81,10 @@ Generate explicitly replaces the editable description. A separate original descr
 
 The affected hashes, including the new description helper, are recorded in the accompanying lock test. `axiom-forge-optimize/2`, its source hash and runtime fingerprint are unchanged. That formula still adds only its separate brief, which never counts as evidence or completeness. This request does not approve future unrelated governance changes.
 
+## Owner-requested complete intake and chat — 2026-09-28
+
+Quintin's current request explicitly authorizes considering all supplied intake while applying only relevant, applicable information; inactive initial selections; substantive credit-backed contextual chat; and a hard governance lock for this behavior. This narrowly approves nullable priority/confidence, empty source/output/format defaults and clearing, preserved human edits and deliberate blanks, preserved model answers alongside server-derived readiness, source-review contract 9 and intake-review contract 8, and complete-context accounting at the existing generation callers. Missing accounting and unqualified reference application are rejected. The reporting verb `reports` is excluded from subject keywords, matching the already-excluded `reported`/`announced` forms; a shared reporting verb cannot connect unrelated subjects. Original source text, semantic grounding, coherent objectives and the three-of-five gate remain required. The related lock is documented in `docs/governance/intake-context-lock.md`.
+
 ## Non-goals
 
 The lock does not:

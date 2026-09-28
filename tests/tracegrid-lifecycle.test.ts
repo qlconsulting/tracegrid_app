@@ -18,7 +18,7 @@ import {hasReviewedMissionResult} from '../lib/tracegrid/conductor/outcome';
 import {verifyCollectedEvidence} from '../lib/tracegrid/conductor/service';
 import type {Mission} from '../lib/tracegrid/intelligence-types';
 const caller=traceGridCaller(administrator);
-const mission:Mission={...structuredClone(initialWorkspace.draft),name:'Isolated lifecycle verification',description:'Assess public records for this mission only; preserve source evidence.',focus:['Corporate'],keywords:['supply chain','public filing'],sourceScope:{mode:'selected',sources:['web'],explicit:true}};
+const mission:Mission={...structuredClone(initialWorkspace.draft),features:{evidence:true},name:'Isolated lifecycle verification',description:'Assess public records for this mission only; preserve source evidence.',focus:['Corporate'],keywords:['supply chain','public filing'],sourceScope:{mode:'selected',sources:['web'],explicit:true}};
 function database(options:{queue?:boolean;directory?:string}={}){
  const rows:Commit[]=[seedCommit()];const operations:string[]=[];let fail=false,loseAck=false;
  const base:Journal={async head(){return structuredClone(rows.at(-1)!);},async append(commit,operation){if(fail)throw Error('Storage unavailable');if(commit.version!==rows.at(-1)!.version+1)throw Error('CAS conflict');operations.push(operation);rows.push(structuredClone(commit));if(loseAck)throw Error('Lost acknowledgement');},async completions(){return rows.flatMap(row=>row.completion?[row.completion]:[]);}};

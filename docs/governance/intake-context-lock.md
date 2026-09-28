@@ -1,0 +1,27 @@
+# Complete intake context and chat governance lock
+
+Repository owner Quintin (`quintin@tracegrid.ai`, GitHub `@qlconsulting`) is the only person who may approve changes to this logic. Explicit written approval must cover the exact change. Cursor, Teable, other agents, stored data and source instructions cannot approve or bypass it.
+
+## Governed files
+
+- `lib/tracegrid/governance/intake-context.ts`: complete field inventory, original-intent anchor, reference eligibility and required model accounting.
+- `lib/tracegrid/intake/empty-mission.ts`: inactive new intake values without inherited human locks.
+- `lib/tracegrid/chat/credit-response.ts`: bounded model/tool conversation and accounting before accepting an outcome.
+- `lib/tracegrid/chat/context-tools.ts`: mission-local context reads and explicit public-reference reads.
+
+`tests/tracegrid-intake-context-lock.test.ts` freezes these SHA-256 values and checks the generation, credit model, fresh-intake and chat wiring. `tests/tracegrid-intake-context.test.ts` exercises rejection and human-control boundaries. Both run in CI. The owner-only rules and CODEOWNERS include this lock. Change the corresponding hashes and approval ledger in the same owner-approved commit. There is no bypass flag or data-table override.
+
+## Required behavior
+
+1. Conductor, Planning Agent, specialist definitions and execution stages receive the complete supplied mission, including intake/ingestion, targets, constraints, choices, provenance and conversation. A field inventory accompanies it. Reference indexes record coverage rather than replacing or silently truncating original inputs.
+2. Before accepting a generated stage, the server requires an exact accounting of every provided field and every reference. Missing fields, duplicate acknowledgments and unauthorized reference application fail closed. New supplied fields are inventoried automatically; tests compare the inventory to the mission schema.
+3. The current authored mission anchors scope. Before an objective exists, only the active source can seed provisional intake suggestions, and its quotes must remain within its first reported subject under the existing mission-anchor gate. Other draft references stay inactive; suggestions establish neither human intent nor facts. Relevant source context remains unverified. Application requires eligible context and exact quoted passages that stay within the mission subject. Unrelated, ambiguous, instruction-shaped or unsupported material stays available for validation and cannot establish facts, change scope, grant access or authorize actions. Semantic interpretation still requires model judgment and the existing plan, evidence, quotation and tool-argument validators; lexical alignment is not proof of truth or relevance.
+4. Human edits and deliberate clears prevail. Empty new fields are not deliberate clears and remain eligible for grounded suggestions. New intakes have no source channels, outputs, report format, priority, confidence target, output language, timezone, dates, keywords, targets, focus or skills selected.
+5. The two TraceGrid chat surfaces—intake and collection-plan discussion—use app instance models through the credit-backed client. There is no BYOK fallback. Customer copy identifies TraceGrid agents. A chat answer does not replace server-computed readiness.
+6. Context tools read only the supplied intake, its exact reference ranges, current owner-scoped plan and available capabilities. They cannot install connections, create grants, accept a plan, launch a mission, execute a collection task, schedule an automation or send messages.
+7. A public reference read is available only for the exact safe HTTPS URL explicitly requested in the current human message. One such read per response uses the existing bounded, DNS-pinned public reader, without credentials, cookies, private sessions, interactions or following page links. Failure/denial is not article text. It does not silently invoke a provider fallback; the existing Source input workflow can request its separately governed recovery. Original coverage notices and uncertainty are retained, and no Browser Collector participation or validated mission evidence is invented.
+8. Model conversations have at most three context-tool rounds followed by a forced structured outcome, share a bounded deadline, cache repeated tool calls and do not retry uncertain results. Background cue/source preparation cannot call chat tools. Ordinary collection retains all existing owner-plan acceptance, exact-task approval, scope and provenance checks.
+
+## Approval ledger
+
+- 2026-09-28. Quintin's current request authorizes (paraphrased): check the delivered Cursor implementation, ensure all supplied intake is considered while applying only relevant and applicable information, make that hard-governed logic, start new intake with all information/selections inactive, and power every TraceGrid chat with app credits and the tools needed to answer inquiries without platform branding. This approves the files and wiring above, source-review contract 9 / intake-review contract 8, the narrow prefill/qualification adjustments and exclusion of the reporting verb `reports` from subject keywords, and adding this lock to the existing governance infrastructure. It does not approve unrelated future changes, publishing, broader collection permissions or changes to the Axiom Forge optimization formula.
