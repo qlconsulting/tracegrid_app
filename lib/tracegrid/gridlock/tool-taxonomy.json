@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "note": "Migration map that fills the Mission Tool Map's Abstract_MCP_Category for every row. Only the tool map sync and the migration read this file; GRIDLOCK's gateway never does, so it knows categories, not servers. A row is categorized by the first rule that applies: its tool key pattern, its server in 'servers', its registry cluster in 'clusters', the category whose 'keywords' its provider, name and capability text use most, then 'default'. New registry servers need no edit: their cluster decides.",
+  "categories": [
+    {"id": "GEOPOLITICAL_RISK", "label": "Geopolitical risk", "description": "Country, government, conflict and demographic context."},
+    {"id": "OPEN_WEB_INTEL", "label": "Open web intelligence", "description": "Search, crawling, browsing and public online sources."},
+    {"id": "REALTIME_MONITORING", "label": "Real-time monitoring", "description": "Live news, event feeds and development indicators."},
+    {"id": "CORPORATE_REGISTRY", "label": "Corporate registry", "description": "Company registries, filings and business records."},
+    {"id": "PEOPLE_SOURCING", "label": "People sourcing", "description": "People search, professional profiles, contacts and exposure."},
+    {"id": "POLICY_RESEARCH", "label": "Policy research", "description": "Legislation, policy and scholarly literature."},
+    {"id": "BOOKS_WIKI", "label": "Books and wiki", "description": "Book catalogs, bibliographic records and internal knowledge bases."},
+    {"id": "FINANCIAL_MARKETS", "label": "Financial markets", "description": "Prices, fundamentals, holdings and macroeconomic series."},
+    {"id": "CRIME_PUBLIC_SAFETY", "label": "Crime and public safety", "description": "Crime statistics, incidents and public-safety telemetry."},
+    {"id": "INFORMATION_INTEGRITY", "label": "Information integrity", "description": "Fact-checking, source credibility and validation."},
+    {"id": "MEDIA_EXTRACTION", "label": "Media extraction", "description": "Extraction and production of documents, images, audio and video."}
+  ],
+  "toolKeys": {
+    "OPEN_WEB_INTEL": ["provider_rtrvr-mcp:*", "provider_notte-mcp:*"],
+    "MEDIA_EXTRACTION": ["provider_miromiro-mcp:*"]
+  },
+  "servers": {
+    "GEOPOLITICAL_RISK": ["world-intel-mcp", "govinfo-mcp", "census-mcp"],
+    "OPEN_WEB_INTEL": ["exa-mcp", "parallel-search-mcp", "perplexity-mcp", "crawlbase-mcp", "rtrvr-mcp", "notte-mcp"],
+    "REALTIME_MONITORING": ["newsmcp", "worldmonitor", "worldbank-data360-mcp", "newzai"],
+    "CORPORATE_REGISTRY": ["sec-edgar-xbrlkit", "apify-business-mcp", "opencorporates-mcp", "getregdata-mcp"],
+    "PEOPLE_SOURCING": ["pearch-mcp", "google-people-mcp", "herohunt-mcp", "linkedin-session-mcp", "apollo-mcp", "databroker-optout-mcp"],
+    "POLICY_RESEARCH": ["legismcp", "arxiv-mcp", "pubmed-mcp", "google-scholar-mcp"],
+    "BOOKS_WIKI": ["open-library-engine-mcp", "openlibrary-metadata-mcp", "lobehub-biblio-mcp", "bookstack-mcp"],
+    "FINANCIAL_MARKETS": ["mcprice-mcp", "yahoo-finance-mcp", "alpha-vantage-mcp", "tiingo-mcp", "marketstack-mcp"],
+    "CRIME_PUBLIC_SAFETY": ["fbi-cde-mcp", "fbi-nibrs-mcp", "shadowbroker-mcp", "crime-life-tracker-mcp"],
+    "INFORMATION_INTEGRITY": ["cred1-mcp", "news-fact-checker-mcp", "crewai-fact-verification-mcp", "research-validator-mcp", "simple-fact-checker-mcp"],
+    "MEDIA_EXTRACTION": ["miromiro-mcp"]
+  },
+  "clusters": {
+    "geopolitical-risk": "GEOPOLITICAL_RISK",
+    "open-web-intelligence": "OPEN_WEB_INTEL",
+    "realtime-situational": "REALTIME_MONITORING",
+    "corporate-due-diligence": "CORPORATE_REGISTRY",
+    "people-osint": "PEOPLE_SOURCING",
+    "policy-research": "POLICY_RESEARCH",
+    "literary-repository": "BOOKS_WIKI",
+    "financial-markets": "FINANCIAL_MARKETS",
+    "crime-public-safety": "CRIME_PUBLIC_SAFETY",
+    "information-integrity": "INFORMATION_INTEGRITY",
+    "artifact-media": "MEDIA_EXTRACTION",
+    "social-signals": "OPEN_WEB_INTEL"
+  },
+  "keywords": {
+    "GEOPOLITICAL_RISK": ["geopolitical", "country", "sanction", "conflict", "government", "census", "election", "federal register"],
+    "OPEN_WEB_INTEL": ["search", "crawl", "scrape", "browser", "web", "website", "social", "creator"],
+    "REALTIME_MONITORING": ["news", "breaking", "live", "feed", "headline", "event"],
+    "CORPORATE_REGISTRY": ["company", "corporate", "registry", "filing", "business", "incorporation"],
+    "PEOPLE_SOURCING": ["people", "person", "profile", "contact", "linkedin", "candidate", "prospect"],
+    "POLICY_RESEARCH": ["policy", "legislation", "bill", "paper", "scholar", "journal", "research"],
+    "BOOKS_WIKI": ["book", "isbn", "library", "author", "wiki", "bookstack"],
+    "FINANCIAL_MARKETS": ["stock", "market", "price", "finance", "earnings", "ticker", "fund"],
+    "CRIME_PUBLIC_SAFETY": ["crime", "police", "incident", "safety", "flight", "vessel", "telemetry"],
+    "INFORMATION_INTEGRITY": ["fact", "verify", "credibility", "validation", "claim", "compliance"],
+    "MEDIA_EXTRACTION": ["image", "video", "audio", "transcript", "render", "screenshot", "extract", "speech"]
+  },
+  "default": "OPEN_WEB_INTEL"
+}
