@@ -153,6 +153,8 @@ class Entry:
             return "curated"
         if self.ratings.get("doctrine", 0.0) > 0:
             return "doctrine"
+        if self.ratings.get("calibration", 0.0) > 0:
+            return "calibrated"
         return "observed" if "observed" in self.ratings else "candidate"
 
     @property
@@ -191,6 +193,18 @@ def load_catalog(path: Path = CATALOG_PATH) -> dict[str, dict]:
 
 def load_pins(path: Path = PINS_PATH) -> dict[str, dict]:
     return json.loads(path.read_text())["providers"] if path.exists() else {}
+
+
+CALIBRATION_PATH = DATA / "calibration" / "corpus.json"
+# A calibrated term recurs in at least two of one capability's generated asks and in no other capability's; one that
+# recurs in three identifies the capability alone, like a seed.
+CALIBRATION_MIN_ASKS = 2
+CALIBRATION_SEED_ASKS = 3
+
+
+def load_calibration(path: Path = CALIBRATION_PATH) -> dict[str, dict[str, list[str]]]:
+    """The owner-authorized calibration corpus: generated asks and vocabulary per capability (see ``calibration_terms``)."""
+    return json.loads(path.read_text()) if path.exists() else {}
 
 
 def load_registry(path: Path = REGISTRY_PATH) -> dict:
@@ -398,8 +412,56 @@ def doctrine_weights(doctrine: list[dict], known: set[str]) -> dict[str, dict[st
     return weights
 
 
+def calibration_terms(corpus: dict[str, dict[str, list[str]]], capabilities: list[Capability], doctrine: list[dict]) -> dict[str, dict[str, float]]:
+    """Terms learned from the owner-authorized calibration corpus: words and word pairs that recur in one capability's
+    generated asks and appear in no other capability's, and vocabulary entries that one capability lists and no other
+    capability's asks use. A term people already placed (a curated seed or paraphrase, a doctrinal or anti term) or a
+    held-out test phrase is never learned, so calibration only adds vocabulary."""
+    ids = {capability.id for capability in capabilities}
+    asks, vocabulary = corpus.get("asks", {}), corpus.get("vocabulary", {})
+    noise = STOP_WORDS | GENERIC | GENERIC_VERBS | MODIFIERS | PLUMBING
+    counts: dict[str, Counter[str]] = defaultdict(Counter)
+    for capability_id, texts in sorted(asks.items()):
+        if capability_id not in ids:
+            continue
+        for text in texts:
+            words = [singular(word) for word in tokenize(text)]
+            kept = [word if word.isalpha() and len(word) >= 3 and word not in noise else "" for word in words]
+            grams = {word for word in kept if word} | {f"{first} {second}" for first, second in zip(kept, kept[1:]) if first and second}
+            for gram in grams:
+                counts[gram][capability_id] += 1
+    placed = {term for capability in capabilities for term in (*capability.seeds, *capability.paraphrases, *(term for term, _ in capability.anti))}
+    placed |= {term_key(term) for item in doctrine for term in (item["term"], *item.get("aliases", ()))}
+    heldout_path = DATA / "eval" / "heldout-paraphrases.json"
+    heldout = {term_key(phrase) for phrases in json.loads(heldout_path.read_text())["paraphrases"].values() for phrase in phrases} if heldout_path.exists() else set()
+    found: dict[str, dict[str, float]] = {}
+    for gram, by_capability in sorted(counts.items()):
+        if len(by_capability) != 1 or gram in placed or gram in heldout:
+            continue
+        capability_id, seen = next(iter(by_capability.items()))
+        if seen >= CALIBRATION_MIN_ASKS:
+            found[gram] = {capability_id: 4.0 if seen >= CALIBRATION_SEED_ASKS else 3.0}
+    spoken = {capability_id: [f" {term_key(text)} " for text in texts] for capability_id, texts in asks.items()}
+    listed: dict[str, set[str]] = defaultdict(set)
+    for capability_id, terms in vocabulary.items():
+        for term in terms:
+            if capability_id in ids:
+                listed[term_key(term)].add(capability_id)
+    for term, owners in sorted(listed.items()):
+        words = term.split()
+        if len(owners) != 1 or term in placed or term in heldout or not words or all(word in noise for word in words):
+            continue
+        capability_id = next(iter(owners))
+        if any(f" {term} " in text for other, texts in spoken.items() if other != capability_id for text in texts):
+            continue
+        own = sum(f" {term} " in text for text in spoken.get(capability_id, []))
+        found[term] = {capability_id: max(found.get(term, {}).get(capability_id, 0.0), 4.0 if own >= CALIBRATION_MIN_ASKS else 3.0)}
+    return found
+
+
 def stable_entries(capabilities: list[Capability], registry: dict, doctrine: list[dict],
-                   reviews: dict[tuple[str, str], list[float]]) -> tuple[list[Entry], list[Entry], list[Entry]]:
+                   reviews: dict[tuple[str, str], list[float]], calibrated: dict[str, dict[str, float]] | None = None
+                   ) -> tuple[list[Entry], list[Entry], list[Entry]]:
     """The routing lexicon's entries, from tool-agnostic sources only. Returns kept, flagged (curated terms the automatic
     raters dispute, kept and sent to review) and disputed (reviewed terms whose reviewers disagree, not kept)."""
     curated: dict[str, dict[str, float]] = defaultdict(dict)
@@ -409,8 +471,9 @@ def stable_entries(capabilities: list[Capability], registry: dict, doctrine: lis
         for term in capability.paraphrases:
             curated[term].setdefault(capability.id, 3.0)
     doctrinal = doctrine_weights(doctrine, {capability.id for capability in capabilities})
+    calibrated = calibrated or {}
     presence: dict[str, set[str]] = defaultdict(set)
-    for source in (curated, doctrinal):
+    for source in (curated, doctrinal, calibrated):
         for term, marks in source.items():
             presence[term].update(marks)
     for capability_id, term in reviews:
@@ -423,13 +486,16 @@ def stable_entries(capabilities: list[Capability], registry: dict, doctrine: lis
     for capability in capabilities:
         terms = {term for term, marks in curated.items() if capability.id in marks}
         terms |= {term for term, marks in doctrinal.items() if capability.id in marks}
+        terms |= {term for term, marks in calibrated.items() if capability.id in marks}
         terms |= {term for (capability_id, term) in reviews if capability_id == capability.id}
         for term in sorted(terms):
             ratings: dict[str, float] = {}
-            if capability.id in curated.get(term, {}):
-                ratings["curated"] = curated[term][capability.id]
+            learned = capability.id in calibrated.get(term, {})
+            if capability.id in curated.get(term, {}) or learned:
+                ratings["calibration" if learned else "curated"] = calibrated[term][capability.id] if learned else curated[term][capability.id]
                 ratings["specificity"] = round(4 * (1 - math.log(max(1, len(presence[term]))) / math.log(total)), 2)
-                vocabulary = vocabulary_rating(term, capability.id, own, shared)
+                # Calibration exists to add words the taxonomy lacks, so the taxonomy's vocabulary rater abstains on them.
+                vocabulary = None if learned else vocabulary_rating(term, capability.id, own, shared)
                 if vocabulary is not None:
                     ratings["vocabulary"] = vocabulary
             elif curated.get(term) and capability.id not in doctrinal.get(term, {}):
@@ -440,7 +506,8 @@ def stable_entries(capabilities: list[Capability], registry: dict, doctrine: lis
                 ratings[f"reviewer_{index}"] = score
             sources = [name for name, source in (("seed", curated.get(term, {}).get(capability.id) == 4.0),
                                                  ("paraphrase", curated.get(term, {}).get(capability.id) == 3.0),
-                                                 ("doctrine", capability.id in doctrinal.get(term, {}))) if source]
+                                                 ("doctrine", capability.id in doctrinal.get(term, {})),
+                                                 ("calibration corpus", learned)) if source]
             entry = Entry(term, capability.id, ratings, sources or ["review"])
             if entry.weight < KEEP_WEIGHT:
                 continue
@@ -666,6 +733,9 @@ def learned_entries(observations: list, capabilities: list[Capability], kept: li
     for capability in capabilities:
         for term in capability.seeds + capability.paraphrases:
             curated[term].add(capability.id)
+    for entry in kept:
+        if entry.status == "calibrated":
+            curated[entry.term].add(entry.capability)
     heldout_path = DATA / "eval" / "heldout-paraphrases.json"
     heldout = {term_key(phrase) for phrases in json.loads(heldout_path.read_text())["paraphrases"].values() for phrase in phrases} if heldout_path.exists() else set()
 
@@ -691,13 +761,16 @@ def learned_entries(observations: list, capabilities: list[Capability], kept: li
 
 def build(catalog: dict[str, dict], capabilities: list[Capability], reviews: dict[tuple[str, str], list[float]] | None = None,
           registry: dict | None = None, app: dict[str, dict] | None = None, withheld: dict[str, list[str]] | None = None,
-          doctrine: list[dict] | None = None, pins: dict[str, dict] | None = None, observations: list | None = None) -> Build:
+          doctrine: list[dict] | None = None, pins: dict[str, dict] | None = None, observations: list | None = None,
+          calibration: dict[str, list[str]] | None = None) -> Build:
     """``catalog`` is what the tools expose (see ``effective_catalog``); ``withheld`` lists what the app keeps back;
-    ``observations`` is the mission-run ledger."""
+    ``observations`` is the mission-run ledger; ``calibration`` is the calibration corpus (by default the saved one)."""
     reviews = reviews or {}
     registry = registry or load_registry()
     app = app or {}
-    kept, flagged, disputed = stable_entries(capabilities, registry, doctrine if doctrine is not None else load_doctrine(), reviews)
+    doctrine = doctrine if doctrine is not None else load_doctrine()
+    calibrated = calibration_terms(load_calibration() if calibration is None else calibration, capabilities, doctrine)
+    kept, flagged, disputed = stable_entries(capabilities, registry, doctrine, reviews, calibrated)
     from .learning import policy_standard
     standard, safeguards = policy_standard()
     observed, waiting = learned_entries((observations or []) if standard != "frozen" else [], capabilities, kept, reviews)

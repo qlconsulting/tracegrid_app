@@ -1,9 +1,9 @@
 """Large-scale stress simulation of the GRIDLOCK formula on generated missions.
 
 It measures stability across conditions and surfaces systematic failures (capabilities most often missed or added).
-It cannot pass the gold test: generated missions come from GRIDLOCK's own taxonomy, so only real past missions
-labelled by the owner can show real-world accuracy. Nothing here changes the lexicon; fixes go through the word and
-methodology policy.
+Its mix (``PLAN``) also defines the simulated gold set that gates initial implementation (``calibrate``); only real
+missions labelled by the owner can show real-world accuracy. Nothing here changes the lexicon; fixes go through the
+word and methodology policy.
 """
 from __future__ import annotations
 

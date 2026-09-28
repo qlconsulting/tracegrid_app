@@ -1,13 +1,13 @@
 # GRIDLOCK routing lexicon report
 
-Lexicon version `ffa98ea309a6`. Not approved for use yet: see the gates below.
+Lexicon version `8ce9f09e4059`. Not approved for use yet: see the gates below.
 
-- Capabilities: 53; routing terms: 846 (643 curated, 203 doctrine); anti terms: 2
+- Capabilities: 53; routing terms: 1612 (766 calibrated, 643 curated, 203 doctrine); anti terms: 2
 - Doctrinal terms: 103 entries with 221 forms; action classes: 20 with 218 verbs
 - Providers profiled: 75, including 8 reviewed REST APIs from the app's contracts; tools profiled: 1142
 - Documented tools TraceGrid withholds or blocks, left out: 18; account-management tools left unrouted: 46
-- Tool-mined candidate terms awaiting review: 16757; plumbing terms dropped: 17
-- Review sheet rows: 1032
+- Tool-mined candidate terms awaiting review: 16808; plumbing terms dropped: 19
+- Review sheet rows: 1060
 - Identifier patterns: arxiv_id, bill_number, cik, doi, email, isbn, linkedin_url, pmid, ticker
 
 ## Gates
@@ -20,66 +20,66 @@ Lexicon version `ffa98ea309a6`. Not approved for use yet: see the gates below.
 | Every capability has enough rated terms, including paraphrases | pass | At least 10 kept terms and 2 paraphrases each. Short: none. |
 | No heavy term spans unrelated domains | pass | Terms weighted 3 or more in two domains: none. |
 | Reviewers agree on every kept term | pass | 0 reviewed pairs whose reviewers disagree were left out; 0 curated or doctrinal terms the automatic raters dispute are kept and flagged for review. |
-| Owner and analysts have rated the review sheet | not yet | 0 of 1032 review rows rated (0%; target 80%). |
+| Owner and analysts have rated the review sheet | not yet | 0 of 1060 review rows rated (0%; target 80%). |
 | Accuracy on real past missions meets the target | not yet | No gold set yet. Add at least 100 past missions to data/routing/eval/gold-missions.jsonl. |
 
 ## Capabilities
 
 | Capability | Tools now | Terms | Paraphrases | Doctrinal | Strongest tools |
 | --- | --- | --- | --- | --- | --- |
-| `geo.country_risk` | 118 | 50 | 5 | 32 | world-intel-mcp/intel_sanctions_search, world-intel-mcp/intel_acled_events, world-intel-mcp/intel_news_feed |
-| `gov.federal_documents` | 3 | 13 | 4 | 0 | govinfo-mcp/searchGovInfo, govinfo-mcp/describePackageOrGranule, legismcp/daily-congressional-record |
-| `gov.census` | 6 | 14 | 4 | 2 | census-mcp/fetch-aggregate-data, census-mcp/search-data-tables, census-mcp/list-datasets |
-| `web.search` | 30 | 19 | 4 | 7 | exa-mcp/web_search_exa, exa-mcp/web_search_advanced_exa, parallel-search-mcp/web_search |
-| `web.answer` | 6 | 11 | 3 | 0 | fuse-mcp/deep_research_start, perplexity-mcp/perplexity_ask, perplexity-mcp/perplexity_reason |
-| `web.page_read` | 9 | 16 | 4 | 2 | notte-mcp/page_scrape, notte-mcp/scrape_from_html, search1api-mcp/sitemap |
-| `web.browser_session` | 40 | 12 | 2 | 0 | rtrvr-mcp/agent, rtrvr-mcp/scrape, rtrvr-mcp/cloud_agent |
-| `web.proxy_read` | 35 | 12 | 2 | 0 | notte-mcp/scrape_webpage, notte-mcp/session_start, crawlbase-mcp/crawl |
-| `news.events` | 6 | 18 | 4 | 6 | newsmcp/news, newsmcp/check_coverage, news-fact-checker-mcp/fact_check_headline |
-| `news.regional` | 5 | 20 | 3 | 11 | newzai/get_full_article, newzai/get_news_by_category, newzai/get_news_by_preference |
-| `threat.monitoring` | 75 | 72 | 4 | 46 | worldmonitor/get_natural_disasters, worldmonitor/get_conflict_events, worldmonitor/get_population_exposure |
-| `dev.indicators` | 17 | 16 | 3 | 5 | worldbank-data360-mcp/data360_search_indicators, world-intel-mcp/intel_world_bank_indicators, worldbank-data360-mcp/data360_get_data |
-| `ops.workspace` | 0 | 11 | 2 | 0 | none yet |
-| `corp.filings` | 21 | 18 | 4 | 0 | sec-edgar-xbrlkit/search_filings, world-intel-mcp/intel_sec_filings, yahoo-finance-mcp/get_financial_statement |
-| `corp.registry` | 6 | 23 | 3 | 10 | opencorporates-mcp/get_company, opencorporates-mcp/get_company_officers, opencorporates-mcp/get_company_filings |
-| `corp.litigation` | 37 | 14 | 3 | 0 | getregdata-mcp/regdata_austria_ediktsdatei, getregdata-mcp/regdata_germany_insolvency, getregdata-mcp/regdata_czech_isir_insolvency |
-| `corp.company_data` | 22 | 12 | 2 | 1 | apify-business-mcp/abort-actor-run, apify-business-mcp/apify--rag-web-browser, apify-business-mcp/apify--web-fetch |
-| `corp.ad_intelligence` | 40 | 11 | 2 | 0 | rival-ads-api/save-ad, rival-ads-api/create-folder, rival-ads-api/create-monitor |
-| `corp.seo_growth` | 16 | 12 | 3 | 0 | tracetify-mcp/backlink_directories, tracetify-mcp/research_backlinks, tracetify-mcp/gsc_overview |
-| `people.profiles` | 9 | 32 | 3 | 15 | linkedin-session-mcp/get_company_employees, pearch-mcp/search_company_leads, pearch-mcp/search_people |
-| `people.contacts` | 11 | 11 | 3 | 0 | apollo-mcp/apollo_contacts_create, google-people-mcp/search_contacts, google-people-mcp/search_directory_people |
-| `people.exposure` | 21 | 12 | 2 | 3 | databroker-optout-mcp/footprint_get_broker, databroker-optout-mcp/footprint_list_brokers, databroker-optout-mcp/footprint_add_person |
-| `people.journalists` | 0 | 10 | 2 | 0 | none yet |
-| `people.linkedin_actions` | 21 | 11 | 2 | 0 | exa-mcp/linkedin_search_exa, linkedin-session-mcp/connect_with_person, linkedin-session-mcp/get_company_employees |
-| `people.prospecting` | 24 | 12 | 2 | 0 | sitebeacon-api/get-crm-lead, sitebeacon-api/list-crm-leads, fuse-mcp/prospect_lists |
-| `policy.legislation` | 16 | 15 | 3 | 0 | legismcp/list-recent-bills, legismcp/analyze-bill, legismcp/get-bill |
-| `research.preprints` | 20 | 11 | 2 | 0 | arxiv-mcp/export_citations, arxiv-mcp/search_papers, arxiv-mcp/citation_graph |
-| `research.biomedical` | 12 | 14 | 2 | 0 | pubmed-mcp/pubmed_search_articles, pubmed-mcp/pubmed_fetch_articles, pubmed-mcp/pubmed_spell_check |
-| `research.citations` | 10 | 11 | 2 | 0 | google-scholar-mcp/get_author_profile, google-scholar-mcp/search_author, google-scholar-mcp/get_citations |
-| `research.academic_search` | 1 | 11 | 3 | 0 | paperguide-api/search |
-| `books.catalog` | 23 | 11 | 2 | 0 | openlibrary-metadata-mcp/openlibrary_search_books, openlibrary-metadata-mcp/openlibrary_get_edition, openlibrary-metadata-mcp/openlibrary_get_cover_url |
-| `wiki.internal` | 39 | 11 | 2 | 0 | bookstack-mcp/get_attachments, bookstack-mcp/get_books, bookstack-mcp/get_comments |
-| `fin.quotes` | 72 | 14 | 2 | 0 | marketstack-mcp/list_tickers, tiingo-mcp/get_stock_prices, marketstack-mcp/get_ticker_details |
-| `fin.technicals` | 39 | 12 | 2 | 0 | alpha-vantage-mcp/STOCH, alpha-vantage-mcp/MACD, alpha-vantage-mcp/RSI |
-| `fin.fundamentals` | 25 | 11 | 2 | 0 | mcprice-mcp/earnings_calendar, tiingo-mcp/get_dividends, world-intel-mcp/intel_earnings_calendar |
-| `fin.macro` | 13 | 11 | 2 | 0 | equibles-mcp/GetLatestEconomicIndicators, equibles-mcp/GetEconomicIndicator, equibles-mcp/SearchEconomicIndicators |
-| `fin.news` | 12 | 10 | 2 | 0 | alpha-vantage-mcp/NEWS_SENTIMENT, tiingo-mcp/get_news, mcprice-mcp/financial_news |
-| `crime.statistics` | 16 | 12 | 2 | 0 | fbi-cde-mcp/get_arrest_data, fbi-cde-mcp/get_hate_crime_data, fbi-cde-mcp/get_reference_data |
-| `crime.incidents` | 19 | 13 | 2 | 1 | fbi-cde-mcp/get_nibrs_data, fbi-nibrs-mcp/fbi_get_nibrs_breakdown, fbi-nibrs-mcp/fbi_get_agency_offenses |
-| `safety.telemetry` | 78 | 26 | 2 | 15 | shadowbroker-mcp/get_telemetry, shadowbroker-mcp/get_slow_telemetry, shadowbroker-mcp/place_pin |
-| `integrity.source_credibility` | 5 | 16 | 2 | 5 | cred1-mcp/check_domain, cred1-mcp/batch_check, cred1-mcp/get_categories |
-| `integrity.fact_check` | 7 | 25 | 2 | 14 | crewai-fact-verification-mcp/deep_fact_check, news-fact-checker-mcp/fact_check_headline, crewai-fact-verification-mcp/get_history_summary |
-| `integrity.research_validation` | 5 | 10 | 2 | 0 | research-validator-mcp/browse_page, research-validator-mcp/evidence_report, research-validator-mcp/list_providers |
-| `integrity.mcp_compliance` | 2 | 10 | 2 | 0 | mcp-spec-validator/mcp_compliance_test, mcp-spec-validator/mcp_compliance_explain |
-| `social.creators` | 0 | 11 | 2 | 1 | none yet |
-| `social.research` | 5 | 44 | 2 | 25 | search1api-mcp/trending, news-fact-checker-mcp/get_trending_topics, localtry-mcp/run_social_research |
-| `media.transcription` | 31 | 12 | 2 | 2 | anytospeech-mcp/transcription_create, anytospeech-mcp/transcription_summarize, blitzreels-mcp/media_transcript_get |
-| `media.speech` | 20 | 11 | 2 | 0 | narrateai-mcp/generate_narration_script, blitzreels-mcp/generation_voiceover_create, narrateai-mcp/narrate_video_full |
-| `media.video` | 38 | 10 | 2 | 0 | blitzreels-mcp/timeline_media_add, blitzreels-mcp/exports_start, blitzreels-mcp/generation_faceless_create |
-| `media.render` | 43 | 11 | 2 | 0 | crawlbase-mcp/crawl_screenshot, customjs-api/html-to-pdf, customjs-api/markdown-to-pdf |
-| `media.design_extraction` | 18 | 11 | 2 | 0 | miromiro-mcp/extract_design_tokens, miromiro-mcp/extract_svgs, miromiro-mcp/extract_fonts |
-| `media.social_content` | 34 | 10 | 2 | 0 | viralsky-mcp/generate_image, pixeldrive-mcp/generate_image, viralsky-api/generate-image |
-| `media.voice_practice` | 24 | 10 | 2 | 0 | toughtongue-mcp/create_scenario, toughtongue-mcp/create_scenario_access_token, toughtongue-mcp/create_self_scenario_access_token |
+| `geo.country_risk` | 112 | 75 | 5 | 32 | world-intel-mcp/intel_sanctions_search, world-intel-mcp/intel_acled_events, world-intel-mcp/intel_news_feed |
+| `gov.federal_documents` | 3 | 24 | 4 | 0 | govinfo-mcp/searchGovInfo, govinfo-mcp/describePackageOrGranule, legismcp/daily-congressional-record |
+| `gov.census` | 6 | 39 | 4 | 2 | census-mcp/fetch-aggregate-data, census-mcp/search-data-tables, census-mcp/list-datasets |
+| `web.search` | 29 | 24 | 4 | 7 | exa-mcp/web_search_exa, exa-mcp/web_search_advanced_exa, parallel-search-mcp/web_search |
+| `web.answer` | 6 | 20 | 3 | 0 | fuse-mcp/deep_research_start, perplexity-mcp/perplexity_ask, perplexity-mcp/perplexity_reason |
+| `web.page_read` | 7 | 24 | 4 | 2 | notte-mcp/page_scrape, notte-mcp/scrape_from_html, search1api-mcp/sitemap |
+| `web.browser_session` | 46 | 32 | 2 | 0 | rtrvr-mcp/agent, rtrvr-mcp/scrape, notte-mcp/scrape_webpage |
+| `web.proxy_read` | 35 | 38 | 2 | 0 | sec-edgar-xbrlkit/information_block, notte-mcp/session_start, crawlbase-mcp/crawl |
+| `news.events` | 5 | 30 | 4 | 6 | newsmcp/news, newsmcp/check_coverage, newzai/get_news_headlines |
+| `news.regional` | 5 | 31 | 3 | 11 | newzai/get_full_article, newzai/get_news_by_category, newzai/get_news_by_preference |
+| `threat.monitoring` | 70 | 94 | 4 | 46 | worldmonitor/get_natural_disasters, worldmonitor/get_conflict_events, worldmonitor/get_population_exposure |
+| `dev.indicators` | 16 | 35 | 3 | 5 | worldbank-data360-mcp/data360_search_indicators, world-intel-mcp/intel_world_bank_indicators, worldbank-data360-mcp/data360_get_data |
+| `ops.workspace` | 2 | 30 | 2 | 0 | shadowbroker-mcp/run_playbook, rival-ads-mcp/list_workspaces |
+| `corp.filings` | 20 | 30 | 4 | 0 | sec-edgar-xbrlkit/search_filings, world-intel-mcp/intel_sec_filings, sec-edgar-xbrlkit/disclosures |
+| `corp.registry` | 6 | 39 | 3 | 10 | opencorporates-mcp/get_company, opencorporates-mcp/get_company_officers, opencorporates-mcp/search_companies |
+| `corp.litigation` | 37 | 38 | 3 | 0 | getregdata-mcp/regdata_austria_ediktsdatei, getregdata-mcp/regdata_germany_insolvency, getregdata-mcp/regdata_czech_isir_insolvency |
+| `corp.company_data` | 19 | 17 | 2 | 1 | apify-business-mcp/abort-actor-run, apify-business-mcp/apify--web-fetch, apify-business-mcp/call-actor |
+| `corp.ad_intelligence` | 39 | 26 | 2 | 0 | rival-ads-api/list-saved-ads, rival-ads-api/workspace, rival-ads-mcp/get_monitor_ads |
+| `corp.seo_growth` | 20 | 29 | 3 | 0 | tracetify-mcp/research_keyword_volume, tracetify-mcp/research_backlinks, tracetify-mcp/backlink_directories |
+| `people.profiles` | 9 | 43 | 3 | 15 | pearch-mcp/search_people, linkedin-session-mcp/get_company_employees, pearch-mcp/search_company_leads |
+| `people.contacts` | 9 | 17 | 3 | 0 | apollo-mcp/apollo_contacts_create, google-people-mcp/search_contacts, google-people-mcp/search_directory_people |
+| `people.exposure` | 21 | 22 | 2 | 3 | databroker-optout-mcp/footprint_removal_status, databroker-optout-mcp/footprint_verify_removals, databroker-optout-mcp/footprint_broker_remove |
+| `people.journalists` | 0 | 21 | 2 | 0 | none yet |
+| `people.linkedin_actions` | 21 | 23 | 2 | 0 | exa-mcp/linkedin_search_exa, linkedin-session-mcp/connect_with_person, linkedin-session-mcp/get_company_employees |
+| `people.prospecting` | 26 | 28 | 2 | 0 | sitebeacon-api/get-crm-lead, sitebeacon-api/list-crm-leads, fuse-mcp/campaigns |
+| `policy.legislation` | 16 | 30 | 3 | 0 | legismcp/analyze-bill, legismcp/get-bill, legismcp/list-house-votes |
+| `research.preprints` | 20 | 22 | 2 | 0 | arxiv-mcp/export_citations, world-intel-mcp/intel_arxiv_papers, arxiv-mcp/citation_graph |
+| `research.biomedical` | 12 | 28 | 2 | 0 | pubmed-mcp/pubmed_search_articles, pubmed-mcp/pubmed_fetch_articles, pubmed-mcp/pubmed_spell_check |
+| `research.citations` | 10 | 19 | 2 | 0 | google-scholar-mcp/get_author_profile, google-scholar-mcp/get_citations, google-scholar-mcp/search_author |
+| `research.academic_search` | 1 | 29 | 3 | 0 | paperguide-api/search |
+| `books.catalog` | 23 | 23 | 2 | 0 | openlibrary-metadata-mcp/openlibrary_search_books, openlibrary-metadata-mcp/openlibrary_get_edition, openlibrary-metadata-mcp/openlibrary_get_cover_url |
+| `wiki.internal` | 41 | 22 | 2 | 0 | bookstack-mcp/get_attachments, bookstack-mcp/get_books, bookstack-mcp/get_comments |
+| `fin.quotes` | 72 | 26 | 2 | 0 | marketstack-mcp/list_tickers, tiingo-mcp/get_stock_prices, marketstack-mcp/get_ticker_details |
+| `fin.technicals` | 42 | 26 | 2 | 0 | alpha-vantage-mcp/STOCH, alpha-vantage-mcp/MACD, alpha-vantage-mcp/RSI |
+| `fin.fundamentals` | 26 | 26 | 2 | 0 | equibles-mcp/GetPutCallRatios, mcprice-mcp/earnings_calendar, tiingo-mcp/get_dividends |
+| `fin.macro` | 16 | 24 | 2 | 0 | equibles-mcp/GetLatestEconomicIndicators, equibles-mcp/GetEconomicIndicator, equibles-mcp/SearchEconomicIndicators |
+| `fin.news` | 12 | 30 | 2 | 0 | alpha-vantage-mcp/NEWS_SENTIMENT, tiingo-mcp/get_news, mcprice-mcp/financial_news |
+| `crime.statistics` | 17 | 24 | 2 | 0 | fbi-cde-mcp/get_arrest_data, fbi-cde-mcp/get_hate_crime_data, fbi-cde-mcp/get_crime_trends |
+| `crime.incidents` | 18 | 28 | 2 | 1 | fbi-cde-mcp/get_nibrs_data, fbi-nibrs-mcp/fbi_get_nibrs_breakdown, crime-life-tracker-mcp/get_incidents |
+| `safety.telemetry` | 78 | 51 | 2 | 15 | shadowbroker-mcp/find_flights, shadowbroker-mcp/find_ships, shadowbroker-mcp/get_entity_profile |
+| `integrity.source_credibility` | 5 | 31 | 2 | 5 | cred1-mcp/check_domain, cred1-mcp/batch_check, cred1-mcp/get_categories |
+| `integrity.fact_check` | 7 | 41 | 2 | 14 | news-fact-checker-mcp/fact_check_headline, crewai-fact-verification-mcp/deep_fact_check, crewai-fact-verification-mcp/get_history_summary |
+| `integrity.research_validation` | 5 | 30 | 2 | 0 | research-validator-mcp/browse_page, research-validator-mcp/evidence_report, research-validator-mcp/list_providers |
+| `integrity.mcp_compliance` | 2 | 25 | 2 | 0 | mcp-spec-validator/mcp_compliance_test, mcp-spec-validator/mcp_compliance_explain |
+| `social.creators` | 0 | 25 | 2 | 1 | none yet |
+| `social.research` | 5 | 65 | 2 | 25 | news-fact-checker-mcp/get_trending_topics, search1api-mcp/trending, localtry-mcp/run_social_research |
+| `media.transcription` | 30 | 23 | 2 | 2 | anytospeech-mcp/transcription_create, anytospeech-mcp/transcription_summarize, narrateai-mcp/transcribe_and_translate |
+| `media.speech` | 20 | 18 | 2 | 0 | narrateai-mcp/generate_narration_script, narrateai-mcp/narrate_batch, narrateai-mcp/narrate_video_full |
+| `media.video` | 38 | 24 | 2 | 0 | blitzreels-mcp/timeline_media_add, blitzreels-mcp/exports_start, blitzreels-mcp/generation_faceless_create |
+| `media.render` | 43 | 24 | 2 | 0 | crawlbase-mcp/crawl_screenshot, customjs-api/html-to-pdf, customjs-api/markdown-to-pdf |
+| `media.design_extraction` | 18 | 26 | 2 | 0 | miromiro-mcp/extract_design_tokens, miromiro-mcp/extract_brand, miromiro-mcp/extract_svgs |
+| `media.social_content` | 34 | 21 | 2 | 0 | viralsky-mcp/generate_thread, viralsky-api/generate-thread, viralsky-mcp/generate_image |
+| `media.voice_practice` | 25 | 22 | 2 | 0 | toughtongue-mcp/create_scenario, toughtongue-mcp/create_scenario_access_token, toughtongue-mcp/create_self_scenario_access_token |
 
 ## Providers needing attention
 

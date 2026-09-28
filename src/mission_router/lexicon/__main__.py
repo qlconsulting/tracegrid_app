@@ -1,4 +1,4 @@
-"""python3 -m mission_router.lexicon {build,evaluate,gold,template,explain,observe,learn-check} (run from ``src``)."""
+"""python3 -m mission_router.lexicon {build,evaluate,gold,gold-sim,template,explain,observe,learn-check} (run from ``src``)."""
 import argparse
 import json
 import sys
@@ -28,6 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     observe.add_argument("--subject", default="unknown", help="the owner's account; stored only as a one-way hash")
     observe.add_argument("--source", choices=("mission-run", "agent-execution"), default="mission-run")
     observe.add_argument("--unvalidated", action="store_true", help="validation did not accept the run; agent words from it are ignored")
+    simulated = commands.add_parser("gold-sim", help="score the frozen simulated gold set (proof-of-concept calibration)")
+    simulated.add_argument("--write", type=int, metavar="MISSIONS", help="generate and freeze a new simulated gold set of this size first")
     gate = commands.add_parser("learn-check", help="shadow-test learned terms; a passing set becomes the last validated standard, "
                                                     "otherwise the last one stays in force and this exits 1")
     gate.add_argument("--runs", type=int, default=1000)
@@ -55,6 +57,13 @@ def main(argv: list[str] | None = None) -> int:
         excluded = frozenset(word for target in inferred["searchTargets"] for word in build.tokenize(target["value"]))
         result = record(str(mission.get("id") or args.mission.stem), args.subject, text, args.served.split(","), router.vocabulary | router.known,
                         source=args.source, excluded=excluded, validated=not args.unvalidated).__dict__
+    elif args.command == "gold-sim":
+        from . import calibrate
+        if args.write:
+            calibrate.write_gold(args.write)
+        result = calibrate.evaluate()
+        print(json.dumps(result, indent=1))
+        return 0 if result["met"] else 1
     elif args.command == "learn-check":
         result = evaluate.learning_gate(args.runs, write=not args.no_write)
         print(json.dumps(result, indent=1))

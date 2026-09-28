@@ -10,8 +10,8 @@ geo.country_risk	election	3.49	0.55	candidate	no	tool:world-intel-mcp/intel_coun
 geo.country_risk	armed	3.33	0.82	candidate	no	tool:world-intel-mcp/intel_acled_events; tool:worldmonitor/get_conflict_events; tool:worldmonitor/get_country_risk				
 geo.country_risk	hotspot escalation	3.33	0.82	candidate	no	tool:world-intel-mcp/intel_alert_digest; tool:world-intel-mcp/intel_aoi_escalation; tool:world-intel-mcp/intel_hotspot_escalation				
 geo.country_risk	instability index	3.33	0.82	candidate	no	tool:world-intel-mcp/intel_instability_index; tool:worldmonitor/get_conflict_events; tool:worldmonitor/get_country_risk				
-geo.country_risk	military flight	3.33	0.82	candidate	no	tool:world-intel-mcp/intel_aoi_brief; tool:world-intel-mcp/intel_aoi_changes; tool:world-intel-mcp/intel_military_flights				
 geo.country_risk	military surge	3.33	0.82	candidate	no	tool:world-intel-mcp/intel_alert_digest; tool:world-intel-mcp/intel_fleet_report; tool:world-intel-mcp/intel_military_surge				
+geo.country_risk	sanction data	3.33	1.16	candidate	no	tool:worldmonitor/get_sanctions_data				
 geo.country_risk	armed conflict	4.00	0.00	curated	no	seed				
 geo.country_risk	border dispute	4.00	0.00	curated	no	seed				
 geo.country_risk	ceasefire	4.00	0.00	curated	no	seed				
@@ -38,10 +38,10 @@ gov.federal_documents	congressional record	4.00	0.00	curated	no	seed
 gov.federal_documents	executive order	4.00	0.00	curated	no	seed				
 gov.federal_documents	federal register	4.00	0.00	curated	no	seed				
 gov.federal_documents	federal regulation	4.00	0.00	curated	no	seed				
+gov.federal_documents	final rule	4.00	0.00	calibrated	no	calibration corpus				
 gov.federal_documents	government publication	4.00	0.00	curated	no	seed				
 gov.federal_documents	govinfo	4.00	0.00	curated	no	seed				
 gov.federal_documents	public law	4.00	0.00	curated	no	seed				
-gov.federal_documents	government printing office record	3.67	0.47	curated	no	paraphrase				
 gov.census	bureau	3.50	0.87	candidate	no	tool:census-mcp/fetch-aggregate-data; tool:census-mcp/list-datasets; tool:census-mcp/search-data-tables				
 gov.census	county tract	3.17	0.87	candidate	no	tool:census-mcp/fetch-aggregate-data; tool:census-mcp/fetch-dataset-geography				
 gov.census	tract	3.17	0.87	candidate	no	tool:census-mcp/fetch-aggregate-data; tool:census-mcp/fetch-dataset-geography				
@@ -104,14 +104,14 @@ web.answer	an answer backed by source	3.67	0.47	curated	no	paraphrase
 web.answer	explain with reference	3.67	0.47	curated	no	paraphrase				
 web.page_read	scrape link	3.17	0.87	candidate	no	tool:notte-mcp/page_scrape; tool:notte-mcp/scrape_from_html				
 web.page_read	crawl	2.88	1.16	candidate	no	tool:search1api-mcp/crawl				
-web.page_read	extract	2.88	1.14	candidate	no	tool:customjs-mcp/customjs_scrape_html; tool:notte-mcp/page_scrape; tool:search1api-mcp/crawl				
+web.page_read	extract	2.85	1.16	candidate	no	tool:customjs-mcp/customjs_scrape_html; tool:notte-mcp/page_scrape; tool:search1api-mcp/crawl				
 web.page_read	scrape from html	2.83	1.19	candidate	no	tool:notte-mcp/scrape_from_html				
 web.page_read	scrape html	2.83	1.19	candidate	no	tool:customjs-mcp/customjs_scrape_html				
 web.page_read	scrape page	2.83	1.19	candidate	no	tool:notte-mcp/page_scrape				
 web.page_read	scrape image	2.67	0.82	candidate	no	tool:notte-mcp/page_scrape; tool:notte-mcp/scrape_from_html				
 web.page_read	cloud scrape	2.66	1.05	candidate	no	tool:rtrvr-mcp/cloud_scrape				
 web.page_read	scrape web	2.66	1.05	candidate	no	tool:rtrvr-mcp/cloud_scrape				
-web.page_read	scrape webpage	2.66	1.05	candidate	no	tool:notte-mcp/scrape_webpage				
+web.page_read	link placeholder	2.42	1.09	candidate	no	tool:notte-mcp/page_scrape; tool:notte-mcp/scrape_from_html				
 web.page_read	article text	4.00	0.00	curated	no	seed				
 web.page_read	crawl site	4.00	0.00	curated	no	seed				
 web.page_read	extract text	4.00	0.00	curated	no	seed				
@@ -123,35 +123,35 @@ web.page_read	scrape	4.00	0.00	curated	no	seed
 web.page_read	sitemap	4.00	0.00	curated	no	seed				
 web.page_read	web page	4.00	0.00	curated	no	seed				
 web.browser_session	cloud	3.51	0.85	candidate	no	tool:rtrvr-mcp/agent; tool:rtrvr-mcp/check_results; tool:rtrvr-mcp/cloud_agent				
-web.browser_session	browser	3.45	0.96	candidate	no	tool:rtrvr-mcp/agent; tool:rtrvr-mcp/cloud_agent; tool:rtrvr-mcp/cloud_scrape				
 web.browser_session	cloud agent	3.33	1.16	candidate	no	tool:rtrvr-mcp/cloud_agent				
+web.browser_session	web browser	3.33	1.16	candidate	no	tool:apify-business-mcp/apify--rag-web-browser				
+web.browser_session	rag web browser	3.00	1.11	candidate	no	tool:apify-business-mcp/apify--rag-web-browser				
 web.browser_session	cloud tool	2.99	0.74	candidate	no	tool:rtrvr-mcp/cloud_agent; tool:rtrvr-mcp/cloud_scrape				
-web.browser_session	approved	2.66	1.05	candidate	no	tool:rtrvr-api/agent				
-web.browser_session	browser tab	2.66	1.05	candidate	no	tool:rtrvr-mcp/get_browser_tabs				
-web.browser_session	cloud scrape	2.66	1.05	candidate	no	tool:rtrvr-mcp/cloud_scrape				
-web.browser_session	download session	2.66	1.05	candidate	no	tool:notte-mcp/download_session_file				
-web.browser_session	session cookie	2.66	1.05	candidate	no	tool:notte-mcp/session_cookies_set				
-web.browser_session	session replay	2.66	1.05	candidate	no	tool:notte-mcp/session_replay				
+web.browser_session	browser type	2.89	0.72	candidate	no	tool:notte-mcp/scrape_webpage; tool:notte-mcp/session_start				
+web.browser_session	browser tab	2.83	1.19	candidate	no	tool:rtrvr-mcp/get_browser_tabs				
+web.browser_session	interactive choice	2.83	1.19	candidate	no	tool:worldbank-data360-mcp/data360_interactive_choices				
+web.browser_session	pin click	2.83	1.19	candidate	no	tool:shadowbroker-mcp/sar_pin_click				
+web.browser_session	rag web	2.83	1.19	candidate	no	tool:apify-business-mcp/apify--rag-web-browser				
+web.browser_session	browser	4.00	0.00	calibrated	no	calibration corpus				
 web.browser_session	browser agent	4.00	0.00	curated	no	seed				
 web.browser_session	browser automation	4.00	0.00	curated	no	seed				
 web.browser_session	browser session	4.00	0.00	curated	no	seed				
+web.browser_session	click	4.00	0.00	calibrated	no	calibration corpus				
 web.browser_session	click through	4.00	0.00	curated	no	seed				
 web.browser_session	cloud browser	4.00	0.00	curated	no	seed				
 web.browser_session	dynamic website	4.00	0.00	curated	no	seed				
 web.browser_session	fill form	4.00	0.00	curated	no	seed				
 web.browser_session	headless browser	4.00	0.00	curated	no	seed				
-web.browser_session	interactive page	4.00	0.00	curated	no	seed				
-web.browser_session	navigate the site	4.00	0.00	curated	no	seed				
-web.proxy_read	bot	2.89	0.72	candidate	no	tool:notte-mcp/scrape_webpage; tool:notte-mcp/session_start				
-web.proxy_read	proxy	2.82	0.73	candidate	no	tool:notte-mcp/scrape_webpage; tool:notte-mcp/session_start				
-web.proxy_read	bot authentication	2.49	0.54	candidate	no	tool:notte-mcp/scrape_webpage; tool:notte-mcp/session_start				
-web.proxy_read	custom proxy	2.49	0.54	candidate	no	tool:notte-mcp/scrape_webpage; tool:notte-mcp/session_start				
-web.proxy_read	solve captcha	2.49	0.54	candidate	no	tool:notte-mcp/scrape_webpage; tool:notte-mcp/session_start				
-web.proxy_read	web bot	2.49	0.54	candidate	no	tool:notte-mcp/scrape_webpage; tool:notte-mcp/session_start				
+web.proxy_read	bot	2.48	0.98	candidate	no	tool:notte-mcp/session_start				
+web.proxy_read	proxy	2.43	0.98	candidate	no	tool:notte-mcp/session_start				
 web.proxy_read	html	2.38	1.19	candidate	no	tool:crawlbase-mcp/crawl; tool:crawlbase-mcp/storage_bulk_get; tool:crawlbase-mcp/storage_get				
 web.proxy_read	metadata only	2.33	1.23	candidate	no	tool:crawlbase-mcp/storage_bulk_get				
 web.proxy_read	cloud	2.26	1.09	candidate	no	tool:crawlbase-mcp/crawl; tool:crawlbase-mcp/crawl_markdown; tool:crawlbase-mcp/storage_bulk_delete				
-web.proxy_read	bot auth	2.24	0.85	candidate	no	tool:notte-mcp/scrape_webpage; tool:notte-mcp/session_start				
+web.proxy_read	scrape call	2.24	0.85	candidate	no	tool:notte-mcp/get_script; tool:notte-mcp/get_session_script				
+web.proxy_read	crawling	2.14	0.74	candidate	no	tool:crawlbase-mcp/crawl; tool:crawlbase-mcp/crawl_markdown				
+web.proxy_read	html markdown	2.08	1.16	candidate	no	tool:crawlbase-mcp/storage_bulk_get				
+web.proxy_read	record html	2.08	1.16	candidate	no	tool:crawlbase-mcp/storage_bulk_get				
+web.proxy_read	bot authentication	2.06	0.55	candidate	no	tool:notte-mcp/session_start				
 web.proxy_read	anti-bot	4.00	0.00	curated	no	seed				
 web.proxy_read	blocked page	4.00	0.00	curated	no	seed				
 web.proxy_read	bot protection	4.00	0.00	curated	no	seed				
@@ -162,16 +162,16 @@ web.proxy_read	paywall	4.00	0.00	curated	no	seed
 web.proxy_read	proxy server	4.00	0.00	curated	no	seed				
 web.proxy_read	rate limited	4.00	0.00	curated	no	seed				
 web.proxy_read	residential proxy	4.00	0.00	curated	no	seed				
-news.events	news headline	3.26	0.74	candidate	no	tool:news-fact-checker-mcp/fact_check_headline; tool:newzai/get_news_headlines				
-news.events	news report	3.08	1.09	candidate	no	tool:newsmcp/news				
+news.events	news headline	2.88	1.16	candidate	no	tool:newzai/get_news_headlines				
 news.events	headline summary	2.83	1.19	candidate	no	tool:newsmcp/news				
 news.events	headline title	2.83	1.19	candidate	no	tool:newzai/get_news_headlines				
-news.events	latest headline	2.83	1.19	candidate	no	tool:newzai/get_news_headlines				
 news.events	news name	2.83	1.19	candidate	no	tool:newsmcp/news				
 news.events	news tool	2.83	1.19	candidate	no	tool:newsmcp/check_limits				
 news.events	one story	2.67	0.82	candidate	no	tool:newsmcp/get_story; tool:newsmcp/news				
-news.events	fact check headline	2.66	1.05	candidate	no	tool:news-fact-checker-mcp/fact_check_headline				
 news.events	news content	2.66	1.05	candidate	no	tool:newzai/get_news_headlines				
+news.events	today	2.48	0.98	candidate	no	tool:newsmcp/news				
+news.events	markdown	2.42	1.16	candidate	no	tool:newsmcp/check_coverage; tool:newsmcp/get_story; tool:newsmcp/news				
+news.events	operation plant closure	2.42	1.14	candidate	no	tool:newsmcp/news				
 news.events	breaking news	4.00	0.00	curated	no	seed				
 news.events	current event	4.00	0.00	curated	no	seed				
 news.events	developing story	4.00	0.00	curated	no	seed				
@@ -197,21 +197,21 @@ news.regional	community news	4.00	0.00	curated	no	seed
 news.regional	local media	4.00	0.00	curated	no	seed				
 news.regional	local news	4.00	0.00	curated	no	seed				
 news.regional	local outlet	4.00	0.00	curated	no	seed				
+news.regional	provincial	4.00	0.00	calibrated	no	calibration corpus				
 news.regional	regional news	4.00	0.00	curated	no	seed				
 news.regional	coverage in that town	3.67	0.47	curated	no	paraphrase				
 news.regional	hometown paper	3.67	0.47	curated	no	paraphrase				
 news.regional	what local reporter say	3.67	0.47	curated	no	paraphrase				
-news.regional	atmospheric	2.50	0.00	doctrine	no	doctrine				
+threat.monitoring	disaster	4.00	0.00	candidate	no	tool:world-intel-mcp/intel_disaster_alerts; tool:worldmonitor/get_climate_data; tool:worldmonitor/get_natural_disasters				
 threat.monitoring	cyber	3.65	0.61	candidate	no	tool:worldmonitor/get_cyber_threats; tool:worldmonitor/get_news_intelligence; tool:worldmonitor/list_x_feed				
 threat.monitoring	military	3.59	0.70	candidate	no	tool:worldmonitor/generate_forecasts; tool:worldmonitor/get_airspace; tool:worldmonitor/get_alert_digest				
-threat.monitoring	disaster	3.49	0.55	candidate	no	tool:worldmonitor/get_climate_data; tool:worldmonitor/get_natural_disasters				
-threat.monitoring	disruption	3.47	0.53	candidate	no	tool:worldmonitor/get_energy_intelligence; tool:worldmonitor/get_maritime_activity; tool:worldmonitor/get_supply_chain_data				
-threat.monitoring	alert	3.45	0.96	candidate	no	tool:worldmonitor/get_alert_digest; tool:worldmonitor/get_aviation_status; tool:worldmonitor/get_climate_data				
-threat.monitoring	port	3.24	0.49	candidate	no	tool:worldmonitor/get_imd_cyclone_marine; tool:worldmonitor/simulate_infrastructure_cascade				
+threat.monitoring	alert	3.40	1.05	candidate	no	tool:world-intel-mcp/intel_disaster_alerts; tool:worldmonitor/get_alert_digest; tool:worldmonitor/get_aviation_status				
+threat.monitoring	disruption	3.40	0.62	candidate	no	tool:worldmonitor/get_energy_intelligence; tool:worldmonitor/get_maritime_activity; tool:worldmonitor/get_supply_chain_data				
 threat.monitoring	active wildfire	3.17	0.87	candidate	no	tool:world-intel-mcp/intel_wildfires; tool:worldmonitor/get_natural_disasters				
 threat.monitoring	escalation	3.08	1.23	candidate	no	tool:worldmonitor/analyze_situation; tool:worldmonitor/get_alert_digest; tool:worldmonitor/get_focal_points				
 threat.monitoring	military energy	3.00	1.00	candidate	no	tool:worldmonitor/get_intel_timeline; tool:worldmonitor/get_similar_events; tool:worldmonitor/search_intel_history				
 threat.monitoring	earthquake wildfire	2.99	0.74	candidate	no	tool:worldmonitor/get_natural_disasters; tool:worldmonitor/get_population_exposure				
+threat.monitoring	military surge	2.99	0.74	candidate	no	tool:worldmonitor/get_alert_digest; tool:worldmonitor/get_military_surge				
 threat.monitoring	cyber attack	4.00	0.00	curated	no	seed				
 threat.monitoring	earthquake	4.00	0.00	curated	no	seed				
 threat.monitoring	flood	4.00	0.00	curated	no	seed				
@@ -227,8 +227,8 @@ dev.indicators	bank indicator	3.33	1.16	candidate	no	tool:world-intel-mcp/intel_
 dev.indicators	world bank indicator	3.33	1.16	candidate	no	tool:world-intel-mcp/intel_world_bank_indicators				
 dev.indicators	indicator ids	3.17	0.87	candidate	no	tool:worldbank-data360-mcp/data360_get_multi_indicator_viz_spec; tool:worldbank-data360-mcp/data360_list_indicators				
 dev.indicators	indicator name	3.17	0.87	candidate	no	tool:worldbank-data360-mcp/data360_get_multi_indicator_viz_spec; tool:worldbank-data360-mcp/data360_get_viz_spec				
-dev.indicators	chart	3.08	1.23	candidate	no	tool:worldbank-data360-mcp/data360_get_disaggregation; tool:worldbank-data360-mcp/data360_get_multi_indicator_viz_spec; tool:worldbank-data360-mcp/data360_get_supported_chart_types				
-dev.indicators	chart type	3.08	1.23	candidate	no	tool:worldbank-data360-mcp/data360_get_multi_indicator_viz_spec; tool:worldbank-data360-mcp/data360_get_supported_chart_types; tool:worldbank-data360-mcp/data360_get_viz_spec				
+dev.indicators	chart	2.97	1.23	candidate	no	tool:worldbank-data360-mcp/data360_get_disaggregation; tool:worldbank-data360-mcp/data360_get_multi_indicator_viz_spec; tool:worldbank-data360-mcp/data360_get_supported_chart_types				
+dev.indicators	chart type	2.97	1.23	candidate	no	tool:worldbank-data360-mcp/data360_get_multi_indicator_viz_spec; tool:worldbank-data360-mcp/data360_get_supported_chart_types; tool:worldbank-data360-mcp/data360_get_viz_spec				
 dev.indicators	gdp	2.89	0.72	candidate	no	tool:world-intel-mcp/intel_world_bank_indicators; tool:worldbank-data360-mcp/data360_search_indicators				
 dev.indicators	bank	2.84	1.18	candidate	no	tool:world-intel-mcp/intel_world_bank_indicators				
 dev.indicators	bank development	2.83	1.19	candidate	no	tool:world-intel-mcp/intel_world_bank_indicators				
@@ -242,6 +242,12 @@ dev.indicators	poverty rate	4.00	0.00	curated	no	seed
 dev.indicators	world bank	4.00	0.00	curated	no	seed				
 dev.indicators	economic development figure	3.67	0.47	curated	no	paraphrase				
 dev.indicators	how developed the economy is	3.67	0.47	curated	no	paraphrase				
+ops.workspace	doc capability	1.82	1.18	candidate	no	tool:rival-ads-mcp/list_workspaces				
+ops.workspace	group doc	1.82	1.18	candidate	no	tool:rival-ads-mcp/list_workspaces				
+ops.workspace	doc	1.51	0.87	candidate	no	tool:rival-ads-mcp/list_workspaces				
+ops.workspace	playbook name	2.00	1.41	candidate	yes	tool:shadowbroker-mcp/run_playbook				
+ops.workspace	pre-batched	2.00	1.41	candidate	yes	tool:shadowbroker-mcp/run_playbook				
+ops.workspace	pre-batched playbook	2.00	1.41	candidate	yes	tool:shadowbroker-mcp/run_playbook				
 ops.workspace	operation board	4.00	0.00	curated	no	seed				
 ops.workspace	operation checklist	4.00	0.00	curated	no	seed				
 ops.workspace	ops task	4.00	0.00	curated	no	seed				
@@ -253,16 +259,19 @@ ops.workspace	runbook	4.00	0.00	curated	no	seed
 ops.workspace	shift handover	4.00	0.00	curated	no	seed				
 ops.workspace	our operation workspace	3.67	0.47	curated	no	paraphrase				
 ops.workspace	the team' ops tracker	3.67	0.47	curated	no	paraphrase				
-corp.filings	filing	3.55	0.78	candidate	no	tool:sec-edgar-xbrlkit/calculation; tool:sec-edgar-xbrlkit/describe_filing; tool:sec-edgar-xbrlkit/disclosures				
-corp.filings	accession	3.50	0.87	candidate	no	tool:sec-edgar-xbrlkit/calculation; tool:sec-edgar-xbrlkit/describe_filing; tool:sec-edgar-xbrlkit/disclosures				
-corp.filings	disclosure	3.16	1.09	candidate	no	tool:sec-edgar-xbrlkit/disclosures				
+ops.workspace	asana	3.50	0.50	calibrated	no	calibration corpus				
+ops.workspace	assign the task	3.50	0.50	calibrated	no	calibration corpus				
+ops.workspace	checklist	3.50	0.50	calibrated	no	calibration corpus				
+corp.filings	filing	3.51	0.85	candidate	no	tool:sec-edgar-xbrlkit/calculation; tool:sec-edgar-xbrlkit/describe_filing; tool:sec-edgar-xbrlkit/disclosures				
+corp.filings	accession	3.33	0.82	candidate	no	tool:sec-edgar-xbrlkit/calculation; tool:sec-edgar-xbrlkit/describe_filing; tool:sec-edgar-xbrlkit/disclosures				
 corp.filings	annual	3.14	0.51	candidate	no	tool:sec-edgar-xbrlkit/fact_grid; tool:tiingo-mcp/get_financial_statements				
-corp.filings	quarterly	3.14	0.51	candidate	no	tool:sec-edgar-xbrlkit/fact_grid; tool:tiingo-mcp/get_financial_statements				
+corp.filings	quarterly	3.07	0.56	candidate	no	tool:sec-edgar-xbrlkit/fact_grid; tool:tiingo-mcp/get_financial_statements				
 corp.filings	loaded filing	3.00	1.00	candidate	no	tool:sec-edgar-xbrlkit/describe_filing; tool:sec-edgar-xbrlkit/export_filing; tool:sec-edgar-xbrlkit/search_filings				
-corp.filings	one filing	3.00	1.00	candidate	no	tool:sec-edgar-xbrlkit/calculation; tool:sec-edgar-xbrlkit/describe_filing; tool:sec-edgar-xbrlkit/disclosures				
 corp.filings	sec	2.88	1.16	candidate	no	tool:world-intel-mcp/intel_sec_filings				
-corp.filings	block	2.84	1.25	candidate	no	tool:sec-edgar-xbrlkit/disclosures; tool:sec-edgar-xbrlkit/information_block; tool:sec-edgar-xbrlkit/read_text				
 corp.filings	10-k 20-f	2.83	1.19	candidate	no	tool:sec-edgar-xbrlkit/search_filings				
+corp.filings	annual quarterly	2.83	1.19	candidate	no	tool:sec-edgar-xbrlkit/fact_grid				
+corp.filings	edgar filing	2.83	1.19	candidate	no	tool:world-intel-mcp/intel_sec_filings				
+corp.filings	export filing	2.83	1.19	candidate	no	tool:sec-edgar-xbrlkit/export_filing				
 corp.filings	10-k	4.00	0.00	curated	no	seed				
 corp.filings	10-q	4.00	0.00	curated	no	seed				
 corp.filings	20-f	4.00	0.00	curated	no	seed				
@@ -273,16 +282,16 @@ corp.filings	cik	4.00	0.00	curated	no	seed
 corp.filings	edgar	4.00	0.00	curated	no	seed				
 corp.filings	financial statement	4.00	0.00	curated	no	seed				
 corp.filings	proxy statement	4.00	0.00	curated	no	seed				
-corp.registry	filing	3.21	0.80	candidate	no	tool:opencorporates-mcp/get_company; tool:opencorporates-mcp/get_company_filings				
+corp.registry	filing	3.18	0.85	candidate	no	tool:opencorporates-mcp/get_company; tool:opencorporates-mcp/get_company_filings				
 corp.registry	jurisdiction filter	3.17	0.87	candidate	no	tool:opencorporates-mcp/search_companies; tool:opencorporates-mcp/search_officers				
 corp.registry	beneficial	3.16	1.09	candidate	no	tool:getregdata-mcp/regdata_crbr_beneficial_owners				
 corp.registry	company filing	3.06	1.09	candidate	no	tool:opencorporates-mcp/get_company_filings				
 corp.registry	crbr beneficial owner	3.00	1.11	candidate	no	tool:getregdata-mcp/regdata_crbr_beneficial_owners				
 corp.registry	jurisdiction code	3.00	1.00	candidate	no	tool:opencorporates-mcp/get_company; tool:opencorporates-mcp/get_company_filings; tool:opencorporates-mcp/get_company_officers				
-corp.registry	incorporation date	2.99	0.74	candidate	no	tool:opencorporates-mcp/get_company; tool:opencorporates-mcp/search_companies				
 corp.registry	crbr beneficial	2.83	1.19	candidate	no	tool:getregdata-mcp/regdata_crbr_beneficial_owners				
 corp.registry	jurisdiction status	2.83	1.19	candidate	no	tool:opencorporates-mcp/search_companies				
 corp.registry	shareholder agent	2.83	1.19	candidate	no	tool:opencorporates-mcp/search_officers				
+corp.registry	registered	2.82	0.73	candidate	no	tool:opencorporates-mcp/get_company; tool:opencorporates-mcp/search_companies				
 corp.registry	beneficial owner	4.00	0.00	curated	no	seed				
 corp.registry	board of director	4.00	0.00	curated	no	seed				
 corp.registry	company number	4.00	0.00	curated	no	seed				
@@ -314,15 +323,15 @@ corp.litigation	insolvency	4.00	0.00	curated	no	seed
 corp.litigation	lawsuit	4.00	0.00	curated	no	seed				
 corp.litigation	legal registry	4.00	0.00	curated	no	seed				
 corp.company_data	sec	3.05	0.95	candidate	no	tool:apify-business-mcp/call-actor; tool:apify-business-mcp/get-actor-run; tool:world-intel-mcp/intel_company_profile				
-corp.company_data	filing	2.38	0.99	candidate	no	tool:world-intel-mcp/intel_company_profile				
+corp.company_data	filing	2.34	1.00	candidate	no	tool:world-intel-mcp/intel_company_profile				
 corp.company_data	company accept	2.33	1.00	candidate	no	tool:world-intel-mcp/intel_company_profile				
 corp.company_data	comprehensive company	2.33	1.00	candidate	no	tool:world-intel-mcp/intel_company_profile				
 corp.company_data	news sec	2.33	1.00	candidate	no	tool:world-intel-mcp/intel_company_profile				
 corp.company_data	profile stock	2.33	1.00	candidate	no	tool:world-intel-mcp/intel_company_profile				
 corp.company_data	tech company	2.33	1.00	candidate	no	tool:world-intel-mcp/intel_company_profile				
-corp.company_data	documentation	2.24	0.85	candidate	no	tool:apify-business-mcp/fetch-apify-docs; tool:apify-business-mcp/search-apify-docs				
 corp.company_data	wait sec	2.24	0.85	candidate	no	tool:apify-business-mcp/call-actor; tool:apify-business-mcp/get-actor-run				
-corp.company_data	documentation page	2.08	1.16	candidate	no	tool:apify-business-mcp/fetch-apify-docs				
+corp.company_data	named default	2.08	1.16	candidate	no	tool:apify-business-mcp/search-actors				
+corp.company_data	quote financial	2.08	1.16	candidate	no	tool:world-intel-mcp/intel_company_profile				
 corp.company_data	business entity	4.00	0.00	curated	no	seed				
 corp.company_data	company data	4.00	0.00	curated	no	seed				
 corp.company_data	company lookup	4.00	0.00	curated	no	seed				
@@ -333,36 +342,36 @@ corp.company_data	headquarter	4.00	0.00	curated	no	seed
 corp.company_data	industry classification	4.00	0.00	curated	no	seed				
 corp.company_data	revenue estimate	4.00	0.00	curated	no	seed				
 corp.company_data	basic fact about the business	3.67	0.47	curated	no	paraphrase				
-corp.ad_intelligence	ads	3.83	0.30	candidate	no	tool:rival-ads-api/list-saved-ads; tool:rival-ads-api/monitor-ads; tool:rival-ads-api/workspace				
 corp.ad_intelligence	monitor ads	3.67	0.58	candidate	no	tool:rival-ads-api/monitor-ads; tool:rival-ads-mcp/get_monitor_ads				
 corp.ad_intelligence	monitor sync	3.50	0.87	candidate	no	tool:rival-ads-api/get-sync; tool:rival-ads-api/request-sync; tool:rival-ads-mcp/get_monitor_sync				
 corp.ad_intelligence	saved ads	3.50	0.87	candidate	no	tool:rival-ads-api/list-saved-ads; tool:rival-ads-mcp/create_library_folder; tool:rival-ads-mcp/list_library_ads				
 corp.ad_intelligence	library ads	3.33	1.16	candidate	no	tool:rival-ads-mcp/list_library_ads				
 corp.ad_intelligence	deleting monitor	3.00	1.00	candidate	no	tool:rival-ads-mcp/create_monitor; tool:rival-ads-mcp/get_monitor; tool:rival-ads-mcp/list_monitors				
-corp.ad_intelligence	workspace	2.84	1.25	candidate	no	tool:rival-ads-api/workspace; tool:rival-ads-mcp/create_library_folder; tool:rival-ads-mcp/create_monitor				
-corp.ad_intelligence	rival	2.83	1.19	candidate	no	tool:rival-ads-api/workspace				
-corp.ad_intelligence	rival ads	2.83	1.19	candidate	no	tool:rival-ads-api/workspace				
 corp.ad_intelligence	swipe	2.83	1.19	candidate	no	tool:rival-ads-api/save-ad				
+corp.ad_intelligence	polling monitor	2.67	0.82	candidate	no	tool:rival-ads-mcp/get_monitor_sync; tool:rival-ads-mcp/request_monitor_sync				
+corp.ad_intelligence	library folder	2.66	1.05	candidate	no	tool:rival-ads-mcp/create_library_folder				
+corp.ad_intelligence	movement	2.48	0.98	candidate	no	tool:rival-ads-api/monitor-ads				
+corp.ad_intelligence	ads workspace	2.33	1.00	candidate	no	tool:rival-ads-api/workspace				
 corp.ad_intelligence	ad creative	4.00	0.00	curated	no	seed				
 corp.ad_intelligence	ad library	4.00	0.00	curated	no	seed				
 corp.ad_intelligence	ad monitor	4.00	0.00	curated	no	seed				
 corp.ad_intelligence	ad spend	4.00	0.00	curated	no	seed				
+corp.ad_intelligence	ads	4.00	0.00	calibrated	no	calibration corpus				
 corp.ad_intelligence	advertising	4.00	0.00	curated	no	seed				
 corp.ad_intelligence	competitor ads	4.00	0.00	curated	no	seed				
 corp.ad_intelligence	facebook ads	4.00	0.00	curated	no	seed				
 corp.ad_intelligence	google ads	4.00	0.00	curated	no	seed				
 corp.ad_intelligence	swipe file	4.00	0.00	curated	no	seed				
-corp.ad_intelligence	how rival market themselve	3.67	0.47	curated	no	paraphrase				
 corp.seo_growth	console	3.50	0.87	candidate	no	tool:tracetify-mcp/gsc_overview; tool:tracetify-mcp/gsc_pages; tool:tracetify-mcp/gsc_queries				
 corp.seo_growth	audit	3.49	0.55	candidate	no	tool:tracetify-mcp/site_audit_get; tool:tracetify-mcp/site_audit_start				
 corp.seo_growth	backlink directory	3.33	1.16	candidate	no	tool:tracetify-mcp/backlink_directories				
+corp.seo_growth	keyword spike	3.33	0.82	candidate	no	tool:world-intel-mcp/intel_keyword_spikes; tool:world-intel-mcp/intel_trending_keywords; tool:worldmonitor/get_keyword_spikes				
 corp.seo_growth	research backlink	3.33	1.16	candidate	no	tool:tracetify-mcp/research_backlinks				
 corp.seo_growth	research keyword	3.33	1.16	candidate	no	tool:tracetify-mcp/research_keyword_volume				
 corp.seo_growth	research keyword volume	3.33	1.16	candidate	no	tool:tracetify-mcp/research_keyword_volume				
+corp.seo_growth	trending keyword	3.33	0.82	candidate	no	tool:world-intel-mcp/intel_keyword_spikes; tool:world-intel-mcp/intel_trending_keywords; tool:worldmonitor/get_keyword_spikes				
 corp.seo_growth	report slug	3.00	1.00	candidate	no	tool:tracetify-mcp/read_report; tool:tracetify-mcp/search_reports; tool:tracetify-mcp/unlock_report				
 corp.seo_growth	directory	2.93	1.13	candidate	no	tool:tracetify-mcp/backlink_directories				
-corp.seo_growth	authority	2.83	1.19	candidate	no	tool:tracetify-mcp/research_backlinks				
-corp.seo_growth	keyword count	2.83	1.19	candidate	no	tool:tracetify-mcp/research_domain_overview				
 corp.seo_growth	backlink	4.00	0.00	curated	no	seed				
 corp.seo_growth	domain authority	4.00	0.00	curated	no	seed				
 corp.seo_growth	growth report	4.00	0.00	curated	no	seed				
@@ -373,17 +382,18 @@ corp.seo_growth	search console	4.00	0.00	curated	no	seed
 corp.seo_growth	seo	4.00	0.00	curated	no	seed				
 corp.seo_growth	site audit	4.00	0.00	curated	no	seed				
 corp.seo_growth	how they get traffic	3.67	0.47	curated	no	paraphrase				
-people.profiles	contact resume	2.83	1.19	candidate	no	tool:apollo-mcp/apollo_emailer_campaigns_add_contact_ids				
 people.profiles	people search paginate	2.83	1.19	candidate	no	tool:herohunt-mcp/people_search_paginate				
 people.profiles	compact profile	2.67	0.82	candidate	no	tool:pearch-mcp/get_profile; tool:pearch-mcp/search_people				
 people.profiles	linkedin slug	2.67	0.82	candidate	no	tool:pearch-mcp/get_profile; tool:pearch-mcp/search_people				
 people.profiles	matched profile	2.67	0.82	candidate	no	tool:herohunt-mcp/people_search; tool:herohunt-mcp/people_search_paginate				
-people.profiles	candidate	2.66	1.05	candidate	no	tool:pearch-mcp/search_people				
+people.profiles	contact resume	2.66	1.05	candidate	no	tool:apollo-mcp/apollo_emailer_campaigns_add_contact_ids				
 people.profiles	linkedin people	2.66	1.05	candidate	no	tool:linkedin-session-mcp/get_company_employees				
 people.profiles	linkedin url	2.66	1.05	candidate	no	tool:linkedin-session-mcp/get_company_employees				
 people.profiles	mixed people	2.66	1.05	candidate	no	tool:apollo-mcp/apollo_mixed_people_api_search				
 people.profiles	mixed people api	2.66	1.05	candidate	no	tool:apollo-mcp/apollo_mixed_people_api_search				
+people.profiles	across linkedin	2.33	1.00	candidate	no	tool:herohunt-mcp/people_search				
 people.profiles	biography	4.00	0.00	curated	no	seed				
+people.profiles	candidate	4.00	0.00	calibrated	no	calibration corpus				
 people.profiles	candidate search	4.00	0.00	curated	no	seed				
 people.profiles	career	4.00	0.00	curated	no	seed				
 people.profiles	chief executive	4.00	0.00	curated	no	seed				
@@ -392,7 +402,6 @@ people.profiles	executive	4.00	0.00	curated	no	seed
 people.profiles	founder	4.00	0.00	curated	no	seed				
 people.profiles	known associate	4.00	0.00	curated	no	seed				
 people.profiles	professional profile	4.00	0.00	curated	no	seed				
-people.profiles	resume	4.00	0.00	curated	no	seed				
 people.contacts	directory people	3.33	1.16	candidate	no	tool:google-people-mcp/search_directory_people				
 people.contacts	directory	2.93	1.13	candidate	no	tool:google-people-mcp/search_directory_people				
 people.contacts	people bulk	2.83	1.19	candidate	no	tool:apollo-mcp/apollo_people_bulk_match				
@@ -414,15 +423,15 @@ people.contacts	work email	4.00	0.00	curated	no	seed
 people.contacts	get in touch with	3.67	0.47	curated	no	paraphrase				
 people.contacts	how to reach them	3.67	0.47	curated	no	paraphrase				
 people.exposure	broker	4.00	0.00	candidate	no	tool:databroker-optout-mcp/footprint_broker_check; tool:databroker-optout-mcp/footprint_broker_remove; tool:databroker-optout-mcp/footprint_broker_stats				
-people.exposure	removal	4.00	0.00	candidate	no	tool:databroker-optout-mcp/footprint_broker_remove; tool:databroker-optout-mcp/footprint_removal_status; tool:databroker-optout-mcp/footprint_status				
 people.exposure	breach	3.67	0.58	candidate	no	tool:databroker-optout-mcp/footprint_breach_check; tool:databroker-optout-mcp/footprint_scan				
 people.exposure	exposure	3.65	0.61	candidate	no	tool:databroker-optout-mcp/footprint_breach_check; tool:databroker-optout-mcp/footprint_exposure_report; tool:databroker-optout-mcp/footprint_scan				
-people.exposure	removal request	3.50	0.87	candidate	no	tool:databroker-optout-mcp/footprint_broker_remove; tool:databroker-optout-mcp/footprint_removal_status; tool:databroker-optout-mcp/footprint_verify_removals				
 people.exposure	removal status	3.33	1.16	candidate	no	tool:databroker-optout-mcp/footprint_removal_status				
 people.exposure	person broker	3.17	0.87	candidate	no	tool:databroker-optout-mcp/footprint_scan; tool:databroker-optout-mcp/footprint_status				
 people.exposure	broker slug	3.00	1.00	candidate	no	tool:databroker-optout-mcp/footprint_broker_check; tool:databroker-optout-mcp/footprint_broker_remove; tool:databroker-optout-mcp/footprint_get_broker				
 people.exposure	broker including	2.83	1.19	candidate	no	tool:databroker-optout-mcp/footprint_get_broker				
 people.exposure	broker name	2.83	1.19	candidate	no	tool:databroker-optout-mcp/footprint_get_broker				
+people.exposure	broker site	2.83	1.19	candidate	no	tool:databroker-optout-mcp/footprint_verify_removals				
+people.exposure	broker stat	2.83	1.19	candidate	no	tool:databroker-optout-mcp/footprint_broker_stats				
 people.exposure	breach exposure	4.00	0.00	curated	no	seed				
 people.exposure	data broker	4.00	0.00	curated	no	seed				
 people.exposure	digital footprint	4.00	0.00	curated	no	seed				
@@ -432,8 +441,9 @@ people.exposure	personal data exposure	4.00	0.00	curated	no	seed
 people.exposure	privacy removal	4.00	0.00	curated	no	seed				
 people.exposure	remove my information from site	3.67	0.47	curated	no	paraphrase				
 people.exposure	where their personal information is sold	3.67	0.47	curated	no	paraphrase				
-people.exposure	operation security	3.00	0.00	doctrine	no	doctrine				
+people.exposure	data aggregator	3.50	0.50	calibrated	no	calibration corpus				
 people.journalists	beat reporter	4.00	0.00	curated	no	seed				
+people.journalists	correspondent	4.00	0.00	calibrated	no	calibration corpus				
 people.journalists	editor	4.00	0.00	curated	no	seed				
 people.journalists	journalist	4.00	0.00	curated	no	seed				
 people.journalists	media contact	4.00	0.00	curated	no	seed				
@@ -443,16 +453,25 @@ people.journalists	press outreach	4.00	0.00	curated	no	seed
 people.journalists	reporter	4.00	0.00	curated	no	seed				
 people.journalists	which reporter write about	3.67	0.47	curated	no	paraphrase				
 people.journalists	who cover the beat	3.67	0.47	curated	no	paraphrase				
+people.journalists	byline	3.50	0.50	calibrated	no	calibration corpus				
+people.journalists	columnist	3.50	0.50	calibrated	no	calibration corpus				
+people.journalists	editor contact	3.50	0.50	calibrated	no	calibration corpus				
+people.journalists	freelance writer	3.50	0.50	calibrated	no	calibration corpus				
+people.journalists	journalist covering	3.50	0.50	calibrated	no	calibration corpus				
+people.journalists	newsroom	3.50	0.50	calibrated	no	calibration corpus				
+people.journalists	newsroom contact	3.50	0.50	calibrated	no	calibration corpus				
+people.journalists	pitch list	3.50	0.50	calibrated	no	calibration corpus				
+people.journalists	reporter who cover	3.50	0.50	calibrated	no	calibration corpus				
 people.linkedin_actions	linkedin company	3.33	0.82	candidate	no	tool:linkedin-session-mcp/get_company_employees; tool:linkedin-session-mcp/get_company_posts; tool:linkedin-session-mcp/get_company_profile				
 people.linkedin_actions	linkedin username	3.00	1.00	candidate	no	tool:linkedin-session-mcp/connect_with_person; tool:linkedin-session-mcp/get_conversation; tool:linkedin-session-mcp/get_person_profile				
 people.linkedin_actions	linkedin url	2.99	0.74	candidate	no	tool:apollo-mcp/apollo_people_match; tool:linkedin-session-mcp/get_company_employees				
 people.linkedin_actions	connect with person	2.83	1.19	candidate	no	tool:linkedin-session-mcp/connect_with_person				
-people.linkedin_actions	linkedin connection	2.83	1.19	candidate	no	tool:linkedin-session-mcp/connect_with_person				
 people.linkedin_actions	linkedin using	2.83	1.19	candidate	no	tool:exa-mcp/linkedin_search_exa				
 people.linkedin_actions	people match	2.83	1.19	candidate	no	tool:apollo-mcp/apollo_people_match				
-people.linkedin_actions	recruiter	2.83	1.19	candidate	no	tool:linkedin-session-mcp/search_people				
 people.linkedin_actions	sidebar profile	2.83	1.19	candidate	no	tool:linkedin-session-mcp/get_sidebar_profiles				
 people.linkedin_actions	linkedin messaging	2.67	0.82	candidate	no	tool:linkedin-session-mcp/get_conversation; tool:linkedin-session-mcp/get_inbox				
+people.linkedin_actions	linkedin user	2.67	0.82	candidate	no	tool:linkedin-session-mcp/get_saved_jobs; tool:linkedin-session-mcp/send_message				
+people.linkedin_actions	linkedin people	2.66	1.05	candidate	no	tool:linkedin-session-mcp/get_company_employees				
 people.linkedin_actions	connection request	4.00	0.00	curated	no	seed				
 people.linkedin_actions	inmail	4.00	0.00	curated	no	seed				
 people.linkedin_actions	linkedin	4.00	0.00	curated	no	seed				
@@ -466,7 +485,7 @@ people.linkedin_actions	reach out on linkedin	3.67	0.47	curated	no	paraphrase
 people.prospecting	crm	4.00	0.00	candidate	no	tool:fuse-mcp/integrations; tool:sitebeacon-api/get-crm-lead; tool:sitebeacon-api/list-crm-leads				
 people.prospecting	prospect	3.49	0.55	candidate	no	tool:fuse-mcp/prospect_lists; tool:fuse-mcp/prospect_search				
 people.prospecting	contacted	3.42	0.59	candidate	no	tool:sitebeacon-api/list-crm-leads; tool:sitebeacon-api/update-lead				
-people.prospecting	outreach	3.22	0.84	candidate	no	tool:fuse-mcp/campaigns; tool:sitebeacon-api/analyze-lead; tool:sitebeacon-api/find-contact				
+people.prospecting	emailer campaign	3.33	0.82	candidate	no	tool:apollo-mcp/apollo_emailer_campaigns_add_contact_ids; tool:apollo-mcp/apollo_emailer_campaigns_remove_or_stop_contact_ids; tool:apollo-mcp/apollo_emailer_campaigns_search				
 people.prospecting	outreach status	3.17	0.87	candidate	no	tool:sitebeacon-api/list-crm-leads; tool:sitebeacon-api/set-lead-status				
 people.prospecting	intent	3.06	1.09	candidate	no	tool:fuse-mcp/website_intent				
 people.prospecting	analyze lead	2.83	1.19	candidate	no	tool:sitebeacon-api/analyze-lead				
@@ -486,13 +505,13 @@ people.prospecting	sale prospect	4.00	0.00	curated	no	seed
 policy.legislation	congressional	3.83	0.30	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/congress-summary; tool:legismcp/daily-congressional-record				
 policy.legislation	vote	3.72	0.48	candidate	no	tool:legismcp/congress-summary; tool:legismcp/daily-congressional-record; tool:legismcp/list-house-votes				
 policy.legislation	bill text	3.67	0.58	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/govinfo-bill-text				
-policy.legislation	house vote	3.67	0.58	candidate	no	tool:legismcp/congress-summary; tool:legismcp/list-house-votes				
 policy.legislation	bill type	3.50	0.87	candidate	no	tool:legismcp/get-bill; tool:legismcp/govinfo-bill-text; tool:legismcp/list-recent-bills				
 policy.legislation	congress number	3.50	0.87	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/congress-summary; tool:legismcp/get-bill				
 policy.legislation	congressional bill	3.50	0.87	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/get-bill; tool:legismcp/list-recent-bills				
 policy.legislation	congress summary	3.33	1.16	candidate	no	tool:legismcp/congress-summary				
 policy.legislation	bill detail	3.17	0.87	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/get-bill				
 policy.legislation	bill number	3.17	0.87	candidate	no	tool:legismcp/get-bill; tool:legismcp/govinfo-bill-text				
+policy.legislation	cosponsor committee	3.17	0.87	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/subresource				
 policy.legislation	bill	4.00	0.00	curated	no	seed				
 policy.legislation	bill sponsor	4.00	0.00	curated	no	seed				
 policy.legislation	bill status	4.00	0.00	curated	no	seed				
@@ -503,7 +522,6 @@ policy.legislation	house of representative	4.00	0.00	curated	no	seed
 policy.legislation	lawmaker	4.00	0.00	curated	no	seed				
 policy.legislation	legislation	4.00	0.00	curated	no	seed				
 policy.legislation	roll call vote	4.00	0.00	curated	no	seed				
-research.preprints	arxiv paper	4.00	0.00	candidate	no	tool:arxiv-mcp/citation_graph; tool:arxiv-mcp/export_citations; tool:arxiv-mcp/get_abstract				
 research.preprints	abstract	3.65	0.61	candidate	no	tool:arxiv-mcp/get_abstract; tool:arxiv-mcp/search_papers; tool:world-intel-mcp/intel_arxiv_papers				
 research.preprints	paper latex	3.50	0.87	candidate	no	tool:arxiv-mcp/get_paper_latex; tool:arxiv-mcp/get_paper_latex_section; tool:arxiv-mcp/list_paper_latex_sections				
 research.preprints	arxiv ids	3.17	0.87	candidate	no	tool:arxiv-mcp/export_citations; tool:arxiv-mcp/list_papers				
@@ -513,46 +531,47 @@ research.preprints	paper latex section	3.00	1.11	candidate	no	tool:arxiv-mcp/get
 research.preprints	semantic	2.90	1.24	candidate	no	tool:arxiv-mcp/citation_graph; tool:arxiv-mcp/reindex; tool:arxiv-mcp/semantic_search				
 research.preprints	citation graph	2.83	1.19	candidate	no	tool:arxiv-mcp/citation_graph				
 research.preprints	citation key	2.83	1.19	candidate	no	tool:arxiv-mcp/export_citations				
+research.preprints	downloaded paper	2.83	0.86	candidate	no	tool:arxiv-mcp/get_paper_outline; tool:arxiv-mcp/reindex; tool:arxiv-mcp/search_paper_text				
 research.preprints	arxiv	4.00	0.00	curated	no	seed				
 research.preprints	biorxiv	4.00	0.00	curated	no	seed				
 research.preprints	machine learning paper	4.00	0.00	curated	no	seed				
+research.preprints	manuscript	4.00	0.00	calibrated	no	calibration corpus				
 research.preprints	medrxiv	4.00	0.00	curated	no	seed				
 research.preprints	paper abstract	4.00	0.00	curated	no	seed				
 research.preprints	physic paper	4.00	0.00	curated	no	seed				
 research.preprints	preprint	4.00	0.00	curated	no	seed				
 research.preprints	research paper	4.00	0.00	curated	no	seed				
 research.preprints	working paper	4.00	0.00	curated	no	seed				
-research.preprints	early research draft	3.67	0.47	curated	no	paraphrase				
 research.biomedical	mesh	4.00	0.00	candidate	no	tool:pubmed-mcp/pubmed_fetch_articles; tool:pubmed-mcp/pubmed_lookup_mesh; tool:pubmed-mcp/pubmed_search_articles				
 research.biomedical	citation	3.48	0.91	candidate	no	tool:pubmed-mcp/pubmed_europepmc_search; tool:pubmed-mcp/pubmed_format_citations; tool:pubmed-mcp/pubmed_lookup_citation				
 research.biomedical	journal mesh	3.17	0.87	candidate	no	tool:pubmed-mcp/pubmed_fetch_articles; tool:pubmed-mcp/pubmed_search_articles				
 research.biomedical	citation format	2.83	1.19	candidate	no	tool:pubmed-mcp/pubmed_format_citations				
 research.biomedical	citation object	2.83	1.19	candidate	no	tool:pubmed-mcp/pubmed_lookup_citation				
 research.biomedical	clinical	2.83	1.19	candidate	no	tool:pubmed-mcp/pubmed_search_articles				
-research.biomedical	medical	2.83	1.19	candidate	no	tool:pubmed-mcp/pubmed_lookup_mesh				
 research.biomedical	mesh medical	2.83	1.19	candidate	no	tool:pubmed-mcp/pubmed_lookup_mesh				
 research.biomedical	author journal	2.67	0.82	candidate	no	tool:pubmed-mcp/pubmed_fetch_articles; tool:pubmed-mcp/pubmed_search_articles				
 research.biomedical	disease outbreak	2.66	1.05	candidate	no	tool:world-intel-mcp/intel_disease_outbreaks				
+research.biomedical	drug	2.66	1.05	candidate	no	tool:pubmed-mcp/pubmed_spell_check				
 research.biomedical	biomedical	4.00	0.00	curated	no	seed				
 research.biomedical	biosecurity	4.00	0.00	curated	no	seed				
 research.biomedical	clinical trial	4.00	0.00	curated	no	seed				
 research.biomedical	disease	4.00	0.00	curated	no	seed				
 research.biomedical	drug research	4.00	0.00	curated	no	seed				
+research.biomedical	medical	4.00	0.00	calibrated	no	calibration corpus				
 research.biomedical	medical research	4.00	0.00	curated	no	seed				
 research.biomedical	medline	4.00	0.00	curated	no	seed				
 research.biomedical	mesh term	4.00	0.00	curated	no	seed				
 research.biomedical	nih	4.00	0.00	curated	no	seed				
-research.biomedical	pathogen	4.00	0.00	curated	no	seed				
 research.citations	author	3.59	0.70	candidate	no	tool:google-scholar-mcp/advanced_search; tool:google-scholar-mcp/download_paper; tool:google-scholar-mcp/generate_bibtex				
 research.citations	scholar	3.50	0.87	candidate	no	tool:google-scholar-mcp/advanced_search; tool:google-scholar-mcp/download_paper; tool:google-scholar-mcp/get_author_profile				
 research.citations	citation	3.48	0.91	candidate	no	tool:google-scholar-mcp/generate_bibtex; tool:google-scholar-mcp/get_author_profile; tool:google-scholar-mcp/get_citations				
 research.citations	author name	3.22	0.84	candidate	no	tool:google-scholar-mcp/advanced_search; tool:google-scholar-mcp/download_paper; tool:google-scholar-mcp/generate_bibtex				
 research.citations	scholar cluster	3.00	1.00	candidate	no	tool:google-scholar-mcp/download_paper; tool:google-scholar-mcp/get_citations; tool:google-scholar-mcp/get_related_articles				
 research.citations	citation url	2.83	1.19	candidate	no	tool:google-scholar-mcp/get_citations				
-research.citations	citing paper	2.83	1.19	candidate	no	tool:google-scholar-mcp/get_citations				
 research.citations	downloaded paper	2.83	0.86	candidate	no	tool:google-scholar-mcp/download_paper; tool:google-scholar-mcp/list_papers; tool:google-scholar-mcp/read_paper				
 research.citations	metric h-index	2.83	1.19	candidate	no	tool:google-scholar-mcp/get_author_profile				
 research.citations	scholar author	2.83	1.19	candidate	no	tool:google-scholar-mcp/get_author_profile				
+research.citations	download paper	2.66	1.05	candidate	no	tool:google-scholar-mcp/download_paper				
 research.citations	author profile	4.00	0.00	curated	no	seed				
 research.citations	bibliometric	4.00	0.00	curated	no	seed				
 research.citations	citation count	4.00	0.00	curated	no	seed				
@@ -563,7 +582,6 @@ research.citations	google scholar	4.00	0.00	curated	no	seed
 research.citations	h-index	4.00	0.00	curated	no	seed				
 research.citations	scholarly article	4.00	0.00	curated	no	seed				
 research.citations	how influential the paper are	3.67	0.47	curated	no	paraphrase				
-research.academic_search	semantic scholar	3.25	0.83	candidate	no	tool:paperguide-api/search				
 research.academic_search	physic	3.00	1.22	candidate	no	tool:paperguide-api/search				
 research.academic_search	pubmed	2.86	1.48	candidate	yes	tool:paperguide-api/search				
 research.academic_search	biology	2.75	1.64	candidate	yes	tool:paperguide-api/search				
@@ -573,6 +591,7 @@ research.academic_search	environmental science	2.75	1.64	candidate	yes	tool:pape
 research.academic_search	mathematic	2.75	1.64	candidate	yes	tool:paperguide-api/search				
 research.academic_search	medicine	2.75	1.64	candidate	yes	tool:paperguide-api/search				
 research.academic_search	psychology	2.75	1.64	candidate	yes	tool:paperguide-api/search				
+research.academic_search	arxiv	2.72	1.47	candidate	yes	tool:paperguide-api/search				
 research.academic_search	academic paper	4.00	0.00	curated	no	seed				
 research.academic_search	academic search	4.00	0.00	curated	no	seed				
 research.academic_search	academic study	4.00	0.00	curated	no	seed				
@@ -627,9 +646,9 @@ fin.quotes	crypto yield	3.72	0.48	candidate	no	tool:tiingo-mcp/get_crypto_yield_
 fin.quotes	currency	3.72	0.48	candidate	no	tool:alpha-vantage-mcp/CURRENCY_EXCHANGE_RATE; tool:marketstack-mcp/list_currencies; tool:tiingo-mcp/get_forex_prices				
 fin.quotes	forex quote	3.67	0.58	candidate	no	tool:tiingo-mcp/get_forex_quote; tool:tiingo-mcp/get_forex_quotes				
 fin.quotes	crypto	3.55	0.78	candidate	no	tool:alpha-vantage-mcp/CURRENCY_EXCHANGE_RATE; tool:mcprice-mcp/get_crypto_price; tool:mcprice-mcp/portfolio_pnl				
-fin.quotes	equity	3.51	0.85	candidate	no	tool:tiingo-mcp/get_boats_prices; tool:tiingo-mcp/get_boats_snapshot; tool:tiingo-mcp/get_equity_intraday_prices				
 fin.quotes	crypto ticker	3.50	0.87	candidate	no	tool:tiingo-mcp/get_crypto_metadata; tool:tiingo-mcp/get_crypto_prices; tool:tiingo-mcp/get_crypto_quote				
 fin.quotes	bond	3.49	0.55	candidate	no	tool:marketstack-mcp/get_bond_info; tool:marketstack-mcp/list_bonds_countries				
+fin.quotes	equity	3.48	0.91	candidate	no	tool:tiingo-mcp/get_boats_prices; tool:tiingo-mcp/get_boats_snapshot; tool:tiingo-mcp/get_equity_intraday_prices				
 fin.quotes	yield	3.48	0.91	candidate	no	tool:tiingo-mcp/get_crypto_yield_platforms; tool:tiingo-mcp/get_crypto_yield_pools; tool:tiingo-mcp/get_crypto_yield_ticks				
 fin.quotes	quote	3.42	1.00	candidate	no	tool:tiingo-mcp/get_crypto_quote; tool:tiingo-mcp/get_forex_quote; tool:tiingo-mcp/get_forex_quotes				
 fin.quotes	stock	3.42	1.00	candidate	no	tool:marketstack-mcp/get_dividends_data; tool:marketstack-mcp/get_end_of_day_data; tool:marketstack-mcp/get_exchange_details				
@@ -646,12 +665,12 @@ fin.quotes	stock price	4.00	0.00	curated	no	seed
 fin.technicals	intraday data	3.83	0.30	candidate	no	tool:alpha-vantage-mcp/ADX; tool:alpha-vantage-mcp/ATR; tool:alpha-vantage-mcp/BBANDS				
 fin.technicals	currency	3.72	0.48	candidate	no	tool:alpha-vantage-mcp/CRYPTO_INTRADAY; tool:alpha-vantage-mcp/DIGITAL_CURRENCY_DAILY; tool:alpha-vantage-mcp/DIGITAL_CURRENCY_MONTHLY				
 fin.technicals	crypto	3.55	0.78	candidate	no	tool:alpha-vantage-mcp/CRYPTO_INTRADAY; tool:alpha-vantage-mcp/DIGITAL_CURRENCY_DAILY; tool:alpha-vantage-mcp/DIGITAL_CURRENCY_MONTHLY				
-fin.technicals	equity	3.51	0.85	candidate	no	tool:alpha-vantage-mcp/ADX; tool:alpha-vantage-mcp/ATR; tool:alpha-vantage-mcp/BBANDS				
 fin.technicals	forex currency	3.50	0.87	candidate	no	tool:alpha-vantage-mcp/FX_DAILY; tool:alpha-vantage-mcp/FX_INTRADAY; tool:alpha-vantage-mcp/FX_MONTHLY				
 fin.technicals	historical time	3.50	0.87	candidate	no	tool:alpha-vantage-mcp/DIGITAL_CURRENCY_DAILY; tool:alpha-vantage-mcp/DIGITAL_CURRENCY_MONTHLY; tool:alpha-vantage-mcp/DIGITAL_CURRENCY_WEEKLY				
 fin.technicals	intraday time	3.50	0.87	candidate	no	tool:alpha-vantage-mcp/CRYPTO_INTRADAY; tool:alpha-vantage-mcp/FX_INTRADAY; tool:alpha-vantage-mcp/VWAP				
 fin.technicals	moving	3.50	0.87	candidate	no	tool:alpha-vantage-mcp/BBANDS; tool:alpha-vantage-mcp/EMA; tool:alpha-vantage-mcp/MACD				
 fin.technicals	intraday price	3.49	0.55	candidate	no	tool:tiingo-mcp/get_equity_intraday_prices; tool:tiingo-mcp/get_intraday_prices				
+fin.technicals	equity	3.48	0.91	candidate	no	tool:alpha-vantage-mcp/ADX; tool:alpha-vantage-mcp/ATR; tool:alpha-vantage-mcp/BBANDS				
 fin.technicals	crypto currency	3.33	0.82	candidate	no	tool:alpha-vantage-mcp/CRYPTO_INTRADAY; tool:alpha-vantage-mcp/DIGITAL_CURRENCY_DAILY; tool:alpha-vantage-mcp/DIGITAL_CURRENCY_MONTHLY				
 fin.technicals	bollinger band	4.00	0.00	curated	no	seed				
 fin.technicals	historical price	4.00	0.00	curated	no	seed				
@@ -672,7 +691,7 @@ fin.fundamentals	stock info	3.16	1.09	candidate	no	tool:yahoo-finance-mcp/get_st
 fin.fundamentals	estimate	3.01	0.99	candidate	no	tool:mcprice-mcp/earnings_calendar; tool:world-intel-mcp/intel_earnings_calendar; tool:world-intel-mcp/intel_earnings_surprise				
 fin.fundamentals	earning calendar	2.99	0.74	candidate	no	tool:mcprice-mcp/earnings_calendar; tool:world-intel-mcp/intel_earnings_calendar				
 fin.fundamentals	stock dividend	2.99	0.74	candidate	no	tool:marketstack-mcp/get_dividends_data; tool:yahoo-finance-mcp/get_stock_actions				
-fin.fundamentals	crypto funding	2.83	1.19	candidate	no	tool:mcprice-mcp/crypto_funding_rates				
+fin.fundamentals	call ratio	2.83	1.19	candidate	no	tool:equibles-mcp/GetPutCallRatios				
 fin.fundamentals	analyst estimate	4.00	0.00	curated	no	seed				
 fin.fundamentals	cash flow	4.00	0.00	curated	no	seed				
 fin.fundamentals	dividend	4.00	0.00	curated	no	seed				
@@ -680,19 +699,19 @@ fin.fundamentals	earning	4.00	0.00	curated	no	seed
 fin.fundamentals	eps	4.00	0.00	curated	no	seed				
 fin.fundamentals	financial ratio	4.00	0.00	curated	no	seed				
 fin.fundamentals	fundamental	4.00	0.00	curated	no	seed				
+fin.fundamentals	margin	4.00	0.00	calibrated	no	calibration corpus				
 fin.fundamentals	revenue growth	4.00	0.00	curated	no	seed				
 fin.fundamentals	valuation	4.00	0.00	curated	no	seed				
-fin.fundamentals	how profitable the company is	3.67	0.47	curated	no	paraphrase				
 fin.macro	economic	3.59	0.70	candidate	no	tool:equibles-mcp/GetEconomicCalendar; tool:equibles-mcp/GetEconomicIndicator; tool:equibles-mcp/GetLatestEconomicIndicators				
 fin.macro	indicator	3.59	0.70	candidate	no	tool:equibles-mcp/GetEconomicIndicator; tool:equibles-mcp/GetLatestEconomicIndicators; tool:equibles-mcp/SearchEconomicIndicators				
+fin.macro	yield	3.48	0.91	candidate	no	tool:equibles-mcp/GetLatestEconomicIndicators; tool:world-intel-mcp/intel_yield_curve; tool:worldmonitor/get_economic_data				
 fin.macro	bank rate	3.33	1.16	candidate	no	tool:world-intel-mcp/intel_central_bank_rates				
 fin.macro	central bank rate	3.33	1.16	candidate	no	tool:world-intel-mcp/intel_central_bank_rates				
+fin.macro	bank	3.18	0.85	candidate	no	tool:world-intel-mcp/intel_central_bank_rates; tool:worldmonitor/get_economic_data				
 fin.macro	cftc market	3.17	0.87	candidate	no	tool:equibles-mcp/GetCftcPositioning; tool:equibles-mcp/SearchCftcMarkets				
+fin.macro	economic calendar	3.17	0.87	candidate	no	tool:equibles-mcp/GetEconomicCalendar; tool:worldmonitor/get_economic_data				
 fin.macro	central	3.06	1.09	candidate	no	tool:world-intel-mcp/intel_central_bank_rates				
 fin.macro	latest economic indicator	3.00	1.11	candidate	no	tool:equibles-mcp/GetLatestEconomicIndicators				
-fin.macro	equity	2.93	0.71	candidate	no	tool:equibles-mcp/GetMarketStatus; tool:equibles-mcp/GetPutCallRatios				
-fin.macro	calendar	2.90	1.24	candidate	no	tool:equibles-mcp/GetEconomicCalendar; tool:equibles-mcp/GetMarketHolidayCalendar; tool:equibles-mcp/GetMarketStatus				
-fin.macro	bank	2.84	1.18	candidate	no	tool:world-intel-mcp/intel_central_bank_rates				
 fin.macro	central bank	4.00	0.00	curated	no	seed				
 fin.macro	cpi	4.00	0.00	curated	no	seed				
 fin.macro	economic indicator	4.00	0.00	curated	no	seed				
@@ -724,8 +743,7 @@ fin.news	stock news	4.00	0.00	curated	no	seed
 fin.news	how the market reacted to the news	3.67	0.47	curated	no	paraphrase				
 fin.news	what the market press say about the stock	3.67	0.47	curated	no	paraphrase				
 crime.statistics	hate	4.00	0.00	candidate	no	tool:fbi-cde-mcp/get_hate_crime_data; tool:fbi-cde-mcp/get_reference_data; tool:fbi-nibrs-mcp/fbi_get_hate_crimes				
-crime.statistics	crime data	3.83	0.30	candidate	no	tool:fbi-cde-mcp/get_cde_homepage_summary; tool:fbi-cde-mcp/get_expanded_property_data; tool:fbi-cde-mcp/get_hate_crime_data				
-crime.statistics	crime	3.72	0.48	candidate	no	tool:fbi-cde-mcp/get_cde_homepage_summary; tool:fbi-cde-mcp/get_crime_trends; tool:fbi-cde-mcp/get_expanded_property_data				
+crime.statistics	crime	3.72	0.48	candidate	no	tool:crime-life-tracker-mcp/get_crime_data; tool:fbi-cde-mcp/get_cde_homepage_summary; tool:fbi-cde-mcp/get_crime_trends				
 crime.statistics	offense	3.47	0.53	candidate	no	tool:fbi-cde-mcp/get_arrest_data; tool:fbi-cde-mcp/get_expanded_property_data; tool:fbi-cde-mcp/get_hate_crime_data				
 crime.statistics	arrest data	3.33	1.16	candidate	no	tool:fbi-cde-mcp/get_arrest_data				
 crime.statistics	hate crime data	3.33	1.16	candidate	no	tool:fbi-cde-mcp/get_hate_crime_data				
@@ -733,18 +751,18 @@ crime.statistics	homicide data	3.33	1.16	candidate	no	tool:fbi-cde-mcp/get_expan
 crime.statistics	law enforcement	3.33	0.82	candidate	no	tool:fbi-cde-mcp/get_leoka_data; tool:fbi-cde-mcp/get_lesdc_data; tool:fbi-cde-mcp/get_police_employment				
 crime.statistics	enforcement	3.22	0.84	candidate	no	tool:fbi-cde-mcp/get_leoka_data; tool:fbi-cde-mcp/get_lesdc_data; tool:fbi-cde-mcp/get_police_employment				
 crime.statistics	arrest offense	3.17	0.87	candidate	no	tool:fbi-cde-mcp/get_arrest_data; tool:fbi-cde-mcp/get_reference_data				
+crime.statistics	crime type	3.17	0.87	candidate	no	tool:fbi-cde-mcp/get_cde_homepage_summary; tool:fbi-cde-mcp/get_crime_trends				
 crime.statistics	arrest	4.00	0.00	curated	no	seed				
 crime.statistics	crime data explorer	4.00	0.00	curated	no	seed				
 crime.statistics	crime rate	4.00	0.00	curated	no	seed				
 crime.statistics	crime statistic	4.00	0.00	curated	no	seed				
+crime.statistics	crime trend	4.00	0.00	calibrated	no	calibration corpus				
 crime.statistics	hate crime	4.00	0.00	curated	no	seed				
 crime.statistics	law enforcement agency	4.00	0.00	curated	no	seed				
 crime.statistics	property crime	4.00	0.00	curated	no	seed				
 crime.statistics	ucr	4.00	0.00	curated	no	seed				
 crime.statistics	uniform crime reporting	4.00	0.00	curated	no	seed				
-crime.statistics	violent crime	4.00	0.00	curated	no	seed				
-crime.incidents	crime data	3.83	0.30	candidate	no	tool:crime-life-tracker-mcp/get_crime_data; tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-nibrs-mcp/fbi_get_crime_estimates				
-crime.incidents	crime	3.72	0.48	candidate	no	tool:crime-life-tracker-mcp/compare_zips; tool:crime-life-tracker-mcp/get_alerts; tool:crime-life-tracker-mcp/get_crime_data				
+crime.incidents	crime	3.72	0.48	candidate	no	tool:crime-life-tracker-mcp/compare_zips; tool:crime-life-tracker-mcp/get_alerts; tool:crime-life-tracker-mcp/get_crime_stats				
 crime.incidents	offense	3.72	0.48	candidate	no	tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-cde-mcp/get_nibrs_estimation; tool:fbi-nibrs-mcp/fbi_get_agency_offenses				
 crime.incidents	nibr data	3.67	0.58	candidate	no	tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-nibrs-mcp/fbi_get_nibrs_breakdown				
 crime.incidents	trafficking	3.33	1.16	candidate	no	tool:fbi-nibrs-mcp/fbi_get_human_trafficking				
@@ -752,7 +770,8 @@ crime.incidents	homicide	3.24	0.49	candidate	no	tool:fbi-nibrs-mcp/fbi_get_agenc
 crime.incidents	crime estimate	3.17	0.87	candidate	no	tool:fbi-cde-mcp/get_nibrs_estimation; tool:fbi-nibrs-mcp/fbi_get_crime_estimates				
 crime.incidents	crime stat	3.17	0.87	candidate	no	tool:crime-life-tracker-mcp/compare_zips; tool:crime-life-tracker-mcp/get_crime_stats				
 crime.incidents	nibr offense	3.17	0.87	candidate	no	tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-cde-mcp/get_nibrs_estimation				
-crime.incidents	recent crime	3.17	0.87	candidate	no	tool:crime-life-tracker-mcp/get_alerts; tool:crime-life-tracker-mcp/get_incidents				
+crime.incidents	offense name	3.08	1.09	candidate	no	tool:fbi-nibrs-mcp/fbi_get_nibrs_breakdown				
+crime.incidents	crime data	2.99	0.74	candidate	no	tool:fbi-cde-mcp/get_nibrs_data; tool:fbi-nibrs-mcp/fbi_get_crime_estimates				
 crime.incidents	assault	4.00	0.00	curated	no	seed				
 crime.incidents	burglary	4.00	0.00	curated	no	seed				
 crime.incidents	crime incident	4.00	0.00	curated	no	seed				
@@ -764,15 +783,15 @@ crime.incidents	police report	4.00	0.00	curated	no	seed
 crime.incidents	robbery	4.00	0.00	curated	no	seed				
 crime.incidents	theft	4.00	0.00	curated	no	seed				
 safety.telemetry	ship	3.72	0.48	candidate	no	tool:shadowbroker-mcp/find_ships; tool:shadowbroker-mcp/get_telemetry; tool:shadowbroker-mcp/inject_data				
-safety.telemetry	flight	3.65	0.61	candidate	no	tool:shadowbroker-mcp/correlate_entity; tool:shadowbroker-mcp/find_entity; tool:shadowbroker-mcp/find_flights				
 safety.telemetry	aircraft	3.22	0.84	candidate	no	tool:shadowbroker-mcp/correlate_entity; tool:shadowbroker-mcp/entity_expand; tool:shadowbroker-mcp/find_entity				
-safety.telemetry	vessel	3.22	0.84	candidate	no	tool:shadowbroker-mcp/correlate_entity; tool:shadowbroker-mcp/find_entity; tool:shadowbroker-mcp/find_ships				
-safety.telemetry	feed	3.12	0.94	candidate	no	tool:shadowbroker-mcp/gt_analyze; tool:shadowbroker-mcp/refresh_feed				
+safety.telemetry	feed	3.09	0.98	candidate	no	tool:shadowbroker-mcp/gt_analyze; tool:shadowbroker-mcp/refresh_feed				
 safety.telemetry	aircraft registration	3.00	1.00	candidate	no	tool:shadowbroker-mcp/correlate_entity; tool:shadowbroker-mcp/find_entity; tool:shadowbroker-mcp/find_flights				
 safety.telemetry	flight callsign	3.00	1.00	candidate	no	tool:shadowbroker-mcp/correlate_entity; tool:shadowbroker-mcp/find_entity; tool:shadowbroker-mcp/find_flights				
 safety.telemetry	vessel imo	3.00	1.00	candidate	no	tool:shadowbroker-mcp/correlate_entity; tool:shadowbroker-mcp/find_entity; tool:shadowbroker-mcp/find_ships				
 safety.telemetry	vessel mmsi	3.00	1.00	candidate	no	tool:shadowbroker-mcp/correlate_entity; tool:shadowbroker-mcp/find_entity; tool:shadowbroker-mcp/find_ships				
 safety.telemetry	aircraft vessel	2.83	1.19	candidate	no	tool:shadowbroker-mcp/get_entity_profile				
+safety.telemetry	flight option	2.83	1.19	candidate	no	tool:worldmonitor/search_flights				
+safety.telemetry	flight price	2.83	1.19	candidate	no	tool:worldmonitor/search_flight_prices_by_date				
 safety.telemetry	ads-b	4.00	0.00	curated	no	seed				
 safety.telemetry	ais	4.00	0.00	curated	no	seed				
 safety.telemetry	flight tracking	4.00	0.00	curated	no	seed				
@@ -797,22 +816,22 @@ integrity.source_credibility	credibility rating	4.00	0.00	curated	no	seed
 integrity.source_credibility	credible	4.00	0.00	curated	no	seed				
 integrity.source_credibility	domain reputation	4.00	0.00	curated	no	seed				
 integrity.source_credibility	media bias	4.00	0.00	curated	no	seed				
+integrity.source_credibility	reliability	4.00	0.00	calibrated	no	calibration corpus				
 integrity.source_credibility	reliable	4.00	0.00	curated	no	seed				
 integrity.source_credibility	reliable source	4.00	0.00	curated	no	seed				
 integrity.source_credibility	reputation of the outlet	4.00	0.00	curated	no	seed				
 integrity.source_credibility	source credibility	4.00	0.00	curated	no	seed				
 integrity.source_credibility	source quality	4.00	0.00	curated	no	seed				
-integrity.source_credibility	how reliable the website is	3.67	0.47	curated	no	paraphrase				
 integrity.fact_check	verify	3.59	0.70	candidate	no	tool:crewai-fact-verification-mcp/check_specific_statistic; tool:crewai-fact-verification-mcp/quick_verify; tool:research-validator-mcp/verify_claim				
-integrity.fact_check	verification	3.09	0.91	candidate	no	tool:crewai-fact-verification-mcp/check_specific_statistic; tool:crewai-fact-verification-mcp/deep_fact_check; tool:crewai-fact-verification-mcp/quick_verify				
-integrity.fact_check	fact-checking	2.99	0.74	candidate	no	tool:crewai-fact-verification-mcp/deep_fact_check; tool:news-fact-checker-mcp/fact_check_headline				
+integrity.fact_check	fact-checking	3.17	0.87	candidate	no	tool:crewai-fact-verification-mcp/deep_fact_check; tool:news-fact-checker-mcp/fact_check_headline				
+integrity.fact_check	verification	3.15	0.88	candidate	no	tool:crewai-fact-verification-mcp/check_specific_statistic; tool:crewai-fact-verification-mcp/deep_fact_check; tool:crewai-fact-verification-mcp/quick_verify				
+integrity.fact_check	fact check headline	2.83	1.19	candidate	no	tool:news-fact-checker-mcp/fact_check_headline				
 integrity.fact_check	fact verification	2.83	1.19	candidate	no	tool:crewai-fact-verification-mcp/deep_fact_check				
 integrity.fact_check	fact-check verify	2.83	1.19	candidate	no	tool:simple-fact-checker-mcp/fact_check				
 integrity.fact_check	quick verify	2.83	1.19	candidate	no	tool:crewai-fact-verification-mcp/quick_verify				
+integrity.fact_check	verification data	2.83	1.19	candidate	no	tool:news-fact-checker-mcp/fact_check_headline				
+integrity.fact_check	verification using	2.83	1.19	candidate	no	tool:news-fact-checker-mcp/fact_check_headline				
 integrity.fact_check	verify max	2.83	1.19	candidate	no	tool:crewai-fact-verification-mcp/quick_verify				
-integrity.fact_check	factual claim	2.67	0.82	candidate	no	tool:research-validator-mcp/verify_claim; tool:simple-fact-checker-mcp/fact_check				
-integrity.fact_check	fact check headline	2.66	1.05	candidate	no	tool:news-fact-checker-mcp/fact_check_headline				
-integrity.fact_check	verification data	2.66	1.05	candidate	no	tool:news-fact-checker-mcp/fact_check_headline				
 integrity.fact_check	claim verification	4.00	0.00	curated	no	seed				
 integrity.fact_check	debunk	4.00	0.00	curated	no	seed				
 integrity.fact_check	disinformation	4.00	0.00	curated	no	seed				
@@ -825,7 +844,7 @@ integrity.fact_check	verify claim	4.00	0.00	curated	no	seed
 integrity.fact_check	confirm the rumor	3.67	0.47	curated	no	paraphrase				
 integrity.research_validation	verify default	2.83	1.19	candidate	no	tool:research-validator-mcp/evidence_report				
 integrity.research_validation	verify fact	2.83	1.19	candidate	no	tool:research-validator-mcp/search_web				
-integrity.research_validation	verification	2.76	0.75	candidate	no	tool:research-validator-mcp/evidence_report; tool:research-validator-mcp/llm_context				
+integrity.research_validation	verification	2.82	0.73	candidate	no	tool:research-validator-mcp/evidence_report; tool:research-validator-mcp/llm_context				
 integrity.research_validation	verify	2.76	0.75	candidate	no	tool:research-validator-mcp/evidence_report; tool:research-validator-mcp/search_web				
 integrity.research_validation	classification	2.34	1.08	candidate	no	tool:research-validator-mcp/evidence_report; tool:research-validator-mcp/llm_context; tool:research-validator-mcp/search_web				
 integrity.research_validation	citation-ready source	2.33	1.00	candidate	no	tool:research-validator-mcp/evidence_report				
@@ -844,8 +863,6 @@ integrity.research_validation	verify source	4.00	0.00	curated	no	seed
 integrity.research_validation	check the reference hold up	3.67	0.47	curated	no	paraphrase				
 integrity.research_validation	whether the study it cite are real	3.67	0.47	curated	no	paraphrase				
 integrity.mcp_compliance	compliance test	4.00	0.00	candidate	no	tool:mcp-spec-validator/mcp_compliance_explain; tool:mcp-spec-validator/mcp_compliance_test				
-integrity.mcp_compliance	compliance	3.72	0.48	candidate	no	tool:mcp-spec-validator/mcp_compliance_explain; tool:mcp-spec-validator/mcp_compliance_test				
-integrity.mcp_compliance	spec	3.22	0.84	candidate	no	tool:mcp-spec-validator/mcp_compliance_explain; tool:mcp-spec-validator/mcp_compliance_test				
 integrity.mcp_compliance	compliance explain	3.00	1.00	candidate	no	tool:mcp-spec-validator/mcp_compliance_explain				
 integrity.mcp_compliance	spec revision	3.00	1.00	candidate	no	tool:mcp-spec-validator/mcp_compliance_explain; tool:mcp-spec-validator/mcp_compliance_test				
 integrity.mcp_compliance	spec suite	3.00	1.00	candidate	no	tool:mcp-spec-validator/mcp_compliance_explain; tool:mcp-spec-validator/mcp_compliance_test				
@@ -853,16 +870,18 @@ integrity.mcp_compliance	explain	2.58	1.16	candidate	no	tool:mcp-spec-validator/
 integrity.mcp_compliance	failed test	2.50	0.87	candidate	no	tool:mcp-spec-validator/mcp_compliance_test				
 integrity.mcp_compliance	skip test	2.50	0.87	candidate	no	tool:mcp-spec-validator/mcp_compliance_test				
 integrity.mcp_compliance	supported spec	2.50	0.87	candidate	no	tool:mcp-spec-validator/mcp_compliance_explain				
+integrity.mcp_compliance	test must	2.50	0.87	candidate	no	tool:mcp-spec-validator/mcp_compliance_test				
+integrity.mcp_compliance	test suite	2.50	0.87	candidate	no	tool:mcp-spec-validator/mcp_compliance_test				
 integrity.mcp_compliance	conformance test	4.00	0.00	curated	no	seed				
 integrity.mcp_compliance	mcp conformance	4.00	0.00	curated	no	seed				
 integrity.mcp_compliance	mcp server	4.00	0.00	curated	no	seed				
 integrity.mcp_compliance	mcp specification	4.00	0.00	curated	no	seed				
+integrity.mcp_compliance	protocol	4.00	0.00	calibrated	no	calibration corpus				
 integrity.mcp_compliance	protocol compliance	4.00	0.00	curated	no	seed				
 integrity.mcp_compliance	protocol validation	4.00	0.00	curated	no	seed				
 integrity.mcp_compliance	server compliance test	4.00	0.00	curated	no	seed				
 integrity.mcp_compliance	spec compliance	4.00	0.00	curated	no	seed				
 integrity.mcp_compliance	check that the connector follow the protocol	3.67	0.47	curated	no	paraphrase				
-integrity.mcp_compliance	whether the server meet the spec	3.67	0.47	curated	no	paraphrase				
 social.creators	audience demographic	4.00	0.00	curated	no	seed				
 social.creators	content creator	4.00	0.00	curated	no	seed				
 social.creators	creator	4.00	0.00	curated	no	seed				
@@ -870,20 +889,29 @@ social.creators	engagement rate	4.00	0.00	curated	no	seed
 social.creators	follower	4.00	0.00	curated	no	seed				
 social.creators	influencer	4.00	0.00	curated	no	seed				
 social.creators	influencer marketing	4.00	0.00	curated	no	seed				
+social.creators	streamer	4.00	0.00	calibrated	no	calibration corpus				
 social.creators	youtube channel	4.00	0.00	curated	no	seed				
 social.creators	how big their audience is	3.67	0.47	curated	no	paraphrase				
 social.creators	popular personality online	3.67	0.47	curated	no	paraphrase				
-social.creators	target audience analysis	2.00	0.00	doctrine	no	doctrine				
+social.creators	audience authenticity	3.50	0.50	calibrated	no	calibration corpus				
+social.creators	brand ambassador	3.50	0.50	calibrated	no	calibration corpus				
+social.creators	creator analytic	3.50	0.50	calibrated	no	calibration corpus				
+social.creators	creator economy	3.50	0.50	calibrated	no	calibration corpus				
+social.creators	creator partnership	3.50	0.50	calibrated	no	calibration corpus				
+social.creators	creator reach	3.50	0.50	calibrated	no	calibration corpus				
+social.creators	follower count	3.50	0.50	calibrated	no	calibration corpus				
+social.creators	follower growth	3.50	0.50	calibrated	no	calibration corpus				
+social.creators	influencer analytic	3.50	0.50	calibrated	no	calibration corpus				
 social.research	trending item	2.83	1.19	candidate	no	tool:search1api-mcp/trending				
 social.research	trending repo	2.83	1.19	candidate	no	tool:world-intel-mcp/intel_trending_repos				
-social.research	trending topic	2.83	1.19	candidate	no	tool:news-fact-checker-mcp/get_trending_topics				
-social.research	trending keyword	2.56	1.00	candidate	no	tool:world-intel-mcp/intel_trending_keywords				
+social.research	trending keyword	2.66	1.05	candidate	no	tool:world-intel-mcp/intel_trending_keywords				
 social.research	aggregate trending	2.33	1.00	candidate	no	tool:news-fact-checker-mcp/get_trending_topics				
 social.research	current trending	2.33	1.00	candidate	no	tool:news-fact-checker-mcp/get_trending_topics				
 social.research	currently trending	2.33	1.00	candidate	no	tool:search1api-mcp/trending				
 social.research	trending github	2.33	1.00	candidate	no	tool:world-intel-mcp/intel_trending_repos				
 social.research	trending news	2.33	1.00	candidate	no	tool:news-fact-checker-mcp/get_trending_topics				
 social.research	trending repository	2.33	1.00	candidate	no	tool:search1api-mcp/trending				
+social.research	whose trending	2.33	1.00	candidate	no	tool:search1api-mcp/trending				
 social.research	bluesky	4.00	0.00	curated	no	seed				
 social.research	complaining	4.00	0.00	curated	no	seed				
 social.research	facebook group	4.00	0.00	curated	no	seed				
@@ -895,7 +923,6 @@ social.research	social media	4.00	0.00	curated	no	seed
 social.research	social post	4.00	0.00	curated	no	seed				
 social.research	subreddit	4.00	0.00	curated	no	seed				
 media.transcription	translation	4.00	0.00	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
-media.transcription	translate	3.83	0.30	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
 media.transcription	podcast	3.72	0.48	candidate	no	tool:anytospeech-mcp/podcast_from_file; tool:anytospeech-mcp/podcast_generate; tool:anytospeech-mcp/podcast_series_plan				
 media.transcription	recording translate	3.50	0.87	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
 media.transcription	transcription summarize	3.50	0.87	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
@@ -904,6 +931,7 @@ media.transcription	translate text	3.50	0.87	candidate	no	tool:anytospeech-mcp/t
 media.transcription	media transcript	3.33	1.16	candidate	no	tool:blitzreels-mcp/media_transcript_get				
 media.transcription	transcribe and translate	3.33	1.16	candidate	no	tool:narrateai-mcp/transcribe_and_translate				
 media.transcription	transcribe video	3.33	1.16	candidate	no	tool:narrateai-mcp/transcribe_video				
+media.transcription	translation audio	3.33	1.16	candidate	no	tool:anytospeech-mcp/translation_audio				
 media.transcription	dictation	4.00	0.00	curated	no	seed				
 media.transcription	speech recognition	4.00	0.00	curated	no	seed				
 media.transcription	speech to text	4.00	0.00	curated	no	seed				
@@ -911,9 +939,9 @@ media.transcription	subtitle	4.00	0.00	curated	no	seed
 media.transcription	transcribe	4.00	0.00	curated	no	seed				
 media.transcription	transcript	4.00	0.00	curated	no	seed				
 media.transcription	transcription	4.00	0.00	curated	no	seed				
+media.transcription	translate	4.00	0.00	calibrated	no	calibration corpus				
 media.transcription	translate audio	4.00	0.00	curated	no	seed				
 media.transcription	turn the recording into text	3.67	0.47	curated	no	paraphrase				
-media.transcription	what was said in the video	3.67	0.47	curated	no	paraphrase				
 media.speech	podcast	3.72	0.48	candidate	no	tool:anytospeech-mcp/podcast_from_file; tool:anytospeech-mcp/podcast_generate; tool:anytospeech-mcp/podcast_series_plan				
 media.speech	generation voiceover	3.33	1.16	candidate	no	tool:blitzreels-mcp/generation_voiceover_create				
 media.speech	narration script	2.99	0.74	candidate	no	tool:narrateai-mcp/generate_narration_script; tool:narrateai-mcp/update_transcript				
@@ -972,19 +1000,20 @@ media.render	markdown to pdf	4.00	0.00	curated	no	seed
 media.render	pdf	4.00	0.00	curated	no	seed				
 media.render	render page	4.00	0.00	curated	no	seed				
 media.render	screenshot	4.00	0.00	curated	no	seed				
+media.render	screenshot of	4.00	0.00	calibrated	no	calibration corpus				
 media.render	web page capture	4.00	0.00	curated	no	seed				
-media.render	capture an image of the page	3.67	0.47	curated	no	paraphrase				
 media.design_extraction	screenshot url	3.50	0.87	candidate	no	tool:miromiro-mcp/extract_assets; tool:miromiro-mcp/extract_audio; tool:miromiro-mcp/extract_brand				
-media.design_extraction	extract	3.04	1.04	candidate	no	tool:miromiro-api/extract; tool:miromiro-api/svg				
+media.design_extraction	extract	3.02	1.07	candidate	no	tool:miromiro-api/extract; tool:miromiro-api/svg				
 media.design_extraction	inline svg	3.00	1.00	candidate	no	tool:miromiro-mcp/extract_assets; tool:miromiro-mcp/extract_audio; tool:miromiro-mcp/extract_brand				
 media.design_extraction	svg markup	3.00	1.00	candidate	no	tool:miromiro-mcp/extract_assets; tool:miromiro-mcp/extract_audio; tool:miromiro-mcp/extract_brand				
-media.design_extraction	color	2.99	0.74	candidate	no	tool:miromiro-api/brand; tool:miromiro-mcp/extract_brand				
-media.design_extraction	logo	2.99	0.74	candidate	no	tool:miromiro-api/brand; tool:miromiro-mcp/extract_brand				
-media.design_extraction	brand color	2.83	1.19	candidate	no	tool:miromiro-api/brand				
 media.design_extraction	color logo	2.83	1.19	candidate	no	tool:miromiro-api/brand				
 media.design_extraction	palette	2.83	1.19	candidate	no	tool:miromiro-mcp/extract_brand				
 media.design_extraction	palette font	2.83	1.19	candidate	no	tool:miromiro-mcp/extract_brand				
+media.design_extraction	svg code	2.83	1.19	candidate	no	tool:miromiro-mcp/extract_svgs				
+media.design_extraction	external svg	2.67	0.82	candidate	no	tool:miromiro-api/svg; tool:miromiro-mcp/extract_svgs				
+media.design_extraction	font file	2.67	0.82	candidate	no	tool:miromiro-api/fonts; tool:miromiro-mcp/extract_fonts				
 media.design_extraction	brand asset	4.00	0.00	curated	no	seed				
+media.design_extraction	color	4.00	0.00	calibrated	no	calibration corpus				
 media.design_extraction	color palette	4.00	0.00	curated	no	seed				
 media.design_extraction	css	4.00	0.00	curated	no	seed				
 media.design_extraction	design token	4.00	0.00	curated	no	seed				
@@ -993,8 +1022,6 @@ media.design_extraction	font	4.00	0.00	curated	no	seed
 media.design_extraction	lottie	4.00	0.00	curated	no	seed				
 media.design_extraction	page code	4.00	0.00	curated	no	seed				
 media.design_extraction	svg	4.00	0.00	curated	no	seed				
-media.design_extraction	grab the visual from the site	3.67	0.47	curated	no	paraphrase				
-media.social_content	thread	3.39	0.61	candidate	no	tool:viralsky-api/generate-thread; tool:viralsky-mcp/generate_thread				
 media.social_content	equivalent post	3.00	1.00	candidate	no	tool:viralsky-mcp/generate_ideas; tool:viralsky-mcp/generate_image; tool:viralsky-mcp/generate_news				
 media.social_content	generation rest	3.00	1.00	candidate	no	tool:viralsky-mcp/generate_image; tool:viralsky-mcp/generate_news; tool:viralsky-mcp/generate_thread				
 media.social_content	news generation	2.83	1.19	candidate	no	tool:viralsky-mcp/generate_news				
@@ -1004,6 +1031,7 @@ media.social_content	preview image	2.66	1.05	candidate	no	tool:pixeldrive-mcp/pr
 media.social_content	facebook	2.49	0.89	candidate	no	tool:viralsky-api/generate-thread; tool:viralsky-mcp/generate_thread				
 media.social_content	twitter linkedin	2.33	1.00	candidate	no	tool:viralsky-mcp/generate_thread				
 media.social_content	external image	2.16	0.71	candidate	no	tool:pixeldrive-mcp/attach_image_from_url				
+media.social_content	final image	2.16	0.71	candidate	no	tool:pixeldrive-mcp/generate_batch				
 media.social_content	content calendar	4.00	0.00	curated	no	seed				
 media.social_content	content idea	4.00	0.00	curated	no	seed				
 media.social_content	generate image	4.00	0.00	curated	no	seed				
@@ -1018,19 +1046,19 @@ media.voice_practice	sip call	3.50	0.87	candidate	no	tool:toughtongue-mcp/create
 media.voice_practice	scenario access	3.17	0.87	candidate	no	tool:toughtongue-mcp/create_scenario_access_token; tool:toughtongue-mcp/create_self_scenario_access_token				
 media.voice_practice	scenario access token	3.17	0.87	candidate	no	tool:toughtongue-mcp/create_scenario_access_token; tool:toughtongue-mcp/create_self_scenario_access_token				
 media.voice_practice	transcribe session	3.17	0.87	candidate	no	tool:toughtongue-mcp/create_scenario; tool:toughtongue-mcp/update_scenario				
-media.voice_practice	bot	2.97	1.23	candidate	no	tool:toughtongue-mcp/create_scenario; tool:toughtongue-mcp/delete_meeting_bot; tool:toughtongue-mcp/list_meeting_bots				
 media.voice_practice	access token	2.92	1.23	candidate	no	tool:toughtongue-mcp/create_scenario_access_token; tool:toughtongue-mcp/create_self_scenario_access_token				
+media.voice_practice	bot	2.90	1.24	candidate	no	tool:toughtongue-mcp/create_scenario; tool:toughtongue-mcp/delete_meeting_bot; tool:toughtongue-mcp/list_meeting_bots				
 media.voice_practice	self scenario	2.83	1.19	candidate	no	tool:toughtongue-mcp/create_self_scenario_access_token				
 media.voice_practice	session batch	2.83	1.19	candidate	no	tool:toughtongue-mcp/get_sessions_batch				
 media.voice_practice	session transcript	2.83	1.19	candidate	no	tool:toughtongue-mcp/get_session				
-media.voice_practice	transcribed	2.83	1.19	candidate	no	tool:toughtongue-mcp/create_session				
+media.voice_practice	simulation	2.83	1.19	candidate	no	tool:worldmonitor/simulate_infrastructure_cascade				
 media.voice_practice	coaching session	4.00	0.00	curated	no	seed				
 media.voice_practice	conversation simulation	4.00	0.00	curated	no	seed				
 media.voice_practice	interview practice	4.00	0.00	curated	no	seed				
 media.voice_practice	practice call	4.00	0.00	curated	no	seed				
+media.voice_practice	rehearse	4.00	0.00	calibrated	no	calibration corpus				
 media.voice_practice	role-play scenario	4.00	0.00	curated	no	seed				
 media.voice_practice	roleplay	4.00	0.00	curated	no	seed				
 media.voice_practice	speaking practice	4.00	0.00	curated	no	seed				
 media.voice_practice	voice scenario	4.00	0.00	curated	no	seed				
 media.voice_practice	mock interview	3.67	0.47	curated	no	paraphrase				
-media.voice_practice	rehearse a tough conversation	3.67	0.47	curated	no	paraphrase				

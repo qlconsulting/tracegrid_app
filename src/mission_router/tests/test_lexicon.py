@@ -126,7 +126,7 @@ class BuildTest(unittest.TestCase):
         without = build.build({}, self.capabilities, {}, self.registry, {}, {}, self.doctrine, {})
         self.assertEqual(build.lexicon_rows(with_tools), build.lexicon_rows(without))
         self.assertTrue(with_tools.candidates, "tool terms become review candidates instead")
-        self.assertTrue(all(entry.status in ("curated", "doctrine", "reviewed") for entry in with_tools.kept))
+        self.assertTrue(all(entry.status in ("curated", "doctrine", "reviewed", "calibrated") for entry in with_tools.kept))
 
     def test_doctrine_joins_as_a_rater_and_rejects_unknown_capabilities(self) -> None:
         by_pair = {(entry.term, entry.capability): entry for entry in self.kept}
@@ -540,6 +540,33 @@ class MatchingPrecisionTest(unittest.TestCase):
                 break
         else:
             self.fail("no platform mission was generated")
+
+class CalibrationTest(unittest.TestCase):
+    def test_calibration_learns_only_recurring_or_listed_words_that_are_unambiguous(self) -> None:
+        capabilities, doctrine = build.load_capabilities(), build.load_doctrine()
+        heldout = json.loads((build.DATA / "eval" / "heldout-paraphrases.json").read_text())["paraphrases"]["safety.telemetry"][0]
+        corpus = {"asks": {"safety.telemetry": ["Gravimeter feed near the ridge", "Check the gravimeter output", "Gravimeter drift overnight",
+                                                "Hydrophone array off the coast", "Is the hydrophone online?", "Tanker lights at sea", "Tanker position please"],
+                           "media.speech": ["Narrate the tanker story"]},
+                  "vocabulary": {"safety.telemetry": ["buoy network", "sanctions", heldout, "tide gauge"], "media.speech": ["tide gauge"]}}
+        self.assertEqual(build.calibration_terms(corpus, capabilities, doctrine),
+                         {"gravimeter": {"safety.telemetry": 4.0}, "hydrophone": {"safety.telemetry": 3.0}, "buoy network": {"safety.telemetry": 3.0}})
+        result = build.build({}, capabilities, {}, build.load_registry(), {}, {}, doctrine, {}, [], corpus)
+        learned = {entry.term: entry for entry in result.kept if entry.status == "calibrated"}
+        self.assertEqual(set(learned), {"gravimeter", "hydrophone", "buoy network"})
+        self.assertEqual(learned["gravimeter"].sources, ["calibration corpus"])
+
+
+class SimulatedGoldTest(unittest.TestCase):
+    def test_the_simulated_gold_set_round_trips_and_scores(self) -> None:
+        from mission_router.lexicon import calibrate
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "gold.jsonl"
+            written = calibrate.write_gold(40, path, seed=3)
+            rows = calibrate.read_gold(path)
+            self.assertEqual([row[1] for row in rows], [row[1] for row in calibrate.missions(40, 3)])
+            result = calibrate.evaluate(path)
+            self.assertEqual((result["missions"], result["met"]), (written, False), "fewer than 100 missions never meets the gold bar")
 
 if __name__ == "__main__":
     unittest.main()
