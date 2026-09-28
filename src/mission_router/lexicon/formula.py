@@ -250,6 +250,14 @@ class Router:
         facet_words = frozenset(word for options in self.reader.terms.values() for words, _, _ in options for word in words) if self.reader else frozenset()
         places = frozenset(word for options in self.reader.places.values() for words, _, _ in options for word in words) if self.reader else frozenset()
         self.known = STOP_WORDS | PLUMBING | GENERIC | GENERIC_VERBS | MODIFIERS | NEGATE | facet_words | places | self.cues
+        # A verb form of exactly one lexicon word stands for it ("debunked" for "debunk"); nothing is guessed from stems.
+        sources: dict[str, set[str]] = defaultdict(set)
+        for lemma in self.vocabulary:
+            if lemma.isalpha() and len(lemma) >= 4:
+                for form in verb_forms(lemma) - {lemma}:
+                    sources[form].add(lemma)
+        self.inflections = {form: next(iter(lemmas)) for form, lemmas in sources.items()
+                            if len(lemmas) == 1 and form not in self.vocabulary and form not in self.known}
         if self.reader:
             self.reader.common = self.known | self.vocabulary
         self.hosts = {host: capability.id for capability in capabilities for host in capability.hosts}
@@ -287,6 +295,8 @@ class Router:
     def _spell(self, word: str) -> str:
         if not self.spelling or singular(word) in self.vocabulary or singular(word) in self.known or word in self.actions:
             return word
+        if word in self.inflections:
+            return self.inflections[word]
         if word not in self.corrected:
             self.corrected[word] = correction(word, self.vocabulary, self.known)
         return self.corrected[word] or word
@@ -351,8 +361,23 @@ class Router:
                     if longest - index < len(words):
                         blocked.update(range(index, index + len(words)))
                     break
+        # A multi-word term claims its words: a shorter term of another capability inside it counts only if it weighs
+        # more ("executive order" never asks for executives).
+        claimed: dict[int, tuple[int, int, str, float]] = {}
+        for index in range(len(keys)):
+            for capability, (weight, end, *_) in self._matches(keys, index, {}).items():
+                if end - index < 2:
+                    continue
+                for position in range(index, end):
+                    held = claimed.get(position)
+                    if held is None or (end - index, weight) > (held[1] - held[0], held[3]):
+                        claimed[position] = (index, end, capability, weight)
         for index, token in enumerate(tokens):
             matches = {} if index in blocked else self._matches(keys, index, covered)
+            if index in claimed:
+                start, end, owner, strength = claimed[index]
+                matches = {capability: match for capability, match in matches.items()
+                           if capability == owner or match[1] > end or match[1] - index >= end - start or match[0] > strength}
             for capability, (weight, end, excludes, learned) in matches.items():
                 covered[capability] = end
                 starts[index].add(capability)

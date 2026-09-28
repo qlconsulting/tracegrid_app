@@ -158,16 +158,16 @@
      "media.transcription": 4.0
     },
     "transcription_create": {
-     "media.transcription": 9.0
+     "media.transcription": 8.0
     },
     "transcription_summarize": {
-     "media.transcription": 9.0
+     "media.transcription": 8.0
     },
     "translation_audio": {
-     "media.transcription": 7.0
+     "media.transcription": 6.0
     },
     "translation_image": {
-     "media.transcription": 7.0
+     "media.transcription": 6.0
     },
     "voice_clone": {
      "media.speech": 3.0,
@@ -182,13 +182,16 @@
      "media.transcription": 3.0
     },
     "podcast_generate": {
-     "media.transcription": 7.0
+     "media.speech": 3.0,
+     "media.transcription": 3.0
     },
     "podcast_from_file": {
-     "media.transcription": 7.0
+     "media.speech": 3.0,
+     "media.transcription": 3.0
     },
     "podcast_series_plan": {
-     "media.transcription": 7.0
+     "media.speech": 3.0,
+     "media.transcription": 3.0
     }
    },
    "admin": [],
@@ -422,7 +425,7 @@
      "media.video": 3.0
     },
     "projects_get": {
-     "media.video": 4.0
+     "media.video": 3.0
     },
     "projects_inspect": {
      "media.video": 3.0
@@ -455,16 +458,16 @@
      "media.transcription": 7.0
     },
     "clips_create": {
-     "media.video": 10.0
+     "media.video": 3.0
     },
     "clips_get": {
-     "media.video": 8.0
+     "media.video": 3.0
     },
     "clips_manage": {
-     "media.video": 6.0
+     "media.video": 3.0
     },
     "clips_presets_list": {
-     "media.video": 6.0
+     "media.video": 3.0
     },
     "generation_options_list": {
      "media.video": 3.0
@@ -500,7 +503,7 @@
      "media.video": 3.0
     },
     "update_timeline_clip": {
-     "media.video": 5.0
+     "media.video": 3.0
     },
     "delete_timeline_items": {
      "media.video": 3.0
@@ -5412,6 +5415,9 @@
    "blitzreels-mcp/generation_voiceover_create",
    "narrateai-mcp/narrate_video_full",
    "narrateai-mcp/update_transcript",
+   "anytospeech-mcp/podcast_from_file",
+   "anytospeech-mcp/podcast_generate",
+   "anytospeech-mcp/podcast_series_plan",
    "anytospeech-mcp/speech_to_speech",
    "anytospeech-mcp/voice_clone",
    "anytospeech-mcp/voice_design_publish",
@@ -5429,12 +5435,9 @@
   "media.transcription": [
    "anytospeech-mcp/transcription_create",
    "anytospeech-mcp/transcription_summarize",
-   "anytospeech-mcp/podcast_from_file",
-   "anytospeech-mcp/podcast_generate",
-   "anytospeech-mcp/podcast_series_plan",
+   "blitzreels-mcp/media_transcript_get",
    "anytospeech-mcp/translation_audio",
    "anytospeech-mcp/translation_image",
-   "blitzreels-mcp/media_transcript_get",
    "narrateai-mcp/batch_transcribe",
    "narrateai-mcp/transcribe_and_translate",
    "narrateai-mcp/transcribe_video",
@@ -5445,6 +5448,9 @@
    "anytospeech-mcp/speech_synthesize",
    "narrateai-mcp/translate_existing_video",
    "alpha-vantage-mcp/EARNINGS_CALL_TRANSCRIPT",
+   "anytospeech-mcp/podcast_from_file",
+   "anytospeech-mcp/podcast_generate",
+   "anytospeech-mcp/podcast_series_plan",
    "anytospeech-mcp/speech_to_speech",
    "anytospeech-mcp/voice_clone",
    "anytospeech-mcp/voice_design_publish",
@@ -5460,21 +5466,19 @@
    "narrateai-mcp/narrate_batch"
   ],
   "media.video": [
-   "blitzreels-mcp/clips_create",
-   "blitzreels-mcp/clips_get",
-   "blitzreels-mcp/clips_manage",
-   "blitzreels-mcp/clips_presets_list",
    "blitzreels-mcp/timeline_media_add",
-   "blitzreels-mcp/update_timeline_clip",
    "blitzreels-mcp/exports_start",
    "blitzreels-mcp/generation_faceless_create",
    "blitzreels-mcp/projects_create",
-   "blitzreels-mcp/projects_get",
    "blitzreels-mcp/add_text_overlay",
    "blitzreels-mcp/add_transition",
    "blitzreels-mcp/captions_themes_list",
    "blitzreels-mcp/carousels_compile",
    "blitzreels-mcp/carousels_preview",
+   "blitzreels-mcp/clips_create",
+   "blitzreels-mcp/clips_get",
+   "blitzreels-mcp/clips_manage",
+   "blitzreels-mcp/clips_presets_list",
    "blitzreels-mcp/delete_timeline_items",
    "blitzreels-mcp/exports_list",
    "blitzreels-mcp/generation_image_create",
@@ -5490,12 +5494,14 @@
    "blitzreels-mcp/media_upload_file",
    "blitzreels-mcp/media_upload_finish",
    "blitzreels-mcp/media_upload_start",
+   "blitzreels-mcp/projects_get",
    "blitzreels-mcp/projects_inspect",
    "blitzreels-mcp/projects_list",
    "blitzreels-mcp/series_list",
    "blitzreels-mcp/story_kits_list",
    "blitzreels-mcp/timeline_audio_add",
    "blitzreels-mcp/timeline_edit_apply",
+   "blitzreels-mcp/update_timeline_clip",
    "blitzreels-mcp/workflow_runs_create",
    "blitzreels-mcp/workflows_list"
   ],

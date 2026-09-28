@@ -66,12 +66,12 @@ web.search	researcher	3.49	0.55	candidate	no	tool:exa-mcp/deep_researcher_check;
 web.search	deep researcher	3.17	0.87	candidate	no	tool:exa-mcp/deep_researcher_check; tool:exa-mcp/deep_researcher_start				
 web.search	semantic	2.98	1.11	candidate	no	tool:world-intel-mcp/intel_semantic_search				
 web.search	searche	2.90	1.11	candidate	no	tool:exa-mcp/deep_researcher_start; tool:exa-mcp/web_search_advanced_exa; tool:parallel-search-mcp/web_search				
+web.search	recording	2.65	1.08	candidate	no	tool:rtrvr-mcp/crawl_and_extract_from_tab; tool:rtrvr-mcp/extract_from_tab; tool:rtrvr-mcp/list				
 web.search	crawling	2.64	1.07	candidate	no	tool:exa-mcp/crawling_exa; tool:rtrvr-mcp/crawl_and_extract_from_tab				
 web.search	discovery	2.48	0.98	candidate	no	tool:shadowbroker-mcp/osint_sweep				
 web.search	current conversation	2.42	1.09	candidate	no	tool:parallel-search-mcp/web_fetch; tool:parallel-search-mcp/web_search				
 web.search	known url	2.42	1.09	candidate	no	tool:exa-mcp/crawling_exa; tool:exa-mcp/web_fetch_exa				
 web.search	agent already	2.33	1.00	candidate	no	tool:parallel-search-mcp/web_fetch				
-web.search	angle searche	2.33	1.00	candidate	no	tool:parallel-search-mcp/web_search				
 web.search	find source	4.00	0.00	curated	no	seed				
 web.search	online source	4.00	0.00	curated	no	seed				
 web.search	search engine	4.00	0.00	curated	no	seed				
@@ -864,12 +864,12 @@ integrity.mcp_compliance	spec compliance	4.00	0.00	curated	no	seed
 integrity.mcp_compliance	check that the connector follow the protocol	3.67	0.47	curated	no	paraphrase				
 integrity.mcp_compliance	whether the server meet the spec	3.67	0.47	curated	no	paraphrase				
 social.creators	audience demographic	4.00	0.00	curated	no	seed				
+social.creators	content creator	4.00	0.00	curated	no	seed				
 social.creators	creator	4.00	0.00	curated	no	seed				
 social.creators	engagement rate	4.00	0.00	curated	no	seed				
 social.creators	follower	4.00	0.00	curated	no	seed				
 social.creators	influencer	4.00	0.00	curated	no	seed				
-social.creators	instagram	4.00	0.00	curated	no	seed				
-social.creators	tiktok	4.00	0.00	curated	no	seed				
+social.creators	influencer marketing	4.00	0.00	curated	no	seed				
 social.creators	youtube channel	4.00	0.00	curated	no	seed				
 social.creators	how big their audience is	3.67	0.47	curated	no	paraphrase				
 social.creators	popular personality online	3.67	0.47	curated	no	paraphrase				
@@ -888,14 +888,15 @@ social.research	bluesky	4.00	0.00	curated	no	seed
 social.research	complaining	4.00	0.00	curated	no	seed				
 social.research	facebook group	4.00	0.00	curated	no	seed				
 social.research	hashtag	4.00	0.00	curated	no	seed				
+social.research	instagram	4.00	0.00	curated	no	seed				
 social.research	reddit	4.00	0.00	curated	no	seed				
 social.research	social listening	4.00	0.00	curated	no	seed				
 social.research	social media	4.00	0.00	curated	no	seed				
 social.research	social post	4.00	0.00	curated	no	seed				
 social.research	subreddit	4.00	0.00	curated	no	seed				
-social.research	telegram channel	4.00	0.00	curated	no	seed				
 media.transcription	translation	4.00	0.00	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
 media.transcription	translate	3.83	0.30	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
+media.transcription	podcast	3.72	0.48	candidate	no	tool:anytospeech-mcp/podcast_from_file; tool:anytospeech-mcp/podcast_generate; tool:anytospeech-mcp/podcast_series_plan				
 media.transcription	recording translate	3.50	0.87	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
 media.transcription	transcription summarize	3.50	0.87	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
 media.transcription	transcription translation	3.50	0.87	candidate	no	tool:anytospeech-mcp/transcription_create; tool:anytospeech-mcp/transcription_summarize; tool:anytospeech-mcp/translation_audio				
@@ -903,9 +904,8 @@ media.transcription	translate text	3.50	0.87	candidate	no	tool:anytospeech-mcp/t
 media.transcription	media transcript	3.33	1.16	candidate	no	tool:blitzreels-mcp/media_transcript_get				
 media.transcription	transcribe and translate	3.33	1.16	candidate	no	tool:narrateai-mcp/transcribe_and_translate				
 media.transcription	transcribe video	3.33	1.16	candidate	no	tool:narrateai-mcp/transcribe_video				
-media.transcription	translation audio	3.33	1.16	candidate	no	tool:anytospeech-mcp/translation_audio				
-media.transcription	podcast	4.00	0.00	curated	no	seed				
-media.transcription	recording	4.00	0.00	curated	no	seed				
+media.transcription	dictation	4.00	0.00	curated	no	seed				
+media.transcription	speech recognition	4.00	0.00	curated	no	seed				
 media.transcription	speech to text	4.00	0.00	curated	no	seed				
 media.transcription	subtitle	4.00	0.00	curated	no	seed				
 media.transcription	transcribe	4.00	0.00	curated	no	seed				
@@ -914,16 +914,16 @@ media.transcription	transcription	4.00	0.00	curated	no	seed
 media.transcription	translate audio	4.00	0.00	curated	no	seed				
 media.transcription	turn the recording into text	3.67	0.47	curated	no	paraphrase				
 media.transcription	what was said in the video	3.67	0.47	curated	no	paraphrase				
+media.speech	podcast	3.72	0.48	candidate	no	tool:anytospeech-mcp/podcast_from_file; tool:anytospeech-mcp/podcast_generate; tool:anytospeech-mcp/podcast_series_plan				
 media.speech	generation voiceover	3.33	1.16	candidate	no	tool:blitzreels-mcp/generation_voiceover_create				
 media.speech	narration script	2.99	0.74	candidate	no	tool:narrateai-mcp/generate_narration_script; tool:narrateai-mcp/update_transcript				
 media.speech	aloud	2.83	1.19	candidate	no	tool:blitzreels-mcp/generation_voiceover_create				
 media.speech	custom voice	2.83	0.86	candidate	no	tool:anytospeech-mcp/speech_to_speech; tool:anytospeech-mcp/voice_clone; tool:anytospeech-mcp/voice_design_publish				
+media.speech	full podcast	2.83	0.86	candidate	no	tool:anytospeech-mcp/podcast_from_file; tool:anytospeech-mcp/podcast_generate; tool:anytospeech-mcp/podcast_series_plan				
 media.speech	narrate video	2.83	1.19	candidate	no	tool:narrateai-mcp/narrate_video_full				
+media.speech	podcast episode	2.83	0.86	candidate	no	tool:anytospeech-mcp/podcast_from_file; tool:anytospeech-mcp/podcast_generate; tool:anytospeech-mcp/podcast_series_plan				
 media.speech	sample design	2.83	0.86	candidate	no	tool:anytospeech-mcp/speech_to_speech; tool:anytospeech-mcp/voice_clone; tool:anytospeech-mcp/voice_design_publish				
 media.speech	voice design publish	2.83	0.98	candidate	no	tool:anytospeech-mcp/voice_design_publish				
-media.speech	voice studio	2.83	0.86	candidate	no	tool:anytospeech-mcp/speech_to_speech; tool:anytospeech-mcp/voice_clone; tool:anytospeech-mcp/voice_design_publish				
-media.speech	design publish	2.66	1.05	candidate	no	tool:anytospeech-mcp/voice_design_publish				
-media.speech	dub video	2.66	1.05	candidate	no	tool:narrateai-mcp/dub_video_full				
 media.speech	audio generation	4.00	0.00	curated	no	seed				
 media.speech	narration	4.00	0.00	curated	no	seed				
 media.speech	read aloud	4.00	0.00	curated	no	seed				
@@ -934,6 +934,7 @@ media.speech	tts	4.00	0.00	curated	no	seed
 media.speech	voice synthesis	4.00	0.00	curated	no	seed				
 media.speech	voiceover	4.00	0.00	curated	no	seed				
 media.speech	have it read out loud	3.67	0.47	curated	no	paraphrase				
+media.video	clip	4.00	0.00	candidate	no	tool:blitzreels-mcp/clips_create; tool:blitzreels-mcp/clips_get; tool:blitzreels-mcp/clips_manage				
 media.video	timeline item	4.00	0.00	candidate	no	tool:blitzreels-mcp/add_transition; tool:blitzreels-mcp/delete_timeline_items; tool:blitzreels-mcp/projects_inspect				
 media.video	caption	3.72	0.48	candidate	no	tool:blitzreels-mcp/captions_themes_list; tool:blitzreels-mcp/clips_create; tool:blitzreels-mcp/clips_manage				
 media.video	timeline	3.65	0.61	candidate	no	tool:blitzreels-mcp/add_text_overlay; tool:blitzreels-mcp/add_transition; tool:blitzreels-mcp/delete_timeline_items				
@@ -943,13 +944,12 @@ media.video	project timeline	3.50	0.87	candidate	no	tool:blitzreels-mcp/add_text
 media.video	timeline audio	3.33	1.16	candidate	no	tool:blitzreels-mcp/timeline_audio_add				
 media.video	timeline clip	3.33	1.16	candidate	no	tool:blitzreels-mcp/update_timeline_clip				
 media.video	timeline media	3.33	1.16	candidate	no	tool:blitzreels-mcp/timeline_media_add				
-media.video	clip preset	3.17	0.87	candidate	no	tool:blitzreels-mcp/clips_create; tool:blitzreels-mcp/clips_presets_list				
 media.video	b-roll	4.00	0.00	curated	no	seed				
-media.video	clip	4.00	0.00	curated	no	seed				
+media.video	edit the footage	4.00	0.00	curated	no	seed				
 media.video	export video	4.00	0.00	curated	no	seed				
-media.video	reel	4.00	0.00	curated	no	seed				
-media.video	short video	4.00	0.00	curated	no	seed				
 media.video	video editing	4.00	0.00	curated	no	seed				
+media.video	video montage	4.00	0.00	curated	no	seed				
+media.video	video production	4.00	0.00	curated	no	seed				
 media.video	video project	4.00	0.00	curated	no	seed				
 media.video	video timeline	4.00	0.00	curated	no	seed				
 media.video	make a video from	3.67	0.47	curated	no	paraphrase				

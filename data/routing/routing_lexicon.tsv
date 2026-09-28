@@ -3,7 +3,7 @@
 # rated a pair, the weight and deviation are theirs. Terms are matching keys (singular words). Every row comes
 # from curated, doctrinal or reviewed sources, never from tool metadata, so tool changes leave it unchanged.
 # Negative weights count against a capability. Rebuild with: python3 -m mission_router.lexicon build
-# Version eb58c1d81014
+# Version ffa98ea309a6
 term	capability	weight	stdev	ratings	sources	status
 book	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 book author	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -386,8 +386,8 @@ voice synthesis	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	
 voiceover	media.speech	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 have it read out loud	media.speech	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 make an audio version	media.speech	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
-podcast	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
-recording	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+dictation	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+speech recognition	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 speech to text	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 subtitle	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 transcribe	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -399,11 +399,11 @@ what was said in the video	media.transcription	3.67	0.47	[curated:3, specificity
 document and media exploitation	media.transcription	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 domex	media.transcription	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 b-roll	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
-clip	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+edit the footage	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 export video	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
-reel	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
-short video	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 video editing	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+video montage	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+video production	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 video project	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 video timeline	media.video	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 make a video from	media.video	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
@@ -646,12 +646,12 @@ imagery intelligence	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
 imint	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
 no-fly zone	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
 audience demographic	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+content creator	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 creator	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 engagement rate	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 follower	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 influencer	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
-instagram	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
-tiktok	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+influencer marketing	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 youtube channel	social.creators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 how big their audience is	social.creators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 popular personality online	social.creators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
@@ -660,12 +660,14 @@ bluesky	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	
 complaining	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 facebook group	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 hashtag	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+instagram	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 reddit	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 social listening	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 social media	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 social post	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 subreddit	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 telegram channel	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
+tiktok	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 trending	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 tweet	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 twitter	social.research	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated

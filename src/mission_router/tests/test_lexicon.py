@@ -522,5 +522,24 @@ class LastValidatedStandardTest(unittest.TestCase):
         self.assertEqual(json.loads(self.validated.read_text())["terms"], [{"term": "doomposting", "capability": "social.research", "rating": 3.0}])
 
 
+class MatchingPrecisionTest(unittest.TestCase):
+    def test_a_phrase_claims_its_words_and_verb_forms_stand_for_lexicon_words(self) -> None:
+        router = Router.load(today=TODAY)
+        self.assertEqual(router.decide(Intake(description="Pull the executive order on drones")).capabilities, frozenset({"gov.federal_documents"}))
+        self.assertTrue({"gov.federal_documents", "people.profiles"} <= router.decide(
+            Intake(description="Get the executive order and background on the executives")).capabilities)
+        self.assertEqual(router.inflections.get("sanctioned"), "sanction")
+        self.assertIn("geo.country_risk", router.decide(Intake(description="Which officials were sanctioned last year?")).capabilities)
+
+    def test_a_mission_naming_a_social_platform_needs_social_research_in_the_answer_key(self) -> None:
+        generator, rng = evaluate.Generator.load(), random.Random(8)
+        for _ in range(400):
+            intake, truth, facets = evaluate.minimal_intake(generator, rng)
+            if "platform" in facets and any(generator.domain[capability] != "social-signals" for capability in truth):
+                self.assertIn("social.research", truth)
+                break
+        else:
+            self.fail("no platform mission was generated")
+
 if __name__ == "__main__":
     unittest.main()

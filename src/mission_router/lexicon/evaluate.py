@@ -283,7 +283,9 @@ def minimal_intake(generator: "Generator", rng: random.Random, typos: float = 0.
         elif typos and len(word) >= 6 and word.isalpha() and word.islower() and rng.random() < typos:
             word = typo(rng, word)
         words.append(word)
-    return Intake(description=" ".join(words) + rng.choice([".", "?", ""])), frozenset({capability}), truth
+    # Naming a social platform or social media asks for collection there, unless the capability already is social.
+    social = ("platform" in truth or truth.get("source") == "social") and generator.domain[capability] != "social-signals"
+    return Intake(description=" ".join(words) + rng.choice([".", "?", ""])), frozenset({capability} | ({"social.research"} if social else set())), truth
 
 
 def measure_minimal(variants: dict[str, tuple[Router, str | None]], generator: "Generator", runs: int, seed: int, typos: float) -> dict:

@@ -1,12 +1,12 @@
 # GRIDLOCK routing lexicon report
 
-Lexicon version `eb58c1d81014`. Not approved for use yet: see the gates below.
+Lexicon version `ffa98ea309a6`. Not approved for use yet: see the gates below.
 
-- Capabilities: 53; routing terms: 844 (641 curated, 203 doctrine); anti terms: 2
+- Capabilities: 53; routing terms: 846 (643 curated, 203 doctrine); anti terms: 2
 - Doctrinal terms: 103 entries with 221 forms; action classes: 20 with 218 verbs
 - Providers profiled: 75, including 8 reviewed REST APIs from the app's contracts; tools profiled: 1142
 - Documented tools TraceGrid withholds or blocks, left out: 18; account-management tools left unrouted: 46
-- Tool-mined candidate terms awaiting review: 16746; plumbing terms dropped: 17
+- Tool-mined candidate terms awaiting review: 16757; plumbing terms dropped: 17
 - Review sheet rows: 1032
 - Identifier patterns: arxiv_id, bill_number, cik, doi, email, isbn, linkedin_url, pmid, ticker
 
@@ -72,10 +72,10 @@ Lexicon version `eb58c1d81014`. Not approved for use yet: see the gates below.
 | `integrity.research_validation` | 5 | 10 | 2 | 0 | research-validator-mcp/browse_page, research-validator-mcp/evidence_report, research-validator-mcp/list_providers |
 | `integrity.mcp_compliance` | 2 | 10 | 2 | 0 | mcp-spec-validator/mcp_compliance_test, mcp-spec-validator/mcp_compliance_explain |
 | `social.creators` | 0 | 11 | 2 | 1 | none yet |
-| `social.research` | 5 | 42 | 2 | 25 | search1api-mcp/trending, news-fact-checker-mcp/get_trending_topics, localtry-mcp/run_social_research |
-| `media.transcription` | 31 | 12 | 2 | 2 | anytospeech-mcp/transcription_create, anytospeech-mcp/transcription_summarize, anytospeech-mcp/podcast_from_file |
-| `media.speech` | 17 | 11 | 2 | 0 | narrateai-mcp/generate_narration_script, blitzreels-mcp/generation_voiceover_create, narrateai-mcp/narrate_video_full |
-| `media.video` | 38 | 10 | 2 | 0 | blitzreels-mcp/clips_create, blitzreels-mcp/clips_get, blitzreels-mcp/clips_manage |
+| `social.research` | 5 | 44 | 2 | 25 | search1api-mcp/trending, news-fact-checker-mcp/get_trending_topics, localtry-mcp/run_social_research |
+| `media.transcription` | 31 | 12 | 2 | 2 | anytospeech-mcp/transcription_create, anytospeech-mcp/transcription_summarize, blitzreels-mcp/media_transcript_get |
+| `media.speech` | 20 | 11 | 2 | 0 | narrateai-mcp/generate_narration_script, blitzreels-mcp/generation_voiceover_create, narrateai-mcp/narrate_video_full |
+| `media.video` | 38 | 10 | 2 | 0 | blitzreels-mcp/timeline_media_add, blitzreels-mcp/exports_start, blitzreels-mcp/generation_faceless_create |
 | `media.render` | 43 | 11 | 2 | 0 | crawlbase-mcp/crawl_screenshot, customjs-api/html-to-pdf, customjs-api/markdown-to-pdf |
 | `media.design_extraction` | 18 | 11 | 2 | 0 | miromiro-mcp/extract_design_tokens, miromiro-mcp/extract_svgs, miromiro-mcp/extract_fonts |
 | `media.social_content` | 34 | 10 | 2 | 0 | viralsky-mcp/generate_image, pixeldrive-mcp/generate_image, viralsky-api/generate-image |
