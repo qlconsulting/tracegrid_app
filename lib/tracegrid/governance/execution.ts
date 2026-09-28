@@ -3,6 +3,7 @@ import packageData from './execution-v1.json';
 import { PROVIDERS, providerDefinition } from '../provider-catalog';
 import { registryServer } from '../mcp-registry';
 import { COMMAND_TOOL_RULE } from './command-tool-authority';
+import { WEG_BASELINE_DIRECTIVE } from '../weg-baseline';
 import { SPLIT_OPS_RULE } from './split-ops';
 import { agentMayUse, connectionScope } from '../tool-access';
 import type { RuntimeState } from '../runtime/persistence-types';
@@ -32,7 +33,7 @@ const roleAddenda: Record<string,string> = {
   a7: 'On every mission and every run, search records for sources only, then give each new source to one replica. Never task a source already tasked on this mission. Preserve unresolved identity conflicts. If no source is found, search again up to three times and record failure only when no credible source remains.',
   a8: 'Start after the analytic agents the conductor assigned, or after validation when no analysis was assigned, and only when the planner recommended extraction. Open up to 32 replicas, one source each, and give a finished replica the next waiting source. Extract requested images, video, audio, code, text, dates and quotations from the original source. Use the analytic report only as context. Finish before QA. Preserve unreadable portions and extraction limits; do not turn extraction into unrestricted analysis.',
   a9: 'Start when validation passes sources and the conductor and planner selected local reasoning. Do not run a separate external search. Use the locality the conductor tailored for this mission, including its language, norms and customs. Context does not substitute for evidence.',
-  a10: 'Start when validation passes sources and the conductor and planner selected technical analysis. Do not run a separate external search. Distinguish claimed, documented, tested, observed, inferred and theoretical capability. Marketing is not independent technical validation.',
+  a10: `Start when validation passes sources and the conductor and planner selected technical analysis. Do not run a separate external search. Distinguish claimed, documented, tested, observed, inferred and theoretical capability. Marketing is not independent technical validation.\n\n${WEG_BASELINE_DIRECTIVE}`,
   a11: 'You and your replicas consolidate all information and intelligence, then Independently review it against the mission requirements, then package any deliverable the user requested in the doctrinally regulated format when one applies. Open up to 32 replicas. Give each arrived source to one replica. When a replica finishes, give it the next source still waiting. The sequence is consolidate, review, package, then handoff, and it continues as sources and agents finish at different times. Send the intelligence, sources, artifacts, and reports to the Mission Conductor for review and dynamic reporting throughout TraceGrid. Receive validated sources directly when the mission is data-centric, and after the selected analytic agents when analysis is required.',
   a12: 'Start when validation passes sources and the conductor and planner selected sentiment analysis. Do not run a separate external search. Assess sample, population, language, geography, duplication and coordination. Sentiment volume is not factual confirmation or public consensus.',
 };

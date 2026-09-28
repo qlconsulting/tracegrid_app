@@ -16,6 +16,7 @@ import type { liveCommandPage } from '../combatant-command-sites';
 import { providerDefinition } from '../provider-catalog';
 import { providerAppToolBlocked } from '../result-access';
 import { housekeeping } from '../gridlock/binding';
+import { NATIVE_WEG_LOOKUP } from '../native-weg';
 import type { MissionRouting } from '../gridlock/planner';
 import { projectedRun, validGrant } from './store';
 import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
@@ -50,7 +51,7 @@ export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   if(state.tools.length>500)blockers.push('The registry exceeds this bridge’s 500-tool contract; narrow the reviewed catalog before dispatch.');
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
 }
-const GRIDLOCK_RULE='GRIDLOCK bound this mission\'s MCP tools by Abstract MCP Category: only tools in the categories it resolved from the intake are listed, primary categories first, and each carries its category. A resolved category with no connected server is a gap, not an invented call.';
+const GRIDLOCK_RULE='GRIDLOCK bound this mission\'s MCP tools by Abstract MCP Category: only tools in the categories it resolved from the intake are listed, primary categories first, and each carries its category. A resolved category with no connected server is a gap, not an invented call. TraceGrid\'s native reference lookup is bound the same way when its Mission Tool Map row is in a resolved category.';
 export function planningCatalog(state:RuntimeState,maxTasks=8,routing?:MissionRouting) {
   const agents=state.agents.filter(agent=>agent.enabled&&!['a1','a6','a11'].includes(agent.id));
   const mapped=new Map((routing?.rows??[]).map(row=>[row.toolId,row]));
@@ -63,7 +64,12 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,routing?:MissionRo
     return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
   }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const row=mapped.get(tool.id);const listed=listedFor(tool.id);const purpose=row?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,providerId:connection?.providerId,purpose:purpose.slice(0,500),...(row?{category:row.category}:{}),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
   // GRIDLOCK's category order leads, account and health tools follow the tools that collect, and discovery order breaks ties.
-  if(routing)tools.sort((left,right)=>(mapped.get(left.id)?.rank??Infinity)-(mapped.get(right.id)?.rank??Infinity)||Number(housekeeping(left.name))-Number(housekeeping(right.name)));
+  if(routing){
+    const weg=routing.rows.find(row=>row.toolId===NATIVE_WEG_LOOKUP.toolId);
+    const wegAgents=weg?agents.filter(agent=>weg.agentIds.includes(agent.id)).map(agent=>agent.id):[];
+    if(weg&&wegAgents.length&&!tools.some(tool=>tool.id===weg.toolId))tools.push({id:weg.toolId,name:NATIVE_WEG_LOOKUP.name,provider:NATIVE_WEG_LOOKUP.provider,providerId:'native-weg',purpose:weg.capability.slice(0,500),category:weg.category,effect:NATIVE_WEG_LOOKUP.effect,parameters:NATIVE_WEG_LOOKUP.parameters.split(', '),agentIds:wegAgents});
+    tools.sort((left,right)=>(mapped.get(left.id)?.rank??Infinity)-(mapped.get(right.id)?.rank??Infinity)||Number(housekeeping(left.name))-Number(housekeeping(right.name)));
+  }
   return {maxTasks,selectionRule:`${toolSelectionMandate} ${COMMAND_TOOL_RULE} ${SPLIT_OPS_RULE} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Propose one task for every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not propose an agent with no overlap. These proposals wait for explicit owner acceptance before tasking. If a collector's tool fails after acceptance, its second run uses a different reviewed tool for that same agent. Do not repeat the failed tool. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.${routing?` ${GRIDLOCK_RULE}`:''}`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools,...(routing?{gridlock:routing.gridlock}:{})};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();

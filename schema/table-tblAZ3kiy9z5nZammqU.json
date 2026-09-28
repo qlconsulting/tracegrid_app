@@ -153,7 +153,8 @@
         "FINANCIAL_MARKETS",
         "CRIME_PUBLIC_SAFETY",
         "INFORMATION_INTEGRITY",
-        "MEDIA_EXTRACTION"
+        "MEDIA_EXTRACTION",
+        "REFERENCE_HOLDINGS"
       ],
       "notNull": true,
       "cellValueType": "string",

@@ -139,6 +139,9 @@ test('the simulation routes at least 15 messy intakes to a grounded doctrinal co
   const gaps = new Set(outcomes.flatMap(outcome => outcome.binding.categories.filter(entry => !entry.active.length).map(entry => entry.category)));
   assert.deepEqual([...gaps].sort(), ['CRIME_PUBLIC_SAFETY', 'INFORMATION_INTEGRITY'], 'only categories whose servers are all planned lack active tools');
   assert.equal(markdownMatrix(outcomes).split('\n').length, outcomes.length + 2);
+  const technical = outcomes.find(outcome => outcome.case.id === 21);
+  const reference = technical?.binding.categories.find(entry => entry.category === 'REFERENCE_HOLDINGS');
+  assert.equal(reference?.active.some(row => row.key === 'native:technical_analysis_weg_lookup' && row.agentIds.includes('a10') && !row.agentIds.includes('a1')), true);
   assert.equal(map.some(row => CATALOG_KEYS.has(row.key)), false, 'a catalog server adds rows only once it is connected');
   assert.equal(existsSync('lib/tracegrid/gridlock/simulation-proxies.json'), false, 'no proxy mock rows remain');
   // Connecting the FBI Crime Data Explorer catalog server adds its six reviewed tools under Crime & Public Safety.
