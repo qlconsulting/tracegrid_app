@@ -47,3 +47,13 @@ Restoration retains explicit directory-denial handling, Google account completio
 - `git diff --check` passed.
 - No new feature code was integrated, no mission or provider data tool was run, and no credential or database configuration was changed.
 - No publication occurred. The verified public release remains version 130.
+
+## Follow-up publication instruction — 19:50 UTC
+
+The owner requested publication **after making the implementations**. This authorizes publishing the integrated update once its source is delivered and verified; it does not establish that the missing implementation is present.
+
+A new managed export at `2026-09-28T19:51:41.349110Z` contained **842 files**, all identical to workspace `0a54460`, with no new or changed files. The additional file is this prior delivery review. The app reports editable version 131 with status `idle`; that is not a newer successful publication. Version 130 remains the last confirmed public release.
+
+The app CLI exposes no repository pull or repair command. The app-list response provides only ID, name, description, publication flag and preview URL; it does not expose the detailed GitHub sync error. The exact message displayed in the app's GitHub sync panel is needed to diagnose the next repair step without guessing a conflict, permission issue or size limit.
+
+No application code changed and no tests were repeated for this documentation-only follow-up. Integration and the subsequently authorized publication remain pending on managed source delivery.
