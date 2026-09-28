@@ -7,9 +7,10 @@ import { viralSkyTools } from './viralsky-contracts';
 import { providerAppToolBlocked } from './result-access';
 /** rtrvr's free account check runs on its MCP host. The Agent API has no call that spends nothing. */
 export const RTRVR_CREDIT_CHECK_ENDPOINT = 'https://mcp.rtrvr.ai/';
-export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp'] as const;
+export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp'] as const;
 export type ProviderId = typeof providerIds[number];
-export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; credentialAliases?: readonly string[]; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[] };
+/** blockedRemoteNames never register; a tools/call carrying a blockedArguments key is refused before dispatch. */
+export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; credentialAliases?: readonly string[]; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[]; blockedRemoteNames?: readonly string[]; blockedArguments?: readonly string[] };
 export const PROVIDERS: ProviderDefinition[] = [
   { id: 'pixeldrive-mcp', name: 'PixelDrive MCP', kind: 'mcp', endpoint: 'https://pixeldrive.pro/mcp', credentialKey: 'PIXEL_DRIVE_API_KEY', docs: 'https://pixeldrive.pro/docs/mcp', description: 'Templates, image assets and rendering through the documented Streamable HTTP server. Uses the app-granted Bearer token. Rendering and template changes require authorized tasks; adding this option does not connect it.', agentIds: ['a8', 'a12'] },
   { id: 'miromiro-mcp', name: 'MiroMiro MCP', kind: 'mcp', endpoint: 'https://miromiro.app/mcp', credentialKey: 'MIRO_MIRO_API_KEY', docs: 'https://miromiro.app/api/mcp', description: 'Public-page code, design tokens, fonts and media. Extraction uses provider credits.', agentIds: ['a8', 'a10'] },
@@ -40,6 +41,22 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'viralsky-api', name: 'ViralSky API', kind: 'api', endpoint: 'https://viralsky.ai', credentialKey: 'VIRALSKY_API_KEY', docs: 'https://viralsky.ai/docs/api.md', description: 'Reviewed ViralSky REST calls for credits, threads, ideas, news, and images. Credit reads are free. Generation spends plan credits and needs an approved task.', agentIds: ['a8', 'a12'] },
   { id: 'opsbliss-mcp', name: 'OpsBliss MCP', kind: 'mcp', endpoint: 'https://app.opsbliss.com/mcp', credentialKey: null, docs: 'https://opsbliss.com/mcp', description: 'Hosted OpsBliss workspace tools. TraceGrid uses an OAuth access token from Configure Connection. No API key is stored. Tools appear after an authorized connection check. Writes and unknown-effect actions need an approved task.', agentIds: ['a7', 'a12'], setupNote: 'Add an OpsBliss OAuth access token using Configure Connection. Sign in through OpsBliss and approve access. There is no API key for this server.' },
   { id: 'scrapecreators-mcp', name: 'ScrapeCreators MCP', kind: 'mcp', endpoint: 'https://api.scrapecreators.com/mcp', credentialKey: 'SCRAPE_CREATORS_API_KEY', docs: 'https://scrapecreators.com', description: 'Hosted social and creator collection. TraceGrid connects directly using its granted SCRAPE_CREATORS_API_KEY as x-api-key. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.', agentIds: ['a3', 'a4'] },
+  { id: 'govinfo-mcp', name: 'GovInfo MCP', kind: 'mcp', endpoint: 'https://api.govinfo.gov/mcp', credentialKey: 'DATA_GOV_API_KEY', docs: 'https://github.com/usgpo/api/blob/main/docs/mcp.md', description: 'Government Publishing Office search across the Federal Register, bills, public laws, the CFR and congressional documents. Connects directly with the Teable secret DATA_GOV_API_KEY granted to this app, sent as x-api-key. One free api.data.gov key serves GovInfo and LegisMCP.', agentIds: ['a7', 'a6'] },
+  { id: 'legismcp', name: 'LegisMCP', kind: 'mcp', endpoint: 'https://mcp.legismcp.com/mcp', credentialKey: 'DATA_GOV_API_KEY', docs: 'https://legismcp.com/docs', description: 'Congress.gov bills, votes, members and committees. Connects directly with the Teable secret DATA_GOV_API_KEY granted to this app, sent as X-Congress-API-Key. The same free api.data.gov key serves GovInfo.', agentIds: ['a7'] },
+  { id: 'perplexity-mcp', name: 'Perplexity MCP', kind: 'mcp', endpoint: 'https://api.perplexity.ai/mcp', credentialKey: 'PERPLEXITY_API_KEY', docs: 'https://docs.perplexity.ai/guides/mcp-server', description: 'Perplexity search, answers, reasoning and deep research with citations. Connects directly with the Teable secret PERPLEXITY_API_KEY granted to this app, sent as Authorization: Bearer. Calls spend Perplexity API credits.', agentIds: ['a3', 'a7'] },
+  { id: 'exa-mcp', name: 'Exa MCP', kind: 'mcp', endpoint: 'https://mcp.exa.ai/mcp', credentialKey: 'EXA_API_KEY', docs: 'https://docs.exa.ai/docs/reference/exa-mcp', description: 'Semantic web search and page reads. Without a key it runs on Exa’s rate-limited free tier with web search and fetch. Granting the Teable secret EXA_API_KEY to this app sends it as x-api-key, raises the limits and adds Exa’s advanced, company, people and deep-research tools.', agentIds: ['a3', 'a5', 'a7'] },
+  { id: 'parallel-search-mcp', name: 'Parallel Search MCP', kind: 'mcp', endpoint: 'https://search.parallel.ai/mcp', credentialKey: 'PARALLEL_API_KEY', docs: 'https://docs.parallel.ai/integrations/mcp/search-mcp', description: 'Web search and page fetch built for agents. Without a key it runs on the free tier. Granting the Teable secret PARALLEL_API_KEY to this app sends it as Authorization: Bearer for higher limits.', agentIds: ['a3', 'a7'] },
+  { id: 'newsmcp', name: 'NewsMCP', kind: 'mcp', endpoint: 'https://mcp.newsmcp.com/mcp', credentialKey: 'NEWSMCP_API_KEY', docs: 'https://newsmcp.com/docs', description: 'Clustered news events, stories and coverage checks. Without a key it allows 20 calls an hour with a 7-day lookback. Granting the Teable secret NEWSMCP_API_KEY to this app sends it as x-api-key for the free key’s higher limits.', agentIds: ['a3', 'a7'] },
+  { id: 'worldmonitor', name: 'World Monitor MCP', kind: 'mcp', endpoint: 'https://worldmonitor.app/mcp', credentialKey: 'WORLDMONITOR_API_KEY', docs: 'https://www.worldmonitor.app/docs/mcp-tools-reference', description: 'Conflict, aviation, market, cyber and incident feeds. Connects directly with the Teable secret WORLDMONITOR_API_KEY granted to this app, sent as X-WorldMonitor-Key. World Monitor issues API keys on its Pro and API plans; its OAuth sign-in cannot be granted through Teable.', agentIds: ['a7', 'a9'] },
+  { id: 'worldbank-data360-mcp', name: 'World Bank Data360 MCP', kind: 'mcp', endpoint: 'https://maimcpext.worldbank.org/ext/data360/mcp', credentialKey: null, docs: 'https://worldbank.github.io/data360-mcp/', description: 'World Bank development indicators, datasets, metadata and country comparisons from the public Data360 server. No credential is needed.', agentIds: ['a7', 'a9', 'a6'] },
+  { id: 'newzai', name: 'NewzAI MCP', kind: 'mcp', endpoint: 'https://api.newzai.ai/mcp/', credentialKey: 'NEWZAI_API_KEY', docs: 'https://newzai.ai/for-ai', description: 'Regional and local headlines, categories and full articles. Connects directly with the Teable secret NEWZAI_API_KEY granted to this app, sent as Authorization: Bearer. NewzAI issues agent keys by email to admin@newzai.ai. Preference and settings writes are not registered.', agentIds: ['a3', 'a9'], blockedRemoteNames: ['set_user_preferences', 'set_user_settings', 'update_user_preferences'] },
+  { id: 'crawlbase-mcp', name: 'Crawlbase MCP', kind: 'mcp', endpoint: 'https://mcp.crawlbase.com/mcp', credentialKey: 'CRAWLBASE_TOKEN', docs: 'https://crawlbase.com/docs/ai-mcp', description: 'Crawls pages behind bot protection as HTML, Markdown or screenshots and reads Crawlbase storage. Connects directly with the Teable secret CRAWLBASE_TOKEN granted to this app, sent as Authorization: Bearer. Each crawl spends Crawling API credits. Storage deletes are not registered.', agentIds: ['a3', 'a8'], blockedRemoteNames: ['storage_delete', 'storage_bulk_delete'] },
+  { id: 'apify-business-mcp', name: 'Apify MCP', kind: 'mcp', endpoint: 'https://mcp.apify.com/', credentialKey: 'APIFY_TOKEN', docs: 'https://docs.apify.com/integrations/mcp', description: 'Apify Actors for business-entity and web data: find an Actor, run it, and read its runs and datasets. Connects directly with the Teable secret APIFY_TOKEN granted to this app, sent as Authorization: Bearer. Runs spend Apify credits and need an approved task. Saved-task changes, publishing and problem reports are not registered.', agentIds: ['a5', 'a7'], blockedRemoteNames: ['create-actor-task', 'update-actor-task', 'publish-actor-task', 'unpublish-actor-task', 'report-problem'] },
+  { id: 'pearch-mcp', name: 'Pearch MCP', kind: 'mcp', endpoint: 'https://mcp.pearch.ai/mcp', credentialKey: 'PEARCH_API_KEY', docs: 'https://github.com/Pearch-ai/mcp_pearch#readme', description: 'People and company-lead search with profiles. Connects directly with the Teable secret PEARCH_API_KEY granted to this app, sent as Authorization: Bearer. Searches spend Pearch credits. The tools’ base_url and api_key arguments are refused so the key cannot be sent to another host.', agentIds: ['a5', 'a7'], blockedArguments: ['base_url', 'api_key'] },
+  { id: 'apollo-mcp', name: 'Apollo MCP', kind: 'mcp', endpoint: 'https://mcp.apollo.io/mcp', credentialKey: 'APOLLO_API_KEY', docs: 'https://docs.apollo.io/docs/apollo-mcp', description: 'Apollo people and company search, matching and enrichment. Connects directly with the Teable secret APOLLO_API_KEY granted to this app, sent as X-Api-Key. Apollo accepts only a master API key; scoped keys are refused. Enrichment spends workspace credits. Contact creation and sequence changes are not registered.', agentIds: ['a5', 'a7'], blockedRemoteNames: ['apollo_contacts_create', 'apollo_emailer_campaigns_add_contact_ids', 'apollo_emailer_campaigns_remove_or_stop_contact_ids'] },
+  { id: 'pubmed-mcp', name: 'PubMed MCP', kind: 'mcp', endpoint: 'https://pubmed.caseyjhand.com/mcp', credentialKey: null, docs: 'https://pubmed.caseyjhand.com/', description: 'PubMed and Europe PMC search, abstracts, full text, MeSH lookups and citations from a public server. No credential is needed.', agentIds: ['a7', 'a8'] },
+  { id: 'openlibrary-metadata-mcp', name: 'Open Library MCP', kind: 'mcp', endpoint: 'https://openlibrary.caseyjhand.com/mcp', credentialKey: null, docs: 'https://openlibrary.caseyjhand.com/', description: 'Open Library books, editions, authors, subjects and search inside books from a public server. No credential is needed.', agentIds: ['a7'] },
+  { id: 'equibles-mcp', name: 'Equibles MCP', kind: 'mcp', endpoint: 'https://mcp.equibles.com/mcp', credentialKey: 'EQUIBLES_API_KEY', docs: 'https://equibles.com/docs/mcp', description: 'Economic indicators, market data, filings, fund holdings and congressional trades. Connects directly with the Teable secret EQUIBLES_API_KEY granted to this app, sent as Authorization: Bearer. Data calls count against the account’s daily limit. Portfolio edits and feedback submissions are not registered.', agentIds: ['a7', 'a10'], blockedRemoteNames: ['AddPortfolioLot', 'UpdatePortfolioLot', 'ClosePortfolioLot', 'RemovePortfolioLot', 'CreateMyPortfolio', 'DeleteMyPortfolio', 'ReportProblem', 'SuggestToolImprovement'] },
 ];
 /** TraceGrid secret aliases, verified against this app's Teable grants before each use. Revocation fails closed. */
 export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
@@ -67,11 +84,38 @@ export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
   'viralsky-api': 'VIRALSKY_API_KEY',
   'pixeldrive-mcp': 'PIXEL_DRIVE_API_KEY',
   'scrapecreators-mcp': 'SCRAPE_CREATORS_API_KEY',
+  'govinfo-mcp': 'DATA_GOV_API_KEY',
+  'legismcp': 'DATA_GOV_API_KEY',
+  'perplexity-mcp': 'PERPLEXITY_API_KEY',
+  'exa-mcp': 'EXA_API_KEY',
+  'parallel-search-mcp': 'PARALLEL_API_KEY',
+  'newsmcp': 'NEWSMCP_API_KEY',
+  'worldmonitor': 'WORLDMONITOR_API_KEY',
+  'newzai': 'NEWZAI_API_KEY',
+  'crawlbase-mcp': 'CRAWLBASE_TOKEN',
+  'apify-business-mcp': 'APIFY_TOKEN',
+  'pearch-mcp': 'PEARCH_API_KEY',
+  'apollo-mcp': 'APOLLO_API_KEY',
+  'equibles-mcp': 'EQUIBLES_API_KEY',
 };
-export function directProviderAuth(providerId:string) {
-  const alias=DIRECT_PROVIDER_SECRETS[providerId as ProviderId];
-  return alias?{alias,header:providerId==='paperguide-api'||providerId==='narrateai-mcp'||providerId==='scrapecreators-mcp'||providerId.startsWith('customjs-')?'x-api-key':'Authorization'}:undefined;
+/** Providers that read the secret from a header other than Authorization: Bearer. */
+const DIRECT_PROVIDER_HEADERS: Partial<Record<ProviderId, string>> = {
+  'paperguide-api': 'x-api-key', 'narrateai-mcp': 'x-api-key', 'scrapecreators-mcp': 'x-api-key', 'customjs-api': 'x-api-key', 'customjs-pages': 'x-api-key', 'customjs-mcp': 'x-api-key',
+  'govinfo-mcp': 'x-api-key', 'exa-mcp': 'x-api-key', 'newsmcp': 'x-api-key', 'legismcp': 'X-Congress-API-Key', 'apollo-mcp': 'X-Api-Key', 'worldmonitor': 'X-WorldMonitor-Key',
+};
+/** These servers have a public free tier: without the grant they connect with no credential, with it they send the key. */
+const OPTIONAL_PROVIDER_SECRETS = new Set<string>(['exa-mcp', 'parallel-search-mcp', 'newsmcp']);
+const KEYLESS_PROVIDERS = new Set<string>(['worldbank-data360-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp']);
+export function directProviderAuth(providerId: string): { alias: string; header: string; optional?: true } | undefined {
+  const alias = DIRECT_PROVIDER_SECRETS[providerId as ProviderId];
+  if (!alias) return undefined;
+  const header = DIRECT_PROVIDER_HEADERS[providerId as ProviderId] ?? 'Authorization';
+  return OPTIONAL_PROVIDER_SECRETS.has(providerId) ? { alias, header, optional: true } : { alias, header };
 }
+/** A public server TraceGrid calls with no credential. */
+export function keylessProvider(providerId: string) { return KEYLESS_PROVIDERS.has(providerId) && Boolean(providerDefinition(providerId)); }
+/** TraceGrid dispatches to these itself, with a granted Teable secret or, for a public server, none. */
+export function directProvider(providerId: string) { return Boolean(directProviderAuth(providerId)) || keylessProvider(providerId); }
 export function providerDefinition(id: string) { return PROVIDERS.find(item => item.id === id); }
 function pressRangerJournalistSearch(tool: { remoteName: string; title: string; detail?: string }) {
   const text = `${tool.remoteName} ${tool.title} ${tool.detail ?? ''}`.toLowerCase();
@@ -88,8 +132,9 @@ export function selectProviderTools<T extends { remoteName: string; effect: 'rea
     if (search.length !== 1) throw new RuntimeFailure('tool_unavailable', 'Press Ranger did not return a single journalist-database search. No other Press Ranger tool was registered.', 409);
     return search.map(tool => { const { detail: _detail, ...kept } = tool; return { ...kept, title: 'Search the journalist database', effect: 'unknown' as const, approvedForHarmlessTest: false }; });
   }
-  const allowed = providerDefinition(providerId ?? '')?.allowedRemoteNames;
-  const kept = allowed ? tools.filter(tool => allowed.includes(tool.remoteName)) : tools;
+  const definition = providerDefinition(providerId ?? '');
+  const allowed = definition?.allowedRemoteNames, blocked = definition?.blockedRemoteNames;
+  const kept = (allowed ? tools.filter(tool => allowed.includes(tool.remoteName)) : tools).filter(tool => !blocked?.includes(tool.remoteName));
   if (allowed && requireComplete && allowed.some(name => !kept.some(tool => tool.remoteName === name))) throw new RuntimeFailure('tool_unavailable', 'LocalTry did not return run_social_research. No other LocalTry tool was registered.', 409);
   const fuseRead = new Set(['analytics', 'website_intent', 'power_dialer']);
   return kept.map(tool => {

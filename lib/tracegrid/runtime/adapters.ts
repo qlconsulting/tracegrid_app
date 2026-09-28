@@ -5,7 +5,7 @@ import { compileInputContract, digest, toolIdentity, validateArguments } from ".
 import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createDirectProviderTransport, directProviderConnection } from './direct-provider-transport';
-import { providerApiTools, providerDefinition, selectProviderTools } from '../provider-catalog';
+import { keylessProvider, providerApiTools, providerDefinition, selectProviderTools } from '../provider-catalog';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
 
@@ -53,7 +53,7 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
-      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? 'The MCP provider rejected the TraceGrid secret or its permissions.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
+      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? keylessProvider(connection.credential.provider) ? 'This public MCP server now requires authentication. Its catalog entry must be reviewed before it can connect.' : 'The MCP provider rejected the TraceGrid secret or its permissions.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
       await client.close().catch(() => undefined);
@@ -94,11 +94,14 @@ export function createAdapters(options: {
   const mcp: ToolAdapter = {
     check: connection => withMcp(connection, async (client, secrets) => ({ tools: await discover(client, connection, secrets), server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } })),
     execute: async (connection, tool, args, permit) => {
+      const definition = providerDefinition(connection.providerId ?? '');
+      if (definition?.blockedRemoteNames?.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This provider tool is not registered in TraceGrid.', 409);
+      if (definition?.blockedArguments?.some(name => Object.hasOwn(args, name))) throw new RuntimeFailure('invalid_arguments', 'This provider argument could redirect the request or its credential and is refused.', 400);
       return withMcp(connection, async (client, secrets) => {
       // Re-discover the server's current contract; stale schemas may not silently authorize a changed tool.
-      const allowed = providerDefinition(connection.providerId ?? '')?.allowedRemoteNames;
+      const allowed = definition?.allowedRemoteNames;
       if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
-      if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed social-research tool.', 409);
+      if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed tools.', 409);
       const actual = selectProviderTools(connection.providerId, await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
       const reviewedUpdate = actual && reviewedPublicPageRead(connection,tool,args) && reviewedPublicPageRead(connection,actual,args);
       if (!actual?.available || actual.id !== tool.id || actual.schemaDigest !== tool.schemaDigest && !reviewedUpdate) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");

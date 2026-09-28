@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
-import { directProviderAuth } from '@/lib/tracegrid/provider-catalog';
+import { directProviderAuth, keylessProvider } from '@/lib/tracegrid/provider-catalog';
 import { RuntimeDependencyNotice, runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 
 
@@ -94,7 +94,7 @@ const ConnectionManager = () => {
               <div className="p-2 rounded-lg bg-purple-500/10 text-purple-300"><SafeIcon name={selected.kind === 'mcp' ? 'Cpu' : 'Link'} size={20} /></div>
               <div>
                 <div className="flex items-center gap-2"><h2 className="font-semibold text-white">{selected.name}</h2><Badge variant={selected.health === 'Connected' ? 'green' : 'warning'}>{selected.health}</Badge></div>
-                <p className="text-sm text-slate-400 mt-1">{pendingFunction ? 'Public function metadata only · Execution unavailable' : persisted ? directAuth ? `Direct connection · App secret ${directAuth.alias}` : persisted.credential.kind === 'worker' ? 'Direct provider setup requires a reviewed app-secret mapping' : selected.kind === 'mcp' ? 'Remote MCP · OAuth access token' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
+                <p className="text-sm text-slate-400 mt-1">{pendingFunction ? 'Public function metadata only · Execution unavailable' : persisted ? directAuth ? `Direct connection · Teable secret ${directAuth.alias}${directAuth.optional ? ' (optional)' : ''}` : keylessProvider(persisted.providerId ?? '') ? 'Direct connection · Public server, no credential' : persisted.credential.kind === 'worker' ? 'Direct provider setup requires a reviewed app-secret mapping' : selected.kind === 'mcp' ? 'Remote MCP · OAuth access token' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
                 {persisted?.error && <p className="mt-2 text-xs text-amber-300">{persisted.error}</p>}
               </div>
             </div>
