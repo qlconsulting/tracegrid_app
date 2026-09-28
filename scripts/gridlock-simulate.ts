@@ -2,12 +2,12 @@
  * Runs GRIDLOCK's doctrinal routing simulation and prints the diagnostic matrix.
  *
  *   pnpm gridlock:simulate                    the Mission Tool Map as the app's providers and the registry leave it
- *   pnpm gridlock:simulate --connect-catalog  also with the reviewed tools of catalog servers not connected yet
+ *   pnpm gridlock:simulate --connect-catalog  also with catalog servers and native tools not connected yet, as if connected
  *   pnpm gridlock:simulate --live             the live Teable table (needs TEABLE_API_URL and TEABLE_APP_TOKEN)
  */
 import { memoryToolMap, type CategoryToolRow, type MissionToolMapReader } from '../lib/tracegrid/gridlock/binding';
 import { abstractMcpCategories } from '../lib/tracegrid/gridlock/categories';
-import { CATALOG_KEYS, markdownMatrix, runSimulation, snapshotToolMap, type CaseOutcome } from '../lib/tracegrid/gridlock/simulation';
+import { CATALOG_SOURCES, markdownMatrix, runSimulation, snapshotToolMap, type CaseOutcome } from '../lib/tracegrid/gridlock/simulation';
 
 const TARGET = 0.9;
 const activation = (outcomes: CaseOutcome[]) => {
@@ -15,7 +15,7 @@ const activation = (outcomes: CaseOutcome[]) => {
   return { pass: count('PASS'), partial: count('PARTIAL'), fail: outcomes.length - count('PASS') - count('PARTIAL') };
 };
 const percent = (part: number, whole: number) => `${Math.round((100 * part) / whole)}%`;
-const catalogServers = [...new Set([...CATALOG_KEYS].map(key => key.slice('provider_'.length).split(':')[0]))];
+const catalogServers = CATALOG_SOURCES;
 
 async function main() {
   const live = process.argv.includes('--live');

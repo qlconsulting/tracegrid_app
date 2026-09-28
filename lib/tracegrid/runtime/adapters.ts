@@ -7,6 +7,7 @@ import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
 import { createDirectProviderTransport, directProviderConnection } from './direct-provider-transport';
 import { keylessProvider, providerApiTools, providerDefinition, selectProviderTools } from '../provider-catalog';
+import { NATIVE_FACT_CHECK, NATIVE_FACT_CHECK_PROBE } from '../native-fact-check';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
 
@@ -140,7 +141,7 @@ export function createAdapters(options: {
     if (url.origin !== new URL(connection.endpoint).origin) throw new RuntimeFailure("destination_blocked", "The tool cannot change the connection origin.");
     for (const key of tool.api.queryKeys) if (args[key] !== undefined) {
       if (typeof args[key] === "object") throw new RuntimeFailure("invalid_arguments", "Registered query arguments must be scalar values.", 400);
-      url.searchParams.set(key, String(args[key]));
+      url.searchParams.set(tool.api.queryNames?.[key] ?? key, String(args[key]));
     }
     if (["GET", "HEAD"].includes(tool.api.method) && tool.api.sendJsonBody) throw new RuntimeFailure("tool_unavailable", "Read-only API probes cannot send an unreviewed request body.");
     const credential = await options.vault.resolve(connection.credential);
@@ -176,6 +177,16 @@ export function createAdapters(options: {
           if (result?.success !== true || !result.data) throw new RuntimeFailure('provider_error', 'rtrvr returned an unsupported account capability response.', 502);
           return { tools };
         } finally { await network.close(); }
+      }
+      if (connection.credential.kind === 'worker' && connection.credential.provider === NATIVE_FACT_CHECK.providerId) {
+        const search = tools.find(tool => tool.connectionId === connection.id && tool.available && tool.remoteName === NATIVE_FACT_CHECK.remoteName);
+        if (!search) throw new RuntimeFailure('tool_unavailable', 'Register the reviewed Google Fact Check claim search before checking this connection.');
+        try { await apiCall(connection, search, { ...NATIVE_FACT_CHECK_PROBE }); } catch (error) {
+          // The probe's arguments are fixed and valid, so Google's HTTP 400 here is its answer to an invalid key (API_KEY_INVALID).
+          if (error instanceof RuntimeFailure && error.code === 'provider_error' && /HTTP 400\.$/.test(error.message)) throw new RuntimeFailure('authentication_required', 'Google rejected the app-granted GOOGLE_FACT_CHECK_TOOLS_KEY as invalid. Replace the Teable secret.', 401, error.externalRequestReference);
+          throw error;
+        }
+        return { tools };
       }
       const probe = tools.find(tool => tool.connectionId === connection.id && tool.available && tool.effect === "read" && tool.approvedForHarmlessTest && tool.api && ["GET", "HEAD"].includes(tool.api.method) && compileInputContract(tool.inputSchema)({}));
       if (!probe) throw new RuntimeFailure("tool_unavailable", "Register a reviewed, no-argument GET/HEAD capability probe before checking this API connection.");

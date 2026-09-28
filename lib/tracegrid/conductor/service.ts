@@ -14,6 +14,7 @@ import { toolSelectionMandate } from '../governance/execution';
 import { agentContract, handoffFields } from '../agent-contracts';
 import type { liveCommandPage } from '../combatant-command-sites';
 import { providerDefinition } from '../provider-catalog';
+import { nativeMapTool } from '../native-fact-check';
 import { providerAppToolBlocked } from '../result-access';
 import { housekeeping } from '../gridlock/binding';
 import { NATIVE_DOCTRINE_LOOKUP } from '../native-doctrine';
@@ -52,7 +53,7 @@ export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   if(state.tools.length>500)blockers.push('The registry exceeds this bridge’s 500-tool contract; narrow the reviewed catalog before dispatch.');
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
 }
-const GRIDLOCK_RULE='GRIDLOCK bound this mission\'s MCP tools by Abstract MCP Category: only tools in the categories it resolved from the intake are listed, primary categories first, and each carries its category. A resolved category with no connected server is a gap, not an invented call. TraceGrid\'s native reference lookup is bound the same way when its Mission Tool Map row is in a resolved category.';
+const GRIDLOCK_RULE='GRIDLOCK bound this mission\'s MCP tools by Abstract MCP Category: only tools in the categories it resolved from the intake are listed, primary categories first, and each carries its category. A resolved category with no connected server is a gap, not an invented call. TraceGrid\'s native tools have Mission Tool Map rows too and are bound the same way, including the reference lookups.';
 export function planningCatalog(state:RuntimeState,maxTasks=8,routing?:MissionRouting) {
   const agents=state.agents.filter(agent=>agent.enabled&&!['a1','a6','a11'].includes(agent.id));
   const mapped=new Map((routing?.rows??[]).map(row=>[row.toolId,row]));
@@ -60,7 +61,7 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,routing?:MissionRo
   const tools=state.tools.filter(tool=>{
     const connection=state.connections.find(item=>item.id===tool.connectionId);
     if(providerAppToolBlocked(connection?.providerId,tool.remoteName,tool.title)||!tool.available)return false;
-    if(connection?.kind==='mcp'&&routing&&!mapped.has(tool.id))return false;
+    if((connection?.kind==='mcp'||nativeMapTool(connection?.providerId,tool.remoteName))&&routing&&!mapped.has(tool.id))return false;
     const listed=listedFor(tool.id);
     return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
   }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const row=mapped.get(tool.id);const listed=listedFor(tool.id);const purpose=row?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,providerId:connection?.providerId,purpose:purpose.slice(0,500),...(row?{category:row.category}:{}),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});

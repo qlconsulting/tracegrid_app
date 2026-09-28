@@ -4,10 +4,11 @@ import { customJsPageTools, customJsTools } from './customjs-contracts';
 import { siteBeaconTools } from './sitebeacon-contracts';
 import { miromiroTools } from './miromiro-contracts';
 import { viralSkyTools } from './viralsky-contracts';
+import { NATIVE_FACT_CHECK, nativeFactCheckTools } from './native-fact-check';
 import { providerAppToolBlocked } from './result-access';
 /** rtrvr's free account check runs on its MCP host. The Agent API has no call that spends nothing. */
 export const RTRVR_CREDIT_CHECK_ENDPOINT = 'https://mcp.rtrvr.ai/';
-export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp', 'fbi-cde-mcp'] as const;
+export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp', 'fbi-cde-mcp', 'google-fact-check-api'] as const;
 export type ProviderId = typeof providerIds[number];
 /** blockedRemoteNames never register; a tools/call carrying a blockedArguments key is refused before dispatch. */
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; credentialAliases?: readonly string[]; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[]; blockedRemoteNames?: readonly string[]; blockedArguments?: readonly string[] };
@@ -58,6 +59,7 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'openlibrary-metadata-mcp', name: 'Open Library MCP', kind: 'mcp', endpoint: 'https://openlibrary.caseyjhand.com/mcp', credentialKey: null, docs: 'https://openlibrary.caseyjhand.com/', description: 'Open Library books, editions, authors, subjects and search inside books from a public server. No credential is needed.', agentIds: ['a7'] },
   { id: 'equibles-mcp', name: 'Equibles MCP', kind: 'mcp', endpoint: 'https://mcp.equibles.com/mcp', credentialKey: 'EQUIBLES_API_KEY', docs: 'https://equibles.com/docs/mcp', description: 'Economic indicators, market data, filings, fund holdings and congressional trades. Connects directly with the Teable secret EQUIBLES_API_KEY granted to this app, sent as Authorization: Bearer. Data calls count against the account’s daily limit. Portfolio edits and feedback submissions are not registered.', agentIds: ['a7', 'a10'], blockedRemoteNames: ['AddPortfolioLot', 'UpdatePortfolioLot', 'ClosePortfolioLot', 'RemovePortfolioLot', 'CreateMyPortfolio', 'DeleteMyPortfolio', 'ReportProblem', 'SuggestToolImprovement'] },
   { id: 'fbi-cde-mcp', name: 'FBI Crime Data Explorer MCP', kind: 'mcp', endpoint: 'https://gateway.pipeworx.io/fbi-crime/mcp', credentialKey: null, docs: 'https://github.com/pipeworx-io/mcp-fbi-crime', description: 'Fetches official law enforcement telemetry, regional incident charts, and municipal offense metrics: FBI Crime Data Explorer offense counts and rates by agency, state and nation, and reporting-agency records, served from api.usa.gov by the open-source Pipeworx pack at its hosted gateway. Public and keyless; only the six crime-data tools are registered.', agentIds: ['a7', 'a9', 'a6'], allowedRemoteNames: ['list_agencies', 'get_agency', 'national_estimate', 'state_summary', 'agency_summary', 'list_offense_slugs'] },
+  { id: 'google-fact-check-api', name: NATIVE_FACT_CHECK.title, kind: 'api', endpoint: 'https://factchecktools.googleapis.com', credentialKey: 'GOOGLE_FACT_CHECK_TOOLS_KEY', docs: 'https://developers.google.com/fact-check/tools/api/reference/rest/v1alpha1/claims/search', description: `${NATIVE_FACT_CHECK.capability} A native TraceGrid tool with no MCP server: one reviewed GET of claims:search, returning published fact-checks with each claim, claimant, publisher and rating. The Teable secret GOOGLE_FACT_CHECK_TOOLS_KEY granted to this app is sent only as the X-Goog-Api-Key header over HTTPS, never in the URL, a tool argument or a stored record. Searches are free and read-only.`, agentIds: ['a3', 'a8'] },
 ];
 /** TraceGrid secret aliases, verified against this app's Teable grants before each use. Revocation fails closed. */
 export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
@@ -98,11 +100,13 @@ export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
   'pearch-mcp': 'PEARCH_API_KEY',
   'apollo-mcp': 'APOLLO_API_KEY',
   'equibles-mcp': 'EQUIBLES_API_KEY',
+  'google-fact-check-api': 'GOOGLE_FACT_CHECK_TOOLS_KEY',
 };
 /** Providers that read the secret from a header other than Authorization: Bearer. */
 const DIRECT_PROVIDER_HEADERS: Partial<Record<ProviderId, string>> = {
   'paperguide-api': 'x-api-key', 'narrateai-mcp': 'x-api-key', 'scrapecreators-mcp': 'x-api-key', 'customjs-api': 'x-api-key', 'customjs-pages': 'x-api-key', 'customjs-mcp': 'x-api-key',
   'govinfo-mcp': 'x-api-key', 'exa-mcp': 'x-api-key', 'newsmcp': 'x-api-key', 'legismcp': 'X-Congress-API-Key', 'apollo-mcp': 'X-Api-Key', 'worldmonitor': 'X-WorldMonitor-Key',
+  'google-fact-check-api': 'X-Goog-Api-Key',
 };
 /** These servers have a public free tier: without the grant they connect with no credential, with it they send the key. */
 const OPTIONAL_PROVIDER_SECRETS = new Set<string>(['exa-mcp', 'parallel-search-mcp', 'newsmcp']);
@@ -163,7 +167,8 @@ export function classifyGrantedSecrets(aliases: readonly string[]) {
     unmapped: present.filter(alias => !catalogAliases.has(alias) && !PLATFORM_ENVIRONMENT_KEY.test(alias)),
   };
 }
-export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };
+/** `id` fixes the registered tool id; otherwise it is derived from the connection and the remote name. */
+export type ApiTool = { id?: string; remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };
 export function providerApiTools(id: string): ApiTool[] {
   if (id === 'customjs-api') return customJsTools();
   if (id === 'customjs-pages') return customJsPageTools();
@@ -171,6 +176,7 @@ export function providerApiTools(id: string): ApiTool[] {
   if (id === 'miromiro-api') return miromiroTools();
   if (id === 'viralsky-api') return viralSkyTools();
   if (id === 'rival-ads-api') return rivalAdsTools();
+  if (id === NATIVE_FACT_CHECK.providerId) return nativeFactCheckTools();
   if (id === 'paperguide-api') return [
     { remoteName: 'usage', title: 'Paperguide account usage', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, effect: 'read', approvedForHarmlessTest: true, api: { method: 'GET', path: '/v1/usage', queryKeys: [], sendJsonBody: false } },
     { remoteName: 'search', title: 'Search academic publications', inputSchema: { type: 'object', properties: { query: { type: 'string', minLength: 1, maxLength: 4000 }, source: { type: 'string', enum: ['arxiv', 'pubmed', 'semantic_scholar'] }, field_of_study: { type: 'string', enum: ['computer_science', 'medicine', 'biology', 'physics', 'chemistry', 'mathematics', 'engineering', 'economics', 'psychology', 'environmental_science'] }, year: { type: 'integer' }, limit: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['query'], additionalProperties: false }, effect: 'read', approvedForHarmlessTest: false, api: { method: 'GET', path: '/v1/search', queryKeys: ['query', 'source', 'field_of_study', 'year', 'limit'], sendJsonBody: false } },

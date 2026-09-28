@@ -22,7 +22,8 @@ export type Connection = {
   health: "Not configured" | "Authentication required" | "Unavailable" | "Connected" | "Tool unavailable";
   lastCheckedAt: string | null; error: string | null;
 };
-export type ApiBinding = { method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; path: string; queryKeys: string[]; sendJsonBody: boolean; pathKeys?: string[] };
+/** `queryNames` gives the provider's own query parameter name for an argument that is named differently. */
+export type ApiBinding = { method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; path: string; queryKeys: string[]; sendJsonBody: boolean; pathKeys?: string[]; queryNames?: Record<string, string> };
 export type ToolDefinition = {
   id: string; connectionId: string; connectionRevision: number; remoteName: string; title: string; inputSchema: JsonObject;
   effect: "read" | "write" | "unknown"; approvedForHarmlessTest: boolean; available: boolean;

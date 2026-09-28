@@ -168,14 +168,15 @@ capability and category.
 
 | Tool Map | PASS | PARTIAL | FAIL |
 | --- | --- | --- | --- |
-| Snapshot of the app's providers and the registry's planned servers | 15 | 4 | 1 |
-| The same once the FBI Crime Data Explorer catalog server is connected (`--connect-catalog`) | 18 | 2 | 0 |
+| Snapshot of the app's providers, the native tool row and the registry's planned servers | 15 | 4 | 1 |
+| The same once the FBI Crime Data Explorer and the native Google Fact Check call are connected (`--connect-catalog`) | 20 | 0 | 0 |
 
-The simulation holds no mock rows. `--connect-catalog` adds only the tools the provider catalog registers once an
-administrator connects a catalog server that the app has not connected yet, by the names it allows: for the FBI server,
-its six reviewed tools. The two cases left PARTIAL are the fact-checking missions 6 and 8, whose category has planned
-servers only. `--live` reads the live table, which today holds only the 10 connected servers (Open Web Intel, Media
-Extraction, People Sourcing) until the next sync adds the planned rows.
+The simulation holds no mock rows. `--connect-catalog` adds only what connecting changes: the tools the provider catalog
+registers for a catalog server the app has not connected yet, by the names it allows (for the FBI server, its six reviewed
+tools), and the native tool rows, which become active. Missions 6 and 8 then bind `native:google_fact_check` in
+Information Integrity. In the snapshot, where neither is connected, missions 3, 5, 6 and 8 stay PARTIAL and 19 FAILs.
+`--live` reads the live table, which holds the 10 connected servers' 228 tools (Open Web Intel, Media Extraction, People
+Sourcing) and the planned native row, until the first sync after deployment adds the registry's planned rows.
 
 ## Servers for Crime & Public Safety and Information Integrity
 
@@ -194,36 +195,57 @@ The MCP client checks results against the declared schema, so TraceGrid records 
 match its own declared output schema"), not as an uncertain call: the mission notes the gap, the collector tries another
 reviewed tool, and the run continues. `list_agencies` returned data the same day.
 
-**Google Fact Check Tools (`google-fact-check-mcp`)** is registered as a planned server with the owner's capability text.
-It cannot be connected as it stands:
+**Google Fact Check API (Native)** replaces the AG2 server, which was self-hosted only and took the Google key as a tool
+argument. TraceGrid calls `claims:search` itself (`lib/tracegrid/native-fact-check.ts`). It is one read-only GET whose only
+inputs are `query`, `reviewPublisher`, `maxAgeDays` and `languageCode`. The Teable secret `GOOGLE_FACT_CHECK_TOOLS_KEY` is
+sent only as the `X-Goog-Api-Key` header; `docs/supplied-provider-integrations.md` has the details. The call is this
+Mission Tool Map row:
 
-- The AG2-generated server (github.com/ag2-mcp-servers/fact-check-tools-api) is self-hosted only; no public endpoint exists.
-- Its one read tool, `factchecktools_claims_search`, takes the Google API key as a tool argument named `key`. TraceGrid
-  supplies credentials only through app grants: tool arguments are recorded in the mission journal and shown to the model
-  and on approval screens, so a key sent that way would be stored with the mission.
-- Its other five tools create, update and delete ClaimReview markup in Google's system and would be refused by the mission
-  tool containment rule.
+| Field | Value |
+| --- | --- |
+| Tool Key | `native:google_fact_check` |
+| Tool Name | Google Fact Check API (Native) |
+| Provider | `native_platform` |
+| Remote Name | `fact_check:search_claims` |
+| Effect | `read` |
+| Agent IDs | `a3,a8` |
+| Capability | Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem. |
+| Parameters | `query, reviewPublisher, maxAgeDays, languageCode` |
+| Tool ID | `tool_native_gfactcheck_09282026_info_integrity` |
+| Connection ID | `provider_google-fact-check-api` once connected |
+| Renderable | `true` once connected and checked |
+| Abstract_MCP_Category | `INFORMATION_INTEGRITY`, by the taxonomy's tool key rule |
 
-Two compliant ways to bring Information Integrity online: host a fact-check MCP server that reads the key from its own
-environment and exposes only claim search (then add it to the provider catalog like the FBI server), or add a TraceGrid API
-provider that calls `claims:search` directly with the Teable-granted secret `GOOGLE_FACT_CHECK_TOOLS_KEY` in the
-`X-Goog-Api-Key` header. The second needs no hosting, but the Mission Tool Map lists MCP tools only, so GRIDLOCK would not
-bind it by category until the map also lists API tools. `GOOGLE_FACT_CHECK_TOOLS_KEY` is not among this environment's
-secrets yet.
+The sync writes the row every time, and the migration inserts it when it is missing. GRIDLOCK reads it by category like
+any other row. The planner filters, labels and ranks it exactly as it does MCP tools.
+
+Like an MCP row, it is renderable only while its connection is enabled and has passed its check. Until an administrator adds
+Google Fact Check API (Native) under Integrations and Test connection succeeds, the row is planned. GRIDLOCK then reports
+Information Integrity as a gap instead of binding a call that cannot run.
+
+`read` is TraceGrid's read-only effect: the runtime skips per-task approval only for `read`. The Mission Commander cannot
+assign itself a tool that is not MCP, so the row lists only `a3` and `a8`. Validation inherits the tool from the collector,
+as it does for MCP rows.
 
 ## Deployment
 
 1. Installs and builds restore the model archives offline (`pnpm data:restore` runs at postinstall and before
    `next build`), and `next.config.mjs` copies the model and the ONNX Runtime WebAssembly files into the standalone
    server. A fresh clone restores and verifies all 16 archives, including the six model parts.
-2. `pnpm gridlock:verify-tool-map` checks the live table without changing it: the field exists as a single select of
-   exactly the 11 categories that refuses new options, and every row has a category, so it is ready for NOT NULL.
-3. Once this code is deployed, `pnpm gridlock:migrate-tool-map` fills any row created since, makes
-   `Abstract_MCP_Category` NOT NULL, and re-reads the table to confirm both; it exits with an error otherwise. The first
-   Mission Tool Map sync after deployment does the same on its own and adds the planned registry rows. Running the
-   enforcing step before deployment would make the older deployment's new rows fail, so the live run used
-   `--defer-required`.
+2. `pnpm gridlock:verify-tool-map` checks the live table without changing it. The field must exist as a single select of
+   exactly the 11 categories that refuses new options, every row must have a category, and every native tool row must be
+   present. Then the table is ready for NOT NULL.
+3. Once this code is deployed, `pnpm gridlock:migrate-tool-map` inserts any missing native tool row, fills any row created
+   since, makes `Abstract_MCP_Category` NOT NULL, and re-reads the table to confirm; it exits with an error otherwise. The
+   first Mission Tool Map sync after deployment does the same on its own and adds the planned registry rows. Running the
+   enforcing step before deployment would make the older deployment's new rows fail, so the live runs used
+   `--defer-required`. On 28 September 2026 that run inserted `native:google_fact_check`, and verify-tool-map then
+   reported 229 rows, all categorized. Until this code is deployed, the older deployment's sync deletes rows it does not
+   write, so the row can disappear again; the first sync after deployment writes it back.
 4. The filter index on `Abstract_MCP_Category` is still to be created in the Teable admin panel.
+5. Add Google Fact Check API (Native) under Integrations and choose Test connection. With `GOOGLE_FACT_CHECK_TOOLS_KEY`
+   granted to the app, and the app republished so the published runtime has the value, the check passes. The next sync
+   then makes `native:google_fact_check` renderable, and fact-checking missions such as 6 and 8 bind it.
 
 Three conductor tests fail on this branch and on its base alike (`tracegrid-diverse-mission-gauge`,
 `tracegrid-engine-million`'s controlled missions, `tracegrid-simple-scope-100k`). Their fixtures use a generic MCP

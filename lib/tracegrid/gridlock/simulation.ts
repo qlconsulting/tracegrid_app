@@ -1,5 +1,6 @@
 import appProviders from '../../../data/routing/app-providers.json';
 import { MCP_REGISTRY, candidateAgentIds } from '../mcp-registry';
+import { NATIVE_MAP_TOOLS } from '../native-fact-check';
 import { PROVIDERS } from '../provider-catalog';
 import { bindTools, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
 import type { AbstractMcpCategory } from './categories';
@@ -14,13 +15,15 @@ type ExportedProvider = { id: string; name: string; kind: string; description?: 
 const EXPORTED = (appProviders as unknown as { providers: ExportedProvider[] }).providers.filter(provider => provider.kind === 'mcp');
 /** Catalog servers the app export does not hold yet whose tools the catalog fixes in advance, so connecting them adds exactly those rows. */
 const CONNECTABLE = PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.allowedRemoteNames?.length && !EXPORTED.some(exported => exported.id === provider.id));
-/** Keys of the rows a connectable catalog server would add, so the matrix can label them. */
-export const CATALOG_KEYS = new Set(CONNECTABLE.flatMap(provider => provider.allowedRemoteNames!.map(name => `provider_${provider.id}:${name}`)));
+/** Keys of the rows that become active once connected: catalog servers' reviewed tools and TraceGrid's native tools. */
+export const CATALOG_KEYS = new Set([...CONNECTABLE.flatMap(provider => provider.allowedRemoteNames!.map(name => `provider_${provider.id}:${name}`)), ...NATIVE_MAP_TOOLS.map(tool => tool.key)]);
+/** What `--connect-catalog` connects. */
+export const CATALOG_SOURCES = [...CONNECTABLE.map(provider => provider.id), ...NATIVE_MAP_TOOLS.map(tool => tool.key)];
 
 /**
- * The Mission Tool Map as the sync writes it for the app's connected providers and the registry's unconnected servers.
- * With `connectCatalog`, it also holds the rows a connectable catalog server adds once an administrator connects it: its
- * reviewed tools, by the names the provider catalog allows.
+ * The Mission Tool Map as the sync writes it for the app's connected providers, TraceGrid's native tools and the registry's
+ * unconnected servers. With `connectCatalog`, it also holds the rows a connectable catalog server adds once an administrator
+ * connects it (its reviewed tools, by the names the provider catalog allows), and the native tool rows become active.
  */
 export function snapshotToolMap(options: { connectCatalog?: boolean } = {}): CategoryToolRow[] {
   const providers = EXPORTED;
@@ -28,6 +31,10 @@ export function snapshotToolMap(options: { connectCatalog?: boolean } = {}): Cat
   const rows: CategoryToolRow[] = nativeReferenceRows().map(row => ({
     key: row.key, toolId: row.toolId, name: row.name, provider: row.provider, renderable: row.renderable, agentIds: row.agentIds, capability: row.capability, category: row.abstractCategory,
   }));
+  for (const native of NATIVE_MAP_TOOLS) {
+    rows.push({ key: native.key, toolId: native.toolId, name: native.title, provider: native.provider, renderable: Boolean(options.connectCatalog), agentIds: [...(candidateAgentIds(native.providerId) ?? [])], capability: native.capability,
+      category: abstractCategoryFor({ key: native.key, providerId: native.providerId, provider: native.provider, name: native.title, capability: native.capability }).category });
+  }
   for (const provider of options.connectCatalog ? CONNECTABLE : []) {
     for (const name of provider.allowedRemoteNames!) {
       const key = `provider_${provider.id}:${name}`;
@@ -160,7 +167,8 @@ export async function runSimulation(reader: MissionToolMapReader, map: CategoryT
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 function servers(rows: CategoryToolRow[]): string {
-  const names = [...new Set(rows.map(row => `${row.key.replace(/^(provider_|registry:)/, '').split(':')[0]}${CATALOG_KEYS.has(row.key) ? ' (catalog, once connected)' : ''}`))];
+  const source = (key: string) => key.startsWith('native:') ? key : key.replace(/^(provider_|registry:)/, '').split(':')[0];
+  const names = [...new Set(rows.map(row => `${source(row.key)}${CATALOG_KEYS.has(row.key) ? ' (catalog, once connected)' : ''}`))];
   return names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
 }
 

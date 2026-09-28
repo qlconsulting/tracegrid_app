@@ -1,7 +1,8 @@
 /**
- * Migrates the live Mission Tool Map: adds Abstract_MCP_Category, fills every row that has none from the taxonomy map,
- * makes the field NOT NULL, then re-reads the table to confirm it. Needs a Teable token with permission to create fields:
- * TEABLE_APP_TOKEN, or TEABLE_TOKEN. TEABLE_API_URL defaults to https://app.teable.ai.
+ * Migrates the live Mission Tool Map: adds Abstract_MCP_Category, inserts each native tool row the table lacks, fills every
+ * row that has no category from the taxonomy map, makes the field NOT NULL, then re-reads the table to confirm it. Needs a
+ * Teable token with permission to create fields: TEABLE_APP_TOKEN, or TEABLE_TOKEN. TEABLE_API_URL defaults to
+ * https://app.teable.ai.
  *
  *   pnpm gridlock:migrate-tool-map                    create, fill and require (run once this code is deployed)
  *   pnpm gridlock:migrate-tool-map --defer-required   create and fill only, while an older deployment still writes rows
@@ -17,7 +18,8 @@ async function main() {
   const deferRequired = process.argv.includes('--defer-required');
   const result = await migrateMissionToolMapCategories({ deferRequired, recategorize: process.argv.includes('--recategorize') });
   console.log(`Teable: ${new URL(process.env.TEABLE_API_URL!).host}`);
-  console.log(`Abstract_MCP_Category ${result.field.created ? 'created' : 'already present'}. ${result.rows} rows: ${result.filled} filled, ${result.kept} kept as set in the table.`);
+  console.log(`Abstract_MCP_Category ${result.field.created ? 'created' : 'already present'}. Native rows inserted: ${result.seeded.join(', ') || 'none, all present'}.`);
+  console.log(`${result.rows} rows: ${result.filled} filled, ${result.kept} kept as set in the table.`);
   console.log(`Categories: ${Object.entries(result.categories).map(([category, count]) => `${category} ${count}`).join(', ')}.`);
   const readiness = await toolMapCategoryReadiness();
   if (!readiness.ready || readiness.field.required !== result.required) {

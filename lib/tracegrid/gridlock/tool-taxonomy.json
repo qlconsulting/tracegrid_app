@@ -18,6 +18,7 @@
   "toolKeys": {
     "OPEN_WEB_INTEL": ["provider_rtrvr-mcp:*", "provider_notte-mcp:*"],
     "MEDIA_EXTRACTION": ["provider_miromiro-mcp:*"],
+    "INFORMATION_INTEGRITY": ["native:google_fact_check"],
     "REFERENCE_HOLDINGS": ["native:technical_analysis_weg_lookup", "native:doctrinal_references_lookup"]
   },
   "servers": {

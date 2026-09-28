@@ -142,16 +142,26 @@ test('the simulation routes at least 15 messy intakes to a grounded doctrinal co
   const technical = outcomes.find(outcome => outcome.case.id === 21);
   const reference = technical?.binding.categories.find(entry => entry.category === 'REFERENCE_HOLDINGS');
   assert.equal(reference?.active.some(row => row.key === 'native:technical_analysis_weg_lookup' && row.agentIds.includes('a10') && !row.agentIds.includes('a1')), true);
-  assert.equal(map.some(row => CATALOG_KEYS.has(row.key)), false, 'a catalog server adds rows only once it is connected');
+  assert.equal(map.some(row => CATALOG_KEYS.has(row.key) && row.renderable), false, 'nothing in the catalog is active until it is connected');
+  assert.equal(map.some(row => row.key.startsWith('provider_fbi-cde-mcp:')), false, 'a catalog server adds rows only once it is connected');
+  const planned = map.find(row => row.key === 'native:google_fact_check');
+  assert.deepEqual(planned && [planned.toolId, planned.name, planned.provider, planned.category, planned.renderable, planned.agentIds], ['tool_native_gfactcheck_09282026_info_integrity', 'Google Fact Check API (Native)', 'native_platform', 'INFORMATION_INTEGRITY', false, ['a3', 'a8']], 'the native row is always in the map, planned until connected');
   assert.equal(existsSync('lib/tracegrid/gridlock/simulation-proxies.json'), false, 'no proxy mock rows remain');
-  // Connecting the FBI Crime Data Explorer catalog server adds its six reviewed tools under Crime & Public Safety.
+  // Connecting the FBI Crime Data Explorer adds its six reviewed tools; connecting the native claim search activates its row.
   const connected = snapshotToolMap({ connectCatalog: true });
-  assert.deepEqual(connected.filter(row => CATALOG_KEYS.has(row.key)).map(row => [row.key, row.category]), [
-    'list_agencies', 'get_agency', 'national_estimate', 'state_summary', 'agency_summary', 'list_offense_slugs',
-  ].map(name => [`provider_fbi-cde-mcp:${name}`, 'CRIME_PUBLIC_SAFETY']));
+  assert.deepEqual(connected.filter(row => CATALOG_KEYS.has(row.key)).map(row => [row.key, row.category, row.renderable]), [
+    ['native:google_fact_check', 'INFORMATION_INTEGRITY', true],
+    ...['list_agencies', 'get_agency', 'national_estimate', 'state_summary', 'agency_summary', 'list_offense_slugs'].map(name => [`provider_fbi-cde-mcp:${name}`, 'CRIME_PUBLIC_SAFETY', true]),
+  ]);
   const once = await runSimulation(memoryToolMap(connected), connected);
-  assert.deepEqual(once.filter(outcome => outcome.binding.status !== 'PASS').map(outcome => [outcome.case.id, outcome.binding.status]), [[6, 'PARTIAL'], [8, 'PARTIAL']], 'only the fact-checking cases still wait for a connected server');
+  for (const outcome of once) assert.deepEqual(outcome.failures, [], `case ${outcome.case.id}`);
+  assert.deepEqual(once.filter(outcome => outcome.binding.status !== 'PASS').map(outcome => [outcome.case.id, outcome.binding.status]), [], 'every case binds a connected tool in every category');
+  for (const id of [6, 8]) {
+    const integrity = once.find(outcome => outcome.case.id === id)!.binding.categories.find(entry => entry.category === 'INFORMATION_INTEGRITY')!;
+    assert.deepEqual(integrity.active.map(row => row.key), ['native:google_fact_check'], `case ${id} binds the native claim search like an MCP row`);
+  }
   assert.match(markdownMatrix(once), /fbi-cde-mcp \(catalog, once connected\)/);
+  assert.match(markdownMatrix(once), /native:google_fact_check \(catalog, once connected\)/);
 });
 
 test('Layer 3 reads misspelled doctrine by sound and leaves real English words alone', () => {
