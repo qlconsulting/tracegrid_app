@@ -1,9 +1,12 @@
+import { INTAKE_RECOVERY_NOTICE } from './generation-lifecycle';
 import { ApiResponseError, SESSION_REQUIRED_MESSAGE } from '../api-response';
 /** Never display upstream provider errors or response bodies in intake. */
 export function publicIntakeError(error:unknown,fallback='TraceGrid could not complete source preparation. Your input is retained. Check the saved result before retrying.'):string{
  if(error instanceof ApiResponseError&&error.status===401)return SESSION_REQUIRED_MESSAGE;
  const text=error instanceof Error?error.message:typeof error==='string'?error:'';
  if(text===SESSION_REQUIRED_MESSAGE)return text;
+ if(text===INTAKE_RECOVERY_NOTICE)return INTAKE_RECOVERY_NOTICE;
+ if(/This agent has an unfinished generation/.test(text))return 'An earlier review is still running or awaiting recovery. Your source and edits are retained. If this persists, an administrator can check intake recovery.';
  if(text==='Your inputs changed before review began. Send the current request when you are ready.'||text==='Your inputs changed during review. Your edits were kept; send the updated request to confirm it.')return text;
  if(text==='The generated mission prompt must fit the 6,000-character description. Your current intake is retained.'||text.startsWith('Prompt not generated. Confirm a clear objective and at least 3 of Who, What, When, Where and Why'))return text;
  if(/10 MB/i.test(text))return 'This file exceeds the 10 MB upload limit. Upload a smaller file or paste the relevant source text.';
@@ -16,7 +19,8 @@ export function publicIntakeError(error:unknown,fallback='TraceGrid could not co
  if(/429|too many requests/i.test(text))return 'Source preparation is busy. Wait briefly, then check the saved result.';
  return fallback;
 }
-export function publicRetrievalNotice(status:{status?:string;direct?:{status?:string;detail?:string};attempts?:{detail?:string}[];blockers?:string[]}):string{
+export function publicRetrievalNotice(status:{status?:string;native?:{status?:string};direct?:{status?:string;detail?:string};attempts?:{detail?:string}[];blockers?:string[]}):string{
+ if(status.native?.status==='pending')return 'The source is processing. Checking this saved retrieval will not start another scrape.';
  if(status.status==='indeterminate')return 'The last retrieval outcome is unconfirmed. Check the saved retrieval before starting another attempt.';
  if(status.status==='retrieved')return 'Readable source text is available. Retrieval does not establish factual accuracy.';
  if(status.status==='checking')return 'TraceGrid is reading the selected source and checking available extraction capabilities.';
@@ -25,5 +29,5 @@ export function publicRetrievalNotice(status:{status?:string;direct?:{status?:st
  if(/Review related failures and save a substantive revision|This method has a documented failure/i.test(detail))return `${restricted?'The website restricted direct access. ':''}Automated recovery also stopped for review of an earlier reader failure. Your link is retained. Paste the article text in Direct Entry or upload a readable copy while an administrator reviews recovery.`;
  if(restricted)return 'The website restricted automated access or returned an access-check page. Paste the article text in Direct Entry or upload a readable copy.';
  if(status.direct?.status==='rejected')return publicIntakeError(detail,'Check that this link opens a supported public page or document.');
- return 'No available extraction capability could complete this source. Your input is retained. An administrator can review connection details; you can paste the source text or upload a readable copy.';
+ return 'The built-in source reader could not complete this page. Your input is retained. Paste readable source text or upload a document.';
 }

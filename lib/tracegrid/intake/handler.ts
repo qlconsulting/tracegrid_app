@@ -23,7 +23,7 @@ const command=z.discriminatedUnion('operation',[
  z.object({operation:z.literal('source-url'),requestId:z.string().uuid(),url:z.string().min(1).max(2048)}).strict(),
 ]);
 const rawReply=(data:unknown,status=200)=>Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie, Authorization'}});
-export function createIntakeHandler({authenticate,store,service,retrieval}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createIntakeService>;retrieval:ReturnType<typeof createSourceRetrievalService>}){
+export function createIntakeHandler({authenticate,store,service,retrieval}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createIntakeService>;retrieval:Pick<ReturnType<typeof createSourceRetrievalService>,'retrievePublic'>}){
  return async(request:Request)=>{
   try{
    const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to prepare a TraceGrid mission.',401);requireAccount(actor);
@@ -46,7 +46,7 @@ export function createIntakeHandler({authenticate,store,service,retrieval}:{auth
     const visibleRecovery=administrativeView(actor)?recovery:publicSourceRecovery(recovery);
     if(recovery.status!=='retrieved'||!recovery.source)return reply({error:`Source retrieval is ${recovery.status}.`,recovery:visibleRecovery},422);
     const direct=recovery.direct?.status==='retrieved';
-    return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:direct?(recovery.source.pageType==='document'?'document-text':'public-page'):'tracegrid-browser',inputPurpose:'source-material',...(!direct?{browserRetrieval:administrativeView(actor)?{requestId:recovery.requestId,attempts:recovery.attempts}:publicBrowserProvenance(recovery)}:{})}),recovery:visibleRecovery});
+    return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:recovery.native?.status==='ready'?'native-scraper':direct?(recovery.source.pageType==='document'?'document-text':'public-page'):'tracegrid-browser',inputPurpose:'source-material',...(!direct?{browserRetrieval:administrativeView(actor)?{requestId:recovery.requestId,attempts:recovery.attempts}:publicBrowserProvenance(recovery)}:{})}),recovery:visibleRecovery});
    });
   }catch(error){const failure=error instanceof z.ZodError?{message:error.issues[0]?.message??'Check the intake fields.'}:safeFailure(error);return rawReply({error:failure.message},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError||error instanceof SyntaxError?400:503);}
  };

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { createSourceRetrievalService } from '../source-retrieval/service';
+import { createNativeSourceRetrievalService } from '../source-retrieval/native-service';
 import { foundationMetadata } from '../governance/foundation';
 import { RuntimeFailure, type Evidence, type ToolAdapter } from '../runtime/contracts';
 import type { createDurableStore } from '../runtime/durable-store';
@@ -114,5 +114,5 @@ export function createConductorService({store,clients,adapters,readCommandPage}:
     for(let step=0;step<8&&waiting.execution==='ready';step++)waiting=await interactive.advance(caller,waiting.run.id,randomUUID());
     return waiting.run;
   }
-  return {capabilities,submit,retrieveSource:createSourceRetrievalService({store,adapters}).retrieve,status:(caller:Caller,id:string)=>store.conductorRead(caller,id)};
+  return {capabilities,submit,retrieveSource:createNativeSourceRetrievalService({store}).retrieve,status:(caller:Caller,id:string)=>store.conductorRead(caller,id)};
 }

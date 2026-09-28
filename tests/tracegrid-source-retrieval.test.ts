@@ -236,9 +236,9 @@ test('reader envelopes reject access checks, wrong pages, truncation and multipl
  const html=`<html><head><title>Transit report</title></head><body><main><p>${text}</p></main></body></html>`;const envelope={content:[{type:'text',text:`HTML scraped successfully from ${url}. Length: ${html.length} characters.\n\n${html}`}]};
  assert.match((await parseBrowserPage(envelope,url,url,async()=>{},'customjs')).text,/ferry service/);await assert.rejects(()=>parseBrowserPage(envelope,url,url,async()=>{}));
 });
-test('all MCP capabilities inform every intake type without invented execution or permission',()=>{
+test('all intake types use native capabilities without depending on the MCP catalog',()=>{
  const env=environment();const {connection,tool}=readerFixture();env.state.connections.push(connection);env.state.tools.push(tool);
- for(const kind of ['url','file','text'] as const){const mission={...structuredClone(emptyMission),contentSource:{kind,url,name:'Report',text}};const result=intakeCapabilityReview(env.state,mission);assert.equal(result.input,kind);assert.equal(result.connections.flatMap(c=>c.tools).length,env.state.tools.length);assert(result.connections.flatMap(c=>c.tools).every(t=>t.executed===false));}
+ for(const kind of ['url','file','text'] as const){const mission={...structuredClone(emptyMission),contentSource:{kind,url,name:'Report',text}};const result=intakeCapabilityReview(env.state,mission);assert.equal(result.input,kind);assert.deepEqual(result.connections,[]);assert(result.nativeServices.includes('app-credit-source-review'));}
  assert.equal(env.state.tools.at(-1)?.effect,'unknown');assert.equal(env.calls.length,0);
 });
 test('website refusal and pre-dispatch learning blocks remain distinct in the intake notice',()=>{

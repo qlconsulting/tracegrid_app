@@ -41,6 +41,23 @@
 /lib/tracegrid/governance/split-ops.ts @qlconsulting
 /tests/tracegrid-split-ops-lock.test.ts @qlconsulting
 
+/lib/tracegrid/intake/generation-lifecycle.ts @qlconsulting
+/lib/tracegrid/intake/recovery-handler.ts @qlconsulting
+/lib/tracegrid/intake/capabilities.ts @qlconsulting
+/lib/tracegrid/intake/service.ts @qlconsulting
+/lib/tracegrid/intake/store.ts @qlconsulting
+/lib/tracegrid/source-retrieval/native-scraper.ts @qlconsulting
+/lib/tracegrid/source-retrieval/native-service.ts @qlconsulting
+/lib/tracegrid/source-retrieval/store.ts @qlconsulting
+/lib/tracegrid/runtime/durable-store.ts @qlconsulting
+/app/api/intake/route.ts @qlconsulting
+/app/api/intake-recovery/route.ts @qlconsulting
+/components/tracegrid/intake/SourceInput.tsx @qlconsulting
+/components/tracegrid/pages/MissionIntake.jsx @qlconsulting
+/tests/tracegrid-intake-ingestion-lock.test.ts @qlconsulting
+/tests/tracegrid-native-intake.test.ts @qlconsulting
+/tests/tracegrid-intake-generation-recovery.test.ts @qlconsulting
+
 /docs/governance/ @qlconsulting
 /.cursor/rules/ @qlconsulting
 /.github/ @qlconsulting

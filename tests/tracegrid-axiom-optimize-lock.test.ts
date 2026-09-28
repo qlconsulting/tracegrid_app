@@ -15,10 +15,10 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/mission-optimize.ts': '6f1058e927daa46efa53752e94e467798ab35d37b89bd4ca9e835d7a9a73593b',
   'tests/tracegrid-mission-optimize.test.ts': 'a5c13f19d22e017a1e608a5789d1758589d8dfa6d96c99183a861caa545f4582',
   'tests/tracegrid-mission-optimize-million.test.ts': '23f6a361b8f7215ecc829e83ad37dc79040b8717bc5224df64aed0792a154898',
-  'docs/governance/axiom-forge-optimize-lock.md': '9fdb8618f2f1fdf7274b07d45ada71c2039cb3bbd28fc6ad162b37e350a5fd50',
-  '.cursor/rules/owner-governance-locks.mdc': '03b593e57389a09b23962be3fb7e069f07f4a14b90253a0433945aa244e28825',
-  '.github/CODEOWNERS': 'd3ffda3aaea78c3902917959ecf684cf8d02dd3b5190813dae61bb4d5c321bf5',
-  '.github/workflows/governance-locks.yml': 'e0b19466111b32441b5ef18a02a9f60f3277c6126fb4e2d0edf22da4eaa49bdf',
+  'docs/governance/axiom-forge-optimize-lock.md': '8abf3075ab7f72048ab5725f0ca007d3e781b53a7b90e162aadb2b524317ed1a',
+  '.cursor/rules/owner-governance-locks.mdc': '4886b9dc47cae1a2baf8bb0d48f26cd30f0c9d988051eeda4c5c484b4017bab4',
+  '.github/CODEOWNERS': 'e20deffd54f3fde7077fb449d50862b3a71b0c51dbe8985468f770115c2d7fb1',
+  '.github/workflows/governance-locks.yml': '7fcf12bedf2b27a718499512391053fa87a25a273ea3276a14ffb76f567ef732',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');

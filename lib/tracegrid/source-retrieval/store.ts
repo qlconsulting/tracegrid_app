@@ -74,6 +74,32 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
         (state.sourceRetrievals ??= []).push(record); return { value: { acquired: true, record }, entityKey: `${caller.subject}:${requestId}` };
       });
     },
+    async sourceNativeReserve(caller: Caller, id: string, token: string, datasetId: string) {
+      return atomic('native-source-reserved', state => {
+        const record = sourceRecord(state, caller, id); active(record, token);
+        if (record.nativeJob || record.taskIds.length || record.activeTask) throw new RuntimeFailure('permission_denied', 'This source already has a reserved operation. Read its saved result.', 409);
+        record.nativeJob = { datasetId, reservedAt: new Date().toISOString() };
+        record.response.native = { status: 'unconfirmed' };
+        return { value: undefined };
+      });
+    },
+    async sourceNativeSnapshot(caller: Caller, id: string, token: string, snapshotId: string) {
+      return atomic('native-source-snapshot', state => {
+        const record = sourceRecord(state, caller, id);
+        if (record.token !== token || !record.nativeJob || record.nativeJob.snapshotId && record.nativeJob.snapshotId !== snapshotId) throw new RuntimeFailure('permission_denied', 'The native source reservation changed.', 409);
+        record.nativeJob.snapshotId = snapshotId; record.response.native = { status: 'pending' };
+        return { value: undefined };
+      });
+    },
+    async sourceNativeCheckpoint(caller: Caller, id: string, snapshotId: string, response: BrowserSourceResponse, settled: boolean) {
+      const checked = browserSourceResponseSchema.parse(response);
+      return atomic('native-source-completed', state => {
+        const record = sourceRecord(state, caller, id);
+        if (record.nativeJob?.snapshotId !== snapshotId || record.response.requestId !== checked.requestId || record.taskIds.length || checked.attempts.length || checked.source && checked.source.url !== record.url) throw new RuntimeFailure('permission_denied', 'The native source result does not match its reservation.', 409);
+        if (record.settled && record.response.status !== 'indeterminate') return { changed: false, value: record.response };
+        record.response = checked; record.settled = settled; return { value: checked };
+      });
+    },
     async sourceRead(caller: Caller, id: string) {
       const state=(await journal.head()).state;const record=sourceRecord(state,caller,id);
       // Recover a fully persisted success after interruption between invocation completion and the final checkpoint. This performs no dispatch or write.

@@ -16,7 +16,6 @@ import { SourceScope } from '@/components/tracegrid/intake/SourceScope';
 import { prefillFields } from '@/lib/tracegrid/intake/prefill-contracts';
 import { executionRequestText } from '@/lib/tracegrid/intake/qualification';
 import { missionReadinessErrors } from '@/lib/tracegrid/intake/draft';
-import { readApiJson } from '@/lib/tracegrid/api-response';
 import { RefinementReview } from '@/components/tracegrid/intake/RefinementReview';
 import { intakeFingerprint } from '@/lib/tracegrid/intake/draft';
 import { refinementDigest } from '@/lib/tracegrid/intake/refinement';
@@ -29,7 +28,7 @@ export default function MissionIntake(){
  const router=useRouter();const {workspace,updateDraft,saveDraft,savePlan,resetWorkspace,ready,saving}=useWorkspace();const mission=workspace.draft;
  const [pendingSubmission,setPendingSubmission]=useState(false),[cancelledNotice,setCancelledNotice]=useState(false);
  const [isGenerating,setIsGenerating]=useState(false),[error,setError]=useState(''),[showRequirements,setShowRequirements]=useState(false);
- const [runId,setRunId]=useState(''),[autoStart,setAutoStart]=useState(false),[preflight,setPreflight]=useState(null),[intakeBusy,setIntakeBusy]=useState(false);
+ const [runId,setRunId]=useState(''),[autoStart,setAutoStart]=useState(false),[intakeBusy,setIntakeBusy]=useState(false);
  const [proposal,setProposal]=useState(null),[optimizing,setOptimizing]=useState(false),[accepting,setAccepting]=useState(false);
  const latestMission=useRef(mission);useLayoutEffect(()=>{latestMission.current=mission;},[mission]);
  const refinementPending=Boolean(proposal||optimizing||accepting);
@@ -37,7 +36,6 @@ export default function MissionIntake(){
  const preparation=useRef(null),launching=useRef(false),pendingStart=useRef(null),lastWorkspaceRevision=useRef(-1);
  useEffect(()=>{if(lastWorkspaceRevision.current===workspace.revision)return;lastWorkspaceRevision.current=workspace.revision;if(!pendingStart.current)setError('');},[workspace.revision]);
  useEffect(()=>{const params=new URL(window.location.href).searchParams;setRunId(params.get('run')||'');setCancelledNotice(params.get('cancelled')==='1');},[]);
- useEffect(()=>{if(runId)return;let cancelled=false;fetch('/api/missions',{cache:'no-store'}).then(async response=>{const data=await readApiJson(response,'Mission readiness could not be loaded.');if(!cancelled){setPreflight(data.capabilities);}}).catch(failure=>{if(!cancelled)setError(failure.message);});return()=>{cancelled=true;};},[runId]);
  const openRun=(id,start=false)=>{setCancelledNotice(false);setAutoStart(start);setRunId(id);window.history.replaceState(null,'',id?`/mission?run=${encodeURIComponent(id)}`:'/mission');};
  const updateField=(key,value)=>updateDraft(current=>({...current,[key]:value,...(prefillFields.includes(key)?{intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,humanFields:[...new Set([...(current.intake?.humanFields||[]),key])]}}:{})}));
  const hasDraft=Boolean(mission.name||mission.description||mission.supportingMaterial||mission.keywords?.length||mission.focus?.length||mission.sourceScope?.explicit||mission.intake);
@@ -75,7 +73,6 @@ export default function MissionIntake(){
   <header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="mb-2 text-2xl font-bold text-white">Mission Conductor</h1><p className="text-sm text-slate-400">Run a mission directly in TraceGrid. The Conductor coordinates the agents for your mission and returns reviewed intelligence.</p></div>{hasDraft&&<button type="button" onClick={async()=>{try{await resetWorkspace();setProposal(null);setIntakeSession(value=>value+1);pendingStart.current=null;setPendingSubmission(false);setShowRequirements(false);toast.success('New mission workspace ready.');}catch(failure){setError(failure.message);}}} disabled={!ready||saving||isGenerating||intakeBusy} className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 disabled:opacity-50">New mission</button>}</header>
   {cancelledNotice&&ready&&<section role="status" aria-label="Mission cancelled" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-500/30 bg-violet-500/5 p-4 text-sm text-slate-300"><p>Mission cancelled and saved to history. Start a new mission below.</p><Link href="/admin?tab=history" className="font-medium text-violet-300 underline underline-offset-4">View Admin → Mission history</Link></section>}
   <WorkspaceHistory/>
-  {preflight?.blockers?.length>0&&<div role="status" className="rounded-xl border border-amber-500/30 p-4 text-sm text-amber-200">{preflight.blockers.map((blocker,index)=><p key={index}>{blocker}</p>)}</div>}
   <form onSubmit={initializeCollection}>
    <fieldset disabled={saving||isGenerating||!ready} className="min-w-0 space-y-6">
     <GroundedRequest key={intakeSession} ref={preparation} pauseAutomatic={refinementPending} disabled={isGenerating||saving} onBusyChange={setIntakeBusy}>{cards=><>
