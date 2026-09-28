@@ -160,21 +160,65 @@ So a tool added, moved or deleted in the table reaches the planner, and the scre
 frontend change. The split ops and command tool authority rule calls in `interactive.ts` are unchanged; the owner
 authorized this change to `interactive.ts` on 28 September 2026.
 
+## Tool coverage and TraceGrid split ops
+
+GRIDLOCK decides which tools a mission may use; GRIDLOCK tool coverage (`lib/tracegrid/conductor/tool-coverage.ts`)
+decides how many of them each agent runs. The planner proposes at most eight tasks, one tool each, so without it an agent
+ran only the tools its own tasks named and could never reach the 16 required tools that start TraceGrid split ops.
+
+Coverage runs on every proposal and on every revision from the plan discussion, before the owner reviews the plan:
+
+1. Every agent the proposal tasks gets one task on each other relevant MCP server GRIDLOCK bound for it: a server with a
+   read-only collection tool listed for that agent. Account, credit and health tools never count. The server's most
+   necessary tool runs: required categories first, then GRIDLOCK's category order, the mission's own words, page readers
+   and catalog order.
+2. A server is required when GRIDLOCK bound it in a resolved category (primary, secondary, or the covering discipline for
+   a category with no connected server). Servers found only in candidate categories are relevant but not required.
+3. When the proposal's tools plus the required servers are 15 or fewer, the agent also runs its next most necessary tools
+   until it holds 15, taking every other relevant server first. Relevant servers left out are listed for the owner.
+4. When more than 15 are required, the reviewed plan holds up to 30 of them, one per server. At assignment the unchanged
+   governed allocation puts the agent into split ops: replicas 1 to 16 hold 15 tools and replicas 17 to 32 the rest.
+   Required servers beyond 30 are listed for the owner.
+5. A tool that is not read-only is never added, because an exact-task approval has no skip. It runs only when the planner
+   proposes it, and the owner sees it listed. A proposal task on a tool TraceGrid cannot call, such as a reference lookup,
+   is removed with a note.
+
+Each tasked agent gets one line under the plan's coverage gaps and Conductor decisions. The accepted plan is what runs; a
+server that becomes relevant after acceptance is reported at assignment and runs after a replan. Reviewed plans use
+`reviewedPlanSchema`, which allows the coverage tasks; the planner's own proposal stays at eight tasks.
+
+`pnpm test:tool-coverage-10k` routes 10,000 simulated missions: the 21 cases and the frozen gold set, on the production
+snapshot, the snapshot with catalog servers connected, and moderate, dense and saturated synthetic registries. It runs the
+production planning catalog, wide net, coverage, plan validation and split ops allocation, and recomputes every rule
+independently. On 28 September 2026 it passed with no violations in under three minutes:
+
+| Measure | Result |
+| --- | --- |
+| Missions with a plan | 9,845 of 10,000 (155 had no collector for the selected sources) |
+| Tasked agents | 43,674, averaging 10.17 tools |
+| Agents under 16 required servers that ran every one | 42,689 of 42,689 |
+| Agents in split ops | 985 in 549 missions, 38 at 30 tools with 202 more required servers reported |
+| Relevant servers run | 95.2%; every one left out was reported |
+| Owner revisions coverage was applied to again | 952 |
+
+The production snapshot never needs split ops today: its largest requirement is 11 servers, for Entity and Record
+Research. The 21-case matrix and the gold-set scores below are identical on `main` and with coverage in place.
+
 ## Verification
 
-`pnpm gridlock:simulate` runs 20 messy intakes (empty UI, conflicting toggles, formal terminology, typos, negations) and
-prints the diagnostic matrix; `pnpm test:gridlock-gateway` asserts the same checks. All 20 route to the expected doctrinal
+`pnpm gridlock:simulate` runs 21 messy intakes (empty UI, conflicting toggles, formal terminology, typos, negations) and
+prints the diagnostic matrix; `pnpm test:gridlock-gateway` asserts the same checks. All 21 route to the expected doctrinal
 capability and category.
 
 | Tool Map | PASS | PARTIAL | FAIL |
 | --- | --- | --- | --- |
-| Snapshot of the app's providers, the native tool row and the registry's planned servers | 15 | 4 | 1 |
-| The same once the FBI Crime Data Explorer and the native Google Fact Check call are connected (`--connect-catalog`) | 20 | 0 | 0 |
+| Snapshot of the app's providers, the native tool rows and the registry's planned servers | 15 | 5 | 1 |
+| The same once the FBI Crime Data Explorer and the native Google Fact Check call are connected (`--connect-catalog`) | 21 | 0 | 0 |
 
 The simulation holds no mock rows. `--connect-catalog` adds only what connecting changes: the tools the provider catalog
 registers for a catalog server the app has not connected yet, by the names it allows (for the FBI server, its six reviewed
 tools), and the native tool rows, which become active. Missions 6 and 8 then bind `native:google_fact_check` in
-Information Integrity. In the snapshot, where neither is connected, missions 3, 5, 6 and 8 stay PARTIAL and 19 FAILs.
+Information Integrity. In the snapshot, where neither is connected, missions 3, 5, 6, 8 and 21 stay PARTIAL and 19 FAILs.
 `--live` reads the live table, which holds the 10 connected servers' 228 tools (Open Web Intel, Media Extraction, People
 Sourcing) and the planned native row, until the first sync after deployment adds the registry's planned rows.
 
@@ -263,9 +307,9 @@ Validation set (`gold-simulated.jsonl`, 2,000 intakes, never used for calibratio
 | --- | --- | --- | --- | --- |
 | Doctrine only, before Layers 1–3 | 22.4% | 40.2% | 36.3% | |
 | Lexical vectors over doctrine and Mission Tool Map texts | 25.7% | 47.3% | 49.2% | 70.9% |
-| all-MiniLM-L6-v2 semantic anchors | 37.1% | 76.9% | 71.0% | 90.6% (3.7 categories per intake) |
+| all-MiniLM-L6-v2 semantic anchors | 37.1% | 76.9% | 71.0% | 90.5% (3.7 categories per intake) |
 
-The planner reaches the tools for the expected category on 90.6% of held-out intakes. Most benchmark conditions are built
+The planner reaches the tools for the expected category on 90.5% of held-out intakes. Most benchmark conditions are built
 from the same capability vocabulary the anchors use; the held-out paraphrase condition avoids it, and there the semantic
 layer puts the expected category first on 80.5% of intakes and binds it on 86.0%. The gateway's own primary set is exact on
 37.1%: it often adds a toggled or second category beside the right one, which the planner tolerates but the strict measure

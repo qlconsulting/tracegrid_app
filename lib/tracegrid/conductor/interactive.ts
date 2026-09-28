@@ -33,6 +33,7 @@ import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
 import { agentToolNeeds, recordedSplitOps } from './tool-needs';
+import { callableTools, coverageDrift, enforceToolCoverage, proposalOnly } from './tool-coverage';
 import { applyExternalSearchDirective, identifiedSources, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
@@ -44,6 +45,8 @@ const roles = [
   ['a11', 'Consolidate intelligence, independently review it against the mission, package the requested deliverable, and send the full package to the conductor.'],
 ];
 type Store = ReturnType<typeof createDurableStore>;
+const requestText=(record:StoredRun)=>`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}\n${record.input.missionRequest.expectedDeliverable?.specifics??''}`;
+const agentNamed=(state:RuntimeState)=>(agentId:string)=>state.agents.find(agent=>agent.id===agentId)?.name??agentId;
 export function assertMissionCoverage(mission:import('../intelligence-types').Mission|undefined,categories:string[]) {
   const required:Record<string,readonly string[]>={News:['us-media','foreign-media','us-local','foreign-local','media-journals'],'Social Media':sourceIds.slice(0,sourceIds.indexOf('us-media')),Government:['us-government','foreign-government'],Academic:['academic','think-tanks','media-journals'],Corporate:['web','linkedin']};
   for(const focus of mission?.focus??[]) {
@@ -178,7 +181,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const automation=missionAutomationTailoring(`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}`);
           if(automation)for(const agent of automation.agents)if(['a3','a4','a5','a7'].includes(agent.agentId)&&!result.tasks.some(task=>task.agentId===agent.agentId)&&result.gaps.length<30)result.gaps.push(`Automation tailoring still needs ${agent.agentId} for ${automation.country} on ${automation.table}.`);
           for(const gap of catalog.gridlock?routingGaps(catalog.gridlock):[])if(result.gaps.length<30&&!result.gaps.includes(gap))result.gaps.push(gap);
-          return validateReviewPlan(record,result,catalog);
+          return validateReviewPlan(record,enforceToolCoverage(result,catalog,callableTools(state),requestText(record),agentNamed(state)).plan,catalog);
         });
         flow.plan=planned as MissionPlan;
         flow.review=newPlanReview(record,flow.plan,flow.analyticAssignment??[],state,flow.review);flow.step='plan-review';run.status='planning';run.blockers=[];
@@ -187,8 +190,9 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         }
       } else if(flow.step==='assign-agents') {
         if(!acceptedPlan(record))throw new RuntimeFailure('approval_required','Explicit owner plan acceptance is required.',409);
-        const state=await store.conductorSnapshot(caller);const planned=flow.plan!;
-        validateReviewPlan(record,planned,await boundCatalog(state));
+        const state=await store.conductorSnapshot(caller);const planned=flow.plan!;const catalog=await boundCatalog(state);
+        validateReviewPlan(record,planned,catalog);
+        for(const gap of coverageDrift(planned,catalog,callableTools(state),requestText(record),agentNamed(state)))if(!planned.gaps.includes(gap))planned.gaps.push(gap);
         const agentReference=await readAgentContractReference();
         for(const [agentId,task] of roles.filter(([agentId])=>agentId!=='a1'&&!run.agents.some(agent=>agent.id===agentId))) {
           const agent=state.agents.find(item=>item.id===agentId&&item.enabled);if(!agent)throw new RuntimeFailure('permission_denied','A required review agent is no longer available.',409);
@@ -244,7 +248,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const plannedAlternate=Boolean(next&&next.agentId===task.agentId&&next.toolId!==task.toolId);
           const retried=(flow.toolRetry??= {})[retryKey]??0;
           const state=await store.conductorSnapshot(caller);
-          const replacement=retried<1&&!plannedAlternate?alternateCollectorTool((await boundCatalog(state)).tools,task.agentId,task.toolId):undefined;
+          const replacement=retried<1&&!plannedAlternate?alternateCollectorTool((await boundCatalog(state)).tools.filter(tool=>!flow.plan!.tasks.some(item=>item!==task&&item.agentId===task.agentId&&item.toolId===tool.id)),task.agentId,task.toolId):undefined;
           const holder=run.agents.find(agent=>agent.id===task.agentId);
           const withReplacement=replacement?flow.plan!.tasks.map((item,index)=>index===flow.index?{...item,toolId:replacement.id}:item):[];
           const allocation=replacement?allocateAgentTools(agentToolNeeds(task.agentId,withReplacement,holder?.toolIds??[])):undefined;
@@ -443,14 +447,14 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       const agent=record.run.agents.find(item=>item.id==='a1')!;
       const worker:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:a1`};
       const result=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Discuss the current proposal within the immutable intake boundary',steps:['Review scoped mission lessons','Answer the owner or propose an in-scope replacement','Return to human review without accepting or tasking agents'],validation:['Keep the original source and tool boundary','Keep every eligible collector and required extraction assignment','Never interpret chat as plan acceptance'],contract:{protocol:PROTOCOL,phase:'plan-review',version:1},parameterShape:{message:'owner-request',plan:'current-proposal'},revisionReason:'',addressesFailures:[]},worker,async(learning,configuration)=>{
-        const response=planDiscussionSchema.parse(await clients.generate('plan-review',{...catalog,currentPlan:review.plan,analyticAssignment:review.analyticAssignment,discussion:review.messages.slice(-20),message,immutableBoundary:record.input.missionRequest}, {agent,input:record.input,mission:record.mission,review:learning,configuration,delegationCatalog:catalog,signal:AbortSignal.timeout(60000)}));
+        const response=planDiscussionSchema.parse(await clients.generate('plan-review',{...catalog,currentPlan:proposalOnly(review.plan),analyticAssignment:review.analyticAssignment,discussion:review.messages.slice(-20),message,immutableBoundary:record.input.missionRequest}, {agent,input:record.input,mission:record.mission,review:learning,configuration,delegationCatalog:catalog,signal:AbortSignal.timeout(60000)}));
         if(response.scope==='outside'||response.action==='decline')return {message:`Change declined. ${response.message} The current plan is unchanged.`,plan:undefined};
         if(response.action!=='revise')return {message:response.message,plan:undefined};
         if(!response.plan)throw new RuntimeFailure('invalid_arguments','The Conductor did not return a replacement proposal. The current plan is unchanged.',409);
         if(!response.plan.tasks.length&&review.plan.tasks.length)return {message:'Change declined. Removing all collection tasks would abandon the selected sources. The current plan is unchanged.',plan:undefined};
         const automation=missionAutomationTailoring(`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}`);
         if(automation)for(const agent of automation.agents)if(['a3','a4','a5','a7'].includes(agent.agentId)&&!response.plan.tasks.some(task=>task.agentId===agent.agentId)&&response.plan.gaps.length<30)response.plan.gaps.push(`Automation tailoring still needs ${agent.agentId} for ${automation.country} on ${automation.table}.`);
-        try{return {message:response.message,plan:validateReviewPlan(record,response.plan,catalog)};}
+        try{return {message:response.message,plan:validateReviewPlan(record,enforceToolCoverage(response.plan as MissionPlan,catalog,callableTools(state),requestText(record),agentNamed(state)).plan,catalog)};}
         catch(error){if(error instanceof RuntimeFailure&&error.code==='permission_denied')return {message:`Change declined. ${error.message}`,plan:undefined};throw error;}
       });
       await store.conductorFinishPlanDiscussion(caller,id,record.token,commandId,result.message,result.plan);

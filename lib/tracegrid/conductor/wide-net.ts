@@ -27,7 +27,7 @@ const role = (tool: WebTool) => /\bprimary\b/i.test(tool.purpose ?? '') ? 2 : /\
 const server = (tool: WebTool) => tool.providerId ?? tool.id;
 
 /** Page readers first, hosted runs before signed-in browser tabs, and account, setup and listing tools last. */
-function readerRank(tool: WebTool): number {
+export function readerRank(tool: Pick<WebTool, 'id' | 'name'>): number {
   const name = (tool.name ?? tool.id).toLowerCase();
   let rank = /scrape|crawl|extract|read|fetch|page|search/.test(name) ? 2 : 0;
   if (/cloud|hosted/.test(name)) rank += 1;

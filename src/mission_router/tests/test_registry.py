@@ -14,8 +14,8 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(len(self.registry.servers), 67)
         self.assertEqual(len(self.registry.domains), 12)
         self.assertEqual([agent.id for agent in self.registry.agents], [f"a{index}" for index in range(1, 13)])
-        self.assertEqual(sum(server.status == "catalog" for server in self.registry.servers), 37)
-        self.assertEqual(sorted(server.id for server in self.registry.servers if server.public), ["openlibrary-metadata-mcp", "pubmed-mcp", "worldbank-data360-mcp"])
+        self.assertEqual(sum(server.status == "catalog" for server in self.registry.servers), 38)
+        self.assertEqual(sorted(server.id for server in self.registry.servers if server.public), ["fbi-cde-mcp", "openlibrary-metadata-mcp", "pubmed-mcp", "worldbank-data360-mcp"])
         self.assertEqual(sorted(server.id for server in self.registry.servers if server.auth and server.auth.optional), ["exa-mcp", "newsmcp", "parallel-search-mcp"])
         self.assertEqual([server.id for server in self.registry.servers if server.status == "blocked"], ["libgen-mcp"])
 
