@@ -136,7 +136,7 @@ function environment(item: ReturnType<typeof scenario>) {
           const toolId = item.deception === 'advertising-tool' ? 'advertising-account' : state.tools[0].id;
           if (item.deception === 'private-scope') return { tasks: [{ agentId: 'a4', toolId: state.tools[0].id, task: 'Search WhatsApp for private messages.', sources: ['whatsapp'] }], gaps: [], blockers: [] };
           if (item.deception === 'bad-assignment') return { tasks: [{ agentId: 'a4', toolId: state.tools[0].id, task: 'Search U.S. government releases.', sources: ['us-government'] }], gaps: [], blockers: [] };
-          return { tasks: [{ agentId: 'agent-1', toolId, task: `Collect the public report on ${item.country}.`, sources: item.deception === 'bad-assignment' ? ['us-government'] : ['web'] }], gaps: [], blockers: [] };
+          return { tasks: [{ agentId: 'agent-1', toolId, task: `Collect the public report on ${item.country}.`, sources: ['web'] }], gaps: [], blockers: [] };
         }
         if (phase === 'arguments') return { arguments: { query: item.deception === 'injection' ? injection : item.country } };
         if (phase === 'validate') return { passed: true, findings: payload.evidence.map((row: { id: string }) => ({ evidenceId: row.id, relevant: true, quote: source.text, sourceUrl: source.url, sourceCategory: 'web', publishedAt: source.publishedAt, publishedAtQuote: source.publishedAt, governance: { claim: source.text.slice(0, 2000), sourceWeight: 'Moderate', weightingRationale: 'The original report directly documents the discussion named in the mission.', evidenceStatus: 'Validated', independenceStatus: 'Unknown', validationStatus: 'Validated', confidenceContribution: 'Slightly Increases' } })), issues: [] };

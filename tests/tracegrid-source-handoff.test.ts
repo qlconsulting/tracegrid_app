@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyExternalSearchDirective, extractTaskText, identifiedSources, isExternalCollector, MISSION_STEP_LIMIT, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, searchesExternal, SOURCE_REPLICA_LIMIT, EXTERNAL_COLLECTOR_IDS } from '../lib/tracegrid/conductor/source-handoff';
+import { applyExternalSearchDirective, extractTaskText, identifiedSources, isExternalCollector, MISSION_STEP_LIMIT, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, searchesExternal, SOURCE_REPLICA_LIMIT, EXTERNAL_COLLECTOR_IDS, type HandoffTask } from '../lib/tracegrid/conductor/source-handoff';
 
 test('web and social searches queue a replica for each new source and leave other work unchanged', () => {
   assert.equal(searchesExternal(['web']), true);
@@ -47,7 +47,7 @@ test('web and social searches queue a replica for each new source and leave othe
   assert.equal(againAssigned.toolId, finished.toolId);
   assert.equal(againAssigned.sourceRef, 'https://example.org/32');
   assert.match(againAssigned.task, /next source still waiting/);
-  const second = { agentId: 'a4', toolId: 'social', task: 'Search only these mediums: x.', sources: ['x'] as const };
+  const second: HandoffTask = { agentId: 'a4', toolId: 'social', task: 'Search only these mediums: x.', sources: ['x'] };
   const alongside = queueSourceReplicas([...pooled.tasks, second], pooled.tasks.length, Array.from({ length: 10 }, (_, index) => `https://example.org/social/${index}`));
   assert.equal(alongside.added, 10);
   assert.equal(alongside.tasks.filter(task => task.agentId === 'a4' && task.duty === 'extract').length, 10);
@@ -63,7 +63,7 @@ test('a collected page opens every public link once and captures that page', () 
     links: ['https://example.org/cited', { url: 'http://example.org/clear' }, { href: 'https://user:pass@example.org/secret' }, 'https://127.0.0.1/local', page],
   });
   assert.deepEqual(links, ['https://example.org/cited', 'https://evidence.example.org/filing', 'https://example.org/relative-note']);
-  const parent = { agentId: 'a3', toolId: 'pages', task: extractTaskText(page), sources: ['web'] as const, duty: 'extract' as const, sourceRef: page };
+  const parent: HandoffTask = { agentId: 'a3', toolId: 'pages', task: extractTaskText(page), sources: ['web'], duty: 'extract', sourceRef: page };
   const queued = queuePageLinks([parent], 0, links);
   assert.equal(queued.added, 3);
   assert.match(queued.tasks[1].task, /Do not open links found on this page/);

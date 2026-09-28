@@ -112,7 +112,7 @@ export async function callConnection<T = unknown>(
     }
   );
   if (response.ok) return (await response.json()) as ConnectionCallResult<T>;
-  const body = (await response.json().catch(() => ({}))) as { message?: string };
+  const body = (await response.json().catch(() => ({}))) as { message?: string; code?: string; data?: { code?: string } };
   throw new ConnectionError(
     body.message ?? `Connection ${alias}: HTTP ${response.status}`,
     response.status === 404 ? 'not_granted' : 'unknown',
