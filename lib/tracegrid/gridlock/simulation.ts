@@ -5,6 +5,7 @@ import { bindTools, type CategoryToolRow, type MissionToolMapReader, type ToolBi
 import type { AbstractMcpCategory } from './categories';
 import { resolveIntake, type GatewayResult, type IntakeState } from './gateway';
 import { mapProfiles } from './planner';
+import { semanticLookup } from './semantic';
 import { abstractCategoryFor } from './taxonomy';
 
 type ExportedProvider = { id: string; name: string; kind: string; description?: string; agentIds?: string[]; tools?: { name: string; title?: string; available?: boolean }[] };
@@ -123,9 +124,10 @@ export type CaseOutcome = {
 export async function runSimulation(reader: MissionToolMapReader, map: CategoryToolRow[], cases = SIMULATION_CASES): Promise<CaseOutcome[]> {
   const connectedCategories = new Set(map.filter(row => row.renderable && row.agentIds.length).map(row => row.category));
   const profiles = mapProfiles(map);
+  const semantic = await semanticLookup(cases.map(item => item.intake.raw_text_prompt));
   const outcomes: CaseOutcome[] = [];
   for (const item of cases) {
-    const result = resolveIntake(item.intake, { profiles });
+    const result = resolveIntake(item.intake, { profiles, semantic });
     const binding = await bindTools(result, reader);
     const failures: string[] = [];
     const inferred = new Set(result.intents.map(intent => intent.capability));

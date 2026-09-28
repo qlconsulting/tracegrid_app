@@ -1,0 +1,9 @@
+{
+  "note": "Everyday phrasings the owner mapped to Abstract MCP Categories (28 September 2026). With each category's doctrinal vocabulary and the Mission Tool Map's own tool names and server descriptions, they form the semantic anchor space that all-MiniLM-L6-v2 compares an intake with.",
+  "anchors": {
+    "FINANCIAL_MARKETS": ["gdp growth", "inflation rates", "equity price moves", "shareholder filings", "trade volume", "economic indicators", "asset drops", "market crash", "fiscal policies"],
+    "GEOPOLITICAL_RISK": ["border dispute", "sanctions exposure", "country stability", "political alignment", "regional instability", "coup warning", "diplomatic tension", "regime change", "unrest"],
+    "CRIME_PUBLIC_SAFETY": ["police reports", "assault trends", "emergency telemetry", "incident log", "contraband tracking", "cartel activity", "burglary", "narcotics distribution", "theft", "gang movements"],
+    "INFORMATION_INTEGRITY": ["fake news", "bot farms", "troll network", "disinformation campaign", "propaganda push", "verify credibility", "fact checking"]
+  }
+}

@@ -1,9 +1,12 @@
 import spec from './doctrinal-capabilities.json';
 import doctrineIndex from './doctrine-index.json';
 import realWords from './real-words.json';
+import semanticAnchorData from './semantic-anchors.json';
+import toolTaxonomy from './tool-taxonomy.json';
+import routingCapabilities from '../../../data/routing/capabilities.json';
 import { abstractMcpCategories, featureScopeId, isAbstractMcpCategory, type AbstractMcpCategory } from './categories';
 import { phoneticCorrection, phoneticIndex, type Correction } from './fuzzy';
-import { tokens } from './text';
+import { stem, tokens, words } from './text';
 import { vectorIndex, type VectorDoc, type VectorIndex } from './vector';
 
 /** The intake as the Mission Conductor form holds it. Feature scopes accept the owner's names or the form's ids. */
@@ -22,6 +25,7 @@ const SPEC = spec as unknown as {
   thresholds: { infer: number; heavy: number; alias: number }; negations: string[]; clauseBreaks: string[];
   capabilities: CapabilitySpec[]; collectionFocus: Record<string, string[]>; coverage: { capability: string };
   hybrid: { weights: { vector: number; lexicon: number; ui: number }; infer: number; vectorFloor: number; vectorCeiling: number; relative: number };
+  semantic: { vectorFloor: number; vectorCeiling: number; relative: number };
   candidates: { count: number; minimumText: number };
 };
 const INDEX = doctrineIndex as unknown as { publications: { id: string; title: string; edition: string }[]; terms: Record<string, IndexEntry> };
@@ -47,20 +51,29 @@ export type GatewayResult = {
 export type CategoryScore = { category: AbstractMcpCategory; vector: number; lexicon: number; ui: number; final: number };
 /** Text describing a category's tools, read from the Mission Tool Map. Layer 2 compares the prompt with it. */
 export type ProfileRow = { category: AbstractMcpCategory; text: string };
-export type GatewayOptions = { profiles?: readonly ProfileRow[] };
+/** A category's best semantic match for a text: the cosine and the anchor that produced it. */
+export type SemanticMatch = { score: number; text: string };
+export type GatewayOptions = {
+  profiles?: readonly ProfileRow[];
+  /** Layer 2's semantic similarities for an intake's text, computed beforehand by the local model (semantic.ts). */
+  semantic?: (text: string) => ReadonlyMap<AbstractMcpCategory, SemanticMatch> | undefined;
+};
 
 // ── Text ─────────────────────────────────────────────────────────
 
-function clauses(text: string): string[][] {
+/** Clauses as stemmed tokens, each with the unstemmed words they came from. */
+function clauses(text: string): { tokens: string[]; words: string[] }[] {
   const breaks = new Set(SPEC.clauseBreaks);
-  const found: string[][] = [];
+  const found: { tokens: string[]; words: string[] }[] = [];
   for (const sentence of text.split(/[.;!?\n:]+/)) {
-    let current: string[] = [];
-    for (const token of tokens(sentence)) {
-      if (breaks.has(token)) { if (current.length) found.push(current); current = []; continue; }
-      current.push(token);
+    let current = { tokens: [] as string[], words: [] as string[] };
+    for (const word of words(sentence)) {
+      const token = stem(word);
+      if (breaks.has(token)) { if (current.tokens.length) found.push(current); current = { tokens: [], words: [] }; continue; }
+      current.tokens.push(token);
+      current.words.push(word);
     }
-    if (current.length) found.push(current);
+    if (current.tokens.length) found.push(current);
   }
   return found;
 }
@@ -144,15 +157,18 @@ function preferJp20(citations: Citation[]): Citation[] {
 type Parsed = {
   matches: Map<string, DoctrinalMatch[]>; negatedCapabilities: Set<string>;
   cueHits: Map<string, Set<string>>; negatedCues: Map<string, string>; spelled: Spelling[];
-  /** Each clause's corrected words outside negated spans: what Layer 2 compares. */
+  /** Each clause's corrected words outside negated spans: what the lexical fallback compares. */
   affirmed: string[][];
+  /** Each clause's own words outside negated spans, as the semantic model reads them. */
+  affirmedText: string[];
 };
 
 export function parseDoctrine(text: string): Parsed {
-  const parsed: Parsed = { matches: new Map(), negatedCapabilities: new Set(), cueHits: new Map(), negatedCues: new Map(), spelled: [], affirmed: [] };
-  for (const raw of clauses(text)) {
-    const words = raw.map(token => corrected(token, parsed.spelled));
+  const parsed: Parsed = { matches: new Map(), negatedCapabilities: new Set(), cueHits: new Map(), negatedCues: new Map(), spelled: [], affirmed: [], affirmedText: [] };
+  for (const clause of clauses(text)) {
+    const words = clause.tokens.map(token => corrected(token, parsed.spelled));
     const affirmed: string[] = [];
+    const plain: string[] = [];
     parsed.affirmed.push(affirmed);
     let negatedUntil = -1;
     const claimed: boolean[] = new Array(words.length).fill(false);
@@ -162,7 +178,7 @@ export function parseDoctrine(text: string): Parsed {
       const negation = here.find(entry => entry.kind === 'negation');
       if (negation) { negatedUntil = index + negation.words.length + NEGATION_REACH; continue; }
       const negated = index <= negatedUntil;
-      if (!negated) affirmed.push(words[index]);
+      if (!negated) { affirmed.push(words[index]); plain.push(clause.words[index]); }
       for (const entry of here) {
         if (entry.kind === 'cue') {
           const key = entry.category!;
@@ -190,8 +206,14 @@ export function parseDoctrine(text: string): Parsed {
       }
       for (let offset = 0; offset < longest; offset += 1) claimed[index + offset] = true;
     }
+    if (plain.length) parsed.affirmedText.push(plain.join(' '));
   }
   return parsed;
+}
+
+/** The texts the semantic model compares for an intake: each clause's words outside negated spans. */
+export function semanticUnits(text: string): string[] {
+  return [...new Set(parseDoctrine(text).affirmedText)];
 }
 
 // ── Resolution ───────────────────────────────────────────────────
@@ -218,26 +240,52 @@ function vectorsFor(profiles?: readonly ProfileRow[]): VectorIndex {
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
 /** How far the prompt sits from a category's closest text, rescaled so the floor is 0 and the ceiling 1. */
-function vectorScore(similarity: number): number {
-  const { vectorFloor, vectorCeiling } = SPEC.hybrid;
-  return Math.min(1, Math.max(0, (similarity - vectorFloor) / (vectorCeiling - vectorFloor)));
+function vectorScore(similarity: number, scale: { vectorFloor: number; vectorCeiling: number }): number {
+  return Math.min(1, Math.max(0, (similarity - scale.vectorFloor) / (scale.vectorCeiling - scale.vectorFloor)));
+}
+
+const OWNER_ANCHORS: ProfileRow[] = Object.entries((semanticAnchorData as unknown as { anchors: Record<string, string[]> }).anchors)
+  .flatMap(([category, phrases]) => isAbstractMcpCategory(category) ? phrases.map(text => ({ category, text })) : []);
+
+const CLUSTERS = (toolTaxonomy as unknown as { clusters: Record<string, string> }).clusters;
+// The routing capability vocabulary (data/routing/capabilities.json): each capability's label, description, seed phrases
+// and paraphrases, under the category of its registry cluster. heldout-paraphrases.json is never an anchor.
+const CAPABILITY_ANCHORS: ProfileRow[] = (routingCapabilities as unknown as { capabilities: { domain: string; label: string; description: string; seeds: string[]; paraphrases?: string[] }[] }).capabilities
+  .flatMap(capability => {
+    const category = CLUSTERS[capability.domain];
+    return isAbstractMcpCategory(category) ? [capability.label, capability.description, ...capability.seeds, ...(capability.paraphrases ?? [])].map(text => ({ category, text })) : [];
+  });
+
+/**
+ * The semantic anchor space: the owner's everyday phrasings and the routing capability vocabulary. Doctrine already
+ * scores through the lexicon weight, and doctrinal phrases or tool names that stand for several categories blur the
+ * space: on the tuning benchmark, adding them lowered the model's first-choice accuracy by two to five points.
+ */
+export function semanticAnchors(): ProfileRow[] {
+  const seen = new Set<string>();
+  return [...OWNER_ANCHORS, ...CAPABILITY_ANCHORS].filter(anchor => {
+    const key = `${anchor.category}\u0000${anchor.text.trim().toLowerCase()}`;
+    return anchor.text.trim().length > 1 && !seen.has(key) && Boolean(seen.add(key));
+  });
 }
 
 /**
  * Intake → doctrinal capabilities → Abstract MCP Categories. Deterministic; never reads a tool or server.
  *
- * Every category is scored as Final = 0.5·V + 0.3·L + 0.2·U: V is the prompt's vector similarity to the category's
- * doctrine and Mission Tool Map texts, L its doctrinal lexicon weight (a capability at the heavy threshold scores 1) and U
- * the operator's toggles. The text part (0.5·V + 0.3·L) reaching 0.15, the weight of one cited doctrinal term, infers the
- * category from the text. A doctrinal match always infers its categories; a category found only by similarity must also
- * come within the relative margin of the strongest text category. UI toggles alone keep their earlier role.
+ * Every category is scored as Final = 0.5·V + 0.3·L + 0.2·U: V is the semantic similarity (all-MiniLM-L6-v2, passed in
+ * as `options.semantic`) between the prompt's clauses and the category's anchors, or, without the model, the lexical
+ * similarity to its doctrine and Mission Tool Map texts; L is its doctrinal lexicon weight (a capability at the heavy
+ * threshold scores 1) and U the operator's toggles. The text part (0.5·V + 0.3·L) reaching 0.15, the weight of one cited
+ * doctrinal term, infers the category from the text. A doctrinal match always infers its categories; a category found
+ * only by similarity must also come within the relative margin of the strongest text category. UI toggles alone keep
+ * their earlier role.
  */
 export function resolveIntake(intake: IntakeState, options: GatewayOptions = {}): GatewayResult {
   const text = intake.raw_text_prompt ?? '';
   const parsed = parseDoctrine(text);
   const scopes = new Set((intake.ui_feature_scopes ?? []).map(featureScopeId));
   const focus = (intake.ui_collection_focus ?? []).filter(value => value in SPEC.collectionFocus);
-  const { weights, infer, relative } = SPEC.hybrid;
+  const { weights, infer } = SPEC.hybrid;
   const intents: DoctrinalIntent[] = [];
   const notes: string[] = [];
   const lexicon = new Map<AbstractMcpCategory, { reasons: string[]; capabilities: string[]; weight: number; inferred: boolean }>();
@@ -284,9 +332,13 @@ export function resolveIntake(intake: IntakeState, options: GatewayOptions = {})
     }
   }
 
-  const similar = vectorsFor(options.profiles).similarities(parsed.affirmed.flat().join(' '));
+  // The local model's similarities when they were computed; the lexical vector space stands in when the model is absent.
+  const semantic = options.semantic?.(text);
+  const similar = semantic ?? vectorsFor(options.profiles).similarities(parsed.affirmed.flat().join(' '));
+  const scale = semantic ? SPEC.semantic : SPEC.hybrid;
+  const { relative } = scale;
   const scores: CategoryScore[] = abstractMcpCategories.map(category => {
-    const vector = vectorScore(similar.get(category)?.score ?? 0);
+    const vector = vectorScore(similar.get(category)?.score ?? 0, scale);
     const lexical = lexicon.get(category)?.weight ?? 0;
     const ui = uiCategories.has(category) ? 1 : 0;
     return { category, vector: round(vector), lexicon: round(lexical), ui, final: round(weights.vector * vector + weights.lexicon * lexical + weights.ui * ui) };

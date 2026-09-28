@@ -1415,6 +1415,12 @@
     "vectorCeiling": 0.8,
     "relative": 1
   },
+  "semantic": {
+    "note": "Layer 2 with the local all-MiniLM-L6-v2 model: V rescales the best cosine between an intake clause and a category's anchors between vectorFloor and vectorCeiling, and a category found only by similarity must reach 'relative' times the strongest text category. Calibrated on the tuning benchmark only.",
+    "vectorFloor": 0.15,
+    "vectorCeiling": 0.8,
+    "relative": 1
+  },
   "candidates": {
     "count": 2,
     "minimumText": 0.05,

@@ -1,6 +1,7 @@
 import { abstractMcpCategories, type AbstractMcpCategory } from './categories';
 import { bindTools, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
 import { candidateCategories, coverageCategories, resolveIntakeWithHistory, type GatewayResult, type IntakeState, type ProfileRow, type WorkspaceMission } from './gateway';
+import { semanticFailure, semanticLookup } from './semantic';
 
 /** A Mission Tool Map row the planner may assign, with the rank of its category in this mission's routing. */
 export type PlanningMapRow = { toolId: string; agentIds: string[]; capability: string; category: AbstractMcpCategory; rank: number };
@@ -30,10 +31,12 @@ export function mapProfiles(rows: readonly CategoryToolRow[]): ProfileRow[] {
  */
 export async function routeMission(intake: IntakeState, history: readonly WorkspaceMission[], reader: MissionToolMapReader, source: string): Promise<MissionRouting> {
   const everything = await reader.rowsForCategories(abstractMcpCategories);
-  const result = resolveIntakeWithHistory(intake, history, { profiles: mapProfiles(everything) });
+  const semantic = await semanticLookup([intake.raw_text_prompt, ...history.map(mission => mission.raw_text_prompt)]);
+  const result = resolveIntakeWithHistory(intake, history, { profiles: mapProfiles(everything), semantic });
+  const notes = semantic ? result.notes : [...result.notes, `The semantic model was unavailable (${semanticFailure() || 'not loaded'}), so Layer 2 used lexical similarity.`];
   if (!result.categories.length) {
     const rows = everything.filter(active).map(row => planningRow(row, 0));
-    return { rows, gridlock: { status: 'FAIL', source, categories: [], excluded: result.excluded, notes: [...result.notes, 'GRIDLOCK resolved no category, so every connected tool in the Mission Tool Map stays available.'] } };
+    return { rows, gridlock: { status: 'FAIL', source, categories: [], excluded: result.excluded, notes: [...notes, 'GRIDLOCK resolved no category, so every connected tool in the Mission Tool Map stays available.'] } };
   }
   const binding = await bindTools(result, reader);
   const categories: GridlockRouting['categories'] = binding.categories.map(entry => ({
@@ -57,7 +60,7 @@ export async function routeMission(intake: IntakeState, history: readonly Worksp
   await add(cover, 'coverage', () => `covers ${uncovered.join(', ')}, which ${uncovered.length > 1 ? 'have' : 'has'} no connected server`);
   const seen = new Set<string>();
   const rows = bound.flatMap((entry, rank) => entry.active.filter(row => !seen.has(row.toolId) && seen.add(row.toolId)).map(row => planningRow(row, rank)));
-  return { rows, gridlock: { status: binding.status, source, categories, excluded: result.excluded, notes: result.notes } };
+  return { rows, gridlock: { status: binding.status, source, categories, excluded: result.excluded, notes } };
 }
 
 /** Owner-visible gaps: resolved categories whose servers are not connected. */

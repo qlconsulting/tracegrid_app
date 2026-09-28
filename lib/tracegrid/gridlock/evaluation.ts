@@ -1,4 +1,7 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import capabilities from '../../../data/routing/capabilities.json';
+import { vectorCache } from './semantic';
 import taxonomy from './tool-taxonomy.json';
 import { isAbstractMcpCategory, type AbstractMcpCategory } from './categories';
 import type { GatewayResult, IntakeState } from './gateway';
@@ -67,6 +70,22 @@ export function evaluate(rows: readonly BenchmarkRow[], resolve: (intake: Intake
 }
 
 const percent = (part: number, whole: number) => `${whole ? ((100 * part) / whole).toFixed(1) : '0.0'}%`;
+
+/** Keeps the scripts' embeddings between runs (text, then the vector as base64 float32, one per line). */
+export async function withEmbeddingCache<T>(path: string, run: () => Promise<T>): Promise<T> {
+  const cache = vectorCache();
+  if (existsSync(path)) {
+    for (const line of readFileSync(path, 'utf8').split('\n')) {
+      const tab = line.lastIndexOf('\t');
+      if (tab > 0) cache.set(line.slice(0, tab), new Float32Array(new Uint8Array(Buffer.from(line.slice(tab + 1), 'base64')).buffer));
+    }
+  }
+  const result = await run();
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, [...cache.entries()].filter(([text]) => !text.includes('\n') && !text.includes('\t'))
+    .map(([text, vector]) => `${text}\t${Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength).toString('base64')}`).join('\n'));
+  return result;
+}
 
 export function scoreTable(title: string, report: ReturnType<typeof evaluate>): string {
   const lines = [`### ${title}`, '', '| Condition | Rows | Exact primary | First primary correct | Expected bound | Nothing resolved | Extra categories per intake |', '|---|---|---|---|---|---|---|'];

@@ -29,8 +29,9 @@ test('the planner receives only the tools GRIDLOCK finds by Abstract_MCP_Categor
   assert.equal(front.gridlock.status, 'PASS');
   assert.deepEqual(routingGaps(front.gridlock), []);
   const crime = await routeMission(intake('Burglary and assault trends near the base housing - pull police reports and crime stats for force protection.'), [], memoryToolMap(table), 'test');
-  assert.deepEqual(crime.gridlock.categories.map(entry => [entry.category, entry.priority, entry.active]), [['CRIME_PUBLIC_SAFETY', 'primary', 0], ['OPEN_WEB_INTEL', 'coverage', 2]]);
-  assert.deepEqual(crime.rows.map(item => item.toolId), ['web:cloud_scrape', 'web:get_current_credits'], 'open-source collection covers a category with no connected server');
+  assert.deepEqual(crime.gridlock.categories.map(entry => [entry.category, entry.priority, entry.active]),
+    [['CRIME_PUBLIC_SAFETY', 'primary', 0], ['CORPORATE_REGISTRY', 'candidate', 1], ['GEOPOLITICAL_RISK', 'candidate', 0], ['OPEN_WEB_INTEL', 'coverage', 2]]);
+  assert.deepEqual(crime.rows.map(item => item.toolId).filter(id => id.startsWith('web:')), ['web:cloud_scrape', 'web:get_current_credits'], 'open-source collection covers a category with no connected server');
   assert.match(routingGaps(crime.gridlock)[0], /CRIME_PUBLIC_SAFETY, but no connected server serves it \(planned: registry\)/);
   const skipped = await routeMission(intake('Crime stats near the base for force protection, but no web scraping or online sources.'), [], memoryToolMap(table), 'test');
   assert.equal(skipped.gridlock.categories.some(entry => entry.priority === 'coverage' && skipped.gridlock.excluded.some(item => item.category === entry.category)), false);
@@ -73,7 +74,7 @@ test('the planning catalog inherits the routing: bound tools only, labeled by ca
   assert.equal(routing.gridlock.source, 'Mission Tool Map rows from current connections', 'without Teable the same rows are read by category in memory');
   const catalog = planningCatalog(state, 8, routing);
   assert.deepEqual(catalog.gridlock?.categories.map(entry => [entry.category, entry.priority, entry.active]),
-    [['FINANCIAL_MARKETS', 'primary', 1], ['CORPORATE_REGISTRY', 'primary', 0], ['PEOPLE_SOURCING', 'candidate', 0], ['OPEN_WEB_INTEL', 'coverage', 3]]);
+    [['FINANCIAL_MARKETS', 'primary', 1], ['CORPORATE_REGISTRY', 'primary', 0], ['REALTIME_MONITORING', 'candidate', 0], ['PEOPLE_SOURCING', 'candidate', 0], ['OPEN_WEB_INTEL', 'coverage', 3]]);
   assert.deepEqual(catalog.tools.map(item => [item.id, item.category]), [['closing', 'FINANCIAL_MARKETS'], ['cloud', 'OPEN_WEB_INTEL'], ['search', 'OPEN_WEB_INTEL'], ['credits', 'OPEN_WEB_INTEL']]);
   assert.equal(catalog.tools.some(item => item.id === 'brand'), false, 'media extraction was not resolved, so its tool is not offered');
   assert.match(routingGaps(catalog.gridlock!)[0], /^GRIDLOCK resolved CORPORATE_REGISTRY, but no connected server serves it \(planned: Corporate Due Diligence/);
