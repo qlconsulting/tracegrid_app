@@ -20,9 +20,9 @@ test('actual IncomingMessage wire/decompressed limits remain 413 despite synchro
  try{await assert.rejects(()=>requestPublicPage(new URL(url),{address:'93.184.216.34',family:4},AbortSignal.timeout(5000)),(e:any)=>e.status===413&&!(e instanceof RecoverableSourceError));}finally{replacement.mock.restore();}
  }
 });
-test('unsafe redirects, unsupported types, oversized text and bytes are terminal; restrictions and shells are recoverable',async()=>{
+test('unsafe redirects, unsupported types and oversized bytes are terminal; restrictions and shells are recoverable',async()=>{
  for(const value of ['https://127.0.0.1/','https://user:pass@example.org/','https://example.org/?access_token=secret'])await assert.rejects(()=>retrievePublicSource(value,{resolve,request:async()=>{throw Error('must not dispatch');}}));
  await assert.rejects(()=>retrievePublicSource(url,{resolve,request:async()=>({status:302,headers:{location:'https://127.0.0.1/'},body:Buffer.alloc(0)})}),{code:'destination_blocked'});
- for(const response of [{status:200,headers:{'content-type':'image/png'},body:Buffer.from('image')},{status:200,headers:{'content-type':'text/plain'},body:Buffer.alloc(FILE_LIMIT+1)},{status:200,headers:{'content-type':'text/html'},body:Buffer.from(body.replace('</main>','x'.repeat(60001)+'</main>'))}])await assert.rejects(()=>retrievePublicSource(url,{resolve,request:async()=>response}),(e:any)=>!(e instanceof RecoverableSourceError));
+ for(const response of [{status:200,headers:{'content-type':'image/png'},body:Buffer.from('image')},{status:200,headers:{'content-type':'text/plain'},body:Buffer.alloc(FILE_LIMIT+1)}])await assert.rejects(()=>retrievePublicSource(url,{resolve,request:async()=>response}),(e:any)=>!(e instanceof RecoverableSourceError));
  for(const response of [{status:403,headers:{},body:Buffer.alloc(0)},{status:200,headers:{'content-type':'text/html'},body:Buffer.from('<html><head><title>Article</title></head><body></body></html>')}])await assert.rejects(()=>retrievePublicSource(url,{resolve,request:async()=>response}),RecoverableSourceError);
 });

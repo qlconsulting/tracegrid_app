@@ -5,6 +5,17 @@ import { LEARNING_REVISION_REQUIRED } from '../runtime/learning';
 import { digest } from '../runtime/validation';
 import { acceptedPlan } from './plan-review';
 
+/** Only the Conductor foundation completed; no planner generation was reserved or dispatched. */
+export function recoverablePlannerPreparation(state:RuntimeState,record:StoredRun):boolean {
+ const flow=record.workflow,id=record.run.id;
+ if(!record.mission||record.cancellation||record.lifecycle?.ended||flow?.step!=='plan'||flow.activeCommand||flow.awaitingApproval||flow.taskId||!flow.planningContext||flow.plannerDraft||flow.plan||flow.review||record.run.status!=='blocked'||record.run.blockers.length!==1||record.run.blockers[0]!==LEARNING_REVISION_REQUIRED||record.taskIds.length||record.toolGrants?.length||record.collection?.length||record.run.result||state.workspace.activeMissionId!==id)return false;
+ if(state.tasks.some(item=>item.missionId===id)||state.invocations.some(item=>item.missionId===id))return false;
+ const receipts=(state.cognitiveRuns??[]).filter(item=>item.missionId===id);
+ if(receipts.length!==1||receipts[0].agentId!=='a1'||receipts[0].method.family!=='conductor:foundation'||receipts[0].status!=='succeeded'||!receipts[0].finishedAt)return false;
+ if(record.diagnostics?.length!==1||record.diagnostics[0].status!=='succeeded'||record.diagnostics[0].cognitiveRunId!==receipts[0].id||record.diagnostics[0].at!==receipts[0].finishedAt)return false;
+ return record.run.agents.length===2&&record.run.agents.some(item=>item.id==='a1'&&item.artifacts)&&record.run.agents.some(item=>item.id==='a2'&&!item.artifacts&&item.status==='blocked');
+}
+
 /** This guard proves only that the FIRST specialist definition was stopped before dispatch. */
 export function recoverableDefinitions(state:RuntimeState,record:StoredRun):boolean {
  const flow=record.workflow,id=record.run.id,accepted=flow?.review?.accepted;

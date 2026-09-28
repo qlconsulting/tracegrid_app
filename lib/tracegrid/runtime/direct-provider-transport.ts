@@ -1,7 +1,8 @@
 import { providerDefinition, directProviderAuth } from '../provider-catalog';
 import { RuntimeFailure, type Connection } from './contracts';
 import { createSafeTransport, type SafeTransport } from './network';
-import { reviewedMcpMessage, rtrvrAgentBody, SITEBEACON_AUDIT_PATH, validCustomJsRequest, validPaperguideRequest, validRivalAdsRequest, validSiteBeaconRequest } from './provider-request-contracts';
+import { boundedBrowserTask, validDirectApiRequest } from './direct-provider-policy';
+import { SITEBEACON_AUDIT_PATH } from '../sitebeacon-contracts';
 
 /** Select the explicitly mapped app grant without changing the saved connection or its revision. */
 export function directProviderConnection(connection: Connection): Connection {
@@ -33,23 +34,19 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
   if(body&&Buffer.byteLength(body)>40000)throw new RuntimeFailure('invalid_arguments','The provider request exceeds its size limit.',413);
   if(provider.kind==='mcp'){
    if(url.pathname!==new URL(provider.endpoint).pathname||url.search||!['GET','POST','DELETE'].includes(method))throw new RuntimeFailure('destination_blocked','Use the registered MCP endpoint and protocol methods.',400);
-   if(!reviewedMcpMessage(method,body))throw new RuntimeFailure('invalid_arguments','Send one reviewed MCP protocol message.',400);
-  }else if(provider.id.startsWith('customjs-')){
-   if(url.pathname==='/scraper'||!validCustomJsRequest(provider.id,url,method,body,key))throw new RuntimeFailure('invalid_arguments','The CustomJS request does not match its reviewed operation contract.',400);
-  }else if(provider.id==='paperguide-api'){
-   if(!validPaperguideRequest(url,method,body))throw new RuntimeFailure('destination_blocked','Use a reviewed Paperguide API operation.',400);
-  }else if(provider.id==='rival-ads-api'){
-   if(!validRivalAdsRequest(url,method,body))throw new RuntimeFailure('invalid_arguments','The Rival Ads request does not match its reviewed operation contract.',400);
-  }else if(provider.id==='sitebeacon-api'){
-   if(url.pathname===SITEBEACON_AUDIT_PATH)throw new RuntimeFailure('tool_unavailable','SiteBeacon website audits run for about three minutes, longer than a TraceGrid request allows, and are not enabled.',409);
-   if(!validSiteBeaconRequest(url,method,body))throw new RuntimeFailure('invalid_arguments','The SiteBeacon request does not match its reviewed operation contract.',400);
-  }else if(provider.id==='rtrvr-api'){
-   const shaped=rtrvrAgentBody(url,method,body);
-   if(!shaped)throw new RuntimeFailure('invalid_arguments','The rtrvr agent request does not match its reviewed operation contract.',400);
-   body=shaped;
+   if(method==='POST'){
+    let rpc;try{rpc=JSON.parse(body??'');}catch{throw new RuntimeFailure('invalid_arguments','Send a valid MCP protocol request.',400);}
+    // A reply to a server-initiated request, such as a ping, carries an id and a result or error and no method.
+    const reply=rpc&&typeof rpc==='object'&&!Array.isArray(rpc)&&rpc.jsonrpc==='2.0'&&rpc.method===undefined&&'id' in rpc&&('result' in rpc||'error' in rpc);
+    if(!reply&&(rpc?.jsonrpc!=='2.0'||!['initialize','notifications/initialized','tools/list','tools/call','ping','notifications/cancelled'].includes(rpc.method)))throw new RuntimeFailure('invalid_arguments','Use a reviewed MCP protocol operation.',400);
+   }else if(body)throw new RuntimeFailure('invalid_arguments','This protocol method does not accept a body.',400);
+  }else {
+   if(provider.id==='sitebeacon-api'&&url.pathname===SITEBEACON_AUDIT_PATH)throw new RuntimeFailure('tool_unavailable','SiteBeacon website audits run for about three minutes, longer than a TraceGrid request allows, and are not enabled.',409);
+   if(!validDirectApiRequest(provider.id,url,method,body))throw new RuntimeFailure('invalid_arguments','The request does not match its reviewed provider operation contract.',400);
+   if(provider.id==='rtrvr-api'&&body)body=boundedBrowserTask(body);
   }
   const forwarded=new Headers();const incoming=new Headers(init?.headers??(input instanceof Request?input.headers:undefined));
   for(const name of ['accept','content-type','mcp-session-id','mcp-protocol-version','last-event-id']){const value=incoming.get(name);if(value)forwarded.set(name,value);}
-  try{return await network.fetch(url,{...init,method,headers:forwarded,body,redirect:'manual'});}catch(error){if(error instanceof RuntimeFailure)throw error;throw new RuntimeFailure('provider_error','The direct provider request could not be confirmed. No retry was made.',502);}
+  try{return await network.fetch(url,{...init,method,headers:forwarded,body,redirect:'manual'});}catch(error){if(error instanceof RuntimeFailure)throw error;throw new RuntimeFailure('timeout','The direct provider request could not be confirmed. Its outcome may be unknown; no retry was made.',504);}
  }};
 }

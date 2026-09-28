@@ -8,28 +8,16 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import AgentFailureAlerts from '@/components/tracegrid/components/agents/AgentFailureAlerts';
 import AgentPerformanceAnalytics from '@/components/tracegrid/components/agents/AgentPerformanceAnalytics';
 import AgentRunHistory from '@/components/tracegrid/components/agents/AgentRunHistory';
-import AgentRetryPolicy from '@/components/tracegrid/components/agents/AgentRetryPolicy';
-import { RuntimeDependencyNotice, runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { customerText } from '@/lib/tracegrid/runtime/customer-view';
+import { RuntimeDependencyNotice, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { AUTO_RECOVERY, agentPosture, formatConfidence, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 import { motion } from 'framer-motion';
 
 const AgentOpsCenter = () => {
   const runtime = useRuntimeRegistry();
   const [openHistory, setOpenHistory] = useState([]);
-  const [notice, setNotice] = useState('');
-  const [executing, setExecuting] = useState(false);
   const agents = runtime.registry.agents;
   const routed = routeRegistry(runtime.registry);
-  const executeAssignedTask = async (taskId) => {
-    if (!taskId || executing) return;
-    setExecuting(true);
-    try {
-      const result = await runtimeCommand({ action: 'execute', taskId });
-      setNotice(`Task ${result.taskId}: ${result.status}${result.error ? ` — ${result.error.message}` : ''}`);
-      await runtime.refresh();
-    } catch (error) { setNotice(error.message); }
-    finally { setExecuting(false); }
-  };
 
   const toggleRunHistory = (agentId) => {
     setOpenHistory((current) =>
@@ -52,7 +40,6 @@ const AgentOpsCenter = () => {
       </header>
 
       <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
-      {notice && <div role="status" className="rounded-lg border border-slate-700 p-3 text-sm text-slate-300">{notice}</div>}
       <AgentPerformanceAnalytics invocations={runtime.registry.invocations} agents={agents} available={runtime.readiness?.ready} recovery={AUTO_RECOVERY} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -98,19 +85,7 @@ const AgentOpsCenter = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 mb-4 border-t border-slate-800/50">
-                  <span className="text-xs text-slate-500">Task Controls</span>
-                  <button
-                    type="button"
-                    onClick={() => executeAssignedTask(task?.id)}
-                    disabled={!runtime.readiness?.canExecute || !task || task.status !== 'queued' || executing}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-md text-xs flex items-center gap-1.5 transition-colors"
-                    aria-label={`Execute assigned task for ${agent.name}`}
-                  >
-                    <SafeIcon name="Play" size={12} />
-                    {executing ? 'Executing…' : 'Run Task'}
-                  </button>
-                </div>
+                <p className="mb-4 border-t border-slate-800/50 pt-3 text-xs text-slate-500">Assignments follow the accepted mission plan.</p>
 
                 <div className="grid grid-cols-3 gap-2 pt-4 border-t border-slate-800/50">
                   <div className="text-center">
@@ -127,7 +102,6 @@ const AgentOpsCenter = () => {
                   </div>
                 </div>
 
-                <fieldset disabled><AgentRetryPolicy agent={agent} /></fieldset>
 
                 <button
                   type="button"
@@ -145,7 +119,7 @@ const AgentOpsCenter = () => {
 
                 {isHistoryOpen && (
                   <div id={`run-history-${agent.id}`}>
-                    <AgentRunHistory runs={runs.map(run => ({ id: run.id, activity: `${run.taskId} · ${run.toolId}${run.error ? ` · ${run.error.message}` : ''}`, timestamp: run.finishedAt || run.startedAt, status: run.status }))} />
+                    <AgentRunHistory runs={runs.map(run => ({ id: run.id, activity: `${agent.name} · ${run.status}${run.error ? ` · ${customerText(run.error.message)}` : ''}`, timestamp: run.finishedAt || run.startedAt, status: run.status }))} />
                   </div>
                 )}
               </GlassPanel>

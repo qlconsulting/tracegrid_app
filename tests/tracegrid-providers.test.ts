@@ -73,14 +73,14 @@ test('a missing TraceGrid secret cannot become a successful connection', () => {
 });
 
 test('every keyed provider dispatches with its TraceGrid secret in its own header and origin', async () => {
-  assert.deepEqual(PROVIDERS.filter(provider => provider.credentialKey && !DIRECT_PROVIDER_SECRETS[provider.id]).map(provider => provider.id), ['viralsky-mcp'], 'ViralSky MCP keeps its Configure Connection key');
+  assert.deepEqual(PROVIDERS.filter(provider => provider.credentialKey && !DIRECT_PROVIDER_SECRETS[provider.id]).map(provider => provider.id), [], 'Every keyed provider has a TraceGrid secret');
   const expected: Record<string, { alias: string; header: string }> = {
     'rtrvr-mcp': { alias: 'RTRVR_API_KEY', header: 'Authorization' }, 'notte-mcp': { alias: 'NOTTE_API_KEY', header: 'Authorization' },
-    'miromiro-mcp': { alias: 'MIRO_MIRO_API_KEY', header: 'Authorization' }, 'rival-ads-mcp': { alias: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
+    'miromiro-mcp': { alias: 'MIRO_MIRO_API_KEY', header: 'Authorization' }, 'rival-ads-mcp': { alias: 'RIVAL_ADDS_API_KEY', header: 'Authorization' },
     'tracetify-mcp': { alias: 'TRACETIFY_API_KEY', header: 'Authorization' }, 'narrateai-mcp': { alias: 'NARRATE_AI_API_KEY', header: 'x-api-key' },
     'anytospeech-mcp': { alias: 'ANY_TO_SPEECH_API_KEY', header: 'Authorization' }, 'creator-insights-mcp': { alias: 'CREATOR_INSIGHTS_API_KEY', header: 'Authorization' },
     'search1api-mcp': { alias: 'SEARCH_ONE_API_KEY', header: 'Authorization' }, 'customjs-mcp': { alias: 'CUSTOM_JS_API_KEY', header: 'x-api-key' },
-    'sitebeacon-api': { alias: 'SITE_BEACON_API_KEY', header: 'Authorization' }, 'rival-ads-api': { alias: 'RIVAL_ADS_API_KEY', header: 'Authorization' },
+    'sitebeacon-api': { alias: 'SIGHT_BEACON_API_KEY', header: 'Authorization' }, 'rival-ads-api': { alias: 'RIVAL_ADDS_API_KEY', header: 'Authorization' },
     'rtrvr-api': { alias: 'RTRVR_API_KEY', header: 'Authorization' }, 'paperguide-api': { alias: 'PAPER_GUIDE_API_KEY', header: 'x-api-key' },
   };
   for (const [id, auth] of Object.entries(expected)) assert.deepEqual(directProviderAuth(id), auth, id);
@@ -195,7 +195,7 @@ test('Paperguide sends its TraceGrid secret as x-api-key and allows only its rev
   const f = direct('paperguide-api');
   await f.transport.fetch('https://api.paperguide.ai/v1/search?query=climate', { method: 'GET' });
   assert.equal(f.calls[0].url, 'https://api.paperguide.ai/v1/search?query=climate'); assert.equal(sent(f.calls[0], 'x-api-key'), secret); assert.equal(sent(f.calls[0], 'Authorization'), null);
-  for (const [url, init] of [['https://api.paperguide.ai/v1/search', { method: 'POST', body: '{}' }], ['https://api.paperguide.ai/v1/other', { method: 'GET' }], ['https://api.paperguide.ai/v1/usage?query=x', { method: 'GET' }]] as const) await assert.rejects(() => f.transport.fetch(url, init), { code: 'destination_blocked' });
+  for (const [url, init] of [['https://api.paperguide.ai/v1/search', { method: 'POST', body: '{}' }], ['https://api.paperguide.ai/v1/other', { method: 'GET' }], ['https://api.paperguide.ai/v1/usage?query=x', { method: 'GET' }]] as const) await assert.rejects(() => f.transport.fetch(url, init), { code: 'invalid_arguments' });
   assert.equal(f.calls.length, 1);
 });
 
@@ -386,19 +386,17 @@ test('provider rate limits fail the call without returning the response body or 
   assert.equal(f.calls.length, 1);
 });
 
-test('granted TraceGrid secrets install only the providers that use them and leave platform and unknown names unmapped', async () => {
+test('granted secret classification never provisions connections and bulk setup stays disabled', async () => {
   const classified = classifyGrantedSecrets(['NOTTE_API_KEY', 'RTRVR_API_KEY', 'PAPER_GUIDE_API_KEY', 'PAPERGUIDE_API_KEY', 'CUSTOM_RESEARCH_KEY', 'TEABLE_APP_TOKEN', 'NETLIFY_ACCESS_TOKEN', 'TRACEGRID_WORKER_SIGNING_KEY', 'NEXT_PUBLIC_AUTH_PROVIDERS', 'AXIOM_FORGE_API_KEY', 'VIRALSKY_API_KEY', '']);
-  assert.deepEqual(classified.providerIds, ['paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'viralsky-api']);
+  assert.deepEqual(classified.providerIds, ['paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'viralsky-mcp', 'viralsky-api']);
   assert.deepEqual(classified.unmapped, ['CUSTOM_RESEARCH_KEY', 'PAPERGUIDE_API_KEY']);
   const rows: Commit[] = [seedCommit()]; rows[0].state.connections = []; rows[0].state.tools = []; rows[0].state.grants = [];
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
-  const first = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY', 'UNMAPPED_API_TOKEN', 'NETLIFY_ACCESS_TOKEN'], administrator);
-  assert.deepEqual(first.installed, ['miromiro-mcp', 'miromiro-api', 'sitebeacon-api']); assert.deepEqual(first.alreadyPresent, []); assert.deepEqual(first.unmapped, ['UNMAPPED_API_TOKEN']);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 3); assert.equal(registry.grants.length, 0);
-  assert(registry.connections.every(item => item.credential.kind === 'worker'));
-  const writes = rows.length; const second = await setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY'], administrator);
-  assert.deepEqual(second.installed, []); assert.deepEqual(second.alreadyPresent, ['miromiro-mcp', 'miromiro-api', 'sitebeacon-api']); assert.equal(rows.length, writes);
+  await assert.rejects(() => setup.sync(['MIRO_MIRO_API_KEY', 'SITE_BEACON_API_KEY', 'UNMAPPED_API_TOKEN', 'NETLIFY_ACCESS_TOKEN'], administrator), { code: 'permission_denied' });
+  await setup.list(administrator);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, 0); assert.equal(registry.grants.length, 0);
+  assert.equal(rows.length, 1);
   await assert.rejects(() => setup.sync(['MIRO_MIRO_API_KEY'], { ...administrator, role: 'worker' }), { code: 'permission_denied' });
 });
 

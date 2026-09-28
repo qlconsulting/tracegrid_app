@@ -35,15 +35,17 @@ export function assertOrganicAxiomRequest(action: string, mode: string): asserts
   );
 }
 
-export async function runOrganicAxiom(action: string, mode: string, state: unknown) {
+export async function runOrganicAxiom(action: string, mode: string, state: unknown, budget: { signal?: AbortSignal; timeoutMs?: number; maxTokens?: number } = {}) {
   assertOrganicAxiomRequest(action, mode);
   if (!organicAxiomConfigured()) {
     throw new RuntimeFailure('not_configured', 'Teable-credit AI is not configured for the organic Axiom Forge generators.', 503);
   }
   let generated: { data: unknown; model: string };
   try {
-    generated = await generateAi({ action: 'final', mode, state });
-  } catch {
+    generated = await generateAi({ action: 'final', mode, state }, budget);
+  } catch (error) {
+    if (budget.signal?.aborted || error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)) throw new RuntimeFailure('timeout', 'Agent preparation exceeded its deadline or was interrupted. Its outcome is unconfirmed; no automatic retry was made.', 504);
+    if (error instanceof Error && error.message === 'AI_OUTPUT_INCOMPLETE') throw new RuntimeFailure('provider_error', 'Agent preparation returned an incomplete result. No automatic retry was made.', 502);
     throw new RuntimeFailure('provider_error', 'Organic Axiom Forge generation failed. No remote Axiom Forge request was made.', 502);
   }
   if (JSON.stringify(generated).length > MAX_ORGANIC_BYTES) {

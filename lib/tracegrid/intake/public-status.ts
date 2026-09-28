@@ -4,7 +4,12 @@ export function publicIntakeError(error:unknown,fallback='TraceGrid could not co
  if(error instanceof ApiResponseError&&error.status===401)return SESSION_REQUIRED_MESSAGE;
  const text=error instanceof Error?error.message:typeof error==='string'?error:'';
  if(text===SESSION_REQUIRED_MESSAGE)return text;
- if(/10 MB|60,000 characters|too large/i.test(text))return 'Use a document under 10 MB and source text under 60,000 characters.';
+ if(text==='Your inputs changed before review began. Send the current request when you are ready.'||text==='Your inputs changed during review. Your edits were kept; send the updated request to confirm it.')return text;
+ if(/10 MB/i.test(text))return 'This file exceeds the 10 MB upload limit. Upload a smaller file or paste the relevant source text.';
+ if(/60,000 characters/i.test(text))return 'This saved retrieval used the previous source-size limit. Retry source retrieval to process it with the updated reader.';
+ if(/too large|extraction limit|bounded extraction|500 pages/i.test(text))return 'This input exceeds the processing budget. Upload a smaller document or paste a focused section; your current input is retained.';
+ if(/OCR|too little readable text|image-only/i.test(text))return 'No readable text was found. Upload a searchable document or paste a transcript of the image, scan, audio or video.';
+ if(/encryption|could not be read/i.test(text))return 'The document could not be read. Upload an unencrypted copy with selectable text, or paste its contents.';
  if(/public HTTPS|private|destination|URL.*token/i.test(text))return 'Use a public HTTPS link that does not require account access.';
  if(/unsupported.*(?:document|file|webpage)|supported webpage/i.test(text))return 'Choose a public webpage, PDF, DOCX, PPTX, TXT, MD, or CSV with readable text.';
  if(/429|too many requests/i.test(text))return 'Source preparation is busy. Wait briefly, then check the saved result.';

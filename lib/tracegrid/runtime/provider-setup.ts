@@ -1,4 +1,4 @@
-import { directProviderAuth, PROVIDERS, classifyGrantedSecrets, providerApiTools, providerDefinition, RTRVR_CREDIT_CHECK_ENDPOINT, type ProviderId } from '../provider-catalog';
+import { directProviderAuth, PROVIDERS, providerApiTools, providerDefinition, RTRVR_CREDIT_CHECK_ENDPOINT, type ProviderId } from '../provider-catalog';
 import { RuntimeFailure, publicConnection, type Connection, type Identity, type RuntimeStore } from './contracts';
 import { requireAdministrator } from './engine';
 import { digest, toolIdentity } from './validation';
@@ -20,8 +20,10 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
         connection = { id: connectionId, providerId: id, name: provider.name, kind: provider.kind, transport: provider.kind === 'mcp' ? 'streamable-http' : 'https-json', endpoint: provider.endpoint, enabled: true,
           credential: existing?.credential.kind === 'oauth' && existing.credential.hasAccessToken ? (await store.getConnection(existing.id))!.credential : directProviderAuth(id) ? { kind: 'worker', alias: connectionId, audience: provider.endpoint, provider: id } : { kind: 'oauth', alias: connectionId, audience: provider.endpoint },
           revision: (existing?.revision ?? 0) + 1, health: 'Not configured', lastCheckedAt: null,
-          error: provider.setupNote ?? (directProviderAuth(id)?'Uses the app-granted key directly. Test the connection to verify authentication and available tools.':'Add a Paperguide OAuth access token using Configure Connection. The REST API key does not authorize this MCP server.') };
-        await store.approveOrigin(connection.endpoint, actor); await store.configureConnection(connection, actor);
+          error: directProviderAuth(id) ? 'Uses the app-granted key directly. Test the connection to verify authentication and available tools.' : provider.setupNote ?? 'Add the provider OAuth access token using Configure Connection.' };
+        await store.approveOrigin(connection.endpoint, actor);
+        if (id === 'rtrvr-api') await store.approveOrigin(providerDefinition('rtrvr-mcp')!.endpoint, actor);
+        await store.configureConnection(connection, actor);
       }
       if (id === 'rtrvr-api' && !(await store.approvedOrigins()).includes(new URL(RTRVR_CREDIT_CHECK_ENDPOINT).origin)) await store.approveOrigin(RTRVR_CREDIT_CHECK_ENDPOINT, actor);
       // Repair partial registration on retry without changing an existing connection or its grants.
@@ -31,18 +33,9 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
       }
       return publicConnection(connection);
     },
-    async sync(keys: readonly string[], actor: Identity) {
+    async sync(_keys: readonly string[], actor: Identity) {
       requireAdministrator(actor);
-      const { providerIds, unmapped } = classifyGrantedSecrets(keys);
-      const registry = await store.registry(actor);
-      const installed: ProviderId[] = [];
-      const alreadyPresent: ProviderId[] = [];
-      for (const id of providerIds) {
-        const existed = registry.connections.some(item => item.providerId === id);
-        await setup.install(id, actor);
-        (existed ? alreadyPresent : installed).push(id);
-      }
-      return { installed, alreadyPresent, unmapped };
+      throw new RuntimeFailure('permission_denied', 'Bulk connection setup is disabled. Add each connection explicitly from the administrator catalog.', 403);
     },
   };
   return setup;
