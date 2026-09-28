@@ -83,6 +83,8 @@ export function humanDraftEdit(previous:Mission,proposed:Mission):Mission {
  const humanCues=new Set([...(previous.intake?.humanCues??[]),...(next.intake?.humanCues??[])]);
  for(const key of descriptorKeys){const beforeHas=Object.prototype.hasOwnProperty.call(previous.intake?.details??{},key);const afterHas=Object.prototype.hasOwnProperty.call(next.intake?.details??{},key);if(beforeHas!==afterHas||(beforeHas&&previous.intake?.details?.[key]!==next.intake?.details?.[key]))humanCues.add(key);}
  next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,humanFields,...(humanCues.size?{humanCues:[...humanCues]}:{}),...(next.intake?.chatFields?{chatFields:next.intake.chatFields.filter(field=>!humanFields.includes(field))}:{}),autoFields:(next.intake?.autoFields??[]).filter(field=>!humanFields.includes(field)),qualificationId:undefined,qualification:undefined,prompt:undefined};
+ if(previous.description!==next.description)next.intake.descriptionOrigin=undefined;
+ next.intake.optimization=undefined;next.intake.refinementAcceptance=undefined;
  if(!humanCues.size)delete next.intake.humanCues;
  // Editing supporting material turns it into explicitly edited source text rather than retaining old URL/file provenance.
  if(previous.supportingMaterial!==next.supportingMaterial&&same(previous.contentSource,next.contentSource)){

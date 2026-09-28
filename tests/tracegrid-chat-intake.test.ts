@@ -5,6 +5,7 @@ import { missionDraftSchema,type Mission } from '../lib/tracegrid/intelligence-t
 import { initialWorkspace,type Commit,type Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import { createIntakeService } from '../lib/tracegrid/intake/service';
+import { missionWithGeneratedPrompt } from '../lib/tracegrid/intake/refinement';
 import { applyChatPrefill,groundChatUpdates,requestSuggestionText } from '../lib/tracegrid/intake/chat-prefill';
 import { applySourcePrefill,humanDraftEdit,sourceKey } from '../lib/tracegrid/intake/prefill';
 import { groundQualification,intakeSnapshot,missionRequestText } from '../lib/tracegrid/intake/qualification';
@@ -48,7 +49,7 @@ test('3/5 prompt uses the governed Conductor, preserves a receipt for the filled
  const db=database();let calls=0;const contexts:GenerationContext[]=[];
  const service=createIntakeService(db.store,{review:async(mission,context)=>{contexts.push(context);governance(context);return groundQualification(model(mission),mission);},prompt:async(mission,qualification,context)=>{contexts.push(context);governance(context);assert.equal(mission.name,'Seattle ferry assessment');assert.equal(qualification.count,3);calls++;return prompt;}});
  const mission={...draft(),intake:{...draft().intake!,axiomEnabled:true}},id=randomUUID();const result=await service.prepare(administrator,id,'prompt',mission);assert.equal(result.status,'completed',result.error);assert.equal(calls,1);assert(result.preparedDigest);
- const filled=applyChatPrefill(mission,result.qualification!.chatUpdates);const ready={...filled,intake:{...filled.intake!,qualificationId:result.id,qualification:result.qualification,prompt:result.prompt}};assert.equal((await db.store.intakeReady(administrator,ready)).id,id);
+ const filled=missionWithGeneratedPrompt(applyChatPrefill(mission,result.qualification!.chatUpdates),result.prompt!);const ready={...filled,intake:{...filled.intake!,qualificationId:result.id,qualification:result.qualification,prompt:result.prompt}};assert.equal((await db.store.intakeReady(administrator,ready)).id,id);
  await assert.rejects(()=>db.store.intakeReady(administrator,{...ready,name:'Unreviewed name'}),/Review the current/);
  await assert.rejects(()=>db.store.intakeReady(administrator,{...mission,intake:{...mission.intake!,qualificationId:id,prompt:result.prompt}}),/Review the current/);
  assert.equal((await service.prepare(administrator,randomUUID(),'prompt',filled)).id,id);assert.equal(calls,1);assert.equal(contexts.length,2);assert(db.learning.reads.includes('a1:success'));assert(db.learning.reads.includes('a1:failure'));assert(db.learning.entries.length>=2);

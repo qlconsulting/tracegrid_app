@@ -12,25 +12,27 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // explicit owner approval per the same document.
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/coherence.ts':
-    '0eaa7d7180fbea994ae1ee5d5008c20db6eb48fefaba2e335639ee38aba40213',
+    '5ceb2a9b0b20d343e9f2aaebc5f5a4748119c9a3c5788408054c35303213ee8e',
   'lib/tracegrid/intake/unsupported-claims.ts':
     '6b59c5c8da87329e47968e0bf9932b3b1ae8c088582752c8a30213373da68c82',
   'lib/tracegrid/intake/intake-gates.ts':
     '7e8e3c203d4c7b2fba693c022db54f4ec0c37b4679e5c4ce362230b9feea328f',
   'lib/tracegrid/intake/qualification.ts':
-    'bde4243306058081bc7c3e1320ff5ef7a289c0a17f8a199df229f032625ae2ec',
+    'fc7e11555e7f46cc694f7051e4a9afa327650c2827080084b062d18c72a49ae5',
+  'lib/tracegrid/intake/description.ts':
+    'b2be6dcb34f81f2db86fde250fcdc09a2e0f18119406bc791587d352e71df6ef',
   'lib/tracegrid/intake/ingestion-analysis.ts':
     'b3e0d667ecb4cc4b013408c7809d8642757f6a2b24f172c942a3b8dc551449b7',
   'lib/tracegrid/intake/suggestion-grounding.ts':
     'f9b8d40472b4989cf9b2890b009e91355a8e6affb15db9c00bf85f92e05b4461',
   'lib/tracegrid/intake/prefill.ts':
-    'c0a07d4e1dd473a8d709bcec1b46ef5ebb8090b133cc658c454fcdb7a99ce761',
+    '68a6dff1f788c25b352f60b6b825941cf4fc62b713b9d217356dd65b4492ba7b',
   'lib/tracegrid/intake/chat-prefill.ts':
-    '60155adcc866631a6d0a631b56d408759adeb31a181eb22ef4b0cc95a11fed93',
+    '07733d20a8b592bff4ca5b4775f33637028a42b41455655e24f7c014a1e3a0e8',
   'lib/tracegrid/intake/suggestion-completion.ts':
     '59d1e915c6590bf422955eecb9b851662ad9bc6fe6dbd61cef0b5d085784005f',
   'lib/tracegrid/intake/prefill-contracts.ts':
-    'e7a048896320ba8c701ab565350708dca06ad493d0d3f061a2a68fa7dd1a707e',
+    '46b0dd9807e326aa7f32793a669cc1f6f58068d3b509f7997e8d22947bb2b7cf',
   'lib/tracegrid/intake/mission-anchor.ts':
     'b64090c2f3d48cf8872afa65dbfc16b2fd31b1e82576f63548efe2cfe0b6bf26',
 };
