@@ -4,9 +4,9 @@ Lexicon version `8ce9f09e4059`. Not approved for use yet: see the gates below.
 
 - Capabilities: 53; routing terms: 1612 (766 calibrated, 643 curated, 203 doctrine); anti terms: 2
 - Doctrinal terms: 103 entries with 221 forms; action classes: 20 with 218 verbs
-- Providers profiled: 75, including 8 reviewed REST APIs from the app's contracts; tools profiled: 1142
-- Documented tools TraceGrid withholds or blocks, left out: 18; account-management tools left unrouted: 46
-- Tool-mined candidate terms awaiting review: 16808; plumbing terms dropped: 19
+- Providers profiled: 75, including 8 reviewed REST APIs from the app's contracts; tools profiled: 1127
+- Documented tools TraceGrid withholds or blocks, left out: 33; account-management tools left unrouted: 42
+- Tool-mined candidate terms awaiting review: 16803; plumbing terms dropped: 19
 - Review sheet rows: 1060
 - Identifier patterns: arxiv_id, bill_number, cik, doi, email, isbn, linkedin_url, pmid, ticker
 
@@ -16,7 +16,7 @@ Lexicon version `8ce9f09e4059`. Not approved for use yet: see the gates below.
 | --- | --- | --- |
 | Learning safeguards reviewed on this run | pass | The code's learning thresholds match the word and methodology policy (data/routing/policy.json) and stay within its limits. |
 | The lexicon is independent of the tool catalog | pass | Rebuilt with no tools at all, the lexicon keeps the same version: tools change only which tools serve a capability. |
-| Every connected tool maps to a capability | not yet | 29 connected providers; 6 without a tool list (chooseflow-mcp, creator-insights-mcp, opsbliss-mcp, paperguide-mcp, pressranger-mcp, scrapecreators-mcp); 0 unmapped tools. |
+| Every connected tool maps to a capability | not yet | 45 connected providers; 6 without a tool list (chooseflow-mcp, creator-insights-mcp, opsbliss-mcp, paperguide-mcp, pressranger-mcp, scrapecreators-mcp); 0 unmapped tools. |
 | Every capability has enough rated terms, including paraphrases | pass | At least 10 kept terms and 2 paraphrases each. Short: none. |
 | No heavy term spans unrelated domains | pass | Terms weighted 3 or more in two domains: none. |
 | Reviewers agree on every kept term | pass | 0 reviewed pairs whose reviewers disagree were left out; 0 curated or doctrinal terms the automatic raters dispute are kept and flagged for review. |
@@ -34,8 +34,8 @@ Lexicon version `8ce9f09e4059`. Not approved for use yet: see the gates below.
 | `web.answer` | 6 | 20 | 3 | 0 | fuse-mcp/deep_research_start, perplexity-mcp/perplexity_ask, perplexity-mcp/perplexity_reason |
 | `web.page_read` | 7 | 24 | 4 | 2 | notte-mcp/page_scrape, notte-mcp/scrape_from_html, search1api-mcp/sitemap |
 | `web.browser_session` | 46 | 32 | 2 | 0 | rtrvr-mcp/agent, rtrvr-mcp/scrape, notte-mcp/scrape_webpage |
-| `web.proxy_read` | 35 | 38 | 2 | 0 | sec-edgar-xbrlkit/information_block, notte-mcp/session_start, crawlbase-mcp/crawl |
-| `news.events` | 5 | 30 | 4 | 6 | newsmcp/news, newsmcp/check_coverage, newzai/get_news_headlines |
+| `web.proxy_read` | 33 | 38 | 2 | 0 | sec-edgar-xbrlkit/information_block, notte-mcp/session_start, crawlbase-mcp/crawl |
+| `news.events` | 10 | 30 | 4 | 6 | newsmcp/news, newzai/get_news_headlines, newsmcp/check_coverage |
 | `news.regional` | 5 | 31 | 3 | 11 | newzai/get_full_article, newzai/get_news_by_category, newzai/get_news_by_preference |
 | `threat.monitoring` | 70 | 94 | 4 | 46 | worldmonitor/get_natural_disasters, worldmonitor/get_conflict_events, worldmonitor/get_population_exposure |
 | `dev.indicators` | 16 | 35 | 3 | 5 | worldbank-data360-mcp/data360_search_indicators, world-intel-mcp/intel_world_bank_indicators, worldbank-data360-mcp/data360_get_data |
@@ -43,15 +43,15 @@ Lexicon version `8ce9f09e4059`. Not approved for use yet: see the gates below.
 | `corp.filings` | 20 | 30 | 4 | 0 | sec-edgar-xbrlkit/search_filings, world-intel-mcp/intel_sec_filings, sec-edgar-xbrlkit/disclosures |
 | `corp.registry` | 6 | 39 | 3 | 10 | opencorporates-mcp/get_company, opencorporates-mcp/get_company_officers, opencorporates-mcp/search_companies |
 | `corp.litigation` | 37 | 38 | 3 | 0 | getregdata-mcp/regdata_austria_ediktsdatei, getregdata-mcp/regdata_germany_insolvency, getregdata-mcp/regdata_czech_isir_insolvency |
-| `corp.company_data` | 19 | 17 | 2 | 1 | apify-business-mcp/abort-actor-run, apify-business-mcp/apify--web-fetch, apify-business-mcp/call-actor |
+| `corp.company_data` | 14 | 17 | 2 | 1 | apify-business-mcp/abort-actor-run, apify-business-mcp/apify--web-fetch, apify-business-mcp/call-actor |
 | `corp.ad_intelligence` | 39 | 26 | 2 | 0 | rival-ads-api/list-saved-ads, rival-ads-api/workspace, rival-ads-mcp/get_monitor_ads |
 | `corp.seo_growth` | 20 | 29 | 3 | 0 | tracetify-mcp/research_keyword_volume, tracetify-mcp/research_backlinks, tracetify-mcp/backlink_directories |
-| `people.profiles` | 9 | 43 | 3 | 15 | pearch-mcp/search_people, linkedin-session-mcp/get_company_employees, pearch-mcp/search_company_leads |
-| `people.contacts` | 9 | 17 | 3 | 0 | apollo-mcp/apollo_contacts_create, google-people-mcp/search_contacts, google-people-mcp/search_directory_people |
+| `people.profiles` | 8 | 43 | 3 | 15 | pearch-mcp/search_people, linkedin-session-mcp/get_company_employees, pearch-mcp/search_company_leads |
+| `people.contacts` | 8 | 17 | 3 | 0 | google-people-mcp/search_contacts, google-people-mcp/search_directory_people, apollo-mcp/apollo_mixed_people_api_search |
 | `people.exposure` | 21 | 22 | 2 | 3 | databroker-optout-mcp/footprint_removal_status, databroker-optout-mcp/footprint_verify_removals, databroker-optout-mcp/footprint_broker_remove |
 | `people.journalists` | 0 | 21 | 2 | 0 | none yet |
 | `people.linkedin_actions` | 21 | 23 | 2 | 0 | exa-mcp/linkedin_search_exa, linkedin-session-mcp/connect_with_person, linkedin-session-mcp/get_company_employees |
-| `people.prospecting` | 26 | 28 | 2 | 0 | sitebeacon-api/get-crm-lead, sitebeacon-api/list-crm-leads, fuse-mcp/campaigns |
+| `people.prospecting` | 24 | 28 | 2 | 0 | sitebeacon-api/get-crm-lead, sitebeacon-api/list-crm-leads, fuse-mcp/campaigns |
 | `policy.legislation` | 16 | 30 | 3 | 0 | legismcp/analyze-bill, legismcp/get-bill, legismcp/list-house-votes |
 | `research.preprints` | 20 | 22 | 2 | 0 | arxiv-mcp/export_citations, world-intel-mcp/intel_arxiv_papers, arxiv-mcp/citation_graph |
 | `research.biomedical` | 12 | 28 | 2 | 0 | pubmed-mcp/pubmed_search_articles, pubmed-mcp/pubmed_fetch_articles, pubmed-mcp/pubmed_spell_check |
@@ -62,7 +62,7 @@ Lexicon version `8ce9f09e4059`. Not approved for use yet: see the gates below.
 | `fin.quotes` | 72 | 26 | 2 | 0 | marketstack-mcp/list_tickers, tiingo-mcp/get_stock_prices, marketstack-mcp/get_ticker_details |
 | `fin.technicals` | 42 | 26 | 2 | 0 | alpha-vantage-mcp/STOCH, alpha-vantage-mcp/MACD, alpha-vantage-mcp/RSI |
 | `fin.fundamentals` | 26 | 26 | 2 | 0 | equibles-mcp/GetPutCallRatios, mcprice-mcp/earnings_calendar, tiingo-mcp/get_dividends |
-| `fin.macro` | 16 | 24 | 2 | 0 | equibles-mcp/GetLatestEconomicIndicators, equibles-mcp/GetEconomicIndicator, equibles-mcp/SearchEconomicIndicators |
+| `fin.macro` | 15 | 24 | 2 | 0 | equibles-mcp/GetLatestEconomicIndicators, equibles-mcp/GetEconomicIndicator, equibles-mcp/SearchEconomicIndicators |
 | `fin.news` | 12 | 30 | 2 | 0 | alpha-vantage-mcp/NEWS_SENTIMENT, tiingo-mcp/get_news, mcprice-mcp/financial_news |
 | `crime.statistics` | 17 | 24 | 2 | 0 | fbi-cde-mcp/get_arrest_data, fbi-cde-mcp/get_hate_crime_data, fbi-cde-mcp/get_crime_trends |
 | `crime.incidents` | 18 | 28 | 2 | 1 | fbi-cde-mcp/get_nibrs_data, fbi-nibrs-mcp/fbi_get_nibrs_breakdown, crime-life-tracker-mcp/get_incidents |
@@ -83,11 +83,16 @@ Lexicon version `8ce9f09e4059`. Not approved for use yet: see the gates below.
 
 ## Providers needing attention
 
+- `apify-business-mcp`: TraceGrid withholds or blocks 5 documented tools (create-actor-task, publish-actor-task, report-problem, unpublish-actor-task, update-actor-task). The TraceGrid entry names the Apify MCP server itself: business-entity lookups work by running Store Actors (registry and KYB scrapers) through call-actor or through dedicated Actor tools. By default the server loads the actors and docs tools plus the apify/rag-web-browser and apify/web-fetch Actor
+- `apollo-mcp`: TraceGrid withholds or blocks 3 documented tools (apollo_contacts_create, apollo_emailer_campaigns_add_contact_ids, apollo_emailer_campaigns_remove_or_stop_contact_ids). This is Apollo.io's official first-party hosted server (official MCP registry name io.github.apolloio/apollo-mcp, v0.1.1). The server is closed source and its tool schemas are not published. The 12 tool names are the underlying Apollo tools confirmed in the official plugin repo. Parameter keys come
 - `chooseflow-mcp`: no public tool list; its tools arrive only when TraceGrid connects. Flow's MCP page documents the connector URL with a token query parameter and lists capabilities, but publishes no tool names, schemas or transport (it only says 'remote connector'). Documented capabilities: search and filter leads and save them to a list; create and manage lists and run outreach; re
+- `crawlbase-mcp`: TraceGrid withholds or blocks 2 documented tools (storage_bulk_delete, storage_delete). Official Crawlbase server (Node, @modelcontextprotocol/sdk). The 9 tools and their input schemas were parsed statically from the ListTools handler in src/mcp-server.js on main, which matches npm @crawlbase/mcp 1.3.0 (latest) and the docs' list of three crawl tools plus six storage tools. The crawlba
 - `creator-insights-mcp`: no public tool list; its tools arrive only when TraceGrid connects. No public MCP documentation was found for Creator Insights (creatorinsights.in). Its llms.txt and llms-full.txt never mention MCP, and no registry or directory listing for api.creatorinsights.in/mcp was found. The candidates are similarly named but different products.
 - `crime-life-tracker-mcp`: low-confidence match. No project named 'Crime Life Tracker' was found in GitHub or the MCP directories; this is the closest functional match for local/neighbourhood crime incident tracking (the repo is named 'neighborhood' and describes itself as a live crime data MCP plugin with multi-source aggregation by ZIP code). Al
+- `equibles-mcp`: TraceGrid withholds or blocks 2 documented tools (ReportProblem, SuggestToolImprovement). Official hosted Equibles MCP server. Only the macro/economic family (FRED series, release calendar, market status and holidays, CFTC positioning, CBOE put/call ratios, VIX) and the two free feedback tools are enumerated here; the same endpoint also serves many other families (stocks, filings, fundam
 - `libgen-mcp`: blocked in the registry. Blocked in the registry: Library Genesis distributes copyrighted works without authorization. Not researched.
 - `localtry-mcp`: TraceGrid withholds or blocks 12 documented tools (create_or_update_crm_record, create_workflow_agent, get_recent_activity, get_workspace_customization_status, get_workspace_overview, list_workspace_versions, ...). 13 tools from Glama's live connector inspection (Streamable HTTP, MCP 2025-11-25). Glama shows parameter names, required flags and defaults but no parameter types or descriptions. Effects follow the published annotations; restore_workspace_version, run_workflow and run_localtry_command are marked de
+- `newzai`: TraceGrid withholds or blocks 3 documented tools (set_user_preferences, set_user_settings, update_user_preferences). Hosted server with no public source repository. Tool names, descriptions, input schemas and annotations come from Glama's connector inspection of the live server (discoveredTools embedded in the connector page; transport Streamable HTTP, verified, last tested 2026-09-27). The live server exposes 10
 - `notte-mcp`: low-confidence match. Notte says the hosted server exposes '(almost) every public Notte API route as an MCP tool' and that 'tool names and parameters mirror the API reference', but it publishes no explicit tool list. Names here are the snake_case operationIds from the public OpenAPI document (Notte API 1.9.3, 98 operatio
 - `opsbliss-mcp`: no public tool list; its tools arrive only when TraceGrid connects. opsbliss.com/mcp describes OpsBliss as an MCP client: its assistants connect to remote MCP servers via OAuth, a token or a bearer header. No documentation, registry or directory listing was found for an OpsBliss-hosted server at app.opsbliss.com/mcp. OpsBliss is an AI workspace (Analyst, Creator, Bu
 - `paperguide-mcp`: no public tool list; its tools arrive only when TraceGrid connects. Paperguide documents its remote MCP server and what it can do, but publishes no tool names or schemas, and no GitHub, npm or MCP-directory listing with a tool list was found. Documented capabilities: search 200M+ papers (10 credits) with filters for year, minimum citations, open access and PDF avail

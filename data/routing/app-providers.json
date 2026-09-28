@@ -3361,6 +3361,1532 @@
    ],
    "toolList": false,
    "tools": []
+  },
+  {
+   "id": "govinfo-mcp",
+   "name": "GovInfo MCP",
+   "kind": "mcp",
+   "description": "Government Publishing Office search across the Federal Register, bills, public laws, the CFR and congressional documents. Connects directly with the Teable secret DATA_GOV_API_KEY granted to this app, sent as x-api-key. One free api.data.gov key serves GovInfo and LegisMCP.",
+   "agentIds": [
+    "a7",
+    "a6"
+   ],
+   "toolList": true,
+   "documented": 2,
+   "tools": [
+    {
+     "name": "searchGovInfo",
+     "title": "searchGovInfo",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "describePackageOrGranule",
+     "title": "describePackageOrGranule",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "legismcp",
+   "name": "LegisMCP",
+   "kind": "mcp",
+   "description": "Congress.gov bills, votes, members and committees. Connects directly with the Teable secret DATA_GOV_API_KEY granted to this app, sent as X-Congress-API-Key. The same free api.data.gov key serves GovInfo.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 16,
+   "tools": [
+    {
+     "name": "get-bill",
+     "title": "get-bill",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-recent-bills",
+     "title": "list-recent-bills",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "analyze-bill",
+     "title": "analyze-bill",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "trending-bills",
+     "title": "trending-bills",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "member-details",
+     "title": "member-details",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "member-search",
+     "title": "member-search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "subresource",
+     "title": "subresource",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-house-votes",
+     "title": "list-house-votes",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-enacted-laws",
+     "title": "list-enacted-laws",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "congress-summary",
+     "title": "congress-summary",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-committees",
+     "title": "list-committees",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-nominations",
+     "title": "list-nominations",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-hearings",
+     "title": "list-hearings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "recent-summaries",
+     "title": "recent-summaries",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "daily-congressional-record",
+     "title": "daily-congressional-record",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "govinfo-bill-text",
+     "title": "govinfo-bill-text",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "perplexity-mcp",
+   "name": "Perplexity MCP",
+   "kind": "mcp",
+   "description": "Perplexity search, answers, reasoning and deep research with citations. Connects directly with the Teable secret PERPLEXITY_API_KEY granted to this app, sent as Authorization: Bearer. Calls spend Perplexity API credits.",
+   "agentIds": [
+    "a3",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 4,
+   "tools": [
+    {
+     "name": "perplexity_ask",
+     "title": "perplexity_ask",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "perplexity_research",
+     "title": "perplexity_research",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "perplexity_reason",
+     "title": "perplexity_reason",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "perplexity_search",
+     "title": "perplexity_search",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "exa-mcp",
+   "name": "Exa MCP",
+   "kind": "mcp",
+   "description": "Semantic web search and page reads. Without a key it runs on Exa’s rate-limited free tier with web search and fetch. Granting the Teable secret EXA_API_KEY to this app sends it as x-api-key, raises the limits and adds Exa’s advanced, company, people and deep-research tools.",
+   "agentIds": [
+    "a3",
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 12,
+   "tools": [
+    {
+     "name": "web_search_exa",
+     "title": "web_search_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "web_fetch_exa",
+     "title": "web_fetch_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "web_search_advanced_exa",
+     "title": "web_search_advanced_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "agent_run",
+     "title": "agent_run",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_code_context_exa",
+     "title": "get_code_context_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "company_research_exa",
+     "title": "company_research_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "people_search_exa",
+     "title": "people_search_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "linkedin_search_exa",
+     "title": "linkedin_search_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "deep_researcher_start",
+     "title": "deep_researcher_start",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "deep_researcher_check",
+     "title": "deep_researcher_check",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "deep_search_exa",
+     "title": "deep_search_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "crawling_exa",
+     "title": "crawling_exa",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "parallel-search-mcp",
+   "name": "Parallel Search MCP",
+   "kind": "mcp",
+   "description": "Web search and page fetch built for agents. Without a key it runs on the free tier. Granting the Teable secret PARALLEL_API_KEY to this app sends it as Authorization: Bearer for higher limits.",
+   "agentIds": [
+    "a3",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 2,
+   "tools": [
+    {
+     "name": "web_search",
+     "title": "web_search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "web_fetch",
+     "title": "web_fetch",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "newsmcp",
+   "name": "NewsMCP",
+   "kind": "mcp",
+   "description": "Clustered news events, stories and coverage checks. Without a key it allows 20 calls an hour with a 7-day lookback. Granting the Teable secret NEWSMCP_API_KEY to this app sends it as x-api-key for the free key’s higher limits.",
+   "agentIds": [
+    "a3",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 5,
+   "tools": [
+    {
+     "name": "news",
+     "title": "news",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_story",
+     "title": "get_story",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "check_coverage",
+     "title": "check_coverage",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "check_limits",
+     "title": "check_limits",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "check_health",
+     "title": "check_health",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "worldmonitor",
+   "name": "World Monitor MCP",
+   "kind": "mcp",
+   "description": "Conflict, aviation, market, cyber and incident feeds. Connects directly with the Teable secret WORLDMONITOR_API_KEY granted to this app, sent as X-WorldMonitor-Key. World Monitor issues API keys on its Pro and API plans; its OAuth sign-in cannot be granted through Teable.",
+   "agentIds": [
+    "a7",
+    "a9"
+   ],
+   "toolList": true,
+   "documented": 75,
+   "tools": [
+    {
+     "name": "get_toronto_reported_occurrences",
+     "title": "get_toronto_reported_occurrences",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_toronto_calls_attended",
+     "title": "get_toronto_calls_attended",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_market_data",
+     "title": "get_market_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_conflict_events",
+     "title": "get_conflict_events",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_aviation_status",
+     "title": "get_aviation_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_intelligence",
+     "title": "get_news_intelligence",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_natural_disasters",
+     "title": "get_natural_disasters",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_military_posture",
+     "title": "get_military_posture",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_cyber_threats",
+     "title": "get_cyber_threats",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_economic_data",
+     "title": "get_economic_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_country_macro",
+     "title": "get_country_macro",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_eu_housing_cycle",
+     "title": "get_eu_housing_cycle",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_eu_quarterly_gov_debt",
+     "title": "get_eu_quarterly_gov_debt",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_eu_industrial_production",
+     "title": "get_eu_industrial_production",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_prediction_markets",
+     "title": "get_prediction_markets",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_sanctions_data",
+     "title": "get_sanctions_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_displacement_data",
+     "title": "get_displacement_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_health_signals",
+     "title": "get_health_signals",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_energy_intelligence",
+     "title": "get_energy_intelligence",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_climate_data",
+     "title": "get_climate_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_imd_cyclone_marine",
+     "title": "get_imd_cyclone_marine",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_infrastructure_status",
+     "title": "get_infrastructure_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_supply_chain_data",
+     "title": "get_supply_chain_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_tariff_trends",
+     "title": "get_tariff_trends",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_chokepoint_status",
+     "title": "get_chokepoint_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_positive_events",
+     "title": "get_positive_events",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_radiation_data",
+     "title": "get_radiation_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_research_signals",
+     "title": "get_research_signals",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_forecast_predictions",
+     "title": "get_forecast_predictions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_forecast_scorecard",
+     "title": "get_forecast_scorecard",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_social_velocity",
+     "title": "get_social_velocity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_temporal_anomalies",
+     "title": "get_temporal_anomalies",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_test_site_seismicity",
+     "title": "get_test_site_seismicity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_defense_industrial_base",
+     "title": "get_defense_industrial_base",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_china_decision_signals",
+     "title": "get_china_decision_signals",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_procurement_opportunities",
+     "title": "get_procurement_opportunities",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_wto_trade_flows",
+     "title": "get_wto_trade_flows",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_world_brief",
+     "title": "get_world_brief",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_country_brief",
+     "title": "get_country_brief",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_country_risk",
+     "title": "get_country_risk",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_country_coverage",
+     "title": "get_country_coverage",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_x_feed",
+     "title": "list_x_feed",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_food_stocks",
+     "title": "get_food_stocks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_demographics_capability",
+     "title": "get_demographics_capability",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_resilience_indicators",
+     "title": "get_resilience_indicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_five_factor_scorecard",
+     "title": "get_five_factor_scorecard",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_five_factor_scorecards",
+     "title": "list_five_factor_scorecards",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_consumer_prices",
+     "title": "get_consumer_prices",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_airspace",
+     "title": "get_airspace",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_maritime_activity",
+     "title": "get_maritime_activity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "analyze_situation",
+     "title": "analyze_situation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "generate_forecasts",
+     "title": "generate_forecasts",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_flights",
+     "title": "search_flights",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_flight_prices_by_date",
+     "title": "search_flight_prices_by_date",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_commodity_geo",
+     "title": "get_commodity_geo",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_mineral_production",
+     "title": "get_mineral_production",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_supply_vulnerabilities",
+     "title": "get_supply_vulnerabilities",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_chokepoint_dependencies",
+     "title": "get_chokepoint_dependencies",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_signal_convergence",
+     "title": "get_signal_convergence",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_focal_points",
+     "title": "get_focal_points",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "simulate_infrastructure_cascade",
+     "title": "simulate_infrastructure_cascade",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_military_surge",
+     "title": "get_military_surge",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_population_exposure",
+     "title": "get_population_exposure",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_alert_digest",
+     "title": "get_alert_digest",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_hotspot_escalation",
+     "title": "get_hotspot_escalation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_intel_history",
+     "title": "search_intel_history",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_intel_timeline",
+     "title": "get_intel_timeline",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_similar_events",
+     "title": "get_similar_events",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_company_intelligence",
+     "title": "get_company_intelligence",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "describe_tool",
+     "title": "describe_tool",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "classify_event",
+     "title": "classify_event",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_entities",
+     "title": "extract_entities",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_clusters",
+     "title": "get_news_clusters",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_keyword_spikes",
+     "title": "get_keyword_spikes",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_sources",
+     "title": "get_sources",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "worldbank-data360-mcp",
+   "name": "World Bank Data360 MCP",
+   "kind": "mcp",
+   "description": "World Bank development indicators, datasets, metadata and country comparisons from the public Data360 server. No credential is needed.",
+   "agentIds": [
+    "a7",
+    "a9",
+    "a6"
+   ],
+   "toolList": true,
+   "documented": 16,
+   "tools": [
+    {
+     "name": "data360_search_indicators",
+     "title": "data360_search_indicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_search_datasets",
+     "title": "data360_search_datasets",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_metadata",
+     "title": "data360_get_metadata",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_data",
+     "title": "data360_get_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_disaggregation",
+     "title": "data360_get_disaggregation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_find_codelist_value",
+     "title": "data360_find_codelist_value",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_list_indicators",
+     "title": "data360_list_indicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_data_api_url",
+     "title": "data360_get_data_api_url",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_viz_spec",
+     "title": "data360_get_viz_spec",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_multi_indicator_viz_spec",
+     "title": "data360_get_multi_indicator_viz_spec",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_supported_chart_types",
+     "title": "data360_get_supported_chart_types",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_expand_country_group",
+     "title": "data360_expand_country_group",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_summarize_data",
+     "title": "data360_summarize_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_rank_countries",
+     "title": "data360_rank_countries",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_compare_countries",
+     "title": "data360_compare_countries",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_interactive_choices",
+     "title": "data360_interactive_choices",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "newzai",
+   "name": "NewzAI MCP",
+   "kind": "mcp",
+   "description": "Regional and local headlines, categories and full articles. Connects directly with the Teable secret NEWZAI_API_KEY granted to this app, sent as Authorization: Bearer. NewzAI issues agent keys by email to admin@newzai.ai. Preference and settings writes are not registered.",
+   "agentIds": [
+    "a3",
+    "a9"
+   ],
+   "toolList": true,
+   "documented": 10,
+   "tools": [
+    {
+     "name": "get_full_article",
+     "title": "get_full_article",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_by_category",
+     "title": "get_news_by_category",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_by_preference",
+     "title": "get_news_by_preference",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_headlines",
+     "title": "get_news_headlines",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_related_news",
+     "title": "get_related_news",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_user_preferences",
+     "title": "get_user_preferences",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_news",
+     "title": "search_news",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "set_user_preferences",
+    "set_user_settings",
+    "update_user_preferences"
+   ]
+  },
+  {
+   "id": "crawlbase-mcp",
+   "name": "Crawlbase MCP",
+   "kind": "mcp",
+   "description": "Crawls pages behind bot protection as HTML, Markdown or screenshots and reads Crawlbase storage. Connects directly with the Teable secret CRAWLBASE_TOKEN granted to this app, sent as Authorization: Bearer. Each crawl spends Crawling API credits. Storage deletes are not registered.",
+   "agentIds": [
+    "a3",
+    "a8"
+   ],
+   "toolList": true,
+   "documented": 9,
+   "tools": [
+    {
+     "name": "crawl",
+     "title": "crawl",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "crawl_markdown",
+     "title": "crawl_markdown",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "crawl_screenshot",
+     "title": "crawl_screenshot",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "storage_get",
+     "title": "storage_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "storage_list",
+     "title": "storage_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "storage_count",
+     "title": "storage_count",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "storage_bulk_get",
+     "title": "storage_bulk_get",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "storage_delete",
+    "storage_bulk_delete"
+   ]
+  },
+  {
+   "id": "apify-business-mcp",
+   "name": "Apify MCP",
+   "kind": "mcp",
+   "description": "Apify Actors for business-entity and web data: find an Actor, run it, and read its runs and datasets. Connects directly with the Teable secret APIFY_TOKEN granted to this app, sent as Authorization: Bearer. Runs spend Apify credits and need an approved task. Saved-task changes, publishing and problem reports are not registered.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 25,
+   "tools": [
+    {
+     "name": "search-actors",
+     "title": "search-actors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "fetch-actor-details",
+     "title": "fetch-actor-details",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "call-actor",
+     "title": "call-actor",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get-actor-run",
+     "title": "get-actor-run",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-dataset-items",
+     "title": "get-dataset-items",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-key-value-store-record",
+     "title": "get-key-value-store-record",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "abort-actor-run",
+     "title": "abort-actor-run",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "search-apify-docs",
+     "title": "search-apify-docs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "fetch-apify-docs",
+     "title": "fetch-apify-docs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "apify--rag-web-browser",
+     "title": "apify--rag-web-browser",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apify--web-fetch",
+     "title": "apify--web-fetch",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get-actor-run-list",
+     "title": "get-actor-run-list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-actor-log",
+     "title": "get-actor-log",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-dataset",
+     "title": "get-dataset",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-dataset-schema",
+     "title": "get-dataset-schema",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-key-value-store",
+     "title": "get-key-value-store",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-key-value-store-keys",
+     "title": "get-key-value-store-keys",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-dataset-list",
+     "title": "get-dataset-list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-key-value-store-list",
+     "title": "get-key-value-store-list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-actor-task",
+     "title": "get-actor-task",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "report-problem",
+    "create-actor-task",
+    "update-actor-task",
+    "publish-actor-task",
+    "unpublish-actor-task"
+   ]
+  },
+  {
+   "id": "pearch-mcp",
+   "name": "Pearch MCP",
+   "kind": "mcp",
+   "description": "People and company-lead search with profiles. Connects directly with the Teable secret PEARCH_API_KEY granted to this app, sent as Authorization: Bearer. Searches spend Pearch credits. The tools’ base_url and api_key arguments are refused so the key cannot be sent to another host.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 4,
+   "tools": [
+    {
+     "name": "search_people",
+     "title": "search_people",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "search_company_leads",
+     "title": "search_company_leads",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_profile",
+     "title": "get_profile",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_user_info",
+     "title": "get_user_info",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "apollo-mcp",
+   "name": "Apollo MCP",
+   "kind": "mcp",
+   "description": "Apollo people and company search, matching and enrichment. Connects directly with the Teable secret APOLLO_API_KEY granted to this app, sent as X-Api-Key. Apollo accepts only a master API key; scoped keys are refused. Enrichment spends workspace credits. Contact creation and sequence changes are not registered.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 12,
+   "tools": [
+    {
+     "name": "apollo_mixed_people_api_search",
+     "title": "apollo_mixed_people_api_search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "apollo_mixed_companies_search",
+     "title": "apollo_mixed_companies_search",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_people_match",
+     "title": "apollo_people_match",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_people_bulk_match",
+     "title": "apollo_people_bulk_match",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_organizations_enrich",
+     "title": "apollo_organizations_enrich",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_organizations_bulk_enrich",
+     "title": "apollo_organizations_bulk_enrich",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_emailer_campaigns_search",
+     "title": "apollo_emailer_campaigns_search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "apollo_email_accounts_index",
+     "title": "apollo_email_accounts_index",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "apollo_analytics_sync_report",
+     "title": "apollo_analytics_sync_report",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "apollo_contacts_create",
+    "apollo_emailer_campaigns_add_contact_ids",
+    "apollo_emailer_campaigns_remove_or_stop_contact_ids"
+   ]
+  },
+  {
+   "id": "pubmed-mcp",
+   "name": "PubMed MCP",
+   "kind": "mcp",
+   "description": "PubMed and Europe PMC search, abstracts, full text, MeSH lookups and citations from a public server. No credential is needed.",
+   "agentIds": [
+    "a7",
+    "a8"
+   ],
+   "toolList": true,
+   "documented": 11,
+   "tools": [
+    {
+     "name": "pubmed_search_articles",
+     "title": "pubmed_search_articles",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_fetch_articles",
+     "title": "pubmed_fetch_articles",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_fetch_fulltext",
+     "title": "pubmed_fetch_fulltext",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_format_citations",
+     "title": "pubmed_format_citations",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_find_related",
+     "title": "pubmed_find_related",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_spell_check",
+     "title": "pubmed_spell_check",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_lookup_mesh",
+     "title": "pubmed_lookup_mesh",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_lookup_citation",
+     "title": "pubmed_lookup_citation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_convert_ids",
+     "title": "pubmed_convert_ids",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_europepmc_search",
+     "title": "pubmed_europepmc_search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_europepmc_fetch",
+     "title": "pubmed_europepmc_fetch",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "openlibrary-metadata-mcp",
+   "name": "Open Library MCP",
+   "kind": "mcp",
+   "description": "Open Library books, editions, authors, subjects and search inside books from a public server. No credential is needed.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 10,
+   "tools": [
+    {
+     "name": "openlibrary_search_books",
+     "title": "openlibrary_search_books",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_search_inside",
+     "title": "openlibrary_search_inside",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_work",
+     "title": "openlibrary_get_work",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_editions",
+     "title": "openlibrary_get_editions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_edition",
+     "title": "openlibrary_get_edition",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_search_authors",
+     "title": "openlibrary_search_authors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_author",
+     "title": "openlibrary_get_author",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_author_works",
+     "title": "openlibrary_get_author_works",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_subject",
+     "title": "openlibrary_get_subject",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_cover_url",
+     "title": "openlibrary_get_cover_url",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "equibles-mcp",
+   "name": "Equibles MCP",
+   "kind": "mcp",
+   "description": "Economic indicators, market data, filings, fund holdings and congressional trades. Connects directly with the Teable secret EQUIBLES_API_KEY granted to this app, sent as Authorization: Bearer. Data calls count against the account’s daily limit. Portfolio edits and feedback submissions are not registered.",
+   "agentIds": [
+    "a7",
+    "a10"
+   ],
+   "toolList": true,
+   "documented": 13,
+   "tools": [
+    {
+     "name": "GetEconomicIndicator",
+     "title": "GetEconomicIndicator",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLatestEconomicIndicators",
+     "title": "GetLatestEconomicIndicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchEconomicIndicators",
+     "title": "SearchEconomicIndicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEconomicCalendar",
+     "title": "GetEconomicCalendar",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMarketStatus",
+     "title": "GetMarketStatus",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMarketHolidayCalendar",
+     "title": "GetMarketHolidayCalendar",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCftcPositioning",
+     "title": "GetCftcPositioning",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLatestCftcPositioning",
+     "title": "GetLatestCftcPositioning",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchCftcMarkets",
+     "title": "SearchCftcMarkets",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetPutCallRatios",
+     "title": "GetPutCallRatios",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetVixHistory",
+     "title": "GetVixHistory",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "ReportProblem",
+    "SuggestToolImprovement"
+   ]
   }
  ]
 }

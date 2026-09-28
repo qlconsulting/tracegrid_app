@@ -64,7 +64,7 @@ gov.census	age breakdown of resident	3.67	0.47	curated	no	paraphrase
 gov.census	how many people live there	3.67	0.47	curated	no	paraphrase				
 web.search	researcher	3.49	0.55	candidate	no	tool:exa-mcp/deep_researcher_check; tool:exa-mcp/deep_researcher_start				
 web.search	deep researcher	3.17	0.87	candidate	no	tool:exa-mcp/deep_researcher_check; tool:exa-mcp/deep_researcher_start				
-web.search	semantic	2.98	1.11	candidate	no	tool:world-intel-mcp/intel_semantic_search				
+web.search	semantic	2.93	1.13	candidate	no	tool:world-intel-mcp/intel_semantic_search				
 web.search	searche	2.90	1.11	candidate	no	tool:exa-mcp/deep_researcher_start; tool:exa-mcp/web_search_advanced_exa; tool:parallel-search-mcp/web_search				
 web.search	recording	2.65	1.08	candidate	no	tool:rtrvr-mcp/crawl_and_extract_from_tab; tool:rtrvr-mcp/extract_from_tab; tool:rtrvr-mcp/list				
 web.search	crawling	2.64	1.07	candidate	no	tool:exa-mcp/crawling_exa; tool:rtrvr-mcp/crawl_and_extract_from_tab				
@@ -146,7 +146,7 @@ web.proxy_read	bot	2.48	0.98	candidate	no	tool:notte-mcp/session_start
 web.proxy_read	proxy	2.43	0.98	candidate	no	tool:notte-mcp/session_start				
 web.proxy_read	html	2.38	1.19	candidate	no	tool:crawlbase-mcp/crawl; tool:crawlbase-mcp/storage_bulk_get; tool:crawlbase-mcp/storage_get				
 web.proxy_read	metadata only	2.33	1.23	candidate	no	tool:crawlbase-mcp/storage_bulk_get				
-web.proxy_read	cloud	2.26	1.09	candidate	no	tool:crawlbase-mcp/crawl; tool:crawlbase-mcp/crawl_markdown; tool:crawlbase-mcp/storage_bulk_delete				
+web.proxy_read	cloud	2.26	1.09	candidate	no	tool:crawlbase-mcp/crawl; tool:crawlbase-mcp/crawl_markdown; tool:crawlbase-mcp/storage_count				
 web.proxy_read	scrape call	2.24	0.85	candidate	no	tool:notte-mcp/get_script; tool:notte-mcp/get_session_script				
 web.proxy_read	crawling	2.14	0.74	candidate	no	tool:crawlbase-mcp/crawl; tool:crawlbase-mcp/crawl_markdown				
 web.proxy_read	html markdown	2.08	1.16	candidate	no	tool:crawlbase-mcp/storage_bulk_get				
@@ -162,16 +162,16 @@ web.proxy_read	paywall	4.00	0.00	curated	no	seed
 web.proxy_read	proxy server	4.00	0.00	curated	no	seed				
 web.proxy_read	rate limited	4.00	0.00	curated	no	seed				
 web.proxy_read	residential proxy	4.00	0.00	curated	no	seed				
+news.events	news content	3.33	0.82	candidate	no	tool:newzai/get_news_by_category; tool:newzai/get_news_headlines; tool:newzai/search_news				
+news.events	news item	3.15	0.88	candidate	no	tool:newzai/get_full_article; tool:newzai/get_news_by_category; tool:newzai/get_news_by_preference				
 news.events	news headline	2.88	1.16	candidate	no	tool:newzai/get_news_headlines				
+news.events	fetche news	2.83	0.86	candidate	no	tool:newzai/get_news_by_category; tool:newzai/get_news_by_preference; tool:newzai/get_related_news				
 news.events	headline summary	2.83	1.19	candidate	no	tool:newsmcp/news				
 news.events	headline title	2.83	1.19	candidate	no	tool:newzai/get_news_headlines				
 news.events	news name	2.83	1.19	candidate	no	tool:newsmcp/news				
 news.events	news tool	2.83	1.19	candidate	no	tool:newsmcp/check_limits				
 news.events	one story	2.67	0.82	candidate	no	tool:newsmcp/get_story; tool:newsmcp/news				
-news.events	news content	2.66	1.05	candidate	no	tool:newzai/get_news_headlines				
-news.events	today	2.48	0.98	candidate	no	tool:newsmcp/news				
-news.events	markdown	2.42	1.16	candidate	no	tool:newsmcp/check_coverage; tool:newsmcp/get_story; tool:newsmcp/news				
-news.events	operation plant closure	2.42	1.14	candidate	no	tool:newsmcp/news				
+news.events	related news	2.56	1.00	candidate	no	tool:newzai/get_related_news				
 news.events	breaking news	4.00	0.00	curated	no	seed				
 news.events	current event	4.00	0.00	curated	no	seed				
 news.events	developing story	4.00	0.00	curated	no	seed				
@@ -182,16 +182,16 @@ news.events	news coverage	4.00	0.00	curated	no	seed
 news.events	news event	4.00	0.00	curated	no	seed				
 news.events	recent reporting on	3.67	0.47	curated	no	paraphrase				
 news.events	unfolding situation	3.67	0.47	curated	no	paraphrase				
-news.regional	news item	3.22	0.84	candidate	no	tool:newzai/get_full_article; tool:newzai/get_news_by_category; tool:newzai/get_news_by_preference				
-news.regional	fetche news	3.00	1.00	candidate	no	tool:newzai/get_news_by_category; tool:newzai/get_news_by_preference; tool:newzai/get_related_news				
+news.regional	news item	3.15	0.88	candidate	no	tool:newzai/get_full_article; tool:newzai/get_news_by_category; tool:newzai/get_news_by_preference				
 news.regional	news content	2.99	0.74	candidate	no	tool:newzai/get_news_by_category; tool:newzai/search_news				
-news.regional	related news	2.66	1.05	candidate	no	tool:newzai/get_related_news				
-news.regional	news default	2.48	0.98	candidate	no	tool:newzai/search_news				
-news.regional	news override	2.33	1.00	candidate	no	tool:newzai/get_news_by_preference				
-news.regional	news related	2.33	1.00	candidate	no	tool:newzai/get_related_news				
-news.regional	searche news	2.33	1.00	candidate	no	tool:newzai/search_news				
-news.regional	language may	1.99	1.24	candidate	no	tool:newzai/get_news_by_category; tool:newzai/search_news				
-news.regional	climate	1.89	1.14	candidate	no	tool:newzai/get_related_news; tool:newzai/search_news				
+news.regional	fetche news	2.83	0.86	candidate	no	tool:newzai/get_news_by_category; tool:newzai/get_news_by_preference; tool:newzai/get_related_news				
+news.regional	related news	2.56	1.00	candidate	no	tool:newzai/get_related_news				
+news.regional	news default	2.43	0.98	candidate	no	tool:newzai/search_news				
+news.regional	news override	2.16	0.71	candidate	no	tool:newzai/get_news_by_preference				
+news.regional	news related	2.16	0.71	candidate	no	tool:newzai/get_related_news				
+news.regional	searche news	2.16	0.71	candidate	no	tool:newzai/search_news				
+news.regional	climate change	1.99	1.24	candidate	no	tool:newzai/get_related_news; tool:newzai/search_news				
+news.regional	free-form topic	1.99	1.24	candidate	no	tool:newzai/get_related_news; tool:newzai/search_news				
 news.regional	city news	4.00	0.00	curated	no	seed				
 news.regional	community news	4.00	0.00	curated	no	seed				
 news.regional	local media	4.00	0.00	curated	no	seed				
@@ -386,12 +386,12 @@ people.profiles	people search paginate	2.83	1.19	candidate	no	tool:herohunt-mcp/
 people.profiles	compact profile	2.67	0.82	candidate	no	tool:pearch-mcp/get_profile; tool:pearch-mcp/search_people				
 people.profiles	linkedin slug	2.67	0.82	candidate	no	tool:pearch-mcp/get_profile; tool:pearch-mcp/search_people				
 people.profiles	matched profile	2.67	0.82	candidate	no	tool:herohunt-mcp/people_search; tool:herohunt-mcp/people_search_paginate				
-people.profiles	contact resume	2.66	1.05	candidate	no	tool:apollo-mcp/apollo_emailer_campaigns_add_contact_ids				
 people.profiles	linkedin people	2.66	1.05	candidate	no	tool:linkedin-session-mcp/get_company_employees				
 people.profiles	linkedin url	2.66	1.05	candidate	no	tool:linkedin-session-mcp/get_company_employees				
 people.profiles	mixed people	2.66	1.05	candidate	no	tool:apollo-mcp/apollo_mixed_people_api_search				
 people.profiles	mixed people api	2.66	1.05	candidate	no	tool:apollo-mcp/apollo_mixed_people_api_search				
 people.profiles	across linkedin	2.33	1.00	candidate	no	tool:herohunt-mcp/people_search				
+people.profiles	candidate higher	2.33	1.00	candidate	no	tool:pearch-mcp/search_people				
 people.profiles	biography	4.00	0.00	curated	no	seed				
 people.profiles	candidate	4.00	0.00	calibrated	no	calibration corpus				
 people.profiles	candidate search	4.00	0.00	curated	no	seed				
@@ -485,11 +485,11 @@ people.linkedin_actions	reach out on linkedin	3.67	0.47	curated	no	paraphrase
 people.prospecting	crm	4.00	0.00	candidate	no	tool:fuse-mcp/integrations; tool:sitebeacon-api/get-crm-lead; tool:sitebeacon-api/list-crm-leads				
 people.prospecting	prospect	3.49	0.55	candidate	no	tool:fuse-mcp/prospect_lists; tool:fuse-mcp/prospect_search				
 people.prospecting	contacted	3.42	0.59	candidate	no	tool:sitebeacon-api/list-crm-leads; tool:sitebeacon-api/update-lead				
-people.prospecting	emailer campaign	3.33	0.82	candidate	no	tool:apollo-mcp/apollo_emailer_campaigns_add_contact_ids; tool:apollo-mcp/apollo_emailer_campaigns_remove_or_stop_contact_ids; tool:apollo-mcp/apollo_emailer_campaigns_search				
 people.prospecting	outreach status	3.17	0.87	candidate	no	tool:sitebeacon-api/list-crm-leads; tool:sitebeacon-api/set-lead-status				
 people.prospecting	intent	3.06	1.09	candidate	no	tool:fuse-mcp/website_intent				
 people.prospecting	analyze lead	2.83	1.19	candidate	no	tool:sitebeacon-api/analyze-lead				
 people.prospecting	crm status	2.83	1.19	candidate	no	tool:sitebeacon-api/update-lead				
+people.prospecting	emailer campaign	2.83	1.19	candidate	no	tool:apollo-mcp/apollo_emailer_campaigns_search				
 people.prospecting	enrich lead	2.83	1.19	candidate	no	tool:sitebeacon-api/enrich-lead				
 people.prospecting	website intent	2.83	1.19	candidate	no	tool:fuse-mcp/website_intent				
 people.prospecting	buyer intent	4.00	0.00	curated	no	seed				
@@ -509,9 +509,9 @@ policy.legislation	bill type	3.50	0.87	candidate	no	tool:legismcp/get-bill; tool
 policy.legislation	congress number	3.50	0.87	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/congress-summary; tool:legismcp/get-bill				
 policy.legislation	congressional bill	3.50	0.87	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/get-bill; tool:legismcp/list-recent-bills				
 policy.legislation	congress summary	3.33	1.16	candidate	no	tool:legismcp/congress-summary				
+policy.legislation	legislative	3.33	0.82	candidate	no	tool:legismcp/daily-congressional-record; tool:legismcp/govinfo-bill-text; tool:legismcp/subresource				
 policy.legislation	bill detail	3.17	0.87	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/get-bill				
 policy.legislation	bill number	3.17	0.87	candidate	no	tool:legismcp/get-bill; tool:legismcp/govinfo-bill-text				
-policy.legislation	cosponsor committee	3.17	0.87	candidate	no	tool:legismcp/analyze-bill; tool:legismcp/subresource				
 policy.legislation	bill	4.00	0.00	curated	no	seed				
 policy.legislation	bill sponsor	4.00	0.00	curated	no	seed				
 policy.legislation	bill status	4.00	0.00	curated	no	seed				
@@ -528,7 +528,7 @@ research.preprints	arxiv ids	3.17	0.87	candidate	no	tool:arxiv-mcp/export_citati
 research.preprints	citation	3.14	0.90	candidate	no	tool:arxiv-mcp/citation_graph; tool:arxiv-mcp/export_citations				
 research.preprints	legacy arxiv	3.00	1.00	candidate	no	tool:arxiv-mcp/get_paper_latex; tool:arxiv-mcp/get_paper_latex_section; tool:arxiv-mcp/get_paper_outline				
 research.preprints	paper latex section	3.00	1.11	candidate	no	tool:arxiv-mcp/get_paper_latex_section; tool:arxiv-mcp/list_paper_latex_sections				
-research.preprints	semantic	2.90	1.24	candidate	no	tool:arxiv-mcp/citation_graph; tool:arxiv-mcp/reindex; tool:arxiv-mcp/semantic_search				
+research.preprints	semantic	2.84	1.25	candidate	no	tool:arxiv-mcp/citation_graph; tool:arxiv-mcp/reindex; tool:arxiv-mcp/semantic_search				
 research.preprints	citation graph	2.83	1.19	candidate	no	tool:arxiv-mcp/citation_graph				
 research.preprints	citation key	2.83	1.19	candidate	no	tool:arxiv-mcp/export_citations				
 research.preprints	downloaded paper	2.83	0.86	candidate	no	tool:arxiv-mcp/get_paper_outline; tool:arxiv-mcp/reindex; tool:arxiv-mcp/search_paper_text				
@@ -822,7 +822,7 @@ integrity.source_credibility	reliable source	4.00	0.00	curated	no	seed
 integrity.source_credibility	reputation of the outlet	4.00	0.00	curated	no	seed				
 integrity.source_credibility	source credibility	4.00	0.00	curated	no	seed				
 integrity.source_credibility	source quality	4.00	0.00	curated	no	seed				
-integrity.fact_check	verify	3.59	0.70	candidate	no	tool:crewai-fact-verification-mcp/check_specific_statistic; tool:crewai-fact-verification-mcp/quick_verify; tool:research-validator-mcp/verify_claim				
+integrity.fact_check	verify	3.65	0.61	candidate	no	tool:crewai-fact-verification-mcp/check_specific_statistic; tool:crewai-fact-verification-mcp/quick_verify; tool:research-validator-mcp/verify_claim				
 integrity.fact_check	fact-checking	3.17	0.87	candidate	no	tool:crewai-fact-verification-mcp/deep_fact_check; tool:news-fact-checker-mcp/fact_check_headline				
 integrity.fact_check	verification	3.15	0.88	candidate	no	tool:crewai-fact-verification-mcp/check_specific_statistic; tool:crewai-fact-verification-mcp/deep_fact_check; tool:crewai-fact-verification-mcp/quick_verify				
 integrity.fact_check	fact check headline	2.83	1.19	candidate	no	tool:news-fact-checker-mcp/fact_check_headline				
@@ -845,7 +845,7 @@ integrity.fact_check	confirm the rumor	3.67	0.47	curated	no	paraphrase
 integrity.research_validation	verify default	2.83	1.19	candidate	no	tool:research-validator-mcp/evidence_report				
 integrity.research_validation	verify fact	2.83	1.19	candidate	no	tool:research-validator-mcp/search_web				
 integrity.research_validation	verification	2.82	0.73	candidate	no	tool:research-validator-mcp/evidence_report; tool:research-validator-mcp/llm_context				
-integrity.research_validation	verify	2.76	0.75	candidate	no	tool:research-validator-mcp/evidence_report; tool:research-validator-mcp/search_web				
+integrity.research_validation	verify	2.82	0.73	candidate	no	tool:research-validator-mcp/evidence_report; tool:research-validator-mcp/search_web				
 integrity.research_validation	classification	2.34	1.08	candidate	no	tool:research-validator-mcp/evidence_report; tool:research-validator-mcp/llm_context; tool:research-validator-mcp/search_web				
 integrity.research_validation	citation-ready source	2.33	1.00	candidate	no	tool:research-validator-mcp/evidence_report				
 integrity.research_validation	docs-first research	2.33	1.00	candidate	no	tool:research-validator-mcp/llm_context				

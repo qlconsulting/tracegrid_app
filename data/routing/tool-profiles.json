@@ -241,9 +241,6 @@
     "apify--web-fetch": {
      "corp.company_data": 3.0
     },
-    "report-problem": {
-     "corp.company_data": 3.0
-    },
     "get-actor-run-list": {
      "corp.company_data": 3.0
     },
@@ -259,19 +256,7 @@
     "get-dataset-list": {
      "corp.company_data": 3.0
     },
-    "create-actor-task": {
-     "corp.company_data": 3.0
-    },
     "get-actor-task": {
-     "corp.company_data": 3.0
-    },
-    "update-actor-task": {
-     "corp.company_data": 3.0
-    },
-    "publish-actor-task": {
-     "corp.company_data": 3.0
-    },
-    "unpublish-actor-task": {
      "corp.company_data": 3.0
     }
    },
@@ -281,7 +266,13 @@
     "get-key-value-store-keys",
     "get-key-value-store-list"
    ],
-   "withheld": []
+   "withheld": [
+    "create-actor-task",
+    "publish-actor-task",
+    "report-problem",
+    "unpublish-actor-task",
+    "update-actor-task"
+   ]
   },
   "apollo-mcp": {
    "status": "planned",
@@ -315,18 +306,8 @@
     "apollo_organizations_bulk_enrich": {
      "people.contacts": 1.0
     },
-    "apollo_contacts_create": {
-     "people.contacts": 4.0
-    },
     "apollo_emailer_campaigns_search": {
      "people.prospecting": 3.0
-    },
-    "apollo_emailer_campaigns_add_contact_ids": {
-     "people.prospecting": 3.0,
-     "people.profiles": 2.0
-    },
-    "apollo_emailer_campaigns_remove_or_stop_contact_ids": {
-     "people.prospecting": 4.0
     },
     "apollo_email_accounts_index": {
      "people.contacts": 1.0
@@ -336,7 +317,11 @@
     }
    },
    "admin": [],
-   "withheld": []
+   "withheld": [
+    "apollo_contacts_create",
+    "apollo_emailer_campaigns_add_contact_ids",
+    "apollo_emailer_campaigns_remove_or_stop_contact_ids"
+   ]
   },
   "arxiv-mcp": {
    "status": "planned",
@@ -755,9 +740,6 @@
     "storage_get": {
      "web.proxy_read": 3.0
     },
-    "storage_delete": {
-     "web.proxy_read": 3.0
-    },
     "storage_list": {
      "web.proxy_read": 3.0
     },
@@ -766,13 +748,13 @@
     },
     "storage_bulk_get": {
      "web.proxy_read": 3.0
-    },
-    "storage_bulk_delete": {
-     "web.proxy_read": 3.0
     }
    },
    "admin": [],
-   "withheld": []
+   "withheld": [
+    "storage_bulk_delete",
+    "storage_delete"
+   ]
   },
   "creator-insights-mcp": {
    "status": "catalog",
@@ -1115,15 +1097,13 @@
     },
     "GetVixHistory": {
      "fin.macro": 3.0
-    },
-    "ReportProblem": {
-     "fin.macro": 3.0
     }
    },
-   "admin": [
+   "admin": [],
+   "withheld": [
+    "ReportProblem",
     "SuggestToolImprovement"
-   ],
-   "withheld": []
+   ]
   },
   "exa-mcp": {
    "status": "planned",
@@ -2247,6 +2227,7 @@
    "toolList": true,
    "namespace": null,
    "primary": [
+    "news.events",
     "news.regional"
    ],
    "capabilities": [
@@ -2255,31 +2236,37 @@
    ],
    "tools": {
     "get_full_article": {
+     "news.events": 3.0,
      "news.regional": 3.0
     },
     "get_news_by_category": {
+     "news.events": 3.0,
      "news.regional": 3.0
     },
     "get_news_by_preference": {
+     "news.events": 3.0,
      "news.regional": 3.0
     },
     "get_news_headlines": {
-     "news.events": 4.0
+     "news.events": 7.0
     },
     "get_related_news": {
+     "news.events": 3.0,
      "news.regional": 3.0
     },
     "search_news": {
+     "news.events": 3.0,
      "news.regional": 3.0
     }
    },
    "admin": [
-    "get_user_preferences",
+    "get_user_preferences"
+   ],
+   "withheld": [
     "set_user_preferences",
     "set_user_settings",
     "update_user_preferences"
-   ],
-   "withheld": []
+   ]
   },
   "notte-mcp": {
    "status": "catalog",
@@ -4830,7 +4817,6 @@
    "apify-business-mcp/abort-actor-run",
    "apify-business-mcp/apify--web-fetch",
    "apify-business-mcp/call-actor",
-   "apify-business-mcp/create-actor-task",
    "apify-business-mcp/fetch-actor-details",
    "apify-business-mcp/get-actor-log",
    "apify-business-mcp/get-actor-run",
@@ -4840,11 +4826,7 @@
    "apify-business-mcp/get-dataset-items",
    "apify-business-mcp/get-dataset-list",
    "apify-business-mcp/get-dataset-schema",
-   "apify-business-mcp/publish-actor-task",
-   "apify-business-mcp/report-problem",
    "apify-business-mcp/search-actors",
-   "apify-business-mcp/unpublish-actor-task",
-   "apify-business-mcp/update-actor-task",
    "world-intel-mcp/intel_company_profile"
   ],
   "corp.filings": [
@@ -5035,7 +5017,6 @@
    "equibles-mcp/GetMarketHolidayCalendar",
    "equibles-mcp/GetMarketStatus",
    "equibles-mcp/GetVixHistory",
-   "equibles-mcp/ReportProblem",
    "equibles-mcp/SearchCftcMarkets",
    "world-intel-mcp/intel_central_bank_rates",
    "worldmonitor/get_consumer_prices",
@@ -5551,10 +5532,15 @@
   ],
   "news.events": [
    "newsmcp/news",
-   "newsmcp/check_coverage",
    "newzai/get_news_headlines",
+   "newsmcp/check_coverage",
    "newsmcp/check_limits",
-   "newsmcp/get_story"
+   "newsmcp/get_story",
+   "newzai/get_full_article",
+   "newzai/get_news_by_category",
+   "newzai/get_news_by_preference",
+   "newzai/get_related_news",
+   "newzai/search_news"
   ],
   "news.regional": [
    "newzai/get_full_article",
@@ -5568,7 +5554,6 @@
    "rival-ads-mcp/list_workspaces"
   ],
   "people.contacts": [
-   "apollo-mcp/apollo_contacts_create",
    "google-people-mcp/search_contacts",
    "google-people-mcp/search_directory_people",
    "apollo-mcp/apollo_mixed_people_api_search",
@@ -5631,7 +5616,6 @@
    "herohunt-mcp/people_search",
    "herohunt-mcp/people_search_paginate",
    "pearch-mcp/get_profile",
-   "apollo-mcp/apollo_emailer_campaigns_add_contact_ids",
    "apollo-mcp/apollo_mixed_companies_search",
    "apollo-mcp/apollo_mixed_people_api_search"
   ],
@@ -5640,12 +5624,10 @@
    "sitebeacon-api/list-crm-leads",
    "fuse-mcp/campaigns",
    "fuse-mcp/prospect_lists",
-   "apollo-mcp/apollo_emailer_campaigns_remove_or_stop_contact_ids",
    "fuse-mcp/analytics",
    "sitebeacon-api/analyze-lead",
    "sitebeacon-api/find-contact",
    "sitebeacon-api/set-lead-status",
-   "apollo-mcp/apollo_emailer_campaigns_add_contact_ids",
    "apollo-mcp/apollo_emailer_campaigns_search",
    "fuse-mcp/agents",
    "fuse-mcp/inbox",
@@ -5961,10 +5943,8 @@
    "notte-mcp/session_start",
    "crawlbase-mcp/crawl",
    "crawlbase-mcp/crawl_markdown",
-   "crawlbase-mcp/storage_bulk_delete",
    "crawlbase-mcp/storage_bulk_get",
    "crawlbase-mcp/storage_count",
-   "crawlbase-mcp/storage_delete",
    "crawlbase-mcp/storage_get",
    "crawlbase-mcp/storage_list",
    "notte-mcp/agent_start",
