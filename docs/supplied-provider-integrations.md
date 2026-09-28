@@ -32,8 +32,8 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | OpsBliss MCP | https://app.opsbliss.com/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
 | ScrapeCreators MCP | https://api.scrapecreators.com/mcp | `SCRAPE_CREATORS_API_KEY`, TraceGrid secret, x-api-key | Live MCP discovery |
 | MiroMiro API | https://miromiro.app | `MIRO_MIRO_API_KEY`, TraceGrid secret, Bearer | Nine reviewed GET extraction calls |
-| GovInfo MCP | https://api.govinfo.gov/mcp | `DATA_GOV_API_KEY`, TraceGrid secret, x-api-key | Live MCP discovery |
-| LegisMCP | https://mcp.legismcp.com/mcp | `DATA_GOV_API_KEY`, TraceGrid secret, X-Congress-API-Key | Live MCP discovery |
+| GovInfo MCP | https://api.govinfo.gov/mcp | `DATA_GOV_API_KEY` or `GOV_INFO_API_KEY`, app-granted secret, x-api-key | Live MCP discovery |
+| LegisMCP | https://mcp.legismcp.com/mcp | `DATA_GOV_API_KEY` or `LEGIS_API_KEY`, app-granted secret, X-Congress-API-Key | Live MCP discovery |
 | Perplexity MCP | https://api.perplexity.ai/mcp | `PERPLEXITY_API_KEY`, TraceGrid secret, Bearer | Live MCP discovery |
 | Exa MCP | https://mcp.exa.ai/mcp | Free tier; optional `EXA_API_KEY`, TraceGrid secret, x-api-key | Live discovery: 2 tools without the key, more with it |
 | Parallel Search MCP | https://search.parallel.ai/mcp | Free tier; optional `PARALLEL_API_KEY`, TraceGrid secret, Bearer | Live discovery: `web_search`, `web_fetch` |
@@ -41,7 +41,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | World Monitor MCP | https://worldmonitor.app/mcp | `WORLDMONITOR_API_KEY`, TraceGrid secret, X-WorldMonitor-Key (API plan) | Live MCP discovery after authentication |
 | World Bank Data360 MCP | https://maimcpext.worldbank.org/ext/data360/mcp | None; public server | Live discovery: 16 tools |
 | NewzAI MCP | https://api.newzai.ai/mcp/ | `NEWZAI_API_KEY`, TraceGrid secret, Bearer | Live discovery; preference and settings writes are not registered |
-| Crawlbase MCP | https://mcp.crawlbase.com/mcp | `CRAWLBASE_TOKEN`, TraceGrid secret, Bearer | Live discovery; storage deletes are not registered |
+| Crawlbase MCP | https://mcp.crawlbase.com/mcp | `CRAWLBASE_TOKEN` or `CRAWL_BASE_API_KEY`, app-granted normal Crawling API token, Bearer | Live discovery; storage deletes are not registered |
 | Apify MCP | https://mcp.apify.com/ | `APIFY_TOKEN`, TraceGrid secret, Bearer | Live discovery; saved-task changes, publishing and problem reports are not registered |
 | Pearch MCP | https://mcp.pearch.ai/mcp | `PEARCH_API_KEY`, TraceGrid secret, Bearer | Live discovery; `base_url` and `api_key` arguments are refused |
 | Apollo MCP | https://mcp.apollo.io/mcp | `APOLLO_API_KEY` (master key), TraceGrid secret, X-Api-Key | Live discovery; contact creation and sequence changes are not registered |
@@ -73,11 +73,11 @@ The credentials for the added registry servers live in Teable. TraceGrid reads o
 
    | Alias | Serves | Where the key comes from |
    | --- | --- | --- |
-   | `DATA_GOV_API_KEY` | GovInfo, LegisMCP | Free, instant signup at https://api.data.gov/signup/ |
+   | `DATA_GOV_API_KEY` (shared), or `GOV_INFO_API_KEY` / `LEGIS_API_KEY` (provider-specific) | GovInfo, LegisMCP | Free signup at https://api.data.gov/signup/; existing shared binding has priority |
    | `PERPLEXITY_API_KEY` | Perplexity | Perplexity API settings (paid credits) |
    | `WORLDMONITOR_API_KEY` | World Monitor | World Monitor API Starter, Business or Enterprise; Pro uses OAuth |
    | `NEWZAI_API_KEY` | NewzAI | Request an agent key from admin@newzai.ai |
-   | `CRAWLBASE_TOKEN` | Crawlbase | Crawlbase dashboard, normal token |
+   | `CRAWLBASE_TOKEN` or `CRAWL_BASE_API_KEY` | Crawlbase | Crawlbase dashboard, normal token; existing `CRAWLBASE_TOKEN` binding has priority |
    | `APIFY_TOKEN` | Apify | Apify Console → Settings → API & Integrations |
    | `PEARCH_API_KEY` | Pearch | Pearch dashboard |
    | `APOLLO_API_KEY` | Apollo | Apollo master API key; scoped keys are refused |
@@ -103,6 +103,10 @@ Teable Connections can still cover some of these data sources. Alpha Vantage, th
 TraceGrid confirms each secret's Teable grant before use, reads the value from its own server environment, and sends it only to that provider's registered origin in the provider's documented header. Requests go only to fixed provider IDs, routes and methods. MCP connections accept one reviewed JSON-RPC message per request: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`, `ping`, `notifications/cancelled`, or a reply to the server. REST providers keep their reviewed operation contracts in `lib/tracegrid/runtime/provider-request-contracts.ts`. Keys in URLs or request bodies, other origins, redirects and caller-supplied credential headers are rejected. Provider output is redacted with the resolved secret before it is stored. TraceGrid's durable task reservation prevents automatic re-execution, and the transport never retries.
 
 ## Administrator setup
+
+Admin → Available connections refreshes live grant metadata and shows separate credential and connection statuses. Filters identify supplied keys/tokens, missing credentials, public or optional-key services, and granted keys unavailable in the current runtime. Refreshing manually or returning to the tab only reads metadata; failed metadata reads remove stale readiness indicators. A supplied key is not evidence of valid provider authentication, subscription entitlement, or a successful test.
+
+GovInfo, LegisMCP and Crawlbase recognize only the explicit aliases listed above. The canonical binding takes precedence when both aliases are granted; an unavailable canonical value blocks rather than silently switching accounts. No secret is copied, renamed, rotated or re-granted. Separate OAuth providers continue to require their access tokens even when similarly named API secrets exist. The public PubMed endpoint does not use `PUB_MED_API_KEY`. Other granted aliases without a reviewed mapping are listed separately with their exact names.
 
 Admin → Available connections exposes individual **Add connection** and **Test connection** actions. Adding saves a selected provider and approves its fixed destination; testing performs protocol discovery or the provider's reviewed account check. Bulk connection setup is disabled. Refreshing the catalog or granting a secret does not install, enable, test or grant tools automatically.
 

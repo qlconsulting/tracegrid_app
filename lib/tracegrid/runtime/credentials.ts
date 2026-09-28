@@ -7,9 +7,9 @@ import { RuntimeFailure, type Credential, type CredentialVault } from "./contrac
 import { aliasSchema } from "./validation";
 import { deadline } from "./sanitize";
 import { createMcpTokenCipher } from "./mcp-token";
-import { providerDefinition, directProviderAuth, keylessProvider } from '../provider-catalog';
+import { providerDefinition, directProviderAuth, keylessProvider, providerSecretAlias } from '../provider-catalog';
 
-const bindingsSchema = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.enum(["secret", "connection"]) }).passthrough()) });
+const bindingsSchema = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.enum(["secret", "connection"]), credential: z.object({ missing: z.boolean().optional() }).nullable().optional() }).passthrough()) });
 
 export class TeableCredentialVault implements CredentialVault {
   private readonly mcpTokens = createMcpTokenCipher(() => process.env.MCP_TOKEN_VAULT_KEY);
@@ -32,13 +32,6 @@ export class TeableCredentialVault implements CredentialVault {
     const expectedType = credential.kind === "secret" ? "secret" : "connection";
     if (!grants?.some(grant => grant.alias === credential.alias && grant.credentialType === expectedType)) throw new RuntimeFailure("authentication_required", "This credential is not granted to TraceGrid. Another app's or user's account does not grant access here.", 401);
   }
-  /** An unreadable grant list is an error, never an absent grant, so an optional key cannot silently drop to the free tier. */
-  private async secretGranted(alias: string) {
-    if (!aliasSchema.safeParse(alias).success) throw new RuntimeFailure("authentication_required", "Use a valid app-granted credential alias.", 401);
-    const grants = await this.grants();
-    if (!grants) throw new RuntimeFailure("authentication_required", "The app could not read its credential grants. Authorize this TraceGrid app through the secure Teable flow.", 401);
-    return grants.some(grant => grant.alias === alias && grant.credentialType === "secret");
-  }
   /** Names of the secrets granted to this app. Values stay in the app runtime and are never returned. */
   async grantedSecretAliases(): Promise<string[]> {
     const grants = await this.grants();
@@ -52,10 +45,16 @@ export class TeableCredentialVault implements CredentialVault {
       if (!providerDefinition(credential.provider)?.credentialKey) throw new RuntimeFailure('authentication_required', 'Choose a supported app-secret provider.', 401);
       const auth = directProviderAuth(credential.provider);
       if (auth) {
-        if (auth.optional) { if (!await this.secretGranted(auth.alias)) return { headers: {}, secretValues: [] }; }
-        else await this.assertGrant({ kind: 'secret', alias:auth.alias });
-        const value = process.env[auth.alias];
-        if (!value || /[\r\n]/.test(value)) throw new RuntimeFailure('authentication_required', 'The granted secret is not available in this app runtime. Refresh the managed environment.', 401);
+        const grants = await this.grants();
+        if (!grants) throw new RuntimeFailure('authentication_required', 'The app could not read its credential grants.', 401);
+        const secrets = grants.filter(grant => grant.credentialType === 'secret');
+        const alias = providerSecretAlias(credential.provider, secrets.map(grant => grant.alias));
+        if (!alias) {
+          if (auth.optional) return { headers: {}, secretValues: [] };
+          throw new RuntimeFailure('authentication_required', 'This credential is not granted to TraceGrid.', 401);
+        }
+        const value = process.env[alias];
+        if (secrets.find(grant => grant.alias === alias)?.credential?.missing || !value?.trim() || /[\r\n]/.test(value)) throw new RuntimeFailure('authentication_required', 'The granted secret is not available in this app runtime. Refresh the managed environment.', 401);
         return { headers: {[auth.header]:auth.header==='Authorization'?`Bearer ${value}`:value}, secretValues: [value] };
       }
       throw new RuntimeFailure('authentication_required', 'This provider has no reviewed app-secret mapping. An administrator must complete its direct connection setup.', 401);
