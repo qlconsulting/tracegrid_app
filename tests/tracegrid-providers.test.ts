@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIRECT_PROVIDER_SECRETS, PROVIDERS, RTRVR_CREDIT_CHECK_ENDPOINT, classifyGrantedSecrets, directProviderAuth, providerDefinition, providerApiTools, selectProviderTools } from '../lib/tracegrid/provider-catalog';
+import { DIRECT_PROVIDER_SECRETS, PROVIDERS, RTRVR_CREDIT_CHECK_ENDPOINT, classifyGrantedSecrets, directProvider, directProviderAuth, providerDefinition, providerApiTools, selectProviderTools } from '../lib/tracegrid/provider-catalog';
 import { providerAppToolBlocked } from '../lib/tracegrid/result-access';
 import { createProviderSetup } from '../lib/tracegrid/runtime/provider-setup';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
@@ -234,11 +234,14 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
   const registry = await store.registry(administrator); assert.equal(registry.connections.length, PROVIDERS.length); assert.equal(registry.tools.length, 65); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
-  for (const item of registry.connections) assert.equal(item.credential.kind, directProviderAuth(item.providerId ?? '') ? 'worker' : 'oauth', item.providerId);
+  for (const item of registry.connections) assert.equal(item.credential.kind, directProvider(item.providerId ?? '') ? 'worker' : 'oauth', item.providerId);
   assert((await store.approvedOrigins()).includes(new URL(RTRVR_CREDIT_CHECK_ENDPOINT).origin), 'rtrvr API approves its account-check host');
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const blitz = registry.connections.find(item => item.providerId === 'blitzreels-mcp')!; assert.equal(blitz.endpoint, 'https://blitzreels.com/api/mcp'); assert.equal(blitz.credential.kind, 'oauth'); assert.match(blitz.error ?? '', /BlitzReels OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === blitz.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'blitzreels-mcp')!.agentIds, ['a8', 'a12']);
+  const pubmed = registry.connections.find(item => item.providerId === 'pubmed-mcp')!; assert.deepEqual(pubmed.credential, { kind: 'worker', alias: pubmed.id, audience: 'https://pubmed.caseyjhand.com/mcp', provider: 'pubmed-mcp' }); assert.match(pubmed.error ?? '', /no credential is needed/);
+  const exa = registry.connections.find(item => item.providerId === 'exa-mcp')!; assert.equal(exa.credential.kind, 'worker'); assert.match(exa.error ?? '', /free tier until the Teable secret EXA_API_KEY is granted/);
+  const legis = registry.connections.find(item => item.providerId === 'legismcp')!; assert.match(legis.error ?? '', /app-granted key directly/);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
   rows.at(-1)!.state.tools = [];
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);

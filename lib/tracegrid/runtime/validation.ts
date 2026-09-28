@@ -47,18 +47,24 @@ function boundDocument(value: unknown, schema: boolean, depth = 0): void {
   if (depth > 20) throw new RuntimeFailure("invalid_arguments", "The input contract or arguments exceed the supported nesting limit.", 400);
   if (!value || typeof value !== "object") return;
   for (const [key, child] of Object.entries(value)) {
-    if (schema && ["pattern", "patternProperties"].includes(key)) throw new RuntimeFailure("tool_unavailable", "This tool uses regex schema validation, which is not supported by the bounded validator.");
+    if (schema && key === "patternProperties") throw new RuntimeFailure("tool_unavailable", "This tool matches property names by regex, which the bounded validator does not run.");
     if (schema && key === "$ref" && (typeof child !== "string" || !child.startsWith("#/"))) throw new RuntimeFailure("tool_unavailable", "Remote and recursive root schema references are not supported.");
     if (!schema && /^(authorization|api[-_]?key|access[-_]?token|refresh[-_]?token|password|secret|cookie)$/i.test(key)) throw new RuntimeFailure("invalid_arguments", "Credentials must be supplied through an app grant, not tool arguments.", 400);
     boundDocument(child, schema, depth + 1);
   }
+}
+/** A provider's regex never runs in TraceGrid; the provider enforces its own `pattern` constraints. A `pattern` keyword is always a string, a property named "pattern" never is. */
+function withoutPatterns(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutPatterns);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).filter(([key, child]) => !(key === "pattern" && typeof child === "string")).map(([key, child]) => [key, withoutPatterns(child)]));
 }
 export function compileInputContract(schema: JsonObject) {
   if (JSON.stringify(schema).length > 24000 || schema.type !== "object") throw new RuntimeFailure("tool_unavailable", "A bounded JSON object input schema is required.");
   boundDocument(schema, true);
   const ajv = String(schema.$schema ?? "").includes("2020") ? new Ajv2020({ strict: false, allErrors: false, validateFormats: true }) : new Ajv({ strict: false, allErrors: false, validateFormats: true });
   addFormats(ajv);
-  try { return ajv.compile(schema); }
+  try { return ajv.compile(withoutPatterns(schema) as JsonObject); }
   catch { throw new RuntimeFailure("tool_unavailable", "The tool input schema is invalid or unsupported."); }
 }
 function rejectInstructions(value: unknown, depth = 0): void {

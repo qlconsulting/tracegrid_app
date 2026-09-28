@@ -96,7 +96,7 @@ test('OAuth encryption rejects tampering, a changed destination, connection tran
   assert.equal(cipher.open(sealed), 'opaque.token-with_symbols+/=');
   const second = cipher.seal('opaque.token-with_symbols+/=', 'connection-a', newMcp.endpoint);
   assert.notEqual(sealed.encryptedToken, second.encryptedToken);
-  for (const changed of [{ ...sealed, alias: 'connection-b' }, { ...sealed, audience: 'https://another.example/mcp' }, { ...sealed, encryptedToken: sealed.encryptedToken!.replace(/^v1\../, 'v1.X') }, { ...sealed, encryptedToken: undefined }]) {
+  for (const changed of [{ ...sealed, alias: 'connection-b' }, { ...sealed, audience: 'https://another.example/mcp' }, { ...sealed, encryptedToken: sealed.encryptedToken!.replace(/^v1\.(.)/, (_match, first: string) => `v1.${first === 'X' ? 'Y' : 'X'}`) }, { ...sealed, encryptedToken: undefined }]) {
     assert.throws(() => cipher.open(changed), { code: 'authentication_required' });
   }
   assert.throws(() => createMcpTokenCipher(() => Buffer.alloc(32, 4).toString('base64')).open(sealed), { code: 'authentication_required' });
