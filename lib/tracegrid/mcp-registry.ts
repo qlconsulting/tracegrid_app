@@ -2,12 +2,13 @@ import registryData from './mcp-registry.json';
 import { providerDefinition } from './provider-catalog';
 
 export type RegistryStatus = 'catalog' | 'planned' | 'blocked';
-export type RegistryAuth = { header: string; prefix: string; env: string[]; oauth?: boolean };
+/** An optional credential raises a free tier's limits; without it the server still connects. */
+export type RegistryAuth = { header: string; prefix: string; env: string[]; oauth?: boolean; optional?: boolean };
 export type RegistryAgent = { id: string; lane: string; role: string; summary: string };
 export type RegistryDomain = { id: string; name: string; primaryAgents: string[]; eligibleAgents: string[]; focus: string[]; sources: string[]; signals: string[] };
 export type RegistryServer = {
   id: string; name: string; domain: string; agents: string[]; status: RegistryStatus; summary: string; envPrefix: string;
-  providerId?: string; endpoint?: string; transport?: string; auth?: RegistryAuth; allowedTools?: string[];
+  providerId?: string; endpoint?: string; transport?: string; auth?: RegistryAuth; public?: boolean; allowedTools?: string[];
   identifier?: string; homepage?: string; intake?: boolean; keywords?: string[]; cost?: string; blockedReason?: string;
 };
 export type McpRegistry = {
