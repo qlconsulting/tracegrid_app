@@ -32,8 +32,24 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | OpsBliss MCP | https://app.opsbliss.com/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
 | ScrapeCreators MCP | https://api.scrapecreators.com/mcp | `SCRAPE_CREATORS_API_KEY`, TraceGrid secret, x-api-key | Live MCP discovery |
 | MiroMiro API | https://miromiro.app | `MIRO_MIRO_API_KEY`, TraceGrid secret, Bearer | Nine reviewed GET extraction calls |
+| GovInfo MCP | https://api.govinfo.gov/mcp | `DATA_GOV_API_KEY`, TraceGrid secret, x-api-key | Live MCP discovery |
+| LegisMCP | https://mcp.legismcp.com/mcp | `DATA_GOV_API_KEY`, TraceGrid secret, X-Congress-API-Key | Live MCP discovery |
+| Perplexity MCP | https://api.perplexity.ai/mcp | `PERPLEXITY_API_KEY`, TraceGrid secret, Bearer | Live MCP discovery |
+| Exa MCP | https://mcp.exa.ai/mcp | Free tier; optional `EXA_API_KEY`, TraceGrid secret, x-api-key | Live discovery: 2 tools without the key, more with it |
+| Parallel Search MCP | https://search.parallel.ai/mcp | Free tier; optional `PARALLEL_API_KEY`, TraceGrid secret, Bearer | Live discovery: `web_search`, `web_fetch` |
+| NewsMCP | https://mcp.newsmcp.com/mcp | Free tier; optional `NEWSMCP_API_KEY`, TraceGrid secret, x-api-key | Live discovery: 5 tools |
+| World Monitor MCP | https://worldmonitor.app/mcp | `WORLDMONITOR_API_KEY`, TraceGrid secret, X-WorldMonitor-Key | Live MCP discovery |
+| World Bank Data360 MCP | https://maimcpext.worldbank.org/ext/data360/mcp | None; public server | Live discovery: 16 tools |
+| NewzAI MCP | https://api.newzai.ai/mcp/ | `NEWZAI_API_KEY`, TraceGrid secret, Bearer | Live discovery; preference and settings writes are not registered |
+| Crawlbase MCP | https://mcp.crawlbase.com/mcp | `CRAWLBASE_TOKEN`, TraceGrid secret, Bearer | Live discovery; storage deletes are not registered |
+| Apify MCP | https://mcp.apify.com/ | `APIFY_TOKEN`, TraceGrid secret, Bearer | Live discovery; saved-task changes, publishing and problem reports are not registered |
+| Pearch MCP | https://mcp.pearch.ai/mcp | `PEARCH_API_KEY`, TraceGrid secret, Bearer | Live discovery; `base_url` and `api_key` arguments are refused |
+| Apollo MCP | https://mcp.apollo.io/mcp | `APOLLO_API_KEY` (master key), TraceGrid secret, X-Api-Key | Live discovery; contact creation and sequence changes are not registered |
+| PubMed MCP | https://pubmed.caseyjhand.com/mcp | None; public server | Live discovery: 11 tools |
+| Open Library MCP | https://openlibrary.caseyjhand.com/mcp | None; public server | Live discovery: 10 tools |
+| Equibles MCP | https://mcp.equibles.com/mcp | `EQUIBLES_API_KEY`, TraceGrid secret, Bearer | Live discovery; portfolio edits and feedback submissions are not registered |
 
-Each secret must be granted to the TraceGrid app in Teable under the alias shown. A missing or revoked secret fails closed; there is no other credential source. Paperguide MCP, LocalTry, Fuse, Press Ranger, BlitzReels, OpsBliss, and ViralSky MCP keep their separate token configuration. A Flow connection previously saved with an OAuth placeholder resolves its explicit app grant at dispatch without rewriting the saved identity, revision, or grants.
+Each secret must be granted to the TraceGrid app in Teable under the alias shown. A missing or revoked secret fails closed; there is no other credential source. The optional secrets of Exa, Parallel Search and NewsMCP are the exception: without the grant, those servers connect on their free tier with no credential. If Teable's grant list cannot be read, they still fail closed. Public servers take no credential. Paperguide MCP, LocalTry, Fuse, Press Ranger, BlitzReels, OpsBliss, and ViralSky MCP keep their separate token configuration. A Flow connection previously saved with an OAuth placeholder resolves its explicit app grant at dispatch without rewriting the saved identity, revision, or grants.
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other. REST calls send the TraceGrid secret `PAPER_GUIDE_API_KEY` directly to the registered provider as `x-api-key`.
 
@@ -46,6 +62,39 @@ Paperguide documents browser sign-in for MCP separately from its REST key. The A
 **BlitzReels:** The hosted server is `https://blitzreels.com/api/mcp`. An unauthenticated `initialize` returned the server `blitzreels` 1.0.0 and said authenticated operations require OAuth. `tools/list` returned 75 tool definitions for projects, media, timelines, captions, generation, and exports. Those tools are not registered until a BlitzReels OAuth token is saved in Configure Connection. The protected-resource metadata names `https://blitzreels.com/api/mcp`, bearer headers, and scopes `openid`, `email`, `profile`, and `phone`. The authorization server is `https://hrkmsptefdhrnzzsphip.supabase.co/auth/v1` with PKCE (`S256`). No API key is stored. Writes, deletes, generation, and exports need an approved task. Artifact extraction and narrative agents can use it.
 
 **LocalTry:** The hosted server is `https://mcp.localtry.com/mcp`. TraceGrid uses it only for public social and web research. Discovery may return the rest of the CRM catalog, and those tools are dropped. The only registered tool is `run_social_research`. Its published inputs are `query` (2–500 characters) and `platform` (`web`, `instagram`, `facebook`, `tiktok`, `youtube`, `reddit`, `linkedin`, `pinterest`, `bluesky`, or `x`, default `web`). The workspace comes from the OAuth token. The server saves the search, so the tool is a write and needs an approved task. Signal monitoring, entity research, and narrative agents can use it. Health at `https://mcp.localtry.com/health` returned `{"ok":true,"crm":true}`. An unauthenticated `initialize` returned HTTP 401. The authorization server is `https://mcp.localtry.com` with PKCE (`S256`). No API key is stored.
+
+## Teable setup for the added registry servers
+
+The credentials for the added registry servers live in Teable. TraceGrid reads only the grants.
+
+1. In Teable, open Settings → Integrations → Secrets, or the app's Credentials & config. Create each secret below and grant it to the TraceGrid app under exactly this alias.
+
+   | Alias | Serves | Where the key comes from |
+   | --- | --- | --- |
+   | `DATA_GOV_API_KEY` | GovInfo, LegisMCP | Free, instant signup at https://api.data.gov/signup/ |
+   | `PERPLEXITY_API_KEY` | Perplexity | Perplexity API settings (paid credits) |
+   | `WORLDMONITOR_API_KEY` | World Monitor | World Monitor Pro or API plan |
+   | `NEWZAI_API_KEY` | NewzAI | Request an agent key from admin@newzai.ai |
+   | `CRAWLBASE_TOKEN` | Crawlbase | Crawlbase dashboard, normal token |
+   | `APIFY_TOKEN` | Apify | Apify Console → Settings → API & Integrations |
+   | `PEARCH_API_KEY` | Pearch | Pearch dashboard |
+   | `APOLLO_API_KEY` | Apollo | Apollo master API key; scoped keys are refused |
+   | `EQUIBLES_API_KEY` | Equibles | Free at https://equibles.com/dashboard/apikeys |
+   | `EXA_API_KEY` (optional) | Exa | https://dashboard.exa.ai/api-keys |
+   | `PARALLEL_API_KEY` (optional) | Parallel Search | Parallel platform |
+   | `NEWSMCP_API_KEY` (optional) | NewsMCP | Free at https://platform.newsmcp.com/auth |
+
+2. Republish the app. Teable applies a new grant or value to the preview at once, but to the published app only after a republish.
+3. In TraceGrid, open Admin → Available connections. Choose Add connection, then Test connection. World Bank Data360, PubMed, Open Library, Exa, Parallel Search and NewsMCP work before any secret is added.
+
+Four requested servers stay planned:
+
+- HeroHunt: its documented endpoint, `api.herohunt.ai`, does not exist in DNS.
+- Mcprice: the `mcprice.fly.dev` demo no longer exists in DNS. The server is now self-hosted or a paid MCPize key.
+- Google People: it needs Google OAuth, which Teable does not hand an app as a token.
+- Alpha Vantage: its hosted server takes the key only in the URL or through its own OAuth page.
+
+Teable Connections can still cover some of these data sources. Alpha Vantage, the U.S. Census Bureau, Marketstack and SEC EDGAR are Teable toolkits. Connect one under Integrations → Connections and grant it to TraceGrid; its tools can then be reviewed for the managed adapter. Teable returns a toolkit's tool schemas only after it is connected.
 
 ## Direct dispatch
 
