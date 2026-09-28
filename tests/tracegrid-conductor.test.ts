@@ -300,7 +300,15 @@ test('a failed collector runs once more with a different tool',async()=>{
   const env=environment();
   const first=env.db.state.tools[0];env.db.state.tools.push({...first,id:'alternate-tool',remoteName:'alternate_lookup',title:'Alternate public lookup'});const calls:string[]=[];
   const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id===first.id)throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
-  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert.equal(view.recoveryActions[0].nextAction,'Run the same collector again with a different reviewed tool.');assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));
+  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert.equal(view.recoveryActions[0].nextAction,'Continue only with the next independently planned and authorized task.','GRIDLOCK tool coverage already planned the alternate tool for this collector');assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));
+});
+test('a failed collector whose other tools are all planned retries on a tool the plan did not already run',async()=>{
+  const env=environment();
+  const first=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...first,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});const calls:string[]=[];
+  const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id==='alternate-14')throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
+  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));
+  assert.deepEqual(calls.slice(0,16),[first.id,...Array.from({length:14},(_,index)=>`alternate-${String(index+1).padStart(2,'0')}`),'alternate-15'],'the plan runs 15 tools, and the retry takes the one tool it had not planned');
+  assert.equal(view.recoveryActions[0].nextAction,'Run the same collector again with a different reviewed tool.');
 });
 
 test('unknown-effect tasks pause with exact arguments and require bound approval before collection',async()=>{

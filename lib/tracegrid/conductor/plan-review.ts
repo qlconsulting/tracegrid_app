@@ -2,7 +2,7 @@ import { digest } from '../runtime/validation';
 import { RuntimeFailure } from '../runtime/contracts';
 import { assertAgentAssignments } from '../agent-contracts';
 import { eligibleCollectors, narrowCollectionRequested } from './wide-net';
-import { planSchema, type MissionPlan, type PlanReview, type StoredRun } from './contracts';
+import { reviewedPlanSchema, type MissionPlan, type PlanReview, type StoredRun } from './contracts';
 import type { RuntimeState } from '../runtime/persistence-types';
 
 export const HUMAN_PLAN_GATE='The mission owner must explicitly accept the current collection plan before agent tasking.';
@@ -43,7 +43,7 @@ export function assertNoCollection(state:RuntimeState,record:StoredRun) {
 type Catalog={tools:{id:string;agentIds:string[]}[]};
 /** Proposals never manufacture permissions. A broad revision retains every eligible collector. A single-record request may stay with the collectors already proposed. */
 export function validateReviewPlan(record:StoredRun,raw:unknown,catalog:Catalog) {
-  const plan=planSchema.parse(raw) as MissionPlan;const scope=record.input.missionRequest.searchScope;
+  const plan=reviewedPlanSchema.parse(raw) as MissionPlan;const scope=record.input.missionRequest.searchScope;
   for(const task of plan.tasks) {
     if(!catalog.tools.some(tool=>tool.id===task.toolId&&tool.agentIds.includes(task.agentId))||scope?.mode==='selected'&&task.sources.some(id=>!scope.sources.includes(id)))throw new RuntimeFailure('permission_denied','That change is outside the selected sources or currently authorized agent and tool catalog. The current plan is unchanged.',403);
   }
