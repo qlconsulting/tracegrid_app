@@ -241,3 +241,14 @@ test('schema redaction protects literal secrets without corrupting nested passwo
   assert.throws(() => validateArguments(cleaned, { action: { password: 'do-not-send' } }), { code: 'invalid_arguments' });
   assert.deepEqual(sanitize({ inputSchema: { properties: { password: 'private-value' } } }), { inputSchema: { properties: { password: '[redacted]' } } });
 });
+
+test('provider regex patterns are left to the provider instead of refusing the tool, and are never run here', () => {
+  const pmids = { type: 'object', properties: { pmids: { type: 'array', items: { type: 'string', pattern: '^(a+)+$' } }, pattern: { type: 'string' } }, required: ['pmids'], additionalProperties: false };
+  const validate = compileInputContract(pmids);
+  assert(validate({ pmids: [`${'a'.repeat(40)}!`], pattern: 'a named argument' }), 'A catastrophic provider regex is not evaluated');
+  assert(!validate({ pmids: [42] }), 'Types are still enforced');
+  assert(!validate({ pmids: ['1'], extra: true }), 'Unknown arguments are still refused');
+  validateArguments(pmids, { pmids: ['12345'] });
+  assert.throws(() => validateArguments(pmids, { pmids: ['1'], api_key: 'do-not-send' }), { code: 'invalid_arguments' });
+  assert.throws(() => compileInputContract({ type: 'object', patternProperties: { '^x-': { type: 'string' } } }), { code: 'tool_unavailable' });
+});
