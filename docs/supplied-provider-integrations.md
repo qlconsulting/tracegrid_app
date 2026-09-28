@@ -27,7 +27,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Flow MCP | https://api.chooseflow.ai/mcp | `CHOOSE_FLOW_API_KEY`, TraceGrid secret, Bearer | Live discovery; unavailable contracts remain blocked |
 | Tough Tongue MCP | https://api.toughtongueai.com/api/public/mcp | `TOUGH_TOUNGE_API_KEY`, TraceGrid secret, Bearer PAT | Live discovery; no automatic calls or account changes |
 | BlitzReels MCP | https://blitzreels.com/api/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
-| ViralSky MCP | https://viralsky.ai/api/mcp | API key in Configure Connection, Bearer | Five documented tools; credits are free |
+| ViralSky MCP | https://viralsky.ai/api/mcp | `VIRALSKY_API_KEY`, TraceGrid secret, Bearer | Five documented tools; credits are free |
 | ViralSky API | https://viralsky.ai | `VIRALSKY_API_KEY`, TraceGrid secret, Bearer | Reviewed REST generation and credit read |
 | OpsBliss MCP | https://app.opsbliss.com/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
 | ScrapeCreators MCP | https://api.scrapecreators.com/mcp | `SCRAPE_CREATORS_API_KEY`, TraceGrid secret, x-api-key | Live MCP discovery |
@@ -49,7 +49,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Open Library MCP | https://openlibrary.caseyjhand.com/mcp | None; public server | Live discovery: 10 tools |
 | Equibles MCP | https://mcp.equibles.com/mcp | `EQUIBLES_API_KEY`, TraceGrid secret, Bearer | Live discovery; portfolio edits and feedback submissions are not registered |
 
-Each secret must be granted to the TraceGrid app in Teable under the alias shown. A missing or revoked secret fails closed; there is no other credential source. The optional secrets of Exa, Parallel Search and NewsMCP are the exception: without the grant, those servers connect on their free tier with no credential. If Teable's grant list cannot be read, they still fail closed. Public servers take no credential. Paperguide MCP, LocalTry, Fuse, Press Ranger, BlitzReels, OpsBliss, and ViralSky MCP keep their separate token configuration. A Flow connection previously saved with an OAuth placeholder resolves its explicit app grant at dispatch without rewriting the saved identity, revision, or grants.
+Each secret must be granted to the TraceGrid app in Teable under the alias shown. A missing or revoked secret fails closed; there is no other credential source. The optional secrets of Exa, Parallel Search and NewsMCP are the exception: without the grant, those servers connect on their free tier with no credential. If Teable's grant list cannot be read, they still fail closed. Public servers take no credential. Paperguide MCP, LocalTry, Fuse, Press Ranger, BlitzReels and OpsBliss keep their separate token configuration. ViralSky MCP uses the app-granted `VIRALSKY_API_KEY`; its historical OAuth placeholder does not supply that grant. A Flow connection previously saved with an OAuth placeholder resolves its explicit app grant at dispatch without rewriting the saved identity, revision, or grants.
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other. REST calls send the TraceGrid secret `PAPER_GUIDE_API_KEY` directly to the registered provider as `x-api-key`.
 
@@ -87,11 +87,11 @@ The credentials for the added registry servers live in Teable. TraceGrid reads o
 2. Republish the app. Teable applies a new grant or value to the preview at once, but to the published app only after a republish.
 3. In TraceGrid, open Admin → Available connections. Choose Add connection, then Test connection. World Bank Data360, PubMed, Open Library, Exa, Parallel Search and NewsMCP work before any secret is added.
 
-Four requested servers stay planned:
+The catalog does not implement every entry in the planned registry. Examples of remaining constraints are:
 
 - HeroHunt: its documented endpoint, `api.herohunt.ai`, does not exist in DNS.
 - Mcprice: the `mcprice.fly.dev` demo no longer exists in DNS. The server is now self-hosted or a paid MCPize key.
-- Google People: it needs Google OAuth, which Teable does not hand an app as a token.
+- Google People: it needs Google Contacts authorization and a reviewed integration. This MCP implementation is not in the delivered catalog; a managed Google connection would require its own app grant and reviewed tool contracts.
 - Alpha Vantage: its hosted server takes the key only in the URL or through its own OAuth page.
 
 Teable Connections can still cover some of these data sources. Alpha Vantage, the U.S. Census Bureau, Marketstack and SEC EDGAR are Teable toolkits. Connect one under Integrations → Connections and grant it to TraceGrid; its tools can then be reviewed for the managed adapter. Teable returns a toolkit's tool schemas only after it is connected.
@@ -100,11 +100,13 @@ Teable Connections can still cover some of these data sources. Alpha Vantage, th
 
 TraceGrid confirms each secret's Teable grant before use, reads the value from its own server environment, and sends it only to that provider's registered origin in the provider's documented header. Requests go only to fixed provider IDs, routes and methods. MCP connections accept one reviewed JSON-RPC message per request: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`, `ping`, `notifications/cancelled`, or a reply to the server. REST providers keep their reviewed operation contracts in `lib/tracegrid/runtime/provider-request-contracts.ts`. Keys in URLs or request bodies, other origins, redirects and caller-supplied credential headers are rejected. Provider output is redacted with the resolved secret before it is stored. TraceGrid's durable task reservation prevents automatic re-execution, and the transport never retries.
 
-## Sync granted connections
+## Administrator setup
 
-Admin → Integrations → **Sync granted connections** reads the names of the secrets granted to the TraceGrid app in Teable. Only aliases used by the supplied provider catalog add connections; platform names and unknown aliases are reported and never become endpoints. Secret values are never read into the response. Existing connections remain in place; missing declared contracts can be repaired without creating grants.
+Admin → Available connections exposes individual **Add connection** and **Test connection** actions. Adding saves a selected provider and approves its fixed destination; testing performs protocol discovery or the provider's reviewed account check. Bulk connection setup is disabled. Refreshing the catalog or granting a secret does not install, enable, test or grant tools automatically.
 
-The sync is an explicit administrator action. It does not test connectivity, start collection, or grant tools to agents. Providers can also be added individually.
+API keys stay in Teable as secrets granted to TraceGrid under the exact aliases above. Separate OAuth/access tokens are saved through Configure Connection and sealed by the app. The selected administrator can request setup for a concrete provider list, as in the [September 28 connection verification](verification/2026-09-28-mcp-connections.md). That request does not authorize searches, generation, account changes or blanket tool grants.
+
+A saved entry is not evidence of a successful connection. Only a completed check sets Connected. Missing credentials remain Not configured or Authentication required, and absent implementations remain planned.
 
 ## Agent permissions and execution
 
