@@ -135,6 +135,30 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAbstrMcpCategory",
+      "name": "Abstract_MCP_Category",
+      "dbFieldName": "Abstract_MCP_Category",
+      "type": "singleSelect",
+      "description": "Abstract MCP Category from GRIDLOCK's doctrinal routing gateway. GRIDLOCK selects tools by this field, never by server.",
+      "options": [
+        "GEOPOLITICAL_RISK",
+        "OPEN_WEB_INTEL",
+        "REALTIME_MONITORING",
+        "CORPORATE_REGISTRY",
+        "PEOPLE_SOURCING",
+        "POLICY_RESEARCH",
+        "BOOKS_WIKI",
+        "FINANCIAL_MARKETS",
+        "CRIME_PUBLIC_SAFETY",
+        "INFORMATION_INTEGRITY",
+        "MEDIA_EXTRACTION"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }
