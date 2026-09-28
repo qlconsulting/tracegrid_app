@@ -6,8 +6,10 @@ import indexData from '../lib/tracegrid/gridlock/doctrine-index.json';
 import taxonomyData from '../lib/tracegrid/gridlock/tool-taxonomy.json';
 import { memoryToolMap } from '../lib/tracegrid/gridlock/binding';
 import { abstractMcpCategories, featureScopeId } from '../lib/tracegrid/gridlock/categories';
+import { editDistance, metaphone, soundex } from '../lib/tracegrid/gridlock/fuzzy';
 import { resolveIntake } from '../lib/tracegrid/gridlock/gateway';
-import { markdownMatrix, runSimulation, SIMULATION_CASES, snapshotToolMap } from '../lib/tracegrid/gridlock/simulation';
+import { mapProfiles } from '../lib/tracegrid/gridlock/planner';
+import { markdownMatrix, PROXY_KEYS, runSimulation, SIMULATION_CASES, snapshotToolMap } from '../lib/tracegrid/gridlock/simulation';
 import { abstractCategoryFor } from '../lib/tracegrid/gridlock/taxonomy';
 import { MCP_REGISTRY } from '../lib/tracegrid/mcp-registry';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
@@ -16,6 +18,7 @@ import { registryMapRows, renderableMcpTools } from '../lib/tracegrid/tool-map';
 type Spec = { capabilities: { id: string; anchor: string; mandated: boolean; scopes: string[]; categories: string[]; terms: { term: string }[]; aliases: { alias: string; term: string }[] }[] };
 type Index = { publications: { id: string }[]; terms: Record<string, { citations: { publication: string; page: number }[] }> };
 const spec = specData as unknown as Spec;
+const hybrid = (specData as unknown as { hybrid: { weights: Record<string, number> } }).hybrid;
 const index = indexData as unknown as Index;
 const taxonomy = taxonomyData as unknown as { categories: { id: string }[]; toolKeys: Record<string, string[]>; servers: Record<string, string[]> };
 
@@ -133,6 +136,46 @@ test('the simulation routes at least 15 messy intakes to a grounded doctrinal co
   const outcomes = await runSimulation(memoryToolMap(map), map);
   for (const outcome of outcomes) assert.deepEqual(outcome.failures, [], `case ${outcome.case.id}`);
   const gaps = new Set(outcomes.flatMap(outcome => outcome.binding.categories.filter(entry => !entry.active.length).map(entry => entry.category)));
-  assert.deepEqual([...gaps].filter(category => !['CRIME_PUBLIC_SAFETY', 'INFORMATION_INTEGRITY'].includes(category)), [], 'only categories whose servers are all planned lack active tools');
+  assert.deepEqual([...gaps].sort(), ['CRIME_PUBLIC_SAFETY', 'INFORMATION_INTEGRITY'], 'only categories whose servers are all planned lack active tools');
   assert.equal(markdownMatrix(outcomes).split('\n').length, outcomes.length + 2);
+  assert.equal(map.some(row => PROXY_KEYS.has(row.key)), false, 'proxy mock rows never enter the real snapshot');
+  const proxied = snapshotToolMap({ proxies: true });
+  const withProxies = await runSimulation(memoryToolMap(proxied), proxied);
+  assert.deepEqual(withProxies.map(outcome => [outcome.case.id, outcome.failures.length, outcome.binding.status]), SIMULATION_CASES.map(item => [item.id, 0, 'PASS']));
+  assert.deepEqual([...new Set(proxied.filter(row => PROXY_KEYS.has(row.key)).map(row => row.category))].sort(), ['CRIME_PUBLIC_SAFETY', 'INFORMATION_INTEGRITY']);
+  assert.match(markdownMatrix(withProxies), /fbi-cde-mcp \(proxy mock\)/);
+});
+
+test('Layer 3 reads misspelled doctrine by sound and leaves real English words alone', () => {
+  assert.equal(soundex('Robert'), 'R163');
+  assert.equal(soundex('Tymczak'), 'T522');
+  assert.equal(metaphone('propoganda'), metaphone('propaganda'));
+  assert.notEqual(metaphone('warming'), metaphone('warning'));
+  assert.equal(editDistance('ca', 'ac'), 1);
+  const pol = resolveIntake({ raw_text_prompt: 'Persistent survelence on the cartel cell: daily routeen and bed-down locations.', ui_feature_scopes: [], ui_collection_focus: [] });
+  assert.ok(pol.intents.some(intent => intent.capability === 'PATTERN_OF_LIFE'));
+  assert.match(pol.notes.join(' '), /"survelence" as "surveillance" \(metaphone\).*"routeen" as "routine" \(metaphone\)/);
+  const iw = resolveIntake({ raw_text_prompt: 'Need the indicashuns and warnng picture for the border, flag anomolies.', ui_feature_scopes: [], ui_collection_focus: [] });
+  assert.ok(iw.intents.some(intent => intent.capability === 'INDICATIONS_AND_WARNING'));
+  for (const text of ['Assess the effect of global warming on the region.', 'Track the influenza outbreak in the capital.', 'Note their strategy and the commander\'s interest in it.']) {
+    const result = resolveIntake({ raw_text_prompt: text, ui_feature_scopes: [], ui_collection_focus: [] });
+    assert.equal(result.notes.some(note => note.startsWith('Spelling')), false, text);
+    assert.equal(result.intents.some(intent => ['INDICATIONS_AND_WARNING', 'INFORMATION_ENVIRONMENT', 'ORDER_OF_BATTLE_NETWORKS'].includes(intent.capability)), false, text);
+  }
+});
+
+test('Layer 2 scores every category as 0.5·V + 0.3·L + 0.2·U against the Mission Tool Map\'s own words, deterministically', () => {
+  assert.deepEqual(hybrid.weights, { vector: 0.5, lexicon: 0.3, ui: 0.2 });
+  const profiles = mapProfiles(snapshotToolMap());
+  const ask = { raw_text_prompt: 'Get the dividend history and latest closing prices for the ticker.', ui_feature_scopes: [], ui_collection_focus: [] };
+  const semantic = resolveIntake(ask, { profiles });
+  assert.deepEqual(semantic.categories.map(entry => [entry.category, entry.priority]), [['FINANCIAL_MARKETS', 'primary']]);
+  assert.match(semantic.categories[0].reasons[0], /^semantic match 0\.\d+ to "Get Latest Closing Prices"/);
+  assert.deepEqual(resolveIntake(ask).categories, [], 'the doctrine alone does not know these words');
+  for (const score of semantic.scores ?? []) assert.ok(Math.abs(score.final - (0.5 * score.vector + 0.3 * score.lexicon + 0.2 * score.ui)) < 0.002, score.category);
+  assert.deepEqual(resolveIntake(ask, { profiles }), semantic, 'the same intake always resolves the same way');
+  const desk = resolveIntake({ raw_text_prompt: 'Run the standard package for the Horn of Africa desk.', ui_feature_scopes: ['FIRST_ALERT_FEED', 'SOURCE_DISCOVERY'], ui_collection_focus: ['News'] }, { profiles });
+  assert.deepEqual(desk.categories.filter(entry => entry.priority === 'primary').map(entry => entry.category).sort(), ['OPEN_WEB_INTEL', 'REALTIME_MONITORING'], 'a toggle outweighs a weaker similarity');
+  const negated = resolveIntake({ raw_text_prompt: "Map the front company's ownership chain and directors, but do not pull any market or financial data.", ui_feature_scopes: [], ui_collection_focus: [] }, { profiles });
+  assert.equal(negated.categories.some(entry => entry.category === 'FINANCIAL_MARKETS'), false, 'negated words never feed the similarity');
 });

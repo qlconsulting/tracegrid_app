@@ -1,4 +1,5 @@
 import appProviders from '../../../data/routing/app-providers.json';
+import simulationProxies from './simulation-proxies.json';
 import { MCP_REGISTRY, candidateAgentIds } from '../mcp-registry';
 import { bindTools, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
 import type { AbstractMcpCategory } from './categories';
@@ -8,11 +9,26 @@ import { abstractCategoryFor } from './taxonomy';
 
 type ExportedProvider = { id: string; name: string; kind: string; description?: string; agentIds?: string[]; tools?: { name: string; title?: string; available?: boolean }[] };
 
-/** The Mission Tool Map as the sync writes it for the app's connected providers and the registry's unconnected servers. */
-export function snapshotToolMap(): CategoryToolRow[] {
+type ProxyServer = { server: string; name: string; capability: string; agents: string[]; tools: { name: string; title: string }[] };
+const PROXIES = (simulationProxies as unknown as { servers: ProxyServer[] }).servers;
+/** Keys of the simulation's proxy mock rows, so the matrix can label them. */
+export const PROXY_KEYS = new Set(PROXIES.flatMap(proxy => proxy.tools.map(tool => `provider_${proxy.server}:${tool.name}`)));
+
+/**
+ * The Mission Tool Map as the sync writes it for the app's connected providers and the registry's unconnected servers.
+ * With `proxies`, the simulation's proxy mock rows stand in for their planned servers.
+ */
+export function snapshotToolMap(options: { proxies?: boolean } = {}): CategoryToolRow[] {
   const providers = (appProviders as unknown as { providers: ExportedProvider[] }).providers.filter(provider => provider.kind === 'mcp');
-  const connected = new Set(providers.map(provider => provider.id));
+  const connected = new Set([...providers.map(provider => provider.id), ...(options.proxies ? PROXIES.map(proxy => proxy.server) : [])]);
   const rows: CategoryToolRow[] = [];
+  for (const proxy of options.proxies ? PROXIES : []) {
+    for (const tool of proxy.tools) {
+      const key = `provider_${proxy.server}:${tool.name}`;
+      rows.push({ key, toolId: key, name: tool.title, provider: proxy.name, renderable: true, agentIds: [...proxy.agents], capability: proxy.capability,
+        category: abstractCategoryFor({ key, providerId: proxy.server, provider: proxy.name, name: tool.title, capability: proxy.capability }).category });
+    }
+  }
   for (const provider of providers) {
     const agentIds = [...(provider.agentIds ?? candidateAgentIds(provider.id) ?? [])];
     for (const tool of provider.tools ?? []) {
@@ -134,14 +150,14 @@ export async function runSimulation(reader: MissionToolMapReader, map: CategoryT
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 function servers(rows: CategoryToolRow[]): string {
-  const names = [...new Set(rows.map(row => row.key.replace(/^(provider_|registry:)/, '').split(':')[0]))];
+  const names = [...new Set(rows.map(row => `${row.key.replace(/^(provider_|registry:)/, '').split(':')[0]}${PROXY_KEYS.has(row.key) ? ' (proxy mock)' : ''}`))];
   return names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
 }
 
 /** The diagnostic matrix: input and toggles, inferred doctrinal intent, resolved categories and the tools bound. */
 export function markdownMatrix(outcomes: CaseOutcome[]): string {
   const lines = [
-    '| # | Input string / Active UI toggles | Inferred doctrinal intent (grounded in JP 2-0) | Resolved Abstract_MCP_Category | Targeted database tool IDs activated (Pass/Fail) |',
+    '| # | Input string / Active UI toggles | Inferred doctrinal intent (grounded in JP 2-0) | Resolved Abstract_MCP_Category (Final = 0.5·V + 0.3·L + 0.2·U) | Targeted database tool IDs activated (Pass/Fail) |',
     '|---|---|---|---|---|',
   ];
   for (const outcome of outcomes) {
@@ -153,10 +169,13 @@ export function markdownMatrix(outcomes: CaseOutcome[]): string {
       return `**${intent.label}** — ${cite ? `${cite.publication === 'JP-2-0' ? 'JP 2-0' : cite.publication} p.${cite.page} ("${intent.grounding.term}")` : 'uncited'}; via ${via}`;
     }).join('<br>') || 'none';
     const note = outcome.result.notes.find(text => /priority|excluded|no UI selection/.test(text));
+    const spelling = outcome.result.notes.find(text => text.startsWith('Spelling:'));
+    const final = (category: string) => outcome.result.scores?.find(score => score.category === category)?.final ?? 0;
     const categories = [
-      ...outcome.result.categories.map(entry => entry.priority === 'primary' ? `**${entry.category}**` : `${entry.category} (secondary, UI)`),
+      ...outcome.result.categories.map(entry => entry.priority === 'primary' ? `**${entry.category}** (${final(entry.category)})` : `${entry.category} (secondary, ${final(entry.category)})`),
       ...outcome.result.excluded.map(entry => `~~${entry.category}~~ (excluded by text)`),
       ...(note ? [`*${note.split(':')[0]}*`] : []),
+      ...(spelling ? [`*${spelling}*`] : []),
     ].join('<br>');
     const bound = outcome.binding.categories.map(entry => {
       if (entry.active.length) return `${entry.category}: ${entry.active.length} active on ${servers(entry.active)} (\`${entry.active[0].toolId}\`…)`;

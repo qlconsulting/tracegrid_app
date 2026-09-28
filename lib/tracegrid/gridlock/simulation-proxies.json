@@ -1,0 +1,27 @@
+{
+  "note": "Temporary proxy mock rows for the GRIDLOCK simulation only. They stand in for open-source servers that are planned but not connected, so the simulation can show a category binding end to end. They are never written to the Mission Tool Map, never assigned to an agent, and never called; each row's category comes from the same taxonomy map a real server's row uses. Remove a proxy once its server is connected.",
+  "servers": [
+    {
+      "server": "fbi-cde-mcp",
+      "name": "FBI Crime Data Explorer (proxy mock)",
+      "capability": "FBI Crime Data Explorer statistics by agency and state: reported offenses, arrests and crime rates.",
+      "agents": ["a7", "a9", "a6"],
+      "tools": [
+        { "name": "get_agency_offenses", "title": "Reported offenses by agency" },
+        { "name": "get_state_crime_estimates", "title": "State crime estimates" },
+        { "name": "get_arrest_data", "title": "Arrest data by offense" }
+      ]
+    },
+    {
+      "server": "simple-fact-checker-mcp",
+      "name": "Simple Fact Checker (proxy mock)",
+      "capability": "Checks a claim against published fact-checks and rates how credible its sources are.",
+      "agents": ["a6", "a12"],
+      "tools": [
+        { "name": "check_claim", "title": "Check a claim" },
+        { "name": "search_fact_checks", "title": "Search published fact-checks" },
+        { "name": "rate_source_credibility", "title": "Rate source credibility" }
+      ]
+    }
+  ]
+}
