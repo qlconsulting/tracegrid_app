@@ -68,19 +68,22 @@ export function proposalOnly<P extends CoveragePlan>(plan: P): P {
  * Gives every agent the proposal tasks one task on each other relevant read-only MCP server GRIDLOCK bound for it, then its
  * next most necessary tools until it holds 15. Only when more than 15 servers in resolved categories are required does the
  * agent reach TraceGrid split ops, which holds 30; required servers beyond that are reported, never dropped silently.
- * Coverage tasks follow their agent's proposal tasks and keep its first task's sources. A proposal task whose tool
- * TraceGrid cannot call is removed. Running it again on its own output returns the same plan.
+ * Coverage tasks follow their agent's proposal tasks and keep its first task's sources. A proposal task on a catalog tool
+ * TraceGrid cannot call is removed; a tool outside the catalog is left for plan validation to refuse. Running it again on
+ * its own output returns the same plan.
  */
 export function enforceToolCoverage<P extends CoveragePlan>(plan: P, catalog: CoverageCatalog, callable: ReadonlyMap<string, CallableTool>, request: string, agentName: (agentId: string) => string = agentId => agentId): { plan: P; coverage: AgentCoverage[] } {
   const base = proposalOnly(plan);
   if (base.blockers.length || !base.tasks.length) return { plan: base, coverage: [] };
   const toolName = (id: string) => catalog.tools.find(tool => tool.id === id) ?? { id, agentIds: [] };
   const gaps = [...base.gaps];
-  const removed = [...new Set(base.tasks.filter(task => !callable.has(task.toolId)).map(task => task.toolId))];
+  // Only a catalog tool listed for the task's agent is removed. Any other tool is left for plan validation to refuse.
+  const uncallable = base.tasks.filter(task => !callable.has(task.toolId) && catalog.tools.some(tool => tool.id === task.toolId && tool.agentIds.includes(task.agentId)));
+  const removed = [...new Set(uncallable.map(task => task.toolId))];
   // This note records a change to the proposal itself, so it is not a coverage line and stays when coverage runs again.
   const note = `${TOOL_COVERAGE_NAME} removed the task on ${named(removed.map(toolName))}: TraceGrid cannot call ${removed.length === 1 ? 'it' : 'them'}. A reference lookup is read from the agent's instructions, not run as a task.`.slice(0, 2000);
   if (removed.length && !gaps.includes(note)) gaps.push(note);
-  const proposal = base.tasks.filter(task => callable.has(task.toolId));
+  const proposal = base.tasks.filter(task => !uncallable.includes(task));
   if (!proposal.length) return { plan: { ...base, tasks: [], gaps, blockers: ['No task in this proposal uses a tool TraceGrid can call. Discuss the plan to choose a connected tool.'] }, coverage: [] };
   const levels = new Map((catalog.gridlock?.categories ?? []).map((entry, index) => [entry.category as string, { rank: index, required: REQUIRED_PRIORITIES.has(entry.priority) }]));
   const wanted = terms(request);
@@ -89,7 +92,8 @@ export function enforceToolCoverage<P extends CoveragePlan>(plan: P, catalog: Co
   for (const agentId of new Set(proposal.map(task => task.agentId))) {
     const own = proposal.filter(task => task.agentId === agentId);
     const plannedIds = [...new Set(own.map(task => task.toolId))];
-    const exercised = new Set(plannedIds.map(id => callable.get(id)!.server));
+    const serverOf = (id: string) => callable.get(id)?.server ?? id;
+    const exercised = new Set(plannedIds.map(serverOf));
     const listed = catalog.tools.flatMap((tool, order) => {
       const target = callable.get(tool.id);
       return target && tool.agentIds.includes(agentId) && !plannedIds.includes(tool.id) && !housekeeping(tool.name ?? '') && !housekeeping(target.remoteName) ? [{ tool, order, server: target.server }] : [];
@@ -120,7 +124,7 @@ export function enforceToolCoverage<P extends CoveragePlan>(plan: P, catalog: Co
     }))));
     const toolIds = [...plannedIds, ...chosen.map(candidate => candidate.tool.id)];
     const relevantServers = new Set([...candidates.map(candidate => candidate.server), ...exercised]).size;
-    const exercisedServers = new Set(toolIds.map(id => callable.get(id)!.server)).size;
+    const exercisedServers = new Set(toolIds.map(serverOf)).size;
     coverage.push({ agentId, relevantTools: candidates.length + plannedIds.length, relevantServers, required, toolIds, exercisedServers, splitOps: toolIds.length > AGENT_RUN_TOOL_LIMIT, unassigned: unassigned.map(tool => tool.id), deferred: deferred.map(tool => tool.id), approval: approval.map(tool => tool.id) });
     const name = agentName(agentId);
     const clauses = [`${name} runs ${toolIds.length} tool${toolIds.length === 1 ? '' : 's'} on ${exercisedServers} of ${relevantServers} relevant server${relevantServers === 1 ? '' : 's'}.`];

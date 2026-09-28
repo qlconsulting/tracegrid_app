@@ -142,6 +142,9 @@ test('a task on a tool TraceGrid cannot call, such as a reference lookup, is rem
   assert.deepEqual([only.tasks.length, only.blockers.length], [0, 1]);
   assert.equal(reviewedPlanSchema.safeParse(only).success, true, 'an empty plan carries its blocker');
   assert.deepEqual(enforceToolCoverage(only, withReference, callable, '').plan, only);
+  const invented = enforceToolCoverage(plan(task('a3', 'invented-tool')), withReference, callable, '').plan;
+  assert.deepEqual(invented.tasks.map(item => item.toolId), ['invented-tool', 's00:read_s00_0', 's01:read_s01_0'], 'a tool outside the catalog stays for plan validation to refuse');
+  assert.equal(invented.gaps.some(gap => gap.includes('removed the task')), false);
 });
 
 test('a server connected after acceptance is reported, and the accepted plan is not changed', () => {
