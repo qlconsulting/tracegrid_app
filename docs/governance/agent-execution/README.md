@@ -44,9 +44,19 @@ Authenticated System Administration exposes pending metadata and **Retry persist
 
 Intake includes the supplied grouped source taxonomy, All Sources, Clear Sources and the required explanatory wording. No user preference is distinguished from explicit All Sources. Keywords are optional, bounded to twenty terms and retained as structured query hints. Scope, keywords, language and other input changes invalidate prior intake receipts through the snapshot digest.
 
-A selected category grants no access. Existing registry eligibility, exact task approval, dispatch-time revocation and provider provenance still govern execution. Both native and signed planning validate source selections; collected results must cover the requested categories. Open date boundaries remain explicit. Translation preferences are stored, but translated execution is blocked until a reviewed translation integration exists.
+A selected category grants no access. Existing registry eligibility, GRIDLOCK routing, exact task approval for tools GRIDLOCK did not route, dispatch-time revocation and provider provenance still govern execution. Both native and signed planning validate source selections; collected results must cover the requested categories. Open date boundaries remain explicit. Translation preferences are stored, but translated execution is blocked until a reviewed translation integration exists.
 
 Collection starts with Unknown weight, Received evidence, Unknown independence, Pending Validation and Indeterminate confidence contribution. New governed runs require the validation agent to provide a claim-specific assessment before synthesis. It records weight, rationale, evidentiary status, independence, validation, confidence contribution and relevant source dimensions. Every review is tied to the original evidence, mission and cognitive run. The UI projects these immutable decisions into current assessments and their prior values; it does not overwrite the original collection record. Original quotations and source URLs still undergo deterministic provenance checks, and QA remains independent.
+
+## Tool calls and approval
+
+GRIDLOCK routing is the only condition under which an agent calls a tool without the owner's approval. When the owner accepts a plan, each mission grant records whether that step's GRIDLOCK routing held the tool (`lib/tracegrid/conductor/gridlock-grants.ts`). The runtime (`authorizeTask` in `lib/tracegrid/runtime/engine.ts`) then runs a collection task on a GRIDLOCK-routed tool whatever its effect: read, write, unknown or credit-spending. It asks for no exact-task approval.
+
+- TraceGrid mission tool containment still applies first and is unchanged. Automations, outbound actions and changes to external records are refused for mission workers, with or without routing.
+- A tool GRIDLOCK did not route keeps the earlier rule: read-only tools run, and any other waits for the owner's exact-task approval. That covers the API providers outside the Mission Tool Map and runs with no GRIDLOCK routing at all.
+- The owner still accepts each collection plan once before tasking. Standing grants cannot carry the routing mark, and the administrator grant route rejects it.
+
+Owner instruction, 28 September 2026. Quintin: "I want the agents to be able to call all tools without requiring all my approval pending tools map to their tasks/mission" and "The only stipulation is the tool routing for each run be run through the established GRIDLOCK".
 
 Confirmed collection failures can proceed to the next independently planned, assigned task. Recovery decisions and gaps are preserved. Revoked permissions and uncertain outcomes stop immediately. Missing tools, dependencies and remaining coverage gaps are disclosed; guidance never adds grants or silently expands Source Scope.
 
