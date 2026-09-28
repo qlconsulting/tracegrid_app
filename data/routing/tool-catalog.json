@@ -28624,6 +28624,152 @@
     "https://api.github.com/search/repositories?q=yahoo+finance+mcp&sort=stars&order=desc&per_page=12"
    ],
    "notes": "Most-starred dedicated Yahoo Finance MCP server (355 stars) and an exact name match; its tools cover quotes (get_stock_info includes current price and trading info), price history and per-ticker news. Tools are defined with @yfinance_server.tool in server.py and the server runs over stdio only (`uvx --from git+https://github.com/Alex2Yang97/yahoo-finance-mcp yahoo-finance-mcp`); no PyPI package or hosted endpoint. Yahoo Finance has no official public API, so results depend on the unofficial yfinance scraper and can break or be rate-limited. period, interval and option_type are plain strings with documented values; financial_type, holder_type and recommendation_type are validated against enums in code. gadicc/yahoo-finance2, the widely used 'unofficial' Node.js library, now also ships an MCP server and is the main alternative. All tools are read-only."
+  },
+  "pixeldrive-mcp": {
+   "status": "catalog",
+   "found": true,
+   "confidence": "high",
+   "project": "PixelDrive MCP (pro.pixeldrive/pixeldrive in the official MCP registry)",
+   "repository": null,
+   "docs": "https://pixeldrive.pro/docs/mcp",
+   "package": null,
+   "endpoint": "https://pixeldrive.pro/mcp",
+   "transport": "streamable-http",
+   "auth": "Authorization: Bearer pdrv_... API token, the same token as the REST API",
+   "auth_env": [],
+   "tools": [
+    {
+     "name": "describe_capabilities",
+     "description": "What the editor and renderer support: element types, fit modes and limits",
+     "effect": "read"
+    },
+    {
+     "name": "list_templates",
+     "description": "Your templates",
+     "effect": "read"
+    },
+    {
+     "name": "get_template",
+     "description": "A template's full element tree",
+     "effect": "read"
+    },
+    {
+     "name": "get_template_variables",
+     "description": "The variables (payload keys) a template exposes",
+     "effect": "read"
+    },
+    {
+     "name": "list_gallery_templates",
+     "description": "Browse the starter gallery",
+     "effect": "read"
+    },
+    {
+     "name": "list_fonts",
+     "description": "Available fonts",
+     "effect": "read"
+    },
+    {
+     "name": "list_renders",
+     "description": "Your recent renders",
+     "effect": "read"
+    },
+    {
+     "name": "search_photos",
+     "description": "Search stock photos",
+     "effect": "read"
+    },
+    {
+     "name": "search_icons",
+     "description": "Search the icon library",
+     "effect": "read"
+    },
+    {
+     "name": "attach_image_from_url",
+     "description": "Pull in any external image by URL",
+     "effect": "write"
+    },
+    {
+     "name": "create_template",
+     "description": "New blank template at a given size",
+     "effect": "write"
+    },
+    {
+     "name": "duplicate_template",
+     "description": "Clone an existing template",
+     "effect": "write"
+    },
+    {
+     "name": "add_element",
+     "description": "Add a text, image, SVG or shape",
+     "effect": "write"
+    },
+    {
+     "name": "add_elements",
+     "description": "Add many elements in one call",
+     "effect": "write"
+    },
+    {
+     "name": "update_element",
+     "description": "Change any element's properties",
+     "effect": "write"
+    },
+    {
+     "name": "duplicate_element",
+     "description": "Clone an element",
+     "effect": "write"
+    },
+    {
+     "name": "reorder_element",
+     "description": "Change z-index or stacking order",
+     "effect": "write"
+    },
+    {
+     "name": "remove_element",
+     "description": "Delete an element",
+     "effect": "write"
+    },
+    {
+     "name": "update_page",
+     "description": "Page size, background and settings",
+     "effect": "write"
+    },
+    {
+     "name": "mark_as_variable",
+     "description": "Expose an element as a render variable (payload key)",
+     "effect": "write"
+    },
+    {
+     "name": "align_elements",
+     "description": "Align elements to the canvas",
+     "effect": "write"
+    },
+    {
+     "name": "stack_elements",
+     "description": "Stack in a row or column",
+     "effect": "write"
+    },
+    {
+     "name": "place_relative",
+     "description": "Position one element relative to another",
+     "effect": "write"
+    },
+    {
+     "name": "preview_image",
+     "description": "Free, ephemeral render the model can see while iterating",
+     "effect": "read"
+    },
+    {
+     "name": "generate_image",
+     "description": "Final saved render; returns a permanent URL (1 credit)",
+     "effect": "write"
+    },
+    {
+     "name": "generate_batch",
+     "description": "Many final images at once (billed per image)",
+     "effect": "write"
+    }
+   ],
+   "notes": "The official MCP page lists all 26 tools by group: discover and inspect, find assets, design and edit templates, lay out, and render. Only final renders spend credits: generate_image costs 1 credit and generate_batch 1 per image, with cache hits free; preview_image and every other tool are free. Discovery, listing, search and preview are read; template and element edits, image attachment and saved renders are write. Parameters are not published on the page, so none are listed."
   }
  }
 }

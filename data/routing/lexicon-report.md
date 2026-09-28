@@ -4,9 +4,9 @@ Lexicon version `eb58c1d81014`. Not approved for use yet: see the gates below.
 
 - Capabilities: 53; routing terms: 844 (641 curated, 203 doctrine); anti terms: 2
 - Doctrinal terms: 103 entries with 221 forms; action classes: 20 with 218 verbs
-- Providers profiled: 74, including 8 reviewed REST APIs from the app's contracts; tools profiled: 1116
+- Providers profiled: 75, including 8 reviewed REST APIs from the app's contracts; tools profiled: 1142
 - Documented tools TraceGrid withholds or blocks, left out: 18; account-management tools left unrouted: 46
-- Tool-mined candidate terms awaiting review: 16624; plumbing terms dropped: 17
+- Tool-mined candidate terms awaiting review: 16746; plumbing terms dropped: 17
 - Review sheet rows: 1032
 - Identifier patterns: arxiv_id, bill_number, cik, doi, email, isbn, linkedin_url, pmid, ticker
 
@@ -16,7 +16,7 @@ Lexicon version `eb58c1d81014`. Not approved for use yet: see the gates below.
 | --- | --- | --- |
 | Learning safeguards reviewed on this run | pass | The code's learning thresholds match the word and methodology policy (data/routing/policy.json) and stay within its limits. |
 | The lexicon is independent of the tool catalog | pass | Rebuilt with no tools at all, the lexicon keeps the same version: tools change only which tools serve a capability. |
-| Every connected tool maps to a capability | not yet | 28 connected providers; 6 without a tool list (chooseflow-mcp, creator-insights-mcp, opsbliss-mcp, paperguide-mcp, pressranger-mcp, scrapecreators-mcp); 0 unmapped tools. |
+| Every connected tool maps to a capability | not yet | 29 connected providers; 6 without a tool list (chooseflow-mcp, creator-insights-mcp, opsbliss-mcp, paperguide-mcp, pressranger-mcp, scrapecreators-mcp); 0 unmapped tools. |
 | Every capability has enough rated terms, including paraphrases | pass | At least 10 kept terms and 2 paraphrases each. Short: none. |
 | No heavy term spans unrelated domains | pass | Terms weighted 3 or more in two domains: none. |
 | Reviewers agree on every kept term | pass | 0 reviewed pairs whose reviewers disagree were left out; 0 curated or doctrinal terms the automatic raters dispute are kept and flagged for review. |
@@ -76,9 +76,9 @@ Lexicon version `eb58c1d81014`. Not approved for use yet: see the gates below.
 | `media.transcription` | 31 | 12 | 2 | 2 | anytospeech-mcp/transcription_create, anytospeech-mcp/transcription_summarize, anytospeech-mcp/podcast_from_file |
 | `media.speech` | 17 | 11 | 2 | 0 | narrateai-mcp/generate_narration_script, blitzreels-mcp/generation_voiceover_create, narrateai-mcp/narrate_video_full |
 | `media.video` | 38 | 10 | 2 | 0 | blitzreels-mcp/clips_create, blitzreels-mcp/clips_get, blitzreels-mcp/clips_manage |
-| `media.render` | 18 | 11 | 2 | 0 | crawlbase-mcp/crawl_screenshot, customjs-api/html-to-pdf, customjs-api/markdown-to-pdf |
+| `media.render` | 43 | 11 | 2 | 0 | crawlbase-mcp/crawl_screenshot, customjs-api/html-to-pdf, customjs-api/markdown-to-pdf |
 | `media.design_extraction` | 18 | 11 | 2 | 0 | miromiro-mcp/extract_design_tokens, miromiro-mcp/extract_svgs, miromiro-mcp/extract_fonts |
-| `media.social_content` | 8 | 10 | 2 | 0 | viralsky-mcp/generate_image, viralsky-api/generate-image, viralsky-api/generate-news |
+| `media.social_content` | 34 | 10 | 2 | 0 | viralsky-mcp/generate_image, pixeldrive-mcp/generate_image, viralsky-api/generate-image |
 | `media.voice_practice` | 24 | 10 | 2 | 0 | toughtongue-mcp/create_scenario, toughtongue-mcp/create_scenario_access_token, toughtongue-mcp/create_self_scenario_access_token |
 
 ## Providers needing attention

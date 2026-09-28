@@ -2658,6 +2658,127 @@
    "admin": [],
    "withheld": []
   },
+  "pixeldrive-mcp": {
+   "status": "catalog",
+   "kind": "mcp",
+   "toolList": true,
+   "namespace": null,
+   "primary": [
+    "media.render",
+    "media.social_content"
+   ],
+   "capabilities": [
+    "media.render",
+    "media.social_content"
+   ],
+   "tools": {
+    "describe_capabilities": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "list_templates": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "get_template": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "get_template_variables": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "list_gallery_templates": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "list_fonts": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "list_renders": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "search_photos": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "search_icons": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "attach_image_from_url": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "create_template": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "duplicate_template": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "add_element": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "add_elements": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "update_element": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "duplicate_element": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "reorder_element": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "remove_element": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "update_page": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "mark_as_variable": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "align_elements": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "stack_elements": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "place_relative": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "preview_image": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    },
+    "generate_image": {
+     "media.social_content": 5.0
+    },
+    "generate_batch": {
+     "media.render": 3.0,
+     "media.social_content": 3.0
+    }
+   },
+   "admin": [],
+   "withheld": []
+  },
   "pressranger-mcp": {
    "status": "catalog",
    "kind": "mcp",
@@ -5223,12 +5344,63 @@
    "customjs-mcp/customjs_run_code",
    "customjs-pages/list-pages",
    "customjs-pages/update-page",
-   "customjs-pages/upload-page"
+   "customjs-pages/upload-page",
+   "pixeldrive-mcp/add_element",
+   "pixeldrive-mcp/add_elements",
+   "pixeldrive-mcp/align_elements",
+   "pixeldrive-mcp/attach_image_from_url",
+   "pixeldrive-mcp/create_template",
+   "pixeldrive-mcp/describe_capabilities",
+   "pixeldrive-mcp/duplicate_element",
+   "pixeldrive-mcp/duplicate_template",
+   "pixeldrive-mcp/generate_batch",
+   "pixeldrive-mcp/get_template",
+   "pixeldrive-mcp/get_template_variables",
+   "pixeldrive-mcp/list_fonts",
+   "pixeldrive-mcp/list_gallery_templates",
+   "pixeldrive-mcp/list_renders",
+   "pixeldrive-mcp/list_templates",
+   "pixeldrive-mcp/mark_as_variable",
+   "pixeldrive-mcp/place_relative",
+   "pixeldrive-mcp/preview_image",
+   "pixeldrive-mcp/remove_element",
+   "pixeldrive-mcp/reorder_element",
+   "pixeldrive-mcp/search_icons",
+   "pixeldrive-mcp/search_photos",
+   "pixeldrive-mcp/stack_elements",
+   "pixeldrive-mcp/update_element",
+   "pixeldrive-mcp/update_page"
   ],
   "media.social_content": [
    "viralsky-mcp/generate_image",
+   "pixeldrive-mcp/generate_image",
    "viralsky-api/generate-image",
    "viralsky-api/generate-news",
+   "pixeldrive-mcp/add_element",
+   "pixeldrive-mcp/add_elements",
+   "pixeldrive-mcp/align_elements",
+   "pixeldrive-mcp/attach_image_from_url",
+   "pixeldrive-mcp/create_template",
+   "pixeldrive-mcp/describe_capabilities",
+   "pixeldrive-mcp/duplicate_element",
+   "pixeldrive-mcp/duplicate_template",
+   "pixeldrive-mcp/generate_batch",
+   "pixeldrive-mcp/get_template",
+   "pixeldrive-mcp/get_template_variables",
+   "pixeldrive-mcp/list_fonts",
+   "pixeldrive-mcp/list_gallery_templates",
+   "pixeldrive-mcp/list_renders",
+   "pixeldrive-mcp/list_templates",
+   "pixeldrive-mcp/mark_as_variable",
+   "pixeldrive-mcp/place_relative",
+   "pixeldrive-mcp/preview_image",
+   "pixeldrive-mcp/remove_element",
+   "pixeldrive-mcp/reorder_element",
+   "pixeldrive-mcp/search_icons",
+   "pixeldrive-mcp/search_photos",
+   "pixeldrive-mcp/stack_elements",
+   "pixeldrive-mcp/update_element",
+   "pixeldrive-mcp/update_page",
    "viralsky-api/generate-ideas",
    "viralsky-api/generate-thread",
    "viralsky-mcp/generate_ideas",

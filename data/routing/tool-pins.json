@@ -18,6 +18,16 @@
         "web.browser_session",
         "web.proxy_read"
       ]
+    },
+    "pixeldrive-mcp": {
+      "primary": [
+        "media.render",
+        "media.social_content"
+      ],
+      "only": [
+        "media.render",
+        "media.social_content"
+      ]
     }
   }
 }

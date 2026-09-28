@@ -2,6 +2,177 @@
  "note": "Generated from lib/tracegrid/provider-catalog.ts by scripts/export-routing-providers.ts; do not edit. MCP tool lists are the documented tools in tool-catalog.json that the app would expose; tools the app withholds are listed as withheld.",
  "providers": [
   {
+   "id": "pixeldrive-mcp",
+   "name": "PixelDrive MCP",
+   "kind": "mcp",
+   "description": "Templates, image assets and rendering through the documented Streamable HTTP server. Uses the app-granted Bearer token. Rendering and template changes require authorized tasks; adding this option does not connect it.",
+   "agentIds": [
+    "a8",
+    "a12"
+   ],
+   "toolList": true,
+   "documented": 26,
+   "tools": [
+    {
+     "name": "describe_capabilities",
+     "title": "describe_capabilities",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_templates",
+     "title": "list_templates",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_template",
+     "title": "get_template",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_template_variables",
+     "title": "get_template_variables",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_gallery_templates",
+     "title": "list_gallery_templates",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_fonts",
+     "title": "list_fonts",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_renders",
+     "title": "list_renders",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_photos",
+     "title": "search_photos",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_icons",
+     "title": "search_icons",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "attach_image_from_url",
+     "title": "attach_image_from_url",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "create_template",
+     "title": "create_template",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "duplicate_template",
+     "title": "duplicate_template",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "add_element",
+     "title": "add_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "add_elements",
+     "title": "add_elements",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "update_element",
+     "title": "update_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "duplicate_element",
+     "title": "duplicate_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "reorder_element",
+     "title": "reorder_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "remove_element",
+     "title": "remove_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "update_page",
+     "title": "update_page",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "mark_as_variable",
+     "title": "mark_as_variable",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "align_elements",
+     "title": "align_elements",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "stack_elements",
+     "title": "stack_elements",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "place_relative",
+     "title": "place_relative",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "preview_image",
+     "title": "preview_image",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "generate_image",
+     "title": "generate_image",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generate_batch",
+     "title": "generate_batch",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
    "id": "miromiro-mcp",
    "name": "MiroMiro MCP",
    "kind": "mcp",
@@ -679,7 +850,7 @@
    "id": "notte-mcp",
    "name": "Notte MCP",
    "kind": "mcp",
-   "description": "Backup web collector after rtrvr fails, and the reader for a proxy or a page that is hard to navigate. Cloud browser sessions at the supplied MCP URL. The worker sends Authorization: Bearer from NOTTE_API_KEY. Tools appear after discovery. A call by an agent records the grant unless that agent’s permission was revoked.",
+   "description": "Backup web collector after rtrvr fails, and the reader for a proxy or a page that is hard to navigate. Cloud browser sessions at the supplied MCP URL. The app sends Authorization: Bearer from its NOTTE_API_KEY grant. Tools appear after discovery. A call by an agent records the grant unless that agent’s permission was revoked.",
    "agentIds": [
     "a3",
     "a8"
@@ -1021,7 +1192,7 @@
    "id": "sitebeacon-api",
    "name": "SiteBeacon API",
    "kind": "api",
-   "description": "Lead search, stored results, CRM and outreach drafts from the reviewed SiteBeacon REST API. The local npx package is not spawned. Search: 2 credits; analysis: 1; AI visibility: 3. Account checks and stored reads are free. The 3-minute website audit needs a longer-running worker and is unavailable.",
+   "description": "Lead search, stored results, CRM and outreach drafts from the reviewed SiteBeacon REST API. The local npx package is not spawned. Search: 2 credits; analysis: 1; AI visibility: 3. Account checks and stored reads are free. The 3-minute website audit runs longer than a TraceGrid request allows and is unavailable.",
    "agentIds": [
     "a5",
     "a7"
@@ -1355,7 +1526,7 @@
     },
     {
      "name": "website-audit",
-     "title": "Website audit · unavailable: requires a 3-minute worker",
+     "title": "Website audit · unavailable: runs longer than a TraceGrid request allows",
      "effect": "unknown",
      "available": false,
      "parameters": [
@@ -1436,7 +1607,7 @@
    "id": "rival-ads-mcp",
    "name": "Rival Ads MCP",
    "kind": "mcp",
-   "description": "Competitor monitors, projects, ad movement, and swipe files. The worker sends Authorization: Bearer from RIVAL_ADS_API_KEY. Tools appear after discovery.",
+   "description": "Competitor monitors, projects, ad movement, and swipe files. The app sends Authorization: Bearer from its RIVAL_ADDS_API_KEY grant. Tools appear after discovery.",
    "agentIds": [
     "a7"
    ],
@@ -2038,7 +2209,7 @@
    "id": "tracetify-mcp",
    "name": "Tracetify MCP",
    "kind": "mcp",
-   "description": "Growth reports, Search Console, audits, and SEO research. The worker sends Authorization: Bearer from TRACETIFY_API_KEY. The npx package is not spawned. Reading reports is free. Traces, unlocks, audits, and research spend credits and need an approved task.",
+   "description": "Growth reports, Search Console, audits, and SEO research. The app sends Authorization: Bearer from its TRACETIFY_API_KEY grant. The npx package is not spawned. Reading reports is free. Traces, unlocks, audits, and research spend credits and need an approved task.",
    "agentIds": [
     "a7"
    ],

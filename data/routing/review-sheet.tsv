@@ -630,9 +630,9 @@ fin.quotes	crypto	3.55	0.78	candidate	no	tool:alpha-vantage-mcp/CURRENCY_EXCHANG
 fin.quotes	equity	3.51	0.85	candidate	no	tool:tiingo-mcp/get_boats_prices; tool:tiingo-mcp/get_boats_snapshot; tool:tiingo-mcp/get_equity_intraday_prices				
 fin.quotes	crypto ticker	3.50	0.87	candidate	no	tool:tiingo-mcp/get_crypto_metadata; tool:tiingo-mcp/get_crypto_prices; tool:tiingo-mcp/get_crypto_quote				
 fin.quotes	bond	3.49	0.55	candidate	no	tool:marketstack-mcp/get_bond_info; tool:marketstack-mcp/list_bonds_countries				
-fin.quotes	stock	3.48	0.91	candidate	no	tool:marketstack-mcp/get_dividends_data; tool:marketstack-mcp/get_end_of_day_data; tool:marketstack-mcp/get_exchange_details				
 fin.quotes	yield	3.48	0.91	candidate	no	tool:tiingo-mcp/get_crypto_yield_platforms; tool:tiingo-mcp/get_crypto_yield_pools; tool:tiingo-mcp/get_crypto_yield_ticks				
 fin.quotes	quote	3.42	1.00	candidate	no	tool:tiingo-mcp/get_crypto_quote; tool:tiingo-mcp/get_forex_quote; tool:tiingo-mcp/get_forex_quotes				
+fin.quotes	stock	3.42	1.00	candidate	no	tool:marketstack-mcp/get_dividends_data; tool:marketstack-mcp/get_end_of_day_data; tool:marketstack-mcp/get_exchange_details				
 fin.quotes	bitcoin	4.00	0.00	curated	no	seed				
 fin.quotes	commodity price	4.00	0.00	curated	no	seed				
 fin.quotes	crypto price	4.00	0.00	curated	no	seed				
@@ -664,7 +664,7 @@ fin.technicals	technical indicator	4.00	0.00	curated	no	seed
 fin.technicals	time series	4.00	0.00	curated	no	seed				
 fin.technicals	volatility	4.00	0.00	curated	no	seed				
 fin.fundamentals	crypto	3.55	0.78	candidate	no	tool:mcprice-mcp/crypto_funding_rates; tool:mcprice-mcp/crypto_top_movers; tool:mcprice-mcp/market_overview				
-fin.fundamentals	stock	3.48	0.91	candidate	no	tool:marketstack-mcp/get_dividends_data; tool:mcprice-mcp/price_snapshot; tool:mcprice-mcp/stock_correlation				
+fin.fundamentals	stock	3.42	1.00	candidate	no	tool:marketstack-mcp/get_dividends_data; tool:mcprice-mcp/price_snapshot; tool:mcprice-mcp/stock_correlation				
 fin.fundamentals	eps estimate	3.17	0.87	candidate	no	tool:mcprice-mcp/earnings_calendar; tool:world-intel-mcp/intel_earnings_calendar				
 fin.fundamentals	dividend data	3.16	1.09	candidate	no	tool:marketstack-mcp/get_dividends_data				
 fin.fundamentals	dividend yield	3.16	1.09	candidate	no	tool:tiingo-mcp/get_dividend_yield				
@@ -956,6 +956,7 @@ media.video	make a video from	3.67	0.47	curated	no	paraphrase
 media.video	produce a short clip	3.67	0.47	curated	no	paraphrase				
 media.render	html page	4.00	0.00	candidate	no	tool:crawlbase-mcp/crawl_screenshot; tool:customjs-mcp/customjs_delete_html_page; tool:customjs-mcp/customjs_host_html_page				
 media.render	hosted	3.50	0.87	candidate	no	tool:customjs-mcp/customjs_delete_html_page; tool:customjs-mcp/customjs_list_html_pages; tool:customjs-pages/list-pages				
+media.render	render	3.48	0.91	candidate	no	tool:pixeldrive-mcp/list_renders; tool:pixeldrive-mcp/mark_as_variable; tool:pixeldrive-mcp/preview_image				
 media.render	html	3.38	1.08	candidate	no	tool:crawlbase-mcp/crawl_screenshot; tool:customjs-api/html-to-pdf; tool:customjs-mcp/customjs_delete_html_page				
 media.render	capture	3.17	0.87	candidate	no	tool:customjs-api/screenshot; tool:customjs-mcp/customjs_screenshot				
 media.render	hosted html	3.17	0.87	candidate	no	tool:customjs-pages/list-pages; tool:customjs-pages/update-page				
@@ -963,7 +964,6 @@ media.render	hosted page	3.17	0.87	candidate	no	tool:customjs-mcp/customjs_delet
 media.render	markdown	3.09	0.98	candidate	no	tool:customjs-api/markdown-to-pdf; tool:customjs-mcp/customjs_markdown_to_pdf				
 media.render	crawl screenshot	2.83	1.19	candidate	no	tool:crawlbase-mcp/crawl_screenshot				
 media.render	host html	2.83	1.19	candidate	no	tool:customjs-mcp/customjs_host_html_page				
-media.render	host html page	2.83	1.19	candidate	no	tool:customjs-mcp/customjs_host_html_page				
 media.render	document conversion	4.00	0.00	curated	no	seed				
 media.render	generate pdf	4.00	0.00	curated	no	seed				
 media.render	html rendering	4.00	0.00	curated	no	seed				
@@ -999,11 +999,11 @@ media.social_content	equivalent post	3.00	1.00	candidate	no	tool:viralsky-mcp/ge
 media.social_content	generation rest	3.00	1.00	candidate	no	tool:viralsky-mcp/generate_image; tool:viralsky-mcp/generate_news; tool:viralsky-mcp/generate_thread				
 media.social_content	news generation	2.83	1.19	candidate	no	tool:viralsky-mcp/generate_news				
 media.social_content	thread generation	2.83	1.19	candidate	no	tool:viralsky-mcp/generate_thread				
+media.social_content	attach image	2.66	1.05	candidate	no	tool:pixeldrive-mcp/attach_image_from_url				
+media.social_content	preview image	2.66	1.05	candidate	no	tool:pixeldrive-mcp/preview_image				
 media.social_content	facebook	2.49	0.89	candidate	no	tool:viralsky-api/generate-thread; tool:viralsky-mcp/generate_thread				
 media.social_content	twitter linkedin	2.33	1.00	candidate	no	tool:viralsky-mcp/generate_thread				
-media.social_content	linkedin facebook	2.08	1.16	candidate	no	tool:viralsky-mcp/generate_thread				
-media.social_content	gemini	1.81	1.23	candidate	no	tool:viralsky-api/generate-thread				
-media.social_content	linkedin	1.77	1.12	candidate	no	tool:viralsky-api/generate-thread; tool:viralsky-mcp/generate_thread				
+media.social_content	external image	2.16	0.71	candidate	no	tool:pixeldrive-mcp/attach_image_from_url				
 media.social_content	content calendar	4.00	0.00	curated	no	seed				
 media.social_content	content idea	4.00	0.00	curated	no	seed				
 media.social_content	generate image	4.00	0.00	curated	no	seed				
