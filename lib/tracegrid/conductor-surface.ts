@@ -13,7 +13,7 @@ export function conductorIsLive(run: ConductorRun | undefined): boolean {
   return Boolean(run && running.has(run.status));
 }
 
-export type ConductorAssignment = { id: string; agentId: string; agentName: string; requirement: string; status: string; tools: number };
+export type ConductorAssignment = { id: string; agentId: string; agentName: string; requirement: string; status: string; tools: number; splitOps?: { first: number; second: number } };
 
 /** Collection tasks the Mission Conductor has assigned. Specialists do not assign themselves. */
 export function conductorAssignments(run: ConductorRun | undefined): ConductorAssignment[] {
@@ -25,6 +25,7 @@ export function conductorAssignments(run: ConductorRun | undefined): ConductorAs
     requirement: agent.task,
     status: agent.status,
     tools: agent.toolIds.length,
+    ...(agent.splitOps ? { splitOps: { first: agent.splitOps.first.length, second: agent.splitOps.second.length } } : {}),
   }));
 }
 

@@ -18,7 +18,7 @@ const LiveSignalTriage = () => {
             <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
             <h3 className="text-sm font-medium text-white">Live Signal Triage</h3>
           </div>
-          <p className="text-xs text-slate-500 mt-1">Returns awaiting the Mission Conductor's validation</p>
+          <p className="text-xs text-slate-500 mt-1">Returns awaiting the Mission Conductor&apos;s validation</p>
         </div>
         <SafeIcon name="Activity" size={17} className="text-cyan-400" />
       </div>

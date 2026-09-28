@@ -9,7 +9,7 @@ function SuggestionMark({mission,field}){
  if(!isAutoField(mission,field)&&!isChatField(mission,field))return null;
  return <span data-suggested-mission="true" className="shrink-0 text-xs font-normal text-violet-300">{SUGGESTED_MISSION_LABEL}</span>;
 }
-export function MissionSettings({mission,updateField,updateDraft}){
+export function MissionSettings({mission,updateField,updateDraft,afterDescription}){
  const confidence=mission.confidence;
  return <section aria-label="Mission settings" className="space-y-6 rounded-3xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-8"><div className="flex items-center gap-3"><Settings2 className="h-5 w-5 text-violet-300"/><div><h2 className="text-xs font-black uppercase tracking-[0.2em] text-white">Mission settings</h2><p className="mt-1 text-xs text-slate-400">Define objective boundaries and specific intelligence requirements.</p></div></div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -30,6 +30,8 @@ export function MissionSettings({mission,updateField,updateDraft}){
               </div>
               <SourceFieldHint mission={mission} field="description" updateDraft={updateDraft} />
             </div>
+
+            {afterDescription&&<div className="space-y-5 md:col-span-2">{afterDescription}</div>}
 
             <div className="space-y-4">
               <label className="block text-sm font-medium text-slate-300">Priority Level</label>

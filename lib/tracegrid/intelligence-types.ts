@@ -1,3 +1,4 @@
+import { SOURCE_TEXT_LIMIT } from './intake/source-content';
 import { z } from "zod";
 import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
 import { featureIds, sourceSchema } from './conductor/contracts';
@@ -20,7 +21,7 @@ export const missionDraftSchema = z.object({
   skillAssignments: missionSkillAssignmentsSchema.optional(),
   timeZone: z.string().max(100).refine(value => { try { new Intl.DateTimeFormat('en', {timeZone:value}); return true; } catch { return false; } }, 'Choose a valid time zone.').optional(),
   features: z.record(z.boolean()).refine(value => Object.keys(value).every(key => (featureIds as readonly string[]).includes(key)), 'Select supported analytical outputs.').optional(),
-  supportingMaterial: z.string().max(60000).optional(),
+  supportingMaterial: z.string().max(SOURCE_TEXT_LIMIT).optional(),
   // Historical lists remain readable; new preparation and writes enforce five.
   keywords: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
   searchTargets: searchTargetsSchema.optional(),

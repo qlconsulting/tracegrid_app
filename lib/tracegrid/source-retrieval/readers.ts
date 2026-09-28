@@ -1,3 +1,4 @@
+import { prepareSourceContent, type SourceCoverage } from '../intake/source-content';
 import 'server-only';
 import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
@@ -49,16 +50,16 @@ export function selectPublicReader(state: RuntimeState, provider: SourceProvider
 }
 const interstitial = /(?:access denied|just a moment|attention required|verify (?:that )?you are human|checking your browser|captcha|sign in to (?:continue|view|access)|log in to (?:continue|view|access)|enable javascript and cookies|authentication required)/i;
 export function readablePageText(text: string, title = '') {
-  if (text.length > 60000) throw new UnreadablePage('The page exceeds 60,000 characters; no content was silently truncated.');
+  if (text.length > 10 * 1024 * 1024) throw new UnreadablePage('The page exceeds the bounded extraction size. Supply a focused section.');
   const value = text.replace(/\u0000/g, '').trim();
   if (value.length < 100 || interstitial.test(title) || interstitial.test(value.slice(0, 600))) throw new UnreadablePage('The provider returned insufficient page text or a login, CAPTCHA or access interstitial.');
   return value;
 }
-export function extractPageHtml(html: string): { name: string; text: string; pageType: 'article' | 'collection' | 'page'; publishedAt?: string } {
+export function extractPageHtml(html: string): { name: string; text: string; coverage?: SourceCoverage; pageType: 'article' | 'collection' | 'page'; publishedAt?: string } {
   const { document } = parseHTML(html);
   const name = (document.querySelector('meta[property="og:title"]')?.getAttribute('content') || document.title || '').trim();
   if (!name || interstitial.test(name) || document.querySelector('input[type="password"],iframe[src*="captcha"],form[action*="login"]')) throw new UnreadablePage('The page is a login, access interstitial or lacks readable page metadata.');
-  const article = new Readability(document as unknown as Document).parse();
+  const article = new Readability(document.cloneNode(true) as unknown as Document).parse();
   const main = document.querySelector('main,[role="main"],article') || document.body;
   if (!main) throw new UnreadablePage('No page body was returned.');
   main.querySelectorAll('script,style,noscript,iframe,svg,canvas,nav,footer,form,button,aside,[hidden],[aria-hidden="true"]').forEach(node => node.remove());
@@ -66,7 +67,7 @@ export function extractPageHtml(html: string): { name: string; text: string; pag
   const fallbackText = (main.textContent || '').split('\n').map(line => line.replace(/[\t\r ]+/g, ' ').trim()).filter(Boolean).join('\n\n');
   const text = readablePageText(article?.textContent?.trim() || fallbackText, name);
   const published = document.querySelector('meta[property="article:published_time"]')?.getAttribute('content');
-  return { name: name.slice(0, 300), text, pageType: document.querySelector('meta[property="og:type"]')?.getAttribute('content') === 'article' ? 'article' : document.querySelectorAll('article').length > 1 ? 'collection' : 'page', ...(published && Number.isFinite(Date.parse(published)) ? { publishedAt: new Date(published).toISOString() } : {}) };
+  return { name: name.slice(0, 300), ...prepareSourceContent(text), pageType: document.querySelector('meta[property="og:type"]')?.getAttribute('content') === 'article' ? 'article' : document.querySelectorAll('article').length > 1 ? 'collection' : 'page', ...(published && Number.isFinite(Date.parse(published)) ? { publishedAt: new Date(published).toISOString() } : {}) };
 }
 function rawPage(data: unknown, provider?: SourceProvider): Record<string, unknown> {
   let value: any = data;
@@ -102,7 +103,7 @@ export async function parseBrowserPage(data: unknown, requested: string, expecte
   const resolved = publicSourceUrl(final); await checkUrl(resolved);
   if (resolved.href !== expectedFinal || page.url && publicSourceUrl(String(page.url)).href !== requested && publicSourceUrl(String(page.url)).href !== expectedFinal) throw new UnreadablePage('The browser returned a different page or an unverified redirect.');
   const content = typeof page.html === 'string' ? extractPageHtml(page.html) : { name: String(page.title ?? page.name ?? '').trim(), text: readablePageText(typeof page.textContent === 'string' ? page.textContent : typeof page.markdown === 'string' ? page.markdown : typeof page.text === 'string' ? page.text : '', String(page.title ?? page.name ?? '')), pageType: 'page' as const };
-  const parsed = retrievedSourceSchema.safeParse({ ...content, url: requested, resolvedUrl: resolved.href, retrievedAt: new Date().toISOString(), ...(typeof page.mimeType === 'string' ? { mimeType: page.mimeType } : {}) });
+  const parsed = retrievedSourceSchema.safeParse({ ...content, ...(!('coverage' in content) ? prepareSourceContent(content.text) : {}), url: requested, resolvedUrl: resolved.href, retrievedAt: new Date().toISOString(), ...(typeof page.mimeType === 'string' ? { mimeType: page.mimeType } : {}) });
   if (!parsed.success) throw new UnreadablePage('The browser page does not satisfy the readable-source contract.');
   return parsed.data;
 }

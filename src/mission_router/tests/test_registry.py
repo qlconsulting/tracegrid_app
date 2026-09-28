@@ -11,15 +11,15 @@ class RegistryTest(unittest.TestCase):
         self.registry = load_registry()
 
     def test_the_shared_registry_loads_with_every_server_domain_and_agent(self) -> None:
-        self.assertEqual(len(self.registry.servers), 66)
+        self.assertEqual(len(self.registry.servers), 67)
         self.assertEqual(len(self.registry.domains), 12)
         self.assertEqual([agent.id for agent in self.registry.agents], [f"a{index}" for index in range(1, 13)])
-        self.assertEqual(sum(server.status == "catalog" for server in self.registry.servers), 20)
+        self.assertEqual(sum(server.status == "catalog" for server in self.registry.servers), 21)
         self.assertEqual([server.id for server in self.registry.servers if server.status == "blocked"], ["libgen-mcp"])
 
     def test_specialists_see_only_their_cluster_and_the_conductor_sees_every_assignable_server(self) -> None:
         conductor = {server.id for server in self.registry.cluster("a1")}
-        self.assertEqual(len(conductor), 65)
+        self.assertEqual(len(conductor), 66)
         self.assertNotIn("libgen-mcp", conductor)
         research = {server.id for server in self.registry.cluster("a7")}
         self.assertIn("sec-edgar-xbrlkit", research)

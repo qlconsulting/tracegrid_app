@@ -27,7 +27,7 @@ Do not enter this scope while saving instructions. Do not enter it on a daily sc
 
 Before any create or delete:
 - Confirm the request is specifically to activate or reallocate monitors, not merely to save these instructions.
-- Confirm RIVAL_ADS_API_KEY is available to TraceGrid as Authorization: Bearer. If it is missing, stop. Create nothing and delete nothing.
+- Confirm RIVAL_ADDS_API_KEY, the Rival Ads secret as granted (misspelled), is available to TraceGrid as Authorization: Bearer. If it is missing, stop. Create nothing and delete nothing.
 - Sign in to TraceGrid as an administrator.
 
 Activation, once explicitly requested:

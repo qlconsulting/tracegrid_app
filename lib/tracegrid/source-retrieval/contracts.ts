@@ -1,5 +1,7 @@
+import { SOURCE_TEXT_LIMIT, sourceCoverageSchema } from '../intake/source-content';
 import { z } from 'zod';
 import type { Caller } from '../conductor/contracts';
+import { PROTOCOL } from '../conductor/protocol';
 
 const id = z.string().min(1).max(200);
 export const browserAttemptSchema = z.object({
@@ -19,13 +21,17 @@ function orderedAttempts(order: readonly (typeof webBrowserOrder[number])[]) {
   });
 }
 const attempts = orderedAttempts(webBrowserOrder);
-export const browserProvenanceSchema = z.object({ requestId: z.string().uuid(), attempts: attempts.refine(items => items.length >= 1 && items.at(-1)?.status === 'succeeded' && items.filter(item => item.status === 'succeeded').length === 1, 'Source provenance must end in one successful retrieval.') }).strict();
+export const retrievalParticipantSchema = browserAttemptSchema.innerType().pick({ status:true, agentId:true, invocationId:true, startedAt:true, finishedAt:true });
+export const browserProvenanceSchema = z.object({ requestId: z.string().uuid(), attempts: attempts.default([]), receipt: z.string().regex(/^[a-f0-9]{64}$/).optional(), participants: z.array(retrievalParticipantSchema).max(4).optional() }).strict().superRefine((value,ctx)=>{
+  const valid=value.receipt ? value.attempts.length===0 && Boolean(value.participants?.length) : !value.participants && value.attempts.length>=1 && value.attempts.at(-1)?.status==='succeeded' && value.attempts.filter(item=>item.status==='succeeded').length===1;
+  if(!valid)ctx.addIssue({code:'custom',message:'Source provenance requires a saved receipt or one successful retrieval.'});
+});
 export const retrievedSourceSchema = z.object({
-  name: z.string().trim().min(1).max(300), text: z.string().trim().min(20).max(60000), url: z.string().url(), resolvedUrl: z.string().url(), retrievedAt: z.string().datetime(),
+  name: z.string().trim().min(1).max(300), text: z.string().trim().min(20).max(SOURCE_TEXT_LIMIT), coverage: sourceCoverageSchema.optional(), url: z.string().url(), resolvedUrl: z.string().url(), retrievedAt: z.string().datetime(),
   mimeType: z.string().max(150).optional(), publishedAt: z.string().datetime().optional(), pageType: z.enum(['article', 'collection', 'page', 'document', 'text']).optional(),
 }).strict();
 function sourceResponseSchema(attempts: ReturnType<typeof orderedAttempts>) { return z.object({
-  protocol: z.literal('stratsight-conductor-v1'), requestId: z.string().uuid(), status: z.enum(['retrieved', 'failed', 'blocked', 'indeterminate']),
+  protocol: z.literal(PROTOCOL), requestId: z.string().uuid(), status: z.enum(['retrieved', 'failed', 'blocked', 'indeterminate']),
   direct: z.object({ status: z.enum(['retrieved', 'unreadable', 'rejected']), detail: z.string().max(1000).optional() }).strict().optional(),
   attempts, blockers: z.array(z.string().min(1).max(1000)).max(10), source: retrievedSourceSchema.optional(),
 }).strict().superRefine((result, ctx) => {

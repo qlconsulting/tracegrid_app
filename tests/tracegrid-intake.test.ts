@@ -16,7 +16,7 @@ test('model supplied descriptors are grounded against their declared corpus and 
 });
 test('reference extraction preserves bounded text and rejects unsupported or oversized inputs',async()=>{
  const text='The public agency published a report describing maintenance schedules and alternate routes for ferry passengers in September 2026.';
- assert.equal(extractDirectText(text).text,text);assert.throws(()=>extractDirectText('too short'),/too little readable text/);assert.throws(()=>extractDirectText('x'.repeat(60001)),/exceeds 60,000/);
+ assert.equal(extractDirectText(text).text,text);assert.throws(()=>extractDirectText('too short'),/too little readable text/);assert.equal(extractDirectText('x'.repeat(60001)).text.length,60001);
  const file={name:'reference.txt',size:Buffer.byteLength(text),arrayBuffer:async()=>new TextEncoder().encode(text).buffer};const source=await extractReferenceFile(file);assert.equal(source.kind,'file');assert.equal(source.extractionMethod,'document-text');assert.equal(source.text,text);await assert.rejects(()=>extractReferenceFile({name:'reference.exe',size:4,arrayBuffer:async()=>new ArrayBuffer(4)}),/PDF, DOCX, PPTX, TXT, MD or CSV/);
 });
 test('changing grounded intake or source inputs changes the preparation receipt digest',()=>{

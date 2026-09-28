@@ -1,3 +1,4 @@
+import { administrativeView, customerRegistry } from './customer-view';
 import { randomUUID } from "node:crypto";
 import { grantCalledTool } from "./call-grant";
 import { authorizeTask, requireAccount, requireAdministrator } from "./engine";
@@ -8,7 +9,6 @@ import { workspaceSchema, workspacePatchSchema, type Commit, type Completion, ty
 import { authorizeDestination } from "./network";
 import { CONDUCTOR_ID, configurationDigest, conductorMethod, learningEntry, readLearningScope, reviewMethod, reviewReceipt, toolMethod, type LearningRepository, type Methodology, type CognitiveRun } from './learning';
 import { safeFailure, sanitize } from './sanitize';
-import { netlifySourceSchema, type NetlifySource } from '../netlify-settings';
 import { agentSkillsSchema, hasKnownSkillAgents, resolveAgentConfiguration, type SkillScope } from '../skills';
 import { applyConductorFoundation } from '../governance/foundation';
 import { agentMayUse, connectionScope, providerAccessView } from '../tool-access';
@@ -97,11 +97,12 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       for(const retrieval of state.sourceRetrievals??[])if(owns(retrieval.caller))missionIds.add(retrieval.id);
       const visible = completed.filter(item => missionIds.has(item.invocation.missionId));
       const running = state.invocations.filter(item => item.status === "running" && missionIds.has(item.missionId));
-      return { activeMissionId:state.workspace.activeMissionId??null, connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, providerAccess: providerAccessView(state), cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: ownedRuns.slice(-100).reverse().map(projectedRun), sourceRetrievals: (state.sourceRetrievals??[]).filter(record=>owns(record.caller)).slice(-100).reverse().map(record=>projectedSource(state,record)),
+      const registry = { activeMissionId:state.workspace.activeMissionId??null, connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, providerAccess: providerAccessView(state), cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: ownedRuns.slice(-100).reverse().map(projectedRun), sourceRetrievals: (state.sourceRetrievals??[]).filter(record=>owns(record.caller)).slice(-100).reverse().map(record=>projectedSource(state,record)),
         agents: state.agents.map(({ id, name, role }) => ({ id, name, role })),
         missions: state.missions.filter(item => missionIds.has(item.id)).map(({ id, name, specification }) => ({ id, name: specification?.name || name })),
         tasks: state.tasks.filter(item => missionIds.has(item.missionId)).map(({ id, missionId, agentId, connectionId, toolId, status }) => ({ id, missionId, agentId, connectionId, toolId, status })),
         invocations: [...running, ...visible.map(item => item.invocation)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)), evidence: visible.flatMap(item => item.evidence).map(item=>reviewedEvidence(state,item)), handoffs: visible.map(item => item.handoff) };
+      return administrativeView(actor) ? registry : customerRegistry(registry);
     },
     async reviewLearning(expected, actor) {
       await flushLearning(); const state = (await journal.head()).state;
@@ -294,16 +295,6 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       } catch(error) {
         const failure=safeFailure(error);if(['storage_unavailable','audit_unavailable'].includes(failure.code)){try{await atomic('workspace-persistence-failure',state=>{(state.workspaceAudits??=[]).push({id:randomUUID(),type:'persistence-failure',at:new Date().toISOString(),actor:actor.email,missionId:state.workspace.activeMissionId??undefined,message:failure.message.slice(0,2000)});return {value:undefined};});}catch{/* The journal may be unavailable; the caller still retains its recoverable draft. */}throw new RuntimeFailure('storage_unavailable','TraceGrid could not persist the workspace change. The active mission was not reset or closed; keep the recoverable draft and reconcile persistence before continuing.',503);}throw error;
       }
-    },
-    async netlifySource(actor: Identity): Promise<NetlifySource | null> {
-      requireAdministrator(actor);
-      return (await journal.head()).state.netlifySource ?? null;
-    },
-    async saveNetlifySource(input: NetlifySource | null, actor: Identity) {
-      requireAdministrator(actor);
-      const source = input === null ? null : netlifySourceSchema.parse(input) as NetlifySource;
-      await atomic('configure-netlify-source', state => { state.netlifySource = source; return { value: undefined }; });
-      return source;
     },
     async approvedOrigins() { return (await journal.head()).state.approvedOrigins; },
     async approveOrigin(input: string, actor: Identity) {

@@ -7,6 +7,7 @@ import { toolMethod, reviewReceipt } from './learning';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { initialEvidenceGovernance } from '../source-governance';
 import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
+import { MISSION_TOOL_CONTAINMENT_NAME, missionToolContainmentViolation } from '../governance/mission-tool-containment';
 
 export function requireAdministrator(identity: Identity): void {
   if (identity.role !== "administrator" || !chosenAdministratorEmail(identity.email)) throw new RuntimeFailure("permission_denied", "Only a chosen TraceGrid administrator can change this configuration.", 403);
@@ -33,7 +34,10 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   if (connection.health !== "Connected" || !connection.lastCheckedAt) throw new RuntimeFailure("not_configured", "The connection needs a successful live capability check before execution.");
   validateArguments(tool.inputSchema, task.arguments);
   if (task.purpose === "harmless-test" && (tool.effect !== "read" || !tool.approvedForHarmlessTest)) throw new RuntimeFailure("approval_required", "A harmless test requires a reviewed read-only tool.", 403);
-  if (tool.effect !== "read" && !(task.purpose === 'source-retrieval' && reviewedPublicPageRead(connection,tool,task.arguments))) {
+  const reviewedRead = task.purpose === 'source-retrieval' && reviewedPublicPageRead(connection,tool,task.arguments);
+  const contained = missionToolContainmentViolation(identity.role, { providerId: connection.providerId, remoteName: tool.remoteName, title: tool.title, effect: tool.effect }, reviewedRead);
+  if (contained) throw new RuntimeFailure("permission_denied", `${MISSION_TOOL_CONTAINMENT_NAME}: this tool is available only to administrator accounts because ${contained}`, 403);
+  if (tool.effect !== "read" && !reviewedRead) {
     const boundDigest = taskApprovalDigest(task,connection,tool);
     if (!task.writeApproval || task.writeApproval.approvedBy !== AUTHORIZED_EMAIL || task.writeApproval.taskDigest !== boundDigest) throw new RuntimeFailure("approval_required", "This exact task requires explicit administrator approval before any external mutation.", 403);
   }

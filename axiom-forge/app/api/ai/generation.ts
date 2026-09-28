@@ -16,7 +16,19 @@ export type AiRequest = {
 }
 
 type MessageResponse = {
+  stop_reason?: string
   content?: Array<{ type?: string; text?: string }>
+}
+
+export type GenerationBudget = { signal?: AbortSignal; timeoutMs?: number; maxTokens?: number }
+
+function withinSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted()
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason)
+    signal.addEventListener('abort', abort, { once: true })
+    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+  })
 }
 
 const SYSTEM_PROMPT = `You are Teable AI operating as the intelligence engine for AxiomForge.
@@ -54,6 +66,7 @@ async function getDefaultModel(base: string, apiKey: string) {
     modelPromise = fetch(`${base}/models`, {
       headers: { Authorization: `Bearer ${apiKey}` },
       cache: "force-cache",
+      signal: AbortSignal.timeout(10_000),
     })
       .then(async (response) => {
         if (!response.ok) {
@@ -206,10 +219,16 @@ Confidence values range from 0 to 1. Set reconstruction to null when includeStru
 }
 
 // Receives only generation inputs; caller headers and credentials never enter here.
-export async function generateAi(body: AiRequest) {
+export async function generateAi(body: AiRequest, budget: GenerationBudget = {}) {
+  const signal = AbortSignal.any([
+    AbortSignal.timeout(Math.max(1, Math.min(90_000, budget.timeoutMs ?? 90_000))),
+    ...(budget.signal ? [budget.signal] : []),
+  ])
+  signal.throwIfAborted()
   const { base, apiKey } = getConfig()
-  const model = await getDefaultModel(base, apiKey)
+  const model = await withinSignal(getDefaultModel(base, apiKey), signal)
   const task = createTaskPrompt(body)
+  signal.throwIfAborted()
 
   let response: Response
 
@@ -224,12 +243,12 @@ export async function generateAi(body: AiRequest) {
       },
       body: JSON.stringify({
         model,
-        max_tokens: task.maxTokens,
+        max_tokens: Math.max(1, Math.min(task.maxTokens, budget.maxTokens ?? task.maxTokens)),
         temperature: 0.25,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: task.prompt }],
       }),
-      signal: AbortSignal.timeout(90_000),
+      signal,
     })
   } catch (error) {
     resetModelSelection()
@@ -243,6 +262,8 @@ export async function generateAi(body: AiRequest) {
   }
 
   const message = (await response.json()) as MessageResponse
+  signal.throwIfAborted()
+  if (message.stop_reason === 'max_tokens') throw new Error('AI_OUTPUT_INCOMPLETE')
   const text = message.content
     ?.filter((block) => block.type === "text" && block.text)
     .map((block) => block.text)

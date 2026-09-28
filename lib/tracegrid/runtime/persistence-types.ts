@@ -2,7 +2,6 @@ import { z } from "zod";
 import type { StoredRun } from '../conductor/contracts';
 import type { StoredSourceRetrieval } from '../source-retrieval/contracts';
 import type { StoredIntakeOperation } from '../intake/contracts';
-import type { NetlifySource } from '../netlify-settings';
 import type { LearningEntry, CognitiveRun } from './learning';
 import { briefingSchema, emptyMission, missionDraftSchema, missionSchema, planSchema } from "../intelligence-types";
 import type { Connection, Evidence, Invocation, QAHandoff, TaskContext, ToolDefinition, ToolGrant } from "./contracts";
@@ -22,7 +21,6 @@ export type RuntimeState = {
   workspaceAudits?: WorkspaceAudit[];
   sessionWorkspaces?: Record<string, { workspace: Workspace; updatedAt: string }>;
   workspaceHistory?: {id:string;at:string;actor:string;reason:string;missionId?:string;workspace:Workspace}[];
-  netlifySource?: NetlifySource | null;
   format: 1; connections: Connection[]; tools: ToolDefinition[]; grants: ToolGrant[];
   toolAccess?: ToolAccessOverride[];
   agents: { id: string; name: string; role: string; enabled: boolean; missionIds: string[]; configuration: Record<string, unknown> }[];

@@ -16,6 +16,7 @@ export const durableStore = createDurableStore(createSessionWorkspaceJournal(tea
 // Only reviewed tools from a selected, app-granted provider may enter this catalog.
 const verifiedProviderCatalog: readonly VerifiedProviderTool[] = [];
 const credentialVault = new TeableCredentialVault();
+export const grantedSecretAliases = () => credentialVault.grantedSecretAliases();
 export const externalAdapters = createAdapters({ vault: credentialVault, allowedOrigins: durableStore.approvedOrigins, providerCatalog: verifiedProviderCatalog, managedCall: (alias, operation) => callConnection(alias, operation) });
 export const runtimeService = createRuntimeService({ identity: platformIdentity, store: durableStore, adapters: externalAdapters, allowedOrigins: durableStore.approvedOrigins, approveOrigin: durableStore.approveOrigin, sealMcpToken: (token, id, endpoint) => credentialVault.sealMcpToken(token, id, endpoint) });
 export const configuredReadiness = { ready: true, canConfigure: true, canExecute: true, authorizedEmail: AUTHORIZED_EMAIL, dependencies: [], storage: "Teable durable runtime journal", transports: ["Remote MCP: Streamable HTTP", "HTTPS JSON API", "Teable managed provider tools"], providerSmokeTest: "Pending authorization and testing of a selected external provider." };
