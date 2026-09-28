@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { registryMapRows, renderableMcpTools } from '../lib/tracegrid/tool-map';
+import { registryMapRows, renderableMcpTools, type ToolMapRow } from '../lib/tracegrid/tool-map';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 import { planningCatalog } from '../lib/tracegrid/conductor/service';
+import type { MissionRouting } from '../lib/tracegrid/gridlock/planner';
+
+/** A routing in which GRIDLOCK bound every row, so these tests check the map's own filtering. */
+const bound = (rows: ToolMapRow[]): MissionRouting => ({
+  rows: rows.map(row => ({ toolId: row.toolId, agentIds: row.agentIds, capability: row.capability, category: row.abstractCategory, rank: 0 })),
+  gridlock: { status: 'PASS', source: 'test', categories: [], excluded: [], notes: [] },
+});
 
 const state = {
   agents: [{ id: 'a3', name: 'Browser Collector', role: 'Collection', enabled: true, missionIds: [], configuration: {} }, { id: 'a7', name: 'Entity Research', role: 'Research', enabled: true, missionIds: [], configuration: {} }],
@@ -23,7 +30,7 @@ test('the mission tool map keeps renderable MCP tools and drops provider-app too
   assert.deepEqual(rows.map(row => row.remoteName).sort(), ['cloud_scrape', 'crawl']);
   assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a3'), true);
   assert.equal(rows.some(row => row.remoteName === 'act_on_tab'), false);
-  const catalog = planningCatalog(state, 8, rows);
+  const catalog = planningCatalog(state, 8, bound(rows));
   assert.deepEqual(catalog.tools.map(tool => tool.id).sort(), ['cloud', 'crawl']);
   assert.equal(catalog.agents.find(agent => agent.id === 'a3')?.toolIds.includes('chrome'), false);
 });
@@ -45,7 +52,7 @@ test('the mission tool map lists each tool for its domain agents and the Mission
   }
   assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a7'), false);
   assert.equal(rows.find(row => row.remoteName === 'crawl')?.agentIds.includes('a3'), false);
-  const catalog = planningCatalog(commanded, 8, rows);
+  const catalog = planningCatalog(commanded, 8, bound(rows));
   assert.equal(catalog.agents.some(agent => agent.id === 'a1'), false);
   assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds, []);
   assert.deepEqual(catalog.agents.find(agent => agent.id === 'a3')?.toolIds, ['cloud']);

@@ -1,4 +1,5 @@
 import { agentContracts } from '../agent-contracts';
+import { housekeeping } from '../gridlock/binding';
 import { narrowCollectionRequested } from '../narrow-collection';
 import { isExternalCollector } from './source-handoff';
 import type { SourceId } from '../source-governance';
@@ -11,36 +12,55 @@ const collectors = agentContracts.filter(contract => isExternalCollector(contrac
 export const WIDE_NET_DIRECTIVE = 'Assign one task to every collector or signal agent that can search a source in this mission, and include every in-scope source that agent is designed to search. Do not activate an agent with no overlap. More in-scope sources and signals are better. Gather widely so validation can vet what was collected.';
 
 export type CollectionTask = { agentId: string; toolId: string; task: string; sources: SourceId[] };
-type WebTool = { id: string; agentIds: string[]; providerId?: string; name?: string };
+/** A catalog tool. `purpose` is its Mission Tool Map capability text and `category` its Abstract MCP Category. */
+type WebTool = { id: string; agentIds: string[]; providerId?: string; name?: string; purpose?: string; category?: string };
 
-/** A proxy, a sensitive site, or a page that is hard to negotiate uses Notte. Everything else uses rtrvr. */
-export function prefersNotte(text: string) {
-  return /\b(prox(?:y|ies)|sensitive sites?|hard(?:er)? to navigate|negotiat(?:e|ion))\b/i.test(text);
+const HARD_PAGE = /\b(prox(?:y|ies)|sensitive sites?|hard(?:er)? to navigate|negotiat(?:e|ion))\b/i;
+
+/** A task that names a proxy, a sensitive site, or a page that is hard to negotiate needs a hard-page reader. */
+export function needsHardPageReader(text: string) {
+  return HARD_PAGE.test(text);
 }
 
-function matches(tool: WebTool, id: string) {
-  return tool.providerId === id || tool.id === id || `${tool.providerId ?? ''} ${tool.id} ${tool.name ?? ''}`.toLowerCase().includes(id.toLowerCase());
+// A web tool's role is read from its capability text in the Mission Tool Map, so the table decides which reader is primary.
+const role = (tool: WebTool) => /\bprimary\b/i.test(tool.purpose ?? '') ? 2 : /\b(backup|fallback)\b/i.test(tool.purpose ?? '') ? 0 : 1;
+const server = (tool: WebTool) => tool.providerId ?? tool.id;
+
+/** Page readers first, hosted runs before signed-in browser tabs, and account, setup and listing tools last. */
+function readerRank(tool: WebTool): number {
+  const name = (tool.name ?? tool.id).toLowerCase();
+  let rank = /scrape|crawl|extract|read|fetch|page|search/.test(name) ? 2 : 0;
+  if (/cloud|hosted/.test(name)) rank += 1;
+  if (/(^|[_\s-])(tabs?|devices?)($|[_\s-])/.test(name)) rank -= 1;
+  if (housekeeping(name) || /(^|[_\s-])(list|manage|trigger|schedule|replay|skills?|profiles?|files?|auth|screenshot|executions?|results)($|[_\s-])/.test(name)) rank -= 3;
+  return rank;
 }
 
-/** rtrvr cloud collection is the primary web reader. Notte is the backup and the reader for a hard or proxied page. */
+/** The highest-ranked tool by the given keys, compared in order. Ties keep catalog order, which follows GRIDLOCK's routing. */
+function best<T extends WebTool>(tools: T[], keys: (tool: T) => number[]): T | undefined {
+  let chosen: T | undefined;
+  let top: number[] = [];
+  for (const tool of tools) {
+    const score = keys(tool);
+    const index = score.findIndex((value, position) => value !== top[position]);
+    if (!chosen || (index >= 0 && score[index] > top[index])) { chosen = tool; top = score; }
+  }
+  return chosen;
+}
+
+/** The web collector's reader: the tool the map calls primary, or a hard-page reader when the task needs one. */
 export function primaryWebTool<T extends WebTool>(tools: T[], text = ''): T | undefined {
-  const listed = tools.filter(tool => tool.agentIds.includes('a3'));
-  const cloud = listed.find(tool => matches(tool, 'rtrvr-mcp') || /cloud_scrape/i.test(`${tool.providerId ?? ''} ${tool.id} ${tool.name ?? ''}`));
-  const rtrvr = cloud ?? listed.find(tool => matches(tool, 'rtrvr'));
-  const notte = listed.find(tool => matches(tool, 'notte'));
-  if (prefersNotte(text)) return notte ?? rtrvr;
-  return rtrvr ?? listed.find(tool => !matches(tool, 'notte')) ?? notte;
+  const hard = needsHardPageReader(text);
+  return best(tools.filter(tool => tool.agentIds.includes('a3')), tool => [hard ? Number(HARD_PAGE.test(tool.purpose ?? '')) : 0, role(tool), readerRank(tool)]);
 }
 
-/** The failed tool is not used again. A web failure prefers the other of rtrvr and Notte. */
+/** The failed tool is not used again. The next run prefers the same category on a different server, in the other role. */
 export function alternateCollectorTool<T extends WebTool>(tools: T[], agentId: string, failedToolId: string): T | undefined {
   const listed = tools.filter(tool => tool.agentIds.includes(agentId) && tool.id !== failedToolId);
-  if (!listed.length) return undefined;
-  if (agentId !== 'a3') return listed[0];
   const failed = tools.find(tool => tool.id === failedToolId);
-  if (failed && matches(failed, 'rtrvr')) return listed.find(tool => matches(tool, 'notte')) ?? listed[0];
-  if (failed && matches(failed, 'notte')) return listed.find(tool => matches(tool, 'rtrvr')) ?? listed[0];
-  return listed[0];
+  if (!failed) return listed[0];
+  const other = 2 - role(failed);
+  return best(listed, tool => [Number(!failed.category || tool.category === failed.category), Number(server(tool) !== server(failed)), Number(role(failed) !== 1 && role(tool) === other), readerRank(tool)]);
 }
 
 export function eligibleCollectors(scope?: { mode?: 'all' | 'selected'; sources?: readonly SourceId[] }) {
