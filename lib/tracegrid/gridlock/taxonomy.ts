@@ -12,7 +12,10 @@ const TAXONOMY = taxonomy as unknown as Taxonomy;
 export type CategorySubject = { key: string; providerId?: string; provider?: string; name?: string; capability?: string };
 export type CategoryRule = 'tool key' | 'server' | 'registry cluster' | 'keywords' | 'default';
 
-/** Map keys are `provider_<server>:<tool>` for connected tools and `registry:<server>` for servers not connected yet. */
+/**
+ * Map keys are `provider_<server>:<tool>` for connected tools and `registry:<server>` for servers not connected yet.
+ * TraceGrid's native tools use `native:<tool>` and are categorized by their tool key.
+ */
 export function serverIdFromKey(key: string): string | undefined {
   if (key.startsWith('registry:')) return key.slice('registry:'.length);
   if (key.startsWith('provider_')) return key.slice('provider_'.length).split(':')[0] || undefined;

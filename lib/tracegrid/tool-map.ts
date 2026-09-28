@@ -3,7 +3,8 @@ import { sqlQuery, createRecords, updateRecords, deleteRecords } from '@/lib/tea
 import { TRACEGRID_BASE_ID } from './access-policy';
 import { commandMapAgentIds } from './governance/command-tool-authority';
 import { candidateAgentIds, MCP_REGISTRY, registryDomain, registryServer } from './mcp-registry';
-import { providerDefinition } from './provider-catalog';
+import { NATIVE_MAP_TOOLS, type NativeMapTool } from './native-fact-check';
+import { providerApiTools, providerDefinition } from './provider-catalog';
 import { providerAppToolBlocked } from './result-access';
 import type { RuntimeState } from './runtime/persistence-types';
 import { memoryToolMap, type CategoryToolRow, type MissionToolMapReader } from './gridlock/binding';
@@ -93,6 +94,47 @@ export function registryMapRows(state: RuntimeState): ToolMapRow[] {
   }));
 }
 
+/** A native tool's row. Without a connection it is planned: not renderable, so no agent can be assigned it. */
+function nativeRow(native: NativeMapTool, agentIds: string[], connected?: { toolId: string; connectionId: string }): ToolMapRow {
+  const declared = providerApiTools(native.providerId).find(item => item.remoteName === native.remoteName)!;
+  return {
+    key: native.key,
+    toolId: connected?.toolId ?? native.toolId,
+    connectionId: connected?.connectionId ?? '',
+    name: native.title,
+    provider: native.provider,
+    remoteName: native.remoteName,
+    effect: declared.effect,
+    agentIds,
+    capability: connected ? native.capability : `${native.capability} Planned: an administrator adds ${providerDefinition(native.providerId)!.name} under Integrations and tests the connection. Until then no agent can be assigned it.`,
+    parameters: Object.keys((declared.inputSchema.properties ?? {}) as object).join(', '),
+    renderable: Boolean(connected),
+    abstractCategory: abstractCategoryFor({ key: native.key, providerId: native.providerId, provider: native.provider, name: native.title, capability: native.capability }).category,
+  };
+}
+
+/**
+ * One static row for each of TraceGrid's native tools, under its `native:` key. Like an MCP tool's row it is renderable only
+ * while its connection is enabled and has passed its check. A native tool is not an MCP tool, so the Mission Commander
+ * cannot assign it to itself: the row lists only the enabled agents the catalog registers for it.
+ */
+export function nativeMapRows(state: RuntimeState): ToolMapRow[] {
+  const enabledAgentIds = state.agents.filter(agent => agent.enabled).map(agent => agent.id);
+  return NATIVE_MAP_TOOLS.map(native => {
+    const connection = state.connections.find(item => item.providerId === native.providerId);
+    const tool = connection && state.tools.find(item => item.connectionId === connection.id && item.connectionRevision === connection.revision && item.remoteName === native.remoteName);
+    const connected = Boolean(connection && tool && connection.enabled && connection.health === 'Connected' && connection.lastCheckedAt && tool.available);
+    const revoked = (id: string) => state.grants.some(grant => !grant.enabled && grant.agentId === id && grant.connectionId === connection?.id && grant.toolId === tool?.id);
+    const agentIds = (candidateAgentIds(native.providerId) ?? []).filter(id => enabledAgentIds.includes(id) && !revoked(id));
+    return nativeRow(native, agentIds, connected ? { toolId: tool!.id, connectionId: connection!.id } : undefined);
+  });
+}
+
+/** Every row the sync writes: connected MCP tools, TraceGrid's native tools and the registry's unconnected servers. */
+function mapRows(state: RuntimeState): ToolMapRow[] {
+  return [...renderableMcpTools(state), ...nativeMapRows(state), ...registryMapRows(state)];
+}
+
 const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 const recordFields = (row: ToolMapRow, withCategory: boolean) => ({
   [fields.key]: row.key,
@@ -121,7 +163,7 @@ function categoryFieldState(): Promise<FieldState | undefined> {
 }
 
 export async function syncMissionToolMap(state: RuntimeState): Promise<ToolMapRow[]> {
-  const rows = [...renderableMcpTools(state), ...registryMapRows(state)];
+  const rows = mapRows(state);
   const withCategory = Boolean((await categoryFieldState())?.present);
   const existing = await sqlQuery(TRACEGRID_BASE_ID, `SELECT "__id", "Tool_Key"${withCategory ? `, "${ABSTRACT_CATEGORY_FIELD.dbFieldName}"` : ''} FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`);
   const saved = new Map(existing.rows.map(row => [String(row.Tool_Key), String(row.__id)]));
@@ -140,15 +182,19 @@ export async function syncMissionToolMap(state: RuntimeState): Promise<ToolMapRo
   return rows;
 }
 
-export type CategoryMigration = { field: FieldState; rows: number; filled: number; kept: number; categories: Partial<Record<AbstractMcpCategory, number>>; required: boolean };
+export type CategoryMigration = { field: FieldState; seeded: string[]; rows: number; filled: number; kept: number; categories: Partial<Record<AbstractMcpCategory, number>>; required: boolean };
 
 /**
- * Adds Abstract_MCP_Category to the live table and fills every row that has none; a category already set in the table is
- * kept unless `recategorize` is set. The field then becomes mandatory, unless `deferRequired` leaves that to the first
- * sync after this code is deployed (an older deployment creates rows without the field).
+ * Adds Abstract_MCP_Category to the live table, inserts each native tool row the table lacks, and fills every row that has
+ * no category; a category already set in the table is kept unless `recategorize` is set. A seeded native row is planned
+ * until the app's sync sees its connection pass. The field then becomes mandatory, unless `deferRequired` leaves that to the
+ * first sync after this code is deployed (an older deployment creates rows without the field).
  */
 export async function migrateMissionToolMapCategories(options: { deferRequired?: boolean; recategorize?: boolean } = {}): Promise<CategoryMigration> {
   const field = await ensureAbstractCategoryField(TOOL_MAP_TABLE);
+  const present = new Set((await sqlQuery(TRACEGRID_BASE_ID, `SELECT "Tool_Key" FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`)).rows.map(row => String(row.Tool_Key)));
+  const seeded = NATIVE_MAP_TOOLS.filter(native => !present.has(native.key)).map(native => nativeRow(native, [...(candidateAgentIds(native.providerId) ?? [])]));
+  if (seeded.length) await createRecords(TOOL_MAP_TABLE, seeded.map(row => ({ fields: recordFields(row, true) })));
   const { rows } = await sqlQuery(TRACEGRID_BASE_ID, `SELECT "__id", "Tool_Key", "Provider", "Tool_Name", "Capability", "${ABSTRACT_CATEGORY_FIELD.dbFieldName}" FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`);
   const categories: Partial<Record<AbstractMcpCategory, number>> = {};
   const updates: { id: string; fields: Record<string, string> }[] = [];
@@ -164,14 +210,16 @@ export async function migrateMissionToolMapCategories(options: { deferRequired?:
   if (!field.required && required) await requireAbstractCategory(TOOL_MAP_TABLE);
   categoryField = Promise.resolve({ ...field, present: true, required });
   categoryRequired = required;
-  return { field, rows: rows.length, filled: updates.length, kept: rows.length - updates.length, categories, required };
+  return { field, seeded: seeded.map(row => row.key), rows: rows.length, filled: updates.length, kept: rows.length - updates.length, categories, required };
 }
 
-export type CategoryReadiness = { field: FieldDetails; rows: number; missing: number; categories: Partial<Record<AbstractMcpCategory, number>>; ready: boolean; problems: string[] };
+export type NativeRowState = { key: string; present: boolean; category?: string; renderable?: boolean; toolId?: string; agentIds?: string };
+export type CategoryReadiness = { field: FieldDetails; rows: number; missing: number; categories: Partial<Record<AbstractMcpCategory, number>>; native: NativeRowState[]; ready: boolean; problems: string[] };
 
 /**
  * Whether the live Mission Tool Map is ready for Abstract_MCP_Category to become NOT NULL: the field exists as a single
- * select of exactly the 11 categories that refuses new options, and every row holds one. Reads only.
+ * select of exactly the 11 categories that refuses new options, every row holds one, and every native tool row is present.
+ * Reads only.
  */
 export async function toolMapCategoryReadiness(): Promise<CategoryReadiness> {
   const field = await inspectAbstractCategoryField(TOOL_MAP_TABLE);
@@ -184,8 +232,8 @@ export async function toolMapCategoryReadiness(): Promise<CategoryReadiness> {
     if (!field.preventAutoNewOptions) problems.push('The field accepts new options.');
   }
   const { rows } = field.present
-    ? await sqlQuery(TRACEGRID_BASE_ID, `SELECT "${ABSTRACT_CATEGORY_FIELD.dbFieldName}" AS category FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`)
-    : await sqlQuery(TRACEGRID_BASE_ID, `SELECT "Tool_Key" FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`);
+    ? await sqlQuery(TRACEGRID_BASE_ID, `SELECT "Tool_Key", "Tool_ID", "Agent_IDs", "Renderable", "${ABSTRACT_CATEGORY_FIELD.dbFieldName}" AS category FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`)
+    : await sqlQuery(TRACEGRID_BASE_ID, `SELECT "Tool_Key", "Tool_ID", "Agent_IDs", "Renderable" FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`);
   const categories: Partial<Record<AbstractMcpCategory, number>> = {};
   let missing = 0;
   for (const row of rows) {
@@ -193,7 +241,12 @@ export async function toolMapCategoryReadiness(): Promise<CategoryReadiness> {
     else missing += 1;
   }
   if (missing) problems.push(`${missing} rows have no category.`);
-  return { field, rows: rows.length, missing, categories, ready: !problems.length, problems };
+  const native = NATIVE_MAP_TOOLS.map((tool): NativeRowState => {
+    const row = rows.find(item => item.Tool_Key === tool.key);
+    return row ? { key: tool.key, present: true, category: row.category === undefined ? undefined : String(row.category), renderable: row.Renderable === true, toolId: String(row.Tool_ID ?? ''), agentIds: String(row.Agent_IDs ?? '') } : { key: tool.key, present: false };
+  });
+  for (const row of native) if (!row.present) problems.push(`The native row ${row.key} is missing. pnpm gridlock:migrate-tool-map inserts it, and every Mission Tool Map sync after deployment writes it.`);
+  return { field, rows: rows.length, missing, categories, native, ready: !problems.length, problems };
 }
 
 /** GRIDLOCK's view of the Mission Tool Map: rows selected by Abstract_MCP_Category, connected and planned alike. */
@@ -229,5 +282,5 @@ export async function missionToolMap(state: RuntimeState, intake: IntakeState, h
     if (options.refresh ?? true) await syncMissionToolMap(state);
     if ((await categoryFieldState())?.present) return await routeMission(intake, history, teableToolMapReader, 'Mission Tool Map');
   } catch { /* The connections below hold the same rows. */ }
-  return routeMission(intake, history, memoryToolMap([...renderableMcpTools(state), ...registryMapRows(state)].map(categoryRow)), 'Mission Tool Map rows from current connections');
+  return routeMission(intake, history, memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections');
 }
