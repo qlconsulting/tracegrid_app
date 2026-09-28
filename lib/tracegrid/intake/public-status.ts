@@ -21,7 +21,9 @@ export function publicRetrievalNotice(status:{status?:string;direct?:{status?:st
  if(status.status==='retrieved')return 'Readable source text is available. Retrieval does not establish factual accuracy.';
  if(status.status==='checking')return 'TraceGrid is reading the selected source and checking available extraction capabilities.';
  const detail=[status.direct?.detail,...(status.attempts??[]).map(a=>a.detail),...(status.blockers??[])].join(' ');
- if(/access denied|HTTP (?:401|403|451)|CAPTCHA|interstitial/i.test(detail))return 'The website restricted automated access or returned an access-check page. Paste the article text in Direct Entry or upload a readable copy.';
+ const restricted=/access denied|HTTP (?:401|403|451)|CAPTCHA|interstitial/i.test(detail);
+ if(/Review related failures and save a substantive revision|This method has a documented failure/i.test(detail))return `${restricted?'The website restricted direct access. ':''}Automated recovery also stopped for review of an earlier reader failure. Your link is retained. Paste the article text in Direct Entry or upload a readable copy while an administrator reviews recovery.`;
+ if(restricted)return 'The website restricted automated access or returned an access-check page. Paste the article text in Direct Entry or upload a readable copy.';
  if(status.direct?.status==='rejected')return publicIntakeError(detail,'Check that this link opens a supported public page or document.');
  return 'No available extraction capability could complete this source. Your input is retained. An administrator can review connection details; you can paste the source text or upload a readable copy.';
 }

@@ -10,7 +10,7 @@ import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types
 import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { digest } from '../lib/tracegrid/runtime/validation';
 import { PROTOCOL, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
-import { createConductorService, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
+import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from '../lib/tracegrid/conductor/planning-recovery';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -69,6 +69,15 @@ test('mission input rejects receipts and unknown features and preserves objectiv
 test('capabilities is read-only and exposes eligible assignments without requiring fixed grants',async()=>{
   const env=environment();env.db.state.connections[0].credential={kind:'secret',alias:'DO_NOT_LEAK'};env.db.state.grants[0].schemaDigest='stale';const before=digest(env.db.rows);
   const result=await env.service.capabilities(caller);assert.equal(result.protocol,PROTOCOL);assert.equal(result.ready,true);assert(result.tools[0].agentIds.includes('agent-1'));assert(!JSON.stringify(result).includes('DO_NOT_LEAK'));assert(!JSON.stringify(result).includes('inputSchema'));assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.equal(env.db.learning.reads.length,0);
+});
+
+test('aggregate catalogs over 500 tools retain late eligible tools without dispatch or mutation',async()=>{
+ const env=environment();const tool=env.db.state.tools[0];env.db.state.tools=[...Array.from({length:1000},(_,i)=>({...tool,id:`unavailable-${i}`,available:false})),tool];const before=digest(env.db.rows);
+ const result=await env.service.capabilities(caller);assert.equal(result.ready,true);assert.equal(result.tools.length,1001);assert.equal(result.tools.at(-1)?.id,tool.id);assert.equal(result.tools.filter(t=>t.available).length,1);assert.deepEqual(result.blockers,[]);assert(planningCatalog(env.db.state).tools.some(t=>t.id===tool.id));
+ const handlers=createMissionHandlers({authenticate:async()=>administrator,store:env.store,service:createInteractiveConductor({store:env.store,clients:env.clients,adapters:env.adapters})});
+ const response=await handlers.GET(new Request('https://tracegrid.example.org/api/missions'));assert.equal(response.status,200);const body=await response.json();assert.equal(body.capabilities.tools.length,1001);assert.equal(body.capabilities.ready,true);
+ assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);
+ env.db.state.connections[0].enabled=false;const blocked=await env.service.capabilities(caller);assert.equal(blocked.ready,false);assert.equal(blocked.tools.length,1001);assert(blocked.blockers.some(b=>/No connected, available tool/.test(b)));
 });
 
 test('only a signed-in TraceGrid account caller can create or read missions',async()=>{

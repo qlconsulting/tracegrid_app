@@ -112,7 +112,8 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       const agent = await withAgentLearningScope(context.agent.id,()=>reviewMethod(learningStorage(), context.agent.id, method));
       const conductor = state.agents.find(item => item.id === CONDUCTOR_ID);
       const oversightMethod = conductor && context.agent.id !== CONDUCTOR_ID ? conductorMethod(method, context.agent.id, configurationDigest(runConfiguration(state, conductor.id, context.mission.id))) : undefined;
-      if (oversightMethod && method.addressesFailures.length) { const failures = await withAgentLearningScope(CONDUCTOR_ID,()=>learningStorage().read(CONDUCTOR_ID,'failure')); oversightMethod.addressesFailures = failures.filter(entry => entry.sourceAgentId === context.agent.id && entry.method.family === oversightMethod.family).map(entry => entry.key); }
+      // Source recovery must acknowledge only the exact reviewed failure keys.
+      if (oversightMethod && method.addressesFailures.length && context.task.purpose !== 'source-retrieval') { const failures = await withAgentLearningScope(CONDUCTOR_ID,()=>learningStorage().read(CONDUCTOR_ID,'failure')); oversightMethod.addressesFailures = failures.filter(entry => entry.sourceAgentId === context.agent.id && entry.method.family === oversightMethod.family).map(entry => entry.key); }
       const oversight = oversightMethod ? await withAgentLearningScope(CONDUCTOR_ID,()=>reviewMethod(learningStorage(),CONDUCTOR_ID,oversightMethod)) : undefined;
       await atomic('review-agent-learning', current => {
         const latest = contextFor(current,expected.task.id,actor);

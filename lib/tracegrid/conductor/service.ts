@@ -41,12 +41,12 @@ export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.ob
 const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(200)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
-  const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
+  // Aggregate already-bounded provider catalogs without truncating readiness.
+  const tools=state.tools.map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
   const blockers=[...extra];
   try{foundationMetadata();}catch(error){blockers.push(error instanceof RuntimeFailure?error.message:'The locked Mission Conductor foundation is unavailable.');}
   for(const id of ['a1','a2','a6','a11'])if(!state.agents.some(agent=>agent.id===id&&agent.enabled))blockers.push(`Required agent ${id} is disabled or unavailable.`);
   if(!tools.some(tool=>tool.available&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('No connected, available tool can be assigned to an enabled specialist. Check integrations in TraceGrid.');
-  if(state.tools.length>500)blockers.push('The registry exceeds this bridge’s 500-tool contract; narrow the reviewed catalog before dispatch.');
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
 }
 export function planningCatalog(state:RuntimeState,maxTasks=8,toolMap?:ToolMapRow[]) {

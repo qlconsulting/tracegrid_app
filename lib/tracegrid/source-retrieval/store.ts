@@ -7,6 +7,7 @@ import type { AtomicStore } from '../runtime/durable-store';
 import type { Journal, RuntimeState } from '../runtime/persistence-types';
 import { grantCalledTool } from '../runtime/call-grant';
 import { RuntimeFailure } from '../runtime/contracts';
+import { authorizeDestination } from '../runtime/network';
 import { digest, validateArguments } from '../runtime/validation';
 import { publicReaderTimeoutRevision } from './methodology';
 import { reviewedPublicPageRead } from './public-read-contract';
@@ -24,6 +25,7 @@ export function assertSourceSelection(state: RuntimeState, selection: RetrievalS
   const tool = state.tools.find(item => item.id === selection.toolId);
   const agent = state.agents.find(item => item.id === selection.agentId);
   const grant = state.grants.find(item => item.agentId === selection.agentId && item.connectionId === selection.connectionId && item.toolId === selection.toolId && item.enabled);
+  if (connection) authorizeDestination(connection.endpoint, state.approvedOrigins);
   if (!connection?.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt || !tool?.available || (tool.effect !== 'read' && !reviewedPublicPageRead(connection,tool,selection.arguments)) || !agent?.enabled || !agentMayUse(connectionScope(connection),selection.agentId,state.toolAccess) || !grant || state.grants.some(item => item.agentId === selection.agentId && item.connectionId === selection.connectionId && item.toolId === selection.toolId && !item.enabled) || connection.revision !== selection.connectionRevision || tool.connectionId !== connection.id || tool.connectionRevision !== connection.revision || tool.schemaDigest !== selection.schemaDigest || digest(tool.inputSchema) !== selection.schemaDigest || grant.connectionRevision !== connection.revision || grant.schemaDigest !== tool.schemaDigest) throw new RuntimeFailure('permission_denied', 'The existing public-page grant, read contract, agent or connection is unavailable or changed.', 403);
   validateArguments(tool.inputSchema, selection.arguments);
 }
