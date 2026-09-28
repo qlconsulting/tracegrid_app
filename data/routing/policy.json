@@ -15,10 +15,14 @@
     "goldSet": "data/routing/eval/gold-simulated.jsonl, frozen before calibration from its own seed in the stress mix fixed beforehand, and scored only to measure. Tuning uses separate development samples.",
     "closes": "At initial implementation. The corpus is then frozen and only live production missions teach GRIDLOCK."
   },
+  "liveLearning": {
+    "from": "Live production missions only: the mission ran on the live site (Netlify CONTEXT=production).",
+    "never": ["deploy previews", "branch deploys", "local development", "simulations"]
+  },
   "thresholds": {"minMissions": 10, "minSubjects": 2, "minConfidence": 0.8, "maxSubjectShare": 0.5, "agentWeight": 0.5, "observedCap": 3.2,
                  "reviewersToDecide": 2, "maxReviewerStdev": 1.25, "shadowTolerance": 0.005},
   "verification": [
-    "The word appears verbatim in owner text, in an authoritative source, or, until initial implementation, in the owner-authorized calibration corpus. Nothing else generated counts.",
+    "The word appears verbatim in owner text from a live production mission, in an authoritative source, or, until initial implementation, in the owner-authorized calibration corpus. Nothing else generated counts.",
     "It is not personal data, an identifier, or a name or place that belongs to one mission.",
     "Its association holds across at least 10 validated missions from at least 2 accounts, and no account supplies more than half of them.",
     "It does not contradict doctrine, a term curated for another capability, an anti term or a held-out test phrase.",
@@ -42,6 +46,7 @@
     "Change or remove a curated seed, doctrinal term or anti term automatically. Flag it for review instead.",
     "Learn personal data, identifiers, or a mission's own names and places.",
     "Admit a held-out test phrase.",
+    "Learn from a deploy preview, a branch deploy, local development, or a simulation after calibration closes.",
     "Tune on the simulated gold set; it only measures."
   ]
 }

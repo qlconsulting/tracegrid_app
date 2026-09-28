@@ -8,6 +8,19 @@ GRIDLOCK learns new words from mission runs so it keeps up with changing terms a
 
 The rules live in the word and methodology policy, `data/routing/policy.json`. It sets the credibility tiers (authoritative publications, owner and analyst ratings, validated mission runs, agent output), the thresholds, the verification checklist, the self-adjustment steps each build follows, and the things GRIDLOCK never does.
 
+## Calibration before initial implementation, then live production missions only
+
+On 2026-09-27 the owner authorized learning from generated text to calibrate the initial model for proof of concept, before initial implementation.
+
+- **The corpus.** `data/routing/calibration/corpus.json` holds, per capability, 14 generated asks and a vocabulary list. They were written from each capability's label and description, without consulting the held-out test phrases.
+- **Calibrated terms.** GRIDLOCK derives them deterministically on every build:
+  - A word or pair that recurs in at least 2 of one capability's asks and in no other capability's asks joins at 3.0; one that recurs in 3 joins at 4.0 and identifies the capability alone, like a seed.
+  - A vocabulary entry joins at 3.0 when exactly one capability lists it and no other capability's asks use it.
+  - A term people already placed (a seed, paraphrase, doctrinal or anti term) or a held-out test phrase is never learned.
+  - The lexicon lists calibrated terms with status `calibrated`. The taxonomy's vocabulary rater abstains on them, because they exist to add words the taxonomy lacks.
+- **The simulated gold set.** `data/routing/eval/gold-simulated.jsonl` holds 2,000 generated missions. It was frozen before calibration, from its own seed, in the stress mix fixed beforehand: 30% realistic, 10% noisy, 10% vague, 10% held-out paraphrases and 40% worst case. It is scored only to measure (`python3 -m mission_router.lexicon gold-sim`); tuning uses separate development samples. It stands in for the real-mission gold set until real missions exist, and it proves the model on generated missions only. Results are in `data/routing/eval/calibration-report.md`.
+- **After initial implementation.** Calibration closes and the corpus is frozen. Only live production missions teach GRIDLOCK: recording a mission requires its deploy context (Netlify's `CONTEXT`), refuses deploy previews, branch deploys and local development, and the learner ignores any observation not recorded in production.
+
 ## The last validated standard
 
 When GRIDLOCK finds that a newly surfaced word or safeguard does not meet the policy, it keeps using the last standard that did. That standard lives in `data/routing/learning/validated.json`: the thresholds it was learned under and each learned term with the rating it was validated at. Only `learn-check` writes it, and only for a set of learned terms that passed the shadow check while the safeguards held.

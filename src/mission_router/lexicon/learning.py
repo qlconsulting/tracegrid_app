@@ -42,6 +42,8 @@ POLICY_PATH = LEDGER_PATH.parents[1] / "policy.json"
 POLICY_THRESHOLDS = {"minMissions": "MIN_MISSIONS", "minSubjects": "MIN_SUBJECTS", "minConfidence": "MIN_CONFIDENCE",
                      "maxSubjectShare": "MAX_SUBJECT_SHARE", "agentWeight": "AGENT_WEIGHT", "observedCap": "OBSERVED_CAP"}
 VALIDATED_PATH = LEDGER_PATH.parent / "validated.json"
+# Netlify's CONTEXT for the live site. Deploy previews, branch deploys and local development are other contexts.
+LIVE_CONTEXT = "production"
 
 
 def enforced() -> dict:
@@ -125,6 +127,7 @@ class Observation:
     served: tuple[str, ...]
     source: str = "mission-run"
     validated: bool = True
+    context: str = LIVE_CONTEXT
 
 
 def unknown_terms(text: str, known: frozenset[str], excluded: frozenset[str] = frozenset()) -> tuple[str, ...]:
@@ -138,11 +141,15 @@ def unknown_terms(text: str, known: frozenset[str], excluded: frozenset[str] = f
 
 
 def observe(mission_id: str, subject: str, text: str, served: list[str], known: frozenset[str], source: str = "mission-run",
-            at: datetime | None = None, path: Path = LEDGER_PATH, excluded: frozenset[str] = frozenset(), validated: bool = True) -> Observation:
-    """Append one mission's observation. The subject is stored only as a one-way hash."""
+            at: datetime | None = None, path: Path = LEDGER_PATH, excluded: frozenset[str] = frozenset(), validated: bool = True,
+            *, context: str) -> Observation:
+    """Append one live mission's observation. Only missions run in production are recorded: previews, branch deploys and
+    local development never teach GRIDLOCK. The subject is stored only as a one-way hash."""
+    if context != LIVE_CONTEXT:
+        raise ValueError(f"Only live production missions teach GRIDLOCK; this mission ran in {context or 'an unknown context'}.")
     record = Observation(mission=mission_id, subject=hashlib.sha256(subject.encode()).hexdigest()[:16],
                          at=(at or datetime.now(timezone.utc)).isoformat(timespec="seconds"), terms=unknown_terms(text, known, excluded),
-                         served=tuple(sorted(set(served))), source=source, validated=validated)
+                         served=tuple(sorted(set(served))), source=source, validated=validated, context=context)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a") as handle:
         handle.write(json.dumps(record.__dict__) + "\n")
@@ -157,7 +164,7 @@ def read_ledger(path: Path = LEDGER_PATH) -> list[Observation]:
     for row in rows:
         latest[row["mission"]] = row
     return [Observation(row["mission"], row["subject"], row["at"], tuple(row["terms"]), tuple(row["served"]), row.get("source", "mission-run"),
-                        row.get("validated", True)) for row in latest.values()]
+                        row.get("validated", True), row.get("context", "")) for row in latest.values()]
 
 
 @dataclass(frozen=True)
@@ -180,7 +187,7 @@ def learned_terms(observations: list[Observation], capabilities: set[str]) -> tu
     together: dict[tuple[str, str], float] = defaultdict(float)
     subjects: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
     for observation in observations:
-        if observation.source != "mission-run" and not observation.validated:
+        if observation.context != LIVE_CONTEXT or observation.source != "mission-run" and not observation.validated:
             continue
         weight = 1.0 if observation.source == "mission-run" else AGENT_WEIGHT
         for term in set(observation.terms):

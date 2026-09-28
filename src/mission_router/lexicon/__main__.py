@@ -1,6 +1,7 @@
 """python3 -m mission_router.lexicon {build,evaluate,gold,gold-sim,template,explain,observe,learn-check} (run from ``src``)."""
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -28,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     observe.add_argument("--subject", default="unknown", help="the owner's account; stored only as a one-way hash")
     observe.add_argument("--source", choices=("mission-run", "agent-execution"), default="mission-run")
     observe.add_argument("--unvalidated", action="store_true", help="validation did not accept the run; agent words from it are ignored")
+    observe.add_argument("--context", default=os.environ.get("CONTEXT", ""),
+                         help="the deploy context the mission ran in (Netlify's CONTEXT); only production missions are recorded")
     simulated = commands.add_parser("gold-sim", help="score the frozen simulated gold set (proof-of-concept calibration)")
     simulated.add_argument("--write", type=int, metavar="MISSIONS", help="generate and freeze a new simulated gold set of this size first")
     gate = commands.add_parser("learn-check", help="shadow-test learned terms; a passing set becomes the last validated standard, "
@@ -55,8 +58,12 @@ def main(argv: list[str] | None = None) -> int:
         text = " . ".join([intake.wording(), *(value for _, value in intake.cues)])
         inferred = router.decide(intake).inferred
         excluded = frozenset(word for target in inferred["searchTargets"] for word in build.tokenize(target["value"]))
-        result = record(str(mission.get("id") or args.mission.stem), args.subject, text, args.served.split(","), router.vocabulary | router.known,
-                        source=args.source, excluded=excluded, validated=not args.unvalidated).__dict__
+        try:
+            result = record(str(mission.get("id") or args.mission.stem), args.subject, text, args.served.split(","), router.vocabulary | router.known,
+                            source=args.source, excluded=excluded, validated=not args.unvalidated, context=args.context).__dict__
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 1
     elif args.command == "gold-sim":
         from . import calibrate
         if args.write:

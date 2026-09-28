@@ -274,14 +274,16 @@ class LearningTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(learning, "VALIDATED_PATH", Path(folder) / "validated.json"):
             ledger = Path(folder) / "observations.jsonl"
             for index in range(12):
-                learning.observe(f"m{index}", f"user{index % 3}", "Track the grift farms near the border", ["threat.monitoring"], frozenset({"track", "border"}), path=ledger)
+                learning.observe(f"m{index}", f"user{index % 3}", "Track the grift farms near the border", ["threat.monitoring"], frozenset({"track", "border"}), path=ledger,
+                                 context="production")
             observations = learning.read_ledger(ledger)
             result = build.build({}, capabilities, {}, build.load_registry(), {}, {}, build.load_doctrine(), {}, observations)
             learned = {(entry.term, entry.capability): entry for entry in result.kept if entry.status == "observed"}
             self.assertIn(("grift farm", "threat.monitoring"), learned)
             self.assertLessEqual(learned[("grift farm", "threat.monitoring")].weight * 0.75, 2.4)
             for index in range(12, 30):
-                learning.observe(f"m{index}", f"user{index % 3}", "grift farms selling fake reviews", ["social.research"], frozenset(), path=ledger)
+                learning.observe(f"m{index}", f"user{index % 3}", "grift farms selling fake reviews", ["social.research"], frozenset(), path=ledger,
+                                 context="production")
             drifted = build.build({}, capabilities, {}, build.load_registry(), {}, {}, build.load_doctrine(), {}, learning.read_ledger(ledger))
             self.assertNotIn(("grift farm", "threat.monitoring"), {(entry.term, entry.capability) for entry in drifted.kept})
             self.assertIn(("grift farm", "social.research"), {(entry.term, entry.capability) for entry in drifted.candidates})
@@ -541,6 +543,7 @@ class MatchingPrecisionTest(unittest.TestCase):
         else:
             self.fail("no platform mission was generated")
 
+
 class CalibrationTest(unittest.TestCase):
     def test_calibration_learns_only_recurring_or_listed_words_that_are_unambiguous(self) -> None:
         capabilities, doctrine = build.load_capabilities(), build.load_doctrine()
@@ -567,6 +570,23 @@ class SimulatedGoldTest(unittest.TestCase):
             self.assertEqual([row[1] for row in rows], [row[1] for row in calibrate.missions(40, 3)])
             result = calibrate.evaluate(path)
             self.assertEqual((result["missions"], result["met"]), (written, False), "fewer than 100 missions never meets the gold bar")
+
+
+class LiveLearningTest(unittest.TestCase):
+    def test_only_live_production_missions_teach_gridlock(self) -> None:
+        from mission_router.lexicon import learning
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = Path(folder) / "observations.jsonl"
+            for context in ("deploy-preview", "branch-deploy", "dev", ""):
+                with self.assertRaises(ValueError):
+                    learning.observe("m1", "owner", "Track the grift farms", ["threat.monitoring"], frozenset(), path=ledger, context=context)
+            self.assertFalse(ledger.exists(), "nothing from a preview is written")
+        preview = [learning.Observation(f"m{index}", subject, "2026-09-27T00:00:00+00:00", ("skeetstorm",), ("social.research",), context="deploy-preview")
+                   for index, subject in enumerate("ab" * 6)]
+        self.assertEqual(learning.learned_terms(preview, {"social.research"}), ([], []))
+        live = [replace(item, context="production") for item in preview]
+        self.assertEqual([item.term for item in learning.learned_terms(live, {"social.research"})[0]], ["skeetstorm"])
+
 
 if __name__ == "__main__":
     unittest.main()
