@@ -7,9 +7,9 @@ import { providerDefinition } from './provider-catalog';
 import { providerAppToolBlocked } from './result-access';
 import type { RuntimeState } from './runtime/persistence-types';
 import { memoryToolMap, type CategoryToolRow, type MissionToolMapReader } from './gridlock/binding';
-import { isAbstractMcpCategory, type AbstractMcpCategory } from './gridlock/categories';
+import { abstractMcpCategories, isAbstractMcpCategory, type AbstractMcpCategory } from './gridlock/categories';
 import type { IntakeState, WorkspaceMission } from './gridlock/gateway';
-import { ABSTRACT_CATEGORY_FIELD, ensureAbstractCategoryField, requireAbstractCategory, type FieldState } from './gridlock/migration';
+import { ABSTRACT_CATEGORY_FIELD, ensureAbstractCategoryField, inspectAbstractCategoryField, requireAbstractCategory, type FieldDetails, type FieldState } from './gridlock/migration';
 import { routeMission, type MissionRouting } from './gridlock/planner';
 import { abstractCategoryFor } from './gridlock/taxonomy';
 
@@ -165,6 +165,35 @@ export async function migrateMissionToolMapCategories(options: { deferRequired?:
   categoryField = Promise.resolve({ ...field, present: true, required });
   categoryRequired = required;
   return { field, rows: rows.length, filled: updates.length, kept: rows.length - updates.length, categories, required };
+}
+
+export type CategoryReadiness = { field: FieldDetails; rows: number; missing: number; categories: Partial<Record<AbstractMcpCategory, number>>; ready: boolean; problems: string[] };
+
+/**
+ * Whether the live Mission Tool Map is ready for Abstract_MCP_Category to become NOT NULL: the field exists as a single
+ * select of exactly the 11 categories that refuses new options, and every row holds one. Reads only.
+ */
+export async function toolMapCategoryReadiness(): Promise<CategoryReadiness> {
+  const field = await inspectAbstractCategoryField(TOOL_MAP_TABLE);
+  const problems: string[] = [];
+  if (!field.present) problems.push('Abstract_MCP_Category does not exist yet.');
+  else {
+    if (field.id !== ABSTRACT_CATEGORY_FIELD.id) problems.push(`The field id is ${field.id}, not ${ABSTRACT_CATEGORY_FIELD.id}.`);
+    if (field.type !== 'singleSelect') problems.push(`The field is ${field.type}, not a single select.`);
+    if (field.choices.join(',') !== abstractMcpCategories.join(',')) problems.push('The field choices are not exactly the 11 Abstract MCP Categories.');
+    if (!field.preventAutoNewOptions) problems.push('The field accepts new options.');
+  }
+  const { rows } = field.present
+    ? await sqlQuery(TRACEGRID_BASE_ID, `SELECT "${ABSTRACT_CATEGORY_FIELD.dbFieldName}" AS category FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`)
+    : await sqlQuery(TRACEGRID_BASE_ID, `SELECT "Tool_Key" FROM "${TRACEGRID_BASE_ID}"."${TOOL_MAP_TABLE}" LIMIT 1000`);
+  const categories: Partial<Record<AbstractMcpCategory, number>> = {};
+  let missing = 0;
+  for (const row of rows) {
+    if (isAbstractMcpCategory(row.category)) categories[row.category] = (categories[row.category] ?? 0) + 1;
+    else missing += 1;
+  }
+  if (missing) problems.push(`${missing} rows have no category.`);
+  return { field, rows: rows.length, missing, categories, ready: !problems.length, problems };
 }
 
 /** GRIDLOCK's view of the Mission Tool Map: rows selected by Abstract_MCP_Category, connected and planned alike. */

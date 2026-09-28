@@ -27,6 +27,16 @@ export async function ensureAbstractCategoryField(tableId: string): Promise<Fiel
   return { present: true, required: false, created: true };
 }
 
+export type FieldDetails = { present: boolean; id?: string; type?: string; choices: string[]; preventAutoNewOptions: boolean; required: boolean };
+
+/** Reads the category field's definition without changing anything. */
+export async function inspectAbstractCategoryField(tableId: string): Promise<FieldDetails> {
+  const fields = await request<(TeableField & { type?: string; options?: { choices?: { name: string }[]; preventAutoNewOptions?: boolean } })[]>(`/table/${tableId}/field`);
+  const field = fields.find(item => item.id === ABSTRACT_CATEGORY_FIELD.id || item.name === ABSTRACT_CATEGORY_FIELD.name);
+  if (!field) return { present: false, choices: [], preventAutoNewOptions: false, required: false };
+  return { present: true, id: field.id, type: field.type, choices: (field.options?.choices ?? []).map(choice => choice.name), preventAutoNewOptions: Boolean(field.options?.preventAutoNewOptions), required: Boolean(field.notNull) };
+}
+
 export async function requireAbstractCategory(tableId: string): Promise<void> {
   await request<TeableField>(`/table/${tableId}/field/${ABSTRACT_CATEGORY_FIELD.id}`, { method: 'PATCH', body: { notNull: true } });
 }
