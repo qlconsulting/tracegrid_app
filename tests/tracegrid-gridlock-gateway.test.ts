@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import specData from '../lib/tracegrid/gridlock/doctrinal-capabilities.json';
 import indexData from '../lib/tracegrid/gridlock/doctrine-index.json';
@@ -9,7 +9,7 @@ import { abstractMcpCategories, featureScopeId } from '../lib/tracegrid/gridlock
 import { editDistance, metaphone, soundex } from '../lib/tracegrid/gridlock/fuzzy';
 import { resolveIntake } from '../lib/tracegrid/gridlock/gateway';
 import { mapProfiles } from '../lib/tracegrid/gridlock/planner';
-import { markdownMatrix, PROXY_KEYS, runSimulation, SIMULATION_CASES, snapshotToolMap } from '../lib/tracegrid/gridlock/simulation';
+import { CATALOG_KEYS, markdownMatrix, runSimulation, SIMULATION_CASES, snapshotToolMap } from '../lib/tracegrid/gridlock/simulation';
 import { abstractCategoryFor } from '../lib/tracegrid/gridlock/taxonomy';
 import { MCP_REGISTRY } from '../lib/tracegrid/mcp-registry';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
@@ -139,12 +139,16 @@ test('the simulation routes at least 15 messy intakes to a grounded doctrinal co
   const gaps = new Set(outcomes.flatMap(outcome => outcome.binding.categories.filter(entry => !entry.active.length).map(entry => entry.category)));
   assert.deepEqual([...gaps].sort(), ['CRIME_PUBLIC_SAFETY', 'INFORMATION_INTEGRITY'], 'only categories whose servers are all planned lack active tools');
   assert.equal(markdownMatrix(outcomes).split('\n').length, outcomes.length + 2);
-  assert.equal(map.some(row => PROXY_KEYS.has(row.key)), false, 'proxy mock rows never enter the real snapshot');
-  const proxied = snapshotToolMap({ proxies: true });
-  const withProxies = await runSimulation(memoryToolMap(proxied), proxied);
-  assert.deepEqual(withProxies.map(outcome => [outcome.case.id, outcome.failures.length, outcome.binding.status]), SIMULATION_CASES.map(item => [item.id, 0, 'PASS']));
-  assert.deepEqual([...new Set(proxied.filter(row => PROXY_KEYS.has(row.key)).map(row => row.category))].sort(), ['CRIME_PUBLIC_SAFETY', 'INFORMATION_INTEGRITY']);
-  assert.match(markdownMatrix(withProxies), /fbi-cde-mcp \(proxy mock\)/);
+  assert.equal(map.some(row => CATALOG_KEYS.has(row.key)), false, 'a catalog server adds rows only once it is connected');
+  assert.equal(existsSync('lib/tracegrid/gridlock/simulation-proxies.json'), false, 'no proxy mock rows remain');
+  // Connecting the FBI Crime Data Explorer catalog server adds its six reviewed tools under Crime & Public Safety.
+  const connected = snapshotToolMap({ connectCatalog: true });
+  assert.deepEqual(connected.filter(row => CATALOG_KEYS.has(row.key)).map(row => [row.key, row.category]), [
+    'list_agencies', 'get_agency', 'national_estimate', 'state_summary', 'agency_summary', 'list_offense_slugs',
+  ].map(name => [`provider_fbi-cde-mcp:${name}`, 'CRIME_PUBLIC_SAFETY']));
+  const once = await runSimulation(memoryToolMap(connected), connected);
+  assert.deepEqual(once.filter(outcome => outcome.binding.status !== 'PASS').map(outcome => [outcome.case.id, outcome.binding.status]), [[6, 'PARTIAL'], [8, 'PARTIAL']], 'only the fact-checking cases still wait for a connected server');
+  assert.match(markdownMatrix(once), /fbi-cde-mcp \(catalog, once connected\)/);
 });
 
 test('Layer 3 reads misspelled doctrine by sound and leaves real English words alone', () => {

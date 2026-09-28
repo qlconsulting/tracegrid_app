@@ -1,6 +1,6 @@
 import appProviders from '../../../data/routing/app-providers.json';
-import simulationProxies from './simulation-proxies.json';
 import { MCP_REGISTRY, candidateAgentIds } from '../mcp-registry';
+import { PROVIDERS } from '../provider-catalog';
 import { bindTools, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
 import type { AbstractMcpCategory } from './categories';
 import { resolveIntake, type GatewayResult, type IntakeState } from './gateway';
@@ -10,24 +10,26 @@ import { abstractCategoryFor } from './taxonomy';
 
 type ExportedProvider = { id: string; name: string; kind: string; description?: string; agentIds?: string[]; tools?: { name: string; title?: string; available?: boolean }[] };
 
-type ProxyServer = { server: string; name: string; capability: string; agents: string[]; tools: { name: string; title: string }[] };
-const PROXIES = (simulationProxies as unknown as { servers: ProxyServer[] }).servers;
-/** Keys of the simulation's proxy mock rows, so the matrix can label them. */
-export const PROXY_KEYS = new Set(PROXIES.flatMap(proxy => proxy.tools.map(tool => `provider_${proxy.server}:${tool.name}`)));
+const EXPORTED = (appProviders as unknown as { providers: ExportedProvider[] }).providers.filter(provider => provider.kind === 'mcp');
+/** Catalog servers the app export does not hold yet whose tools the catalog fixes in advance, so connecting them adds exactly those rows. */
+const CONNECTABLE = PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.allowedRemoteNames?.length && !EXPORTED.some(exported => exported.id === provider.id));
+/** Keys of the rows a connectable catalog server would add, so the matrix can label them. */
+export const CATALOG_KEYS = new Set(CONNECTABLE.flatMap(provider => provider.allowedRemoteNames!.map(name => `provider_${provider.id}:${name}`)));
 
 /**
  * The Mission Tool Map as the sync writes it for the app's connected providers and the registry's unconnected servers.
- * With `proxies`, the simulation's proxy mock rows stand in for their planned servers.
+ * With `connectCatalog`, it also holds the rows a connectable catalog server adds once an administrator connects it: its
+ * reviewed tools, by the names the provider catalog allows.
  */
-export function snapshotToolMap(options: { proxies?: boolean } = {}): CategoryToolRow[] {
-  const providers = (appProviders as unknown as { providers: ExportedProvider[] }).providers.filter(provider => provider.kind === 'mcp');
-  const connected = new Set([...providers.map(provider => provider.id), ...(options.proxies ? PROXIES.map(proxy => proxy.server) : [])]);
+export function snapshotToolMap(options: { connectCatalog?: boolean } = {}): CategoryToolRow[] {
+  const providers = EXPORTED;
+  const connected = new Set([...providers.map(provider => provider.id), ...(options.connectCatalog ? CONNECTABLE.map(provider => provider.id) : [])]);
   const rows: CategoryToolRow[] = [];
-  for (const proxy of options.proxies ? PROXIES : []) {
-    for (const tool of proxy.tools) {
-      const key = `provider_${proxy.server}:${tool.name}`;
-      rows.push({ key, toolId: key, name: tool.title, provider: proxy.name, renderable: true, agentIds: [...proxy.agents], capability: proxy.capability,
-        category: abstractCategoryFor({ key, providerId: proxy.server, provider: proxy.name, name: tool.title, capability: proxy.capability }).category });
+  for (const provider of options.connectCatalog ? CONNECTABLE : []) {
+    for (const name of provider.allowedRemoteNames!) {
+      const key = `provider_${provider.id}:${name}`;
+      rows.push({ key, toolId: key, name, provider: provider.name, renderable: true, agentIds: [...provider.agentIds], capability: provider.description,
+        category: abstractCategoryFor({ key, providerId: provider.id, provider: provider.name, name, capability: provider.description }).category });
     }
   }
   for (const provider of providers) {
@@ -152,7 +154,7 @@ export async function runSimulation(reader: MissionToolMapReader, map: CategoryT
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 function servers(rows: CategoryToolRow[]): string {
-  const names = [...new Set(rows.map(row => `${row.key.replace(/^(provider_|registry:)/, '').split(':')[0]}${PROXY_KEYS.has(row.key) ? ' (proxy mock)' : ''}`))];
+  const names = [...new Set(rows.map(row => `${row.key.replace(/^(provider_|registry:)/, '').split(':')[0]}${CATALOG_KEYS.has(row.key) ? ' (catalog, once connected)' : ''}`))];
   return names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '');
 }
 
