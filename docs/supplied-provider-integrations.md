@@ -38,7 +38,7 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Exa MCP | https://mcp.exa.ai/mcp | Free tier; optional `EXA_API_KEY`, TraceGrid secret, x-api-key | Live discovery: 2 tools without the key, more with it |
 | Parallel Search MCP | https://search.parallel.ai/mcp | Free tier; optional `PARALLEL_API_KEY`, TraceGrid secret, Bearer | Live discovery: `web_search`, `web_fetch` |
 | NewsMCP | https://mcp.newsmcp.com/mcp | Free tier; optional `NEWSMCP_API_KEY`, TraceGrid secret, x-api-key | Live discovery: 5 tools |
-| World Monitor MCP | https://worldmonitor.app/mcp | `WORLDMONITOR_API_KEY`, TraceGrid secret, X-WorldMonitor-Key | Live MCP discovery |
+| World Monitor MCP | https://worldmonitor.app/mcp | `WORLDMONITOR_API_KEY`, TraceGrid secret, X-WorldMonitor-Key (API plan) | Live MCP discovery after authentication |
 | World Bank Data360 MCP | https://maimcpext.worldbank.org/ext/data360/mcp | None; public server | Live discovery: 16 tools |
 | NewzAI MCP | https://api.newzai.ai/mcp/ | `NEWZAI_API_KEY`, TraceGrid secret, Bearer | Live discovery; preference and settings writes are not registered |
 | Crawlbase MCP | https://mcp.crawlbase.com/mcp | `CRAWLBASE_TOKEN`, TraceGrid secret, Bearer | Live discovery; storage deletes are not registered |
@@ -50,6 +50,8 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Equibles MCP | https://mcp.equibles.com/mcp | `EQUIBLES_API_KEY`, TraceGrid secret, Bearer | Live discovery; portfolio edits and feedback submissions are not registered |
 
 Each secret must be granted to the TraceGrid app in Teable under the alias shown. A missing or revoked secret fails closed; there is no other credential source. The optional secrets of Exa, Parallel Search and NewsMCP are the exception: without the grant, those servers connect on their free tier with no credential. If Teable's grant list cannot be read, they still fail closed. Public servers take no credential. Paperguide MCP, LocalTry, Fuse, Press Ranger, BlitzReels and OpsBliss keep their separate token configuration. ViralSky MCP uses the app-granted `VIRALSKY_API_KEY`; its historical OAuth placeholder does not supply that grant. A Flow connection previously saved with an OAuth placeholder resolves its explicit app grant at dispatch without rewriting the saved identity, revision, or grants.
+
+**World Monitor:** The canonical Streamable HTTP endpoint is `https://worldmonitor.app/mcp`. The [official quickstart](https://www.worldmonitor.app/docs/mcp-quickstart), checked on September 28, 2026, distinguishes API-plan keys (`X-WorldMonitor-Key`) from OAuth access tokens (`Authorization: Bearer`). Pro uses OAuth; API keys require an API-tier plan. TraceGrid's supplied World Monitor entry currently uses the API-key route and has no interactive OAuth sign-in. Public discovery metadata does not establish an authenticated connection: unauthenticated initialization prompts sign-in, and most live-data tools require a subscription. A free-account connection is not evidence of paid-data access. Do not substitute an API key into a Bearer token field. See the [World Monitor setup check](verification/2026-09-28-worldmonitor-setup.md) for the current pending authentication state.
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other. REST calls send the TraceGrid secret `PAPER_GUIDE_API_KEY` directly to the registered provider as `x-api-key`.
 
@@ -73,7 +75,7 @@ The credentials for the added registry servers live in Teable. TraceGrid reads o
    | --- | --- | --- |
    | `DATA_GOV_API_KEY` | GovInfo, LegisMCP | Free, instant signup at https://api.data.gov/signup/ |
    | `PERPLEXITY_API_KEY` | Perplexity | Perplexity API settings (paid credits) |
-   | `WORLDMONITOR_API_KEY` | World Monitor | World Monitor Pro or API plan |
+   | `WORLDMONITOR_API_KEY` | World Monitor | World Monitor API Starter, Business or Enterprise; Pro uses OAuth |
    | `NEWZAI_API_KEY` | NewzAI | Request an agent key from admin@newzai.ai |
    | `CRAWLBASE_TOKEN` | Crawlbase | Crawlbase dashboard, normal token |
    | `APIFY_TOKEN` | Apify | Apify Console → Settings → API & Integrations |
