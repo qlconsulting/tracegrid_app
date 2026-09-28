@@ -190,7 +190,7 @@ server that becomes relevant after acceptance is reported at assignment and runs
 `pnpm test:tool-coverage-10k` routes 10,000 simulated missions: the 21 cases and the frozen gold set, on the production
 snapshot, the snapshot with catalog servers connected, and moderate, dense and saturated synthetic registries. It runs the
 production planning catalog, wide net, coverage, plan validation and split ops allocation, and recomputes every rule
-independently. On 28 September 2026 it passed with no violations in 157 seconds:
+independently. On 28 September 2026 it passed with no violations in under three minutes:
 
 | Measure | Result |
 | --- | --- |
