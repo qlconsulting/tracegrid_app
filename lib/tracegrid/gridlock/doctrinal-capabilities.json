@@ -1,0 +1,1406 @@
+{
+  "version": 1,
+  "note": "GRIDLOCK's doctrinal capability layer: the stage between an operator's intake and the Abstract MCP Categories. Every entry in 'terms' must appear in a reviewed U.S. defense or intelligence publication; scripts/gridlock/index_doctrine.py records the page it appears on in doctrine-index.json, and the tests fail if one is missing. 'aliases' are operator phrasings that stand for one of those cited terms, so a match on an alias is still attributed to doctrine. 'cues' choose among a capability's categories: when a mission names none of them, every category of the capability applies. Weights: 1.5 for a distinct doctrinal term, 1 for a specific one, 0.6 for a common word that needs corroboration. Aliases weigh 1 unless marked lighter. A capability is inferred at 1.0 and counts as heavy doctrinal language at 2.0. The first four capabilities are the owner's mandated concepts; the rest cover the categories those four do not reach.",
+  "thresholds": {
+    "infer": 1.0,
+    "heavy": 2.0,
+    "alias": 1.0
+  },
+  "negations": [
+    "do not",
+    "don't",
+    "dont",
+    "no need for",
+    "no need to",
+    "without",
+    "exclude",
+    "excluding",
+    "skip",
+    "ignore",
+    "not interested in",
+    "avoid",
+    "leave out",
+    "no"
+  ],
+  "clauseBreaks": [
+    "but",
+    "however",
+    "while",
+    "whereas",
+    "then",
+    "also",
+    "plus"
+  ],
+  "capabilities": [
+    {
+      "id": "INDICATIONS_AND_WARNING",
+      "label": "Indications & Warning (I&W) / Threat Activity / Anomalous Indicators",
+      "mandated": true,
+      "anchor": "warning intelligence",
+      "scopes": [
+        "signals",
+        "discovery"
+      ],
+      "categories": [
+        "REALTIME_MONITORING",
+        "OPEN_WEB_INTEL"
+      ],
+      "terms": [
+        {
+          "term": "indications and warning",
+          "weight": 1.5
+        },
+        {
+          "term": "warning intelligence",
+          "weight": 1.5
+        },
+        {
+          "term": "threat warning",
+          "weight": 1.5
+        },
+        {
+          "term": "strategic warning",
+          "weight": 1.5
+        },
+        {
+          "term": "tactical warning",
+          "weight": 1.5
+        },
+        {
+          "term": "early warning",
+          "weight": 1.5
+        },
+        {
+          "term": "hostile intent",
+          "weight": 1.5
+        },
+        {
+          "term": "indicator",
+          "weight": 1.0
+        },
+        {
+          "term": "mobilization",
+          "weight": 1.0
+        },
+        {
+          "term": "anomaly",
+          "weight": 1.0
+        },
+        {
+          "term": "alert",
+          "weight": 0.6
+        },
+        {
+          "term": "surge",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "i&w",
+          "term": "indications and warning"
+        },
+        {
+          "alias": "warning signs",
+          "term": "indications and warning"
+        },
+        {
+          "alias": "tripwire",
+          "term": "indications and warning"
+        },
+        {
+          "alias": "tripwires",
+          "term": "indications and warning"
+        },
+        {
+          "alias": "escalation",
+          "term": "indications and warning",
+          "weight": 0.6
+        },
+        {
+          "alias": "threat activity",
+          "term": "threat warning"
+        },
+        {
+          "alias": "anomalous activity",
+          "term": "anomaly"
+        },
+        {
+          "alias": "anomalous",
+          "term": "anomaly",
+          "weight": 0.6
+        },
+        {
+          "alias": "unusual activity",
+          "term": "anomaly"
+        },
+        {
+          "alias": "red flags",
+          "term": "indicator"
+        },
+        {
+          "alias": "precursor",
+          "term": "indicator",
+          "weight": 0.6
+        },
+        {
+          "alias": "chatter",
+          "term": "indicator",
+          "weight": 0.6
+        },
+        {
+          "alias": "troop buildup",
+          "term": "mobilization"
+        },
+        {
+          "alias": "force buildup",
+          "term": "mobilization"
+        },
+        {
+          "alias": "military buildup",
+          "term": "mobilization"
+        },
+        {
+          "alias": "first alert",
+          "term": "early warning"
+        },
+        {
+          "alias": "imminent attack",
+          "term": "hostile intent"
+        },
+        {
+          "alias": "attack planning",
+          "term": "hostile intent"
+        }
+      ],
+      "cues": {
+        "REALTIME_MONITORING": [
+          "realtime",
+          "real-time",
+          "real time",
+          "live",
+          "breaking",
+          "latest",
+          "news",
+          "feed",
+          "monitor",
+          "watch",
+          "ongoing",
+          "as it happens",
+          "hourly",
+          "today",
+          "asap"
+        ],
+        "OPEN_WEB_INTEL": [
+          "web",
+          "online",
+          "internet",
+          "forum",
+          "site",
+          "source",
+          "discover",
+          "discovery",
+          "search",
+          "crawl",
+          "social media",
+          "channel",
+          "dark web",
+          "telegram",
+          "scour",
+          "sweep"
+        ]
+      }
+    },
+    {
+      "id": "PATTERN_OF_LIFE",
+      "label": "Pattern of Life (POL) / Operational Routine / Asset Movements",
+      "mandated": true,
+      "anchor": "patterns of life",
+      "scopes": [
+        "map",
+        "temporal"
+      ],
+      "categories": [
+        "GEOPOLITICAL_RISK",
+        "CRIME_PUBLIC_SAFETY"
+      ],
+      "terms": [
+        {
+          "term": "patterns of life",
+          "weight": 1.5
+        },
+        {
+          "term": "pattern analysis",
+          "weight": 1.5
+        },
+        {
+          "term": "activity pattern",
+          "weight": 1.5
+        },
+        {
+          "term": "persistent surveillance",
+          "weight": 1.5
+        },
+        {
+          "term": "surveillance",
+          "weight": 1.0
+        },
+        {
+          "term": "tracking",
+          "weight": 1.0
+        },
+        {
+          "term": "disposition",
+          "weight": 1.0
+        },
+        {
+          "term": "time-sensitive",
+          "weight": 1.0
+        },
+        {
+          "term": "movement",
+          "weight": 0.6
+        },
+        {
+          "term": "routine",
+          "weight": 0.6
+        },
+        {
+          "term": "geospatial",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "pattern of life",
+          "term": "patterns of life"
+        },
+        {
+          "alias": "daily routine",
+          "term": "routine"
+        },
+        {
+          "alias": "operational routine",
+          "term": "routine"
+        },
+        {
+          "alias": "travel patterns",
+          "term": "patterns of life"
+        },
+        {
+          "alias": "movement patterns",
+          "term": "patterns of life"
+        },
+        {
+          "alias": "asset movements",
+          "term": "movement"
+        },
+        {
+          "alias": "vehicle movements",
+          "term": "movement"
+        },
+        {
+          "alias": "vessel movements",
+          "term": "movement"
+        },
+        {
+          "alias": "flight tracks",
+          "term": "tracking"
+        },
+        {
+          "alias": "track the movements",
+          "term": "tracking"
+        },
+        {
+          "alias": "whereabouts",
+          "term": "tracking"
+        },
+        {
+          "alias": "telemetry",
+          "term": "tracking"
+        },
+        {
+          "alias": "ais",
+          "term": "tracking"
+        },
+        {
+          "alias": "ads-b",
+          "term": "tracking"
+        },
+        {
+          "alias": "bed-down locations",
+          "term": "disposition"
+        },
+        {
+          "alias": "bed-down",
+          "term": "disposition"
+        },
+        {
+          "alias": "geolocate",
+          "term": "geospatial"
+        },
+        {
+          "alias": "chronolocate",
+          "term": "time-sensitive"
+        },
+        {
+          "alias": "timeline of activity",
+          "term": "pattern analysis"
+        }
+      ],
+      "cues": {
+        "GEOPOLITICAL_RISK": [
+          "country",
+          "region",
+          "regional",
+          "border",
+          "military",
+          "troop",
+          "government",
+          "state",
+          "geopolitical",
+          "sanction",
+          "conflict",
+          "province",
+          "strait",
+          "base"
+        ],
+        "CRIME_PUBLIC_SAFETY": [
+          "crime",
+          "criminal",
+          "police",
+          "public safety",
+          "public-safety",
+          "telemetry",
+          "flight",
+          "aircraft",
+          "vessel",
+          "ship",
+          "maritime",
+          "ais",
+          "ads-b",
+          "arrest",
+          "cartel",
+          "gang",
+          "smuggling",
+          "trafficking",
+          "port",
+          "emergency"
+        ]
+      }
+    },
+    {
+      "id": "ORDER_OF_BATTLE_NETWORKS",
+      "label": "Order of Battle (OB) / Corporate Layering / Financial Network Exploitation",
+      "mandated": true,
+      "anchor": "order of battle",
+      "scopes": [
+        "attribution",
+        "visual"
+      ],
+      "categories": [
+        "CORPORATE_REGISTRY",
+        "FINANCIAL_MARKETS",
+        "PEOPLE_SOURCING"
+      ],
+      "terms": [
+        {
+          "term": "order of battle",
+          "weight": 1.5
+        },
+        {
+          "term": "target system analysis",
+          "weight": 1.5
+        },
+        {
+          "term": "counter threat finance",
+          "weight": 1.5
+        },
+        {
+          "term": "threat finance",
+          "weight": 1.5
+        },
+        {
+          "term": "threat network",
+          "weight": 1.5
+        },
+        {
+          "term": "network analysis",
+          "weight": 1.5
+        },
+        {
+          "term": "link analysis",
+          "weight": 1.5
+        },
+        {
+          "term": "command structure",
+          "weight": 1.5
+        },
+        {
+          "term": "force structure",
+          "weight": 1.5
+        },
+        {
+          "term": "critical vulnerability",
+          "weight": 1.5
+        },
+        {
+          "term": "key leader",
+          "weight": 1.0
+        },
+        {
+          "term": "infrastructure",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "ob",
+          "term": "order of battle"
+        },
+        {
+          "alias": "ctf",
+          "term": "counter threat finance"
+        },
+        {
+          "alias": "front company",
+          "term": "threat network"
+        },
+        {
+          "alias": "front companies",
+          "term": "threat network"
+        },
+        {
+          "alias": "shell company",
+          "term": "threat finance"
+        },
+        {
+          "alias": "shell companies",
+          "term": "threat finance"
+        },
+        {
+          "alias": "corporate layering",
+          "term": "threat finance"
+        },
+        {
+          "alias": "layered ownership",
+          "term": "threat finance"
+        },
+        {
+          "alias": "financial network",
+          "term": "threat finance"
+        },
+        {
+          "alias": "money laundering",
+          "term": "threat finance"
+        },
+        {
+          "alias": "illicit finance",
+          "term": "threat finance"
+        },
+        {
+          "alias": "funding streams",
+          "term": "threat finance"
+        },
+        {
+          "alias": "sanctions evasion",
+          "term": "counter threat finance"
+        },
+        {
+          "alias": "financial vulnerabilities",
+          "term": "critical vulnerability"
+        },
+        {
+          "alias": "beneficial ownership",
+          "term": "threat network"
+        },
+        {
+          "alias": "beneficial owners",
+          "term": "threat network"
+        },
+        {
+          "alias": "procurement network",
+          "term": "threat network"
+        },
+        {
+          "alias": "network registries",
+          "term": "network analysis"
+        },
+        {
+          "alias": "ownership chain",
+          "term": "command structure"
+        },
+        {
+          "alias": "ownership structure",
+          "term": "command structure"
+        },
+        {
+          "alias": "corporate structure",
+          "term": "command structure"
+        },
+        {
+          "alias": "leadership structure",
+          "term": "command structure"
+        },
+        {
+          "alias": "chain of command",
+          "term": "command structure"
+        },
+        {
+          "alias": "corporate infrastructure",
+          "term": "infrastructure"
+        },
+        {
+          "alias": "corporate records",
+          "term": "threat network"
+        },
+        {
+          "alias": "company registry",
+          "term": "threat network"
+        },
+        {
+          "alias": "sec filings",
+          "term": "threat network"
+        },
+        {
+          "alias": "shareholder filings",
+          "term": "threat network"
+        },
+        {
+          "alias": "subsidiaries",
+          "term": "threat network",
+          "weight": 0.6
+        }
+      ],
+      "cues": {
+        "CORPORATE_REGISTRY": [
+          "company",
+          "corporate",
+          "corporation",
+          "firm",
+          "front company",
+          "shell",
+          "registry",
+          "incorporation",
+          "incorporated",
+          "beneficial owner",
+          "ownership",
+          "subsidiary",
+          "filing",
+          "sec",
+          "business record",
+          "kyb",
+          "director",
+          "llc",
+          "ltd",
+          "shareholder"
+        ],
+        "FINANCIAL_MARKETS": [
+          "financial",
+          "finance",
+          "funding",
+          "money",
+          "transaction",
+          "revenue",
+          "market",
+          "stock",
+          "share price",
+          "equity",
+          "investor",
+          "capital",
+          "asset",
+          "banking",
+          "bank",
+          "bank account",
+          "payment",
+          "sanctions evasion",
+          "crypto",
+          "earnings",
+          "price"
+        ],
+        "PEOPLE_SOURCING": [
+          "personnel",
+          "leadership",
+          "leader",
+          "executive",
+          "exec",
+          "officer",
+          "key leader",
+          "individual",
+          "employee",
+          "staff",
+          "profile",
+          "contact",
+          "associate",
+          "member",
+          "agent",
+          "director",
+          "who runs"
+        ]
+      }
+    },
+    {
+      "id": "INFORMATION_ENVIRONMENT",
+      "label": "Information Environment / Adversarial Narrative / Cognitive Manipulation",
+      "mandated": true,
+      "anchor": "information environment",
+      "scopes": [
+        "polarization",
+        "bias"
+      ],
+      "categories": [
+        "INFORMATION_INTEGRITY",
+        "POLICY_RESEARCH"
+      ],
+      "terms": [
+        {
+          "term": "information environment",
+          "weight": 1.5
+        },
+        {
+          "term": "cognitive dimension",
+          "weight": 1.5
+        },
+        {
+          "term": "informational dimension",
+          "weight": 1.5
+        },
+        {
+          "term": "information operations",
+          "weight": 1.5
+        },
+        {
+          "term": "military deception",
+          "weight": 1.5
+        },
+        {
+          "term": "military information support operations",
+          "weight": 1.5
+        },
+        {
+          "term": "propaganda",
+          "weight": 1.5
+        },
+        {
+          "term": "narrative",
+          "weight": 1.0
+        },
+        {
+          "term": "target audience",
+          "weight": 1.0
+        },
+        {
+          "term": "credibility",
+          "weight": 1.0
+        },
+        {
+          "term": "manipulation",
+          "weight": 1.0
+        },
+        {
+          "term": "operations security",
+          "weight": 1.0
+        },
+        {
+          "term": "influence",
+          "weight": 0.6
+        },
+        {
+          "term": "perception",
+          "weight": 0.6
+        },
+        {
+          "term": "messaging",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "disinformation",
+          "term": "propaganda"
+        },
+        {
+          "alias": "disinfo",
+          "term": "propaganda"
+        },
+        {
+          "alias": "misinformation",
+          "term": "propaganda"
+        },
+        {
+          "alias": "misinfo",
+          "term": "propaganda"
+        },
+        {
+          "alias": "adversarial narrative",
+          "term": "narrative"
+        },
+        {
+          "alias": "adversary narrative",
+          "term": "narrative"
+        },
+        {
+          "alias": "cognitive manipulation",
+          "term": "cognitive dimension"
+        },
+        {
+          "alias": "influence campaign",
+          "term": "information operations"
+        },
+        {
+          "alias": "influence operation",
+          "term": "information operations"
+        },
+        {
+          "alias": "psyop",
+          "term": "military information support operations"
+        },
+        {
+          "alias": "psychological operations",
+          "term": "military information support operations"
+        },
+        {
+          "alias": "bot network",
+          "term": "information operations"
+        },
+        {
+          "alias": "inauthentic",
+          "term": "military deception"
+        },
+        {
+          "alias": "deepfake",
+          "term": "military deception"
+        },
+        {
+          "alias": "polarization",
+          "term": "cognitive dimension"
+        },
+        {
+          "alias": "echo chamber",
+          "term": "cognitive dimension"
+        },
+        {
+          "alias": "fact-check",
+          "term": "credibility"
+        },
+        {
+          "alias": "fact check",
+          "term": "credibility"
+        }
+      ],
+      "cues": {
+        "INFORMATION_INTEGRITY": [
+          "narrative",
+          "propaganda",
+          "disinformation",
+          "disinfo",
+          "misinformation",
+          "deception",
+          "manipulation",
+          "fact",
+          "verify",
+          "verification",
+          "credibility",
+          "authentic",
+          "bot",
+          "inauthentic",
+          "deepfake",
+          "claim",
+          "hoax",
+          "rumor",
+          "outlet"
+        ],
+        "POLICY_RESEARCH": [
+          "policy",
+          "legislation",
+          "law",
+          "regulation",
+          "regulatory",
+          "bill",
+          "congress",
+          "academic",
+          "research",
+          "study",
+          "journal",
+          "think tank",
+          "think-tank",
+          "doctrine",
+          "white paper"
+        ]
+      }
+    },
+    {
+      "id": "DOCUMENT_AND_MEDIA_EXPLOITATION",
+      "label": "Document and Media Exploitation (DOMEX) / Imagery and Recorded Media",
+      "mandated": false,
+      "anchor": "document and media exploitation",
+      "scopes": [],
+      "categories": [
+        "MEDIA_EXTRACTION"
+      ],
+      "terms": [
+        {
+          "term": "document and media exploitation",
+          "weight": 1.5
+        },
+        {
+          "term": "domex",
+          "weight": 1.5
+        },
+        {
+          "term": "full-motion video",
+          "weight": 1.5
+        },
+        {
+          "term": "imagery",
+          "weight": 1.0
+        },
+        {
+          "term": "exploitation",
+          "weight": 0.6
+        },
+        {
+          "term": "captured",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "exploit the captured",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "extract assets",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "brand assets",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "extract the code",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "design tokens",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "screenshot",
+          "term": "imagery",
+          "weight": 0.6
+        },
+        {
+          "alias": "photo",
+          "term": "imagery",
+          "weight": 0.6
+        },
+        {
+          "alias": "image",
+          "term": "imagery",
+          "weight": 0.6
+        },
+        {
+          "alias": "video",
+          "term": "full-motion video",
+          "weight": 0.6
+        },
+        {
+          "alias": "footage",
+          "term": "full-motion video",
+          "weight": 0.6
+        },
+        {
+          "alias": "transcribe",
+          "term": "document and media exploitation"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "OPEN_SOURCE_COLLECTION",
+      "label": "Open-Source Intelligence (OSINT) / Publicly Available Information Collection",
+      "mandated": false,
+      "anchor": "open-source intelligence",
+      "scopes": [],
+      "categories": [
+        "OPEN_WEB_INTEL"
+      ],
+      "terms": [
+        {
+          "term": "open-source intelligence",
+          "weight": 1.5
+        },
+        {
+          "term": "osint",
+          "weight": 1.5
+        },
+        {
+          "term": "publicly available information",
+          "weight": 1.5
+        },
+        {
+          "term": "commercially available information",
+          "weight": 1.5
+        },
+        {
+          "term": "social media",
+          "weight": 1.0
+        },
+        {
+          "term": "internet",
+          "weight": 0.6
+        },
+        {
+          "term": "online",
+          "weight": 0.6
+        },
+        {
+          "term": "tradecraft",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "open source",
+          "term": "open-source intelligence"
+        },
+        {
+          "alias": "pai",
+          "term": "publicly available information"
+        },
+        {
+          "alias": "cai",
+          "term": "commercially available information"
+        },
+        {
+          "alias": "search the web",
+          "term": "publicly available information"
+        },
+        {
+          "alias": "web search",
+          "term": "publicly available information"
+        },
+        {
+          "alias": "websites",
+          "term": "publicly available information",
+          "weight": 0.6
+        },
+        {
+          "alias": "crawl",
+          "term": "publicly available information",
+          "weight": 0.6
+        },
+        {
+          "alias": "scour",
+          "term": "publicly available information",
+          "weight": 0.6
+        },
+        {
+          "alias": "forums",
+          "term": "social media"
+        },
+        {
+          "alias": "telegram",
+          "term": "social media"
+        },
+        {
+          "alias": "twitter",
+          "term": "social media"
+        },
+        {
+          "alias": "tiktok",
+          "term": "social media"
+        },
+        {
+          "alias": "reddit",
+          "term": "social media"
+        },
+        {
+          "alias": "youtube",
+          "term": "social media"
+        },
+        {
+          "alias": "dark web",
+          "term": "internet"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "BASIC_INTELLIGENCE_REFERENCE",
+      "label": "Basic Intelligence / Reference Holdings",
+      "mandated": false,
+      "anchor": "basic intelligence",
+      "scopes": [],
+      "categories": [
+        "BOOKS_WIKI"
+      ],
+      "terms": [
+        {
+          "term": "basic intelligence",
+          "weight": 1.5
+        },
+        {
+          "term": "reference material",
+          "weight": 1.5
+        },
+        {
+          "term": "library",
+          "weight": 1.0
+        },
+        {
+          "term": "archival",
+          "weight": 1.0
+        },
+        {
+          "term": "publication",
+          "weight": 0.6
+        },
+        {
+          "term": "database",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "book",
+          "term": "publication",
+          "weight": 0.6
+        },
+        {
+          "alias": "isbn",
+          "term": "publication"
+        },
+        {
+          "alias": "edition",
+          "term": "publication",
+          "weight": 0.6
+        },
+        {
+          "alias": "memoir",
+          "term": "publication",
+          "weight": 0.6
+        },
+        {
+          "alias": "bibliography",
+          "term": "reference material"
+        },
+        {
+          "alias": "wiki",
+          "term": "reference material"
+        },
+        {
+          "alias": "knowledge base",
+          "term": "database"
+        },
+        {
+          "alias": "standard operating procedure",
+          "term": "reference material"
+        },
+        {
+          "alias": "sop",
+          "term": "reference material"
+        },
+        {
+          "alias": "archive",
+          "term": "archival"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "FORCE_PROTECTION_PUBLIC_SAFETY",
+      "label": "Force Protection / Criminal Threats / Public Safety",
+      "mandated": false,
+      "anchor": "force protection",
+      "scopes": [],
+      "categories": [
+        "CRIME_PUBLIC_SAFETY"
+      ],
+      "terms": [
+        {
+          "term": "force protection",
+          "weight": 1.5
+        },
+        {
+          "term": "antiterrorism",
+          "weight": 1.5
+        },
+        {
+          "term": "law enforcement",
+          "weight": 1.5
+        },
+        {
+          "term": "public safety",
+          "weight": 1.5
+        },
+        {
+          "term": "criminal",
+          "weight": 1.0
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "public-safety telemetry",
+          "term": "public safety"
+        },
+        {
+          "alias": "crime",
+          "term": "criminal"
+        },
+        {
+          "alias": "burglary",
+          "term": "criminal"
+        },
+        {
+          "alias": "assault",
+          "term": "criminal",
+          "weight": 0.6
+        },
+        {
+          "alias": "cartel",
+          "term": "criminal"
+        },
+        {
+          "alias": "gang",
+          "term": "criminal"
+        },
+        {
+          "alias": "police reports",
+          "term": "law enforcement"
+        },
+        {
+          "alias": "crime stats",
+          "term": "law enforcement"
+        },
+        {
+          "alias": "arrests",
+          "term": "law enforcement"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "IDENTITY_INTELLIGENCE",
+      "label": "Identity Intelligence / Biographic Profiling",
+      "mandated": false,
+      "anchor": "identity intelligence",
+      "scopes": [],
+      "categories": [
+        "PEOPLE_SOURCING"
+      ],
+      "terms": [
+        {
+          "term": "identity intelligence",
+          "weight": 1.5
+        },
+        {
+          "term": "biographic",
+          "weight": 1.5
+        },
+        {
+          "term": "biometric",
+          "weight": 1.0
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "background check",
+          "term": "biographic"
+        },
+        {
+          "alias": "profile",
+          "term": "biographic",
+          "weight": 0.6
+        },
+        {
+          "alias": "linkedin",
+          "term": "biographic"
+        },
+        {
+          "alias": "contact details",
+          "term": "biographic"
+        },
+        {
+          "alias": "email address",
+          "term": "biographic"
+        },
+        {
+          "alias": "execs",
+          "term": "biographic"
+        },
+        {
+          "alias": "executives",
+          "term": "biographic",
+          "weight": 0.6
+        },
+        {
+          "alias": "who runs",
+          "term": "biographic"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "OPERATIONAL_ENVIRONMENT",
+      "label": "Operational Environment (PMESII) / Political, Economic and Policy Factors",
+      "mandated": false,
+      "anchor": "pmesii",
+      "scopes": [],
+      "categories": [
+        "GEOPOLITICAL_RISK",
+        "FINANCIAL_MARKETS",
+        "POLICY_RESEARCH"
+      ],
+      "terms": [
+        {
+          "term": "pmesii",
+          "weight": 1.5
+        },
+        {
+          "term": "sanctions",
+          "weight": 1.0
+        },
+        {
+          "term": "stability",
+          "weight": 0.6
+        },
+        {
+          "term": "political",
+          "weight": 0.6
+        },
+        {
+          "term": "economic",
+          "weight": 0.6
+        },
+        {
+          "term": "policy",
+          "weight": 0.6
+        },
+        {
+          "term": "regulation",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "geopolitical",
+          "term": "political"
+        },
+        {
+          "alias": "country risk",
+          "term": "stability"
+        },
+        {
+          "alias": "coup",
+          "term": "stability",
+          "weight": 0.6
+        },
+        {
+          "alias": "unrest",
+          "term": "stability",
+          "weight": 0.6
+        },
+        {
+          "alias": "election",
+          "term": "political",
+          "weight": 0.6
+        },
+        {
+          "alias": "legislation",
+          "term": "policy"
+        },
+        {
+          "alias": "think tank",
+          "term": "policy"
+        },
+        {
+          "alias": "think-tank",
+          "term": "policy"
+        },
+        {
+          "alias": "export control",
+          "term": "sanctions"
+        },
+        {
+          "alias": "census",
+          "term": "economic"
+        },
+        {
+          "alias": "federal register",
+          "term": "regulation"
+        }
+      ],
+      "cues": {
+        "GEOPOLITICAL_RISK": [
+          "political",
+          "country",
+          "government",
+          "sanction",
+          "stability",
+          "regime",
+          "military",
+          "border",
+          "census",
+          "federal",
+          "coup",
+          "unrest",
+          "election",
+          "outlook"
+        ],
+        "FINANCIAL_MARKETS": [
+          "economic",
+          "economy",
+          "market",
+          "trade",
+          "currency",
+          "inflation",
+          "gdp",
+          "commodity"
+        ],
+        "POLICY_RESEARCH": [
+          "policy",
+          "legislation",
+          "law",
+          "regulation",
+          "rule",
+          "bill",
+          "think tank",
+          "think-tank",
+          "research",
+          "white paper",
+          "congress"
+        ]
+      }
+    }
+  ],
+  "collectionFocus": {
+    "News": [
+      "REALTIME_MONITORING"
+    ],
+    "Social Media": [
+      "OPEN_WEB_INTEL"
+    ],
+    "Government": [
+      "GEOPOLITICAL_RISK",
+      "POLICY_RESEARCH"
+    ],
+    "Corporate": [
+      "CORPORATE_REGISTRY"
+    ],
+    "Academic": [
+      "POLICY_RESEARCH",
+      "BOOKS_WIKI"
+    ],
+    "Dark Web": [
+      "OPEN_WEB_INTEL"
+    ],
+    "Documents": [
+      "MEDIA_EXTRACTION"
+    ],
+    "Images": [
+      "MEDIA_EXTRACTION"
+    ]
+  }
+}
