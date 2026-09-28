@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { planSchema, reviewedPlanSchema, type MissionPlan } from '../lib/tracegrid/conductor/contracts';
 import { EXTERNAL_SEARCH_DIRECTIVE } from '../lib/tracegrid/conductor/source-handoff';
-import { callableTools, coverageDrift, enforceToolCoverage, proposalOnly, TOOL_COVERAGE_NAME, TOOL_COVERAGE_RULE, type CallableTool, type CoverageCatalog, type CoverageTool } from '../lib/tracegrid/conductor/tool-coverage';
+import { callableTools, coverageDrift, enforceToolCoverage, gridlockRoutedIds, proposalOnly, TOOL_COVERAGE_NAME, TOOL_COVERAGE_RULE, type CallableTool, type CoverageCatalog, type CoverageTool } from '../lib/tracegrid/conductor/tool-coverage';
 import { agentToolNeeds } from '../lib/tracegrid/conductor/tool-needs';
 import { AGENT_RUN_TOOL_LIMIT, allocateAgentTools, SPLIT_OPS_NAME, toolAssignmentViolation } from '../lib/tracegrid/governance/split-ops';
 import type { SourceId } from '../lib/tracegrid/source-governance';
@@ -13,7 +13,7 @@ import { candidateAgentIds, MCP_REGISTRY } from '../lib/tracegrid/mcp-registry';
 import { acceptReview, beginReview, ownerCaller, planEnvironment, reviewMission, toReview } from './plan-review-fixtures';
 
 type Priority = 'primary' | 'secondary' | 'candidate' | 'coverage';
-type Server = { server: string; tools: number; category: string; agentIds?: string[]; effect?: string; names?: string[] };
+type Server = { server: string; tools: number; category: string; agentIds?: string[]; effect?: string; names?: string[]; routed?: false };
 
 function world(servers: Server[], categories: [string, Priority][]) {
   const tools: CoverageTool[] = [];
@@ -21,7 +21,7 @@ function world(servers: Server[], categories: [string, Priority][]) {
   for (const spec of servers) for (let index = 0; index < spec.tools; index++) {
     const name = spec.names?.[index] ?? `read_${spec.server}_${index}`;
     const id = `${spec.server}:${name}`;
-    tools.push({ id, name, provider: `${spec.server} MCP`, purpose: `${spec.server} records`, category: spec.category, effect: spec.effect ?? 'read', agentIds: spec.agentIds ?? ['a3'] });
+    tools.push({ id, name, provider: `${spec.server} MCP`, purpose: `${spec.server} records`, ...(spec.routed === false ? {} : { category: spec.category }), effect: spec.effect ?? 'read', agentIds: spec.agentIds ?? ['a3'] });
     callable.set(id, { server: spec.server, remoteName: name });
   }
   const catalog: CoverageCatalog = { tools, gridlock: { categories: categories.map(([category, priority]) => ({ category: category as never, priority, reasons: [], active: 0, planned: [] })) } };
@@ -72,18 +72,21 @@ test('coverage tasks follow their agent, keep its first sources, name the tool, 
   assert.equal(reviewedPlanSchema.safeParse(covered).success, true);
 });
 
-test('housekeeping tools never run and tools that are not read-only are reported for exact approval, not added', () => {
+test('GRIDLOCK-routed tools run whatever their effect; containment still refuses, and unrouted write tools stay for approval', () => {
   const { catalog, callable } = world([
     { server: 'web', tools: 4, category: 'OPEN_WEB_INTEL', names: ['cloud_scrape', 'get_current_credits', 'account_status', 'health'] },
     { server: 'crm', tools: 2, category: 'OPEN_WEB_INTEL', effect: 'write', names: ['save_lead', 'create_record'] },
-    { server: 'odd', tools: 1, category: 'OPEN_WEB_INTEL', effect: 'unknown', names: ['enrich_lead'] },
+    { server: 'odd', tools: 2, category: 'OPEN_WEB_INTEL', effect: 'unknown', names: ['enrich_lead', 'run_social_research'] },
+    { server: 'api', tools: 2, category: 'OPEN_WEB_INTEL', effect: 'write', names: ['generate_report', 'render_page'], routed: false },
+    { server: 'feed', tools: 1, category: 'OPEN_WEB_INTEL', names: ['read_feed'], routed: false },
   ], [['OPEN_WEB_INTEL', 'primary']]);
-  const { plan: covered, coverage } = enforceToolCoverage(plan(task('a3', 'web:cloud_scrape')), catalog, callable, '');
-  assert.deepEqual(agentTools(covered, 'a3'), ['web:cloud_scrape']);
-  assert.deepEqual(coverage[0].approval, ['crm:save_lead', 'crm:create_record', 'odd:enrich_lead']);
-  assert.match(covered.gaps.at(-1)!, /Not read-only, so added only if you ask for them and approve each task: save_lead \(crm MCP\), create_record \(crm MCP\), enrich_lead \(odd MCP\)\.$/);
-  const proposed = enforceToolCoverage(plan(task('a3', 'web:cloud_scrape'), task('a3', 'crm:save_lead')), catalog, callable, '').plan;
-  assert.deepEqual(agentTools(proposed, 'a3'), ['web:cloud_scrape', 'crm:save_lead'], 'a proposed write tool stays for its exact-task approval');
+  const { plan: covered, coverage: [entry] } = enforceToolCoverage(plan(task('a3', 'web:cloud_scrape')), catalog, callable, '');
+  assert.deepEqual(agentTools(covered, 'a3'), ['web:cloud_scrape', 'odd:run_social_research', 'odd:enrich_lead'], 'routed tools run whatever their effect; housekeeping never does');
+  assert.deepEqual([entry.refused, entry.approval, entry.unrouted], [['crm:save_lead', 'crm:create_record'], ['api:generate_report', 'api:render_page'], ['feed:read_feed']]);
+  assert.match(covered.gaps.at(-1)!, /Not routed by GRIDLOCK and not read-only, so they run only if you ask for them and approve each task: generate_report \(api MCP\), render_page \(api MCP\)\. Not routed by GRIDLOCK for this run, so not added: read_feed \(feed MCP\)\. Refused by TraceGrid mission tool containment: save_lead \(crm MCP\), create_record \(crm MCP\)\.$/);
+  const proposed = enforceToolCoverage(plan(task('a3', 'web:cloud_scrape'), task('a3', 'api:generate_report')), catalog, callable, '').plan;
+  assert.deepEqual(agentTools(proposed, 'a3').slice(0, 2), ['web:cloud_scrape', 'api:generate_report'], 'a proposed unrouted write tool stays for its exact-task approval');
+  assert.deepEqual(gridlockRoutedIds(catalog).filter(id => id.startsWith('api:') || id.startsWith('feed:')), [], 'only tools GRIDLOCK routed carry a category');
 });
 
 test('more than 15 required servers puts the agent into TraceGrid split ops, and required servers beyond 30 are reported', () => {
