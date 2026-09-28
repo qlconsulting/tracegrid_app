@@ -77,7 +77,9 @@ export function enforceToolCoverage<P extends CoveragePlan>(plan: P, catalog: Co
   const toolName = (id: string) => catalog.tools.find(tool => tool.id === id) ?? { id, agentIds: [] };
   const gaps = [...base.gaps];
   const removed = [...new Set(base.tasks.filter(task => !callable.has(task.toolId)).map(task => task.toolId))];
-  if (removed.length) gaps.push(`${COVERAGE_LINE}${named(removed.map(toolName))} ${removed.length === 1 ? 'is not a tool TraceGrid can call, so its task was' : 'are not tools TraceGrid can call, so their tasks were'} removed. A reference lookup is read from the agent's instructions, not run as a task.`.slice(0, 2000));
+  // This note records a change to the proposal itself, so it is not a coverage line and stays when coverage runs again.
+  const note = `${TOOL_COVERAGE_NAME} removed the task on ${named(removed.map(toolName))}: TraceGrid cannot call ${removed.length === 1 ? 'it' : 'them'}. A reference lookup is read from the agent's instructions, not run as a task.`.slice(0, 2000);
+  if (removed.length && !gaps.includes(note)) gaps.push(note);
   const proposal = base.tasks.filter(task => callable.has(task.toolId));
   if (!proposal.length) return { plan: { ...base, tasks: [], gaps, blockers: ['No task in this proposal uses a tool TraceGrid can call. Discuss the plan to choose a connected tool.'] }, coverage: [] };
   const levels = new Map((catalog.gridlock?.categories ?? []).map((entry, index) => [entry.category as string, { rank: index, required: REQUIRED_PRIORITIES.has(entry.priority) }]));

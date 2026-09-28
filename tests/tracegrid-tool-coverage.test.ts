@@ -136,10 +136,12 @@ test('a task on a tool TraceGrid cannot call, such as a reference lookup, is rem
   const withReference = { ...catalog, tools: [...catalog.tools, reference] };
   const covered = enforceToolCoverage(plan(task('a3', 's00:read_s00_0'), task('a10', reference.id, ['academic'])), withReference, callable, '').plan;
   assert.deepEqual(covered.tasks.map(item => item.toolId), ['s00:read_s00_0', 's01:read_s01_0']);
-  assert.match(covered.gaps[0], /Doctrinal References Lookup is not a tool TraceGrid can call, so its task was removed\./);
+  assert.equal(covered.gaps[0], `${TOOL_COVERAGE_NAME} removed the task on Doctrinal References Lookup: TraceGrid cannot call it. A reference lookup is read from the agent's instructions, not run as a task.`);
+  assert.deepEqual(enforceToolCoverage(covered, withReference, callable, '').plan, covered, 'the note stays when coverage runs again');
   const only = enforceToolCoverage(plan(task('a10', reference.id, ['academic'])), withReference, callable, '').plan;
   assert.deepEqual([only.tasks.length, only.blockers.length], [0, 1]);
   assert.equal(reviewedPlanSchema.safeParse(only).success, true, 'an empty plan carries its blocker');
+  assert.deepEqual(enforceToolCoverage(only, withReference, callable, '').plan, only);
 });
 
 test('a server connected after acceptance is reported, and the accepted plan is not changed', () => {
