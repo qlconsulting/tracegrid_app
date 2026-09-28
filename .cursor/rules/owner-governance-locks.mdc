@@ -11,7 +11,7 @@ Repository owner Quintin (`quintin@tracegrid.ai`, the `AUTHORIZED_EMAIL` in `lib
 
 | Lock | Governed files | Lock test |
 | --- | --- | --- |
-| Axiom Forge optimize | `lib/tracegrid/intake/mission-optimize.ts`, `tests/tracegrid-mission-optimize.test.ts`, `tests/tracegrid-mission-optimize-million.test.ts`, `docs/governance/axiom-forge-optimize-lock.md`, this rule, `.github/CODEOWNERS`, `.github/workflows/governance-locks.yml` | `tests/tracegrid-axiom-optimize-lock.test.ts` |
+| Axiom Forge optimize | `lib/tracegrid/intake/mission-optimize.ts`, `tests/tracegrid-mission-optimize.test.ts`, `tests/tracegrid-mission-optimize-million.test.ts`, `tests/tracegrid-mission-optimize-ab.test.ts`, `docs/governance/axiom-forge-optimize-lock.md`, this rule, `.github/CODEOWNERS`, `.github/workflows/governance-locks.yml` | `tests/tracegrid-axiom-optimize-lock.test.ts` |
 | Command tool authority | `lib/tracegrid/governance/command-tool-authority.ts` | `tests/tracegrid-command-tool-authority-lock.test.ts` |
 | Intake gates | The files listed in `docs/governance/intake-gates-lock.md` | `tests/tracegrid-intake-gates-lock.test.ts` |
 | GRIDICON | The files listed in `docs/governance/gridicon-lock.md` | `tests/tracegrid-gridicon-lock.test.ts` |

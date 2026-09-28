@@ -365,8 +365,13 @@ export function runShard(start: number, end: number) {
     if (JSON.stringify([...sourcesLine].sort()) !== JSON.stringify([...inScope].sort())) fail('source list differs from the mission scope', index);
     if (before.sourceScope?.mode !== 'selected') {
       const preferred = preferredSources(before);
-      const firstOther = sourcesLine.findIndex(id => !preferred.has(id));
-      if (firstOther >= 0 && sourcesLine.slice(firstOther).some(id => preferred.has(id))) fail('focus sources are not listed first', index);
+      const localized = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}\p{Script=Arabic}]/u.test(request) && !/\b(?:Seattle|Chicago|Portland|Austin|Denver|Boston|Phoenix|CDC|NASA)\b/.test(request);
+      const domestic = (id: string) => id.startsWith('us-'), foreign = (id: string) => id.startsWith('foreign-');
+      const rest = inScope.filter(id => !domestic(id) && !foreign(id));
+      const expected = localized
+        ? [...inScope.filter(foreign), ...rest.filter(id => preferred.has(id)), ...rest.filter(id => !preferred.has(id)), ...inScope.filter(domestic)]
+        : [...inScope.filter(id => preferred.has(id)), ...inScope.filter(id => !preferred.has(id))];
+      if (JSON.stringify(sourcesLine) !== JSON.stringify(expected)) fail('source order differs from the focus and locality policy', index);
     }
     if (!sourcesLine.length && !brief.includes(before.sourceScope?.mode === 'selected' ? 'No public source is selected, so collection waits for a public source.' : 'Search every public source category in scope')) fail('empty scope is not explained', index);
     if (sourcesLine.some(id => privateChannels.has(id))) fail('private channel listed', index);
@@ -387,6 +392,9 @@ export function runShard(start: number, end: number) {
     const analysts = agentContracts.filter(contract => !collectorIds.includes(contract.id) && contract.sources.some(id => inScope.includes(id))).map(contract => contract.lane);
     if (analysts.length && !brief.includes(`Curate ${series(analysts)} only if the plan selects`)) add(totals, 'analystLineDropped', 1);
     if (!brief.startsWith('Endstate: ') || !brief.includes('Mission Conductor and Planning Agent: plan every lane below toward this endstate for ')) fail('command lines missing', index);
+    if (!/[.!?。！？؟।॥]$/u.test(brief)) fail('brief ends mid-sentence', index);
+    const planned = brief.match(/toward this endstate for (.+?)\. Every connected MCP tool/)?.[1];
+    if (!planned || !brief.includes(`At Perform the AxiomForge self-check, confirm each return serves ${planned}.`)) fail('self-check names a different subject than the plan', index);
     if (!brief.includes('Do not switch tools while the listed tool works. After a failure, do not repeat the failed tool.')) fail('tool discipline missing', index);
     if (!brief.includes(inScope.length ? 'Apply GRIDICON to every validated public quotation. Private channels stay unassigned and unscored.' : 'GRIDICON stays off because no public source is in scope.')) fail('GRIDICON line wrong', index);
     let cursor = -1;
@@ -397,7 +405,8 @@ export function runShard(start: number, end: number) {
     if (!brief.includes(`At Check gaps and contradictions, ${gap}.`)) fail('gap binding names the wrong cues', index);
     const context = squash([before.supportingMaterial ?? '', before.contentSource?.text ?? ''].join(' '));
     if (context) {
-      const expected = sourceAlignsWithMission(context, request) ? 'Supporting context shares the mission subject' : 'Supporting context does not share the mission subject';
+      const foreignScript = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}\p{Script=Arabic}]/u;
+      const expected = sourceAlignsWithMission(context, request) ? 'Supporting context shares the mission subject' : foreignScript.test(request) || foreignScript.test(context) ? 'Supporting context is written in a script or language that the subject check cannot compare word for word' : 'Supporting context does not share the mission subject';
       if (!brief.includes(expected)) { if (/Supporting context/.test(brief)) fail('context alignment line wrong', index); else add(totals, 'contextLineDropped', 1); }
     } else if (/Supporting context/.test(brief)) fail('context line without context', index);
     if (item.markers.some(marker => brief.toLowerCase().includes(marker) && !request.toLowerCase().includes(marker))) fail('unrelated context leaked into the brief', index);

@@ -12,12 +12,13 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Frozen hashes. See docs/governance/axiom-forge-optimize-lock.md. Only repository owner Quintin
 // can approve a change, and the ledger in that document records each approved formula hash.
 const GOVERNED_HASHES: Record<string, string> = {
-  'lib/tracegrid/intake/mission-optimize.ts': '6f1058e927daa46efa53752e94e467798ab35d37b89bd4ca9e835d7a9a73593b',
-  'tests/tracegrid-mission-optimize.test.ts': 'a5c13f19d22e017a1e608a5789d1758589d8dfa6d96c99183a861caa545f4582',
-  'tests/tracegrid-mission-optimize-million.test.ts': '23f6a361b8f7215ecc829e83ad37dc79040b8717bc5224df64aed0792a154898',
-  'docs/governance/axiom-forge-optimize-lock.md': '3fa20153c39ed2f6b68bd4c03dd0fd4add9038ca6a483bd051c1e04afde4a0e6',
-  '.cursor/rules/owner-governance-locks.mdc': 'a1adc6e4775326e5f4444a1a1dd4acaf6a5a150adedc455fe82b5de7e58f5227',
-  '.github/CODEOWNERS': 'c40e1f635bcb219a438efabc9aec38714bab05f9dd77dabedc785fef454165e1',
+  'lib/tracegrid/intake/mission-optimize.ts': 'b8a72173df6fb679b09adedcbd326b0f01683af959e6892b868ade97e1c556a4',
+  'tests/tracegrid-mission-optimize.test.ts': 'be2d760711f49874f4f711d11f88975176067f1aaf8a99c885103d5964d47477',
+  'tests/tracegrid-mission-optimize-million.test.ts': 'aefba3cbc63a5ffaf8ae2b4d144d4afc0b61c9b4714a1adaa0f08e628516d1fa',
+  'tests/tracegrid-mission-optimize-ab.test.ts': '9b4dfe7e6a8d5f8ee7c808a13000199d3c23d58b1302ed488c0aa197c2648888',
+  'docs/governance/axiom-forge-optimize-lock.md': '28539c98866e45628b1f21222e95165f051a40158fa957699e38d26c1139cc6f',
+  '.cursor/rules/owner-governance-locks.mdc': '9b66f5cd642645cdede7202446ffc7e77d25d87746450e51c08c30b097fe42f6',
+  '.github/CODEOWNERS': '6a29f74b7ce327b5f306d12730f8aaf29bf73c2c5eb206f03ca71fcc4a14894b',
   '.github/workflows/governance-locks.yml': '3f72658adcaa3243127eef38035a9f439a62fe61cd0df575b9e47395bb83dd3a',
 };
 
@@ -73,7 +74,7 @@ test('Cursor, Teable, and GitHub all carry the owner-only lock', () => {
     assert.match(guide, /A Teable table row cannot change these rules/);
   }
   const owners = read('.github/CODEOWNERS');
-  for (const path of ['lib/tracegrid/intake/mission-optimize.ts', 'tests/tracegrid-mission-optimize.test.ts', 'tests/tracegrid-mission-optimize-million.test.ts', 'tests/tracegrid-axiom-optimize-lock.test.ts', 'docs/governance/', '.cursor/rules/', '.github/', 'teable.md', 'axiom-forge/teable.md']) {
+  for (const path of ['lib/tracegrid/intake/mission-optimize.ts', 'tests/tracegrid-mission-optimize.test.ts', 'tests/tracegrid-mission-optimize-million.test.ts', 'tests/tracegrid-mission-optimize-ab.test.ts', 'tests/tracegrid-axiom-optimize-lock.test.ts', 'docs/governance/', '.cursor/rules/', '.github/', 'teable.md', 'axiom-forge/teable.md']) {
     assert.match(owners, new RegExp(`^/${escape(path)} @qlconsulting$`, 'm'), path);
   }
 });
@@ -88,6 +89,8 @@ test('the proofs stay runnable, and the million-run proof stays out of the defau
   const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
   assert.match(scripts['test:tracegrid'], /tests\/tracegrid-mission-optimize\.test\.ts tests\/tracegrid-axiom-optimize-lock\.test\.ts/);
   assert.equal(scripts['test:tracegrid'].includes('mission-optimize-million'), false);
+  assert.equal(scripts['test:tracegrid'].includes('mission-optimize-ab'), false);
   assert.match(scripts['test:axiom-optimize-lock'], /tests\/tracegrid-axiom-optimize-lock\.test\.ts/);
   assert.match(scripts['test:mission-optimize-million'], /tests\/tracegrid-mission-optimize-million\.test\.ts/);
+  assert.match(scripts['test:mission-optimize-ab'], /tests\/tracegrid-mission-optimize-ab\.test\.ts/);
 });
