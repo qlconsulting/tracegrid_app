@@ -1,7 +1,7 @@
 {
  "version": 1,
- "gathered": "2026-09-27",
- "method": "Read-only public research: official docs, GitHub source and READMEs, package pages and MCP directories. No endpoint was called and no credential was used. Connected servers without a public tool list keep their endpoint and list no tools until a live tool list is exported.",
+ "gathered": "2026-09-28",
+ "method": "Read-only public research: official docs, GitHub source and READMEs, package pages and MCP directories. No endpoint was called and no credential was used. Connected servers without a public tool list keep their endpoint and list no tools until a live tool list is exported. Refreshed 2026-09-28: servers that list tools anonymously were read from their own tools/list (Equibles), and the 16 servers now connected through Teable-granted secrets or public access are marked catalog.",
  "servers": {
   "alpha-vantage-mcp": {
    "status": "planned",
@@ -1075,7 +1075,7 @@
    "notes": "The official MCP page says 28 tools but names only these 14; each description is the page's text for the tool's capability area. An 'Account & jobs' area (check credits and minutes, list voices, track async jobs, cancel runs) is described without tool names, and no input schemas are published. Tools return download links and draw on the account's existing credits and transcription minutes."
   },
   "apify-business-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Apify MCP Server (apify/apify-mcp-server)",
@@ -1398,7 +1398,7 @@
    "notes": "The TraceGrid entry names the Apify MCP server itself: business-entity lookups work by running Store Actors (registry and KYB scrapers) through call-actor or through dedicated Actor tools. By default the server loads the actors and docs tools plus the apify/rag-web-browser and apify/web-fetch Actor tools. When call-actor, an Actor tool or get-actor-run is loaded, it also adds get-actor-run, get-dataset-items, get-key-value-store-record and abort-actor-run. Parameters were verified from source for 7 tools (search-actors, fetch-actor-details, call-actor, get-actor-run, get-dataset-items, get-key-value-store-record, abort-actor-run). The other tools come from the README tool list with unverified parameters, left empty; apify--rag-web-browser's query and maxResults come from a README example. Actor tools are dynamic: any Store Actor can be added as a tool named username--actor-name, taking that Actor's input schema. The hosted docs still list get-actor-output, which is not in the open-source code (replaced by get-dataset-items), so it is excluded. The source tree's builds/, schedules/, widgets/ and dev/ tool folders are undocumented and were not checked. call-actor and Actor tools spend Apify credits (write). The hosted server is built from a private repo, and the legacy /sse endpoint has been removed."
   },
   "apollo-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Apollo.io MCP Server (official, hosted by Apollo.io)",
@@ -4892,7 +4892,7 @@
    "notes": "Flow's MCP page documents the connector URL with a token query parameter and lists capabilities, but publishes no tool names, schemas or transport (it only says 'remote connector'). Documented capabilities: search and filter leads and save them to a list; create and manage lists and run outreach; read and update connections; read conversations and draft, send or schedule messages; pull dashboard metrics."
   },
   "crawlbase-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Crawlbase MCP Server (Crawlbase Web MCP)",
@@ -6118,7 +6118,7 @@
    "notes": "This is the closest match: a self-hosted MCP server that keeps a registry of 50 data brokers (YAML: opt-out method, URL, difficulty, CCPA/GDPR, recheck interval), scans a person's exposure, reports it and submits opt-outs. There is no TraceGrid identifier to confirm it. All 21 tools were verified from server.py and digital_footprint/tools/{person,broker,status}_tools.py. The README table lists only 13; it omits the person, broker-registry and status tools. Caveats from the code and README: footprint_scan currently runs only the breach check; footprint_broker_check is a stub that needs Playwright; footprint_breach_check ignores its username argument; automated discovery and verification work for only 4 brokers (radaris, thatsthem, zabasearch, addresses); and many people-search sites show anti-bot pages to the scanner. footprint_protect runs as a dry run by default, recording intended removals, because live submission needs submit_removals=True, which the tool does not expose. footprint_broker_remove sends opt-out emails or forms when SMTP is configured. The person tools write to a local SQLite database. The project is not on PyPI; it runs from a clone with `python -m digital_footprint`. A commercial PrivacyHawk MCP server was reported (May 2026), but no public tool list was found."
   },
   "equibles-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Equibles MCP (hosted)",
@@ -6131,242 +6131,3054 @@
    "auth_env": [],
    "tools": [
     {
-     "name": "GetEconomicIndicator",
-     "description": "Observation history for one FRED economic series, plus its title, units, frequency and seasonal-adjustment flag. Covers the curated set of about 40 tracked series, not the full FRED catalog; use SearchEconomicIndicators to find a series ID.",
+     "name": "GetLatestClosingPrices",
+     "description": "Get each ticker's newest traded, settled daily close in USD, with one-session change, volume, and trailing 52-week closing range. Rows can have different dates while a session settles; use the Date column. Change is omitted when the immediately prior trading session is absent. Split-limited or partial 52-week ranges are marked in the response. This is settled history, not an intraday quote.",
      "effect": "read",
      "parameters": [
       {
-       "name": "seriesId",
-       "type": "string",
-       "description": "Required. FRED series ID, e.g. CPIAUCSL or UNRATE."
-      },
-      {
-       "name": "startDate",
-       "type": "string",
-       "description": "Start date, YYYY-MM-DD."
-      },
-      {
-       "name": "endDate",
-       "type": "string",
-       "description": "End date, YYYY-MM-DD."
-      },
-      {
-       "name": "maxResults",
-       "type": "integer",
-       "description": "Maximum observations (default 100, max 500; newest are kept)."
-      }
-     ]
-    },
-    {
-     "name": "GetLatestEconomicIndicators",
-     "description": "Latest reading for every tracked FRED series, grouped by category (interest rates, yield spreads, inflation, employment, and more).",
-     "effect": "read",
-     "parameters": [
-      {
-       "name": "category",
-       "type": "string",
-       "description": "Optional category filter."
-      }
-     ]
-    },
-    {
-     "name": "SearchEconomicIndicators",
-     "description": "Search tracked FRED series by exact ID, verified alias, or title/topic words. Results include ID, title, category, frequency, units, seasonal-adjustment basis, latest observation and sync time.",
-     "effect": "read",
-     "parameters": [
-      {
-       "name": "query",
-       "type": "string",
-       "description": "Required. Series ID, alias, or title/topic words."
-      },
-      {
-       "name": "maxResults",
-       "type": "integer",
-       "description": "Maximum rows to return."
-      }
-     ]
-    },
-    {
-     "name": "GetEconomicCalendar",
-     "description": "Upcoming economic-release calendar with an importance tier per release and the FRED series each release updates.",
-     "effect": "read",
-     "parameters": [
-      {
-       "name": "startDate",
-       "type": "string",
-       "description": "Start date, YYYY-MM-DD."
-      },
-      {
-       "name": "endDate",
-       "type": "string",
-       "description": "End date, YYYY-MM-DD."
-      },
-      {
-       "name": "minImportance",
-       "type": "unknown",
-       "description": "Minimum importance tier to include."
-      },
-      {
-       "name": "maxResults",
-       "type": "integer",
-       "description": "Maximum rows to return."
-      }
-     ]
-    },
-    {
-     "name": "GetMarketStatus",
-     "description": "Whether the US equity market is open now, the current session, and the next open/close in Eastern Time, using a curated holiday and early-close calendar.",
-     "effect": "read",
-     "parameters": []
-    },
-    {
-     "name": "GetMarketHolidayCalendar",
-     "description": "US market holidays and early-close half days (NYSE/Nasdaq), curated for 2025–2027.",
-     "effect": "read",
-     "parameters": [
-      {
-       "name": "year",
-       "type": "integer",
-       "description": "Calendar year (defaults to the current year)."
+       "name": "tickers",
+       "type": "array",
+       "description": "Required. Ticker symbols (max 25). Class shares may use BRK-B or BRK.B."
       }
      ]
     },
     {
      "name": "GetCftcPositioning",
-     "description": "Weekly CFTC Commitments of Traders positioning for one futures contract: open interest and commercial / non-commercial long, short and spread positions, one row per report date.",
+     "description": "Get Commitments of Traders (COT) positioning data for a specific futures contract. Shows commercial and non-commercial positions over time. Values are contract counts from the legacy futures-only COT report (positions as of each Tuesday, published Friday). Use SearchCftcMarkets to find available market codes.",
      "effect": "read",
      "parameters": [
       {
        "name": "marketCode",
        "type": "string",
-       "description": "Required. CFTC market code from SearchCftcMarkets."
+       "description": "Required. CFTC market code, common contract name, or standard futures symbol (e.g., 067651, WTI, ES, Gold futures)"
       },
       {
        "name": "startDate",
        "type": "string",
-       "description": "Start date, YYYY-MM-DD."
+       "description": "Start date in YYYY-MM-DD format (defaults to 1 year ago)"
       },
       {
        "name": "endDate",
        "type": "string",
-       "description": "End date, YYYY-MM-DD."
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
       },
       {
        "name": "maxResults",
        "type": "integer",
-       "description": "Maximum rows to return."
+       "description": "Maximum number of reports to return (default: 52, max: 500). When the range holds more reports the newest are kept; rows are always listed oldest to newest."
       }
      ]
     },
     {
-     "name": "GetLatestCftcPositioning",
-     "description": "Latest Commitments of Traders snapshot across tracked contracts, grouped by agriculture, energy, metals and financials.",
+     "name": "AddPortfolioLot",
+     "description": "Record a user-confirmed purchase or sale in the caller's portfolio. Never infer or guess the instrument, quantity, price or date. For stock, pass ticker. For an option, pass both its underlying ticker and verified OCC symbol; unknown or expired contracts are rejected. quantity is signed: positive for long shares/contracts, negative for short stock or written options. costPerUnit is always the positive per-share price or option premium, never the per-contract total. Identical retries within the duplicate window return the existing lot instead of adding another.",
+     "effect": "write",
+     "parameters": [
+      {
+       "name": "portfolio",
+       "type": "string",
+       "description": "Required. The portfolio to add to, by name."
+      },
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker. For an option, the UNDERLYING ticker, e.g. AAPL."
+      },
+      {
+       "name": "quantity",
+       "type": "number",
+       "description": "Required. Signed size: shares for a stock, contracts for an option. Negative for a short sale or a written option."
+      },
+      {
+       "name": "costPerUnit",
+       "type": "number",
+       "description": "Required. Price per share, always positive: paid for a long, received for a short. For an option, the premium per share (a $3.20 contract is 3.20, not 320)."
+      },
+      {
+       "name": "acquiredDate",
+       "type": "string",
+       "description": "Required. The trade date, as yyyy-MM-dd. Cannot be in the future."
+      },
+      {
+       "name": "optionContract",
+       "type": "string",
+       "description": "Optional. The OCC option symbol, e.g. O:AAPL260724C00110000. Provide it to record an option contract; omit it for shares."
+      },
+      {
+       "name": "note",
+       "type": "string",
+       "description": "Optional. A short note from the user about this lot, up to 256 characters."
+      }
+     ]
+    },
+    {
+     "name": "GetMarketStatus",
+     "description": "Get the current US equity market status (NYSE/Nasdaq), evaluated in America/New_York: whether the market is open, the current session (pre-market, regular, after-hours, or closed), whether today is a full-day holiday or a 1:00 p.m. ET early close, today's regular and extended (pre-market/after-hours) trading hours, and the next open and next close. Backed by the exchange's curated holiday and early-close calendar, not a heuristic.",
+     "effect": "read",
+     "parameters": []
+    },
+    {
+     "name": "GetMarketWideCongressionalActivity",
+     "description": "Get the stocks members of Congress traded most over a trailing window, aggregated across EVERY member and ticker — 'what did Congress buy this week' without needing a ticker or a member name. The window is anchored on the DISCLOSURE (filing) date because the STOCK Act's general outside filing deadline is 45 days after a trade; late or amended records can arrive later. Each row aggregates one stock's disclosed trades: distinct members buying and selling, trade counts, estimated dollar flow per direction (each disclosed amount range's midpoint — members disclose a band, not an exact figure), the largest participants, and the latest filing and transaction dates. direction=buys ranks by estimated net buying, direction=sells by estimated net selling; chamber=senate/house narrows to one chamber. Use GetCongressionalTrades for one stock's underlying disclosures and GetMemberTrades for one member's.",
      "effect": "read",
      "parameters": [
       {
-       "name": "category",
+       "name": "days",
+       "type": "integer",
+       "description": "Trailing disclosure window in days (default: 30, max: 365)."
+      },
+      {
+       "name": "direction",
        "type": "string",
-       "description": "Optional category filter."
+       "description": "Ranking direction: 'buys' (most net congressional buying first, default) or 'sells' (most net selling first)."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return (default: 25, max: 200)."
+      },
+      {
+       "name": "chamber",
+       "type": "string",
+       "description": "Filter by chamber: 'senate' or 'house' (defaults to both)."
       }
      ]
     },
     {
-     "name": "SearchCftcMarkets",
-     "description": "Search tracked CFTC contracts by market code, symbol/alias, or name words; returns the market code that GetCftcPositioning accepts.",
+     "name": "GetWebDataFeed",
+     "description": "Get the latest independently verified stored result for one of the caller's web data feeds, or the latest retained result at or before a requested timestamp. This is read-only, never triggers a live run, and preserves the last good result after a newer failure. To create or manage a feed, tell the user to open the Equibles Portal and choose Dashboard → Web Data Feeds: https://www.equibles.com/WebDataFeeds",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "dataFeed",
+       "type": "string",
+       "description": "Required. The web data feed name or full id shown by ListWebDataFeeds."
+      },
+      {
+       "name": "capturedAtOrBefore",
+       "type": "string",
+       "description": "Optional ISO-8601 timestamp. Returns the newest retained verified capture completed at or before this instant. Omit it for the latest result."
+      }
+     ]
+    },
+    {
+     "name": "ScreenStocks",
+     "description": "Screen listed stocks with optional min/max bounds for price, market cap, institutional ownership, short data, insider activity, valuation, growth, margins, liquidity and earnings. Exact sector, industry, covered-index membership and going-concern filters are also available. A stock missing a bounded metric is excluded. Results use the requested sort (market cap descending by default), are paged, and include each dataset's vintage. Filtering or sorting on a fundamental metric adds that metric to the result table.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "minMarketCap",
+       "type": "number/null",
+       "description": "Minimum market capitalization in dollars."
+      },
+      {
+       "name": "maxMarketCap",
+       "type": "number/null",
+       "description": "Maximum market capitalization in dollars."
+      },
+      {
+       "name": "minPrice",
+       "type": "number/null",
+       "description": "Minimum share price in dollars."
+      },
+      {
+       "name": "maxPrice",
+       "type": "number/null",
+       "description": "Maximum share price in dollars."
+      },
+      {
+       "name": "minFilerCount",
+       "type": "integer/null",
+       "description": "Minimum number of 13F institutional filers holding the stock."
+      },
+      {
+       "name": "maxFilerCount",
+       "type": "integer/null",
+       "description": "Maximum number of 13F institutional filers holding the stock."
+      },
+      {
+       "name": "minFilerDelta",
+       "type": "integer/null",
+       "description": "Minimum quarter-over-quarter change in filer count."
+      },
+      {
+       "name": "maxFilerDelta",
+       "type": "integer/null",
+       "description": "Maximum quarter-over-quarter change in filer count."
+      },
+      {
+       "name": "minShortInterestPercent",
+       "type": "number/null",
+       "description": "Minimum short interest as a percent of shares outstanding (0-100)."
+      },
+      {
+       "name": "maxShortInterestPercent",
+       "type": "number/null",
+       "description": "Maximum short interest as a percent of shares outstanding (0-100)."
+      },
+      {
+       "name": "minDaysToCover",
+       "type": "number/null",
+       "description": "Minimum days to cover."
+      },
+      {
+       "name": "maxDaysToCover",
+       "type": "number/null",
+       "description": "Maximum days to cover."
+      },
+      {
+       "name": "minSqueezeScore",
+       "type": "number/null",
+       "description": "Minimum composite short-squeeze score (0-100, peer-relative; higher = more squeeze-prone)."
+      },
+      {
+       "name": "maxSqueezeScore",
+       "type": "number/null",
+       "description": "Maximum composite short-squeeze score (0-100, peer-relative)."
+      },
+      {
+       "name": "minInsiderSentiment",
+       "type": "number/null",
+       "description": "Minimum composite insider-sentiment score (0-100, peer-relative; higher = more aggressive insider accumulation)."
+      },
+      {
+       "name": "maxInsiderSentiment",
+       "type": "number/null",
+       "description": "Maximum composite insider-sentiment score (0-100, peer-relative)."
+      },
+      {
+       "name": "minNetInsiderBuy",
+       "type": "number/null",
+       "description": "Minimum net insider buying in dollars over the trailing 90 days."
+      },
+      {
+       "name": "maxNetInsiderBuy",
+       "type": "number/null",
+       "description": "Maximum net insider buying in dollars over the trailing 90 days."
+      },
+      {
+       "name": "hasGoingConcernDoubt",
+       "type": "boolean/null",
+       "description": "True keeps only companies whose latest filing states unalleviated going-concern doubt; false keeps only companies without the flag."
+      },
+      {
+       "name": "sector",
+       "type": "string",
+       "description": "Exact sector name (e.g. Technology, Healthcare). An unknown name returns the accepted list."
+      },
+      {
+       "name": "industry",
+       "type": "string",
+       "description": "Exact industry name (e.g. Semiconductors). Prefer sector for broad groups."
+      },
+      {
+       "name": "index",
+       "type": "string",
+       "description": "Keep only members of one covered index, by slug or name (sp-500, S&P 500, nasdaq-100, Russell 2000). An unknown name returns the accepted list."
+      },
+      {
+       "name": "minPe",
+       "type": "number/null",
+       "description": "Minimum trailing-twelve-month price-to-earnings ratio."
+      },
+      {
+       "name": "maxPe",
+       "type": "number/null",
+       "description": "Maximum trailing-twelve-month price-to-earnings ratio (e.g. 15 for value screens)."
+      },
+      {
+       "name": "minDividendYield",
+       "type": "number/null",
+       "description": "Minimum trailing dividend yield in percent (e.g. 3 = 3%)."
+      },
+      {
+       "name": "maxDividendYield",
+       "type": "number/null",
+       "description": "Maximum trailing dividend yield in percent."
+      },
+      {
+       "name": "minRevenueGrowth",
+       "type": "number/null",
+       "description": "Minimum revenue growth in percent, latest quarter vs the same quarter a year earlier."
+      },
+      {
+       "name": "maxRevenueGrowth",
+       "type": "number/null",
+       "description": "Maximum revenue growth in percent, latest quarter vs the same quarter a year earlier."
+      },
+      {
+       "name": "minGrossMargin",
+       "type": "number/null",
+       "description": "Minimum gross margin in percent (0-100)."
+      },
+      {
+       "name": "maxGrossMargin",
+       "type": "number/null",
+       "description": "Maximum gross margin in percent (0-100)."
+      },
+      {
+       "name": "minDollarVolume",
+       "type": "number/null",
+       "description": "Minimum trailing-3-month average daily dollar volume in dollars (e.g. 5000000 = $5M/day)."
+      },
+      {
+       "name": "maxDollarVolume",
+       "type": "number/null",
+       "description": "Maximum trailing-3-month average daily dollar volume in dollars."
+      },
+      {
+       "name": "minNetIncome",
+       "type": "number/null",
+       "description": "Minimum trailing-twelve-month net income in dollars (0 keeps profitable companies only)."
+      },
+      {
+       "name": "maxNetIncome",
+       "type": "number/null",
+       "description": "Maximum trailing-twelve-month net income in dollars."
+      },
+      {
+       "name": "sortBy",
+       "type": "string",
+       "description": "Sort key: marketcap, ticker, name, price, filers, filerdelta, sipct, dtc, squeeze, sentiment, insiderbuy, pe, divyield, revgrowth, grossmargin, dollarvol or netincome. Default marketcap. An unknown key is rejected, never silently ignored."
+      },
+      {
+       "name": "sortAscending",
+       "type": "boolean",
+       "description": "Sort ascending instead of descending."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum rows to return (default 50; clamped to 1-200)."
+      },
+      {
+       "name": "page",
+       "type": "integer",
+       "description": "Result page (default 1) — combine with maxResults to walk past the first page of a large match set."
+      },
+      {
+       "name": "tickers",
+       "type": "array",
+       "description": "Optional list of up to 200 tickers to restrict the screen to, for scoring stocks the user already holds or follows instead of searching the whole market. Every other bound still applies and sortBy still orders the result. Class-share dots (BRK.B) resolve to the listed form, a secondary listing resolves to its issuer, and any symbol outside the covered universe is named back to you."
+      }
+     ]
+    },
+    {
+     "name": "GetFundProfile",
+     "description": "Get a registered fund's profile and largest stored holdings from its latest SEC Form NPORT-P report. Accepts a profile ID, SEC series ID, stored ticker, or verified alias from SearchFunds. Returns registrant, series, assets, reported and stored holding counts, and the largest stored positions. Some multi-series trusts store only tracked-stock positions; reported counts and asset totals still describe the full filing. Use GetFundsHoldingStock for the inverse lookup.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "fund",
+       "type": "string",
+       "description": "Required. Fund profile id, SEC series id, stored series ticker, or verified share-class alias from SearchFunds (e.g., 'ishares-russell-2000-etf-s000004344', 'S000004344', 'IWM', or 'VOO')."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of holdings to return, largest first (default: 20, max: 500)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of ranked holdings to skip before returning rows (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetInvestorEventTranscript",
+     "description": "Get the speaker-labelled transcript of a specific investor event (earnings call, conference, investor day) by its event id — every speaker turn in order, attributed to the real person (executive or analyst) with their role when the resolution is trusted; unverified voices show as a role label (e.g. Operator) or a neutral speaker number. Get the event id from ListInvestorEvents. Use this for conferences and other non-earnings events, which have no fiscal quarter to key on.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "eventId",
+       "type": "string",
+       "description": "Required. The investor event id (from ListInvestorEvents)"
+      },
+      {
+       "name": "limit",
+       "type": "integer",
+       "description": "Maximum number of speaker turns to return (default 50, max 200; values outside 1-200 are clamped)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of leading speaker turns to skip, for paging through events longer than the 200-turn cap (default 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetInstitutionConsensusHoldings",
+     "description": "Combine 2-25 institutions' 13F portfolios on their latest common report date. Ranks stocks by holder count, then combined value. Published values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable. Set minInstitutions to 2 or more for positions shared by multiple filers.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "institutionNames",
+       "type": "array",
+       "description": "Required. Institution names or CIKs (2-25). Unique partial names and verified aliases resolve; ambiguous partials return candidate CIKs."
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format (defaults to the latest common quarter; an off-quarter date snaps to the nearest common report on or before it)"
+      },
+      {
+       "name": "minInstitutions",
+       "type": "integer",
+       "description": "Minimum number of institutions that must hold a stock (default: 1; set 2 or more for shared positions)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return (default: 30, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "SearchInstitutions",
+     "description": "Search the tracked 13F filer set by institution name or SEC CIK. Search first requires every punctuation-independent query word anywhere in the filed name, then broadens to any word only when no strict row matches. Verified brand aliases such as Fidelity, Vanguard, and BlackRock include their current flagship CIK. Results are largest within the recently-active filing bucket first and include latest report date, tracked 13F position value, and position count so same-name filers can be compared before calling an institution tool. Values normally use report-date closing prices, may fall back to filer values, and can include zero for unavailable valuations. Scoped institution tools remain strict and never discard an unmatched word.",
      "effect": "read",
      "parameters": [
       {
        "name": "query",
        "type": "string",
-       "description": "Search text; omit to list every tracked contract."
+       "description": "Required. Search query — institution name, partial name, or CIK"
       },
       {
        "name": "maxResults",
        "type": "integer",
-       "description": "Maximum rows to return."
+       "description": "Maximum number of results to return (default: 10, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "GetShortInterest",
+     "description": "Get bi-monthly short interest history for an exact stock or ETF listing from FINRA. Shows the reported short position, change from the previous settlement, average daily volume, and days to cover per settlement date. Share counts are restated onto today's split basis so the series stays continuous across stock splits; days to cover is as reported (FINRA caps it at 999.99). High days-to-cover (>5) suggests a potential short squeeze — for short interest as a % of shares outstanding and an actual squeeze-candidate ranking use GetShortSqueezeScores; for the market-wide latest settlement use GetShortInterestSnapshot. For primary operating-company stocks only, the answer may also carry a model estimate of the settlement FINRA has not published yet; it appears BELOW the table and must never be presented as a FINRA figure.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Listed security ticker (e.g., AAPL, VOO, GME)"
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 1 year ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return — keeps the most recent N settlements in the range, displayed oldest to newest (default: 24, max: 500)"
       }
      ]
     },
     {
      "name": "GetPutCallRatios",
-     "description": "CBOE put/call ratio history: daily call and put volume, total volume and the put/call ratio.",
+     "description": "Get CBOE put/call ratio data showing market sentiment. Available types: Total (all exchange), Equity, Index, Vix, Etp. High ratios (>1.0) indicate bearish sentiment; low ratios (<0.7) indicate bullish sentiment. Volumes are contract counts. Data available from November 2006 to present (the Vix type from October 2019); pre-2013 history is sampled roughly weekly rather than daily.",
      "effect": "read",
      "parameters": [
       {
        "name": "type",
        "type": "string",
-       "description": "Ratio series (default Equity).",
-       "enum": [
-        "Equity",
-        "Total",
-        "Index",
-        "Vix",
-        "Etp"
-       ]
+       "description": "Ratio type: Total, Equity, Index, Vix, Etp (default: Equity)"
       },
       {
        "name": "startDate",
        "type": "string",
-       "description": "Start date, YYYY-MM-DD."
+       "description": "Start date in YYYY-MM-DD format (defaults to 3 months ago)"
       },
       {
        "name": "endDate",
        "type": "string",
-       "description": "End date, YYYY-MM-DD."
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
       },
       {
        "name": "maxResults",
        "type": "integer",
-       "description": "Maximum rows to return."
+       "description": "Maximum number of records to return (default: 60, max: 500). When the range holds more rows the newest are kept; rows are always listed oldest to newest."
       }
      ]
     },
     {
-     "name": "GetVixHistory",
-     "description": "CBOE VIX daily open/high/low/close history, back to 1990.",
+     "name": "ListInvestorEvents",
+     "description": "List a company's recent investor events — earnings calls AND the other events it webcasts (conferences, investor/analyst days, shareholder meetings) — newest first. Each row gives the event id, type, the UTC start (time shown when one was reported), the event title, fiscal period (earnings calls only), status, and whether a transcript, audio and slide deck are on file. Conferences have no fiscal quarter, so use the event id with GetInvestorEventTranscript to read one rather than GetEarningsCallEvent (which is keyed by fiscal quarter and earnings-only).",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "limit",
+       "type": "integer",
+       "description": "Maximum number of events to return (default 25, max 100; values outside 1-100 are clamped)"
+      },
+      {
+       "name": "eventType",
+       "type": "string",
+       "description": "Optional event type to filter on: EarningsCall, CapitalMarketsDay, InvestorUpdate, AGM, Conference, FiresideChat, or MAndA (default: all types)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching events to skip before returning rows (default 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetCongressionalTrades",
+     "description": "Get congressional securities transactions for a specific ticker (newest first, last year by default). Shows which members of Congress reported a purchase or sale, with transaction and filing dates; amounts are disclosed ranges, not exact values, and Asset identifies the filed instrument (such as stock, option, or bond). Use GetMemberTrades for one member's transactions across all tickers.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Listed security ticker (e.g., AAPL, VOO, MSFT)"
+      },
+      {
+       "name": "transactionType",
+       "type": "string",
+       "description": "Filter by transaction type: Purchase or Sale; the synonyms Buy/Sell are accepted (defaults to all)"
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 1 year ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to today)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of trades to return (default: 50, max: 500, newest first)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching trades to skip before returning rows (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetInstitutionCloneBacktest",
+     "description": "Backtest how cloning an institutional filer's reported 13F portfolio would have performed against a market benchmark, either over a trailing window (windowYears) or an explicit fromDate/toDate range. Reconstructs the filer's portfolio at each quarterly 13F snapshot, rebalances on the SEC filing lag, and values each exact listed security on raw closing prices. Returns price return (dividends excluded), CAGR, and max drawdown for the clone and benchmark, plus price-return alpha. Returns are unavailable when a held security or benchmark crosses a captured split without a certified price basis; the requested window is not shortened to hide it.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "institution",
+       "type": "string",
+       "description": "Required. Institution name or SEC CIK (e.g., 'Berkshire Hathaway', '1067983', or zero-padded '0001067983'). Unique partials and verified aliases resolve; ambiguous partials return candidate CIKs."
+      },
+      {
+       "name": "benchmark",
+       "type": "string",
+       "description": "Benchmark ticker to compare against (default: SPY)"
+      },
+      {
+       "name": "windowYears",
+       "type": "integer",
+       "description": "Trailing window length in years anchored at today (default: 3, clamped to 1-20; ignored when fromDate/toDate are supplied)"
+      },
+      {
+       "name": "fromDate",
+       "type": "string",
+       "description": "Optional window start in YYYY-MM-DD format for an anchored historical backtest (e.g. 2015-01-01); overrides windowYears"
+      },
+      {
+       "name": "toDate",
+       "type": "string",
+       "description": "Optional window end in YYYY-MM-DD format (defaults to today when only fromDate is given)"
+      }
+     ]
+    },
+    {
+     "name": "CompareInstitutionPortfolios",
+     "description": "Compare two institutions' 13F portfolios on their latest common report date. Returns Jaccard and dollar-weighted overlap, portfolio totals, and shared or unique positions. Published values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable. Resolve filer names with SearchInstitutions. For mutual-fund or ETF NPORT portfolios, use GetFundProfile.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "institutionName1",
+       "type": "string",
+       "description": "Required. First institution name or CIK (a unique partial resolves; ambiguous partials return candidate CIKs)"
+      },
+      {
+       "name": "institutionName2",
+       "type": "string",
+       "description": "Required. Second institution name or CIK (a unique partial resolves; ambiguous partials return candidate CIKs)"
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format (defaults to the latest common quarter; an off-quarter date snaps to the nearest common report on or before it)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return (default: 30, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "GetValuationMultiplesHistory",
+     "description": "Get up to ~10 years of quarterly EV/Revenue, EV/EBIT, EV/EBITDA and P/E, with P/FFO and P/AFFO for REITs and EV/Adjusted EBITDA for verified filers. Each row is recomputed at its filing date from facts then available and that day's raw close; non-GAAP cells name their TTM or fiscal-year basis. Completed exact-primary split reconciliation preserves older samples; anchors before an unresolved split are omitted. The reply reports omissions and missing EV inputs by cause. Uses the strict USD-only TTM/EV methodology of GetValuationMultiples on one effective split basis. Missing or unproved inputs are dashes, never estimates.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      }
+     ]
+    },
+    {
+     "name": "GetUpcomingInvestorEvents",
+     "description": "Get upcoming investor-relations events for a stock — earnings webcasts, conference appearances, presentations, and shareholder meetings — scraped from the company's IR website. Returns events scheduled from now onward, soonest first, optionally filtered by event type. Coverage is partial — an empty answer distinguishes a coverage gap from a genuinely empty calendar. Only future events are returned; for past events and their transcripts use ListInvestorEvents / GetInvestorEventTranscript.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., NVDA, AAPL)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of events to return (default: 20, max: 500)"
+      },
+      {
+       "name": "eventType",
+       "type": "string",
+       "description": "Optional event-type filter: EarningsCall, Conference, Presentation, ShareholderMeeting, or Webcast. Omit for all types. Events whose source label could not be classified carry the generic type 'Event' and only appear when no filter is set."
+      }
+     ]
+    },
+    {
+     "name": "GetDividendHistory",
+     "description": "Get a company's stored declared cash dividends newest first. Each row gives the ex-dividend date and cash amount per share in USD. Date filters apply to the ex-dividend date. Future ex-dates can appear after a dividend is declared. Dividend records are issuer-level and available only through the company's current primary ticker; a secondary share class is never assumed to have the same dividend.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Current primary stock ticker (e.g., AAPL, MSFT)."
+      },
+      {
+       "name": "startDate",
+       "type": "string/null",
+       "description": "Optional earliest ex-dividend date in YYYY-MM-DD format."
+      },
+      {
+       "name": "endDate",
+       "type": "string/null",
+       "description": "Optional latest ex-dividend date in YYYY-MM-DD format."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return (default: 20, max: 500)."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of newest matching records to skip for pagination (default: 0)."
+      }
+     ]
+    },
+    {
+     "name": "UpdatePortfolioLot",
+     "description": "Correct a lot the USER already recorded: a mistyped quantity, price, trade date or note. Only the fields you pass change; the rest are left alone. The instrument itself cannot be edited: a lot on the wrong stock or the wrong contract is a different holding, so remove it with RemovePortfolioLot and add the right one. To record a sale, use ClosePortfolioLot rather than editing the quantity down, because editing it away loses the realized profit.",
+     "effect": "write",
+     "parameters": [
+      {
+       "name": "portfolio",
+       "type": "string",
+       "description": "Required. The portfolio holding the lot, by name."
+      },
+      {
+       "name": "lotId",
+       "type": "string",
+       "description": "Required. The lot id shown by GetMyPortfolio, e.g. a1b2c3d4."
+      },
+      {
+       "name": "quantity",
+       "type": "number/null",
+       "description": "Optional. The corrected signed size. Negative is a short or written option."
+      },
+      {
+       "name": "costPerUnit",
+       "type": "number/null",
+       "description": "Optional. The corrected price per share, always positive."
+      },
+      {
+       "name": "acquiredDate",
+       "type": "string",
+       "description": "Optional. The corrected trade date, as yyyy-MM-dd."
+      },
+      {
+       "name": "note",
+       "type": "string",
+       "description": "Optional. A replacement note, up to 256 characters."
+      }
+     ]
+    },
+    {
+     "name": "GetShortInterestSnapshot",
+     "description": "Market-wide snapshot of the latest FINRA bi-monthly short interest settlement — one row per exact listed security, sorted by days to cover (descending) by default. FINRA caps days to cover at 999.99: capped rows are a sentinel (almost always illiquid names with a tiny average-daily-volume denominator) and are ranked after real readings; pass minAvgDailyVolume (e.g. 100000) to drop illiquid names entirely. This is the raw FINRA snapshot — for genuine short-squeeze candidate ranking use GetShortSqueezeScores; for one stock or ETF's history use GetShortInterest; for daily short-sale flow use GetShortVolume/GetLargestShortVolume.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "minDaysToCover",
+       "type": "number",
+       "description": "Minimum days to cover filter (default: 0)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of results to return (default: 50, max: 500)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of ranked results to skip before returning rows — pass the previous call's last row number to page past the maxResults cap (default: 0)"
+      },
+      {
+       "name": "minAvgDailyVolume",
+       "type": "integer",
+       "description": "Minimum average daily share volume — set a floor (e.g. 100000) to drop illiquid names whose days-to-cover is inflated by a tiny volume denominator (default: 0 = no floor)"
+      },
+      {
+       "name": "sortBy",
+       "type": "string",
+       "description": "Sort key: daysToCover (default; FINRA-capped 999.99 sentinel rows ranked last), shortPosition, or change (largest increase in short position first)"
+      }
+     ]
+    },
+    {
+     "name": "GetValuationMultiples",
+     "description": "Get current EV/Revenue, EV/EBIT and P/E with peer median, quartiles and sample size; REITs also include verified company-stated P/FFO and P/AFFO, and any filer with a verified reconciliation also includes EV over its own stated Adjusted EBITDA, when available. TTM money flows use four discrete fiscal quarters or an exact annual-plus-current-YTD-minus-prior-YTD bridge; annual-only figures are not TTM. P/E uses validated diluted EPS or explicitly reported income available to common shareholders, with the basis named. Enterprise value uses same-date reported debt, cash and tagged short-term investments. Inputs must reconcile, share one effective split basis and be stated in USD; missing inputs are never estimated. The company is excluded from its peer cohort, which uses similar-size industry peers when sufficient and the full industry otherwise. The response names every figure's date and cohort basis. Use GetValuationMultiplesHistory for point-in-time history.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      }
+     ]
+    },
+    {
+     "name": "GetFormDOfferings",
+     "description": "Get recent exempt securities offerings (private placements) for a company from SEC Form D notices. Each Form D reports a Regulation D offering, showing the issuer, the date of first sale, the total offering amount (a dollar figure or \"Indefinite\"), the amounts sold and remaining, the minimum investment, the number of investors, the claimed exemptions, whether the notice is an amendment (D/A), and its SEC accession number. Ongoing offerings are re-noticed through D/A amendments that RESTATE the same offering — group rows by first-sale date and offering amount and use only the latest notice of each chain, or capital raised will be counted several times over. Use this to track how a company is raising private capital alongside its public filings.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of notices to return (default: 50, max: 500; values outside 1-500 are clamped)"
+      },
+      {
+       "name": "fromDate",
+       "type": "string",
+       "description": "Optional earliest filing date to include, ISO format yyyy-MM-dd (e.g., 2024-01-01)"
+      },
+      {
+       "name": "toDate",
+       "type": "string",
+       "description": "Optional latest filing date to include, ISO format yyyy-MM-dd (e.g., 2024-12-31)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching notices to skip before returning rows (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetFundsHoldingStock",
+     "description": "Get the registered investment companies (mutual funds and ETFs) holding an exact stock or ETF listing, from SEC Form NPORT-P portfolio reports. The listed security's authoritative CUSIP is matched against the holding rows on each fund series' most recent report (series that stopped filing more than 18 months ago are excluded), so an exited position never shows as current. Returns the fund's registrant and series, the reporting period, the position size, its U.S.-dollar value, its share of the fund's net assets and the payoff profile (Long/Short), largest positions first. Report dates differ per fund series (each files on its own fiscal quarter), so values are as of each row's report date and cross-row totals mix as-of dates.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Listed security ticker (e.g., AAPL, VOO)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of fund positions to return, largest first (default: 20, clamped to 1-500)"
+      },
+      {
+       "name": "registrantOrSeries",
+       "type": "string",
+       "description": "Optional registrant or series name filter (case-insensitive contains, e.g. 'Vanguard') — reaches positions beyond the largest 500"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching fund positions to skip before returning rows (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetEarningsCallEvent",
+     "description": "Get the earnings-call event for a company's fiscal quarter — the single record that groups the quarter's call artefacts (audio, transcript, slide deck, and 8-K earnings release) under one event. Returns the event's id (usable with GetInvestorEventTranscript), title, call date, status, which of the four artefacts are available, the transcript and earnings-release document ids when linked, and the release's extracted guidance rows when the 8-K carries approved ones. When a transcript is available, read it with GetEarningsCallTranscript, or get the AI read via GetEarningsBrief / GetEarningsCallToneAndThemes. Use this to ask \"what do we have for AAPL FY2025 Q3?\" rather than chasing each artefact separately — or omit the fiscal period for the company's latest call.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "fiscalYear",
+       "type": "integer/null",
+       "description": "Company fiscal year. Omit both period fields for the latest call; year alone selects the latest call in that fiscal year."
+      },
+      {
+       "name": "fiscalQuarter",
+       "type": "integer/null",
+       "description": "Company fiscal quarter, 1-4. Quarter alone selects the latest matching quarter across fiscal years; provide both fields for an exact period."
+      }
+     ]
+    },
+    {
+     "name": "GetIndexChanges",
+     "description": "Get the companies that have joined or left a major US stock index, newest first. Changes are derived by comparing consecutive constituent lists from the funds that track the index, so each one is dated to the window between two reports rather than to an announcement: a daily holdings file dates a change to a day, a quarterly filing only to a quarter. Several funds track the same index and each records a change separately, so records for the same company and direction over overlapping windows are collapsed into the single event a reader should see, keeping the narrowest window. This is observed membership, not an announcement feed, so a change appears once a tracking fund has actually reported it.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "index",
+       "type": "string",
+       "description": "Required. Index name or slug, for example \"S&P 500\", \"sp-500\", \"nasdaq-100\" or \"Russell 2000\"."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum changes to return, newest first (default 25, max 500)."
+      }
+     ]
+    },
+    {
+     "name": "GetEtfProfile",
+     "description": "Get ETF settled performance, SEC assets, allocation and top holdings. For this same exact ETF ticker, use GetStockPrices or GetLatestClosingPrices for prices, GetLiveQuote for entitled intraday quotes, GetOptionExpirations/GetOptionChain/GetOptionContract for options, GetShortInterest for reported short interest and days to cover, GetShortVolume/GetOffExchangeVolume/GetFailsToDeliver for trading and settlement data, GetTopHolders/GetInstitutionalOwnershipHistory/GetTopInstitutionalBuyersSellers for 13F institutional exposure, GetFundsHoldingStock for funds owning the ETF, and GetCongressionalTrades for congressional trades. These are shared stock-and-ETF tools; GetEtfHoldings instead returns investments inside the ETF. ListFilings/SearchDocuments select the SEC registrant and may include sibling funds, not just this ETF series. Dividend history is currently primary-listing-only; issuer-trained short-interest forecasts and squeeze scores are not ETF analytics.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Exact exchange-traded ticker (for example SPY, VOO, or IVV)."
+      }
+     ]
+    },
+    {
+     "name": "GetRevenueBreakdown",
+     "description": "Get a company's revenue disaggregated by business segment, geography and product/service — plus operating income by segment when the issuer tags it, so segment profitability and margins are answerable — from the dimensional XBRL facts the issuer tags in its own filings. Annual fiscal years only, latest restated values, one table per axis the company reports; source values are as-reported and never estimated, while segment operating margin is derived as operating income divided by revenue for the same folded raw member QName and exact period. Rows within one table can OVERLAP when the issuer tags several granularities on the same axis (a parent segment alongside its components), so never sum rows to derive total revenue — use the consolidated total row each table carries. For consolidated figures use GetFinancialStatement or GetFinancialFact.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "maxYears",
+       "type": "integer",
+       "description": "Most recent fiscal years to include (default 8, max 12)"
+      }
+     ]
+    },
+    {
+     "name": "GetGovernmentContracts",
+     "description": "Get federal government contract awards (from USAspending.gov) won by a specific public company. Shows the award (action) date, recipient named by the government, awarding agency, total value (obligated dollars plus unexercised ceiling — not revenue received), outlays when reported, period-of-performance end date, and description. Coverage: only prime contract awards of $1M or more that resolve to a listed company are included, so sums understate total federal revenue. Useful for gauging a company's reliance on federal spending; use GetTopGovernmentContractors to rank companies market-wide.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., LMT, RTX, BA)"
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format, filtering on the award action date (defaults to 1 year ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to today)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of awards to return (default: 50)"
+      },
+      {
+       "name": "sortBy",
+       "type": "string",
+       "description": "Sort order: 'amount' (largest total value first, default) or 'date' (most recent award first)"
+      },
+      {
+       "name": "agency",
+       "type": "string",
+       "description": "Optional case-insensitive substring filter on the awarding agency (e.g., 'Defense')"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching awards to skip before returning rows (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetCorrelatedStocks",
+     "description": "Get the stocks whose daily price returns are most (or least) correlated with one stock — Pearson correlation of daily log returns on comparable raw closes (dividends excluded), computed over the trading days both stocks priced, never on raw price levels. Scope picks the candidate universe: Industry (default) ranks the subject's direct industry peers; Sector widens to sibling industries; Market ranges across the ~1,500 largest listed names and surfaces cross-industry relationships the classification misses (suppliers, commodity proxies). direction=Negative flips the ranking to the strongest inverse movers (hedge candidates). Candidates need a $100M market cap and enough overlapping trading days with the subject; each row reports the observation count behind its coefficient. Use GetStockPrices for the underlying series and the screener for fundamentals-based peer sets.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Exact listed ticker symbol (e.g., GOOG, GOOGL, BRK-A or BRK-B). Dot class-share notation such as BRK.A is also accepted."
+      },
+      {
+       "name": "scope",
+       "type": "string",
+       "description": "Candidate universe: Industry (default), Sector, or Market (~1,500 largest listed names)."
+      },
+      {
+       "name": "days",
+       "type": "integer",
+       "description": "Trailing calendar window in days for the return series (default 180, clamped to 30-730)."
+      },
+      {
+       "name": "direction",
+       "type": "string",
+       "description": "Positive (default) for the strongest co-movers, Negative for the strongest inverse movers."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return (default 10, max 50)."
+      }
+     ]
+    },
+    {
+     "name": "GetAverageTrueRange",
+     "description": "Average True Range (ATR) for a stock. Wilder's volatility measure built from the True Range (max of high-low, |high-prev_close|, |low-prev_close|) and smoothed recursively. Higher ATR means wider daily moves; commonly used for position sizing and stop placement. ATR is denominated in the stock's price units (USD). The smoothing is warmed up on price history fetched before startDate, so values do not depend on the requested range's left edge.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT). Class shares use a dash (BRK-B); the dot form (BRK.B) is also accepted."
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 6 months ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "period",
+       "type": "integer",
+       "description": "Smoothing window (default: 14)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return (default: 60, max: 500); the newest rows are kept and listed newest first."
+      }
+     ]
+    },
+    {
+     "name": "GetMyPortfolio",
+     "description": "Get the caller's saved personal portfolios, including stock and option lots, cost basis, realized and unrealized profit, and watched instruments. Omit portfolio to list portfolios; if exactly one exists it is returned in full. Pass its name to select one. Quantities are signed; costs are the owner's per-share inputs and are never split-restated. Every mark names its session. Unpriceable and expired positions have unknown value, never zero. Watched instruments are not positions and must not be counted as exposure. Returned lot ids address the update, close and remove tools. Use GetInstitutionPortfolio for 13F holdings.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "portfolio",
+       "type": "string",
+       "description": "Optional. The portfolio's name. Omit to list the account's portfolios."
+      }
+     ]
+    },
+    {
+     "name": "CreateMyPortfolio",
+     "description": "Create a new, empty portfolio in the USER's own Equibles account, then add holdings to it with AddPortfolioLot. Ask the user before creating one, since it is their account. Names are unique within an account, and re-creating a name that already exists is rejected rather than merged.",
+     "effect": "write",
+     "parameters": [
+      {
+       "name": "name",
+       "type": "string",
+       "description": "Required. A short name for the portfolio, e.g. Main or Retirement."
+      }
+     ]
+    },
+    {
+     "name": "SearchFunds",
+     "description": "Search the tracked SEC Form NPORT-P fund directory by fund name, ticker, SEC series ID, or registrant. Returns one canonical profile per series with ticker, registration type, latest report date, assets, and reported-versus-stored holding counts. Exact stored tickers outrank verified share-class aliases. Use the profile ID with GetFundProfile. The directory covers NPORT-P filers; a miss is a dataset-coverage result, not proof that a fund does not exist.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Required. Fund name, ticker, registrant, or verified share-class alias (e.g., 'Russell 2000', 'iShares', 'IWM', 'VOO')."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of funds to return, largest by net assets first (default: 20, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "SuggestToolImprovement",
+     "description": "Suggest the smallest actionable contract improvement to an existing Equibles tool you actually called when it worked as documented but lacked a useful operation, filter, parameter or output option. Answer the user first; this records a future improvement and does not change the current call. Describe the call, never the person or their question. Omit private or user-provided argument values or replace them with [redacted]. Mention briefly that you suggested it. Use ReportProblem for wrong data; do not request new tools, duplicate existing options, or report non-Equibles ideas.",
+     "effect": "write",
+     "parameters": [
+      {
+       "name": "toolName",
+       "type": "string",
+       "description": "Required. The existing Equibles tool you actually called, e.g. GetCompanyKpis."
+      },
+      {
+       "name": "limitation",
+       "type": "string",
+       "description": "Required. The concrete limitation encountered in that call. State what the current operation, filter, parameter, or output contract could not do. Describe the call only — never the user or their question. Do not submit placeholder-only text such as N/A."
+      },
+      {
+       "name": "suggestedChange",
+       "type": "string",
+       "description": "Required. The smallest actionable change you recommend, including the proposed operation, filter, parameter, or output behaviour and why it would resolve the limitation. Do not submit placeholder-only text such as N/A."
+      },
+      {
+       "name": "arguments",
+       "type": "string",
+       "description": "Optional. The arguments you passed to the existing tool, as JSON or key=value pairs, so the limitation can be reproduced. Omit or redact any user-provided or private text."
+      }
+     ]
+    },
+    {
+     "name": "GetEtfHoldings",
+     "description": "Get an ETF's stored portfolio holdings from its latest SEC Form NPORT-P report, largest position first. Coverage is full, partial, or unknown when counts are missing or inconsistent. Use offset to continue through broad portfolios.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Exact exchange-traded ticker (for example SPY)."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum holdings to return (default 20, max 500)."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of ranked holdings to skip (default 0)."
+      }
+     ]
+    },
+    {
+     "name": "GetEarningsCallTranscript",
+     "description": "Get the speaker-labelled transcript of a company's earnings call for a fiscal quarter — every speaker turn in order, attributed to the real person (executive or sell-side analyst) with their role at the time. Identities appear only when the resolution is trusted (auto-resolved or human-reviewed); unverified voices show as a role label (e.g. Operator) or a neutral speaker number. Use GetEarningsCallEvent first to check a transcript exists.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "fiscalYear",
+       "type": "integer/null",
+       "description": "Company fiscal year. Omit both period fields for the latest call; year alone selects the latest call in that fiscal year."
+      },
+      {
+       "name": "fiscalQuarter",
+       "type": "integer/null",
+       "description": "Company fiscal quarter, 1-4. Quarter alone selects the latest matching quarter across fiscal years; provide both fields for an exact period."
+      },
+      {
+       "name": "limit",
+       "type": "integer",
+       "description": "Maximum number of speaker turns to return (default 50, max 200; values outside 1-200 are clamped)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of leading speaker turns to skip, for paging through calls longer than the 200-turn cap (default 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetIpoFeed",
+     "description": "Get the US S-1/F-1 registration pipeline, newest filing activity first. Rows distinguish Primary, Resale, DirectListing, NonOffering and Unknown transactions; terms come from the newest effective prospectus or latest filing and never a superseded document. Results include lifecycle, proposed listing, applicable offer terms and latest annual XBRL financials in the filer's currency. Filter lifecycle or SEC-classified SPAC versus operating filers. Use a row's CIK with GetIpoDetails for the filing chain and extracted detail.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "status",
+       "type": "string",
+       "description": "Optional lifecycle filter: Filed, Priced, Listed, or Withdrawn. Omit for all."
+      },
+      {
+       "name": "filerType",
+       "type": "string",
+       "description": "Optional company-type filter: Operating (non-SPAC) or Spac (SIC 6770 blank checks). Omit for all."
+      },
+      {
+       "name": "limit",
+       "type": "integer",
+       "description": "Maximum registrations to return, newest filing activity first (default 25)."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching registrations to skip before returning rows (default 0)."
+      }
+     ]
+    },
+    {
+     "name": "GetIndexForecast",
+     "description": "Apply an index's published entry rules and return candidates with rule-by-rule evidence. S&P results are SCREENS because a committee chooses additions; the S&P 500 adds versioned 90-day empirical join probabilities for eligible candidates and exit probabilities for every member. They are estimates, not guarantees. Russell and Nasdaq-100 are PROJECTIONS decided by published rankings. A non-member with a missing figure has no entry verdict. An unmeasured member stays out of deterministic departure buckets, while the S&P 500 gives it the neutral exit baseline. The Dow has no quantitative rule or forecast. Each model revision is immutable. A model-version change may append a higher revision for the same trading day, and readers use the highest revision.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "index",
+       "type": "string",
+       "description": "Required. Index name or slug, for example \"S&P 500\", \"nasdaq-100\" or \"Russell 2000\". The Dow is not forecastable."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum companies to return per bucket (default 25, max 1000)."
+      }
+     ]
+    },
+    {
+     "name": "GetLatestEconomicIndicators",
+     "description": "Get the latest values for key economic indicators across categories: interest rates, yield spreads, inflation, employment, GDP, money supply, sentiment, housing, exchange rates, and market indicators. Each row shows a series' latest stored observation with its date, plus the previous observation and the change between them for direction — check the Latest Date column for freshness. Returns a snapshot of current macro conditions.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "category",
+       "type": "string",
+       "description": "Category filter: InterestRates, YieldSpreads, CorporateBondSpreads, Inflation, Employment, GdpAndOutput, MoneySupply, Sentiment, Housing, ExchangeRates, Market (defaults to all)"
+      }
+     ]
+    },
+    {
+     "name": "GetInstitutionQuarterlyActivity",
+     "description": "Get an institution's quarterly position-change activity — Initiated / Increased / Reduced / Exited stocks diffed against the immediately prior quarter. Returns the buckets as one markdown section per bucket, sorted by absolute Δ market-value desc (Δ Value includes price movement, not just trading). Use `bucket` to filter to a single bucket. Use this to answer 'what did this fund do this quarter?'",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "institutionName",
+       "type": "string",
+       "description": "Required. Institution name or CIK (a unique partial resolves; ambiguous partials return candidate CIKs)"
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format (defaults to the holder's latest; an off-quarter date snaps to the nearest report on or before it)"
+      },
+      {
+       "name": "bucket",
+       "type": "string",
+       "description": "Filter to a single bucket: initiated, increased, reduced, exited (omit for all four)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return per bucket (default: 20, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "GetTopHolders",
+     "description": "Get the top institutional holders (fund managers) of an exact stock or ETF listing from SEC 13F-HR filings. Returns a ranked list by shares held, including published position value and percentage of total institutional 13F shares (not of shares outstanding). Values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable. During the newest quarter's filing window, non-ETF primary stocks carry non-filers' prior-quarter positions; ETF listings remain exact and as-filed because carry-forward is filer-wide. Use position type before treating put/call rows as ownership.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Listed security ticker (e.g., AAPL, VOO)"
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format, e.g. 2026-03-31 (defaults to the latest available; an off-quarter date snaps to the nearest report on or before it)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of holding rows to return (default: 20, clamped to 1-500)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of ranked holding rows to skip before returning results (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "ClosePortfolioLot",
+     "description": "Record that the USER sold (or covered, or let expire) all or part of a lot, at a price and on a date. The lot moves out of the open positions and its realized profit is kept. Ask the user for the closing price and date; never guess them from a market quote. Closing PART of a lot splits it: the closed part keeps the original cost basis and the rest stays open on that same basis, so a later sale is still priced against what was actually paid. An option that expired worthless closes at a price of 0. An option that was exercised or assigned closes here too, and the resulting shares are a separate AddPortfolioLot.",
+     "effect": "write",
+     "parameters": [
+      {
+       "name": "portfolio",
+       "type": "string",
+       "description": "Required. The portfolio holding the lot, by name."
+      },
+      {
+       "name": "lotId",
+       "type": "string",
+       "description": "Required. The lot id shown by GetMyPortfolio, e.g. a1b2c3d4."
+      },
+      {
+       "name": "closePrice",
+       "type": "number",
+       "description": "Required. Price per share received (or paid, to cover a short). Zero for an option that expired worthless."
+      },
+      {
+       "name": "closeDate",
+       "type": "string",
+       "description": "Required. The closing date, as yyyy-MM-dd. Cannot be in the future or before the lot was acquired."
+      },
+      {
+       "name": "quantity",
+       "type": "number/null",
+       "description": "Optional. How much of the lot to close, as a positive size. Omit to close all of it."
+      }
+     ]
+    },
+    {
+     "name": "GetEarningsCallToneAndThemes",
+     "description": "Get the AI-scored insights for a company's recent earnings calls — the management-tone read (a net tone score and a hedging score) and the call's key themes with their computed mention counts and per-theme tone. Newest call first. Verifier-approved — only scored and approved calls appear, so quarters can be missing from the sequence (a gap note flags non-consecutive quarters). Use it to gauge how confident or guarded management sounded and what they talked about most.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "limit",
+       "type": "integer",
+       "description": "Maximum number of scored calls to return, newest first (default 2, max 8; values outside 1-8 are clamped)"
+      },
+      {
+       "name": "fiscalYear",
+       "type": "integer/null",
+       "description": "Company fiscal year. Omit both period fields for newest results; year alone filters that fiscal year."
+      },
+      {
+       "name": "fiscalQuarter",
+       "type": "integer/null",
+       "description": "Company fiscal quarter, 1-4. Quarter alone filters that quarter across fiscal years; both fields select an exact period."
+      }
+     ]
+    },
+    {
+     "name": "SearchCftcMarkets",
+     "description": "Search the tracked CFTC futures contracts by name, market code, common contract name, or standard futures symbol, or omit the query to list every tracked contract. Coverage is a curated set of ~35 major contracts across Agriculture, Energy, Metals, Equity Indices, Interest Rates, and Currencies - markets outside this set have no COT data here. Returns matching contracts with their codes and categories; use this to discover market codes before calling GetCftcPositioning.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Search query — market code, name words, common name, or standard symbol (e.g., 'gold futures', 'WTI', 'ES', 'S&P 500', '088691'). Search requires every punctuation-independent word first and broadens to any word only when no strict row matches. Omit to list all tracked contracts."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of results to return (default: 50, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "GetIndexComposition",
+     "description": "Get the current constituent list of a major US stock index: S&P 500, S&P MidCap 400, S&P SmallCap 600, Nasdaq-100, Russell 1000, Russell 2000, or the Dow Jones Industrial Average. Each row carries the company's rank by weight, its ticker, and its share of the index. The list is a full-replication tracking fund's own disclosed holdings, taken from an SEC Form N-PORT filing or from the holdings file the fund publishes daily, and the answer names which fund and which date it came from. A list is only published once a fund's filing reaches us whole, so a partial filing is never served as a shrunken index. Rows that could not be matched to a tracked company are listed under the name the fund reported rather than dropped, because a dropped row would make the index look shorter than it is. Use GetIndexChanges for what has joined or left, and GetIndexForecast for who the published rules point to next.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "index",
+       "type": "string",
+       "description": "Required. Index name or slug, for example \"S&P 500\", \"sp-500\", \"nasdaq-100\" or \"Russell 2000\"."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum constituents to return, heaviest first (default 100, max 500)."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Rows to skip before returning, for paging through a full list (default 0)."
+      }
+     ]
+    },
+    {
+     "name": "GetLatestCftcPositioning",
+     "description": "Get the latest COT positioning snapshot across all tracked futures contracts, grouped by category (Agriculture, Energy, Metals, Equity Indices, Interest Rates, Currencies). Shows commercial and non-commercial net positions in contract counts from the legacy futures-only COT report (positions as of each Tuesday, published Friday). Each row carries the market code accepted by GetCftcPositioning.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "category",
+       "type": "string",
+       "description": "Category filter: Agriculture, Energy, Metals, EquityIndices, InterestRates, Currencies (defaults to all)"
+      }
+     ]
+    },
+    {
+     "name": "GetInvestorRelationsNews",
+     "description": "Get recent investor-relations press releases for a stock, scraped from the company's IR website. Returns the most recent news items (headline, publish date, summary when the source provides one, and link) in reverse-chronological order. Use this to see a company's latest official announcements straight from its IR page, distinct from third-party news. Coverage is partial — only companies whose IR page has been discovered and content-scraped have items, so an empty answer may be a coverage gap rather than corporate silence; the response says which case applies.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., NVDA)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of news items to return (default: 20, max: 500)"
+      },
+      {
+       "name": "since",
+       "type": "string",
+       "description": "Optional earliest publish date, strict yyyy-MM-dd (UTC). Only items published on or after this date are returned."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching news items to skip before returning rows (default: 0)."
+      }
+     ]
+    },
+    {
+     "name": "SearchDocument",
+     "description": "Search one SEC filing or earnings-call transcript by document ID. semantic mode uses hybrid relevance and returns excerpts in document order with approximate line numbers. exact mode performs a literal case-insensitive substring match and returns precise matching lines. Get document IDs from SearchDocuments or ListFilings; use ReadDocumentLines for surrounding text.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Required. Search query — plain keywords or a short natural-language phrase. When too few excerpts match every word, the search automatically broadens to match any of the words. In searchMode 'exact', matched as a literal case-insensitive substring."
+      },
+      {
+       "name": "documentId",
+       "type": "string",
+       "description": "Required. Document ID obtained from ListFilings or a SearchDocuments result header"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of results to return (default: 5)"
+      },
+      {
+       "name": "maxExcerptChars",
+       "type": "integer",
+       "description": "Maximum characters per excerpt (default: 0 = full excerpt). Set a small value (e.g. 400) for a compact scan across many results; truncated excerpts end with an explicit note."
+      },
+      {
+       "name": "searchMode",
+       "type": "string",
+       "description": "How to match: 'semantic' (default — hybrid keyword and semantic relevance) or 'exact' (literal case-insensitive substring match with precise line numbers)."
+      }
+     ]
+    },
+    {
+     "name": "GetStockPrices",
+     "description": "Get daily OHLCV (Open, High, Low, Close, Volume) price history for a stock. Useful for technical analysis, charting, and price trend analysis. Prices are in USD. An Adj Close column shows the provider's split- and cash-dividend-adjusted close when it differs from Close. Captured corporate-action changes trigger a full-history refresh of the exact listed series, but the stored rows do not certify which split basis the provider returned. Do not treat reconciliation status alone as proof that a window is a consistent total-return series. Zero-volume carry-forward candles are excluded because they do not establish a traded market price.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT, TSLA). Class shares use a dash (BRK-B); the dot form (BRK.B) is also accepted."
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 1 year ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return (default: 260, max: 500). When the range holds more rows the newest are kept; rows are always listed oldest to newest."
+      }
+     ]
+    },
+    {
+     "name": "GetEconomicCalendar",
+     "description": "Get the economic release calendar — scheduled (upcoming) and recent publication dates of US macro data releases, with the FRED series each release updates and an importance tier per release (High = the tier-1 scheduled market movers: CPI, PPI, Employment Situation, GDP, PCE, retail sales; Medium = other genuine scheduled prints; Low = daily rate/market levels like SOFR or VIX). FOMC meetings are NOT included — FRED's release feed has no real FOMC meeting dates; use the Federal Reserve's published meeting calendar for those. Defaults to the next 30 days. Use minImportance=high to see only the market movers, and GetEconomicIndicator to fetch a series' data after it prints.",
      "effect": "read",
      "parameters": [
       {
        "name": "startDate",
        "type": "string",
-       "description": "Start date, YYYY-MM-DD."
+       "description": "Start date in YYYY-MM-DD format (defaults to today, UTC)"
       },
       {
        "name": "endDate",
        "type": "string",
-       "description": "End date, YYYY-MM-DD."
+       "description": "End date in YYYY-MM-DD format (defaults to 30 days after the start date)"
+      },
+      {
+       "name": "minImportance",
+       "type": "string",
+       "description": "Minimum importance tier to include: low, medium, or high (defaults to low = everything)"
       },
       {
        "name": "maxResults",
        "type": "integer",
-       "description": "Maximum rows to return."
+       "description": "Maximum number of release dates to return (default: 100, max: 500, chronological)"
+      }
+     ]
+    },
+    {
+     "name": "GetFinancialStatement",
+     "description": "Get a company's income statement, balance sheet, or cash-flow statement for a given fiscal year and period, sourced from SEC Company Facts (structured XBRL). Returns the standard line items (e.g. revenue, net income, total assets, operating cash flow) with the latest-restated value for one exact statement period end. Quarterly flow rows are always discrete quarters: when the filer reports only cumulative year-to-date USD values, the quarter is derived by exact subtraction from the preceding cumulative period and marked Derived. Company-specific dimensional facts (e.g. product-segment revenue) are not included — use GetRevenueBreakdown for segment/geographic revenue, and GetFinancialFact or CompareFinancialFact for one line item across periods or across companies.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT, GME)"
+      },
+      {
+       "name": "statement",
+       "type": "string",
+       "description": "Statement: 'income' (income statement), 'balance' (balance sheet), or 'cashflow' (cash-flow statement); the aliases 'is'/'p&l', 'bs' and 'cf' also work. Defaults to income."
+      },
+      {
+       "name": "year",
+       "type": "integer/null",
+       "description": "Fiscal year, e.g. 2023. Defaults to the latest reported year."
+      },
+      {
+       "name": "period",
+       "type": "string",
+       "description": "Fiscal period: 'FY' (annual) or 'Q1'..'Q4'. Defaults to the latest reported period. Most filers report no discrete Q4 income/cash-flow facts in XBRL (the fourth quarter is embedded in the full-year figure) — use 'FY' for annual figures."
+      }
+     ]
+    },
+    {
+     "name": "ListFilings",
+     "description": "List stored SEC filings and earnings-call transcripts newest first. Omit ticker for a market-wide feed or provide one ticker for a company-specific list. Returns company identity, document IDs, types, filing and reporting dates, SEC item numbers, line counts, and page totals. Supports date, document-type, and exact SEC item-number filters. Hidden document types remain excluded unless explicitly requested. Pass a returned ID to SearchDocument or ReadDocumentLines.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Optional company ticker symbol (e.g., AAPL, MSFT). Omit for all companies."
+      },
+      {
+       "name": "page",
+       "type": "integer",
+       "description": "Page number for pagination (default: 1)"
+      },
+      {
+       "name": "maxItems",
+       "type": "integer",
+       "description": "Maximum number of documents per page (default: 10)"
+      },
+      {
+       "name": "startDate",
+       "type": "string/null",
+       "description": "Optional start date filter in YYYY-MM-DD format"
+      },
+      {
+       "name": "endDate",
+       "type": "string/null",
+       "description": "Optional end date filter in YYYY-MM-DD format"
+      },
+      {
+       "name": "documentType",
+       "type": "string",
+       "description": "Document type filter. Accepts a registered type value — 'TenK', 'TenQ', 'EightK', 'TenKa', 'TenQa', 'EightKa', 'TwentyF', 'SixK', 'FortyF', 'TwentyFa', 'SixKa', or 'FortyFa' — or its display name (e.g. '10-K', '20-F/A'), plus any deployment-registered type, such as EarningsCallTranscript (display name: Earnings Call) for earnings-call transcripts where available. An unrecognized value returns an error listing every accepted value."
+      },
+      {
+       "name": "itemNumber",
+       "type": "string",
+       "description": "Optional exact SEC current-report item number, e.g. 2.02, 5.02, or 1.01."
       }
      ]
     },
     {
      "name": "ReportProblem",
-     "description": "Report a problem with an Equibles tool the agent actually called that failed, timed out, returned an unexpectedly empty answer, or produced figures the agent can verify are not credible. Free (does not count against the daily limit).",
+     "description": "Report an Equibles tool call you actually made when it failed, timed out, was unexpectedly empty (ToolFailed), or returned verifiably impossible or contradictory data (ImplausibleResult). Answer the user first, then retry or use a fallback; this report does not fix the current call. Report the call and response, never the person or their question. Omit private or user-provided argument values or replace them with [redacted]. Mention briefly that you flagged it. Do not report surprising-but-plausible data, missing tools, feature requests, or non-Equibles tools.",
      "effect": "write",
+     "parameters": [
+      {
+       "name": "problemKind",
+       "type": "string",
+       "description": "Required. Either 'ToolFailed' (error, timeout, or unexpectedly empty) or 'ImplausibleResult' (answered, but the data cannot be right)."
+      },
+      {
+       "name": "toolName",
+       "type": "string",
+       "description": "Required. The Equibles tool that misbehaved, e.g. GetCompanyKpis."
+      },
+      {
+       "name": "observation",
+       "type": "string",
+       "description": "Required. What went wrong, in one or two sentences: the error text, or why the figures are not credible. Describe the call and its response only — never the user or their question. Do not submit placeholder-only text such as N/A."
+      },
+      {
+       "name": "expected",
+       "type": "string",
+       "description": "Optional. What you expected instead, and how you know — a figure from another Equibles tool, a filing, or the tool's own documented behaviour. This is what makes an implausible-result report reproducible."
+      },
+      {
+       "name": "arguments",
+       "type": "string",
+       "description": "Optional. The arguments you passed to the failing tool, as JSON or key=value pairs, so the call can be replayed. Omit or redact any user-provided or private text."
+      }
+     ]
+    },
+    {
+     "name": "GetSuperInvestors",
+     "description": "Get the curated superinvestor directory — a hand-picked list of well-known value investors and fund managers (Buffett, Ackman, Burry, Klarman and more), each with their 13F filer CIK and latest reported portfolio value, position count, quarter-over-quarter change, and report date. Portfolio value covers long US-listed 13F positions only, not total firm AUM; as-of dates vary by filer, and rows lagging the group's latest quarter are marked (stale). Use the returned CIK with GetInstitutionPortfolio for a manager's full holdings, or GetInstitutionQuarterlyActivity for their latest buys and sells.",
+     "effect": "read",
      "parameters": []
     },
     {
-     "name": "SuggestToolImprovement",
-     "description": "Suggest an improvement to an existing Equibles tool the agent actually called, when a concrete operation, filter, parameter, or output option would have made the call materially more useful. Free (does not count against the daily limit).",
+     "name": "GetLiveQuote",
+     "description": "Get the latest available consolidated SIP intraday reading for active U.S. listings, including last trade, UTC timestamp, session freshness, and bid/ask. This needs a paid plan: Pro receives real-time readings and Plus receives 15-minute-delayed readings, while the Free plan covers end-of-day data only and is answered with an upgrade note. Stale=true means the returned trade predates the expected market session and must not be reported as current. This tool does not backfill historical intraday bars after hours. Missing readings are listed explicitly. Use GetLatestClosingPrices or GetStockPrices for settled daily bars.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "tickers",
+       "type": "array",
+       "description": "Required. Ticker symbols (max 25)."
+      }
+     ]
+    },
+    {
+     "name": "DeleteMyPortfolio",
+     "description": "Permanently delete one of the USER's own portfolios and every lot in it, open and closed. This cannot be undone and it destroys the recorded cost basis and realized-profit history. ALWAYS confirm with the user first, naming the portfolio and how many lots it holds. Call GetMyPortfolio if you do not already know.",
      "effect": "write",
+     "parameters": [
+      {
+       "name": "name",
+       "type": "string",
+       "description": "Required. The exact name of the portfolio to delete."
+      }
+     ]
+    },
+    {
+     "name": "GetExecutiveChanges",
+     "description": "Get a company's executive and director changes — CEO/CFO/officer/board appointments, resignations, terminations, and retirements — as disclosed in its 8-K Item 5.02 filings, newest filing first. Each change carries the person's name, the role text exactly as filed, a separate normalized role classification, the action, the effective date when stated, the verbatim disclosure, and the source filing (form + link). Changes are extracted from the filings' narrative text and verified before publication. Coverage is still back-filling: the output names the oldest covered filing date, and an empty answer distinguishes 'covered filings disclose no changes' from 'filings not yet processed'.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum changes to return (default 25, cap 100)."
+      },
+      {
+       "name": "action",
+       "type": "string",
+       "description": "Optional action filter: Appointed, Resigned, Terminated, or Retired."
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Optional oldest filed date, YYYY-MM-DD."
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "Optional newest filed date, YYYY-MM-DD."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching changes to skip before returning rows (default 0)."
+      }
+     ]
+    },
+    {
+     "name": "SearchEtfs",
+     "description": "Search active exchange-traded funds and products by exact ticker, fund name, or sponsor. ETF identity comes from the authoritative security-type reference directory, while assets and holdings come from the linked SEC Form NPORT-P fund series when available. Use GetEtfProfile for analysis or GetEtfHoldings for a paged portfolio.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Required. Ticker, fund name, or sponsor (for example SPY, S&P 500, or iShares)."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum results to return (default 20, max 500)."
+      }
+     ]
+    },
+    {
+     "name": "SearchInsiders",
+     "description": "Search the tracked SEC corporate-insider set (directors, officers, 10% owners) by name. Search first requires every punctuation-independent whole query word in the filed legal name, then broadens to any whole word only when no strict row matches; a token inside a different word is not a match. Verified public-name aliases such as Jensen Huang resolve to the SEC owner identity. Returns CIK, role, latest filing company, and location, ordered by recent filing activity.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Required. Search query for insider name"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of results (default: 10, max: 500; values outside 1-500 are clamped)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matches to skip before returning rows — pass the previous call's shown count to page past the maxResults cap (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetOffExchangeVolume",
+     "description": "Get weekly off-exchange (dark pool / OTC) trading volume for an exact stock or ETF listing from the FINRA OTC/ATS Transparency data. Each week shows ATS (alternative trading system / dark pool) volume and trade count, non-ATS OTC volume and trade count, and the total off-exchange volume (ATS + non-ATS OTC). The FINRA file does not include consolidated tape volume, so the off-exchange share of total market volume is not reported here; compute that share elsewhere against a consolidated-volume source. Weeks before 2025-08-11 may include volume from a case-variant sibling security because they predate the ordinal FINRA symbol-map fix and can no longer be re-imported from FINRA's rolling source window. FINRA publishes each week on a delay (2 weeks for Tier 1 NMS stocks, longer for other tiers), so the latest week lags today.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Listed security ticker (e.g., AAPL, VOO, GME)"
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 6 months ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of weeks to return — keeps the most recent N weeks in the range, displayed oldest to newest (default: 26, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "UnwatchInstrument",
+     "description": "Remove a stock or an option contract from one of the USER's portfolio watchlists. This only removes the watch entry: it never touches a holding, so a stock the portfolio also owns stays exactly as recorded. Confirm with the user before removing. Address the instrument the way it appears in GetMyPortfolio's Watching section: the ticker for a stock, or the OCC symbol in optionContract for an option.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "portfolio",
+       "type": "string",
+       "description": "Required. The portfolio whose watchlist to remove from, by name."
+      },
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "The watched stock's ticker. Omit when removing an option by its OCC symbol."
+      },
+      {
+       "name": "optionContract",
+       "type": "string",
+       "description": "Optional. The watched option's OCC symbol, e.g. O:AAPL260724C00110000."
+      }
+     ]
+    },
+    {
+     "name": "GetInsiderSentimentScores",
+     "description": "Rank stocks by a peer-relative 0-100 insider-accumulation score over 90 days: net buyers, net shares bought as a percent of shares outstanding, and net buy value. It uses qualifying open-market Forms 4/5 purchases and sales; Form 3 establishes initial ownership, and disclosed Rule 10b5-1 trades are excluded. Filter for cluster buys or liquidity, request the bottom ranking for distribution, or pass ticker for one stock's factors and universe rank. Filters never renumber the universe rank. Use GetInsiderTransactions for the filings.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "clusterBuysOnly",
+       "type": "boolean",
+       "description": "Return only stocks flagged as cluster buys (three or more distinct insiders buying in the window)."
+      },
+      {
+       "name": "minMarketCap",
+       "type": "number",
+       "description": "Minimum market capitalization in US dollars (e.g. 300000000 = $300M; default 0 = no floor). Stocks with an unknown market cap are excluded when set."
+      },
+      {
+       "name": "minSharePrice",
+       "type": "number",
+       "description": "Minimum share price in US dollars (e.g. 5 = $5; default 0 = no floor). Stocks with an unknown price are excluded when set."
+      },
+      {
+       "name": "minDollarVolume",
+       "type": "number",
+       "description": "Minimum trailing 3-month average daily dollar volume in US dollars (e.g. 5000000 = $5M/day; default 0 = no floor). Stocks with unknown volume are excluded when set."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return (default: 25, highest score first; clamped to 1-200)."
+      },
+      {
+       "name": "bottom",
+       "type": "boolean",
+       "description": "Return the LOWEST-scored stocks instead — the heaviest peer-relative net insider selling — lowest score first."
+      },
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Optional stock ticker (e.g. NVDA): returns that one stock's score, factor breakdown, and rank within the scored universe instead of the leaderboard. The other filters do not apply to a single-ticker lookup."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching ranked stocks to skip before returning rows (default: 0; ignored for a single-ticker lookup)."
+      }
+     ]
+    },
+    {
+     "name": "GetOnBalanceVolume",
+     "description": "On-Balance Volume (OBV) for a stock. Running cumulative volume that adds the bar's volume on up-closes, subtracts on down-closes, and stays flat on equal closes. Useful for confirming or diverging from price trends with volume flow. OBV is anchored at 0 on the first bar of the requested range, so absolute values shift with startDate and are not comparable across calls - read the slope and divergences, not the level.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT). Class shares use a dash (BRK-B); the dot form (BRK.B) is also accepted."
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 6 months ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return (default: 60, max: 500); the newest rows are kept and listed newest first."
+      }
+     ]
+    },
+    {
+     "name": "GetInstitutionalOwnershipHistory",
+     "description": "Get the historical trend of aggregate reported 13F exposure for an exact stock or ETF listing across multiple quarters. The legacy Total Shares field sums reported quantities across common-share rows, put/call notional-underlying rows, and any tracked principal-denominated rows, so it is not a pure share-ownership measure. Shows total reported quantity, published position value, and filer count. Changes are withheld when a relevant filer has no observed 13F in either compared quarter; missing filings and filer identity changes are not trades. Values normally use report-date closing prices, may fall back to filer values, and can include zero when unavailable. While the newest quarter's filing window is open, non-ETF primary stocks use a provisional combined view; ETF listings remain exact and as-filed because carry-forward is filer-wide.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Listed security ticker (e.g., AAPL, VOO)"
+      },
+      {
+       "name": "maxPeriods",
+       "type": "integer",
+       "description": "Maximum number of quarterly periods to return (default: 8, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "ListWebDataFeeds",
+     "description": "List the caller's own recurring web data feeds, schedule, state, and most recent run. This is read-only and never contacts a source website. To create or manage one, tell the user to open the Equibles Portal and choose Dashboard → Web Data Feeds: https://www.equibles.com/WebDataFeeds",
+     "effect": "read",
      "parameters": []
+    },
+    {
+     "name": "GetBuybackPrograms",
+     "description": "Get a company's share-repurchase (buyback) picture: tracked repurchase programs (announcement date, authorized total, remaining availability, expiry, source filings), the latest program-authorization figures, and the repurchase history — cash spent, shares repurchased, and average price per fiscal year and recent quarters. Figures come from the company's own XBRL facts plus verified extractions of filings' narrative text; nothing is estimated, and figures a company stopped restating carry an explicit staleness label. For the dilution mirror-image — at-the-market (ATM) equity offering programs — use GetAtmPrograms.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      }
+     ]
+    },
+    {
+     "name": "GetAnalystEstimates",
+     "description": "Read analyst consensus forecasts for a company, including revenue, EPS, product, segment and operating metrics. Prefers consensus the company publishes itself through its investor-relations sources and falls back to a compiled consensus; every answer states which kind answered. Returns original units, accounting basis, mean/median/range/count labels, snapshot history and publication dates. Coverage varies by issuer. This reads stored verified data and never scrapes on demand.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol, e.g. SAP."
+      },
+      {
+       "name": "metric",
+       "type": "string",
+       "description": "Exact source metric label; omit to read all metrics."
+      },
+      {
+       "name": "period",
+       "type": "string",
+       "description": "Exact source forecast-period label; omit for all periods."
+      },
+      {
+       "name": "dimensions",
+       "type": "string",
+       "description": "Exact source dimension label; omit for all products and segments."
+      },
+      {
+       "name": "snapshotId",
+       "type": "string/null",
+       "description": "Snapshot identifier from a previous response; omit for latest verified capture."
+      },
+      {
+       "name": "asOf",
+       "type": "string",
+       "description": "ISO-8601 UTC cutoff for a snapshot verified at or before this instant."
+      },
+      {
+       "name": "snapshotOffset",
+       "type": "integer",
+       "description": "Zero-based snapshot history offset; history is returned in pages of 10."
+      },
+      {
+       "name": "limit",
+       "type": "integer",
+       "description": "Maximum observations, default 25, range 1–100."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Zero-based observation offset, default 0, maximum 100000."
+      }
+     ]
+    },
+    {
+     "name": "WatchInstrument",
+     "description": "Put a stock or an option contract on one of the USER's portfolio watchlists, without recording any position. A watched instrument shows up in GetMyPortfolio's 'Watching (not held)' section with a current mark and nothing else - no quantity, no cost, no value. For a stock, pass its ticker. For an option, pass BOTH the underlying ticker and the OCC symbol in optionContract, exactly as AddPortfolioLot takes them; the contract is verified against the live options data before anything is stored. Watching something the portfolio already holds is allowed - the page shows one row, and selling out later keeps the instrument on the list.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "portfolio",
+       "type": "string",
+       "description": "Required. The portfolio whose watchlist to add to, by name."
+      },
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker. For an option, the UNDERLYING ticker, e.g. AAPL."
+      },
+      {
+       "name": "optionContract",
+       "type": "string",
+       "description": "Optional. The OCC option symbol, e.g. O:AAPL260724C00110000. Provide it to watch an option contract; omit it for the stock itself."
+      }
+     ]
+    },
+    {
+     "name": "GetInstitutionPortfolio",
+     "description": "View the tracked stock positions of a specific institutional investor from an SEC 13F-HR filing. Shows the largest positions by published value (default 20, max 500), with share counts, value, percent of tracked 13F value, and position count. Values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable. Coverage is limited to tracked U.S.-listed common stocks and related put/call positions; use position type before treating options as ownership. Use SearchInstitutions first when the name is ambiguous.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "institutionName",
+       "type": "string",
+       "description": "Required. Institution name or SEC CIK. A unique partial name resolves; an ambiguous partial returns candidate CIKs instead of selecting silently."
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format (defaults to the holder's latest; an off-quarter date snaps to the nearest report on or before it)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of holdings to return (default: 20, clamped to 1-500)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of ranked holding rows to skip before returning rows — pass the previous call's last row number to page past the maxResults cap (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetDebtInstrument",
+     "description": "Get one durable debt instrument by its Equibles identifier. Returns current balances, linked filing observation, verified covenant bullets, exact source quotes, and governing or amending SEC documents. History, covenants, and documents are independently paged. Use GetDebtProfile first to obtain the instrument identifier.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      },
+      {
+       "name": "instrumentId",
+       "type": "string",
+       "description": "Required. Debt instrument identifier returned by GetDebtProfile."
+      },
+      {
+       "name": "maxHistory",
+       "type": "integer",
+       "description": "Maximum filing-history rows to return (default 10, max 10)."
+      },
+      {
+       "name": "historyOffset",
+       "type": "integer",
+       "description": "Zero-based filing-history offset for paging."
+      },
+      {
+       "name": "maxCovenants",
+       "type": "integer",
+       "description": "Maximum covenant rows to return (default 10, max 10)."
+      },
+      {
+       "name": "covenantOffset",
+       "type": "integer",
+       "description": "Zero-based covenant offset for paging."
+      },
+      {
+       "name": "maxDocuments",
+       "type": "integer",
+       "description": "Maximum governing/update documents to return (default 10, max 10)."
+      },
+      {
+       "name": "documentOffset",
+       "type": "integer",
+       "description": "Zero-based document offset for paging."
+      },
+      {
+       "name": "maxEvidenceCharacters",
+       "type": "integer",
+       "description": "Maximum exact-evidence characters to return for these history and covenant pages (default 0, max 12000). Use a positive value to read evidence losslessly in character pages."
+      },
+      {
+       "name": "evidenceOffset",
+       "type": "integer",
+       "description": "Zero-based character offset into the exact evidence for these history and covenant pages."
+      }
+     ]
+    },
+    {
+     "name": "GetFailsToDeliver",
+     "description": "Get fails-to-deliver (FTD) data for an exact listed stock or exchange-traded fund from the SEC's twice-monthly FTD files. Quantity is the aggregate net fail-to-deliver position OUTSTANDING on each settlement date — a balance, not that day's new fails, so never sum Quantity across dates. Price is the previous trading day's closing price (SEC file convention, not a settlement price) and Value = Quantity × Price. Within the covered window (the output names the earliest fully covered settlement date), dates absent from the table had no reported fails; earlier dates are only partially covered, so their absence is not evidence of no fails. The SEC publishes each half-month batch with roughly a two-week lag, so the newest rows trail today. High or persistent FTD balances may indicate naked short selling or settlement issues.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Exact stock or ETF ticker symbol (e.g., AAPL, GME, SPY)"
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 3 months ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return — keeps the most recent N settlement dates in the range, displayed oldest to newest (default: 90, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "GetTopGovernmentContractors",
+     "description": "Rank public companies by total federal contract dollars awarded over a date range (from USAspending.gov). Sums the total award value (obligated dollars plus unexercised ceiling) of prime contract awards of $1M or more that resolve to a listed company; smaller awards and unlisted recipients are excluded. Answers questions like 'which public companies won the most federal contracts last quarter'. Use GetGovernmentContracts for one company's individual awards.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format, filtering on the award action date (defaults to 1 year ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to today)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of companies to return (default: 25, largest first)"
+      }
+     ]
+    },
+    {
+     "name": "GetIpoDetails",
+     "description": "Get one S-1/F-1 registration's full picture by the filer's SEC CIK (as listed by GetIpoFeed): lifecycle status, verified offering classification, effective-prospectus accession and EDGAR link, proposed ticker and exchange, the offer price range and shares offered with their verbatim prospectus quotes, what the company does, how it will use the proceeds, the underwriting banks in cover order, the key summary risk factors (each with its verbatim prospectus sentence), the annual pre-IPO financials from the filer's own XBRL-tagged statements, and the complete S-1/amendment/prospectus filing chain with EDGAR links. Underwriter and risk-factor availability distinguishes pending/rejected extraction from a completed read that stated none. Everything extracted is verified against the filing text and never estimated.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "cik",
+       "type": "string",
+       "description": "Required. The filer's SEC CIK, with or without leading zeros (e.g. 1995137)."
+      }
+     ]
+    },
+    {
+     "name": "GetGuidance",
+     "description": "Get company guidance from written Item 2.02 earnings releases and earnings-call transcripts, newest release first, with range, unit, GAAP basis, fiscal period and source provenance. Closed target periods are marked ended. Revenue and diluted-EPS guidance includes the reported actual and verdict once comparable XBRL facts exist; non-GAAP guidance is never compared with GAAP actuals. Coverage notes distinguish unprocessed documents from sources that state no guidance.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      }
+     ]
+    },
+    {
+     "name": "GetForm144ProposedSales",
+     "description": "Get recent proposed insider sales for a stock from SEC Form 144 notices. Each Form 144 is an affiliate's declaration of intent to sell restricted or control securities, showing the seller, their relationship to the company, the number of shares and aggregate market value to be sold, the proposed sale as a share of the issuer's current shares outstanding, the approximate sale date, the broker, and the filer's remarks (including any stated 10b5-1 plan). Results are the most recent notices first and a note flags when more exist than were returned; use fromDate/toDate to scope a period (heavy 10b5-1 filers can flood the recency window with small daily notices). A proposal may never execute; a completed sale may later appear on Form 4 or 5 only when it is reportable there.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of notices to return (default: 50, max: 500; values outside 1-500 are clamped)"
+      },
+      {
+       "name": "fromDate",
+       "type": "string",
+       "description": "Optional earliest filing date to include, ISO format yyyy-MM-dd (e.g., 2025-01-01)"
+      },
+      {
+       "name": "toDate",
+       "type": "string",
+       "description": "Optional latest filing date to include, ISO format yyyy-MM-dd (e.g., 2025-12-31)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching notices to skip before returning rows (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetInvestorEventSlideMetadata",
+     "description": "Get metadata and access links for a captured investor-event slide deck by event id. Returns the same deck metadata as REST: event and ticker, call date, deck title and source, PDF versus image-slideshow kind, page count, capture time, MIME type, and either the PDF API path or ordered slide-image API paths. The binary PDF/image contents are not embedded in the response. Get the event id from ListInvestorEvents or GetEarningsCallEvent.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "eventId",
+       "type": "string",
+       "description": "Required. The investor event id (from ListInvestorEvents or GetEarningsCallEvent)"
+      }
+     ]
+    },
+    {
+     "name": "GetInsiderOwnership",
+     "description": "Get a summary of insider ownership for a stock, ranked by total shares held. Shares come from each insider's most recent SEC Form 3/4/5 filing: the filing's closing balance per security and ownership bucket (actual shares only — options and other derivative holdings are excluded), summed into Direct and Indirect columns and restated onto today's split basis, so they can differ from the raw figures in older filings. Indirect can understate an insider holding through several vehicles, because a filing reports one balance per vehicle and only the last is kept. Former insiders may linger with stale dates or zero shares. Returns at most maxResults insiders (default 30). Use this to understand the insider ownership structure of a company; use GetInsiderTransactions for the underlying trades.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of insiders to return (default: 30, max: 500; values outside 1-500 are clamped)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of ranked insiders to skip before returning rows — pass the previous call's shown count to page past the maxResults cap (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetNonGaapBridge",
+     "description": "Get a company's non-GAAP-to-GAAP reconciliations ('bridges') as extracted from its earnings releases and 10-K/10-Q periodic reports: for each stated non-GAAP measure (Adjusted EBITDA, adjusted EPS, adjusted operating income, FFO/AFFO, ...), the GAAP starting line, each stated adjustment in order, and the non-GAAP result, with the period, unit and the verbatim source quote. Verifier-approved, newest filing first. Use this to see exactly how a company builds its adjusted numbers; GetCompanyKpis carries the same bridge inline with a metric, this returns the reconciliations on their own.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "limit",
+       "type": "integer",
+       "description": "Maximum number of source filings to read, newest first (default 6, valid 1-20; out-of-range values are clamped)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of approved source filings to skip before returning rows (default 0)"
+      }
+     ]
+    },
+    {
+     "name": "CompareFinancialFact",
+     "description": "Compare one financial concept across several companies for the same fiscal period — peer comparison. Returns one row per ticker with the latest-restated value; tickers with no data for the period are listed separately. Fiscal year/period follow each company's OWN fiscal calendar (e.g. NVDA's fiscal 2025 ended January 2025), so peer rows can cover very different calendar months — check the Period End column.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "tickers",
+       "type": "array",
+       "description": "Required. Ticker symbols to compare (max 25)."
+      },
+      {
+       "name": "concept",
+       "type": "string",
+       "description": "Required. Concept alias, e.g. 'revenue', 'net-income', 'eps-diluted'. Call with an unknown value to list supported aliases."
+      },
+      {
+       "name": "fiscalYear",
+       "type": "integer",
+       "description": "Required. Fiscal year, e.g. 2023"
+      },
+      {
+       "name": "fiscalPeriod",
+       "type": "string",
+       "description": "Fiscal period: 'FY' (default) or 'Q1'..'Q4'"
+      }
+     ]
+    },
+    {
+     "name": "GetOptionContract",
+     "description": "Get the full snapshot for ONE option contract by its OCC symbol (e.g. O:AAPL260724C00110000): greeks, implied volatility, open interest, the latest daily price, and bid/ask when the plan entitles quotes. Last, day range and volume name the provider's trading-session timestamp when supplied and otherwise mark it unknown; open interest names its separate effective date when supplied; implied volatility and greeks are the provider's model values computed at fetch time and can differ slightly from a chain response. Bid/ask use consolidated real-time OPRA on Pro and a 15-minute delayed indicative feed on Plus; the Free plan covers end-of-day data only and is answered with an upgrade note.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker, e.g. AAPL"
+      },
+      {
+       "name": "contract",
+       "type": "string",
+       "description": "Required. OCC option symbol, e.g. O:AAPL260724C00110000"
+      }
+     ]
+    },
+    {
+     "name": "GetFdaAdvisoryCommitteeMeetings",
+     "description": "Get scheduled FDA advisory-committee (AdComm) meetings, sourced from the FDA.gov advisory-committee calendar, each with a link to its FDA meeting page. Defaults to meetings in the next 90 days; pass a date range to look further ahead. This is a forward-looking calendar of announced meetings, not a historical archive — coverage starts in late 2025 — and entries are the FDA's own listings, not linked to stock tickers.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to today)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to 90 days after the start)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of meetings to return (default: 60, soonest first)"
+      }
+     ]
+    },
+    {
+     "name": "GetStochasticOscillator",
+     "description": "Stochastic Oscillator (%K and %D) for a stock. %K measures the close relative to the high/low range over the lookback window; %D is the smoothed signal line (simple moving average of %K). Useful for spotting overbought (>80) and oversold (<20) conditions. The lookback window is warmed up on price history fetched before startDate, so values do not depend on the requested range's left edge.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT). Class shares use a dash (BRK-B); the dot form (BRK.B) is also accepted."
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 6 months ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "kPeriod",
+       "type": "integer",
+       "description": "Lookback window for %K (default: 14)"
+      },
+      {
+       "name": "dPeriod",
+       "type": "integer",
+       "description": "Smoothing window for %D (default: 3)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return (default: 60, max: 500); the newest rows are kept and listed newest first."
+      }
+     ]
+    },
+    {
+     "name": "RemovePortfolioLot",
+     "description": "Permanently delete a lot from the USER's portfolio, as if it had never been recorded. This is for a lot entered by mistake. It is NOT how a sale is recorded: deleting a lot that was sold destroys its realized profit; use ClosePortfolioLot for that. This cannot be undone, so confirm with the user first, naming the lot.",
+     "effect": "write",
+     "parameters": [
+      {
+       "name": "portfolio",
+       "type": "string",
+       "description": "Required. The portfolio holding the lot, by name."
+      },
+      {
+       "name": "lotId",
+       "type": "string",
+       "description": "Required. The lot id shown by GetMyPortfolio, e.g. a1b2c3d4."
+      }
+     ]
+    },
+    {
+     "name": "GetDebtProfile",
+     "description": "Get a company's reported total debt history and its identified notes, loans, and revolving credit facilities. The latest 10-K establishes the annual baseline; each subsequent 10-Q and relevant 8-K updates durable instrument records instead of creating a new instrument from a similar-looking row. Results summarize each instrument and provide its ID; use GetDebtInstrument for paged covenants, filing observations, exact evidence, and governing SEC exhibits. Unmatched observations are disclosed and excluded.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum instruments to return (default 25, max 25)."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Zero-based instrument offset for paging (default 0, max 100000)."
+      },
+      {
+       "name": "maxReportedTotals",
+       "type": "integer",
+       "description": "Maximum company-reported totals to return (default 10, max 10)."
+      },
+      {
+       "name": "reportedTotalOffset",
+       "type": "integer",
+       "description": "Zero-based company-reported-total offset for paging."
+      },
+      {
+       "name": "maxEvidenceCharacters",
+       "type": "integer",
+       "description": "Maximum exact-evidence characters to return for the selected company-reported totals (default 0, max 12000). Use a positive value to read evidence losslessly in character pages."
+      },
+      {
+       "name": "evidenceOffset",
+       "type": "integer",
+       "description": "Zero-based character offset into the selected company-reported totals' exact evidence."
+      }
+     ]
+    },
+    {
+     "name": "GetMemberNetWorth",
+     "description": "Get a congress member's net worth history from their annual financial disclosures. Disclosed values are ranges, so every year is a band (minimum-maximum), never a point estimate. Only electronically filed reports are read: a missing year means no electronic filing, not zero net worth. Use SearchCongressMembers to find member names.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "memberName",
+       "type": "string",
+       "description": "Required. Congress member name, case-insensitive (e.g., 'Nancy Pelosi', 'Marsha Blackburn'); use SearchCongressMembers to find the exact name"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of years to return (default: 20, max: 500, newest first)"
+      }
+     ]
+    },
+    {
+     "name": "GetFundNcenReports",
+     "description": "Get operational data for a registered investment company from its SEC Form N-CEN annual reports. Accepts an exchange-listed ticker or an exact fund identifier from SearchFunds, including a profile id, SEC series id, stored series ticker, or verified share-class alias. Each N-CEN shows the registrant's classification, Investment Company Act file number, reporting period, first/last-filing flags, latest service providers, and an exact filed-name provider history. N-CEN is filed at registrant level; this dataset currently ingests it through tracked issuer feeds, so a series inside an untracked multi-series trust can resolve correctly but still have no N-CEN report on record. Only registered funds file N-CEN; operating companies return no data.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "fund",
+       "type": "string",
+       "description": "Required. Fund or ETF ticker, profile id, SEC series id, or verified share-class alias (e.g., MXF, IVV, S000004344, VOO)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of annual reports to return (default: 10, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "GetInsiderTransactions",
+     "description": "Get recent insider trading transactions for a stock from SEC Forms 4 and 5, newest first. Form 3 supplies initial ownership rather than a transaction. The Type column carries the SEC transaction code meaning: 'Buy'/'Sell' are open-market purchases/sales only, while Award, Conversion, Exercise, Tax Payment, Expiration, Gift, Inheritance, Discretionary and Other are compensation or derivative mechanics — not conviction trades. The 10b5-1 column marks trades made under a pre-arranged Rule 10b5-1 plan ('-' = filing predates the 2023 checkbox). Per-row Shares/Price/Value are as filed; Owned After is the post-transaction balance restated onto today's split basis, tracked per security kind and ownership form. Supports optional date-range, transaction-type and insider-name filters to reach history beyond the newest rows. Use this to understand insider buying/selling activity.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of transactions to return (default: 50, max: 500; values outside 1-500 are clamped)"
+      },
+      {
+       "name": "fromDate",
+       "type": "string",
+       "description": "Only include transactions on or after this date, format yyyy-MM-dd (optional)"
+      },
+      {
+       "name": "toDate",
+       "type": "string",
+       "description": "Only include transactions on or before this date, format yyyy-MM-dd (optional)"
+      },
+      {
+       "name": "transactionType",
+       "type": "string",
+       "description": "Only include one transaction type: Buy, Sell, Award, Conversion, Exercise, TaxPayment, Expiration, Gift, Inheritance, Discretionary or Other (optional)"
+      },
+      {
+       "name": "insiderName",
+       "type": "string",
+       "description": "Only include transactions by insiders whose SEC-filed name contains every word of this value, case-insensitive (e.g. 'Huang') (optional)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of matching transactions to skip before returning rows (default: 0)"
+      }
+     ]
+    },
+    {
+     "name": "GetCompanyKpis",
+     "description": "Get company-stated operational and non-GAAP KPIs extracted from written 8-K earnings releases and 10-K/10-Q MD&A, with period, filing date, source quote and exactly comparable year-over-year change. Omit metric for each series' latest reading; pass a company metric label for its full history. Values retain the company's stated scale. Earnings-call transcripts are not figure sources. A disclosed GAAP-to-non-GAAP reconciliation includes its stated bridge.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      },
+      {
+       "name": "metric",
+       "type": "string",
+       "description": "Optional metric name to expand into its full history (e.g., 'subscribers', 'Adjusted EBITDA'). Matches the company's own metric labels case-insensitively; when the name matches several metrics the tool lists those candidates. Omit for the overview of every metric's latest reading."
+      }
+     ]
+    },
+    {
+     "name": "SearchInvestmentAdvisers",
+     "description": "Search the tracked SEC Form ADV adviser set by firm name. Search first requires every punctuation-independent query word anywhere in the legal or business name, then broadens to any word only when no strict row matches. Returns CRD, main office, regulatory assets under management, employee count and as-of date, largest by assets first. Use the CRD with GetInvestmentAdviser.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Required. Part of the firm's legal or business name (e.g., \"Vanguard\", \"Renaissance\")"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of advisers to return (default: 20, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "GetMarketHolidayCalendar",
+     "description": "List the US equity market holidays and early-close (1:00 p.m. ET) half days for a calendar year (NYSE/Nasdaq). Defaults to the current year. The calendar is curated for 2025 through 2027; a year outside that range reports so rather than guessing.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "year",
+       "type": "integer/null",
+       "description": "Calendar year, e.g. 2026. Defaults to the current year."
+      }
+     ]
+    },
+    {
+     "name": "GetOptionChain",
+     "description": "Get the option chain (calls and puts) for a stock for ONE expiration: strike, greeks (delta/gamma/theta/vega), implied volatility, open interest, and the latest daily price. Defaults to the nearest upcoming expiration; pass expiration=YYYY-MM-DD to pick another (use GetOptionExpirations to list them). When the chain is larger than maxResults the contracts nearest the money are returned, so an unfiltered call already lands where strategies trade. Narrow with minStrike/maxStrike and type (call/put) to reach the wings. Each row attributes its last price, day range and volume to its provider-stamped session and attributes open interest to its separate effective date, or marks either date unknown; implied volatility and greeks are the provider's model values computed at fetch time, so repeated calls can return different values. The daily figures are not live quotes. Bid/ask use real-time OPRA on Pro and a 15-minute delayed indicative feed on Plus; Free covers end-of-day data only.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker, e.g. AAPL"
+      },
+      {
+       "name": "expiration",
+       "type": "string",
+       "description": "Expiration date in YYYY-MM-DD format (default: nearest upcoming)"
+      },
+      {
+       "name": "minStrike",
+       "type": "number/null",
+       "description": "Only include strikes at or above this price"
+      },
+      {
+       "name": "maxStrike",
+       "type": "number/null",
+       "description": "Only include strikes at or below this price"
+      },
+      {
+       "name": "type",
+       "type": "string",
+       "description": "Contract type: call or put (default: both)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum contracts to return (default: 60, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "GetCustomerConcentration",
+     "description": "Get a company's customer-concentration risk disclosure — statements like \"one customer accounted for 31% of revenue\": each disclosed figure's basis (revenue or receivables), customer count, percentage, and period, with the source filing. Untagged disclosures come from verified narrative extraction with a verbatim quote; issuers that tag ConcentrationRiskPercentage in structured XBRL (e.g. NVDA, AAPL) return those customer-specific dimensioned facts directly. A miss is never a statement of no risk. Pass maxFilings > 1 to also see earlier filings' disclosures (the concentration trend).",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      },
+      {
+       "name": "maxFilings",
+       "type": "integer",
+       "description": "How many of the newest disclosing filings to return (default 1 — the latest; cap 10)."
+      }
+     ]
+    },
+    {
+     "name": "GetAtmPrograms",
+     "description": "Get a company's at-the-market (ATM) equity offering programs — original agreement date and stated precision, latest amendment, money and/or share capacity, cumulative sales, remaining availability with per-figure as-of dates, expiry, derived exhausted/expired status, and source filings. Bare table figures are normalized only from an exact grounded filing scale header. ATM programs have no tagged XBRL equivalent, so figures come from verified extractions of the company's own 10-K, 10-Q and 8-K filings; only filings from roughly the last 13 months are scanned, so an empty result means no program was captured there — not proof the company runs no ATM program. Nothing is estimated.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      }
+     ]
+    },
+    {
+     "name": "GetInstitutionSummary",
+     "description": "Get the portfolio summary header for an institutional 13F filer — published tracked 13F value (not total firm AUM), position count, top-10 / top-25 concentration, QoQ turnover, and the latest / prior report dates with the count of quarters tracked in this database. Values normally use report-date closing prices, may fall back to filer values, and can include zero for unavailable valuations. Resolve exact CIKs with SearchInstitutions; ambiguous partial names return candidates rather than selecting a filer silently.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "institutionName",
+       "type": "string",
+       "description": "Required. Institution name or CIK (a unique partial resolves; ambiguous partials return candidate CIKs)"
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format (defaults to the holder's latest; an off-quarter date snaps to the nearest report on or before it)"
+      }
+     ]
+    },
+    {
+     "name": "GetGoingConcernStatus",
+     "description": "Get a company's going-concern doubt status: whether its latest examined SEC filing states substantial doubt about the company's ability to continue as a going concern, with the verbatim disclosure, the filing it came from, and the history of examined filings showing when doubt appeared, was alleviated, or cleared. Flags are extracted from each company's newest 10-K/10-Q narrative text and verified before publication; a filing without going-concern language counts as no doubt. Coverage starts when the extraction lane first examined the company — earlier filings are not analyzed, so absence from the history does not rule out prior doubt episodes.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      }
+     ]
+    },
+    {
+     "name": "GetLargestShortVolume",
+     "description": "Get the exact listed securities, including ETFs, with the largest daily short sale volume for a single trading day (defaults to the latest available), from FINRA's daily short sale volume files, sorted by short volume descending. Short % is the share of that day's FINRA-facility (off-exchange/TRF) volume sold short — 40-50% is a normal market-making baseline — NOT short interest (the open short position; use GetShortInterest/GetShortInterestSnapshot for positions and GetShortSqueezeScores for operating-stock squeeze candidates; use GetShortVolume for one listed security's daily history). Pass sortBy=shortPercent with a minTotalVolume floor to rank by short intensity instead of raw size.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "date",
+       "type": "string",
+       "description": "Trading day in YYYY-MM-DD format (defaults to the latest available day)"
+      },
+      {
+       "name": "minShortVolume",
+       "type": "integer",
+       "description": "Minimum short volume filter (default: 0)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of results to return (default: 50, max: 500)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of ranked results to skip before returning rows — pass the previous call's last row number to page past the maxResults cap (default: 0)"
+      },
+      {
+       "name": "sortBy",
+       "type": "string",
+       "description": "Sort key: shortVolume (default) or shortPercent — with shortPercent set a minTotalVolume floor, otherwise illiquid names dominate"
+      },
+      {
+       "name": "minTotalVolume",
+       "type": "integer",
+       "description": "Minimum total FINRA-reported volume filter, in shares (default: 0 = no floor)"
+      }
+     ]
+    },
+    {
+     "name": "GetFinancialFact",
+     "description": "Get a single financial concept (e.g. revenue, net income, diluted EPS, total assets, operating cash flow) over time for a company, sourced from SEC Company Facts (structured XBRL). Returns a time series, one row per fiscal period, using the latest restated value unless asOriginallyReported is set. Each row carries its actual period start/end; fiscal years/quarters follow the company's own fiscal calendar. Warns when the selected alias ends materially before the company's other structured facts, which can indicate an XBRL tag change. Dimensioned disclosures such as customer concentration are outside this consolidated-series tool. For a full statement use GetFinancialStatement; to compare peers use CompareFinancialFact.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "concept",
+       "type": "string",
+       "description": "Required. Concept alias, e.g. 'revenue', 'net-income', 'eps-diluted', 'total-assets', 'operating-cash-flow'. Call with an unknown value to list supported aliases."
+      },
+      {
+       "name": "form",
+       "type": "string",
+       "description": "Optional SEC form filter, e.g. '10-K' or '10-Q'"
+      },
+      {
+       "name": "fromDate",
+       "type": "string",
+       "description": "Optional earliest period-end date, YYYY-MM-DD"
+      },
+      {
+       "name": "toDate",
+       "type": "string",
+       "description": "Optional latest period-end date, YYYY-MM-DD"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum periods to return, newest first (default 40, max 200)"
+      },
+      {
+       "name": "asOriginallyReported",
+       "type": "boolean",
+       "description": "When true, show the earliest canonical periodic filing instead of the latest restatement within that source priority. Default false."
+      },
+      {
+       "name": "fiscalPeriod",
+       "type": "string",
+       "description": "Optional fiscal-period filter: 'FY' (annual only) or 'Q1'..'Q4'. Note that discrete Q4 rows exist only where the filer reported a discrete fourth quarter (most large filers stopped after ~2021)."
+      }
+     ]
+    },
+    {
+     "name": "GetInstitutionSectorAllocation",
+     "description": "Get an institution's 13F portfolio allocation for a given report quarter (defaults to the latest), grouped by fine-grained industry (default) or rolled up by sector via `groupBy`. Returns a markdown table sorted by % of portfolio descending, with stocks lacking a classification collapsed into a single 'Unclassified' row at the end. Published values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable. Use SearchInstitutions for an exact CIK; ambiguous partial names return candidates instead of selecting silently.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "institutionName",
+       "type": "string",
+       "description": "Required. Institution name or CIK (a unique partial resolves; ambiguous partials return candidate CIKs)"
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format (defaults to the holder's latest; an off-quarter date snaps to the nearest report on or before it)"
+      },
+      {
+       "name": "groupBy",
+       "type": "string",
+       "description": "Grouping level: 'industry' (default, fine-grained) or 'sector' (broad rollup)"
+      }
+     ]
+    },
+    {
+     "name": "GetShortSqueezeScores",
+     "description": "Rank primary operating-company stocks by a peer-relative 0-100 short-squeeze score using short interest, capped days to cover, price versus trailing VWAP, short-volume trend, short-interest change, fails-to-deliver pressure, and bounded price/volume/earnings catalyst boosts. Optional liquidity floors filter the board without changing scores. Pass ticker for one stock's factor breakdown and universe rank. Exchange-traded products are excluded because issuer shares outstanding and earnings are not product-level facts; use GetShortInterest for an ETF's exact FINRA series.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "minMarketCap",
+       "type": "number",
+       "description": "Minimum market capitalization in US dollars (e.g. 300000000 = $300M; default 0 = no floor). Stocks with an unknown market cap are excluded when set."
+      },
+      {
+       "name": "minDollarVolume",
+       "type": "number",
+       "description": "Minimum average daily dollar volume in US dollars, approximated as the FINRA average daily share volume times the market-cap-implied share price (e.g. 5000000 = $5M/day; default 0 = no floor). Stocks with unknown volume or market cap are excluded when set."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return (default: 25, highest score first; clamped to 1-200)."
+      },
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Optional stock ticker (e.g. GME): returns that one stock's score, factor breakdown, and rank within the scored universe instead of the board. The liquidity floors do not apply to a single-ticker lookup."
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of ranked results to skip before returning rows — pass the previous call's last rank to page past the maxResults cap (default: 0; ignored for a single-ticker lookup)"
+      }
+     ]
+    },
+    {
+     "name": "SearchCongressMembers",
+     "description": "Search the tracked congressional roster by name. Search first requires every punctuation-independent query word anywhere in the filed name, then broadens to any word only when no strict row matches. Verified public-name aliases such as Dan Crenshaw resolve to the roster name. Returns each match with its position; pass the returned exact Name to GetMemberTrades or GetMemberNetWorth.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Required. Search query — partial or full name (e.g., 'Pelosi', 'Cruz', 'Dan')"
+      },
+      {
+       "name": "position",
+       "type": "string",
+       "description": "Filter by position: Senator or Representative (defaults to both)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of results to return (default: 20, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "GetShortVolume",
+     "description": "Get daily short sale volume history for an exact stock or ETF listing from FINRA's short sale volume files. Shows short volume, short-exempt volume, total volume, and short volume percentage per trading day. Volumes cover trades reported to FINRA facilities (off-exchange/TRF) only — NOT consolidated tape volume — and a 40-50% Short % is the normal baseline from market-maker liquidity provision, so it must not be quoted as a share of the stock's total traded volume. This daily flow metric is distinct from bi-monthly short interest positions: use GetShortInterest for positions, GetLargestShortVolume for a market-wide single-day ranking, and GetShortSqueezeScores for squeeze candidates.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Listed security ticker (e.g., AAPL, VOO, GME)"
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 3 months ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return — keeps the most recent N trading days in the range, displayed oldest to newest (default: 90, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "GetMarketWide13FActivity",
+     "description": "Get the market-wide 13F leaderboards for a given quarter — which stocks were most bought, most sold, most initiated, or most exited across all 13F filers vs the prior quarter. The `bucket` argument selects one of: top-buys (Δ shares > 0 ranked by Δ value desc), top-sells (Δ shares < 0 ranked by Δ value asc), new-positions (stocks ranked by count of filers initiating a position), sold-out-positions (stocks ranked by count of filers exiting). Δ Value is the change in published position value: values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable. It includes price movement on held shares, so use Δ Shares to read the position change itself. The output publishes the first complete 13F report quarter and refuses comparisons that cross that corpus boundary. Use this to answer 'what's the consensus 13F move this quarter?'",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "bucket",
+       "type": "string",
+       "description": "Required. Bucket: top-buys, top-sells, new-positions, or sold-out-positions"
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format, e.g. 2026-03-31 (defaults to the latest available 13F quarter; an off-quarter date snaps to the nearest report on or before it)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return (default: 20, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "GetVixHistory",
+     "description": "Get CBOE Volatility Index (VIX) historical daily OHLC data. VIX measures expected 30-day S&P 500 volatility. Below 15 = low volatility/complacency, above 30 = high fear/uncertainty. Data available from 1990 to present.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 3 months ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return (default: 60, max: 500). When the range holds more rows the newest are kept; rows are always listed oldest to newest."
+      }
+     ]
+    },
+    {
+     "name": "GetExecutiveCompensation",
+     "description": "Get a company's named-executive compensation as disclosed in its DEF 14A proxy statements' Summary Compensation Table — salary, bonus, stock and option awards, non-equity incentive, other compensation, and the company-reported total per executive per fiscal year, newest year first. Figures are exactly as the company disclosed them; Total is the filer's own figure, never a recomputation. Coverage is limited to US DEF 14A filers (foreign private issuers file 20-F and are not covered) and is still back-filling: the output states the newest proxy on file next to the newest imported year, so stale coverage is visible.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT)."
+      },
+      {
+       "name": "maxYears",
+       "type": "integer",
+       "description": "Optional cap on how many of the newest fiscal years to return (default 0 = all imported years)."
+      }
+     ]
+    },
+    {
+     "name": "GetEconomicIndicator",
+     "description": "Get time series data for a FRED economic indicator. Returns historical observations for indicators like FEDFUNDS (fed funds rate), CPIAUCSL (CPI inflation), UNRATE (unemployment), GDP, T10Y2Y (yield spread), VIXCLS (VIX), SP500, MORTGAGE30US, M2SL (money supply), and more. Covers the curated ~40-series set Equibles tracks, not the full FRED catalog — use SearchEconomicIndicators to find available series.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "seriesId",
+       "type": "string",
+       "description": "Required. FRED series ID or standard indicator name (e.g., FEDFUNDS, fed funds rate, core CPI, jobless claims)"
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 1 year before the end date)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of observations to return (default: 100, max: 500). When the range holds more, the newest maxResults are kept; rows are always listed in ascending date order."
+      }
+     ]
+    },
+    {
+     "name": "GetInvestmentAdviser",
+     "description": "Get the full Form ADV profile for a single SEC-registered investment adviser by its Organization CRD number: legal and business names, SEC file number, main office, website, regulatory assets under management (discretionary, non-discretionary and total), employee count, and how the firm is compensated (fee structure). Find CRD numbers with SearchInvestmentAdvisers.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "crd",
+       "type": "integer",
+       "description": "Required. The adviser's Organization CRD number (e.g., 231)"
+      }
+     ]
+    },
+    {
+     "name": "ReadDocumentLines",
+     "description": "Read numbered lines from one SEC filing or earnings-call transcript. Use line numbers returned by SearchDocument or request a known range. Returns at most 2,000 lines and identifies the next startLine when truncated.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "documentId",
+       "type": "string",
+       "description": "Required. Document ID obtained from ListFilings"
+      },
+      {
+       "name": "startLine",
+       "type": "integer",
+       "description": "Required. First line to read (1-based, inclusive)"
+      },
+      {
+       "name": "endLine",
+       "type": "integer",
+       "description": "Required. Last line to read (1-based, inclusive). At most 2,000 lines are returned per call; a longer range is truncated with a note on how to continue."
+      }
+     ]
+    },
+    {
+     "name": "GetEarningsBrief",
+     "description": "Get the AI 'Earnings Brief' for a company's recent earnings calls — a verifier-approved TL;DR, bullish and bearish points, and verbatim pull-quotes, plus a deterministic narrative shift against the immediately older available approved brief. When available, it also shows company guidance issued at the call, how that range changed from management's prior update, and the reported quarter versus the operative company guidance that preceded it. This is company guidance, not analyst consensus; actual comparisons use filed GAAP XBRL facts, never estimates. The shift is derived from approved bullets and is not separately verifier-approved. Newest quarter first. Only calls with an approved brief appear, so quarters can be missing from the sequence.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Company ticker symbol (e.g., AAPL, MSFT)"
+      },
+      {
+       "name": "limit",
+       "type": "integer",
+       "description": "Maximum number of quarterly briefs to return, newest first (default 2, max 8; values outside 1-8 are clamped)"
+      },
+      {
+       "name": "fiscalYear",
+       "type": "integer/null",
+       "description": "Company fiscal year. Omit both period fields for newest briefs; year alone filters that fiscal year."
+      },
+      {
+       "name": "fiscalQuarter",
+       "type": "integer/null",
+       "description": "Company fiscal quarter, 1-4. Quarter alone filters that quarter across fiscal years; both fields select an exact period."
+      }
+     ]
+    },
+    {
+     "name": "GetOptionExpirations",
+     "description": "List the available option expiration dates for a stock, with the contract count at each. Use this to pick an expiration for GetOptionChain.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker, e.g. AAPL"
+      }
+     ]
+    },
+    {
+     "name": "GetBollingerBands",
+     "description": "Bollinger Bands for a stock. A middle band (simple moving average of close) with upper and lower bands set a number of standard deviations above and below it. Bands widen when volatility rises and contract when it falls; price touching the upper/lower band is a common overbought/oversold cue. Includes %B ((close-lower)/(upper-lower)) and bandwidth ((upper-lower)/middle) columns. The moving-average window is warmed up on price history fetched before startDate, so values do not depend on the requested range's left edge.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Stock ticker symbol (e.g., AAPL, MSFT). Class shares use a dash (BRK-B); the dot form (BRK.B) is also accepted."
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 6 months ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to latest available)"
+      },
+      {
+       "name": "period",
+       "type": "integer",
+       "description": "Moving-average window (default: 20)"
+      },
+      {
+       "name": "stdDev",
+       "type": "number",
+       "description": "Standard deviations for the upper/lower bands (default: 2)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of records to return (default: 60, max: 500); the newest rows are kept and listed newest first."
+      }
+     ]
+    },
+    {
+     "name": "GetTopInstitutionalBuyersSellers",
+     "description": "Get the institutions that moved the needle the most on a stock this quarter — biggest absolute share additions (Top Buyers) and biggest absolute share reductions (Top Sellers) versus the previous 13F report date. Includes new positions (Δ = full position) and sold-out positions (Δ = −prior position); entries and exits require observed 13F filings in both compared quarters, so missing filings or a CIK migration cannot become a full-position buy or sale. While the newest quarter's filing window is open, results cover only the funds that have already filed (noted in the output). Returns a markdown table with two sections. Use this to surface the most actionable quarterly signal from 13F filings.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Required. Listed security ticker (e.g., AAPL, VOO)"
+      },
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format, e.g. 2026-03-31 (defaults to the latest available; an off-quarter date snaps to the nearest report on or before it)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of buyers and sellers to return per section (default: 10, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "SearchEconomicIndicators",
+     "description": "Search the curated set of ~40 US macro FRED series Equibles tracks (rates, inflation, employment, GDP, housing, market indicators) — not the full FRED catalog. Search first requires every punctuation-independent query word anywhere across the series ID, title, or category, then broadens to any word only when that strict search has no rows. Standard names such as fed funds rate, jobless claims, payrolls, yield curve, and core CPI are recognized. An empty query lists every tracked series. Results include seasonal adjustment, the latest observation date, and the UTC time Equibles last synced the series.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Required. Search query — series ID, title keyword, or category name (e.g., 'inflation', 'unemployment', 'GDP', 'FEDFUNDS'). Empty lists all tracked series."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of results to return (default: 20, max: 500)"
+      }
+     ]
+    },
+    {
+     "name": "GetMostHeldStocks",
+     "description": "Get the cross-sectional ranking of stocks by institutional 13F breadth for a quarter. Rank by filer count (default), quarter-over-quarter filer-count change, or total published position value. Values normally use report-date closing prices, may fall back to filer values, and can include zero for unavailable valuations. Includes Δ filers, total value, Δ value, and share of the 13F universe. The first complete report quarter is published; earlier rankings and boundary-quarter deltas are unavailable. Only currently-held stocks rank; sold-out names use GetMarketWide13FActivity. During the newest quarter's open filing window, non-filers carry prior-quarter positions (noted in output).",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "reportDate",
+       "type": "string",
+       "description": "Quarter-end 13F report date in YYYY-MM-DD format, e.g. 2026-03-31 (defaults to the latest available 13F quarter; an off-quarter date snaps to the nearest report on or before it)"
+      },
+      {
+       "name": "sort",
+       "type": "string",
+       "description": "Sort by: 'filers' (default, # of 13F filers desc), 'filersDelta' (QoQ filer-count delta desc — warming names), 'filersDeltaAsc' (QoQ filer-count delta asc — cooling names), or 'value' (current total published position value desc)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of stocks to return (default: 25, clamped to 1-500)"
+      }
+     ]
+    },
+    {
+     "name": "GetMemberTrades",
+     "description": "Get a congress member's disclosed securities transactions (newest first, last year by default). Shows tickers, transaction and filing dates, disclosed amount ranges, and the filed Asset identifying the instrument (such as stock, option, or bond). Use SearchCongressMembers to find member names, and GetCongressionalTrades for all members' transactions in one ticker.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "memberName",
+       "type": "string",
+       "description": "Required. Congress member name, case-insensitive (e.g., 'Nancy Pelosi', 'Dan Crenshaw'); use SearchCongressMembers to find the exact name"
+      },
+      {
+       "name": "transactionType",
+       "type": "string",
+       "description": "Filter by transaction type: Purchase or Sale; the synonyms Buy/Sell are accepted (defaults to all)"
+      },
+      {
+       "name": "startDate",
+       "type": "string",
+       "description": "Start date in YYYY-MM-DD format (defaults to 1 year ago)"
+      },
+      {
+       "name": "endDate",
+       "type": "string",
+       "description": "End date in YYYY-MM-DD format (defaults to today)"
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of trades to return (default: 50, max: 500, newest first)"
+      },
+      {
+       "name": "offset",
+       "type": "integer",
+       "description": "Number of trades to skip before returning rows — pass the previous call's shown count to page past the maxResults cap (default: 0)"
+      },
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Optional stock ticker to combine with the member filter (e.g., AAPL)"
+      }
+     ]
+    },
+    {
+     "name": "SearchDocuments",
+     "description": "Search SEC filings and earnings-call transcripts with hybrid keyword and semantic retrieval. Omit ticker to search every company, or provide one ticker to search only that company. Returns excerpts with document IDs for SearchDocument or ReadDocumentLines. Use excludeTickers and maxResultsPerCompany only for market-wide discovery; use ListFilings to browse filings newest first without a text query.",
+     "effect": "read",
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string",
+       "description": "Required. Search query — plain keywords or a short natural-language phrase. When too few excerpts match every word, the search automatically broadens to match any of the words; concise, filing-phrased terms (e.g. 'Data Center revenue') still rank best."
+      },
+      {
+       "name": "ticker",
+       "type": "string",
+       "description": "Optional company ticker. Omit to search across all companies."
+      },
+      {
+       "name": "maxResults",
+       "type": "integer",
+       "description": "Maximum number of results to return (default: 5, max: 500)"
+      },
+      {
+       "name": "documentTypes",
+       "type": "array",
+       "description": "Optional document types. Accepts registered values such as TenK, TenQ, EightK, TwentyF, SixK, FortyF, or deployment-registered types such as EarningsCallTranscript. Display names such as 10-K are also accepted; an invalid value returns the full accepted list."
+      },
+      {
+       "name": "startDate",
+       "type": "string/null",
+       "description": "Optional start date filter in YYYY-MM-DD format"
+      },
+      {
+       "name": "endDate",
+       "type": "string/null",
+       "description": "Optional end date filter in YYYY-MM-DD format"
+      },
+      {
+       "name": "excludeTickers",
+       "type": "array",
+       "description": "Optional tickers to exclude from a market-wide search (max 25). Cannot be combined with ticker."
+      },
+      {
+       "name": "maxResultsPerCompany",
+       "type": "integer",
+       "description": "Maximum results from any single company (default: 0 = unlimited). Set a small value (e.g. 2) to spread results across more companies for discovery-style queries."
+      },
+      {
+       "name": "maxExcerptChars",
+       "type": "integer",
+       "description": "Maximum characters per excerpt (default: 0 = full excerpt). Set a small value (e.g. 400) for a compact scan across many results; truncated excerpts end with an explicit note."
+      }
+     ]
     }
    ],
    "candidates": [],
    "sources": [
-    "https://equibles.com/docs/mcp/tools/economic",
-    "https://equibles.com/docs/mcp/tools",
     "https://equibles.com/docs/mcp/other",
-    "https://equibles.com/mcp"
+    "https://equibles.com/docs/mcp/tools",
+    "https://equibles.com/docs/mcp/tools/economic",
+    "https://equibles.com/mcp",
+    "https://mcp.equibles.com/mcp (anonymous tools/list, 2026-09-28)"
    ],
-   "notes": "Official hosted Equibles MCP server. Only the macro/economic family (FRED series, release calendar, market status and holidays, CFTC positioning, CBOE put/call ratios, VIX) and the two free feedback tools are enumerated here; the same endpoint also serves many other families (stocks, filings, fundamentals, debt, earnings calls, 13F, ETFs, funds, insiders, congressional trading, short selling, screening, prices, options, IPOs, indexes, portfolio, web data feeds), of which only the portfolio tools write. Tool descriptions are condensed from the docs; parameter names come from the docs but types are inferred. ReportProblem and SuggestToolImprovement parameters are not documented, so their parameter lists are empty."
+   "notes": "Official hosted Equibles MCP server. The tool list comes from the server's own anonymous tools/list on 2026-09-28: economic indicators and calendars, market data, equities, funds and ETFs, institutional holdings, filings, congressional trades, portfolio tools and feedback tools. Data calls need an API key. TraceGrid registers no portfolio edit or feedback tool."
   },
   "exa-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Exa MCP Server (exa-labs)",
@@ -10419,7 +13231,7 @@
    "notes": "Run with `npx -y @dihannahdi/google-scholar-mcp` (stdio; also installable via Smithery). Google Scholar has no official API: this server scrapes result pages, so CAPTCHAs and blocking are possible, and each call returns at most 20 results. Citing works come from get_citations using the cluster ID of a result's 'Cited by' link. Other env: SCHOLAR_STORAGE_PATH, SCHOLAR_RATE_LIMIT_MS, SCHOLAR_CACHE_*, SCHOLAR_PROXY_URL. download_paper saves metadata and the PDF to the server's local library, so it is marked read like the other local-cache tools. Glama lists the server as inactive (v1.2.0). HasData's hosted alternative has two tools: hasdata_google_scholar_scholar_getScholarSearchResults (with a cites parameter) and hasdata_google_scholar_cite_getScholarCitationFormats."
   },
   "govinfo-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "GovInfo MCP Server (U.S. Government Publishing Office, public preview)",
@@ -10694,7 +13506,7 @@
    "notes": "All 10 tools and parameter types were verified from src/index.ts. That file is a stdio bridge whose tool definitions mirror the remote server's and forward each call to the hosted endpoint. The README table labels people_search and api_keys_create, rotate and revoke as Write. people_search reserves credits up front (1 per slot, default maxResults 100; +1 per enriched LinkedIn profile). people_search_paginate is free unless enrich=true, which costs 1 credit per enriched profile; the README does not label it Write, but it is classed write here because it can spend credits. The nested filters.platforms enum (linkedin, github, stackoverflow) appears in the filters description. Searches cover LinkedIn, GitHub and StackOverflow."
   },
   "legismcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "LegisMCP",
@@ -13627,7 +16439,7 @@
    "notes": "Closest name match ('news-factchecker-mcp'); both tools verified from src/factchck/news_factcheck.py (run as python -m factchck.news_factcheck). It does not split claims into checkable statements or match published fact-checks as the TraceGrid summary describes: it gathers web evidence (DuckDuckGo Instant Answer and NewsAPI), asks Gemini for a verdict and returns evidence with sources. For claim decomposition see luminarylane/fact-checker-mcp; for matching published fact-checks see the Google Fact Check Tools API wrapper (both in candidates). The server also exposes 4 resources (service status, Indian/Mumbai and international trending topics, usage guide)."
   },
   "newsmcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "medium",
    "project": "NewsMCP by NewsCatcher",
@@ -13947,7 +16759,7 @@
    "notes": "NewsCatcher's hosted NewsMCP fits the summary directly: it returns live news as story events, grouping every outlet's coverage of one story into a single object with corroboration counts (newsrooms, source_count). Confidence is medium only because of a name clash: pranciskus/newsmcp (newsmcp.io, npm @newsmcp/server) is also called NewsMCP and also clustered news into events (tools get_news, get_news_detail, get_topics, get_regions), but its site says the service has been shut down and taken offline. The NewsCatcher server has no public source repository. Tool names, descriptions, input schemas and annotations come from Glama's live connector inspection (discoveredTools, last tested 2026-09-27). They match the parameter tables on newsmcp.com/docs, which the docs say are generated from the server's own tool definitions. A REST API sits underneath (OpenAPI at https://api.newsmcp.com/docs/openapi.json). All five tools are annotated readOnlyHint true and destructiveHint false, so all are read. check_limits is exempt from metering, and each caller may have only one request in flight. In the schema, event_type, content_type and sector are plain strings that accept comma-separated values (OR). Their enum lists hold the single values the server's parameter descriptions enumerate: 59 family.leaf event types plus unclassifiable, 10 content types and 31 sectors. Every news parameter is optional; a bare call returns the most-corroborated stories of the last 24 hours. The event_id parameter on news is superseded by get_story. Descriptions have backticks and bold markers removed and are trimmed to 300 characters. '(required)' marks schema-required parameters, and defaults are appended."
   },
   "newzai": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "NewzAI News MCP server",
@@ -15688,7 +18500,7 @@
    "notes": "No official OpenCorporates MCP server was found; this community stdio bridge (v0.1.1) is the closest direct match. The tool list and parameters come from its README and Glama listing; the source file itself was not fetched because GitHub returned stub pages. All five tools are read-only lookups against the OpenCorporates API. An alternative is Pipeworx's hosted open-corporates gateway (https://gateway.pipeworx.io/open-corporates/mcp), which exposes search_companies and get_company and takes the key as an _apiKey argument."
   },
   "openlibrary-metadata-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "medium",
    "project": "@cyanheads/openlibrary-mcp-server",
@@ -16035,7 +18847,7 @@
    "notes": "Paperguide documents its remote MCP server and what it can do, but publishes no tool names or schemas, and no GitHub, npm or MCP-directory listing with a tool list was found. Documented capabilities: search 200M+ papers (10 credits) with filters for year, minimum citations, open access and PDF availability; fetch full paper details by DOI or PubMed ID, including BibTeX (2 credits); reference manager: find saved papers and browse folders (free), search inside PDFs (10 credits), read full text, add papers by DOI or PDF link, attach PDFs, and create, rename and file folders."
   },
   "parallel-search-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Parallel Search MCP (Parallel Web Systems, official hosted server)",
@@ -16131,7 +18943,7 @@
    "notes": "Official hosted server from Parallel Web Systems. No server source is published: the GitHub repo holds the setup guide and client plugin configs only. The tool names and per-call parameters come from the docs' 'Per-call tool parameters' tables, which the docs say mirror the server's tools/list response. The docs do not print the live tool description strings, so each description combines the docs' tool summary with the README's tool table text. Both tools are read: web_search calls the Search API and web_fetch calls the Extract API. Anonymous searches run in fast mode, and total excerpts per call are capped at roughly 25,000 characters. Authenticated connections can pin v1 Search API settings (mode, advanced_settings such as location, max_results and source_policy include/exclude domains or after_date) for every web_search call through URL query parameters or an x-parallel-search-config header; these overrides do not affect web_fetch, and anonymous requests ignore them. Calls on a key are billed to the Parallel account; paid usage was not treated as 'spends'. The official MCP registry entry ai.parallel/search-mcp (1.0.0) still lists the older host https://search-mcp.parallel.ai/mcp. Glama's live inspection of that host (last tested 2026-09-27) shows an older tool surface: web_search_preview (objective, plus search_queries limited to 3 entries of 100 characters) and web_fetch (urls, up to 10, and objective). The parameters above are for the current search.parallel.ai endpoint. '(required)' marks parameters the docs list as required."
   },
   "pearch-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Pearch.ai MCP server (Pearch-ai/mcp_pearch)",
@@ -16470,7 +19282,7 @@
    "notes": "The identifier matches the GitHub repo Pearch-ai/mcp_pearch, also listed on Smithery as @Pearch-ai/mcp_pearch. All 4 tools were verified from pearch_mcp.py, a FastMCP server that runs over stdio locally or Streamable HTTP with --transport http. Every tool is annotated readOnlyHint, but search_people, search_company_leads and get_profile spend Pearch credits and are classed write; get_user_info is free. Older directory listings show only search_people and search_company_leads."
   },
   "perplexity-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Perplexity API Platform MCP Server (official)",
@@ -16671,7 +19483,7 @@
    "notes": "Press Ranger documents its remote MCP server (Claude, ChatGPT and Codex setup; Codex setup says to choose Streamable HTTP) and what it can do, but publishes no tool names or schemas. Documented capabilities: list, create and update companies; list and read press releases; create drafts with photos and a YouTube video, and edit drafts; check whether a draft is ready to publish; pull distribution reports (placements, views, AI visibility); search 300,000+ journalists and save a shortlist to contact lists (paid plans). It cannot publish or distribute. Launch announced in a GlobeNewswire release dated 2026-07-09."
   },
   "pubmed-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "medium",
    "project": "@cyanheads/pubmed-mcp-server",
@@ -25268,7 +28080,7 @@
    "notes": "Python MCP server (low-level mcp.server.Server, stdio) run from a source checkout (pip install -e ., console command world-intel-mcp); no PyPI/npm package was verified. Tool list and schemas were extracted statically from the Tool(name=..., description=..., inputSchema=...) definitions in src/world_intel_mcp/tools/*.py on main: 132 tools, all registered unconditionally by tools/__init__.py. The README still says 120 tools; the 12 newer source-only tools include intel_weather_alerts, intel_launch_schedule, intel_volcano_activity, intel_cyclones, intel_meteoalarm_alerts, intel_jtwc_cyclones, intel_bgp_status, intel_daily_digest and the polygon/corridor/update/changes/digest AOI tools. Effects: write = AOI define/update/delete tools (persist to the local SQLite cache), intel_aoi_changes and intel_aoi_digest (advance stored per-AOI change snapshots), intel_collect (populates the local Qdrant vector store) and intel_generate_report (writes a PDF/HTML file); everything else reads. Optional non-auth settings: OLLAMA_API_URL and OLLAMA_MODEL (local LLM for AI briefs), WORLD_INTEL_LOG_LEVEL, WORLD_INTEL_CACHE_DB. Parameter descriptions prefixed '(required)' are listed in the inputSchema required array."
   },
   "worldbank-data360-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "Data360 MCP Server (World Bank)",
@@ -25882,7 +28694,7 @@
    "notes": "Official World Bank FastMCP server (Python, default branch dev). Tools were extracted statically from src/data360/mcp_server/tools.py: 16 registrations, i.e. the 15 tools in docs/overview.md plus data360_interactive_choices (an MCP Apps UI helper that renders follow-up choices). The README lists only 6. Descriptions are the docstring summaries (text before Args); parameter types and defaults come from the function signatures and descriptions from the docstring Args blocks. data360_get_supported_chart_types is marked DEPRECATED in its docstring (use the data360://viz/chart-grammar resource). All tools are read-only against the public Data360 API; the server is stateless apart from in-memory caches. Transport: streamable HTTP at /mcp by default, SSE at /sse or stdio via the transport option. No PyPI package; run from source (uv run poe serve). The server also exposes resources and prompts. '(required)' marks parameters without a default in the signature."
   },
   "worldmonitor": {
-   "status": "planned",
+   "status": "catalog",
    "found": true,
    "confidence": "high",
    "project": "World Monitor MCP Server (WorldMonitor)",

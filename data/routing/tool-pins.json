@@ -13,6 +13,14 @@
         "wiki.internal"
       ]
     },
+    "equibles-mcp": {
+      "primary": [
+        "fin.fundamentals",
+        "fin.quotes",
+        "fin.macro",
+        "corp.filings"
+      ]
+    },
     "notte-mcp": {
       "primary": [
         "web.browser_session",

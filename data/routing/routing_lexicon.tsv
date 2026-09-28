@@ -1,9 +1,10 @@
 # GRIDLOCK, the TraceGrid routing lexicon. One row per term and capability, in VADER's lexicon layout: the weight is the mean
 # of the raters' 0-4 ratings, followed by their standard deviation and the raw ratings. Once two people have
 # rated a pair, the weight and deviation are theirs. Terms are matching keys (singular words). Every row comes
-# from curated, doctrinal or reviewed sources, never from tool metadata, so tool changes leave it unchanged.
+# from curated, doctrinal, calibrated or reviewed sources or the frozen documentation vocabulary, never from live
+# tool metadata, so tool changes leave it unchanged.
 # Negative weights count against a capability. Rebuild with: python3 -m mission_router.lexicon build
-# Version e9bb61434bfe
+# Version d019e4913ebd
 term	capability	weight	stdev	ratings	sources	status
 book	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 book author	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -24,6 +25,8 @@ hardcover	books.catalog	3.50	0.50	[calibration:3, specificity:4]	calibration cor
 memoir	books.catalog	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 monograph	books.catalog	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 novel	books.catalog	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+oclc	books.catalog	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+olid	books.catalog	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 out of print	books.catalog	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 paperback	books.catalog	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 published book	books.catalog	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -52,6 +55,7 @@ paid media	corp.ad_intelligence	3.50	0.50	[calibration:3, specificity:4]	calibra
 promotion	corp.ad_intelligence	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 rival	corp.ad_intelligence	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 rival ads	corp.ad_intelligence	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+saved ads	corp.ad_intelligence	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 sponsored placement	corp.ad_intelligence	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 their ads	corp.ad_intelligence	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 business entity	corp.company_data	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -154,6 +158,8 @@ where the company is registered	corp.registry	3.67	0.47	[curated:3, specificity:
 who legally own the business	corp.registry	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 article of association	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 business registration	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+business registry	corp.registry	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+company directory	corp.registry	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 company ownership	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 company secretary	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 dissolved	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -161,6 +167,7 @@ holding company	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibrati
 incorporated	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 incorporation date	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 incorporation paper	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+kyb	corp.registry	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 nominee director	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 offshore company	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 parent company	corp.registry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -222,6 +229,7 @@ police call in the neighborhood	crime.incidents	3.67	0.47	[curated:3, specificit
 recent break-in nearby	crime.incidents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 arm trafficking	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 arrest report	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+arson	crime.incidents	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 break-in	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 car theft	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 carjacking	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -266,6 +274,7 @@ uniform crime reporting	crime.statistics	4.00	0.00	[curated:4, specificity:4, vo
 violent crime	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 crime level in the state	crime.statistics	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 how safe the area is overall	crime.statistics	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+arrest data	crime.statistics	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 arrest statistic	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 crime data	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 crime figure	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -274,8 +283,10 @@ crime level	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibratio
 crime per capita	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 crime statistic by	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 homicide rate	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+leoka	crime.statistics	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 murder rate	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 offense count	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+police employment	crime.statistics	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 robbery rate	crime.statistics	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 data360	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 development data	dev.indicators	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -290,6 +301,7 @@ how developed the economy is	dev.indicators	3.67	0.47	[curated:3, specificity:4,
 living standard statistic	dev.indicators	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 child mortality	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 clean water	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+disaggregation	dev.indicators	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 electricity access	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 fertility rate	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 foreign aid	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -307,6 +319,7 @@ sanitation access	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibr
 school enrollment	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 sdg indicator	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 urbanization	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+world bank indicator	dev.indicators	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 medical intelligence	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
 medint	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
 pmesii	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
@@ -326,11 +339,19 @@ revenue growth	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:
 valuation	fin.fundamentals	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 how profitable the company is	fin.fundamentals	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 their earning history	fin.fundamentals	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+13f	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 book value	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 debt to equity	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+dividend history	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+earning calendar	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+earning call transcript	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 earning report	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+earning surprise	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 free cash flow	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 income statement	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+insider trading	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+institutional holding	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+market capitalization	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 net income	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 payout ratio	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 price to earning	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -339,6 +360,7 @@ profitability	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibrat
 ratio	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 return on equity	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 revenue figure	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+short interest	fin.fundamentals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 valuation multiple	fin.fundamentals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 central bank	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 cpi	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -350,9 +372,14 @@ macroeconomic	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	
 treasury yield	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 unemployment rate	fin.macro	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 how the economy is doing	fin.macro	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+central bank rate	fin.macro	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+cftc	fin.macro	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+commitment of trader	fin.macro	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 consumer price	fin.macro	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+economic calendar	fin.macro	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 economic data	fin.macro	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 economic growth	fin.macro	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+fed fund rate	fin.macro	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 industrial production	fin.macro	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 inflation rate	fin.macro	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 jobless claim	fin.macro	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -386,6 +413,7 @@ market commentary	fin.news	3.50	0.50	[calibration:3, specificity:4]	calibration 
 market reaction	fin.news	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 market-moving	fin.news	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 marketwatch	fin.news	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+news sentiment score	fin.news	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 share rallied	fin.news	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 share tumbled	fin.news	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 stock headline	fin.news	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -409,9 +437,13 @@ ticker	fin.quotes	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curate
 how the coin is valued	fin.quotes	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 what the share trade at	fin.quotes	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 bond yield	fin.quotes	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+closing price	fin.quotes	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+crypto quote	fin.quotes	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+currency exchange rate	fin.quotes	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 currency rate	fin.quotes	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 current stock price	fin.quotes	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 etf price	fin.quotes	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+forex quote	fin.quotes	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 fx rate	fin.quotes	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 gold price	fin.quotes	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 oil price	fin.quotes	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -438,10 +470,12 @@ chart	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus
 chart analysis	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 chart pattern	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 crossover	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+historical stock price	fin.technicals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 momentum indicator	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 overbought	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 oversold	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 price chart	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+price history	fin.technicals	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 price momentum	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 resistance level	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 technical analysis	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -481,9 +515,12 @@ general military intelligence	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine
 gmi	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 guerrilla	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 guerrilla force	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+instability index	geo.country_risk	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 insurgent	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 junta	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 martial law	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+military posture	geo.country_risk	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+military surge	geo.country_risk	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 militia	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 nationalization	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 nonproliferation	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
@@ -640,6 +677,7 @@ fabricated claim	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	c
 fabricated quote	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 fact checked	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 fact checking	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+factual claim	integrity.fact_check	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 fake claim	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 manipulated media	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 misleading	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -833,9 +871,11 @@ make an audio version	media.speech	3.67	0.47	[curated:3, specificity:4, vocabula
 audio narration	media.speech	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 listenable summary	media.speech	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 narrate	media.speech	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+narration script	media.speech	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 spoken summary	media.speech	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 spoken version	media.speech	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 synthesized voice	media.speech	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+voice clone	media.speech	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 voice narration	media.speech	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 dictation	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 speech recognition	media.transcription	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -851,10 +891,13 @@ what was said in the video	media.transcription	3.67	0.47	[curated:3, specificity
 audio transcript	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 dialogue translation	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 interview transcript	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+media transcript	media.transcription	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 meeting transcript	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 speech transcript	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 spoken word	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+transcribe and translate	media.transcription	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 transcribed	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+translation	media.transcription	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 video transcript	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 voice memo	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 written record of the call	media.transcription	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1030,6 +1073,8 @@ data aggregator	people.exposure	3.50	0.50	[calibration:3, specificity:4]	calibra
 data removal	people.exposure	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 doxxing	people.exposure	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 exposed	people.exposure	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+exposure report	people.exposure	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
+google dork	people.exposure	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 leaked personal detail	people.exposure	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 people-finder	people.exposure	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 privacy exposure	people.exposure	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1176,12 +1221,15 @@ how member voted	policy.legislation	3.67	0.47	[curated:3, specificity:4, vocabul
 pending measure	policy.legislation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 proposed law	policy.legislation	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 amendment	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+bill text	policy.legislation	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 committee markup	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+enacted law	policy.legislation	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 floor vote	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 house vote	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 introduced bill	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 legislative vote	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 legislature	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+member of congress	policy.legislation	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 parliament	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 pending legislation	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 roll call	policy.legislation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1241,6 +1289,7 @@ clinical research	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	c
 drug safety	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 drug trial	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 epidemiology	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+europe pmc	research.biomedical	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 immunotherapy	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 medical evidence	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 medical intelligence	research.biomedical	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
@@ -1263,6 +1312,7 @@ how influential the paper are	research.citations	3.67	0.47	[curated:3, specifici
 who cite this work	research.citations	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 author metric	research.citations	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 citation analysis	research.citations	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+citation graph	research.citations	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 citing paper	research.citations	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 co-author	research.citations	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 highly cited	research.citations	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1306,16 +1356,20 @@ tracking vessel and aircraft	safety.telemetry	3.67	0.47	[curated:3, specificity:
 adsb	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 air quality sensor	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 aircraft position	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+aircraft registration	safety.telemetry	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 ais data	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 earthquake data	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 flight	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 flight path	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 flight radar	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 flightradar	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+icao	safety.telemetry	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 marine traffic	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+maritime activity	safety.telemetry	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 maritime domain awareness	safety.telemetry	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 maritime traffic	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 mda	safety.telemetry	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+navigational warning	safety.telemetry	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 plane tracker	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 radiation level	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 radiation sensor	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1324,6 +1378,7 @@ sensor	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration cor
 sensor reading	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 ship movement	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 ship tracker	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+tail number	safety.telemetry	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 tanker	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 transponder	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 vessel	safety.telemetry	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1482,6 +1537,7 @@ cyberattack	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 cyberspace attack	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 demonstration	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 disaster alert	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+disease outbreak	threat.monitoring	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 drone strike	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 evacuation	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 explosion	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1507,6 +1563,7 @@ uav	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 unmanned aerial vehicle	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 unmanned aircraft	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 unmanned aircraft system	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+unrest event	threat.monitoring	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 warning	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 warning intelligence	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 cyber threat intelligence	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
@@ -1693,6 +1750,7 @@ what is out there on the internet	web.search	3.67	0.47	[curated:3, specificity:4
 googling	web.search	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 mention	web.search	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 online mention	web.search	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+osint sweep	web.search	3.50	0.50	[documentation:3, specificity:4]	documentation	documented
 web mention	web.search	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 website mentioning	web.search	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 open source intelligence	web.search	3.00	0.00	[doctrine:3]	doctrine	doctrine

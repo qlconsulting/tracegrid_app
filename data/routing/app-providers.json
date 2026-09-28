@@ -4814,41 +4814,11 @@
     "a10"
    ],
    "toolList": true,
-   "documented": 13,
+   "documented": 117,
    "tools": [
     {
-     "name": "GetEconomicIndicator",
-     "title": "GetEconomicIndicator",
-     "effect": "read",
-     "available": true
-    },
-    {
-     "name": "GetLatestEconomicIndicators",
-     "title": "GetLatestEconomicIndicators",
-     "effect": "read",
-     "available": true
-    },
-    {
-     "name": "SearchEconomicIndicators",
-     "title": "SearchEconomicIndicators",
-     "effect": "read",
-     "available": true
-    },
-    {
-     "name": "GetEconomicCalendar",
-     "title": "GetEconomicCalendar",
-     "effect": "read",
-     "available": true
-    },
-    {
-     "name": "GetMarketStatus",
-     "title": "GetMarketStatus",
-     "effect": "read",
-     "available": true
-    },
-    {
-     "name": "GetMarketHolidayCalendar",
-     "title": "GetMarketHolidayCalendar",
+     "name": "GetLatestClosingPrices",
+     "title": "GetLatestClosingPrices",
      "effect": "read",
      "available": true
     },
@@ -4859,14 +4829,56 @@
      "available": true
     },
     {
-     "name": "GetLatestCftcPositioning",
-     "title": "GetLatestCftcPositioning",
+     "name": "GetMarketStatus",
+     "title": "GetMarketStatus",
      "effect": "read",
      "available": true
     },
     {
-     "name": "SearchCftcMarkets",
-     "title": "SearchCftcMarkets",
+     "name": "GetMarketWideCongressionalActivity",
+     "title": "GetMarketWideCongressionalActivity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetWebDataFeed",
+     "title": "GetWebDataFeed",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ScreenStocks",
+     "title": "ScreenStocks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFundProfile",
+     "title": "GetFundProfile",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInvestorEventTranscript",
+     "title": "GetInvestorEventTranscript",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionConsensusHoldings",
+     "title": "GetInstitutionConsensusHoldings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchInstitutions",
+     "title": "SearchInstitutions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetShortInterest",
+     "title": "GetShortInterest",
      "effect": "read",
      "available": true
     },
@@ -4877,15 +4889,597 @@
      "available": true
     },
     {
+     "name": "ListInvestorEvents",
+     "title": "ListInvestorEvents",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCongressionalTrades",
+     "title": "GetCongressionalTrades",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionCloneBacktest",
+     "title": "GetInstitutionCloneBacktest",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "CompareInstitutionPortfolios",
+     "title": "CompareInstitutionPortfolios",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetValuationMultiplesHistory",
+     "title": "GetValuationMultiplesHistory",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetUpcomingInvestorEvents",
+     "title": "GetUpcomingInvestorEvents",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetDividendHistory",
+     "title": "GetDividendHistory",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetShortInterestSnapshot",
+     "title": "GetShortInterestSnapshot",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetValuationMultiples",
+     "title": "GetValuationMultiples",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFormDOfferings",
+     "title": "GetFormDOfferings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFundsHoldingStock",
+     "title": "GetFundsHoldingStock",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEarningsCallEvent",
+     "title": "GetEarningsCallEvent",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIndexChanges",
+     "title": "GetIndexChanges",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEtfProfile",
+     "title": "GetEtfProfile",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetRevenueBreakdown",
+     "title": "GetRevenueBreakdown",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetGovernmentContracts",
+     "title": "GetGovernmentContracts",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCorrelatedStocks",
+     "title": "GetCorrelatedStocks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetAverageTrueRange",
+     "title": "GetAverageTrueRange",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMyPortfolio",
+     "title": "GetMyPortfolio",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchFunds",
+     "title": "SearchFunds",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEtfHoldings",
+     "title": "GetEtfHoldings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEarningsCallTranscript",
+     "title": "GetEarningsCallTranscript",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIpoFeed",
+     "title": "GetIpoFeed",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIndexForecast",
+     "title": "GetIndexForecast",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLatestEconomicIndicators",
+     "title": "GetLatestEconomicIndicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionQuarterlyActivity",
+     "title": "GetInstitutionQuarterlyActivity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetTopHolders",
+     "title": "GetTopHolders",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEarningsCallToneAndThemes",
+     "title": "GetEarningsCallToneAndThemes",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchCftcMarkets",
+     "title": "SearchCftcMarkets",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIndexComposition",
+     "title": "GetIndexComposition",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLatestCftcPositioning",
+     "title": "GetLatestCftcPositioning",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInvestorRelationsNews",
+     "title": "GetInvestorRelationsNews",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchDocument",
+     "title": "SearchDocument",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetStockPrices",
+     "title": "GetStockPrices",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEconomicCalendar",
+     "title": "GetEconomicCalendar",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFinancialStatement",
+     "title": "GetFinancialStatement",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ListFilings",
+     "title": "ListFilings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetSuperInvestors",
+     "title": "GetSuperInvestors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLiveQuote",
+     "title": "GetLiveQuote",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetExecutiveChanges",
+     "title": "GetExecutiveChanges",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchEtfs",
+     "title": "SearchEtfs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchInsiders",
+     "title": "SearchInsiders",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOffExchangeVolume",
+     "title": "GetOffExchangeVolume",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "UnwatchInstrument",
+     "title": "UnwatchInstrument",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInsiderSentimentScores",
+     "title": "GetInsiderSentimentScores",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOnBalanceVolume",
+     "title": "GetOnBalanceVolume",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionalOwnershipHistory",
+     "title": "GetInstitutionalOwnershipHistory",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ListWebDataFeeds",
+     "title": "ListWebDataFeeds",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetBuybackPrograms",
+     "title": "GetBuybackPrograms",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetAnalystEstimates",
+     "title": "GetAnalystEstimates",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "WatchInstrument",
+     "title": "WatchInstrument",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionPortfolio",
+     "title": "GetInstitutionPortfolio",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetDebtInstrument",
+     "title": "GetDebtInstrument",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFailsToDeliver",
+     "title": "GetFailsToDeliver",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetTopGovernmentContractors",
+     "title": "GetTopGovernmentContractors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIpoDetails",
+     "title": "GetIpoDetails",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetGuidance",
+     "title": "GetGuidance",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetForm144ProposedSales",
+     "title": "GetForm144ProposedSales",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInvestorEventSlideMetadata",
+     "title": "GetInvestorEventSlideMetadata",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInsiderOwnership",
+     "title": "GetInsiderOwnership",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetNonGaapBridge",
+     "title": "GetNonGaapBridge",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "CompareFinancialFact",
+     "title": "CompareFinancialFact",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOptionContract",
+     "title": "GetOptionContract",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFdaAdvisoryCommitteeMeetings",
+     "title": "GetFdaAdvisoryCommitteeMeetings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetStochasticOscillator",
+     "title": "GetStochasticOscillator",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetDebtProfile",
+     "title": "GetDebtProfile",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMemberNetWorth",
+     "title": "GetMemberNetWorth",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFundNcenReports",
+     "title": "GetFundNcenReports",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInsiderTransactions",
+     "title": "GetInsiderTransactions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCompanyKpis",
+     "title": "GetCompanyKpis",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchInvestmentAdvisers",
+     "title": "SearchInvestmentAdvisers",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMarketHolidayCalendar",
+     "title": "GetMarketHolidayCalendar",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOptionChain",
+     "title": "GetOptionChain",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCustomerConcentration",
+     "title": "GetCustomerConcentration",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetAtmPrograms",
+     "title": "GetAtmPrograms",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionSummary",
+     "title": "GetInstitutionSummary",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetGoingConcernStatus",
+     "title": "GetGoingConcernStatus",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLargestShortVolume",
+     "title": "GetLargestShortVolume",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFinancialFact",
+     "title": "GetFinancialFact",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionSectorAllocation",
+     "title": "GetInstitutionSectorAllocation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetShortSqueezeScores",
+     "title": "GetShortSqueezeScores",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchCongressMembers",
+     "title": "SearchCongressMembers",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetShortVolume",
+     "title": "GetShortVolume",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMarketWide13FActivity",
+     "title": "GetMarketWide13FActivity",
+     "effect": "read",
+     "available": true
+    },
+    {
      "name": "GetVixHistory",
      "title": "GetVixHistory",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetExecutiveCompensation",
+     "title": "GetExecutiveCompensation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEconomicIndicator",
+     "title": "GetEconomicIndicator",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInvestmentAdviser",
+     "title": "GetInvestmentAdviser",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ReadDocumentLines",
+     "title": "ReadDocumentLines",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEarningsBrief",
+     "title": "GetEarningsBrief",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOptionExpirations",
+     "title": "GetOptionExpirations",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetBollingerBands",
+     "title": "GetBollingerBands",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetTopInstitutionalBuyersSellers",
+     "title": "GetTopInstitutionalBuyersSellers",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchEconomicIndicators",
+     "title": "SearchEconomicIndicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMostHeldStocks",
+     "title": "GetMostHeldStocks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMemberTrades",
+     "title": "GetMemberTrades",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchDocuments",
+     "title": "SearchDocuments",
      "effect": "read",
      "available": true
     }
    ],
    "withheld": [
+    "AddPortfolioLot",
+    "UpdatePortfolioLot",
+    "CreateMyPortfolio",
+    "SuggestToolImprovement",
+    "ClosePortfolioLot",
     "ReportProblem",
-    "SuggestToolImprovement"
+    "DeleteMyPortfolio",
+    "RemovePortfolioLot"
    ]
   }
  ]

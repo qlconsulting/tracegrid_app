@@ -13,8 +13,7 @@
     "fin.fundamentals",
     "fin.news",
     "fin.quotes",
-    "fin.technicals",
-    "media.transcription"
+    "fin.technicals"
    ],
    "tools": {
     "TIME_SERIES_INTRADAY": {
@@ -66,7 +65,7 @@
      "fin.technicals": 4.0
     },
     "CURRENCY_EXCHANGE_RATE": {
-     "fin.quotes": 6.0
+     "fin.quotes": 8.0
     },
     "CRYPTO_INTRADAY": {
      "fin.technicals": 9.0
@@ -84,8 +83,7 @@
      "fin.news": 4.0
     },
     "EARNINGS_CALL_TRANSCRIPT": {
-     "fin.fundamentals": 3.0,
-     "media.transcription": 3.0
+     "fin.fundamentals": 6.0
     },
     "TOP_GAINERS_LOSERS": {
      "fin.technicals": 3.0
@@ -94,7 +92,7 @@
      "fin.technicals": 3.0
     },
     "INSTITUTIONAL_HOLDINGS": {
-     "fin.technicals": 3.0
+     "fin.fundamentals": 2.0
     },
     "SMA": {
      "fin.technicals": 9.0
@@ -158,20 +156,19 @@
      "media.transcription": 4.0
     },
     "transcription_create": {
-     "media.transcription": 9.0
+     "media.transcription": 10.0
     },
     "transcription_summarize": {
-     "media.transcription": 9.0
+     "media.transcription": 10.0
     },
     "translation_audio": {
-     "media.transcription": 7.0
+     "media.transcription": 10.0
     },
     "translation_image": {
-     "media.transcription": 7.0
+     "media.transcription": 10.0
     },
     "voice_clone": {
-     "media.speech": 3.0,
-     "media.transcription": 3.0
+     "media.speech": 5.0
     },
     "voice_design_publish": {
      "media.speech": 3.0,
@@ -198,7 +195,7 @@
    "withheld": []
   },
   "apify-business-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -275,7 +272,7 @@
    ]
   },
   "apollo-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": "apollo",
@@ -332,6 +329,7 @@
     "research.preprints"
    ],
    "capabilities": [
+    "research.citations",
     "research.preprints"
    ],
    "tools": {
@@ -369,7 +367,8 @@
      "research.preprints": 5.0
     },
     "citation_graph": {
-     "research.preprints": 6.0
+     "research.preprints": 6.0,
+     "research.citations": 4.0
     },
     "export_citations": {
      "research.preprints": 7.0
@@ -444,7 +443,7 @@
      "media.video": 3.0
     },
     "media_transcript_get": {
-     "media.transcription": 7.0
+     "media.transcription": 9.0
     },
     "clips_create": {
      "media.video": 3.0
@@ -716,7 +715,7 @@
    "withheld": []
   },
   "crawlbase-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -1019,10 +1018,10 @@
      "people.exposure": 3.0
     },
     "footprint_exposure_report": {
-     "people.exposure": 3.0
+     "people.exposure": 6.0
     },
     "footprint_google_dork": {
-     "people.exposure": 4.0
+     "people.exposure": 7.0
     },
     "footprint_broker_check": {
      "people.exposure": 4.0
@@ -1053,60 +1052,414 @@
    "withheld": []
   },
   "equibles-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
    "primary": [
-    "fin.macro"
+    "corp.filings",
+    "fin.fundamentals",
+    "fin.macro",
+    "fin.quotes"
    ],
    "capabilities": [
+    "corp.filings",
     "fin.fundamentals",
-    "fin.macro"
+    "fin.macro",
+    "fin.quotes",
+    "fin.technicals",
+    "media.transcription",
+    "policy.legislation"
    ],
    "tools": {
-    "GetEconomicIndicator": {
-     "fin.macro": 5.0
-    },
-    "GetLatestEconomicIndicators": {
-     "fin.macro": 7.0
-    },
-    "SearchEconomicIndicators": {
-     "fin.macro": 5.0
-    },
-    "GetEconomicCalendar": {
-     "fin.macro": 3.0
-    },
-    "GetMarketStatus": {
-     "fin.macro": 3.0
-    },
-    "GetMarketHolidayCalendar": {
-     "fin.macro": 3.0
+    "GetLatestClosingPrices": {
+     "fin.quotes": 6.0
     },
     "GetCftcPositioning": {
-     "fin.macro": 3.0
+     "fin.macro": 7.0
     },
-    "GetLatestCftcPositioning": {
-     "fin.macro": 3.0
+    "GetMarketStatus": {
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
     },
-    "SearchCftcMarkets": {
-     "fin.macro": 3.0
+    "GetMarketWideCongressionalActivity": {
+     "corp.filings": 6.0,
+     "fin.quotes": 5.0
     },
-    "GetPutCallRatios": {
+    "GetWebDataFeed": {
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
+    },
+    "ScreenStocks": {
+     "fin.fundamentals": 23.0
+    },
+    "GetFundProfile": {
+     "fin.quotes": 5.0
+    },
+    "GetInvestorEventTranscript": {
+     "fin.fundamentals": 4.0,
+     "media.transcription": 3.0
+    },
+    "GetInstitutionConsensusHoldings": {
+     "corp.filings": 5.0,
      "fin.fundamentals": 5.0
     },
+    "SearchInstitutions": {
+     "corp.filings": 6.0,
+     "fin.fundamentals": 6.0
+    },
+    "GetShortInterest": {
+     "fin.fundamentals": 7.0
+    },
+    "GetPutCallRatios": {
+     "fin.fundamentals": 9.0
+    },
+    "ListInvestorEvents": {
+     "fin.fundamentals": 5.0,
+     "fin.quotes": 4.0
+    },
+    "GetCongressionalTrades": {
+     "fin.quotes": 6.0
+    },
+    "GetInstitutionCloneBacktest": {
+     "corp.filings": 6.0,
+     "fin.fundamentals": 6.0
+    },
+    "CompareInstitutionPortfolios": {
+     "corp.filings": 7.0,
+     "fin.fundamentals": 5.0
+    },
+    "GetValuationMultiplesHistory": {
+     "fin.fundamentals": 7.0
+    },
+    "GetUpcomingInvestorEvents": {
+     "fin.fundamentals": 4.0,
+     "fin.quotes": 4.0
+    },
+    "GetDividendHistory": {
+     "fin.fundamentals": 11.0
+    },
+    "GetShortInterestSnapshot": {
+     "fin.fundamentals": 6.0
+    },
+    "GetValuationMultiples": {
+     "fin.fundamentals": 8.0
+    },
+    "GetFormDOfferings": {
+     "corp.filings": 4.0,
+     "fin.quotes": 4.0
+    },
+    "GetFundsHoldingStock": {
+     "fin.quotes": 4.0
+    },
+    "GetEarningsCallEvent": {
+     "fin.fundamentals": 6.0,
+     "corp.filings": 5.0
+    },
+    "GetIndexChanges": {
+     "fin.quotes": 4.0
+    },
+    "GetEtfProfile": {
+     "fin.fundamentals": 7.0,
+     "fin.quotes": 5.0
+    },
+    "GetRevenueBreakdown": {
+     "fin.fundamentals": 6.0,
+     "corp.filings": 4.0
+    },
+    "GetGovernmentContracts": {
+     "fin.quotes": 4.0
+    },
+    "GetCorrelatedStocks": {
+     "fin.quotes": 5.0,
+     "fin.fundamentals": 4.0
+    },
+    "GetAverageTrueRange": {
+     "fin.quotes": 4.0
+    },
+    "GetMyPortfolio": {
+     "fin.fundamentals": 4.0
+    },
+    "SearchFunds": {
+     "fin.quotes": 7.0
+    },
+    "GetEtfHoldings": {
+     "fin.quotes": 4.0
+    },
+    "GetEarningsCallTranscript": {
+     "fin.fundamentals": 8.0
+    },
+    "GetIpoFeed": {
+     "corp.filings": 7.0
+    },
+    "GetIndexForecast": {
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
+    },
+    "GetLatestEconomicIndicators": {
+     "fin.macro": 9.0
+    },
+    "GetInstitutionQuarterlyActivity": {
+     "corp.filings": 5.0,
+     "fin.fundamentals": 4.0
+    },
+    "GetTopHolders": {
+     "fin.fundamentals": 5.0,
+     "fin.quotes": 5.0
+    },
+    "GetEarningsCallToneAndThemes": {
+     "fin.fundamentals": 6.0,
+     "fin.quotes": 4.0
+    },
+    "SearchCftcMarkets": {
+     "fin.macro": 7.0
+    },
+    "GetIndexComposition": {
+     "fin.quotes": 5.0
+    },
+    "GetLatestCftcPositioning": {
+     "fin.macro": 6.0
+    },
+    "GetInvestorRelationsNews": {
+     "fin.quotes": 4.0
+    },
+    "SearchDocument": {
+     "corp.filings": 4.0
+    },
+    "GetStockPrices": {
+     "fin.quotes": 6.0
+    },
+    "GetEconomicCalendar": {
+     "fin.macro": 7.0
+    },
+    "GetFinancialStatement": {
+     "corp.filings": 7.0,
+     "fin.fundamentals": 7.0
+    },
+    "ListFilings": {
+     "corp.filings": 6.0,
+     "fin.quotes": 6.0
+    },
+    "GetSuperInvestors": {
+     "corp.filings": 5.0,
+     "fin.fundamentals": 5.0
+    },
+    "GetLiveQuote": {
+     "fin.quotes": 5.0
+    },
+    "GetExecutiveChanges": {
+     "corp.filings": 5.0,
+     "fin.quotes": 4.0
+    },
+    "SearchEtfs": {
+     "fin.quotes": 5.0
+    },
+    "SearchInsiders": {
+     "corp.filings": 4.0
+    },
+    "GetOffExchangeVolume": {
+     "fin.quotes": 4.0
+    },
+    "UnwatchInstrument": {
+     "fin.quotes": 5.0
+    },
+    "GetInsiderSentimentScores": {
+     "fin.quotes": 7.0
+    },
+    "GetInstitutionalOwnershipHistory": {
+     "fin.fundamentals": 5.0,
+     "fin.quotes": 5.0
+    },
+    "ListWebDataFeeds": {
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
+    },
+    "GetBuybackPrograms": {
+     "corp.filings": 4.0,
+     "fin.quotes": 4.0
+    },
+    "GetAnalystEstimates": {
+     "fin.fundamentals": 6.0,
+     "fin.quotes": 4.0
+    },
+    "WatchInstrument": {
+     "fin.quotes": 7.0
+    },
+    "GetInstitutionPortfolio": {
+     "corp.filings": 5.0,
+     "fin.fundamentals": 5.0
+    },
+    "GetDebtInstrument": {
+     "fin.quotes": 4.0
+    },
+    "GetFailsToDeliver": {
+     "fin.quotes": 5.0
+    },
+    "GetTopGovernmentContractors": {
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
+    },
+    "GetIpoDetails": {
+     "corp.filings": 12.0
+    },
+    "GetGuidance": {
+     "corp.filings": 4.0,
+     "fin.fundamentals": 4.0
+    },
+    "GetForm144ProposedSales": {
+     "corp.filings": 4.0,
+     "fin.quotes": 4.0
+    },
+    "GetInvestorEventSlideMetadata": {
+     "fin.quotes": 4.0
+    },
+    "GetInsiderOwnership": {
+     "fin.quotes": 4.0
+    },
+    "GetNonGaapBridge": {
+     "corp.filings": 5.0,
+     "fin.fundamentals": 5.0
+    },
+    "CompareFinancialFact": {
+     "fin.quotes": 6.0
+    },
+    "GetOptionContract": {
+     "fin.quotes": 5.0
+    },
+    "GetFdaAdvisoryCommitteeMeetings": {
+     "fin.quotes": 4.0
+    },
+    "GetStochasticOscillator": {
+     "fin.quotes": 4.0
+    },
+    "GetDebtProfile": {
+     "corp.filings": 6.0,
+     "fin.quotes": 4.0
+    },
+    "GetMemberNetWorth": {
+     "corp.filings": 4.0
+    },
+    "GetFundNcenReports": {
+     "fin.quotes": 6.0,
+     "corp.filings": 5.0
+    },
+    "GetInsiderTransactions": {
+     "fin.quotes": 5.0,
+     "corp.filings": 4.0
+    },
+    "GetCompanyKpis": {
+     "corp.filings": 6.0,
+     "fin.fundamentals": 4.0
+    },
+    "SearchInvestmentAdvisers": {
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
+    },
+    "GetMarketHolidayCalendar": {
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
+    },
+    "GetOptionChain": {
+     "fin.quotes": 5.0
+    },
+    "GetCustomerConcentration": {
+     "corp.filings": 7.0
+    },
+    "GetAtmPrograms": {
+     "corp.filings": 7.0
+    },
+    "GetInstitutionSummary": {
+     "fin.fundamentals": 7.0,
+     "corp.filings": 6.0
+    },
+    "GetGoingConcernStatus": {
+     "corp.filings": 7.0
+    },
+    "GetLargestShortVolume": {
+     "fin.fundamentals": 4.0
+    },
+    "GetFinancialFact": {
+     "corp.filings": 8.0,
+     "fin.fundamentals": 6.0
+    },
+    "GetInstitutionSectorAllocation": {
+     "corp.filings": 6.0,
+     "fin.fundamentals": 5.0
+    },
+    "GetShortSqueezeScores": {
+     "fin.quotes": 8.0,
+     "fin.fundamentals": 7.0
+    },
+    "SearchCongressMembers": {
+     "policy.legislation": 2.0
+    },
+    "GetShortVolume": {
+     "fin.fundamentals": 4.0,
+     "fin.quotes": 4.0
+    },
+    "GetMarketWide13FActivity": {
+     "fin.fundamentals": 9.0
+    },
     "GetVixHistory": {
-     "fin.macro": 3.0
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
+    },
+    "GetExecutiveCompensation": {
+     "corp.filings": 5.0,
+     "fin.quotes": 4.0
+    },
+    "GetEconomicIndicator": {
+     "fin.macro": 13.0
+    },
+    "GetInvestmentAdviser": {
+     "corp.filings": 3.0,
+     "fin.fundamentals": 3.0
+    },
+    "ReadDocumentLines": {
+     "corp.filings": 4.0
+    },
+    "GetEarningsBrief": {
+     "fin.fundamentals": 7.0
+    },
+    "GetOptionExpirations": {
+     "fin.quotes": 4.0
+    },
+    "GetBollingerBands": {
+     "fin.technicals": 8.0
+    },
+    "GetTopInstitutionalBuyersSellers": {
+     "fin.fundamentals": 7.0
+    },
+    "SearchEconomicIndicators": {
+     "fin.macro": 12.0
+    },
+    "GetMostHeldStocks": {
+     "fin.fundamentals": 9.0
+    },
+    "GetMemberTrades": {
+     "fin.quotes": 6.0
+    },
+    "SearchDocuments": {
+     "fin.quotes": 8.0,
+     "corp.filings": 5.0
     }
    },
-   "admin": [],
+   "admin": [
+    "GetOnBalanceVolume"
+   ],
    "withheld": [
+    "AddPortfolioLot",
+    "ClosePortfolioLot",
+    "CreateMyPortfolio",
+    "DeleteMyPortfolio",
+    "RemovePortfolioLot",
     "ReportProblem",
-    "SuggestToolImprovement"
+    "SuggestToolImprovement",
+    "UpdatePortfolioLot"
    ]
   },
   "exa-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -1172,7 +1525,7 @@
    ],
    "tools": {
     "get_arrest_data": {
-     "crime.statistics": 9.0
+     "crime.statistics": 11.0
     },
     "get_cde_homepage_summary": {
      "crime.statistics": 6.0
@@ -1190,7 +1543,7 @@
      "crime.statistics": 9.0
     },
     "get_leoka_data": {
-     "crime.statistics": 3.0
+     "crime.statistics": 6.0
     },
     "get_lesdc_data": {
      "crime.statistics": 3.0
@@ -1202,7 +1555,7 @@
      "crime.incidents": 4.0
     },
     "get_police_employment": {
-     "crime.statistics": 3.0
+     "crime.statistics": 5.0
     },
     "get_reference_data": {
      "crime.statistics": 7.0
@@ -1239,19 +1592,19 @@
    ],
    "tools": {
     "fbi_get_crime_estimates": {
-     "crime.incidents": 5.0
+     "crime.incidents": 6.0
     },
     "fbi_get_agency_offenses": {
-     "crime.incidents": 5.0
+     "crime.incidents": 6.0
     },
     "fbi_get_leoka": {
-     "crime.incidents": 3.0
+     "crime.statistics": 3.0
     },
     "fbi_get_nibrs_breakdown": {
      "crime.incidents": 7.0
     },
     "fbi_get_arson": {
-     "crime.incidents": 3.0
+     "crime.incidents": 6.0
     },
     "fbi_search_agencies": {
      "crime.incidents": 3.0
@@ -1359,6 +1712,7 @@
      "corp.litigation": 3.0
     },
     "regdata_poland_kyb_check": {
+     "corp.registry": 8.0,
      "corp.litigation": 6.0
     },
     "regdata_adverse_media": {
@@ -1434,7 +1788,7 @@
      "corp.litigation": 3.0
     },
     "regdata_spain_company_directory": {
-     "corp.litigation": 3.0
+     "corp.registry": 3.0
     },
     "regdata_spain_concursal": {
      "corp.litigation": 5.0
@@ -1540,7 +1894,7 @@
    "withheld": []
   },
   "govinfo-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -1593,7 +1947,7 @@
    "withheld": []
   },
   "legismcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -1612,16 +1966,16 @@
      "policy.legislation": 16.0
     },
     "analyze-bill": {
-     "policy.legislation": 17.0
+     "policy.legislation": 18.0
     },
     "trending-bills": {
      "policy.legislation": 7.0
     },
     "member-details": {
-     "policy.legislation": 6.0
+     "policy.legislation": 7.0
     },
     "member-search": {
-     "policy.legislation": 7.0
+     "policy.legislation": 8.0
     },
     "subresource": {
      "policy.legislation": 9.0
@@ -1630,10 +1984,10 @@
      "policy.legislation": 16.0
     },
     "list-enacted-laws": {
-     "policy.legislation": 9.0
+     "policy.legislation": 12.0
     },
     "congress-summary": {
-     "policy.legislation": 9.0
+     "policy.legislation": 10.0
     },
     "list-committees": {
      "policy.legislation": 9.0
@@ -1652,7 +2006,7 @@
      "gov.federal_documents": 3.0
     },
     "govinfo-bill-text": {
-     "policy.legislation": 12.0
+     "policy.legislation": 14.0
     }
    },
    "admin": [],
@@ -1957,7 +2311,7 @@
      "fin.fundamentals": 1.0
     },
     "earnings_calendar": {
-     "fin.fundamentals": 5.0
+     "fin.fundamentals": 7.0
     },
     "technical_signals": {
      "fin.technicals": 3.0,
@@ -1979,7 +2333,7 @@
      "fin.fundamentals": 1.0
     },
     "news_sentiment_score": {
-     "fin.news": 3.0
+     "fin.news": 5.0
     },
     "prediction_markets": {
      "fin.fundamentals": 1.0
@@ -2095,7 +2449,6 @@
    "toolList": true,
    "namespace": null,
    "primary": [
-    "media.speech",
     "media.transcription"
    ],
    "capabilities": [
@@ -2107,24 +2460,22 @@
      "media.speech": 6.0
     },
     "narrate_video_full": {
-     "media.speech": 6.0
+     "media.speech": 3.0
     },
     "continue_to_full_video": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     },
     "narrate_batch": {
-     "media.speech": 6.0
+     "media.speech": 3.0
     },
     "batch_generate_scripts": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     },
     "transcribe_video": {
      "media.transcription": 5.0
     },
     "transcribe_and_translate": {
-     "media.transcription": 9.0
+     "media.transcription": 12.0
     },
     "translate_existing_video": {
      "media.transcription": 7.0
@@ -2133,35 +2484,27 @@
      "media.transcription": 6.0
     },
     "dub_video_full": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     },
     "batch_dub": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     },
     "generate_document": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     },
     "list_videos": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     },
     "update_transcript": {
-     "media.transcription": 5.0,
-     "media.speech": 4.0
+     "media.transcription": 5.0
     },
     "get_job_result": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     },
     "get_upload_url": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     },
     "abandon_job": {
-     "media.speech": 3.0,
      "media.transcription": 3.0
     }
    },
@@ -2192,7 +2535,7 @@
    "withheld": []
   },
   "newsmcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -2222,7 +2565,7 @@
    "withheld": []
   },
   "newzai": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -2430,7 +2773,7 @@
      "books.catalog": 10.0
     },
     "get_book_by_id": {
-     "books.catalog": 9.0
+     "books.catalog": 15.0
     },
     "get_authors_by_name": {
      "books.catalog": 4.0
@@ -2439,10 +2782,10 @@
      "books.catalog": 5.0
     },
     "get_author_photo": {
-     "books.catalog": 5.0
+     "books.catalog": 7.0
     },
     "get_book_cover": {
-     "books.catalog": 10.0
+     "books.catalog": 16.0
     }
    },
    "admin": [],
@@ -2480,7 +2823,7 @@
    "withheld": []
   },
   "openlibrary-metadata-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": "openlibrary",
@@ -2501,10 +2844,10 @@
      "books.catalog": 10.0
     },
     "openlibrary_get_editions": {
-     "books.catalog": 13.0
+     "books.catalog": 14.0
     },
     "openlibrary_get_edition": {
-     "books.catalog": 15.0
+     "books.catalog": 19.0
     },
     "openlibrary_search_authors": {
      "books.catalog": 5.0
@@ -2513,13 +2856,13 @@
      "books.catalog": 5.0
     },
     "openlibrary_get_author_works": {
-     "books.catalog": 5.0
+     "books.catalog": 6.0
     },
     "openlibrary_get_subject": {
      "books.catalog": 4.0
     },
     "openlibrary_get_cover_url": {
-     "books.catalog": 14.0
+     "books.catalog": 21.0
     }
    },
    "admin": [],
@@ -2577,7 +2920,7 @@
    "withheld": []
   },
   "parallel-search-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -2599,7 +2942,7 @@
    "withheld": []
   },
   "pearch-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -2626,7 +2969,7 @@
    "withheld": []
   },
   "perplexity-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": "perplexity",
@@ -2790,7 +3133,7 @@
    "withheld": []
   },
   "pubmed-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": "pubmed",
@@ -2808,7 +3151,7 @@
      "research.biomedical": 8.0
     },
     "pubmed_fetch_fulltext": {
-     "research.biomedical": 5.0
+     "research.biomedical": 8.0
     },
     "pubmed_format_citations": {
      "research.biomedical": 5.0
@@ -2829,10 +3172,10 @@
      "research.biomedical": 4.0
     },
     "pubmed_europepmc_search": {
-     "research.biomedical": 5.0
+     "research.biomedical": 7.0
     },
     "pubmed_europepmc_fetch": {
-     "research.biomedical": 3.0
+     "research.biomedical": 5.0
     }
    },
    "admin": [],
@@ -2864,7 +3207,7 @@
      "integrity.research_validation": 3.0
     },
     "verify_claim": {
-     "integrity.fact_check": 2.0
+     "integrity.fact_check": 4.0
     },
     "evidence_report": {
      "integrity.research_validation": 3.0
@@ -2946,7 +3289,7 @@
      "corp.ad_intelligence": 3.0
     },
     "list-saved-ads": {
-     "corp.ad_intelligence": 6.0
+     "corp.ad_intelligence": 9.0
     },
     "save-ad": {
      "corp.ad_intelligence": 4.0
@@ -3002,13 +3345,13 @@
      "corp.ad_intelligence": 3.0
     },
     "list_library_ads": {
-     "corp.ad_intelligence": 6.0
+     "corp.ad_intelligence": 7.0
     },
     "save_library_ad": {
-     "corp.ad_intelligence": 4.0
+     "corp.ad_intelligence": 5.0
     },
     "create_library_folder": {
-     "corp.ad_intelligence": 4.0
+     "corp.ad_intelligence": 5.0
     },
     "create_monitor": {
      "corp.ad_intelligence": 3.0
@@ -3283,22 +3626,22 @@
      "safety.telemetry": 3.0
     },
     "find_flights": {
-     "safety.telemetry": 10.0
+     "safety.telemetry": 14.0
     },
     "find_ships": {
      "safety.telemetry": 8.0
     },
     "find_entity": {
-     "safety.telemetry": 7.0
+     "safety.telemetry": 11.0
     },
     "correlate_entity": {
-     "safety.telemetry": 7.0
+     "safety.telemetry": 10.0
     },
     "get_entity_trail": {
-     "safety.telemetry": 7.0
+     "safety.telemetry": 10.0
     },
     "get_entity_profile": {
-     "safety.telemetry": 8.0
+     "safety.telemetry": 11.0
     },
     "brief_area": {
      "safety.telemetry": 3.0
@@ -3373,7 +3716,7 @@
      "web.search": 3.0
     },
     "entity_expand": {
-     "safety.telemetry": 5.0
+     "safety.telemetry": 7.0
     },
     "route_query": {
      "safety.telemetry": 3.0
@@ -3451,7 +3794,7 @@
      "safety.telemetry": 3.0
     },
     "track_entity": {
-     "safety.telemetry": 7.0
+     "safety.telemetry": 10.0
     },
     "watch_area": {
      "safety.telemetry": 3.0
@@ -3493,7 +3836,7 @@
      "safety.telemetry": 3.0
     },
     "osint_sweep": {
-     "web.search": 2.0
+     "web.search": 4.0
     },
     "ensure_infonet_ready": {
      "safety.telemetry": 3.0
@@ -3527,7 +3870,7 @@
    ],
    "tools": {
     "fact_check": {
-     "integrity.fact_check": 4.0
+     "integrity.fact_check": 5.0
     }
    },
    "admin": [],
@@ -3673,16 +4016,16 @@
      "fin.technicals": 4.0
     },
     "get_forex_quote": {
-     "fin.quotes": 6.0
+     "fin.quotes": 9.0
     },
     "get_forex_quotes": {
-     "fin.quotes": 6.0
+     "fin.quotes": 9.0
     },
     "get_forex_prices": {
      "fin.quotes": 6.0
     },
     "get_crypto_quote": {
-     "fin.quotes": 6.0
+     "fin.quotes": 8.0
     },
     "get_crypto_prices": {
      "fin.quotes": 7.0
@@ -3990,7 +4333,7 @@
      "geo.country_risk": 3.0
     },
     "intel_crypto_quotes": {
-     "geo.country_risk": 3.0
+     "fin.quotes": 3.0
     },
     "intel_stablecoin_status": {
      "geo.country_risk": 3.0
@@ -4023,7 +4366,7 @@
      "geo.country_risk": 3.0
     },
     "intel_world_bank_indicators": {
-     "dev.indicators": 5.0
+     "dev.indicators": 8.0
     },
     "intel_country_stocks": {
      "geo.country_risk": 3.0
@@ -4032,7 +4375,7 @@
      "geo.country_risk": 3.0
     },
     "intel_central_bank_rates": {
-     "fin.macro": 3.0
+     "fin.macro": 5.0
     },
     "intel_earthquakes": {
      "threat.monitoring": 3.0
@@ -4080,7 +4423,7 @@
      "geo.country_risk": 3.0
     },
     "intel_military_flights": {
-     "safety.telemetry": 2.0
+     "safety.telemetry": 3.0
     },
     "intel_theater_posture": {
      "geo.country_risk": 3.0
@@ -4153,7 +4496,8 @@
      "geo.country_risk": 3.0
     },
     "intel_disease_outbreaks": {
-     "research.biomedical": 4.0
+     "research.biomedical": 4.0,
+     "threat.monitoring": 3.0
     },
     "intel_sanctions_search": {
      "geo.country_risk": 7.0
@@ -4186,7 +4530,7 @@
      "geo.country_risk": 4.0
     },
     "intel_instability_index": {
-     "geo.country_risk": 3.0
+     "geo.country_risk": 6.0
     },
     "intel_signal_convergence": {
      "geo.country_risk": 3.0
@@ -4201,22 +4545,22 @@
      "geo.country_risk": 3.0
     },
     "intel_unrest_events": {
-     "threat.monitoring": 5.0
+     "threat.monitoring": 8.0
     },
     "intel_hotspot_escalation": {
      "geo.country_risk": 3.0
     },
     "intel_military_surge": {
-     "geo.country_risk": 3.0
+     "geo.country_risk": 6.0
     },
     "intel_vessel_snapshot": {
-     "safety.telemetry": 2.0
+     "safety.telemetry": 3.0
     },
     "intel_cascade_analysis": {
      "geo.country_risk": 3.0
     },
     "intel_alert_digest": {
-     "geo.country_risk": 3.0
+     "geo.country_risk": 4.0
     },
     "intel_weekly_trends": {
      "geo.country_risk": 3.0
@@ -4276,7 +4620,7 @@
      "geo.country_risk": 3.0
     },
     "intel_fleet_report": {
-     "geo.country_risk": 3.0
+     "geo.country_risk": 4.0
     },
     "intel_population_exposure": {
      "geo.country_risk": 3.0
@@ -4297,10 +4641,10 @@
      "geo.country_risk": 3.0
     },
     "intel_earnings_calendar": {
-     "fin.fundamentals": 4.0
+     "fin.fundamentals": 6.0
     },
     "intel_earnings_surprise": {
-     "fin.fundamentals": 3.0
+     "fin.fundamentals": 6.0
     },
     "intel_sec_filings": {
      "corp.filings": 9.0
@@ -4388,7 +4732,7 @@
    "withheld": []
   },
   "worldbank-data360-mcp": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": "data360",
@@ -4408,13 +4752,13 @@
      "dev.indicators": 4.0
     },
     "data360_get_metadata": {
-     "dev.indicators": 4.0
+     "dev.indicators": 6.0
     },
     "data360_get_data": {
      "dev.indicators": 4.0
     },
     "data360_get_disaggregation": {
-     "dev.indicators": 3.0
+     "dev.indicators": 6.0
     },
     "data360_find_codelist_value": {
      "dev.indicators": 3.0
@@ -4455,7 +4799,7 @@
    "withheld": []
   },
   "worldmonitor": {
-   "status": "planned",
+   "status": "catalog",
    "kind": "mcp",
    "toolList": true,
    "namespace": null,
@@ -4482,8 +4826,8 @@
      "threat.monitoring": 3.0
     },
     "get_conflict_events": {
-     "threat.monitoring": 7.0,
-     "geo.country_risk": 5.0
+     "threat.monitoring": 9.0,
+     "geo.country_risk": 6.0
     },
     "get_aviation_status": {
      "threat.monitoring": 4.0
@@ -4495,13 +4839,13 @@
      "threat.monitoring": 13.0
     },
     "get_military_posture": {
-     "threat.monitoring": 3.0
+     "geo.country_risk": 2.0
     },
     "get_cyber_threats": {
      "threat.monitoring": 4.0
     },
     "get_economic_data": {
-     "fin.macro": 4.0
+     "fin.macro": 7.0
     },
     "get_country_macro": {
      "threat.monitoring": 3.0
@@ -4588,8 +4932,8 @@
      "threat.monitoring": 3.0
     },
     "get_country_risk": {
-     "threat.monitoring": 4.0,
-     "geo.country_risk": 3.0
+     "geo.country_risk": 4.0,
+     "threat.monitoring": 4.0
     },
     "get_country_coverage": {
      "threat.monitoring": 5.0
@@ -4619,7 +4963,7 @@
      "threat.monitoring": 3.0
     },
     "get_maritime_activity": {
-     "threat.monitoring": 3.0
+     "safety.telemetry": 5.0
     },
     "analyze_situation": {
      "threat.monitoring": 3.0
@@ -4655,7 +4999,7 @@
      "media.voice_practice": 2.0
     },
     "get_military_surge": {
-     "threat.monitoring": 3.0
+     "geo.country_risk": 3.0
     },
     "get_population_exposure": {
      "threat.monitoring": 7.0
@@ -4709,11 +5053,13 @@
    "capabilities": [
     "corp.filings",
     "fin.fundamentals",
-    "fin.quotes"
+    "fin.quotes",
+    "fin.technicals"
    ],
    "tools": {
     "get_historical_stock_prices": {
-     "fin.quotes": 6.0
+     "fin.quotes": 6.0,
+     "fin.technicals": 6.0
     },
     "get_stock_info": {
      "fin.fundamentals": 4.0,
@@ -4748,23 +5094,23 @@
  },
  "capabilityTools": {
   "books.catalog": [
-   "openlibrary-metadata-mcp/openlibrary_search_books",
-   "openlibrary-metadata-mcp/openlibrary_get_edition",
    "openlibrary-metadata-mcp/openlibrary_get_cover_url",
+   "openlibrary-metadata-mcp/openlibrary_get_edition",
+   "open-library-engine-mcp/get_book_cover",
+   "openlibrary-metadata-mcp/openlibrary_search_books",
+   "open-library-engine-mcp/get_book_by_id",
    "openlibrary-metadata-mcp/openlibrary_get_editions",
    "open-library-engine-mcp/search_books",
    "open-library-engine-mcp/get_book_by_title",
-   "open-library-engine-mcp/get_book_cover",
    "openlibrary-metadata-mcp/openlibrary_get_work",
-   "open-library-engine-mcp/get_book_by_id",
+   "open-library-engine-mcp/get_author_photo",
+   "openlibrary-metadata-mcp/openlibrary_get_author_works",
    "openlibrary-metadata-mcp/openlibrary_search_inside",
    "lobehub-biblio-mcp/book_details",
    "lobehub-biblio-mcp/download_book",
    "lobehub-biblio-mcp/search_books",
    "open-library-engine-mcp/get_author_info",
-   "open-library-engine-mcp/get_author_photo",
    "openlibrary-metadata-mcp/openlibrary_get_author",
-   "openlibrary-metadata-mcp/openlibrary_get_author_works",
    "openlibrary-metadata-mcp/openlibrary_search_authors",
    "open-library-engine-mcp/get_authors_by_name",
    "openlibrary-metadata-mcp/openlibrary_get_subject",
@@ -4774,13 +5120,13 @@
   ],
   "corp.ad_intelligence": [
    "rival-ads-api/list-saved-ads",
+   "rival-ads-mcp/list_library_ads",
    "rival-ads-api/workspace",
    "rival-ads-mcp/get_monitor_ads",
-   "rival-ads-mcp/list_library_ads",
    "rival-ads-api/monitor-ads",
-   "rival-ads-api/save-ad",
    "rival-ads-mcp/create_library_folder",
    "rival-ads-mcp/save_library_ad",
+   "rival-ads-api/save-ad",
    "rival-ads-api/create-folder",
    "rival-ads-api/create-monitor",
    "rival-ads-api/create-project",
@@ -4830,12 +5176,57 @@
    "world-intel-mcp/intel_company_profile"
   ],
   "corp.filings": [
+   "equibles-mcp/GetIpoDetails",
    "sec-edgar-xbrlkit/search_filings",
    "world-intel-mcp/intel_sec_filings",
+   "equibles-mcp/GetFinancialFact",
+   "equibles-mcp/CompareInstitutionPortfolios",
+   "equibles-mcp/GetAtmPrograms",
+   "equibles-mcp/GetCustomerConcentration",
+   "equibles-mcp/GetFinancialStatement",
+   "equibles-mcp/GetGoingConcernStatus",
+   "equibles-mcp/GetIpoFeed",
+   "equibles-mcp/GetCompanyKpis",
+   "equibles-mcp/GetDebtProfile",
+   "equibles-mcp/GetInstitutionCloneBacktest",
+   "equibles-mcp/GetInstitutionSectorAllocation",
+   "equibles-mcp/GetInstitutionSummary",
+   "equibles-mcp/GetMarketWideCongressionalActivity",
+   "equibles-mcp/ListFilings",
+   "equibles-mcp/SearchInstitutions",
    "sec-edgar-xbrlkit/disclosures",
    "yahoo-finance-mcp/get_financial_statement",
+   "equibles-mcp/GetEarningsCallEvent",
+   "equibles-mcp/GetExecutiveChanges",
+   "equibles-mcp/GetExecutiveCompensation",
+   "equibles-mcp/GetFundNcenReports",
+   "equibles-mcp/GetInstitutionConsensusHoldings",
+   "equibles-mcp/GetInstitutionPortfolio",
+   "equibles-mcp/GetInstitutionQuarterlyActivity",
+   "equibles-mcp/GetNonGaapBridge",
+   "equibles-mcp/GetSuperInvestors",
+   "equibles-mcp/SearchDocuments",
    "sec-edgar-xbrlkit/load_filing",
+   "equibles-mcp/GetBuybackPrograms",
+   "equibles-mcp/GetForm144ProposedSales",
+   "equibles-mcp/GetFormDOfferings",
+   "equibles-mcp/GetGuidance",
+   "equibles-mcp/GetInsiderTransactions",
+   "equibles-mcp/GetMemberNetWorth",
+   "equibles-mcp/GetRevenueBreakdown",
+   "equibles-mcp/ReadDocumentLines",
+   "equibles-mcp/SearchDocument",
+   "equibles-mcp/SearchInsiders",
    "sec-edgar-xbrlkit/resolve_element",
+   "equibles-mcp/GetIndexForecast",
+   "equibles-mcp/GetInvestmentAdviser",
+   "equibles-mcp/GetMarketHolidayCalendar",
+   "equibles-mcp/GetMarketStatus",
+   "equibles-mcp/GetTopGovernmentContractors",
+   "equibles-mcp/GetVixHistory",
+   "equibles-mcp/GetWebDataFeed",
+   "equibles-mcp/ListWebDataFeeds",
+   "equibles-mcp/SearchInvestmentAdvisers",
    "sec-edgar-xbrlkit/calculation",
    "sec-edgar-xbrlkit/describe_filing",
    "sec-edgar-xbrlkit/documents",
@@ -4886,17 +5277,18 @@
    "getregdata-mcp/regdata_run_result",
    "getregdata-mcp/regdata_slovakia_rpvs_ubo",
    "getregdata-mcp/regdata_societe_com",
-   "getregdata-mcp/regdata_spain_company_directory",
    "getregdata-mcp/regdata_uae_adgm_public_register",
    "getregdata-mcp/regdata_wko_business_directory"
   ],
   "corp.registry": [
    "opencorporates-mcp/get_company",
+   "getregdata-mcp/regdata_poland_kyb_check",
    "opencorporates-mcp/get_company_officers",
    "opencorporates-mcp/search_companies",
    "opencorporates-mcp/get_company_filings",
    "opencorporates-mcp/search_officers",
-   "getregdata-mcp/regdata_crbr_beneficial_owners"
+   "getregdata-mcp/regdata_crbr_beneficial_owners",
+   "getregdata-mcp/regdata_spain_company_directory"
   ],
   "corp.seo_growth": [
    "tracetify-mcp/research_keyword_volume",
@@ -4923,9 +5315,10 @@
   "crime.incidents": [
    "fbi-cde-mcp/get_nibrs_data",
    "fbi-nibrs-mcp/fbi_get_nibrs_breakdown",
-   "crime-life-tracker-mcp/get_incidents",
    "fbi-nibrs-mcp/fbi_get_agency_offenses",
+   "fbi-nibrs-mcp/fbi_get_arson",
    "fbi-nibrs-mcp/fbi_get_crime_estimates",
+   "crime-life-tracker-mcp/get_incidents",
    "fbi-nibrs-mcp/fbi_get_human_trafficking",
    "crime-life-tracker-mcp/get_alerts",
    "fbi-cde-mcp/get_nibrs_estimation",
@@ -4934,8 +5327,6 @@
    "crime-life-tracker-mcp/get_map_html",
    "crime-life-tracker-mcp/list_sources",
    "fbi-nibrs-mcp/fbi_get_agency",
-   "fbi-nibrs-mcp/fbi_get_arson",
-   "fbi-nibrs-mcp/fbi_get_leoka",
    "fbi-nibrs-mcp/fbi_get_participation",
    "fbi-nibrs-mcp/fbi_list_code_table",
    "fbi-nibrs-mcp/fbi_search_agencies"
@@ -4947,24 +5338,26 @@
    "fbi-cde-mcp/get_summarized_crime_data",
    "fbi-cde-mcp/get_reference_data",
    "fbi-cde-mcp/get_cde_homepage_summary",
+   "fbi-cde-mcp/get_leoka_data",
    "fbi-cde-mcp/get_expanded_property_data",
+   "fbi-cde-mcp/get_police_employment",
    "fbi-cde-mcp/get_use_of_force_data",
    "fbi-cde-mcp/lookup_agency",
    "fbi-cde-mcp/get_expanded_homicide_data",
-   "fbi-cde-mcp/get_leoka_data",
    "fbi-cde-mcp/get_lesdc_data",
-   "fbi-cde-mcp/get_police_employment",
    "fbi-cde-mcp/read_spillover",
    "fbi-nibrs-mcp/fbi_get_arrests",
    "fbi-nibrs-mcp/fbi_get_hate_crimes",
+   "fbi-nibrs-mcp/fbi_get_leoka",
    "crime-life-tracker-mcp/get_crime_data"
   ],
   "dev.indicators": [
    "worldbank-data360-mcp/data360_search_indicators",
    "world-intel-mcp/intel_world_bank_indicators",
+   "worldbank-data360-mcp/data360_get_disaggregation",
+   "worldbank-data360-mcp/data360_get_metadata",
    "worldbank-data360-mcp/data360_get_data",
    "worldbank-data360-mcp/data360_get_data_api_url",
-   "worldbank-data360-mcp/data360_get_metadata",
    "worldbank-data360-mcp/data360_get_multi_indicator_viz_spec",
    "worldbank-data360-mcp/data360_get_supported_chart_types",
    "worldbank-data360-mcp/data360_get_viz_spec",
@@ -4972,23 +5365,72 @@
    "worldbank-data360-mcp/data360_compare_countries",
    "worldbank-data360-mcp/data360_expand_country_group",
    "worldbank-data360-mcp/data360_find_codelist_value",
-   "worldbank-data360-mcp/data360_get_disaggregation",
    "worldbank-data360-mcp/data360_list_indicators",
    "worldbank-data360-mcp/data360_rank_countries",
    "worldbank-data360-mcp/data360_summarize_data"
   ],
   "fin.fundamentals": [
+   "equibles-mcp/ScreenStocks",
+   "equibles-mcp/GetDividendHistory",
+   "equibles-mcp/GetMarketWide13FActivity",
+   "equibles-mcp/GetMostHeldStocks",
    "equibles-mcp/GetPutCallRatios",
+   "equibles-mcp/GetEarningsCallTranscript",
+   "equibles-mcp/GetValuationMultiples",
+   "equibles-mcp/GetEarningsBrief",
+   "equibles-mcp/GetEtfProfile",
+   "equibles-mcp/GetFinancialStatement",
+   "equibles-mcp/GetInstitutionSummary",
+   "equibles-mcp/GetShortInterest",
+   "equibles-mcp/GetShortSqueezeScores",
+   "equibles-mcp/GetTopInstitutionalBuyersSellers",
+   "equibles-mcp/GetValuationMultiplesHistory",
    "mcprice-mcp/earnings_calendar",
-   "tiingo-mcp/get_dividends",
-   "tiingo-mcp/get_daily_fundamentals",
-   "world-intel-mcp/intel_earnings_calendar",
-   "yahoo-finance-mcp/get_stock_info",
    "alpha-vantage-mcp/EARNINGS_CALL_TRANSCRIPT",
+   "equibles-mcp/GetAnalystEstimates",
+   "equibles-mcp/GetEarningsCallEvent",
+   "equibles-mcp/GetEarningsCallToneAndThemes",
+   "equibles-mcp/GetFinancialFact",
+   "equibles-mcp/GetInstitutionCloneBacktest",
+   "equibles-mcp/GetRevenueBreakdown",
+   "equibles-mcp/GetShortInterestSnapshot",
+   "equibles-mcp/SearchInstitutions",
+   "world-intel-mcp/intel_earnings_calendar",
+   "world-intel-mcp/intel_earnings_surprise",
+   "equibles-mcp/CompareInstitutionPortfolios",
+   "equibles-mcp/GetInstitutionConsensusHoldings",
+   "equibles-mcp/GetInstitutionPortfolio",
+   "equibles-mcp/GetInstitutionSectorAllocation",
+   "equibles-mcp/GetInstitutionalOwnershipHistory",
+   "equibles-mcp/GetNonGaapBridge",
+   "equibles-mcp/GetSuperInvestors",
+   "equibles-mcp/GetTopHolders",
+   "equibles-mcp/ListInvestorEvents",
+   "tiingo-mcp/get_dividends",
+   "equibles-mcp/GetCompanyKpis",
+   "equibles-mcp/GetCorrelatedStocks",
+   "equibles-mcp/GetGuidance",
+   "equibles-mcp/GetInstitutionQuarterlyActivity",
+   "equibles-mcp/GetInvestorEventTranscript",
+   "equibles-mcp/GetLargestShortVolume",
+   "equibles-mcp/GetMyPortfolio",
+   "equibles-mcp/GetShortVolume",
+   "equibles-mcp/GetUpcomingInvestorEvents",
+   "tiingo-mcp/get_daily_fundamentals",
+   "yahoo-finance-mcp/get_stock_info",
+   "equibles-mcp/GetIndexForecast",
+   "equibles-mcp/GetInvestmentAdviser",
+   "equibles-mcp/GetMarketHolidayCalendar",
+   "equibles-mcp/GetMarketStatus",
+   "equibles-mcp/GetTopGovernmentContractors",
+   "equibles-mcp/GetVixHistory",
+   "equibles-mcp/GetWebDataFeed",
+   "equibles-mcp/ListWebDataFeeds",
+   "equibles-mcp/SearchInvestmentAdvisers",
    "marketstack-mcp/get_dividends_data",
    "tiingo-mcp/get_dividend_yield",
    "tiingo-mcp/get_fundamentals_definitions",
-   "world-intel-mcp/intel_earnings_surprise",
+   "alpha-vantage-mcp/INSTITUTIONAL_HOLDINGS",
    "mcprice-mcp/stock_deep_data",
    "yahoo-finance-mcp/get_stock_actions",
    "mcprice-mcp/crypto_funding_rates",
@@ -5006,27 +5448,24 @@
    "mcprice-mcp/stock_correlation"
   ],
   "fin.macro": [
-   "equibles-mcp/GetLatestEconomicIndicators",
    "equibles-mcp/GetEconomicIndicator",
    "equibles-mcp/SearchEconomicIndicators",
-   "world-intel-mcp/intel_yield_curve",
-   "worldmonitor/get_economic_data",
+   "equibles-mcp/GetLatestEconomicIndicators",
    "equibles-mcp/GetCftcPositioning",
    "equibles-mcp/GetEconomicCalendar",
-   "equibles-mcp/GetLatestCftcPositioning",
-   "equibles-mcp/GetMarketHolidayCalendar",
-   "equibles-mcp/GetMarketStatus",
-   "equibles-mcp/GetVixHistory",
    "equibles-mcp/SearchCftcMarkets",
+   "worldmonitor/get_economic_data",
+   "equibles-mcp/GetLatestCftcPositioning",
    "world-intel-mcp/intel_central_bank_rates",
+   "world-intel-mcp/intel_yield_curve",
    "worldmonitor/get_consumer_prices",
    "worldmonitor/get_eu_industrial_production"
   ],
   "fin.news": [
+   "mcprice-mcp/news_sentiment_score",
    "alpha-vantage-mcp/NEWS_SENTIMENT",
    "tiingo-mcp/get_news",
    "mcprice-mcp/financial_news",
-   "mcprice-mcp/news_sentiment_score",
    "tiingo-mcp/get_crypto_yield_platforms",
    "tiingo-mcp/get_crypto_yield_pools",
    "tiingo-mcp/get_crypto_yield_ticks",
@@ -5038,26 +5477,76 @@
   ],
   "fin.quotes": [
    "marketstack-mcp/list_tickers",
+   "tiingo-mcp/get_forex_quote",
+   "tiingo-mcp/get_forex_quotes",
+   "alpha-vantage-mcp/CURRENCY_EXCHANGE_RATE",
+   "equibles-mcp/GetShortSqueezeScores",
+   "equibles-mcp/SearchDocuments",
+   "tiingo-mcp/get_crypto_quote",
    "tiingo-mcp/get_stock_prices",
+   "equibles-mcp/GetInsiderSentimentScores",
+   "equibles-mcp/SearchFunds",
+   "equibles-mcp/WatchInstrument",
    "marketstack-mcp/get_ticker_details",
    "marketstack-mcp/get_ticker_info",
    "marketstack-mcp/list_etf_tickers",
    "marketstack-mcp/list_exchange_tickers",
    "tiingo-mcp/get_crypto_prices",
-   "alpha-vantage-mcp/CURRENCY_EXCHANGE_RATE",
+   "equibles-mcp/CompareFinancialFact",
+   "equibles-mcp/GetCongressionalTrades",
+   "equibles-mcp/GetFundNcenReports",
+   "equibles-mcp/GetLatestClosingPrices",
+   "equibles-mcp/GetMemberTrades",
+   "equibles-mcp/GetStockPrices",
+   "equibles-mcp/ListFilings",
    "marketstack-mcp/get_end_of_day_data",
-   "tiingo-mcp/get_crypto_quote",
    "tiingo-mcp/get_forex_prices",
-   "tiingo-mcp/get_forex_quote",
-   "tiingo-mcp/get_forex_quotes",
    "tiingo-mcp/get_ticker_metadata",
    "yahoo-finance-mcp/get_historical_stock_prices",
+   "equibles-mcp/GetCorrelatedStocks",
+   "equibles-mcp/GetEtfProfile",
+   "equibles-mcp/GetFailsToDeliver",
+   "equibles-mcp/GetFundProfile",
+   "equibles-mcp/GetIndexComposition",
+   "equibles-mcp/GetInsiderTransactions",
+   "equibles-mcp/GetInstitutionalOwnershipHistory",
+   "equibles-mcp/GetLiveQuote",
+   "equibles-mcp/GetMarketWideCongressionalActivity",
+   "equibles-mcp/GetOptionChain",
+   "equibles-mcp/GetOptionContract",
+   "equibles-mcp/GetTopHolders",
+   "equibles-mcp/SearchEtfs",
+   "equibles-mcp/UnwatchInstrument",
    "marketstack-mcp/get_intraday_data",
    "tiingo-mcp/get_boats_snapshot",
    "tiingo-mcp/get_crypto_metadata",
    "tiingo-mcp/get_daily_fundamentals",
    "tiingo-mcp/get_equity_realtime_snapshot",
    "tiingo-mcp/get_stock_metadata",
+   "equibles-mcp/GetAnalystEstimates",
+   "equibles-mcp/GetAverageTrueRange",
+   "equibles-mcp/GetBuybackPrograms",
+   "equibles-mcp/GetDebtInstrument",
+   "equibles-mcp/GetDebtProfile",
+   "equibles-mcp/GetEarningsCallToneAndThemes",
+   "equibles-mcp/GetEtfHoldings",
+   "equibles-mcp/GetExecutiveChanges",
+   "equibles-mcp/GetExecutiveCompensation",
+   "equibles-mcp/GetFdaAdvisoryCommitteeMeetings",
+   "equibles-mcp/GetForm144ProposedSales",
+   "equibles-mcp/GetFormDOfferings",
+   "equibles-mcp/GetFundsHoldingStock",
+   "equibles-mcp/GetGovernmentContracts",
+   "equibles-mcp/GetIndexChanges",
+   "equibles-mcp/GetInsiderOwnership",
+   "equibles-mcp/GetInvestorEventSlideMetadata",
+   "equibles-mcp/GetInvestorRelationsNews",
+   "equibles-mcp/GetOffExchangeVolume",
+   "equibles-mcp/GetOptionExpirations",
+   "equibles-mcp/GetShortVolume",
+   "equibles-mcp/GetStochasticOscillator",
+   "equibles-mcp/GetUpcomingInvestorEvents",
+   "equibles-mcp/ListInvestorEvents",
    "marketstack-mcp/get_dividends_data",
    "marketstack-mcp/get_etf_holdings",
    "marketstack-mcp/get_splits_data",
@@ -5099,6 +5588,7 @@
    "tiingo-mcp/start_market_data_subscription",
    "tiingo-mcp/stop_market_data_subscription",
    "tiingo-mcp/update_market_data_subscription",
+   "world-intel-mcp/intel_crypto_quotes",
    "world-intel-mcp/intel_forex_rates",
    "world-intel-mcp/intel_forex_timeseries",
    "yahoo-finance-mcp/get_holder_info",
@@ -5120,6 +5610,7 @@
    "alpha-vantage-mcp/EMA",
    "alpha-vantage-mcp/FX_INTRADAY",
    "alpha-vantage-mcp/SMA",
+   "equibles-mcp/GetBollingerBands",
    "alpha-vantage-mcp/VWAP",
    "alpha-vantage-mcp/ADX",
    "alpha-vantage-mcp/ATR",
@@ -5130,6 +5621,7 @@
    "alpha-vantage-mcp/TIME_SERIES_WEEKLY_ADJUSTED",
    "tiingo-mcp/get_equity_intraday_prices",
    "tiingo-mcp/get_intraday_prices",
+   "yahoo-finance-mcp/get_historical_stock_prices",
    "alpha-vantage-mcp/FX_DAILY",
    "alpha-vantage-mcp/TIME_SERIES_DAILY_ADJUSTED",
    "alpha-vantage-mcp/DIGITAL_CURRENCY_DAILY",
@@ -5141,7 +5633,6 @@
    "tiingo-mcp/get_crypto_yield_metrics",
    "alpha-vantage-mcp/GLOBAL_QUOTE",
    "alpha-vantage-mcp/INSIDER_TRANSACTIONS",
-   "alpha-vantage-mcp/INSTITUTIONAL_HOLDINGS",
    "alpha-vantage-mcp/MARKET_STATUS",
    "alpha-vantage-mcp/REALTIME_BULK_BID_ASK_PRICES",
    "alpha-vantage-mcp/REALTIME_BULK_QUOTES",
@@ -5156,23 +5647,27 @@
   ],
   "geo.country_risk": [
    "world-intel-mcp/intel_sanctions_search",
+   "world-intel-mcp/intel_instability_index",
+   "world-intel-mcp/intel_military_surge",
+   "worldmonitor/get_conflict_events",
    "world-intel-mcp/intel_acled_events",
    "world-intel-mcp/intel_news_feed",
-   "worldmonitor/get_conflict_events",
+   "world-intel-mcp/intel_alert_digest",
    "world-intel-mcp/intel_aoi_brief",
    "world-intel-mcp/intel_aoi_changes",
    "world-intel-mcp/intel_classify_event",
    "world-intel-mcp/intel_country_dossier",
+   "world-intel-mcp/intel_fleet_report",
    "world-intel-mcp/intel_news_clusters",
    "world-intel-mcp/intel_risk_scores",
    "world-intel-mcp/intel_situation_brief",
    "world-intel-mcp/intel_social_signals",
+   "worldmonitor/get_country_risk",
    "world-intel-mcp/intel_ai_datacenters",
    "world-intel-mcp/intel_ai_releases",
    "world-intel-mcp/intel_aircraft_batch",
    "world-intel-mcp/intel_aircraft_details",
    "world-intel-mcp/intel_airport_delays",
-   "world-intel-mcp/intel_alert_digest",
    "world-intel-mcp/intel_aoi_define",
    "world-intel-mcp/intel_aoi_define_corridor",
    "world-intel-mcp/intel_aoi_define_polygon",
@@ -5196,7 +5691,6 @@
    "world-intel-mcp/intel_country_stocks",
    "world-intel-mcp/intel_critical_minerals",
    "world-intel-mcp/intel_cross_correlate",
-   "world-intel-mcp/intel_crypto_quotes",
    "world-intel-mcp/intel_cyber_threats",
    "world-intel-mcp/intel_cyclones",
    "world-intel-mcp/intel_daily_digest",
@@ -5209,7 +5703,6 @@
    "world-intel-mcp/intel_etf_flows",
    "world-intel-mcp/intel_extract_entities",
    "world-intel-mcp/intel_financial_centers",
-   "world-intel-mcp/intel_fleet_report",
    "world-intel-mcp/intel_focal_points",
    "world-intel-mcp/intel_fred_series",
    "world-intel-mcp/intel_gas_prices",
@@ -5218,7 +5711,6 @@
    "world-intel-mcp/intel_hacker_news",
    "world-intel-mcp/intel_hotspot_escalation",
    "world-intel-mcp/intel_humanitarian_summary",
-   "world-intel-mcp/intel_instability_index",
    "world-intel-mcp/intel_jtwc_cyclones",
    "world-intel-mcp/intel_launch_schedule",
    "world-intel-mcp/intel_macro_composite",
@@ -5227,7 +5719,6 @@
    "world-intel-mcp/intel_market_quotes",
    "world-intel-mcp/intel_meteoalarm_alerts",
    "world-intel-mcp/intel_military_bases",
-   "world-intel-mcp/intel_military_surge",
    "world-intel-mcp/intel_nuclear_facilities",
    "world-intel-mcp/intel_nuclear_monitor",
    "world-intel-mcp/intel_pipelines",
@@ -5265,8 +5756,9 @@
    "world-intel-mcp/intel_webcams",
    "world-intel-mcp/intel_weekly_trends",
    "world-intel-mcp/intel_world_brief",
-   "worldmonitor/get_country_risk",
-   "worldmonitor/get_sanctions_data"
+   "worldmonitor/get_military_surge",
+   "worldmonitor/get_sanctions_data",
+   "worldmonitor/get_military_posture"
   ],
   "gov.census": [
    "census-mcp/fetch-aggregate-data",
@@ -5284,11 +5776,11 @@
   "integrity.fact_check": [
    "news-fact-checker-mcp/fact_check_headline",
    "crewai-fact-verification-mcp/deep_fact_check",
-   "crewai-fact-verification-mcp/get_history_summary",
    "simple-fact-checker-mcp/fact_check",
+   "crewai-fact-verification-mcp/get_history_summary",
+   "research-validator-mcp/verify_claim",
    "crewai-fact-verification-mcp/check_specific_statistic",
-   "crewai-fact-verification-mcp/quick_verify",
-   "research-validator-mcp/verify_claim"
+   "crewai-fact-verification-mcp/quick_verify"
   ],
   "integrity.mcp_compliance": [
    "mcp-spec-validator/mcp_compliance_test",
@@ -5411,30 +5903,20 @@
   ],
   "media.speech": [
    "narrateai-mcp/generate_narration_script",
-   "narrateai-mcp/narrate_batch",
-   "narrateai-mcp/narrate_video_full",
+   "anytospeech-mcp/voice_clone",
    "blitzreels-mcp/generation_voiceover_create",
-   "narrateai-mcp/update_transcript",
    "anytospeech-mcp/podcast_from_file",
    "anytospeech-mcp/podcast_generate",
    "anytospeech-mcp/podcast_series_plan",
    "anytospeech-mcp/speech_to_speech",
-   "anytospeech-mcp/voice_clone",
    "anytospeech-mcp/voice_design_publish",
-   "narrateai-mcp/abandon_job",
-   "narrateai-mcp/batch_dub",
-   "narrateai-mcp/batch_generate_scripts",
-   "narrateai-mcp/continue_to_full_video",
-   "narrateai-mcp/dub_video_full",
-   "narrateai-mcp/generate_document",
-   "narrateai-mcp/get_job_result",
-   "narrateai-mcp/get_upload_url",
-   "narrateai-mcp/list_videos"
+   "narrateai-mcp/narrate_batch",
+   "narrateai-mcp/narrate_video_full"
   ],
   "media.transcription": [
+   "narrateai-mcp/transcribe_and_translate",
    "anytospeech-mcp/transcription_create",
    "anytospeech-mcp/transcription_summarize",
-   "narrateai-mcp/transcribe_and_translate",
    "anytospeech-mcp/translation_audio",
    "anytospeech-mcp/translation_image",
    "blitzreels-mcp/media_transcript_get",
@@ -5446,13 +5928,12 @@
    "anytospeech-mcp/speech_from_image",
    "anytospeech-mcp/speech_multi_speaker",
    "anytospeech-mcp/speech_synthesize",
-   "alpha-vantage-mcp/EARNINGS_CALL_TRANSCRIPT",
    "anytospeech-mcp/podcast_from_file",
    "anytospeech-mcp/podcast_generate",
    "anytospeech-mcp/podcast_series_plan",
    "anytospeech-mcp/speech_to_speech",
-   "anytospeech-mcp/voice_clone",
    "anytospeech-mcp/voice_design_publish",
+   "equibles-mcp/GetInvestorEventTranscript",
    "narrateai-mcp/abandon_job",
    "narrateai-mcp/batch_dub",
    "narrateai-mcp/batch_generate_scripts",
@@ -5564,20 +6045,20 @@
    "apollo-mcp/apollo_people_bulk_match"
   ],
   "people.exposure": [
+   "databroker-optout-mcp/footprint_google_dork",
    "databroker-optout-mcp/footprint_removal_status",
    "databroker-optout-mcp/footprint_verify_removals",
    "databroker-optout-mcp/footprint_broker_remove",
+   "databroker-optout-mcp/footprint_exposure_report",
    "databroker-optout-mcp/footprint_get_broker",
    "databroker-optout-mcp/footprint_list_brokers",
    "databroker-optout-mcp/footprint_status",
    "databroker-optout-mcp/footprint_add_person",
    "databroker-optout-mcp/footprint_broker_check",
    "databroker-optout-mcp/footprint_dark_web_monitor",
-   "databroker-optout-mcp/footprint_google_dork",
    "databroker-optout-mcp/footprint_list_persons",
    "databroker-optout-mcp/footprint_breach_check",
    "databroker-optout-mcp/footprint_broker_stats",
-   "databroker-optout-mcp/footprint_exposure_report",
    "databroker-optout-mcp/footprint_get_person",
    "databroker-optout-mcp/footprint_protect",
    "databroker-optout-mcp/footprint_scan",
@@ -5651,17 +6132,18 @@
    "legismcp/list-house-votes",
    "legismcp/list-recent-bills",
    "legismcp/govinfo-bill-text",
-   "legismcp/recent-summaries",
-   "legismcp/congress-summary",
-   "legismcp/list-committees",
    "legismcp/list-enacted-laws",
+   "legismcp/congress-summary",
+   "legismcp/recent-summaries",
+   "legismcp/list-committees",
    "legismcp/subresource",
    "legismcp/list-hearings",
    "legismcp/member-search",
-   "legismcp/trending-bills",
    "legismcp/member-details",
+   "legismcp/trending-bills",
    "legismcp/list-nominations",
-   "legismcp/daily-congressional-record"
+   "legismcp/daily-congressional-record",
+   "equibles-mcp/SearchCongressMembers"
   ],
   "research.academic_search": [
    "paperguide-api/search"
@@ -5669,21 +6151,22 @@
   "research.biomedical": [
    "pubmed-mcp/pubmed_search_articles",
    "pubmed-mcp/pubmed_fetch_articles",
-   "pubmed-mcp/pubmed_spell_check",
-   "pubmed-mcp/pubmed_europepmc_search",
    "pubmed-mcp/pubmed_fetch_fulltext",
+   "pubmed-mcp/pubmed_europepmc_search",
+   "pubmed-mcp/pubmed_spell_check",
+   "pubmed-mcp/pubmed_europepmc_fetch",
    "pubmed-mcp/pubmed_format_citations",
    "pubmed-mcp/pubmed_convert_ids",
    "pubmed-mcp/pubmed_find_related",
    "pubmed-mcp/pubmed_lookup_citation",
    "pubmed-mcp/pubmed_lookup_mesh",
-   "world-intel-mcp/intel_disease_outbreaks",
-   "pubmed-mcp/pubmed_europepmc_fetch"
+   "world-intel-mcp/intel_disease_outbreaks"
   ],
   "research.citations": [
    "google-scholar-mcp/get_author_profile",
    "google-scholar-mcp/get_citations",
    "google-scholar-mcp/search_author",
+   "arxiv-mcp/citation_graph",
    "google-scholar-mcp/advanced_search",
    "google-scholar-mcp/download_paper",
    "google-scholar-mcp/get_related_articles",
@@ -5716,18 +6199,19 @@
   ],
   "safety.telemetry": [
    "shadowbroker-mcp/find_flights",
-   "shadowbroker-mcp/find_ships",
-   "shadowbroker-mcp/get_entity_profile",
-   "shadowbroker-mcp/get_telemetry",
-   "shadowbroker-mcp/correlate_entity",
    "shadowbroker-mcp/find_entity",
+   "shadowbroker-mcp/get_entity_profile",
+   "shadowbroker-mcp/correlate_entity",
    "shadowbroker-mcp/get_entity_trail",
    "shadowbroker-mcp/track_entity",
-   "shadowbroker-mcp/get_slow_telemetry",
+   "shadowbroker-mcp/find_ships",
+   "shadowbroker-mcp/get_telemetry",
    "shadowbroker-mcp/entity_expand",
+   "shadowbroker-mcp/get_slow_telemetry",
    "shadowbroker-mcp/place_pin",
    "shadowbroker-mcp/search_telemetry",
    "shadowbroker-mcp/show_satellite",
+   "worldmonitor/get_maritime_activity",
    "worldmonitor/search_flights",
    "shadowbroker-mcp/add_watch",
    "shadowbroker-mcp/brief_area",
@@ -5790,9 +6274,9 @@
    "shadowbroker-mcp/update_layer",
    "shadowbroker-mcp/watch_area",
    "shadowbroker-mcp/what_changed",
-   "worldmonitor/search_flight_prices_by_date",
    "world-intel-mcp/intel_military_flights",
-   "world-intel-mcp/intel_vessel_snapshot"
+   "world-intel-mcp/intel_vessel_snapshot",
+   "worldmonitor/search_flight_prices_by_date"
   ],
   "social.research": [
    "news-fact-checker-mcp/get_trending_topics",
@@ -5804,10 +6288,10 @@
   "threat.monitoring": [
    "worldmonitor/get_natural_disasters",
    "worldmonitor/get_conflict_events",
+   "world-intel-mcp/intel_unrest_events",
    "worldmonitor/get_population_exposure",
    "world-intel-mcp/intel_disaster_alerts",
    "worldmonitor/get_infrastructure_status",
-   "world-intel-mcp/intel_unrest_events",
    "worldmonitor/get_country_coverage",
    "worldmonitor/get_signal_convergence",
    "worldmonitor/extract_entities",
@@ -5822,6 +6306,7 @@
    "worldmonitor/get_news_clusters",
    "worldmonitor/get_test_site_seismicity",
    "worldmonitor/search_intel_history",
+   "world-intel-mcp/intel_disease_outbreaks",
    "world-intel-mcp/intel_earthquakes",
    "world-intel-mcp/intel_internet_outages",
    "world-intel-mcp/intel_nav_warnings",
@@ -5847,10 +6332,7 @@
    "worldmonitor/get_forecast_predictions",
    "worldmonitor/get_forecast_scorecard",
    "worldmonitor/get_intel_timeline",
-   "worldmonitor/get_maritime_activity",
    "worldmonitor/get_market_data",
-   "worldmonitor/get_military_posture",
-   "worldmonitor/get_military_surge",
    "worldmonitor/get_mineral_production",
    "worldmonitor/get_news_intelligence",
    "worldmonitor/get_positive_events",
@@ -5982,6 +6464,7 @@
    "exa-mcp/get_code_context_exa",
    "search1api-mcp/news",
    "search1api-mcp/search",
+   "shadowbroker-mcp/osint_sweep",
    "exa-mcp/agent_run",
    "exa-mcp/crawling_exa",
    "exa-mcp/deep_researcher_check",
@@ -6001,8 +6484,7 @@
    "rtrvr-mcp/replay_workflow",
    "shadowbroker-mcp/osint_lookup",
    "shadowbroker-mcp/osint_tools",
-   "world-intel-mcp/intel_semantic_search",
-   "shadowbroker-mcp/osint_sweep"
+   "world-intel-mcp/intel_semantic_search"
   ],
   "wiki.internal": [
    "bookstack-mcp/get_attachments",

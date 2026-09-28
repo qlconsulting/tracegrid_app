@@ -126,7 +126,17 @@ class BuildTest(unittest.TestCase):
         without = build.build({}, self.capabilities, {}, self.registry, {}, {}, self.doctrine, {})
         self.assertEqual(build.lexicon_rows(with_tools), build.lexicon_rows(without))
         self.assertTrue(with_tools.candidates, "tool terms become review candidates instead")
-        self.assertTrue(all(entry.status in ("curated", "doctrine", "reviewed", "calibrated") for entry in with_tools.kept))
+        self.assertTrue(all(entry.status in ("curated", "doctrine", "reviewed", "calibrated", "documented") for entry in with_tools.kept))
+
+    def test_documentation_vocabulary_comes_only_from_the_reviewed_file_and_only_adds_words(self) -> None:
+        saved = {(entry.term, entry.capability): entry for entry in build.build({}, self.capabilities, {}, self.registry, {}, {}, self.doctrine, {}).kept}
+        documented = saved[("aircraft registration", "safety.telemetry")]
+        self.assertEqual((documented.status, set(documented.ratings)), ("documented", {"documentation", "specificity"}))
+        without = build.build({}, self.capabilities, {}, self.registry, {}, {}, self.doctrine, {}, documentation=[])
+        self.assertNotIn(("aircraft registration", "safety.telemetry"), {(entry.term, entry.capability) for entry in without.kept})
+        proposed = [{"term": "assault", "capability": "fin.news"}, {"term": "osint", "capability": "fin.news"}, {"term": "tail number", "capability": "safety.telemetry"}]
+        self.assertEqual(build.documentation_terms(proposed, self.capabilities, self.doctrine, {}), {"tail number": {"safety.telemetry": build.DOCUMENTATION_RATING}},
+                         "a curated seed or a doctrinal term is never placed again")
 
     def test_doctrine_joins_as_a_rater_and_rejects_unknown_capabilities(self) -> None:
         by_pair = {(entry.term, entry.capability): entry for entry in self.kept}
