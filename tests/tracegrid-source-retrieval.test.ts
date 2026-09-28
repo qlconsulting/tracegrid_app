@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { randomUUID, generateKeyPairSync, sign } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { seedCommit } from './storage-fixtures';
 import { controlledLearning } from './learning-fixtures';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
@@ -12,9 +12,8 @@ import { retrievePublicSource, RecoverableSourceError } from '../lib/tracegrid/s
 import { browserSourceResponseSchema, savedBrowserSourceResponseSchema, type SourceProvider } from '../lib/tracegrid/source-retrieval/contracts';
 import { selectPublicReader, publicReadArguments, parseBrowserPage, extractPageHtml } from '../lib/tracegrid/source-retrieval/readers';
 import { publicSourceUrl, inspectPublicSource, resolvePublicSource } from '../lib/tracegrid/source-retrieval/url';
-import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, PROTOCOL, sourceSchema } from '../lib/tracegrid/conductor/contracts';
-import { createConductorHandler } from '../lib/tracegrid/conductor/handler';
-import type { createConductorService } from '../lib/tracegrid/conductor/service';
+import { PROTOCOL, sourceSchema } from '../lib/tracegrid/conductor/contracts';
+import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { administrator } from './runtime-fixtures';
 import { projectedSource } from '../lib/tracegrid/source-retrieval/store';
 import { readerFixture } from './source-reader-fixtures';
@@ -23,7 +22,7 @@ import { authorizeTask } from '../lib/tracegrid/runtime/engine';
 import { intakeCapabilityReview } from '../lib/tracegrid/intake/capabilities';
 import { emptyMission } from '../lib/tracegrid/intelligence-types';
 import { publicIntakeError,publicRetrievalNotice } from '../lib/tracegrid/intake/public-status';
-const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
+const caller=traceGridCaller(administrator);
 const url='https://news.example.org/article';
 const text='The city transit agency published a public report about ferry service in Seattle. The report describes planned maintenance and alternate routes for residents during September 2026.';
 function environment(options:{direct?:typeof retrievePublicSource;fail?:SourceProvider[];timeout?:SourceProvider;revocation?:boolean;malformed?:unknown;realSelection?:boolean;invocationMs?:number;extraReaders?:boolean}={}) {
@@ -61,11 +60,13 @@ test('historical source recovery cannot hide the saved agent roster or rewrite i
 });
 test('historical display still rejects duplicate providers, invalid provenance and continued uncertain attempts',()=>{
  const env=environment();const attempt={provider:'notte' as const,status:'indeterminate' as const,connectionId:'c',toolId:'t',agentId:'a3',taskId:'task',invocationId:'invocation',startedAt:new Date().toISOString()};
- const response={protocol:'stratsight-conductor-v1' as const,requestId:randomUUID(),status:'indeterminate' as const,blockers:['Unconfirmed historical outcome'],attempts:[attempt]};
+ const response={protocol:PROTOCOL,requestId:randomUUID(),status:'indeterminate' as const,blockers:['Unconfirmed historical outcome'],attempts:[attempt]};
  assert.equal(savedBrowserSourceResponseSchema.safeParse(response).success,true);
  for(const attempts of [[{provider:'notte',status:'indeterminate'}],[{provider:'notte',status:'unavailable'},{provider:'notte',status:'unavailable'}],[attempt,{provider:'rtrvr',status:'unavailable'}]])assert.equal(savedBrowserSourceResponseSchema.safeParse({...response,attempts}).success,false);
  const record={id:'source-historical',caller,bodyDigest:'historical',url,token:randomUUID(),createdAt:new Date().toISOString(),deadline:new Date().toISOString(),settled:false,taskIds:[],agentIds:[],dispatchedTasks:[],response};
  assert.equal(projectedSource(env.state,record).attempts[0].invocationId,'invocation');
+ const earlier={...record,response:{...response,protocol:'tracegrid-conductor-v0'}} as unknown as typeof record;
+ assert.equal(projectedSource(env.state,earlier).protocol,PROTOCOL,'saved records with an earlier version tag project with the current one');
  assert.equal(env.calls.length,0);
 });
 
@@ -149,12 +150,10 @@ test('wire provenance rejects invented success and strict mission sources preser
  const env=environment();const result=await retrieve(env);const source={...result.source,kind:'url',extractionMethod:'tracegrid-browser',inputPurpose:'source-material',browserRetrieval:{requestId:result.requestId,attempts:result.attempts}};assert.deepEqual(sourceSchema.parse(source),source);assert(!sourceSchema.safeParse({...source,browserRetrieval:undefined}).success);assert(!sourceSchema.safeParse({...source,unexpected:'instruction'}).success);
  assert(!browserSourceResponseSchema.safeParse({...result,attempts:[{provider:'notte',status:'succeeded'}]}).success);assert(!browserSourceResponseSchema.safeParse({...result,status:'failed',source:undefined}).success);assert(!browserSourceResponseSchema.safeParse({...result,attempts:[{...result.attempts[0],provider:'notte'}]}).success);
 });
-test('retrieve-source uses the original raw-body signature boundary and never enters submit',async()=>{
- const env=environment();const keys=generateKeyPairSync('ed25519');const publicKey=keys.publicKey.export({type:'spki',format:'pem'}).toString();let submitted=0;
- const service={retrieveSource:env.service.retrieve,submit:async()=>{submitted++;throw Error('No mission');}} as unknown as ReturnType<typeof createConductorService>;const handler=createConductorHandler(service,()=>publicKey);
- const body=JSON.stringify({protocol:PROTOCOL,action:'retrieve-source',requestId:randomUUID(),url});const timestamp=String(Date.now());const signature=sign(null,Buffer.from(`${timestamp}\nPOST\n/api/conductor\n${body}`),keys.privateKey).toString('base64url');const headers={'Content-Type':'application/json','x-stratsight-app':CALLER_APP,'x-stratsight-base':CALLER_BASE,'x-stratsight-timestamp':timestamp,'x-stratsight-signature':signature};
- assert.equal((await handler(new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers,body}))).status,200);assert.equal(submitted,0);
- for(const request of [new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers,body:body+' '}),new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers:{...headers,origin:'https://stratsight.example.org'},body})])assert.equal((await handler(request)).status,request.headers.has('origin')?403:401);
+test('source retrieval accepts only a signed-in TraceGrid caller and never starts a mission',async()=>{
+ const env=environment();const result=await retrieve(env);assert.equal(result.protocol,PROTOCOL);assert.equal(result.status,'retrieved');
+ assert.equal(env.state.conductorRuns?.length??0,0);
+ for(const foreign of [{...caller,appId:'app-elsewhere'},{...caller,subject:'app:elsewhere'}])await assert.rejects(()=>env.service.retrieve(foreign,randomUUID(),'other-body',url),{status:403});
  assert.equal(env.calls.length,1);
 });
 

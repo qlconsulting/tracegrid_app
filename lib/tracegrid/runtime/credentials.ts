@@ -16,8 +16,7 @@ export class TeableCredentialVault implements CredentialVault {
   sealMcpToken(accessToken: string, connectionId: string, endpoint: string) {
     return this.mcpTokens.seal(accessToken, connectionId, endpoint);
   }
-  private async assertGrant(credential: Exclude<Credential, { kind: "none" | "oauth" | "worker" }>) {
-    if (!aliasSchema.safeParse(credential.alias).success) throw new RuntimeFailure("authentication_required", "Use a valid app-granted credential alias.", 401);
+  private async grants() {
     const { baseUrl, token, appId } = getConfig();
     if (appId !== TRACEGRID_APP_ID) throw new RuntimeFailure("authentication_required", "Credential access is restricted to this TraceGrid app.", 401);
     const response = await fetch(`${baseUrl}/api/credential/resource/app/${TRACEGRID_APP_ID}`, {
@@ -25,8 +24,19 @@ export class TeableCredentialVault implements CredentialVault {
     });
     if (!response.ok) throw new RuntimeFailure("authentication_required", "The app could not verify its credential grant. Authorize this TraceGrid app through the secure Teable flow.", 401);
     const parsed = bindingsSchema.safeParse(await response.json());
+    return parsed.success ? parsed.data.grants : null;
+  }
+  private async assertGrant(credential: Exclude<Credential, { kind: "none" | "oauth" | "worker" }>) {
+    if (!aliasSchema.safeParse(credential.alias).success) throw new RuntimeFailure("authentication_required", "Use a valid app-granted credential alias.", 401);
+    const grants = await this.grants();
     const expectedType = credential.kind === "secret" ? "secret" : "connection";
-    if (!parsed.success || !parsed.data.grants.some(grant => grant.alias === credential.alias && grant.credentialType === expectedType)) throw new RuntimeFailure("authentication_required", "This credential is not granted to TraceGrid. Another app's or user's account does not grant access here.", 401);
+    if (!grants?.some(grant => grant.alias === credential.alias && grant.credentialType === expectedType)) throw new RuntimeFailure("authentication_required", "This credential is not granted to TraceGrid. Another app's or user's account does not grant access here.", 401);
+  }
+  /** Names of the secrets granted to this app. Values stay in the app runtime and are never returned. */
+  async grantedSecretAliases(): Promise<string[]> {
+    const grants = await this.grants();
+    if (!grants) throw new RuntimeFailure("authentication_required", "The app could not read its credential grants. Authorize this TraceGrid app through the secure Teable flow.", 401);
+    return [...new Set(grants.filter(grant => grant.credentialType === "secret").map(grant => grant.alias))].sort();
   }
   async resolve(credential: Credential) {
     if (credential.kind === "none") return { headers: {}, secretValues: [] };

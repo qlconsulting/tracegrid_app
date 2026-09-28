@@ -5,6 +5,8 @@ const text = (maxLength = 200): JsonObject => ({ type: 'string', minLength: 1, m
 const boolean = { type: 'boolean' };
 const teamId = text();
 const status = { type: 'string', enum: ['New Lead', 'Contacted', 'Responded', 'Meeting Scheduled', 'Proposal Sent', 'Closed - Won', 'Closed - Lost'] };
+/** The website audit runs for about three minutes, longer than a TraceGrid request allows, so it stays disabled. */
+export const SITEBEACON_AUDIT_PATH = '/api/ai/website-audit';
 function tool(remoteName: string, title: string, method: ApiBinding['method'], path: string, properties: JsonObject, required: string[], effect: ApiTool['effect'], pathKeys?: string[]): ApiTool {
   return { remoteName, title, inputSchema: { type: 'object', properties, required, additionalProperties: false }, effect, approvedForHarmlessTest: remoteName === 'account',
     api: { method, path, queryKeys: method === 'GET' ? Object.keys(properties).filter(key => !pathKeys?.includes(key)) : [], sendJsonBody: method !== 'GET', ...(pathKeys ? { pathKeys } : {}) } };
@@ -25,6 +27,6 @@ export function siteBeaconTools(): ApiTool[] {
     tool('find-contact', 'Find contact and draft outreach · 1–2 credits', 'POST', '/api/outreach/find-contact', { leadId: text(), category: text(500), city: text(500), teamId, force: boolean }, ['leadId'], 'unknown'),
     tool('set-lead-status', 'Record outreach status or permanent suppression · free', 'POST', '/api/outreach/status', { leadId: text(), action: { type: 'string', enum: ['sent', 'replied', 'no-thanks', 'clear'] } }, ['leadId', 'action'], 'write'),
     tool('ai-visibility', 'AI visibility · 3 credits per category, city and language', 'POST', '/api/outreach/aivis', { category: text(500), city: text(500), language: text(100), teamId }, ['category', 'city'], 'unknown'),
-    { ...tool('website-audit', 'Website audit · unavailable: requires a 3-minute worker', 'POST', '/api/ai/website-audit', { websiteUrl: { type: 'string', format: 'uri', maxLength: 2000 }, businessName: text(500), selectedContextId: text() }, ['websiteUrl', 'businessName', 'selectedContextId'], 'unknown'), available: false },
+    { ...tool('website-audit', 'Website audit · unavailable: runs longer than a TraceGrid request allows', 'POST', SITEBEACON_AUDIT_PATH, { websiteUrl: { type: 'string', format: 'uri', maxLength: 2000 }, businessName: text(500), selectedContextId: text() }, ['websiteUrl', 'businessName', 'selectedContextId'], 'unknown'), available: false },
   ];
 }

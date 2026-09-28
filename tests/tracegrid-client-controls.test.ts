@@ -22,7 +22,7 @@ test('customers receive activity without the catalog and cannot change connectio
  assert.equal(view.tasks[0].connectionId,'');assert.equal(view.tasks[0].toolId,'');
  for(const input of [{action:'check',connectionId:f.context.connection.id},{action:'delete-connection',connectionId:f.context.connection.id},{action:'grant',grant:{agentId:f.context.agent.id,connectionId:f.context.connection.id,toolId:f.context.tool.id,enabled:true}},{action:'configure-mcp',endpoint:'https://example.org/mcp',accessToken:'never-store-this'},{action:'set-tool-access',access:{scope:'provider:rtrvr',agentId:'a3',enabled:true}}])await assert.rejects(()=>runtime.command(input),{code:'permission_denied'});
  assert.equal(JSON.stringify(f.context),before);
- const setup=createProviderSetup({...f.store,approveOrigin:async()=>{throw Error('No mutation expected');}});
+ const setup=createProviderSetup({...f.store,approvedOrigins:async()=>[],approveOrigin:async()=>{throw Error('No mutation expected');}});
  await assert.rejects(()=>setup.list(customer),{code:'permission_denied'});await assert.rejects(()=>setup.install('pixeldrive-mcp',customer),{code:'permission_denied'});
  const admin=service(administrator);assert.equal((await admin.service.registry()).connections.length,1);
  assert.equal(administrativeView({...customer,role:'administrator'}),false);

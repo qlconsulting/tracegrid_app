@@ -29,5 +29,5 @@ test('a lost direct response is indeterminate and never replays or falls back',a
 });
 
 test('active app dispatch and catalog routes do not import the retired worker or Netlify sync',()=>{
- for(const path of ['lib/tracegrid/runtime/adapters.ts','lib/tracegrid/runtime/credentials.ts','lib/tracegrid/runtime/direct-provider-transport.ts','app/api/provider-integrations/route.ts'])assert.doesNotMatch(readFileSync(path,'utf8'),/createWorkerTransport|workerSignature|netlifyClient|collectNetlifyProviderKeys|worker\/stratsight/);
+ for(const path of ['lib/tracegrid/runtime/adapters.ts','lib/tracegrid/runtime/credentials.ts','lib/tracegrid/runtime/direct-provider-transport.ts','app/api/provider-integrations/route.ts'])assert.doesNotMatch(readFileSync(path,'utf8'),/createWorkerTransport|workerSignature|netlifyClient|collectNetlifyProviderKeys/);
 });

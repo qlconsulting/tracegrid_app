@@ -28,6 +28,7 @@ export function createAdapters(options: {
   /** Injection is only available to server composition/tests, never an HTTP request. */
   transportFactory?: TransportFactory;
 }): Record<"mcp" | "api" | "managed", ToolAdapter> {
+  const approvedOrigins = async () => typeof options.allowedOrigins === 'function' ? await options.allowedOrigins() : options.allowedOrigins;
   const transportFor = options.transportFactory ?? (async (connection, headers) => {
     const origins=typeof options.allowedOrigins==='function'?await options.allowedOrigins():options.allowedOrigins;
     return connection.credential.kind==='worker'?createDirectProviderTransport(connection,headers,origins):createSafeTransport(connection.endpoint,origins,headers);

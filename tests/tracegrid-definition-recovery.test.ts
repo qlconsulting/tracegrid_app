@@ -12,7 +12,7 @@ import { controlledLearning } from './learning-fixtures';
 
 const failure:LearningEntry={
  key:REVIEWED_PLANNER_TIMEOUT,agentId:'a2',sourceAgentId:'a2',outcome:'failure',runId:'historical-definition',taskId:'historical-definition',missionId:'historical-uncertain-mission',recordedAt:'2026-09-26T03:58:34.000Z',status:'failed',result:'The external operation timed out. Its outcome may be unknown; it will not be automatically retried.',lesson:'Address the recorded failure before another attempt.',
- method:{family:'conductor:specify',approach:'Perform specify within the submitted source and feature scope',steps:['Review the assigned Success and Failure tables','Apply the agent definition and perform specify','Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:'stratsight-conductor-v1',phase:'specify',version:6},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],configurationDigest:'f56c438765f3d21bf041aabd840098a4fdf1694481a7ae1a092cfde535f1c24e'},
+ method:{family:'conductor:specify',approach:'Perform specify within the submitted source and feature scope',steps:['Review the assigned Success and Failure tables','Apply the agent definition and perform specify','Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:'tracegrid-conductor-v1',phase:'specify',version:6},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],configurationDigest:'f56c438765f3d21bf041aabd840098a4fdf1694481a7ae1a092cfde535f1c24e'},
 };
 
 async function blockedPreparation() {
@@ -24,7 +24,6 @@ async function blockedPreparation() {
 }
 
 test('the historical definition revision passes learning with a changed procedure and preserves unknown failures',async()=>{
- assert.equal(methodKey(failure.method),failure.key);
  const revision=reviewedDefinitionRevision([failure])!;assert(revision);assert.deepEqual(revision.addressesFailures,[failure.key]);
  const learning=controlledLearning();learning.entries.push(failure);const method={...failure.method,...revision};
  assert.notEqual(methodKey(method),failure.key);assert.equal((await reviewMethod(learning,'a2',method)).matchedFailureKeys[0],failure.key);

@@ -6,7 +6,7 @@ export function administrativeView(actor: Identity) {
   return actor.role === 'administrator' && chosenAdministratorEmail(actor.email);
 }
 const technical = /^(connections?|tools?|toolIds?|toolBindings|remoteName|toolName|grants?|assignments|bindings|providerAccess|provider|providerId|connectionId|endpoint|credentials?|inputSchema|schemaDigest|executedSchemaDigest|configuration|configurationDigest|methodology|conductorMethodology|learningReview|conductorReview|encryptedToken|headers|arguments|parameters|code|script|html|system|doctrine|spec|api[-_]?key|access[-_]?token|refresh[-_]?token|password|secret|cookie|authorization|artifacts)$/i;
-const internalNames = /\b(?:Teable|Netlify|StratSight|AxiomForge|MCP|rtrvr|Notte|MiroMiro|Paperguide|CustomJS|Search1API|NarrateAI|Creator Insights|AnyToSpeech|Tracetify|Rival Ads|SiteBeacon|ViralSky|ChooseFlow|ScrapeCreators)\b/gi;
+const internalNames = /\b(?:Teable|Netlify|AxiomForge|MCP|rtrvr|Notte|MiroMiro|Paperguide|CustomJS|Search1API|NarrateAI|Creator Insights|AnyToSpeech|Tracetify|Rival Ads|SiteBeacon|ViralSky|ChooseFlow|ScrapeCreators)\b/gi;
 export function customerText(value: string): string {
   return value.replace(/```[\s\S]*?```/g, '[Technical details are available to the administrator.]')
     .replace(/https?:\/\/[^\s<>"']*(?:\.netlify\.app|\.teable\.(?:ai|app)|\/mcp\b)[^\s<>"']*/gi, '[internal service]')

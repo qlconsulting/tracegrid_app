@@ -2,6 +2,7 @@ import { providerDefinition, directProviderAuth } from '../provider-catalog';
 import { RuntimeFailure, type Connection } from './contracts';
 import { createSafeTransport, type SafeTransport } from './network';
 import { boundedBrowserTask, validDirectApiRequest } from './direct-provider-policy';
+import { SITEBEACON_AUDIT_PATH } from '../sitebeacon-contracts';
 
 /** Select the explicitly mapped app grant without changing the saved connection or its revision. */
 export function directProviderConnection(connection: Connection): Connection {
@@ -12,7 +13,7 @@ export function directProviderConnection(connection: Connection): Connection {
  return {...connection,credential:{kind:'worker',provider:provider.id,alias:connection.id,audience:connection.endpoint}};
 }
 
-/** Saved credentials retain their identity and grants; these providers now dispatch locally. */
+/** Every keyed provider dispatches from TraceGrid with its granted secret and only its reviewed operations. */
 export function createDirectProviderTransport(connection:Connection,headers:Record<string,string>,allowedOrigins:readonly string[],networkFactory= createSafeTransport):SafeTransport {
  const credential=connection.credential;
  if(credential.kind!=='worker')throw new RuntimeFailure('authentication_required','A registered provider credential is required.',401);
@@ -35,9 +36,12 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
    if(url.pathname!==new URL(provider.endpoint).pathname||url.search||!['GET','POST','DELETE'].includes(method))throw new RuntimeFailure('destination_blocked','Use the registered MCP endpoint and protocol methods.',400);
    if(method==='POST'){
     let rpc;try{rpc=JSON.parse(body??'');}catch{throw new RuntimeFailure('invalid_arguments','Send a valid MCP protocol request.',400);}
-    if(rpc?.jsonrpc!=='2.0'||!['initialize','notifications/initialized','tools/list','tools/call','ping','notifications/cancelled'].includes(rpc.method))throw new RuntimeFailure('invalid_arguments','Use a reviewed MCP protocol operation.',400);
+    // A reply to a server-initiated request, such as a ping, carries an id and a result or error and no method.
+    const reply=rpc&&typeof rpc==='object'&&!Array.isArray(rpc)&&rpc.jsonrpc==='2.0'&&rpc.method===undefined&&'id' in rpc&&('result' in rpc||'error' in rpc);
+    if(!reply&&(rpc?.jsonrpc!=='2.0'||!['initialize','notifications/initialized','tools/list','tools/call','ping','notifications/cancelled'].includes(rpc.method)))throw new RuntimeFailure('invalid_arguments','Use a reviewed MCP protocol operation.',400);
    }else if(body)throw new RuntimeFailure('invalid_arguments','This protocol method does not accept a body.',400);
   }else {
+   if(provider.id==='sitebeacon-api'&&url.pathname===SITEBEACON_AUDIT_PATH)throw new RuntimeFailure('tool_unavailable','SiteBeacon website audits run for about three minutes, longer than a TraceGrid request allows, and are not enabled.',409);
    if(!validDirectApiRequest(provider.id,url,method,body))throw new RuntimeFailure('invalid_arguments','The request does not match its reviewed provider operation contract.',400);
    if(provider.id==='rtrvr-api'&&body)body=boundedBrowserTask(body);
   }

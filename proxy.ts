@@ -6,8 +6,6 @@ import { SESSION_REQUIRED_MESSAGE } from './lib/tracegrid/api-response';
 import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSessionToken } from "./lib/tracegrid/preview-session";
 import { findEnabledListedUser } from "./lib/tracegrid/runtime/listed-user";
 
-import { isConductorMachineRoute } from './lib/tracegrid/conductor/path';
-
 const SESSION_COOKIE = "app_session";
 
 const PUBLIC_PATHS = [
@@ -41,9 +39,6 @@ function redirectToLogin(request: NextRequest) {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-
-  // Only this exact route authenticates its own pinned, signed machine requests.
-  if (isConductorMachineRoute(pathname)) return NextResponse.next();
 
   if (AUTH_PROVIDERS.length === 0) {
     return NextResponse.next();

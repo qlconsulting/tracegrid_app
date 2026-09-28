@@ -55,6 +55,6 @@ The four existing TypeScript errors are:
 
 No live mission, paid provider collection, model generation, Netlify sync, new credential, grant, or operational record was created by these checks. The browser mutation scenarios used controlled responses; they verify the interface and do not establish live provider or AI success. Existing history was read without replaying operations.
 
-Search1API, Rival Ads, and AnyToSpeech worker changes are captured as source, but require a separate deployment to the existing strats-sight worker and authenticated checks before live use. This review did not publish either app or deploy Netlify. Full collection → validation → consolidation → independent QA remains unverified.
+Search1API, Rival Ads, and AnyToSpeech changes were captured as source and needed a separate deployment and authenticated checks before live use. This review did not publish the app or deploy anything. Full collection → validation → consolidation → independent QA remains unverified.
 
 Persistence remains Teable cloud with process-memory retention for pending failed commits. No persistent local recovery directory or Cloudfilt integration was configured.

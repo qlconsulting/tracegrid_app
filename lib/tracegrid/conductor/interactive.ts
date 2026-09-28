@@ -55,7 +55,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
   const task=flow?.awaitingApproval?state.tasks.find(task=>task.id===flow.taskId):undefined;
   const tool=state.tools.find(tool=>tool.id===task?.toolId);const connection=state.connections.find(connection=>connection.id===task?.connectionId);
   return {
-    run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:record.mission?'TraceGrid':'StratSight',
+    run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:'TraceGrid',
     execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
     planReview:reviewForRecord(record,state)??null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},

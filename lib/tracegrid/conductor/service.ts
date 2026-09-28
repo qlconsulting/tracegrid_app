@@ -102,7 +102,7 @@ export function verifyConsolidation(input:ConductorInput,evidence:{id:string;tex
   try{validateFormattedReport(input.missionRequest.expectedDeliverable,result.formattedReport,ids,evidence.map(item=>item.text??'').join('\n'),missionText);}catch(error){throw new RuntimeFailure('unavailable',error instanceof Error?error.message:'The report format could not be verified.',409);}return result;
 }
 
-/** Signed intake shares the interactive planning stages and always stops for human acceptance. */
+/** Programmatic submission shares the interactive planning stages and always stops for human acceptance. */
 export function createConductorService({store,clients,adapters,readCommandPage}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage}) {
   const capabilities=async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers());
   async function submit(caller:Caller,requestId:string,bodyDigest:string,input:ConductorInput) {

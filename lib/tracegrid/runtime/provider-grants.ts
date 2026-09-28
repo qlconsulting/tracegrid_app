@@ -11,5 +11,5 @@ export async function grantedProviderSecrets(): Promise<string[]> {
   const response = await fetch(`${baseUrl}/api/credential/resource/app/${TRACEGRID_APP_ID}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new RuntimeFailure('unavailable', 'Credential grant metadata is unavailable.', 503);
   const parsed = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.string() })) }).parse(await response.json());
-  return parsed.grants.filter(item => item.credentialType === 'secret' && !/^(TEABLE_|TRACEGRID_|STRATSIGHT_|AXIOMFORGE_|AXIOM_FORGE_|MCP_TOKEN_|NETLIFY_)/.test(item.alias)).map(item => item.alias).sort();
+  return parsed.grants.filter(item => item.credentialType === 'secret' && !/^(TEABLE_|TRACEGRID_|AXIOMFORGE_|AXIOM_FORGE_|MCP_TOKEN_|NETLIFY_)/.test(item.alias)).map(item => item.alias).sort();
 }

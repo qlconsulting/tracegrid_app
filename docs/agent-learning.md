@@ -1,6 +1,6 @@
 # Mandatory agent learning
 
-All existing execution paths use mandatory learning: stored MCP/API/managed-tool tasks, harmless tests, Mission Conductor plan/briefing generation, and the bounded StratSight receiver's per-agent definition, reasoning, validation and QA stages. Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block dispatch. There is no disable switch.
+All existing execution paths use mandatory learning: stored MCP/API/managed-tool tasks, harmless tests, Mission Conductor plan/briefing generation, and the Mission Conductor's per-agent definition, reasoning, validation and QA stages. Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block dispatch. There is no disable switch.
 
 ## Storage and methodology identity
 
@@ -18,7 +18,7 @@ Mission Conductor reviews all pairs and retains its own assignment-method outcom
 
 Both tables are paginated in full before execution, without a recent-history cutoff. Persisted review receipts record time, counts, repository hash, matched success and addressed failures. Full records are passed to the execution context but are not duplicated into every journal snapshot. Immediately before a tool dispatch, the runtime repeats authorization and learning review. Exact previously failed methods are blocked, even if they also succeeded. Related failures require changed procedure/configuration/contract, a reason, and all relevant failure keys. The Success & Failure tab provides the revision form.
 
-New agents must have their table pair provisioned before they can run. Mission Conductor performs plan/briefing generation; the [StratSight receiver](stratsight-conductor-receiver.md) also runs scoped specialist cognition and QA with per-run AxiomForge definitions. Signed machine storage authorization remains distinct from administrator identity, and its learning reads are explicitly scoped to the assigned agent. There is no background autonomous mission scheduler.
+New agents must have their table pair provisioned before they can run. Mission Conductor performs plan/briefing generation and also runs scoped specialist cognition and QA with per-run AxiomForge definitions. Conductor storage authorization remains distinct from administrator identity, and its learning reads are explicitly scoped to the assigned agent. There is no background autonomous mission scheduler.
 
 ## Atomic outcomes and recovery
 

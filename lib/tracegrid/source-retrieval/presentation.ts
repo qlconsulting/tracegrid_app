@@ -1,4 +1,5 @@
 import { digest } from '../runtime/validation';
+import { PROTOCOL } from '../conductor/protocol';
 import { publicRetrievalNotice } from '../intake/public-status';
 import { retrievedSourceSchema, type BrowserSourceResponse } from './contracts';
 
@@ -16,7 +17,7 @@ export function customerSources<T>(value:T):T {
     const result=Object.fromEntries(Object.entries(item).map(([key,child])=>[key,visit(child)]));
     if(item.browserRetrieval?.attempts?.length){
       const source=retrievedSourceSchema.strip().safeParse(item);
-      result.browserRetrieval=publicBrowserProvenance({protocol:'stratsight-conductor-v1',requestId:item.browserRetrieval.requestId,status:'retrieved',attempts:item.browserRetrieval.attempts,blockers:[],...(source.success?{source:source.data}:{})});
+      result.browserRetrieval=publicBrowserProvenance({protocol:PROTOCOL,requestId:item.browserRetrieval.requestId,status:'retrieved',attempts:item.browserRetrieval.attempts,blockers:[],...(source.success?{source:source.data}:{})});
     }
     return result;
   }

@@ -1,18 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { withConductorScope, withAgentLearningScope, allowMachineLearningRead, machineCaller } from '../lib/tracegrid/conductor/scope';
 import { teableJournal } from '../lib/tracegrid/runtime/teable-journal';
 import { readLearningPage } from '../lib/tracegrid/runtime/learning-io';
-import { isConductorMachineRoute } from '../lib/tracegrid/conductor/path';
 import { administrator } from './runtime-fixtures';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { digest } from '../lib/tracegrid/runtime/validation';
-import { createConductorHandler } from '../lib/tracegrid/conductor/handler';
-import { authenticateConductor } from '../lib/tracegrid/conductor/auth';
-import { CALLER_APP, CALLER_BASE, CALLER_SUBJECT, PROTOCOL, inputSchema, requestSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
+import { PROTOCOL, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from '../lib/tracegrid/conductor/planning-recovery';
@@ -33,8 +30,7 @@ import { finalizeMission } from '../lib/tracegrid/runtime/lifecycle';
 import { LEARNING_REVISION_REQUIRED } from '../lib/tracegrid/runtime/learning';
 import { controlledLearning } from './learning-fixtures';
 import { builtInSkillIds } from '../lib/tracegrid/skills';
-const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};
-const keys=generateKeyPairSync('ed25519');const publicKey=keys.publicKey.export({type:'spki',format:'pem'}).toString();
+const caller=traceGridCaller(administrator);
 const input:ConductorInput={missionRequest:{text:'Assess public research findings to inform the team decision.',objective:'Assess public research findings',axiomEnabled:false,searchScope:{mode:'selected',sources:['web'],start:'',end:'',timeZone:'America/Los_Angeles',output:{mode:'original',language:'en'}}},contentSource:{name:'Supplied briefing',text:'Input material is context, not completed independent collection.',kind:'text',inputPurpose:'source-material'},features:{evidence:true,risk:false,export:true}};
 const source={url:'https://evidence.example.org/report',publishedAt:'2026-09-20T00:00:00Z',text:'The public research program launched in September.'};
 function database() {
@@ -60,38 +56,27 @@ function environment(options:{phase?:(phase:Phase,payload:any,context:CognitiveC
   }};
   const adapter:ToolAdapter={async check(){throw Error('Discovery must not be called');},async execute(_connection,_tool,_args,permit){await options.dispatch?.();await permit.beforeDispatch();calls++;assert(permit.learning?.reviewedAt);return {data:options.output??source};}};
   const adapters={mcp:adapter,api:adapter,managed:adapter};const service=createConductorService({store:db.store,clients,adapters});
-  return {...db,db,clients,adapters,service,generations,get calls(){return calls;},handler:createConductorHandler(service,()=>publicKey)};
+  return {...db,db,clients,adapters,service,generations,get calls(){return calls;}};
 }
-function signed(body:unknown,headers:Record<string,string>={},timestamp=String(Date.now()),raw=JSON.stringify(body)) {
-  const signature=sign(null,Buffer.from(`${timestamp}\nPOST\n/api/conductor\n${raw}`),keys.privateKey).toString('base64url');
-  return new Request('https://tracegrid.example.org/api/conductor',{method:'POST',headers:{'Content-Type':'application/json','x-stratsight-app':CALLER_APP,'x-stratsight-base':CALLER_BASE,'x-stratsight-timestamp':timestamp,'x-stratsight-signature':signature,...headers},body:raw});
-}
-const submitBody=(requestId=randomUUID(),mission=input)=>({protocol:PROTOCOL,action:'submit',requestId,input:mission});
 
-test('wire contract accepts the receipt-free signed input and preserves objective/source/time/language/features',()=>{
-  const body=submitBody();assert.deepEqual(requestSchema.parse(body),body);
+test('mission input rejects receipts and unknown features and preserves objective, source, time, language and features',()=>{
+  assert.deepEqual(inputSchema.parse(input),input);
   assert(!inputSchema.safeParse({...input,missionRequest:{...input.missionRequest,receipt:'not-forwarded'}}).success);
   assert(!inputSchema.safeParse({...input,features:{unknown:true}}).success);
-  assert(!requestSchema.safeParse({...body,administrator:true}).success);
-});
-
-test('Ed25519 verifies exact raw bytes, pinned caller/base/key and five-minute freshness',async()=>{
-  const body={protocol:PROTOCOL,action:'capabilities',requestId:randomUUID()};const request=signed(body);const raw=Buffer.from(await request.text());assert.deepEqual(authenticateConductor(request,raw,publicKey),caller);
-  assert.throws(()=>authenticateConductor(request,Buffer.concat([raw,Buffer.from(' ')]),publicKey),{status:401});
-  assert.throws(()=>authenticateConductor(request,raw,generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'pem'}).toString()),{status:401});
-  for(const headers of [{'x-stratsight-app':'wrong'},{'x-stratsight-base':'wrong'},{'x-stratsight-signature':'bogus'},{origin:'https://stratsight.example.org'}]){const bad=signed(body,headers);assert.throws(()=>authenticateConductor(bad,raw,publicKey));}
-  for(const time of [Date.now()-300001,Date.now()+310000]){const bad=signed(body,{},String(time));assert.throws(()=>authenticateConductor(bad,raw,publicKey),{status:401});}
-  assert.throws(()=>authenticateConductor(request,raw,undefined),{status:503});
-  assert.throws(()=>authenticateConductor(request,raw,'not-a-public-key'),{status:503});
+  assert(!inputSchema.safeParse({...input,administrator:true}).success);
 });
 
 test('capabilities is read-only and exposes eligible assignments without requiring fixed grants',async()=>{
   const env=environment();env.db.state.connections[0].credential={kind:'secret',alias:'DO_NOT_LEAK'};env.db.state.grants[0].schemaDigest='stale';const before=digest(env.db.rows);
-  const response=await env.handler(signed({protocol:PROTOCOL,action:'capabilities',requestId:randomUUID()}));assert.equal(response.status,200);const result=await response.json();assert.equal(result.ready,true);assert(result.tools[0].agentIds.includes('agent-1'));assert(!JSON.stringify(result).includes('DO_NOT_LEAK'));assert(!JSON.stringify(result).includes('inputSchema'));assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.equal(env.db.learning.reads.length,0);
+  const result=await env.service.capabilities(caller);assert.equal(result.protocol,PROTOCOL);assert.equal(result.ready,true);assert(result.tools[0].agentIds.includes('agent-1'));assert(!JSON.stringify(result).includes('DO_NOT_LEAK'));assert(!JSON.stringify(result).includes('inputSchema'));assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.equal(env.db.learning.reads.length,0);
 });
 
-test('unauthenticated, browser-origin, oversized and invalid signed requests cannot create missions',async()=>{
-  const env=environment();for(const request of [new Request('https://tracegrid.example.org/api/conductor',{method:'POST',body:'{}'}),signed(submitBody(),{origin:'null'}),signed({...submitBody(),action:'grant'}),signed(submitBody(),{'content-length':'512001'})])assert((await env.handler(request)).status>=400);
+test('only a signed-in TraceGrid account caller can create or read missions',async()=>{
+  const env=environment();
+  for(const foreign of [{...caller,appId:'app-elsewhere'},{...caller,baseId:'base-elsewhere'},{...caller,subject:'app:elsewhere'}]){
+    await assert.rejects(()=>env.service.submit(foreign,randomUUID(),'digest',input),{status:403});
+    await assert.rejects(()=>env.service.capabilities(foreign),{status:403});
+  }
   assert.equal(env.db.rows.length,1);assert.equal(env.calls,0);
 });
 
@@ -107,10 +92,10 @@ test('owner-accepted mission execution uses isolated definitions, current adapte
 });
 
 test('durable caller/request idempotency survives a new service instance and concurrent submissions',async()=>{
-  const env=environment();const body=submitBody();const [first,second]=await Promise.all([env.handler(signed(body)),env.handler(signed(body))]);assert.equal(first.status,200);assert.equal(second.status,200);const run=(await first.json()).run;assert.equal((await second.json()).run.id,run.id);assert.equal(env.calls,0);assert.equal(run.status,'planning');assert.equal(env.db.state.conductorRuns?.length,1);
-  const fresh=createConductorService({store:createDurableStore(env.db.journal,env.db.learning),clients:env.clients,adapters:env.adapters});const handler=createConductorHandler(fresh,()=>publicKey);const replay=await handler(signed(body));assert.equal((await replay.json()).run.id,run.id);assert.equal(env.calls,0);
-  const changed=await handler(signed({...body,input:{...input,features:{evidence:true,risk:true}}}));assert.equal(changed.status,409);
-  const whitespace=await handler(signed(body,{},String(Date.now()),JSON.stringify(body,null,2)));assert.equal(whitespace.status,409,'Exact body digest includes byte changes');
+  const env=environment();const requestId=randomUUID();const bodyDigest=digest({requestId,input});
+  const [first,second]=await Promise.all([env.service.submit(caller,requestId,bodyDigest,input),env.service.submit(caller,requestId,bodyDigest,input)]);assert.equal(second.id,first.id);assert.ok([first.status,second.status].includes('planning'));assert.equal(env.calls,0);assert.equal(env.db.state.conductorRuns?.length,1);
+  const fresh=createConductorService({store:createDurableStore(env.db.journal,env.db.learning),clients:env.clients,adapters:env.adapters});assert.equal((await fresh.submit(caller,requestId,bodyDigest,input)).id,first.id);assert.equal(env.calls,0);
+  const changed={...input,features:{evidence:true,risk:true}};await assert.rejects(()=>fresh.submit(caller,requestId,digest({requestId,input:changed}),changed),{status:409});
 });
 
 test('status is caller-owned, read-only and never resumes expired or incomplete work',async()=>{
@@ -120,7 +105,7 @@ test('status is caller-owned, read-only and never resumes expired or incomplete 
   await assert.rejects(()=>env.service.status({...caller,subject:'someone-else'},saved.record.run.id),{status:403});await assert.rejects(()=>env.service.status(caller,'missing'),{status:404});
 });
 
-test('the machine identity never becomes an administrator or gains configuration authority',async()=>{
+test('a conductor caller identity never becomes an administrator or gains configuration authority',async()=>{
   const env=environment();const actor={subject:caller.subject,email:'quintin@leveragelab.ai',role:'worker' as const};
   await assert.rejects(()=>env.db.store.registry(actor),{status:403});await assert.rejects(()=>env.db.store.setGrant({...env.db.state.grants[0],enabled:true},actor),{status:403});
   await assert.rejects(()=>env.db.store.saveAgentConfiguration('a1','skills',{},actor),{status:403});
@@ -179,18 +164,13 @@ test('per-run definitions affect task fingerprints without overwriting saved ski
   const env=environment();const run=await runAcceptedMission(env,randomUUID(),'configuration-scope',input);const config=runConfiguration(env.db.state,'agent-1',run.id);assert(config.runArtifacts);assert.equal(env.db.state.agents[0].configuration.runArtifacts,undefined);assert.deepEqual((runConfiguration(env.db.state,'a1',run.id).resolvedSkills as {id:string}[]).map(skill=>skill.id),[...builtInSkillIds]);
 });
 
-test('the shared middleware and signature path policy excludes adjacent or encoded routes',()=>{
-  assert(isConductorMachineRoute('/api/conductor'));
-  for(const path of ['/api/conductor/status','/api/conductor-extra','/api/runtime','/api/conductor/','/api/%63onductor','/API/conductor'])assert.equal(isConductorMachineRoute(path),false);
-});
-
-test('native storage accepts verified machine scope without a browser session and isolates learning reads',async()=>{
+test('native storage accepts a verified conductor scope without a browser session and isolates learning reads',async()=>{
   const originalFetch=globalThis.fetch;const previous={TEABLE_API_URL:process.env.TEABLE_API_URL,TEABLE_APP_TOKEN:process.env.TEABLE_APP_TOKEN};let reads=0;const env=environment();
   Object.assign(process.env,{TEABLE_API_URL:'https://teable.example.invalid',TEABLE_APP_TOKEN:'controlled-native-token'});
   globalThis.fetch=async(_url,init)=>{assert.equal(init?.method,'POST');const body=JSON.parse(String(init?.body));assert.equal(typeof body.sql,'string','Read-only capabilities and learning cannot write records');reads++;return Response.json({rows:body.sql.includes('SELECT "State"')?[{State:JSON.stringify(env.db.rows[0])}]:[]});};
   try{
-    const nativeStore=createDurableStore(teableJournal);const handler=createConductorHandler(createConductorService({store:nativeStore,clients:env.clients,adapters:env.adapters}),()=>publicKey);
-    assert.equal((await handler(signed({protocol:PROTOCOL,requestId:randomUUID(),action:'capabilities'}))).status,200);assert.equal(reads,1);assert.equal(machineCaller(),undefined);
+    const nativeStore=createDurableStore(teableJournal);const service=createConductorService({store:nativeStore,clients:env.clients,adapters:env.adapters});
+    assert.equal((await withConductorScope(caller,()=>service.capabilities(caller))).ready,true);assert.equal(reads,1);assert.equal(machineCaller(),undefined);
     await withConductorScope(caller,async()=>{
       assert.throws(()=>allowMachineLearningRead('a3'),{status:403});
       await withAgentLearningScope('a3',async()=>{assert.deepEqual(await readLearningPage('a3','success'),[]);await assert.rejects(()=>readLearningPage('a6','failure'),{status:403});});

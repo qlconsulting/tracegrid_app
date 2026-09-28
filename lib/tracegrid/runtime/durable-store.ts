@@ -9,7 +9,6 @@ import { workspaceSchema, workspacePatchSchema, type Commit, type Completion, ty
 import { authorizeDestination } from "./network";
 import { CONDUCTOR_ID, configurationDigest, conductorMethod, learningEntry, readLearningScope, reviewMethod, reviewReceipt, toolMethod, type LearningRepository, type Methodology, type CognitiveRun } from './learning';
 import { safeFailure, sanitize } from './sanitize';
-import { netlifySourceSchema, type NetlifySource } from '../netlify-settings';
 import { agentSkillsSchema, hasKnownSkillAgents, resolveAgentConfiguration, type SkillScope } from '../skills';
 import { applyConductorFoundation } from '../governance/foundation';
 import { agentMayUse, connectionScope, providerAccessView } from '../tool-access';
@@ -296,16 +295,6 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       } catch(error) {
         const failure=safeFailure(error);if(['storage_unavailable','audit_unavailable'].includes(failure.code)){try{await atomic('workspace-persistence-failure',state=>{(state.workspaceAudits??=[]).push({id:randomUUID(),type:'persistence-failure',at:new Date().toISOString(),actor:actor.email,missionId:state.workspace.activeMissionId??undefined,message:failure.message.slice(0,2000)});return {value:undefined};});}catch{/* The journal may be unavailable; the caller still retains its recoverable draft. */}throw new RuntimeFailure('storage_unavailable','TraceGrid could not persist the workspace change. The active mission was not reset or closed; keep the recoverable draft and reconcile persistence before continuing.',503);}throw error;
       }
-    },
-    async netlifySource(actor: Identity): Promise<NetlifySource | null> {
-      requireAdministrator(actor);
-      return (await journal.head()).state.netlifySource ?? null;
-    },
-    async saveNetlifySource(input: NetlifySource | null, actor: Identity) {
-      requireAdministrator(actor);
-      const source = input === null ? null : netlifySourceSchema.parse(input) as NetlifySource;
-      await atomic('configure-netlify-source', state => { state.netlifySource = source; return { value: undefined }; });
-      return source;
     },
     async approvedOrigins() { return (await journal.head()).state.approvedOrigins; },
     async approveOrigin(input: string, actor: Identity) {

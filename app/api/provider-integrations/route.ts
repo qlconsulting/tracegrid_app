@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { durableStore, runtimeService } from '@/lib/tracegrid/runtime/bootstrap';
+import { durableStore, grantedSecretAliases, runtimeService } from '@/lib/tracegrid/runtime/bootstrap';
 import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { requireAdministrator } from '@/lib/tracegrid/runtime/engine';
 import { assertSameOriginBrowserRequest } from '@/lib/tracegrid/runtime/request-policy';

@@ -5,8 +5,8 @@ import { siteBeaconTools } from './sitebeacon-contracts';
 import { miromiroTools } from './miromiro-contracts';
 import { viralSkyTools } from './viralsky-contracts';
 import { providerAppToolBlocked } from './result-access';
-export const WORKER_URL = 'https://strats-sight.netlify.app/api/tracegrid-tools';
-export const WORKER_PROTOCOL = 'tracegrid-tools-v1';
+/** rtrvr's free account check runs on its MCP host. The Agent API has no call that spends nothing. */
+export const RTRVR_CREDIT_CHECK_ENDPOINT = 'https://mcp.rtrvr.ai/';
 export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp'] as const;
 export type ProviderId = typeof providerIds[number];
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; credentialAliases?: readonly string[]; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[] };
@@ -20,7 +20,7 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'rtrvr-api', name: 'rtrvr Agent API', kind: 'api', endpoint: 'https://api.rtrvr.ai', credentialKey: 'RTRVR_API_KEY', docs: 'https://rtrvr.ai/docs/agent', description: 'Explicitly approved agent tasks. May act in browser sessions and uses provider credits. Tool mode stays off, so a task cannot call the account’s other MCP servers, custom tools, or sheets.', agentIds: ['a3'] },
   { id: 'notte-mcp', name: 'Notte MCP', kind: 'mcp', endpoint: 'https://api.notte.cc/mcp/', credentialKey: 'NOTTE_API_KEY', docs: 'https://github.com/nottelabs/notte-skills', description: 'Backup web collector after rtrvr fails, and the reader for a proxy or a page that is hard to navigate. Cloud browser sessions at the supplied MCP URL. The app sends Authorization: Bearer from its NOTTE_API_KEY grant. Tools appear after discovery. A call by an agent records the grant unless that agent’s permission was revoked.', agentIds: ['a3', 'a8'] },
   { id: 'narrateai-mcp', name: 'NarrateAI MCP', kind: 'mcp', endpoint: 'https://mcp.narrateai.app/mcp', credentialKey: 'NARRATE_AI_API_KEY', docs: 'https://api.narrateai.app/mcp', description: 'Hosted MCP for narration, transcription, translation and media jobs. Connects directly using the app-granted NARRATE_AI_API_KEY in the provider’s x-api-key header.', agentIds: ['a8', 'a12'] },
-  { id: 'sitebeacon-api', name: 'SiteBeacon API', kind: 'api', endpoint: 'https://sitebeacon.ai', credentialKey: 'SITE_BEACON_API_KEY', credentialAliases: ['SITEBEACON_API_KEY'], docs: 'https://sitebeacon.ai/developers', description: 'Lead search, stored results, CRM and outreach drafts from the reviewed SiteBeacon REST API. The local npx package is not spawned. Search: 2 credits; analysis: 1; AI visibility: 3. Account checks and stored reads are free. The 3-minute website audit needs a longer-running worker and is unavailable.', agentIds: ['a5', 'a7'] },
+  { id: 'sitebeacon-api', name: 'SiteBeacon API', kind: 'api', endpoint: 'https://sitebeacon.ai', credentialKey: 'SITE_BEACON_API_KEY', credentialAliases: ['SITEBEACON_API_KEY'], docs: 'https://sitebeacon.ai/developers', description: 'Lead search, stored results, CRM and outreach drafts from the reviewed SiteBeacon REST API. The local npx package is not spawned. Search: 2 credits; analysis: 1; AI visibility: 3. Account checks and stored reads are free. The 3-minute website audit runs longer than a TraceGrid request allows and is unavailable.', agentIds: ['a5', 'a7'] },
   { id: 'creator-insights-mcp', name: 'Creator Insights MCP', kind: 'mcp', endpoint: 'https://api.creatorinsights.in/mcp', credentialKey: 'CREATOR_INSIGHTS_API_KEY', docs: 'https://creatorinsights.in/product/mcp', description: 'Hosted MCP at the canonical API endpoint. TraceGrid connects directly using its granted CREATOR_INSIGHTS_API_KEY as Authorization: Bearer. The stdio package radix-creator-insights-mcp is not published and is not spawned here. Tools appear after authenticated discovery.', agentIds: ['a4', 'a7', 'a12'] },
   { id: 'search1api-mcp', name: 'Search1API MCP', kind: 'mcp', endpoint: 'https://mcp.search1api.com/mcp', credentialKey: 'SEARCH1API_KEY', docs: 'https://mcp.search1api.com/mcp', description: 'Hosted web search, news, page reads, sitemaps, and trends. TraceGrid connects directly using its granted SEARCH_ONE_API_KEY as Authorization: Bearer. Tools appear after discovery.', agentIds: ['a7'] },
   { id: 'rival-ads-mcp', name: 'Rival Ads MCP', kind: 'mcp', endpoint: 'https://www.rivalads.io/api/mcp', credentialKey: 'RIVAL_ADS_API_KEY', docs: 'https://www.rivalads.io/api/mcp', description: 'Competitor monitors, projects, ad movement, and swipe files. The app sends Authorization: Bearer from its RIVAL_ADDS_API_KEY grant. Tools appear after discovery.', agentIds: ['a7'] },
@@ -41,34 +41,31 @@ export const PROVIDERS: ProviderDefinition[] = [
   { id: 'opsbliss-mcp', name: 'OpsBliss MCP', kind: 'mcp', endpoint: 'https://app.opsbliss.com/mcp', credentialKey: null, docs: 'https://opsbliss.com/mcp', description: 'Hosted OpsBliss workspace tools. TraceGrid uses an OAuth access token from Configure Connection. No API key is stored. Tools appear after an authorized connection check. Writes and unknown-effect actions need an approved task.', agentIds: ['a7', 'a12'], setupNote: 'Add an OpsBliss OAuth access token using Configure Connection. Sign in through OpsBliss and approve access. There is no API key for this server.' },
   { id: 'scrapecreators-mcp', name: 'ScrapeCreators MCP', kind: 'mcp', endpoint: 'https://api.scrapecreators.com/mcp', credentialKey: 'SCRAPE_CREATORS_API_KEY', docs: 'https://scrapecreators.com', description: 'Hosted social and creator collection. TraceGrid connects directly using its granted SCRAPE_CREATORS_API_KEY as x-api-key. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.', agentIds: ['a3', 'a4'] },
 ];
-/** Legacy envelope aliases retained for the worker snapshot; runtime uses DIRECT_PROVIDER_SECRETS. */
-export const TEABLE_WORKER_SECRETS: Partial<Record<ProviderId, string>> = {
-  'paperguide-api': 'PAPER_GUIDE_API_KEY',
-  'creator-insights-mcp': 'CREATOR_INSIGHTS_API_KEY',
-  'search1api-mcp': 'SEARCH_ONE_API_KEY',
-  'customjs-api': 'CUSTOM_JS_API_KEY',
-  'customjs-pages': 'CUSTOM_JS_API_KEY',
-  'customjs-mcp': 'CUSTOM_JS_API_KEY',
-};
-/** Reviewed aliases verified against this app's grants. Revocation fails closed; it never falls back to another account on Netlify. */
+/** TraceGrid secret aliases, verified against this app's Teable grants before each use. Revocation fails closed. */
 export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
-  ...TEABLE_WORKER_SECRETS,
   'miromiro-mcp': 'MIRO_MIRO_API_KEY',
   'miromiro-api': 'MIRO_MIRO_API_KEY',
+  'paperguide-api': 'PAPER_GUIDE_API_KEY',
   'rtrvr-mcp': 'RTRVR_API_KEY',
   'rtrvr-api': 'RTRVR_API_KEY',
   'notte-mcp': 'NOTTE_API_KEY',
+  'narrateai-mcp': 'NARRATE_AI_API_KEY',
   'sitebeacon-api': 'SIGHT_BEACON_API_KEY',
+  'creator-insights-mcp': 'CREATOR_INSIGHTS_API_KEY',
+  'search1api-mcp': 'SEARCH_ONE_API_KEY',
+  // The granted Rival Ads secret is named RIVAL_ADDS_API_KEY, misspelled; the alias must match the grant exactly.
   'rival-ads-mcp': 'RIVAL_ADDS_API_KEY',
   'rival-ads-api': 'RIVAL_ADDS_API_KEY',
+  'anytospeech-mcp': 'ANY_TO_SPEECH_API_KEY',
   'tracetify-mcp': 'TRACETIFY_API_KEY',
+  'customjs-api': 'CUSTOM_JS_API_KEY',
+  'customjs-pages': 'CUSTOM_JS_API_KEY',
+  'customjs-mcp': 'CUSTOM_JS_API_KEY',
+  'chooseflow-mcp': 'CHOOSE_FLOW_API_KEY',
+  'toughtongue-mcp': 'TOUGH_TOUNGE_API_KEY',
   'viralsky-mcp': 'VIRALSKY_API_KEY',
   'viralsky-api': 'VIRALSKY_API_KEY',
   'pixeldrive-mcp': 'PIXEL_DRIVE_API_KEY',
-  'narrateai-mcp': 'NARRATE_AI_API_KEY',
-  'anytospeech-mcp': 'ANY_TO_SPEECH_API_KEY',
-  'chooseflow-mcp': 'CHOOSE_FLOW_API_KEY',
-  'toughtongue-mcp': 'TOUGH_TOUNGE_API_KEY',
   'scrapecreators-mcp': 'SCRAPE_CREATORS_API_KEY',
 };
 export function directProviderAuth(providerId:string) {
@@ -107,17 +104,17 @@ export function selectProviderTools<T extends { remoteName: string; effect: 'rea
   });
 }
 
-/** App and worker infrastructure. These names are not MCP or REST provider credentials. */
-const PLATFORM_ENVIRONMENT_KEY = /^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_|NETLIFY_|TRACEGRID_|STRATSIGHT_|AXIOMFORGE_|AXIOM_FORGE_|MCP_TOKEN_VAULT_KEY$)/;
+/** App infrastructure. These names are not MCP or REST provider credentials. */
+const PLATFORM_ENVIRONMENT_KEY = /^(TEABLE_|NEXT_|NODE_|VERCEL_|AWS_|NETLIFY_|TRACEGRID_|AXIOMFORGE_|AXIOM_FORGE_|MCP_TOKEN_VAULT_KEY$)/;
 
-export function classifyNetlifyEnvironmentKeys(keys: readonly string[]) {
-  const present = [...new Set(keys.filter(key => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key)))].sort();
-  const names = (provider: ProviderDefinition) => [provider.credentialKey, ...(provider.credentialAliases ?? [])].filter((name): name is string => Boolean(name));
-  const providerIds = PROVIDERS.filter(provider => names(provider).some(name => present.includes(name))).map(provider => provider.id);
-  const catalogKeys = new Set(PROVIDERS.flatMap(names));
+/** Secrets granted to TraceGrid enable exactly the providers that use those aliases. */
+export function classifyGrantedSecrets(aliases: readonly string[]) {
+  const present = [...new Set(aliases.filter(alias => /^[A-Za-z_][A-Za-z0-9_]*$/.test(alias)))].sort();
+  const providerIds = PROVIDERS.filter(provider => present.includes(DIRECT_PROVIDER_SECRETS[provider.id] ?? '')).map(provider => provider.id);
+  const catalogAliases = new Set(Object.values(DIRECT_PROVIDER_SECRETS));
   return {
     providerIds,
-    unmapped: present.filter(key => !catalogKeys.has(key) && !PLATFORM_ENVIRONMENT_KEY.test(key)),
+    unmapped: present.filter(alias => !catalogAliases.has(alias) && !PLATFORM_ENVIRONMENT_KEY.test(alias)),
   };
 }
 export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };

@@ -1,6 +1,7 @@
 import { SOURCE_TEXT_LIMIT, sourceCoverageSchema } from '../intake/source-content';
 import { z } from 'zod';
 import type { Caller } from '../conductor/contracts';
+import { PROTOCOL } from '../conductor/protocol';
 
 const id = z.string().min(1).max(200);
 export const browserAttemptSchema = z.object({
@@ -30,7 +31,7 @@ export const retrievedSourceSchema = z.object({
   mimeType: z.string().max(150).optional(), publishedAt: z.string().datetime().optional(), pageType: z.enum(['article', 'collection', 'page', 'document', 'text']).optional(),
 }).strict();
 function sourceResponseSchema(attempts: ReturnType<typeof orderedAttempts>) { return z.object({
-  protocol: z.literal('stratsight-conductor-v1'), requestId: z.string().uuid(), status: z.enum(['retrieved', 'failed', 'blocked', 'indeterminate']),
+  protocol: z.literal(PROTOCOL), requestId: z.string().uuid(), status: z.enum(['retrieved', 'failed', 'blocked', 'indeterminate']),
   direct: z.object({ status: z.enum(['retrieved', 'unreadable', 'rejected']), detail: z.string().max(1000).optional() }).strict().optional(),
   attempts, blockers: z.array(z.string().min(1).max(1000)).max(10), source: retrievedSourceSchema.optional(),
 }).strict().superRefine((result, ctx) => {
