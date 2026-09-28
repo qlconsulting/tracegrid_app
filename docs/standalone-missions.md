@@ -1,18 +1,18 @@
 # Standalone TraceGrid missions
 
-TraceGrid initiates missions directly. StratSight is an optional intake/display client. The Mission Conductor uses its four [locked foundation documents](governance/mission-conductor/README.md). AxiomForge supplies each selected sub-agent’s mission-specific system, doctrine and specification through its own agent API; it does not require StratSight.
+TraceGrid initiates missions directly. The Mission Conductor uses its four [locked foundation documents](governance/mission-conductor/README.md). AxiomForge supplies each selected sub-agent’s mission-specific system, doctrine and specification through its own agent API.
 
 ## Prepare a mission reference
 
 TraceGrid supports three supplemental reference types in Mission Conductor: pasted text, a PDF/DOCX/PPTX/TXT/MD/CSV upload, or a public HTTPS URL. Document text is extracted with a 60,000-character bound. URL intake validates the original address, DNS answers and each redirect before reserving an authorized provider task.
 
-Public URL recovery is exposed to the signed `POST /api/conductor` bridge as `action: "retrieve-source"` under `stratsight-conductor-v1`. It tries an existing enabled, read-effect rtrvr contract first and uses an existing Notte contract only after rtrvr is unavailable or returns a confirmed failure. Notte is also the reader for a proxy or a page that is hard to navigate. The request is durably reserved with its caller, raw-body digest and request ID. Each provider can run once, with a 30-second invocation limit and a 90-second total bound. A confirmed result contains actual readable page text and exact requested/resolved URL provenance; it is preparatory source material and does not create mission evidence, validate findings or pass QA. Uncertainty remains `indeterminate` and is never retried automatically.
+Public URL recovery runs through the signed-in `POST /api/intake` route as `operation: "source-url"`, and its records carry the `tracegrid-conductor-v1` version tag. It tries an existing enabled, read-effect rtrvr contract first and uses an existing Notte contract only after rtrvr is unavailable or returns a confirmed failure. Notte is also the reader for a proxy or a page that is hard to navigate. The request is durably reserved with its caller, raw-body digest and request ID. Each provider can run once, with a 30-second invocation limit and a 90-second total bound. A confirmed result contains actual readable page text and exact requested/resolved URL provenance; it is preparatory source material and does not create mission evidence, validate findings or pass QA. Uncertainty remains `indeterminate` and is never retried automatically.
 
 Before a mission starts, the guided intake can ground an explicit objective and at least three of Who, What, When, Where and Why. Each accepted cue keeps an exact quote and origin. Missing or vague details remain clarification requests. Optional AxiomForge prompt generation returns a supplemental master prompt, task prompt and rubric; it does not grant tools or replace the locked Mission Conductor foundation. Changing mission scope, references, features or skills invalidates the saved preparation receipt.
 
 ## Request workspace and automatic suggestions
 
-The grounded-request panel follows StratSight’s request-workspace interaction in TraceGrid’s existing colors: source context, conversation, a five-point Who/What/When/Where/Why spectrum, editable details, readiness, and optional AxiomForge artifacts. The other Mission Intake controls remain available.
+The grounded-request panel uses a request-workspace layout in TraceGrid’s existing colors: source context, conversation, a five-point Who/What/When/Where/Why spectrum, editable details, readiness, and optional AxiomForge artifacts. The other Mission Intake controls remain available.
 
 Pasted text, extracted uploads, public URL results, and edits to supporting material automatically enter a debounced source review. URL input starts governed retrieval only after a complete HTTPS address has settled. Failed or unavailable retrieval is shown explicitly; no text or successful provider outcome is invented. An uncertain retrieval reuses its saved request ID when checked again.
 
@@ -82,6 +82,6 @@ An explicit execution step performs a nonbillable agent-endpoint check before ge
 
 ## Storage and authority
 
-`GET /api/missions` lists the authenticated administrator’s missions and current registry prerequisites. `GET /api/missions?runId=...` reads one owned mission. POST accepts `start`, `advance`, version-bound `discuss-plan` and explicit `accept-plan`, pre-collection recovery `replan`, exact-task `approve`, owner `cancel`, and guarded `reconcile`/`conclude`. Browser mutations require same-origin validation and the existing administrator identity. Native caller identities are isolated from the signed StratSight caller.
+`GET /api/missions` lists the authenticated administrator’s missions and current registry prerequisites. `GET /api/missions?runId=...` reads one owned mission. POST accepts `start`, `advance`, version-bound `discuss-plan` and explicit `accept-plan`, pre-collection recovery `replan`, exact-task `approve`, owner `cancel`, and guarded `reconcile`/`conclude`. Browser mutations require same-origin validation and the existing administrator identity. Every mission caller is a signed-in TraceGrid account, and each mission stays owned by the account that started it.
 
-The existing journal stores input, checkpoint state, command reservations, mission tool grants, diagnostics, evidence and results. Existing per-agent Success and Failure tables retain learning. No new operational or learning tables are required. `/api/conductor` retains its signed machine contract and caller isolation.
+The existing journal stores input, checkpoint state, command reservations, mission tool grants, diagnostics, evidence and results. Existing per-agent Success and Failure tables retain learning. No new operational or learning tables are required.

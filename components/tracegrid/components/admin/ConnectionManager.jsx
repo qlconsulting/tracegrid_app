@@ -40,7 +40,7 @@ const ConnectionManager = () => {
       if (result.deleted) { setSelectedId(''); setIsConfigured(false); setDraft(emptyDraft()); }
       if (command.action === 'configure-mcp') {
         const checked = await runtimeCommand({ action: 'check', connectionId: result.connection.id });
-        setMessage(`MCP connected. ${checked.tools.length} tools discovered. Review tool permissions for each agent below.`);
+        setMessage(`MCP connected. ${checked.tools.length} tools discovered. Mission allocation remains automatic.`);
       } else {
         setMessage(result.status ? `Execution ${result.status}: ${result.id}` : command.action === 'check' ? `Capability check succeeded at ${result.lastCheckedAt}.` : 'Saved to the durable registry.');
       }
@@ -68,6 +68,7 @@ const ConnectionManager = () => {
   }
 
 
+  if (!canConfigure) return null;
   return (
     <div className="space-y-5">
       <RuntimeDependencyNotice readiness={readiness} error={runtime.error} />
@@ -76,7 +77,7 @@ const ConnectionManager = () => {
         <GlassPanel className="overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-800">
             <div className="flex justify-between gap-3"><h2 className="font-semibold text-white">Connections</h2><button disabled={busy || !canConfigure} onClick={() => { setSelectedId('__new__'); setDraft(emptyDraft()); setIsConfigured(true); }} className="text-xs text-cyan-300">Add connection</button></div>
-            <p className="text-xs text-slate-500 mt-1">Manage shared providers; tailor each agent below.</p>
+            <p className="text-xs text-slate-500 mt-1">Manage shared connections. Mission tooling is allocated automatically.</p>
           </div>
           <div className="p-2 space-y-1">
             {!connections.length && <p className="p-3 text-xs text-slate-500">No MCP or API connections configured.</p>}
@@ -93,7 +94,7 @@ const ConnectionManager = () => {
               <div className="p-2 rounded-lg bg-purple-500/10 text-purple-300"><SafeIcon name={selected.kind === 'mcp' ? 'Cpu' : 'Link'} size={20} /></div>
               <div>
                 <div className="flex items-center gap-2"><h2 className="font-semibold text-white">{selected.name}</h2><Badge variant={selected.health === 'Connected' ? 'green' : 'warning'}>{selected.health}</Badge></div>
-                <p className="text-sm text-slate-400 mt-1">{pendingFunction ? 'Public function metadata only · Execution unavailable' : persisted ? directAuth ? `Direct connection · App secret ${directAuth.alias}` : persisted.credential.kind === 'worker' ? 'Authenticated through strats-sight · Keys stay in Netlify' : selected.kind === 'mcp' ? 'Remote MCP · OAuth access token' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
+                <p className="text-sm text-slate-400 mt-1">{pendingFunction ? 'Public function metadata only · Execution unavailable' : persisted ? directAuth ? `Direct connection · App secret ${directAuth.alias}` : persisted.credential.kind === 'worker' ? 'Direct provider setup requires a reviewed app-secret mapping' : selected.kind === 'mcp' ? 'Remote MCP · OAuth access token' : selected.kind === 'managed' ? 'Teable app-granted provider connection' : 'Registered HTTPS JSON API operations' : 'Add your MCP or API connection to get started.'}</p>
                 {persisted?.error && <p className="mt-2 text-xs text-amber-300">{persisted.error}</p>}
               </div>
             </div>

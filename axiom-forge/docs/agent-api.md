@@ -1,6 +1,6 @@
 # AxiomForge agent specification API
 
-AxiomForge independently supplies agent specifications. TraceGrid owns mission execution, provenance, and learning. No StratSight initiation, identifier, credential, or dependency is required.
+AxiomForge independently supplies agent specifications. TraceGrid owns mission execution, provenance, and learning. No external initiation, identifier, credential, or dependency is required.
 
 ## Machine endpoint and authentication
 

@@ -19,6 +19,10 @@ Only two Axiom Forge features are greenlit for TraceGrid execution:
 
 Every other Axiom Forge feature that ships in this folder stays dark for TraceGrid callers. The copied HTTP routes are not fetched. Enabling any additional feature requires an explicit, owner-approved change under a new branch.
 
+## Local deviations
+
+- `docs/agent-api.md` line 3 reads "No external initiation, identifier, credential, or dependency is required." instead of naming a separate application. Owner instruction, 2026-09-27: TraceGrid code must not mention that application. Make the same change in the Axiom Forge app, or a refresh will restore the original sentence.
+
 ## Non-goals for this copy
 
 - Do not modify the copied Axiom Forge sources except through an owner-approved refresh from the Teable app. `NOTICE.md` and `README-greenlight.md` are TraceGrid notes, not part of the upstream app.

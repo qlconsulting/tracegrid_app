@@ -1,3 +1,5 @@
+import { administrativeView } from '@/lib/tracegrid/runtime/customer-view';
+import { requireAdministrator } from '@/lib/tracegrid/runtime/engine';
 import { withIdentityScope } from "@/lib/tracegrid/runtime/identity-scope";
 import { runtimeReadiness, runtimeService } from "@/lib/tracegrid/runtime/bootstrap";
 import { runtimeRequestSchema } from "@/lib/tracegrid/runtime/service";
@@ -14,8 +16,12 @@ function failure(error: unknown) {
 }
 async function get(request: Request) {
   try {
-    if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(await runtimeReadiness());
-    return Response.json(sanitizeRuntimeResponse({ registry: await runtimeService.registry(request), readiness: await runtimeReadiness() }));
+    const actor = await runtimeService.identity(request);
+    const administrator = administrativeView(actor);
+    const full = await runtimeReadiness();
+    const readiness = administrator ? full : { ready: full.ready, canConfigure: false, canExecute: full.canExecute, dependencies: full.ready ? [] : [{ id: 'availability', status: 'Unavailable', message: 'The saved mission workspace is temporarily unavailable. Your records are retained.' }] };
+    if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(readiness, { headers: { 'Cache-Control': 'private, no-store' } });
+    return Response.json(sanitizeRuntimeResponse({ registry: await runtimeService.registry(request), readiness }), { headers: { 'Cache-Control': 'private, no-store' } });
   }
   catch (error) { return failure(error); }
 }
@@ -23,7 +29,8 @@ async function post(request: Request) {
   try {
     assertSameOriginBrowserRequest(request);
     // Authenticate before accepting registry edits or task IDs. No body field is an identity.
-    await runtimeService.identity(request);
+    const actor = await runtimeService.identity(request);
+    requireAdministrator(actor);
     const raw = await request.text();
     if (raw.length > 40000) throw new RuntimeFailure("invalid_arguments", "The request exceeds the allowed size.", 413);
     let input: unknown;

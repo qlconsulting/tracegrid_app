@@ -7,7 +7,6 @@ import {createAgentRuntime} from '../lib/tracegrid/runtime/engine';
 import {createInteractiveConductor} from '../lib/tracegrid/conductor/interactive';
 import {createConductorService} from '../lib/tracegrid/conductor/service';
 import {traceGridCaller} from '../lib/tracegrid/conductor/auth';
-import {CALLER_APP,CALLER_BASE,CALLER_SUBJECT} from '../lib/tracegrid/conductor/contracts';
 import {decideAnalyticAgents} from '../lib/tracegrid/conductor/validation-handoff';
 import {localMissionInput} from '../lib/tracegrid/conductor/local-input';
 import {digest} from '../lib/tracegrid/runtime/validation';
@@ -142,8 +141,9 @@ test('a proposal with coverage gaps is planning and waiting for a human, never a
   const env=planEnvironment(phase=>phase==='plan'?{tasks:[],gaps:['No current tool covers this source.'],blockers:['A reviewed collection path is needed.']}:undefined),id=await beginReview(env),view=await toReview(env,id);assert.equal(view.run.status,'planning');assert.equal(view.execution,'plan-review');assert.equal(view.lifecycle,null);assert.deepEqual(view.run.blockers,[]);assert.equal(view.planReview?.plan.blockers.length,1);await assert.rejects(()=>acceptReview(env,id),{status:409});
 });
 
-test('a signed machine submission also stops at review and cannot impersonate an accepting owner',async()=>{
-  const env=planEnvironment();const caller={appId:CALLER_APP,baseId:CALLER_BASE,subject:CALLER_SUBJECT};const service=createConductorService({store:env.store,clients:env.clients,adapters:env.adapters});const request=randomUUID(),input=localMissionInput(reviewMission);
-  const run=await service.submit(caller,request,'signed-body',input);assert.equal(run.status,'planning');assert.equal(env.calls,0);const review=env.state.conductorRuns![0].workflow!.review!;
-  await assert.rejects(()=>env.store.conductorAcceptPlan(caller,run.id,randomUUID(),review.revision,review.digest,{...owner,role:'worker'}),{status:403});await assert.rejects(()=>env.store.conductorAcceptPlan(caller,run.id,randomUUID(),review.revision,review.digest,owner),{status:403});const before=digest(env.rows);await service.submit(caller,request,'signed-body',input);await service.status(caller,run.id);assert.equal(digest(env.rows),before);
+test('a programmatic submission also stops at review and only the signed-in owner can accept it',async()=>{
+  const env=planEnvironment();const caller=ownerCaller;const service=createConductorService({store:env.store,clients:env.clients,adapters:env.adapters});const request=randomUUID(),input=localMissionInput(reviewMission);
+  const run=await service.submit(caller,request,'submitted-body',input);assert.equal(run.status,'planning');assert.equal(env.calls,0);const review=env.state.conductorRuns![0].workflow!.review!;
+  for(const actor of [{...owner,role:'worker' as const},{...owner,subject:'another-user'}])await assert.rejects(()=>env.store.conductorAcceptPlan(caller,run.id,randomUUID(),review.revision,review.digest,actor),{status:403});
+  const before=digest(env.rows);await service.submit(caller,request,'submitted-body',input);await service.status(caller,run.id);assert.equal(digest(env.rows),before);
 });

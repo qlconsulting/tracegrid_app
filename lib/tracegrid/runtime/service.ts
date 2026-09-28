@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { createAgentRuntime, requireAdministrator } from "./engine";
+import { createAgentRuntime, requireAccount, requireAdministrator } from "./engine";
+import { administrativeView, customerRegistry } from './customer-view';
 import { authorizeDestination } from "./network";
 import { RuntimeFailure, publicConnection, type McpOAuthCredential, type Connection, type IdentitySource, type RuntimeStore, type ToolAdapter, type ToolDefinition, type ToolGrant, type JsonObject, type Identity } from "./contracts";
 import { mcpConfigurationSchema, apiToolInputSchema, compileInputContract, connectionInputSchema, digest, testTaskSchema, toolGrantSchema, toolIdentity } from "./validation";
@@ -38,8 +39,9 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
   const runtime = createAgentRuntime(dependencies);
   async function registry(request?: Request) {
     const actor = await runtime.identity(request);
-    requireAdministrator(actor);
-    return runtime.storage().registry(actor);
+    requireAccount(actor);
+    const saved = await runtime.storage().registry(actor);
+    return administrativeView(actor) ? saved : customerRegistry(saved);
   }
   async function command(untrustedInput: unknown, request?: Request) {
     const checked = runtimeRequestSchema.safeParse(untrustedInput);

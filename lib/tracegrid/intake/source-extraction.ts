@@ -1,3 +1,4 @@
+import { prepareSourceContent } from './source-content';
 import 'server-only';
 import JSZip from 'jszip';
 import mammoth from 'mammoth';
@@ -6,9 +7,9 @@ import { parseHTML } from 'linkedom';
 import { RuntimeFailure } from '../runtime/contracts';
 import { sourceSchema } from '../conductor/contracts';
 export const FILE_LIMIT=10*1024*1024;
-function referenceText(value:string){const text=value.replace(/\u0000/g,'').trim();if(text.length<20)throw new RuntimeFailure('invalid_arguments','This reference has too little readable text. Image-only documents need OCR before they can be ingested.',422);if(text.length>60000)throw new RuntimeFailure('invalid_arguments','This reference exceeds 60,000 characters. Provide a shorter document or excerpt; no content was truncated.',413);return text;}
+function referenceText(value:string){const source=prepareSourceContent(value);if(source.text.length<20)throw new RuntimeFailure('invalid_arguments','This reference has too little readable text. Image-only documents need OCR before they can be ingested.',422);return source;}
 async function officeArchive(bytes:Uint8Array){const zip=await JSZip.loadAsync(bytes);const files=Object.values(zip.files);if(files.length>3000||files.reduce((sum,file)=>sum+((file as unknown as {_data?:{uncompressedSize?:number}})._data?.uncompressedSize??0),0)>30*1024*1024)throw new RuntimeFailure('invalid_arguments','The document expands beyond the extraction limit.',413);return zip;}
-export function extractDirectText(text:string){return sourceSchema.parse({name:'Direct reference',text:referenceText(text),kind:'text',extractionMethod:'direct-entry',inputPurpose:'source-material'});}
+export function extractDirectText(text:string){return sourceSchema.parse({name:'Direct reference',...referenceText(text),kind:'text',extractionMethod:'direct-entry',inputPurpose:'source-material'});}
 export async function extractReferenceFile(file:{name:string;size:number;arrayBuffer:()=>Promise<ArrayBuffer>}){
  if(file.size<=0||file.size>FILE_LIMIT)throw new RuntimeFailure('invalid_arguments','Upload a nonempty file no larger than 10 MB.',413);
  const name=file.name.replace(/^.*[\\/]/,'').slice(0,300);const extension=name.split('.').at(-1)?.toLowerCase();const bytes=new Uint8Array(await file.arrayBuffer());let text='';let mimeType='text/plain';
@@ -19,5 +20,5 @@ export async function extractReferenceFile(file:{name:string;size:number;arrayBu
   else if(['txt','md','csv'].includes(extension??'')){text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);mimeType=extension==='md'?'text/markdown':extension==='csv'?'text/csv':'text/plain';}
   else throw new RuntimeFailure('invalid_arguments','Choose a PDF, DOCX, PPTX, TXT, MD or CSV reference.',400);
  }catch(error){if(error instanceof RuntimeFailure)throw error;throw new RuntimeFailure('invalid_arguments','This document could not be read. Check its format, encryption and selectable text.',422);}
- return sourceSchema.parse({name,text:referenceText(text),kind:'file',mimeType,retrievedAt:new Date().toISOString(),extractionMethod:'document-text',inputPurpose:'source-material'});
+ return sourceSchema.parse({name,...referenceText(text),kind:'file',mimeType,retrievedAt:new Date().toISOString(),extractionMethod:'document-text',inputPurpose:'source-material'});
 }

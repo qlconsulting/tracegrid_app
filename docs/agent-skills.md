@@ -41,7 +41,7 @@ The app is TypeScript and uses the existing official `@modelcontextprotocol/sdk`
 
 The official Linux AMD64 Notte CLI **v0.0.48** was installed in the coding sandbox and its release SHA-256 checksum verified. Homebrew was unavailable. CLI installation is a development-environment operation, not an application runtime dependency.
 
-On **2026-09-23 at 16:09 UTC**, an explicitly authorized setup check through `https://api.notte.cc/mcp/`, authenticated by the deployed strats-sight worker:
+On **2026-09-23 at 16:09 UTC**, an explicitly authorized setup check through `https://api.notte.cc/mcp/`, authenticated with the Notte key:
 
 - Started one browser with a two-minute maximum duration and one-minute idle timeout, with no proxy, profile persistence or authentication wait.
 - Listed browser sessions and found the returned browser ID, `1416a42f-8b2b-475c-a7fb-4e7438ed8cbc`.
