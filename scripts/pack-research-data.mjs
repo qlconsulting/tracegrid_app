@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
+import { modelFiles } from './gridlock-model.mjs';
 import { projectRoot } from './restore-research-data.mjs';
 
 const paths = [
@@ -13,6 +14,8 @@ const paths = [
   'data/pheme/source-tweets.jsonl',
   'data/political-sentiment/political_social_media.csv',
   'data/rumoureval2019/stance_answer_dev.json',
+  // GRIDLOCK's semantic model (scripts/gridlock-model.mjs fetches and splits it).
+  ...modelFiles(),
 ];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const files = paths.map(path => {
