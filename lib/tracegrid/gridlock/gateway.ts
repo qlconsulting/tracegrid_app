@@ -1,6 +1,10 @@
 import spec from './doctrinal-capabilities.json';
 import doctrineIndex from './doctrine-index.json';
-import { featureScopeId, isAbstractMcpCategory, type AbstractMcpCategory } from './categories';
+import realWords from './real-words.json';
+import { abstractMcpCategories, featureScopeId, isAbstractMcpCategory, type AbstractMcpCategory } from './categories';
+import { phoneticCorrection, phoneticIndex, type Correction } from './fuzzy';
+import { tokens } from './text';
+import { vectorIndex, type VectorDoc, type VectorIndex } from './vector';
 
 /** The intake as the Mission Conductor form holds it. Feature scopes accept the owner's names or the form's ids. */
 export type IntakeState = { raw_text_prompt: string; ui_feature_scopes: string[]; ui_collection_focus: string[] };
@@ -16,7 +20,9 @@ type IndexEntry = { capability: string; citations: Citation[]; definition?: { pu
 
 const SPEC = spec as unknown as {
   thresholds: { infer: number; heavy: number; alias: number }; negations: string[]; clauseBreaks: string[];
-  capabilities: CapabilitySpec[]; collectionFocus: Record<string, string[]>;
+  capabilities: CapabilitySpec[]; collectionFocus: Record<string, string[]>; coverage: { capability: string };
+  hybrid: { weights: { vector: number; lexicon: number; ui: number }; infer: number; vectorFloor: number; vectorCeiling: number; relative: number };
+  candidates: { count: number; minimumText: number };
 };
 const INDEX = doctrineIndex as unknown as { publications: { id: string; title: string; edition: string }[]; terms: Record<string, IndexEntry> };
 export const DOCTRINAL_CAPABILITIES: readonly CapabilitySpec[] = SPEC.capabilities;
@@ -24,7 +30,7 @@ export const DOCTRINAL_CAPABILITIES: readonly CapabilitySpec[] = SPEC.capabiliti
 export type DoctrinalMatch = { phrase: string; term: string; via: 'term' | 'alias'; weight: number; citation?: Citation };
 export type DoctrinalIntent = {
   capability: string; label: string; mandated: boolean; score: number; heavy: boolean;
-  sources: ('text' | 'ui_scope')[]; matches: DoctrinalMatch[];
+  sources: ('text' | 'ui_scope' | 'history')[]; matches: DoctrinalMatch[];
   grounding: { term: string; citations: Citation[]; definition?: IndexEntry['definition'] };
 };
 export type CategoryResolution = { category: AbstractMcpCategory; priority: 'primary' | 'secondary'; reasons: string[]; capabilities: string[] };
@@ -34,27 +40,16 @@ export type GatewayResult = {
   excluded: { category: AbstractMcpCategory; reason: string }[];
   heavyText: boolean;
   notes: string[];
+  inherited?: { missions: number; categories: { category: AbstractMcpCategory; weight: number }[] };
+  /** Layer 2's scores for every category with any evidence, strongest first. */
+  scores?: CategoryScore[];
 };
+export type CategoryScore = { category: AbstractMcpCategory; vector: number; lexicon: number; ui: number; final: number };
+/** Text describing a category's tools, read from the Mission Tool Map. Layer 2 compares the prompt with it. */
+export type ProfileRow = { category: AbstractMcpCategory; text: string };
+export type GatewayOptions = { profiles?: readonly ProfileRow[] };
 
 // ── Text ─────────────────────────────────────────────────────────
-
-const KEEP = new Set(['news', 'ais', 'gps', 'ops', 'isis', 'sms', 'dns', 'analysis', 'series', 'species', 'status', 'bias', 'always', 'across', 'this', 'its', 'has',
-  'was', 'is', 'us', 'yes', 'less', 'unless', 'focus', 'census', 'plus', 'basis', 'crisis', 'thesis', 'campus', 'corpus', 'bonus', 'virus', 'chaos', 'lens', 'pmesii']);
-
-function stem(word: string): string {
-  if (word.length <= 3 || KEEP.has(word)) return word;
-  if (word.endsWith('ies') && word.length > 4) return `${word.slice(0, -3)}y`;
-  if (/(ches|shes|sses|xes|zes)$/.test(word)) return word.slice(0, -2);
-  if (/(ss|us|is)$/.test(word)) return word;
-  return word.endsWith('s') ? word.slice(0, -1) : word;
-}
-
-function tokens(text: string): string[] {
-  return text.toLowerCase()
-    .replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, ' ')
-    .replace(/'s\b/g, '').replace(/[^a-z0-9&'\s-]/g, ' ').replace(/[-']/g, ' ')
-    .split(/\s+/).filter(Boolean).map(stem);
-}
 
 function clauses(text: string): string[][] {
   const breaks = new Set(SPEC.clauseBreaks);
@@ -102,12 +97,38 @@ for (const entry of ENTRIES) {
 }
 for (const options of BY_FIRST.values()) options.sort((left, right) => right.words.length - left.words.length);
 const VOCABULARY = [...new Set(ENTRIES.flatMap(entry => entry.words))];
+const VOCABULARY_SET = new Set(VOCABULARY);
+const TERM_WORDS = phoneticIndex(SPEC.capabilities.flatMap(capability => capability.terms.flatMap(item => tokens(item.term))));
+// English words that a correction would otherwise turn into doctrine ("warming", "influenza"). Built offline from a
+// dictionary by scripts/gridlock-real-words.ts.
+const REAL_WORDS = new Set((realWords as { words: string[] }).words);
 const NEGATION_REACH = 8;
 
-function corrected(token: string): string {
-  if (token.length < 6 || BY_FIRST.has(token) || VOCABULARY.includes(token)) return token;
-  const near = VOCABULARY.filter(word => word.length >= 5 && word[0] === token[0] && oneEditApart(word, token));
-  return near.length === 1 ? near[0] : token;
+/** The words GRIDLOCK reads, lowercased and stemmed as the doctrine index is. */
+export function normalizedWords(text: string): string[] {
+  return tokens(text);
+}
+
+/**
+ * A misspelled word: one edit from exactly one vocabulary word (six letters or more, same first letter), or, as Layer 3,
+ * a phonetic match to a word of the 85 doctrinal terms.
+ */
+export function spellingCorrection(token: string): Correction | undefined {
+  if (token.length < 5 || BY_FIRST.has(token) || VOCABULARY_SET.has(token)) return undefined;
+  if (token.length >= 6) {
+    const near = VOCABULARY.filter(word => word.length >= 5 && word[0] === token[0] && oneEditApart(word, token));
+    if (near.length === 1) return { word: near[0], distance: 1, rule: 'edit' };
+  }
+  return phoneticCorrection(token, TERM_WORDS);
+}
+
+type Spelling = { from: string; to: string; rule: Correction['rule'] };
+
+function corrected(token: string, spelled: Spelling[]): string {
+  if (REAL_WORDS.has(token)) return token;
+  const correction = spellingCorrection(token);
+  if (correction && !spelled.some(item => item.from === token)) spelled.push({ from: token, to: correction.word, rule: correction.rule });
+  return correction?.word ?? token;
 }
 
 function citationsFor(term: string): Citation[] {
@@ -122,13 +143,17 @@ function preferJp20(citations: Citation[]): Citation[] {
 
 type Parsed = {
   matches: Map<string, DoctrinalMatch[]>; negatedCapabilities: Set<string>;
-  cueHits: Map<string, Set<string>>; negatedCues: Map<string, string>;
+  cueHits: Map<string, Set<string>>; negatedCues: Map<string, string>; spelled: Spelling[];
+  /** Each clause's corrected words outside negated spans: what Layer 2 compares. */
+  affirmed: string[][];
 };
 
 export function parseDoctrine(text: string): Parsed {
-  const parsed: Parsed = { matches: new Map(), negatedCapabilities: new Set(), cueHits: new Map(), negatedCues: new Map() };
+  const parsed: Parsed = { matches: new Map(), negatedCapabilities: new Set(), cueHits: new Map(), negatedCues: new Map(), spelled: [], affirmed: [] };
   for (const raw of clauses(text)) {
-    const words = raw.map(corrected);
+    const words = raw.map(token => corrected(token, parsed.spelled));
+    const affirmed: string[] = [];
+    parsed.affirmed.push(affirmed);
     let negatedUntil = -1;
     const claimed: boolean[] = new Array(words.length).fill(false);
     for (let index = 0; index < words.length; index += 1) {
@@ -137,6 +162,7 @@ export function parseDoctrine(text: string): Parsed {
       const negation = here.find(entry => entry.kind === 'negation');
       if (negation) { negatedUntil = index + negation.words.length + NEGATION_REACH; continue; }
       const negated = index <= negatedUntil;
+      if (!negated) affirmed.push(words[index]);
       for (const entry of here) {
         if (entry.kind === 'cue') {
           const key = entry.category!;
@@ -176,14 +202,45 @@ function grounding(capability: CapabilitySpec, matches: DoctrinalMatch[]): Doctr
   return { term: capability.anchor, citations: preferJp20(anchor?.citations ?? []).slice(0, 3).map(({ publication, page }) => ({ publication, page })), definition };
 }
 
-/** Intake → doctrinal capabilities → Abstract MCP Categories. Deterministic; never reads a tool or server. */
-export function resolveIntake(intake: IntakeState): GatewayResult {
-  const parsed = parseDoctrine(intake.raw_text_prompt ?? '');
+// ── Layer 2: hybrid score ────────────────────────────────────────
+
+// Each capability's cited terms and aliases describe all of its categories; its cues describe the category they select.
+const DOCTRINE_DOCS: VectorDoc[] = SPEC.capabilities.flatMap(capability => capability.categories.filter(isAbstractMcpCategory).map(category => ({
+  category, text: [INDEX.terms[capability.anchor]?.definition?.text, ...capability.terms.map(item => item.term), ...capability.aliases.map(item => item.alias), ...(capability.cues[category] ?? [])].filter(Boolean).join('. '),
+})));
+const withProfiles = new WeakMap<readonly ProfileRow[], VectorDoc[]>();
+function vectorsFor(profiles?: readonly ProfileRow[]): VectorIndex {
+  if (!profiles?.length) return vectorIndex(DOCTRINE_DOCS);
+  let docs = withProfiles.get(profiles);
+  if (!docs) { docs = [...DOCTRINE_DOCS, ...profiles]; withProfiles.set(profiles, docs); }
+  return vectorIndex(docs);
+}
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/** How far the prompt sits from a category's closest text, rescaled so the floor is 0 and the ceiling 1. */
+function vectorScore(similarity: number): number {
+  const { vectorFloor, vectorCeiling } = SPEC.hybrid;
+  return Math.min(1, Math.max(0, (similarity - vectorFloor) / (vectorCeiling - vectorFloor)));
+}
+
+/**
+ * Intake → doctrinal capabilities → Abstract MCP Categories. Deterministic; never reads a tool or server.
+ *
+ * Every category is scored as Final = 0.5·V + 0.3·L + 0.2·U: V is the prompt's vector similarity to the category's
+ * doctrine and Mission Tool Map texts, L its doctrinal lexicon weight (a capability at the heavy threshold scores 1) and U
+ * the operator's toggles. The text part (0.5·V + 0.3·L) reaching 0.15, the weight of one cited doctrinal term, infers the
+ * category from the text. A doctrinal match always infers its categories; a category found only by similarity must also
+ * come within the relative margin of the strongest text category. UI toggles alone keep their earlier role.
+ */
+export function resolveIntake(intake: IntakeState, options: GatewayOptions = {}): GatewayResult {
+  const text = intake.raw_text_prompt ?? '';
+  const parsed = parseDoctrine(text);
   const scopes = new Set((intake.ui_feature_scopes ?? []).map(featureScopeId));
   const focus = (intake.ui_collection_focus ?? []).filter(value => value in SPEC.collectionFocus);
+  const { weights, infer, relative } = SPEC.hybrid;
   const intents: DoctrinalIntent[] = [];
   const notes: string[] = [];
-  const textCategories = new Map<AbstractMcpCategory, { reasons: string[]; capabilities: string[]; score: number }>();
+  const lexicon = new Map<AbstractMcpCategory, { reasons: string[]; capabilities: string[]; weight: number; inferred: boolean }>();
   const uiCategories = new Map<AbstractMcpCategory, { reasons: string[]; capabilities: string[] }>();
 
   for (const capability of SPEC.capabilities) {
@@ -192,22 +249,17 @@ export function resolveIntake(intake: IntakeState): GatewayResult {
     const fromText = score >= SPEC.thresholds.infer;
     const scoped = capability.scopes.filter(scope => scopes.has(scope));
     const fromScope = scoped.length > 0 && !parsed.negatedCapabilities.has(capability.id);
-    if (!fromText && !fromScope) continue;
-    intents.push({
-      capability: capability.id, label: capability.label, mandated: capability.mandated, score, heavy: score >= SPEC.thresholds.heavy,
-      sources: [...(fromText ? ['text' as const] : []), ...(fromScope ? ['ui_scope' as const] : [])], matches, grounding: grounding(capability, matches),
-    });
     const categories = capability.categories.filter(isAbstractMcpCategory);
-    if (fromText) {
+    if (score > 0) {
       const cued = categories.filter(category => parsed.cueHits.has(category) && (capability.cues[category] ?? []).length);
-      const chosen = cued.length ? cued : categories;
-      for (const category of chosen) {
-        const record = textCategories.get(category) ?? { reasons: [], capabilities: [], score: 0 };
+      for (const category of cued.length ? cued : categories) {
+        const record = lexicon.get(category) ?? { reasons: [], capabilities: [], weight: 0, inferred: false };
         const cues = [...(parsed.cueHits.get(category) ?? [])].filter(cue => (capability.cues[category] ?? []).includes(cue));
         record.reasons.push(`${capability.id} from text (${matches.map(match => match.phrase).join(', ')})${cues.length ? `; cue: ${cues.join(', ')}` : ''}`);
         record.capabilities.push(capability.id);
-        record.score = Math.max(record.score, score);
-        textCategories.set(category, record);
+        record.weight = Math.max(record.weight, Math.min(1, score / SPEC.thresholds.heavy));
+        record.inferred ||= fromText;
+        lexicon.set(category, record);
       }
     }
     if (fromScope) {
@@ -218,6 +270,11 @@ export function resolveIntake(intake: IntakeState): GatewayResult {
         uiCategories.set(category, record);
       }
     }
+    if (!fromText && !fromScope) continue;
+    intents.push({
+      capability: capability.id, label: capability.label, mandated: capability.mandated, score, heavy: score >= SPEC.thresholds.heavy,
+      sources: [...(fromText ? ['text' as const] : []), ...(fromScope ? ['ui_scope' as const] : [])], matches, grounding: grounding(capability, matches),
+    });
   }
   for (const value of focus) {
     for (const category of SPEC.collectionFocus[value].filter(isAbstractMcpCategory)) {
@@ -227,36 +284,146 @@ export function resolveIntake(intake: IntakeState): GatewayResult {
     }
   }
 
+  const similar = vectorsFor(options.profiles).similarities(parsed.affirmed.flat().join(' '));
+  const scores: CategoryScore[] = abstractMcpCategories.map(category => {
+    const vector = vectorScore(similar.get(category)?.score ?? 0);
+    const lexical = lexicon.get(category)?.weight ?? 0;
+    const ui = uiCategories.has(category) ? 1 : 0;
+    return { category, vector: round(vector), lexicon: round(lexical), ui, final: round(weights.vector * vector + weights.lexicon * lexical + weights.ui * ui) };
+  });
+  const textPart = (score: CategoryScore) => round(score.final - weights.ui * score.ui);
   const excluded: GatewayResult['excluded'] = [];
   for (const [category, cue] of parsed.negatedCues) {
-    if (isAbstractMcpCategory(category) && !textCategories.get(category)?.reasons.some(reason => reason.includes('cue:'))) {
+    if (isAbstractMcpCategory(category) && !lexicon.get(category)?.reasons.some(reason => reason.includes('cue:'))) {
       excluded.push({ category, reason: `text excludes it ("${cue}")` });
     }
   }
   const excludedSet = new Set(excluded.map(item => item.category));
+  const eligible = scores.filter(score => !excludedSet.has(score.category));
+  const strongest = Math.max(0, ...eligible.filter(score => lexicon.get(score.category)?.inferred || textPart(score) >= infer).map(textPart));
+  const fromText = eligible.filter(score => lexicon.get(score.category)?.inferred || (textPart(score) >= infer && textPart(score) >= relative * strongest))
+    .sort((left, right) => right.final - left.final || abstractMcpCategories.indexOf(left.category) - abstractMcpCategories.indexOf(right.category));
+  const textSet = new Set(fromText.map(score => score.category));
   const heavyText = intents.some(intent => intent.sources.includes('text') && intent.heavy);
   const uiEmpty = scopes.size === 0 && focus.length === 0;
+  // Doctrine leads the toggles. Without a doctrinal match, a toggle (0.2) outweighs any similarity weaker than it.
+  const doctrine = fromText.some(score => lexicon.get(score.category)?.inferred);
+  const toggled = [...uiCategories.keys()].some(category => !excludedSet.has(category));
+  const leads = new Set(fromText.filter(score => doctrine || !toggled || textPart(score) > weights.ui).map(score => score.category));
   const categories: CategoryResolution[] = [];
-  const textFirst = [...textCategories.entries()].filter(([category]) => !excludedSet.has(category)).sort((left, right) => right[1].score - left[1].score);
-  for (const [category, record] of textFirst) {
-    const ui = uiCategories.get(category);
-    categories.push({ category, priority: 'primary', reasons: [...record.reasons, ...(ui?.reasons ?? [])], capabilities: [...new Set([...record.capabilities, ...(ui?.capabilities ?? [])])] });
+  for (const score of fromText) {
+    const record = lexicon.get(score.category);
+    const match = similar.get(score.category);
+    const semantic = !record?.inferred && match ? [`semantic match ${round(match.score)} to "${match.text.slice(0, 80)}"`] : [];
+    const ui = uiCategories.get(score.category);
+    categories.push({ category: score.category, priority: leads.has(score.category) || ui ? 'primary' : 'secondary', reasons: [...(record?.inferred ? record.reasons : []), ...semantic, ...(ui?.reasons ?? [])],
+      capabilities: [...new Set([...(record?.inferred ? record.capabilities : []), ...(ui?.capabilities ?? [])])] });
   }
   for (const [category, record] of uiCategories) {
-    if (textCategories.has(category) || excludedSet.has(category)) continue;
-    categories.push({ category, priority: textCategories.size ? 'secondary' : 'primary', reasons: record.reasons, capabilities: record.capabilities });
+    if (textSet.has(category) || excludedSet.has(category)) continue;
+    categories.push({ category, priority: doctrine ? 'secondary' : 'primary', reasons: record.reasons, capabilities: record.capabilities });
   }
-  if (textCategories.size && uiEmpty) notes.push(`Text inferred ${textFirst.map(([category]) => category).join(', ')} with no UI selection.`);
-  const conflicting = [...uiCategories.keys()].filter(category => !textCategories.has(category) && !excludedSet.has(category));
-  if (textCategories.size && conflicting.length && heavyText) {
-    notes.push(`Doctrinal text takes priority over the UI toggles: ${textFirst.map(([category]) => category).join(', ')} lead; ${conflicting.join(', ')} kept as secondary.`);
+  categories.sort((left, right) => Number(right.priority === 'primary') - Number(left.priority === 'primary'));
+  if (textSet.size && uiEmpty) notes.push(`Text inferred ${fromText.map(score => score.category).join(', ')} with no UI selection.`);
+  const conflicting = [...uiCategories.keys()].filter(category => !textSet.has(category) && !excludedSet.has(category));
+  if (textSet.size && conflicting.length && heavyText) {
+    notes.push(`Doctrinal text takes priority over the UI toggles: ${fromText.map(score => score.category).join(', ')} lead; ${conflicting.join(', ')} kept as secondary.`);
   }
   for (const item of excluded) notes.push(`${item.category} excluded: ${item.reason}${uiCategories.has(item.category) ? ', overriding the UI selection' : ''}.`);
+  if (parsed.spelled.length) notes.push(`Spelling: read ${parsed.spelled.map(item => `"${item.from}" as "${item.to}" (${item.rule})`).join(', ')}.`);
   if (!categories.length) notes.push('No doctrinal capability or UI selection resolved; ask the operator what to collect.');
   intents.sort((left, right) => Number(right.sources.includes('text')) - Number(left.sources.includes('text')) || right.score - left.score);
-  return { intents, categories, excluded, heavyText, notes };
+  return { intents, categories, excluded, heavyText, notes, scores: scores.filter(score => score.final > 0).sort((left, right) => right.final - left.final) };
+}
+
+/** The next categories by text evidence after those resolved, for the planner to bind as candidates. */
+export function candidateCategories(result: GatewayResult): AbstractMcpCategory[] {
+  const taken = new Set([...result.categories.map(entry => entry.category), ...result.excluded.map(entry => entry.category)]);
+  return (result.scores ?? []).filter(score => !taken.has(score.category) && score.final - SPEC.hybrid.weights.ui * score.ui >= SPEC.candidates.minimumText)
+    .slice(0, SPEC.candidates.count).map(score => score.category);
+}
+
+/** The categories of the doctrine's covering discipline, bound when a resolved category has no connected server. */
+export function coverageCategories(): AbstractMcpCategory[] {
+  return (SPEC.capabilities.find(capability => capability.id === SPEC.coverage.capability)?.categories ?? []).filter(isAbstractMcpCategory);
 }
 
 export function publicationTitle(id: string): string {
   return INDEX.publications.find(publication => publication.id === id)?.title ?? id;
+}
+
+// ── Layer 1: workspace history ───────────────────────────────────
+
+/** A mission from the same workspace. Its categories are resolved again from its intake when they were not kept. */
+export type WorkspaceMission = IntakeState & { categories?: readonly Pick<CategoryResolution, 'category' | 'priority'>[] };
+
+const HISTORY_DEPTH = 3;
+const RECENCY = [0.5, 0.3, 0.2];
+const INHERIT_PRIMARY = 0.5;
+const INHERIT_SECONDARY = 0.2;
+const SHORTHAND_WORDS = 8;
+const ANAPHORA = /\b(it|that|this|these|them|those|same|again|usual|previous|last one|rerun|re-run|redo|repeat|continue|resume)\b/i;
+const FILLER = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'for', 'on', 'in', 'at', 'by', 'with', 'please', 'pl', 'plz', 'can', 'you', 'we', 'i', 'me', 'our', 'my', 'just', 'now', 'run', 'do', 'check', 'go', 'get', 'it', 'that', 'this']);
+
+/** A prompt too short or too referential to route on its own: "Run it", "Check the tags", "same again for Niger". */
+export function shorthandPrompt(text: string): boolean {
+  const words = tokens(text).filter(word => !FILLER.has(word));
+  return words.length <= SHORTHAND_WORDS || ANAPHORA.test(text);
+}
+
+/**
+ * Layer 1. A shorthand or zero-context prompt that names no strong doctrinal capability inherits the category context of
+ * the last three workspace missions, newest weighted most (0.5, 0.3, 0.2; a secondary category counts half). A category
+ * reaching 0.5 becomes a primary routing vector and one reaching 0.2 a secondary one. The current prompt's exclusions
+ * still apply, and a detailed prompt is never overridden by history.
+ */
+export function resolveIntakeWithHistory(intake: IntakeState, recentWorkspaceHistory?: readonly WorkspaceMission[] | null, options: GatewayOptions = {}): GatewayResult {
+  const current = resolveIntake(intake, options);
+  const history = (recentWorkspaceHistory ?? []).slice(0, HISTORY_DEPTH);
+  if (!history.length || !shorthandPrompt(intake.raw_text_prompt ?? '') || current.heavyText) return current;
+  const weights = new Map<AbstractMcpCategory, number>();
+  const capabilities = new Map<string, DoctrinalIntent>();
+  history.forEach((mission, index) => {
+    const resolved = mission.categories ? undefined : resolveIntake(mission, options);
+    for (const entry of mission.categories ?? resolved!.categories) {
+      weights.set(entry.category, (weights.get(entry.category) ?? 0) + RECENCY[index] * (entry.priority === 'primary' ? 1 : 0.5));
+    }
+    for (const intent of resolved?.intents ?? []) if (!capabilities.has(intent.capability)) capabilities.set(intent.capability, intent);
+  });
+  const excluded = new Set(current.excluded.map(entry => entry.category));
+  const inherited = [...weights.entries()].map(([category, weight]) => [category, Math.round(weight * 100) / 100] as const)
+    .filter(([category, weight]) => weight >= INHERIT_SECONDARY && !excluded.has(category))
+    .sort((left, right) => right[1] - left[1] || abstractOrder(left[0]) - abstractOrder(right[0]));
+  if (!inherited.length) return current;
+  const textCategories = new Set(current.categories.filter(entry => entry.reasons.some(reason => reason.includes('from text'))).map(entry => entry.category));
+  const merged = new Map<AbstractMcpCategory, CategoryResolution>();
+  for (const [category, weight] of inherited) {
+    const own = current.categories.find(entry => entry.category === category);
+    merged.set(category, {
+      category, priority: weight >= INHERIT_PRIMARY || textCategories.has(category) ? 'primary' : 'secondary',
+      reasons: [`inherited from the last ${history.length} workspace mission${history.length > 1 ? 's' : ''} (weight ${weight})`, ...(own?.reasons ?? [])],
+      capabilities: [...new Set([...(own?.capabilities ?? []), ...[...capabilities.values()].filter(intent => DOCTRINAL_CAPABILITIES.find(item => item.id === intent.capability)?.categories.includes(category)).map(intent => intent.capability)])],
+    });
+  }
+  const leads = [...merged.values()].some(entry => entry.priority === 'primary');
+  for (const entry of current.categories) {
+    if (merged.has(entry.category)) continue;
+    merged.set(entry.category, { ...entry, priority: textCategories.has(entry.category) || !leads ? entry.priority : 'secondary' });
+  }
+  const categories = [...merged.values()].sort((left, right) => Number(right.priority === 'primary') - Number(left.priority === 'primary'));
+  const intents = [...current.intents];
+  for (const intent of capabilities.values()) {
+    if (!intents.some(item => item.capability === intent.capability)) intents.push({ ...intent, sources: ['history'], matches: [] });
+  }
+  const lead = inherited.filter(([, weight]) => weight >= INHERIT_PRIMARY).map(([category]) => category);
+  return {
+    ...current, intents, categories,
+    inherited: { missions: history.length, categories: inherited.map(([category, weight]) => ({ category, weight })) },
+    notes: [`Shorthand prompt: inherited ${lead.length ? lead.join(', ') : 'secondary context'} from the last ${history.length} workspace mission${history.length > 1 ? 's' : ''}.`,
+      ...current.notes.filter(note => !note.startsWith('No doctrinal capability'))],
+  };
+}
+
+function abstractOrder(category: AbstractMcpCategory): number {
+  return abstractMcpCategories.indexOf(category);
 }

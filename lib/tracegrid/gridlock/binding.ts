@@ -3,7 +3,7 @@ import type { GatewayResult } from './gateway';
 
 /** A Mission Tool Map row as GRIDLOCK sees it: a tool and its category. Renderable rows are connected and usable. */
 export type CategoryToolRow = {
-  key: string; toolId: string; name: string; provider: string; category: AbstractMcpCategory; renderable: boolean; agentIds: string[];
+  key: string; toolId: string; name: string; provider: string; category: AbstractMcpCategory; renderable: boolean; agentIds: string[]; capability?: string;
 };
 
 /** Reads the Mission Tool Map by category. GRIDLOCK finds tools only this way, so servers can change without a code edit. */
@@ -22,9 +22,10 @@ export type ToolBinding = {
 };
 
 // Account and health tools stay bound but are listed after the tools that collect.
-const HOUSEKEEPING = /(^|[_:-])(health|ping|abort|cancel|delete|remove|account|billing|usage|credit|quota|status|feedback|login|logout)/i;
+const HOUSEKEEPING = /(^|[_:\s-])(health|ping|abort|cancel|delete|remove|account|billing|usage|credit|quota|status|feedback|login|logout)/i;
+export const housekeeping = (name: string) => HOUSEKEEPING.test(name);
 const byUsefulness = (left: CategoryToolRow, right: CategoryToolRow) =>
-  Number(HOUSEKEEPING.test(left.key)) - Number(HOUSEKEEPING.test(right.key)) || left.key.localeCompare(right.key);
+  Number(housekeeping(left.key)) - Number(housekeeping(right.key)) || left.key.localeCompare(right.key);
 
 export async function bindTools(result: GatewayResult, reader: MissionToolMapReader): Promise<ToolBinding> {
   const wanted = result.categories.map(item => item.category);

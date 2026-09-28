@@ -1402,5 +1402,26 @@
     "Images": [
       "MEDIA_EXTRACTION"
     ]
+  },
+  "hybrid": {
+    "note": "Layer 2: Final = vector·V + lexicon·L + ui·U per category. V rescales the prompt's best cosine to the category's texts between vectorFloor and vectorCeiling. A text part (vector·V + lexicon·L) of at least 'infer' infers the category; one found only by similarity must also reach 'relative' times the strongest text category. Floor, ceiling and margin are calibrated on the tuning benchmark only.",
+    "weights": {
+      "vector": 0.5,
+      "lexicon": 0.3,
+      "ui": 0.2
+    },
+    "infer": 0.15,
+    "vectorFloor": 0,
+    "vectorCeiling": 0.8,
+    "relative": 1
+  },
+  "candidates": {
+    "count": 2,
+    "minimumText": 0.05,
+    "note": "The planner also binds the next categories by Layer 2 text evidence, so a mission whose request GRIDLOCK reads only partly still reaches the tools it needs. On the routing benchmarks this raises the share of intakes whose expected category is bound from about 50% to about 71% (tuning and validation alike), at about 3.6 of 11 categories per mission."
+  },
+  "coverage": {
+    "capability": "OPEN_SOURCE_COLLECTION",
+    "note": "When a resolved category has no connected server, the planner also binds this capability's categories so collection can still reach publicly available information. Doctrine treats open-source collection as the discipline that serves every other requirement (DoD OSINT Strategy 2024; JP 2-0)."
   }
 }

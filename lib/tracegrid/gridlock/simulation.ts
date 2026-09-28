@@ -3,9 +3,10 @@ import { MCP_REGISTRY, candidateAgentIds } from '../mcp-registry';
 import { bindTools, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
 import type { AbstractMcpCategory } from './categories';
 import { resolveIntake, type GatewayResult, type IntakeState } from './gateway';
+import { mapProfiles } from './planner';
 import { abstractCategoryFor } from './taxonomy';
 
-type ExportedProvider = { id: string; name: string; kind: string; agentIds?: string[]; tools?: { name: string; title?: string; available?: boolean }[] };
+type ExportedProvider = { id: string; name: string; kind: string; description?: string; agentIds?: string[]; tools?: { name: string; title?: string; available?: boolean }[] };
 
 /** The Mission Tool Map as the sync writes it for the app's connected providers and the registry's unconnected servers. */
 export function snapshotToolMap(): CategoryToolRow[] {
@@ -18,14 +19,14 @@ export function snapshotToolMap(): CategoryToolRow[] {
       if (tool.available === false) continue;
       const key = `provider_${provider.id}:${tool.name}`;
       const name = tool.title ?? tool.name;
-      rows.push({ key, toolId: key, name, provider: provider.name, renderable: true, agentIds,
+      rows.push({ key, toolId: key, name, provider: provider.name, renderable: true, agentIds, capability: provider.description,
         category: abstractCategoryFor({ key, providerId: provider.id, provider: provider.name, name }).category });
     }
   }
   for (const server of MCP_REGISTRY.servers) {
     if (server.status === 'catalog' || connected.has(server.id)) continue;
     const key = `registry:${server.id}`;
-    rows.push({ key, toolId: key, name: server.name, provider: server.name, renderable: false, agentIds: server.status === 'blocked' ? [] : [...server.agents],
+    rows.push({ key, toolId: key, name: server.name, provider: server.name, renderable: false, agentIds: server.status === 'blocked' ? [] : [...server.agents], capability: server.summary,
       category: abstractCategoryFor({ key, providerId: server.id, provider: server.name, name: server.name, capability: server.summary }).category });
   }
   return rows;
@@ -105,9 +106,10 @@ export type CaseOutcome = {
 /** Runs every case through the gateway and the Mission Tool Map, checking concept, category and database binding. */
 export async function runSimulation(reader: MissionToolMapReader, map: CategoryToolRow[], cases = SIMULATION_CASES): Promise<CaseOutcome[]> {
   const connectedCategories = new Set(map.filter(row => row.renderable && row.agentIds.length).map(row => row.category));
+  const profiles = mapProfiles(map);
   const outcomes: CaseOutcome[] = [];
   for (const item of cases) {
-    const result = resolveIntake(item.intake);
+    const result = resolveIntake(item.intake, { profiles });
     const binding = await bindTools(result, reader);
     const failures: string[] = [];
     const inferred = new Set(result.intents.map(intent => intent.capability));
