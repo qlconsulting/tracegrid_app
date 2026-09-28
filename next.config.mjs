@@ -11,9 +11,7 @@ const nextConfig = {
   serverExternalPackages: ['onnxruntime-web', '@huggingface/tokenizers'],
   outputFileTracingIncludes: {
     '/**': [
-      './data/models/all-MiniLM-L6-v2/*.json',
-      // One character after "part-" keeps the parts and leaves out their .br.base64 archives.
-      './data/models/all-MiniLM-L6-v2/*.onnx.part-?',
+      './data/models/all-MiniLM-L6-v2/**',
       './node_modules/onnxruntime-web/dist/ort.node.min.*',
       './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
       './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',

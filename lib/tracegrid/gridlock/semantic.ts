@@ -21,11 +21,9 @@ export const SEMANTIC_MODEL = {
   },
   maxTokens: 256,
   dimensions: 384,
-  directory: 'data/models/all-MiniLM-L6-v2',
 } as const;
 
-// Joined at runtime so the server build copies only the files next.config.mjs lists, not the archives beside them.
-export const modelDirectory = () => process.env.GRIDLOCK_MODEL_DIR ?? join(process.cwd(), ...SEMANTIC_MODEL.directory.split('/'));
+export const modelDirectory = () => process.env.GRIDLOCK_MODEL_DIR ?? join(process.cwd(), 'data', 'models', 'all-MiniLM-L6-v2');
 
 export type Embedder = { embed(texts: readonly string[]): Promise<Float32Array[]> };
 
