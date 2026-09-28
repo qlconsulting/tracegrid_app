@@ -29,6 +29,9 @@ test('credential status distinguishes supplied keys, missing keys, runtime avail
   assert.equal(status('pubmed-mcp', ['PUB_MED_API_KEY']).state, 'not-required');
   assert.deepEqual(status('pubmed-mcp', ['PUB_MED_API_KEY']).relatedSecrets, ['PUB_MED_API_KEY']);
   assert.equal(credentialGroup(status('pubmed-mcp')), 'keyless');
+  assert.equal(status('fbi-crime-mcp').state, 'not-required');
+  assert.equal(status('fbi-crime-mcp').canTest, true);
+  assert.deepEqual(status('fbi-crime-mcp').aliases, []);
   const before = connection('apollo-mcp'); const snapshot = JSON.stringify(before);
   assert.equal(status('apollo-mcp', ['APOLLO_API_KEY'], ['APOLLO_API_KEY'], before).canTest, true);
   assert.equal(JSON.stringify(before), snapshot, 'Supplying a key does not mark Connected or change the saved connection');

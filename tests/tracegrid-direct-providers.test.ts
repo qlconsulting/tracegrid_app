@@ -91,18 +91,19 @@ test('planned servers use their Teable secret in the documented header, or none 
   'exa-mcp':{alias:'EXA_API_KEY',header:'x-api-key',optional:true},'parallel-search-mcp':{alias:'PARALLEL_API_KEY',header:'Authorization',optional:true},'newsmcp':{alias:'NEWSMCP_API_KEY',header:'x-api-key',optional:true},
  };
  for(const [id,auth] of Object.entries(expected)){assert.deepEqual(directProviderAuth(id),auth,id);assert.equal(providerDefinition(id)?.credentialKey,auth.alias,id);}
- for(const id of ['worldbank-data360-mcp','pubmed-mcp','openlibrary-metadata-mcp']){assert.equal(directProviderAuth(id),undefined,id);assert.equal(keylessProvider(id),true,id);assert.equal(directProvider(id),true,id);assert.equal(providerDefinition(id)?.credentialKey,null,id);}
+ for(const id of ['worldbank-data360-mcp','pubmed-mcp','openlibrary-metadata-mcp','fbi-crime-mcp']){assert.equal(directProviderAuth(id),undefined,id);assert.equal(keylessProvider(id),true,id);assert.equal(directProvider(id),true,id);assert.equal(providerDefinition(id)?.credentialKey,null,id);}
  assert.equal(keylessProvider('paperguide-mcp'),false);assert.equal(directProvider('fuse-mcp'),false);assert.equal(keylessProvider('anything-public-mcp'),false);
  assert.deepEqual(classifyGrantedSecrets(['DATA_GOV_API_KEY']).providerIds,['govinfo-mcp','legismcp']);
 });
 
 test('public servers and ungranted optional keys dispatch with no credential header, and required keys stay mandatory',async()=>{
- for(const id of ['pubmed-mcp','exa-mcp'] as ProviderId[]){const conn=connection(id);const credentials:Record<string,string>[]=[];const calls:{url:string;init?:RequestInit}[]=[];
+ for(const id of ['pubmed-mcp','exa-mcp','fbi-crime-mcp'] as ProviderId[]){const conn=connection(id);const credentials:Record<string,string>[]=[];const calls:{url:string;init?:RequestInit}[]=[];
   const transport=createDirectProviderTransport(conn,{},[new URL(conn.endpoint).origin],(_endpoint,_origins,headers)=>{credentials.push(headers);return {close:async()=>{},fetch:async(url,init)=>{calls.push({url:String(url),init});return Response.json({jsonrpc:'2.0',id:1,result:{}});}};});
   await transport.fetch(conn.endpoint,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{}}),headers:{authorization:'attacker','x-api-key':'attacker','content-type':'application/json'}});
   assert.deepEqual(credentials,[{}],id);assert.deepEqual(calls.map(call=>call.url),[conn.endpoint],id);
   const forwarded=new Headers(calls[0].init?.headers);assert.equal(forwarded.get('authorization'),null,id);assert.equal(forwarded.get('x-api-key'),null,id);
   await assert.rejects(()=>transport.fetch('https://attacker.test/mcp',{method:'POST',body:'{}'}),{code:'destination_blocked'});
+  if(id==='fbi-crime-mcp')await assert.rejects(()=>transport.fetch('https://mcp.olyport.com/another-server/mcp',{method:'POST',body:'{}'}),{code:'destination_blocked'});
  }
  const exa=connection('exa-mcp');const credentials:Record<string,string>[]=[];
  createDirectProviderTransport(exa,{'x-api-key':key},[new URL(exa.endpoint).origin],(_endpoint,_origins,headers)=>{credentials.push(headers);return {close:async()=>{},fetch:async()=>Response.json({})};});
@@ -116,7 +117,7 @@ test('the vault sends an optional key only when Teable grants it and fails close
  let body:unknown={grants:[]};let ok=true;let requests=0;
  globalThis.fetch=async()=>{requests++;return ok?Response.json(body):new Response(null,{status:500});};
  try{const vault=new TeableCredentialVault();
-  assert.deepEqual(await vault.resolve(connection('pubmed-mcp').credential),{headers:{},secretValues:[]});assert.equal(requests,0,'A public server needs no grant lookup');
+  for(const id of ['pubmed-mcp','fbi-crime-mcp'] as const)assert.deepEqual(await vault.resolve(connection(id).credential),{headers:{},secretValues:[]});assert.equal(requests,0,'Public servers need no grant lookup');
   process.env.EXA_API_KEY=key;
   assert.deepEqual(await vault.resolve(connection('exa-mcp').credential),{headers:{},secretValues:[]});
   body={grants:[{alias:'EXA_API_KEY',credentialType:'secret'}]};

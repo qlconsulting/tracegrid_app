@@ -240,6 +240,11 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const blitz = registry.connections.find(item => item.providerId === 'blitzreels-mcp')!; assert.equal(blitz.endpoint, 'https://blitzreels.com/api/mcp'); assert.equal(blitz.credential.kind, 'oauth'); assert.match(blitz.error ?? '', /BlitzReels OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === blitz.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'blitzreels-mcp')!.agentIds, ['a8', 'a12']);
   const pubmed = registry.connections.find(item => item.providerId === 'pubmed-mcp')!; assert.deepEqual(pubmed.credential, { kind: 'worker', alias: pubmed.id, audience: 'https://pubmed.caseyjhand.com/mcp', provider: 'pubmed-mcp' }); assert.match(pubmed.error ?? '', /no credential is needed/);
+  const fbi = registry.connections.find(item => item.providerId === 'fbi-crime-mcp')!;
+  assert.equal(fbi.endpoint, 'https://mcp.olyport.com/fbi-crime/mcp');
+  assert.deepEqual(fbi.credential, { kind: 'worker', alias: fbi.id, audience: fbi.endpoint, provider: 'fbi-crime-mcp' });
+  assert.match(fbi.error ?? '', /no credential is needed/);
+  assert.equal(registry.tools.some(tool => tool.connectionId === fbi.id), false, 'Adding the public server does not discover or invent tools');
   const exa = registry.connections.find(item => item.providerId === 'exa-mcp')!; assert.equal(exa.credential.kind, 'worker'); assert.match(exa.error ?? '', /free tier until the Teable secret EXA_API_KEY is granted/);
   const legis = registry.connections.find(item => item.providerId === 'legismcp')!; assert.match(legis.error ?? '', /app-granted key directly/);
   const before = rows.length; for (const provider of PROVIDERS) await setup.install(provider.id, administrator); assert.equal(rows.length, before);
