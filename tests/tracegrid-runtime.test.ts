@@ -4,7 +4,11 @@ import { AUTHORIZED_EMAIL } from "../lib/tracegrid/access-policy";
 import { createAgentRuntime, authorizeTask } from "../lib/tracegrid/runtime/engine";
 import { RuntimeFailure, type Connection, type Identity, type Invocation, type Registry, type RuntimeStore, type TaskContext, type ToolAdapter } from "../lib/tracegrid/runtime/contracts";
 import { createRuntimeService } from "../lib/tracegrid/runtime/service";
-import { authorizeDestination, createSafeTransport, isPublicAddress } from "../lib/tracegrid/runtime/network";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { brotliCompressSync } from "node:zlib";
+import { getGlobalDispatcher } from "undici";
+import { authorizeDestination, createSafeTransport, globalFetchDispatcher, isPublicAddress } from "../lib/tracegrid/runtime/network";
 import { connectionInputSchema, digest, toolIdentity, validateArguments } from "../lib/tracegrid/runtime/validation";
 import { sanitize } from "../lib/tracegrid/runtime/sanitize";
 
@@ -161,6 +165,14 @@ test("private addresses, URL secrets, unapproved origins, and foreign-host forwa
   for (const url of ["http://tools.example.test/mcp", "https://user:password@tools.example.test/mcp", "https://tools.example.test/mcp?token=secret", "https://foreign.example/mcp", "https://127.0.0.1/mcp"]) assert.throws(() => authorizeDestination(url, ["https://tools.example.test", "https://127.0.0.1"]), { code: "destination_blocked" });
   const transport = createSafeTransport("https://tools.example.test/mcp", ["https://tools.example.test"], { Authorization: "Bearer test-private" });
   await assert.rejects(() => transport.fetch("https://foreign.example/mcp"), { code: "destination_blocked" }); await transport.close();
+});
+
+test("loading the network module keeps Node's global fetch on an HTTP/1.1 dispatcher that decodes compressed bodies", async () => {
+  assert.equal(getGlobalDispatcher(), globalFetchDispatcher, "Teable grant checks and AI calls use the built-in fetch through this dispatcher");
+  const server = createServer((_request, response) => { response.writeHead(200, { "content-type": "application/json", "content-encoding": "br" }); response.end(brotliCompressSync(JSON.stringify({ grants: [] }))); });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  try { const { port } = server.address() as AddressInfo; assert.deepEqual(await (await fetch(`http://127.0.0.1:${port}/`)).json(), { grants: [] }); }
+  finally { await new Promise(resolve => server.close(resolve)); }
 });
 
 test("raw credential values and platform env aliases are never accepted as API configuration", () => {

@@ -21,9 +21,11 @@ export const intakeSettingsSchema=z.object({
  qualification:qualificationSchema.optional(),
  messages:z.array(z.object({role:z.enum(['user','assistant']),content:z.string().min(1).max(16000)}).strict()).max(30).optional(),
  axiomEnabled:z.boolean().default(false),
+ descriptionOrigin:z.object({original:z.string().max(6000),generated:z.string().max(6000)}).strict().optional(),
+ refinementAcceptance:z.object({operationId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),acceptedAt:z.string().datetime()}).strict().optional(),
  draft:z.string().max(16000).optional(),qualificationId:z.string().uuid().optional(),prompt:promptArtifactSchema.optional(),
  optimization:z.object({formula:z.string().min(1).max(80),endstate:z.string().min(1).max(2000),brief:z.string().min(1).max(4000)}).strict().optional(),
 }).strict();
 export type Qualification=z.infer<typeof qualificationSchema>;
 export type PromptArtifact=z.infer<typeof promptArtifactSchema>;
-export type StoredIntakeOperation={id:string;subject:string;digest:string;sourceReviewContractVersion?:number;intakeReviewContractVersion?:number;preparedDigest?:string;operation:'review'|'prompt'|'source-review'|'cues';sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};
+export type StoredIntakeOperation={id:string;subject:string;digest:string;sourceReviewContractVersion?:number;intakeReviewContractVersion?:number;preparedDigest?:string;refinedDigest?:string;acceptedAt?:string;operation:'review'|'prompt'|'source-review'|'cues'|'optimize';sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};

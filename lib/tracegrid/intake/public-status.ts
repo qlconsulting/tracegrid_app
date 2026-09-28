@@ -5,6 +5,7 @@ export function publicIntakeError(error:unknown,fallback='TraceGrid could not co
  const text=error instanceof Error?error.message:typeof error==='string'?error:'';
  if(text===SESSION_REQUIRED_MESSAGE)return text;
  if(text==='Your inputs changed before review began. Send the current request when you are ready.'||text==='Your inputs changed during review. Your edits were kept; send the updated request to confirm it.')return text;
+ if(text==='The generated mission prompt must fit the 6,000-character description. Your current intake is retained.'||text.startsWith('Prompt not generated. Confirm a clear objective and at least 3 of Who, What, When, Where and Why'))return text;
  if(/10 MB/i.test(text))return 'This file exceeds the 10 MB upload limit. Upload a smaller file or paste the relevant source text.';
  if(/60,000 characters/i.test(text))return 'This saved retrieval used the previous source-size limit. Retry source retrieval to process it with the updated reader.';
  if(/too large|extraction limit|bounded extraction|500 pages/i.test(text))return 'This input exceeds the processing budget. Upload a smaller document or paste a focused section; your current input is retained.';

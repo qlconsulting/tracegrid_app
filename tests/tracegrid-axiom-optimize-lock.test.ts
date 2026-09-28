@@ -15,7 +15,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/mission-optimize.ts': '6f1058e927daa46efa53752e94e467798ab35d37b89bd4ca9e835d7a9a73593b',
   'tests/tracegrid-mission-optimize.test.ts': 'a5c13f19d22e017a1e608a5789d1758589d8dfa6d96c99183a861caa545f4582',
   'tests/tracegrid-mission-optimize-million.test.ts': '23f6a361b8f7215ecc829e83ad37dc79040b8717bc5224df64aed0792a154898',
-  'docs/governance/axiom-forge-optimize-lock.md': 'adab8b4d580c1342d6533762f46f2486d140324322300d707c121b6e772e92dc',
+  'docs/governance/axiom-forge-optimize-lock.md': '3fa20153c39ed2f6b68bd4c03dd0fd4add9038ca6a483bd051c1e04afde4a0e6',
   '.cursor/rules/owner-governance-locks.mdc': 'a1adc6e4775326e5f4444a1a1dd4acaf6a5a150adedc455fe82b5de7e58f5227',
   '.github/CODEOWNERS': 'c40e1f635bcb219a438efabc9aec38714bab05f9dd77dabedc785fef454165e1',
   '.github/workflows/governance-locks.yml': '3f72658adcaa3243127eef38035a9f439a62fe61cd0df575b9e47395bb83dd3a',
@@ -46,7 +46,8 @@ test('the runtime fingerprint and the agentic loop match the approved formula', 
 
 test('the optimization stays wired to the intake page, the server rebuild, and agent prompts, and stays out of the anchor', () => {
   const intake = read('components/tracegrid/pages/MissionIntake.jsx');
-  assert.match(intake, /updateDraft\(current=>optimizeMission\(current,\{connectedMcp\}\),'system'\)/);
+  assert.match(intake, /operation:'accept-refinement'/);
+  assert.match(intake, /const next=optimizeMission\(\{\.\.\.proposal\.mission,intake:\{\.\.\.proposal\.mission\.intake,refinementAcceptance:receipt\}\},\{connectedMcp\}\);updateDraft\(next,'system'\)/);
   assert.match(intake, /updateDraft\(current=>clearOptimization\(current\),'system'\)/);
   assert.match(read('lib/tracegrid/conductor/local-handler.ts'), /const mission=labeled\.intake\?\.optimization\?refreshOptimization\(labeled,connectedMcpProviders\([\s\S]*?\)\):labeled;\s*const missionInput=localMissionInput\(mission\);/);
   assert.match(read('lib/tracegrid/intelligence-execution.ts'), /const current=refreshOptimization\(chosen,connectedMcpProviders\(registry\.connections\)\);/);

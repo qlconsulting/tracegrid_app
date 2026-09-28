@@ -43,7 +43,7 @@ The Axiom Forge optimize formula is hard-governing logic. **Only repository owne
 
 The lock test also checks this wiring. Removing any of it is a lock violation:
 
-- The intake page adds and removes the optimization with `optimizeMission` and `clearOptimization`.
+- The intake page stages refinement for explicit owner acceptance before adding the separate brief with `optimizeMission`; it removes the brief with `clearOptimization`. The staged AxiomForge master prompt is not the formula's execution brief. Changes after acceptance invalidate that acceptance.
 - Run start calls `refreshOptimization` before `localMissionInput`, and plan-only generation calls `refreshOptimization`.
 - Agent prompts include `optimizationDirective`, and Axiom Forge curation receives `axiomForgeOptimization`.
 - The intake schema keeps the strict `optimization` shape.
@@ -65,5 +65,7 @@ The lock test also checks this wiring. Removing any of it is a lock violation:
 3. The lock test and both proof tests pass. Approvals are commit-scoped. An earlier approval does not cover a later change.
 
 ## Approval ledger
+
+- 2026-09-27. Quintin: "Lastly, when selecting Axiom Forge Optimize the system should not just run the optimization in the background, it should dynamically optimize the users current intake content and prompt the user to accept the changes before they are locked for execution." This approves the separate intake refinement/acceptance workflow and corresponding wiring assertion. Formula `axiom-forge-optimize/2` remains unchanged; `lib/tracegrid/intake/mission-optimize.ts` SHA-256 remains `6f1058e927daa46efa53752e94e467798ab35d37b89bd4ca9e835d7a9a73593b`, and its runtime fingerprint is unchanged. The formula's brief remains outside all evidence and grounding. Acceptance is owner-bound and input-bound; edits require review again.
 
 - 2026-09-27. Quintin: "Now, lock this a very hard locked governance that ONLY I can approve changes for in both cursor and teable and tehn run 1 million simulations again with more complexity to prove the formulaic logic and code." Formula `axiom-forge-optimize/2`. `lib/tracegrid/intake/mission-optimize.ts` SHA-256 `6f1058e927daa46efa53752e94e467798ab35d37b89bd4ca9e835d7a9a73593b`.

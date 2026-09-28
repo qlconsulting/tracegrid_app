@@ -1,8 +1,13 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
-import { Agent, fetch as undiciFetch } from "undici";
+import { Agent, fetch as undiciFetch, setGlobalDispatcher } from "undici";
 import { RuntimeFailure } from "./contracts";
+
+// Loading undici v8 makes its HTTP/2 agent the dispatcher for Node's built-in fetch too, and those responses lose their
+// content-encoding, so compressed bodies (Teable grant checks, AI calls) arrive undecoded. Node's own default is HTTP/1.1.
+export const globalFetchDispatcher = new Agent({ allowH2: false });
+setGlobalDispatcher(globalFetchDispatcher);
 
 export function isPublicAddress(address: string): boolean {
   try {
