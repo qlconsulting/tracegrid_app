@@ -1373,6 +1373,37 @@
           "congress"
         ]
       }
+    },
+    {
+      "id": "TECHNICAL_BASELINE",
+      "label": "Technical Analysis / WEG Baseline",
+      "mandated": false,
+      "anchor": "basic intelligence",
+      "scopes": [],
+      "categories": [
+        "REFERENCE_HOLDINGS"
+      ],
+      "terms": [
+        {
+          "term": "basic intelligence",
+          "weight": 1.5
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "technical analyst",
+          "term": "basic intelligence"
+        },
+        {
+          "alias": "armor variants",
+          "term": "basic intelligence"
+        },
+        {
+          "alias": "military matrix",
+          "term": "basic intelligence"
+        }
+      ],
+      "cues": {}
     }
   ],
   "collectionFocus": {

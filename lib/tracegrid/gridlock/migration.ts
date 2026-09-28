@@ -9,6 +9,16 @@ export type FieldState = { present: boolean; required: boolean; created: boolean
 
 /** Adds the category field if the table lacks it. Values are backfilled by the tool map sync; `requireAbstractCategory`
  * then makes the field mandatory, since Postgres refuses NOT NULL while any row is still empty. */
+/** Adds REFERENCE_HOLDINGS, or any later category, to a field that was created with an older list. */
+export async function alignAbstractCategoryChoices(tableId: string): Promise<void> {
+  const field = await inspectAbstractCategoryField(tableId);
+  if (!field.present || field.choices.join(',') === abstractMcpCategories.join(',')) return;
+  await request<TeableField>(`/table/${tableId}/field/${ABSTRACT_CATEGORY_FIELD.id}`, {
+    method: 'PATCH',
+    body: { options: { choices: abstractMcpCategories.map(name => ({ name })), preventAutoNewOptions: true } },
+  });
+}
+
 export async function ensureAbstractCategoryField(tableId: string): Promise<FieldState> {
   const fields = await request<TeableField[]>(`/table/${tableId}/field`);
   const existing = fields.find(field => field.id === ABSTRACT_CATEGORY_FIELD.id || field.name === ABSTRACT_CATEGORY_FIELD.name);

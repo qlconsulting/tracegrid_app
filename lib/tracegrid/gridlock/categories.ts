@@ -1,7 +1,7 @@
 /** The Abstract MCP Categories GRIDLOCK routes to. Tools join a category in the Mission Tool Map, never in code. */
 export const abstractMcpCategories = [
   'GEOPOLITICAL_RISK', 'OPEN_WEB_INTEL', 'REALTIME_MONITORING', 'CORPORATE_REGISTRY', 'PEOPLE_SOURCING', 'POLICY_RESEARCH',
-  'BOOKS_WIKI', 'FINANCIAL_MARKETS', 'CRIME_PUBLIC_SAFETY', 'INFORMATION_INTEGRITY', 'MEDIA_EXTRACTION',
+  'BOOKS_WIKI', 'FINANCIAL_MARKETS', 'CRIME_PUBLIC_SAFETY', 'INFORMATION_INTEGRITY', 'MEDIA_EXTRACTION', 'REFERENCE_HOLDINGS',
 ] as const;
 export type AbstractMcpCategory = typeof abstractMcpCategories[number];
 
