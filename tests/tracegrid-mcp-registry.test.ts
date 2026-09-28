@@ -65,7 +65,7 @@ test('catalog servers mirror the provider catalog exactly, so their agents do no
 
 test('hosted requested servers connect through Teable-granted secrets or public access; the rest stay planned', () => {
   const supplied = MCP_REGISTRY.servers.filter(server => server.status === 'catalog' && Object.values(requested).flat().includes(server.name)).map(server => server.id);
-  assert.deepEqual(supplied.sort(), ['apify-business-mcp', 'apollo-mcp', 'crawlbase-mcp', 'equibles-mcp', 'exa-mcp', 'govinfo-mcp', 'legismcp', 'newsmcp', 'newzai', 'openlibrary-metadata-mcp', 'parallel-search-mcp', 'pearch-mcp', 'perplexity-mcp', 'pubmed-mcp', 'worldbank-data360-mcp', 'worldmonitor']);
+  assert.deepEqual(supplied.sort(), ['apify-business-mcp', 'apollo-mcp', 'crawlbase-mcp', 'equibles-mcp', 'exa-mcp', 'fbi-cde-mcp', 'govinfo-mcp', 'legismcp', 'newsmcp', 'newzai', 'openlibrary-metadata-mcp', 'parallel-search-mcp', 'pearch-mcp', 'perplexity-mcp', 'pubmed-mcp', 'worldbank-data360-mcp', 'worldmonitor']);
   for (const id of ['herohunt-mcp', 'mcprice-mcp', 'google-people-mcp', 'alpha-vantage-mcp']) assert.equal(MCP_REGISTRY.servers.find(server => server.id === id)?.status, 'planned', id);
   assert.deepEqual(['govinfo-mcp', 'legismcp'].map(id => MCP_REGISTRY.servers.find(server => server.id === id)?.auth?.env), [['DATA_GOV_API_KEY'], ['DATA_GOV_API_KEY']]);
 });

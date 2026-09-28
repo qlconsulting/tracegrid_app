@@ -3,22 +3,25 @@
   "servers": [
     {
       "server": "fbi-cde-mcp",
-      "name": "FBI Crime Data Explorer (proxy mock)",
-      "capability": "FBI Crime Data Explorer statistics by agency and state: reported offenses, arrests and crime rates.",
+      "name": "FBI Crime Data Explorer (catalog provider, not yet connected)",
+      "capability": "Fetches official law enforcement telemetry, regional incident charts, and municipal offense metrics.",
       "agents": ["a7", "a9", "a6"],
       "tools": [
-        { "name": "get_agency_offenses", "title": "Reported offenses by agency" },
-        { "name": "get_state_crime_estimates", "title": "State crime estimates" },
-        { "name": "get_arrest_data", "title": "Arrest data by offense" }
+        { "name": "agency_summary", "title": "Monthly offense counts for one agency" },
+        { "name": "national_estimate", "title": "National offense counts and rates over a date range" },
+        { "name": "state_summary", "title": "Monthly offense counts in a state" },
+        { "name": "list_agencies", "title": "Reporting agencies in a state" },
+        { "name": "get_agency", "title": "One reporting agency by ORI" },
+        { "name": "list_offense_slugs", "title": "Offense names the summaries accept" }
       ]
     },
     {
       "server": "simple-fact-checker-mcp",
-      "name": "Simple Fact Checker (proxy mock)",
-      "capability": "Checks a claim against published fact-checks and rates how credible its sources are.",
-      "agents": ["a6", "a12"],
+      "name": "Simple Fact Checker (planned, proxy mock)",
+      "capability": "Cross-references media claims, narrative trends, and network accounts against structured global verification indices.",
+      "agents": ["a6"],
       "tools": [
-        { "name": "check_claim", "title": "Check a claim" },
+        { "name": "verify_claim", "title": "Verify a claim" },
         { "name": "search_fact_checks", "title": "Search published fact-checks" },
         { "name": "rate_source_credibility", "title": "Rate source credibility" }
       ]

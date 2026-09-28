@@ -123,7 +123,8 @@ test('the Mission Tool Map schema and sync carry a mandatory, filterable Abstrac
     'provider_newsmcp:search_news': 'REALTIME_MONITORING', 'provider_equibles-mcp:GetLatestClosingPrices': 'FINANCIAL_MARKETS',
   });
   const planned = Object.fromEntries(registryMapRows(state).map(row => [row.key, row.abstractCategory]));
-  assert.equal(planned['registry:fbi-cde-mcp'], 'CRIME_PUBLIC_SAFETY');
+  assert.equal(planned['registry:fbi-nibrs-mcp'], 'CRIME_PUBLIC_SAFETY');
+  assert.equal(planned['registry:simple-fact-checker-mcp'], 'INFORMATION_INTEGRITY');
   assert.equal(planned['registry:cred1-mcp'], 'INFORMATION_INTEGRITY');
   assert.equal(Object.values(planned).every(category => (abstractMcpCategories as readonly string[]).includes(category)), true);
 });
