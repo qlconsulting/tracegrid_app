@@ -1266,7 +1266,7 @@
      "crime.statistics": 3.0
     },
     "fbi_get_human_trafficking": {
-     "crime.incidents": 3.0
+     "crime.incidents": 5.0
     },
     "fbi_get_participation": {
      "crime.incidents": 3.0
@@ -4261,7 +4261,7 @@
      "geo.country_risk": 3.0
     },
     "intel_classify_event": {
-     "geo.country_risk": 3.0
+     "geo.country_risk": 4.0
     },
     "intel_news_clusters": {
      "geo.country_risk": 4.0
@@ -4926,6 +4926,7 @@
    "crime-life-tracker-mcp/get_incidents",
    "fbi-nibrs-mcp/fbi_get_agency_offenses",
    "fbi-nibrs-mcp/fbi_get_crime_estimates",
+   "fbi-nibrs-mcp/fbi_get_human_trafficking",
    "crime-life-tracker-mcp/get_alerts",
    "fbi-cde-mcp/get_nibrs_estimation",
    "crime-life-tracker-mcp/compare_zips",
@@ -4934,7 +4935,6 @@
    "crime-life-tracker-mcp/list_sources",
    "fbi-nibrs-mcp/fbi_get_agency",
    "fbi-nibrs-mcp/fbi_get_arson",
-   "fbi-nibrs-mcp/fbi_get_human_trafficking",
    "fbi-nibrs-mcp/fbi_get_leoka",
    "fbi-nibrs-mcp/fbi_get_participation",
    "fbi-nibrs-mcp/fbi_list_code_table",
@@ -5161,6 +5161,7 @@
    "worldmonitor/get_conflict_events",
    "world-intel-mcp/intel_aoi_brief",
    "world-intel-mcp/intel_aoi_changes",
+   "world-intel-mcp/intel_classify_event",
    "world-intel-mcp/intel_country_dossier",
    "world-intel-mcp/intel_news_clusters",
    "world-intel-mcp/intel_risk_scores",
@@ -5186,7 +5187,6 @@
    "world-intel-mcp/intel_btc_technicals",
    "world-intel-mcp/intel_cable_health",
    "world-intel-mcp/intel_cascade_analysis",
-   "world-intel-mcp/intel_classify_event",
    "world-intel-mcp/intel_climate_anomalies",
    "world-intel-mcp/intel_cloud_regions",
    "world-intel-mcp/intel_collect",

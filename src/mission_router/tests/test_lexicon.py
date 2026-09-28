@@ -218,6 +218,31 @@ class FormulaTest(unittest.TestCase):
         structure = "Situation: see the brief. Mission: support the planning cell. Commander's intent: an informed decision. PIR 1 and EEI are in annex B."
         self.assertEqual(self.decide(description=structure), frozenset())
 
+    def test_a_commanded_tactical_task_keeps_its_object_from_routing_but_the_noun_still_routes(self) -> None:
+        self.assertEqual(self.decide(description="Assault the compound at dawn."), frozenset())
+        self.assertEqual(self.decide(description="Interdict smuggling along the northern border."), frozenset())
+        self.assertIn("crime.incidents", self.decide(description="Assaults on shop owners rose sharply in the district last month."))
+        self.assertIn("threat.monitoring", self.decide(description="Seize the bridge and monitor protests in the city."), "the object ends at the clause")
+        self.assertIn("crime.incidents", self.decide(description="Identify smuggling routes through the port."))
+
+    def test_doctrinal_structure_claims_its_words_and_military_context_counts_against_civilian_senses(self) -> None:
+        for text in ("Brief the rules of engagement and the phase lines.", "Conduct a cordon and search of the village.",
+                     "Support by fire from the ridge while the assault element moves."):
+            self.assertEqual(self.decide(description=text), frozenset(), text)
+        self.assertNotIn("fin.technicals", self.decide(description="Provide technical analysis of the munition debris imagery."))
+        self.assertIn("fin.technicals", self.decide(description="Run technical analysis on the stock chart with moving averages."))
+        self.assertNotIn("crime.incidents", self.decide(description="Report the assault on the enemy battalion's position."))
+
+    def test_added_doctrinal_terms_route_to_the_capabilities_their_definitions_name(self) -> None:
+        expected = {"Assess terrorism risk in the Sahel over the past month.": "threat.monitoring",
+                    "Track unmanned aircraft incursions near the base.": "threat.monitoring",
+                    "Identify human trafficking routes through the port.": "crime.incidents",
+                    "Collect biographic intelligence on the new defense minister.": "people.profiles",
+                    "Look for signs of denial and deception in the ministry's statements.": "integrity.fact_check",
+                    "Report any cyberspace attack on the regional utilities.": "threat.monitoring"}
+        for text, capability in expected.items():
+            self.assertIn(capability, self.decide(description=text), text)
+
     def test_a_stored_mission_maps_to_the_intake(self) -> None:
         intake = Intake.from_mission({"name": "Op", "description": "Watch the port.", "keywords": ["ais"], "focus": ["News"],
                                       "sourceScope": {"mode": "all", "sources": ["web"]}, "features": {"regional": True, "validation": False},

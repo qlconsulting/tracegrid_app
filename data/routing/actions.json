@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Action index: the verbs an owner uses to ask for work, by action class. Verbs are lemmas; the router matches their inflections (searched, monitoring, found) and the phrasal forms listed. An action boosts the capability terms it acts on within its window, as VADER's boosters do. 'implies' gives capabilities an unambiguous verb names on its own, and 'default' a weaker capability when no capability term follows; weights use the lexicon's 0-4 scale. 'lanes' are the agents whose execution design performs the action (lib/tracegrid/agent-contracts.ts). Classes with neither implies nor default route nothing: agents do that work without a tool. Tool names never appear here.",
+  "note": "Action index: the verbs an owner uses to ask for work, by action class. Verbs are lemmas; the router matches their inflections (searched, monitoring, found) and the phrasal forms listed. An action boosts the capability terms it acts on within its window, as VADER's boosters do. 'implies' gives capabilities an unambiguous verb names on its own, and 'default' a weaker capability when no capability term follows; weights use the lexicon's 0-4 scale. 'lanes' are the agents whose execution design performs the action (lib/tracegrid/agent-contracts.ts). Classes with neither implies nor default route nothing: agents do that work without a tool. Tool names never appear here. A 'blocking' verb of a class that routes nothing (a tactical task such as seize or interdict), given as a command in its base form, also keeps the capability terms in its object from routing, up to the next clause: the object of a tactical task is a physical objective, not a request for collection. A blocking verb listed in 'nouns' (assault, raid) can open a noun phrase ('Assault rates rose'), so it blocks only when an article, determiner or preposition follows it.",
   "cues": ["to", "please", "and", "then", "also", "can", "could", "would", "should", "must", "will", "need", "needs", "we", "i", "you", "us", "let's", "lets", "help", "start", "begin", "continue", "keep", "on", "for", "by"],
   "window": 5,
   "classes": {
@@ -42,7 +42,11 @@
       "verbs": ["enrich", "append", "augment"]},
     "exclude": {"role": "exclude", "lanes": [],
       "verbs": ["skip", "exclude", "avoid", "omit", "ignore", "disregard"]},
-    "maneuver": {"role": "maneuver", "lanes": [], "source": "FM 3-90 tactical mission tasks; recognized so they never ask for a tool",
-      "verbs": ["seize", "secure", "clear", "destroy", "defeat", "disrupt", "neutralize", "isolate", "block", "fix", "contain", "interdict", "suppress", "occupy", "retain", "breach", "bypass", "canalize", "screen", "guard", "cover", "attack", "defend", "delay", "withdraw", "relieve"]}
+    "maneuver": {"role": "maneuver", "lanes": [], "source": "FM 3-90 tactical mission tasks; ADP 1-02 tactical mission and security tasks; JP 3-0, JP 3-18 and JP 3-50 offensive tasks; recognized so they never ask for a tool",
+      "verbs": ["seize", "secure", "clear", "destroy", "defeat", "disrupt", "neutralize", "isolate", "block", "fix", "contain", "interdict", "suppress", "occupy", "retain", "breach", "bypass", "canalize", "screen", "guard", "cover", "attack", "defend", "delay", "withdraw", "relieve",
+                "assault", "ambush", "raid", "counterattack", "disengage", "exfiltrate", "infiltrate", "envelop", "attack by fire", "support by fire", "follow and assume", "follow and support", "cordon and search"],
+      "blocking": ["seize", "assault", "ambush", "raid", "counterattack", "interdict", "canalize", "suppress", "breach", "destroy", "occupy", "retain", "disengage", "exfiltrate", "infiltrate", "envelop",
+                   "attack by fire", "support by fire", "follow and assume", "follow and support", "cordon and search"],
+      "nouns": ["assault", "ambush", "raid", "counterattack", "breach", "attack by fire", "support by fire", "follow and assume", "follow and support", "cordon and search"]}
   }
 }

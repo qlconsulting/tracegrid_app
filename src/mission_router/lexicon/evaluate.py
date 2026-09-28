@@ -338,7 +338,7 @@ def _variants(today: date = TODAY) -> dict[str, tuple[Router, str | None]]:
         "formula as configured": (router(actions=actions), None),
         "without the action layer": (router(), None),
         "without doctrinal terms": (Router([entry for entry in entries if entry.status != "doctrine"], capabilities, registry, version,
-                                           today=today, actions=actions), None),
+                                           today=today, actions=actions, doctrine=[]), None),
         "without facets or spelling tolerance": (router(actions=actions, facets=False, spelling=False), None),
         "mission wording only": (router(actions=actions, fields=("wording",)), "formula as configured"),
     }

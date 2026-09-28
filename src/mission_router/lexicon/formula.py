@@ -19,6 +19,8 @@ runs together add at most 2.4, and a capability only they support is never neede
 Actions work like VADER's boosters. An action verb in the imperative ("Pull the filings", "please monitor", "to
 translate") boosts the capability terms in the words after it by VADER's increment; an unambiguous verb names its
 capability outright ("transcribe"); and an object-driven verb with no capability term after it adds a weak default.
+A tactical task given as a command ("Assault the compound") and a doctrinal term that routes nothing ("target
+validation", "rules of engagement") keep the capability terms they cover from routing.
 """
 from __future__ import annotations
 
@@ -28,7 +30,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
-from .build import GENERIC, GENERIC_VERBS, MODIFIERS, PLUMBING, PROFILES_PATH, Capability, LexiconEntry, load_actions, load_capabilities, load_registry, read_lexicon
+from .build import GENERIC, GENERIC_VERBS, MODIFIERS, PLUMBING, PROFILES_PATH, Capability, LexiconEntry, load_actions, load_capabilities, load_doctrine, load_registry, read_lexicon
 from .facets import FacetReader, Facets
 from .identifiers import identifier_hits
 from .learning import OBSERVED_CAP, last_validated
@@ -75,6 +77,11 @@ PERSON_DOMAIN = "people-osint"
 ENTITY_KINDS = frozenset({"person", "organization", "place"})
 ROUTING_ROLES = frozenset({"discover", "collect", "transform", "monitor", "validate", "produce", "engage"})
 MASK = " \u25e6 "
+# A blocking tactical task that can also be a noun keeps capability terms out of its object only when one of these follows
+# ("Assault the compound"), so "Assault rates rose" still reads as a noun; the object ends at a clause word.
+OBJECT_MARKERS = frozenset("""the a an all any enemy hostile opposing adversary objective obj key that this these those its their each every both
+remaining suspected known on from at in along against into through across toward towards north south east west""".split())
+CLAUSE_WORDS = frozenset("and then but while also before after so or plus until once to".split())
 HOST = re.compile(r"(?i)(?<![\w@.-])(?:https?://)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?![\w-])")
 
 
@@ -208,7 +215,7 @@ def action_index(actions: dict) -> tuple[dict[str, list[tuple[tuple[str, ...], A
 class Router:
     def __init__(self, entries: list[LexiconEntry], capabilities: list[Capability], registry: dict, version: str = "",
                  today: date | None = None, fields: tuple[str, ...] | None = None, actions: dict | None = None,
-                 facets: bool = True, spelling: bool = True, standard: dict | None = None):
+                 facets: bool = True, spelling: bool = True, standard: dict | None = None, doctrine: list[dict] | None = None):
         self.version = version
         self.today = today or date.today()
         self.fields = tuple(fields or WEIGHTS)
@@ -237,6 +244,18 @@ class Router:
         for options in self.terms.values():
             options.sort(key=lambda option: -len(option[0]))
         self.actions, self.cues, self.window = action_index(actions) if actions else ({}, frozenset(), 0)
+        classes = (actions or {"classes": {}})["classes"].values()
+        self.blocking = frozenset(tuple(tokenize(verb)) for spec in classes for verb in spec.get("blocking", ()))
+        self.blocking_nouns = frozenset(tuple(tokenize(verb)) for spec in classes for verb in spec.get("nouns", ()))
+        # Doctrinal terms that route nothing (order structure, tactical tasks, targeting steps) claim their words, like
+        # report formats do, so "target validation" never asks for validation and "rules of engagement" for engagement.
+        self.structure_phrases: dict[str, list[tuple[str, ...]]] = defaultdict(list)
+        for item in load_doctrine() if doctrine is None else doctrine:
+            if not item["capabilities"]:
+                for form in (item["term"], *item.get("aliases", ())):
+                    words = tuple(singular(word) for word in tokenize(form))
+                    if len(words) > 1:
+                        self.structure_phrases[words[0]].append(words)
         # Report-format and depth phrases describe the output, so a shorter capability term inside one does not count
         # ("executive brief" never asks for executive profiles); an equally long lexicon term still does.
         self.output_phrases: dict[str, list[tuple[str, ...]]] = defaultdict(list)
@@ -314,6 +333,14 @@ class Router:
                 return action, end
         return None
 
+    def _object_span(self, tokens: list, index: int, end: int) -> range:
+        """A tactical task and its object: the verb through its window, ending at the sentence, a clause word or the next command."""
+        stop = end
+        while stop < min(len(tokens), end + self.window) and tokens[stop].sentence == tokens[index].sentence \
+                and tokens[stop].text not in CLAUSE_WORDS and not self._action_at(tokens, stop):
+            stop += 1
+        return range(index, stop)
+
     def _matches(self, keys: list[str], index: int, covered: dict[str, int]) -> dict[str, tuple[float, int, bool, bool]]:
         best: dict[str, tuple[float, int, bool, bool]] = {}
         for words, capability, weight, excludes, learned in self.terms.get(keys[index], ()):
@@ -333,6 +360,7 @@ class Router:
         keys = [singular(token.text) for token in tokens]
         boost = [1.0] * len(tokens)
         pending: list[tuple[Action, int, int, float]] = []
+        blocked: set[int] = set()
         index = 0
         while index < len(tokens):
             match = self._action_at(tokens, index) if self.actions else None
@@ -349,13 +377,16 @@ class Router:
                     pending.append((action, index, end, tokens[index].factor))
                 else:
                     found.actions.append(action.name)
+                    verb = tuple(token.text for token in tokens[index:end])
+                    if verb in self.blocking and end < len(tokens) and tokens[end].sentence == tokens[index].sentence \
+                            and (verb not in self.blocking_nouns or tokens[end].text in OBJECT_MARKERS):
+                        blocked.update(self._object_span(tokens, index, end))
             index += 1
         covered: dict[str, int] = {}
         starts: dict[int, set[str]] = defaultdict(set)
         signals: dict[tuple[str, str], float] = {}
-        blocked: set[int] = set()
         for index in range(len(keys)):
-            for words in self.output_phrases.get(keys[index], ()):
+            for words in (*self.output_phrases.get(keys[index], ()), *self.structure_phrases.get(keys[index], ())):
                 if tuple(keys[index:index + len(words)]) == words:
                     longest = max((end for _, end, *_ in self._matches(keys, index, {}).values()), default=index)
                     if longest - index < len(words):

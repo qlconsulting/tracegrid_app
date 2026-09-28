@@ -3,7 +3,7 @@
 # rated a pair, the weight and deviation are theirs. Terms are matching keys (singular words). Every row comes
 # from curated, doctrinal or reviewed sources, never from tool metadata, so tool changes leave it unchanged.
 # Negative weights count against a capability. Rebuild with: python3 -m mission_router.lexicon build
-# Version 8ce9f09e4059
+# Version e9bb61434bfe
 term	capability	weight	stdev	ratings	sources	status
 book	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 book author	books.catalog	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -174,6 +174,7 @@ counter threat finance	corp.registry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 network analysis	corp.registry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 threat finance	corp.registry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 link analysis	corp.registry	2.00	0.00	[doctrine:2]	doctrine	doctrine
+network mapping	corp.registry	2.00	0.00	[doctrine:2]	doctrine	doctrine
 sanction evasion	corp.registry	2.00	0.00	[doctrine:2]	doctrine	doctrine
 target development	corp.registry	2.00	0.00	[doctrine:2]	doctrine	doctrine
 target folder	corp.registry	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
@@ -219,22 +220,39 @@ robbery	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	
 theft	crime.incidents	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 police call in the neighborhood	crime.incidents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 recent break-in nearby	crime.incidents	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+arm trafficking	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 arrest report	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 break-in	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 car theft	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 carjacking	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+counterdrug	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+counternarcotic	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 crime map	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 crime near	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 crime report near	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+drug trafficking	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+human trafficking	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+illicit trafficking	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 incident log	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+narcotic trafficking	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 police blotter	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 police call	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 police incident	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 recent crime	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 reported crime	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+smuggling	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+tco	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 theft report	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+trafficking in person	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+transnational criminal organization	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 vandalism	crime.incidents	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+weapon trafficking	crime.incidents	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 force protection	crime.incidents	2.00	0.00	[doctrine:2]	doctrine	doctrine
+battalion	crime.incidents	-1.50	0.00	[curated:-1.5]	anti	anti
+brigade	crime.incidents	-1.50	0.00	[curated:-1.5]	anti	anti
+enemy	crime.incidents	-1.50	0.00	[curated:-1.5]	anti	anti
+friendly force	crime.incidents	-1.50	0.00	[curated:-1.5]	anti	anti
+platoon	crime.incidents	-1.50	0.00	[curated:-1.5]	anti	anti
 arrest	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 crime data explorer	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 crime rate	crime.statistics	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -289,6 +307,8 @@ sanitation access	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibr
 school enrollment	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 sdg indicator	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 urbanization	dev.indicators	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+medical intelligence	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
+medint	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
 pmesii	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
 pmesii-pt	dev.indicators	2.00	0.00	[doctrine:2]	doctrine	doctrine
 foreign humanitarian assistance	dev.indicators	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
@@ -426,6 +446,10 @@ price momentum	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibrati
 resistance level	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 technical analysis	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 trading signal	fin.technicals	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+debris	fin.technicals	-1.00	0.00	[curated:-1]	anti	anti
+imagery	fin.technicals	-1.50	0.00	[curated:-1.5]	anti	anti
+munition	fin.technicals	-1.50	0.00	[curated:-1.5]	anti	anti
+weapon system	fin.technicals	-1.50	0.00	[curated:-1.5]	anti	anti
 armed conflict	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 border dispute	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 ceasefire	geo.country_risk	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -447,16 +471,24 @@ tension between the country	geo.country_risk	3.67	0.47	[curated:3, specificity:4
 annexation	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 blockade	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 civil war	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+counterproliferation	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 country outlook	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 embargo	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 expropriation	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 failed state	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 frontline	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+general military intelligence	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+gmi	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+guerrilla	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+guerrilla force	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 insurgent	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 junta	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 martial law	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 militia	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 nationalization	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+nonproliferation	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+paramilitary	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+paramilitary force	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 political violence	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 rebel group	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 regime stability	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -469,6 +501,8 @@ state collapse	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibra
 state fragility	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 territorial control	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 travel advisory	geo.country_risk	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+weapon of mass destruction	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+wmd	geo.country_risk	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 competition below armed conflict	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
 gray zone	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
 grey zone	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
@@ -476,23 +510,44 @@ order of battle	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
 sanction evasion	geo.country_risk	3.00	0.00	[doctrine:3]	doctrine	doctrine
 hybrid threat	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 irregular warfare	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+mobilization	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 non-state actor	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 pmesii	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 pmesii-pt	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+subversion	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+tco	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+terrorism	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+terrorist	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+terrorist activity	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+transnational criminal organization	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+transnational threat	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 veo	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 violent extremist organization	geo.country_risk	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+arm trafficking	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 counter threat finance	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+counter-terrorism	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+counterdrug	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+counternarcotic	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+counterterrorism	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 critical mineral	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+drug trafficking	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+eez	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+exclusive economic zone	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+illicit trafficking	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 intelligence preparation of the battlefield	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 intelligence preparation of the operational environment	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 ipb	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 jipoe	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 joint intelligence preparation of the operational environment	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+narcotic trafficking	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 security cooperation	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+smuggling	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 stability operation	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 threat actor	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 threat assessment	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+threat characteristic	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 threat finance	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
+weapon trafficking	geo.country_risk	2.00	0.00	[doctrine:2]	doctrine	doctrine
 host nation	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
 mdcoa	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
 mlcoa	geo.country_risk	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
@@ -579,6 +634,7 @@ altered image	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	cali
 counter disinformation	integrity.fact_check	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 counter-disinformation	integrity.fact_check	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 deepfake	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+denial and deception	integrity.fact_check	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 doctored photo	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 fabricated claim	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 fabricated quote	integrity.fact_check	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -658,6 +714,7 @@ phantom citation	integrity.research_validation	3.50	0.50	[calibration:3, specifi
 reference are real	integrity.research_validation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 retracted study	integrity.research_validation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 retraction check	integrity.research_validation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+target vetting	integrity.research_validation	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 unsupported claim	integrity.research_validation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 verify reference	integrity.research_validation	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 credibility rating	integrity.source_credibility	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -873,6 +930,7 @@ news update	news.events	3.50	0.50	[calibration:3, specificity:4]	calibration cor
 today' news	news.events	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 wire report	news.events	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 wire service	news.events	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+situation development	news.events	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 battle damage assessment	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
 bda	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
 information environment	news.events	2.00	0.00	[doctrine:2]	doctrine	doctrine
@@ -1043,6 +1101,8 @@ work history	people.profiles	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	
 background of the leadership	people.profiles	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 career history of	people.profiles	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
 who work there	people.profiles	3.67	0.47	[curated:3, specificity:4, vocabulary:4]	paraphrase	curated
+biographic intelligence	people.profiles	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+biographical intelligence	people.profiles	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 career background	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 career history	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 cv	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1050,6 +1110,7 @@ education background	people.profiles	3.50	0.50	[calibration:3, specificity:4]	ca
 employment history	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 executive bio	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 former employee	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+identity intelligence	people.profiles	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 qualification	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 senior leadership	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 talent search	people.profiles	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1064,9 +1125,12 @@ key leader engagement	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
 kle	people.profiles	3.00	0.00	[doctrine:3]	doctrine	doctrine
 link analysis	people.profiles	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 network analysis	people.profiles	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+social network analysis	people.profiles	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+network mapping	people.profiles	2.00	0.00	[doctrine:2]	doctrine	doctrine
 target development	people.profiles	2.00	0.00	[doctrine:2]	doctrine	doctrine
 target folder	people.profiles	2.00	0.00	[doctrine:2]	doctrine	doctrine
 target packet	people.profiles	2.00	0.00	[doctrine:2]	doctrine	doctrine
+threat network	people.profiles	2.00	0.00	[doctrine:2]	doctrine	doctrine
 insider threat	people.profiles	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
 buyer intent	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 crm lead	people.prospecting	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -1155,6 +1219,7 @@ semantic scholar	research.academic_search	3.50	0.50	[calibration:3, specificity:
 thesis	research.academic_search	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 university study	research.academic_search	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 web of science	research.academic_search	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+scientific and technical intelligence	research.academic_search	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 biomedical	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 biosecurity	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 clinical trial	research.biomedical	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -1178,8 +1243,10 @@ drug trial	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibrat
 epidemiology	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 immunotherapy	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 medical evidence	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+medical intelligence	research.biomedical	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 medical literature	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 medical study	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+medint	research.biomedical	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 peer-reviewed medical	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 pharmacology	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 vaccine efficacy	research.biomedical	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1224,6 +1291,7 @@ pre-publication	research.preprints	3.50	0.50	[calibration:3, specificity:4]	cali
 preprint server	research.preprints	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 ssrn	research.preprints	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 unpublished paper	research.preprints	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+scientific and technical intelligence	research.preprints	2.00	0.00	[doctrine:2]	doctrine	doctrine
 ads-b	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 ais	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
 flight tracking	safety.telemetry	4.00	0.00	[curated:4, specificity:4, vocabulary:4]	seed	curated
@@ -1266,10 +1334,17 @@ air domain awareness	safety.telemetry	3.00	0.00	[doctrine:3]	doctrine	doctrine
 ais gap	safety.telemetry	3.00	0.00	[doctrine:3]	doctrine	doctrine
 dark shipping	safety.telemetry	3.00	0.00	[doctrine:3]	doctrine	doctrine
 dark vessel	safety.telemetry	3.00	0.00	[doctrine:3]	doctrine	doctrine
+eez	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+exclusive economic zone	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 geoint	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 geospatial intelligence	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 pattern of life	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 port call	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+uas	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+uav	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+unmanned aerial vehicle	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+unmanned aircraft	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+unmanned aircraft system	safety.telemetry	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 battle damage assessment	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
 bda	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
 imagery intelligence	safety.telemetry	2.00	0.00	[doctrine:2]	doctrine	doctrine
@@ -1349,6 +1424,7 @@ information environment	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctri
 malign influence	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 popular sentiment	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 public sentiment	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+social network analysis	social.research	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 adversary narrative	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
 competing narrative	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
 human terrain	social.research	2.00	0.00	[doctrine:2]	doctrine	doctrine
@@ -1398,7 +1474,12 @@ attack warning	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibr
 blackout	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 bomb threat	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 civil unrest	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+counter-terrorism	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+counterterrorism	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 curfew	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+cyber intrusion	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+cyberattack	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+cyberspace attack	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 demonstration	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 disaster alert	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 drone strike	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
@@ -1407,14 +1488,27 @@ explosion	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration
 flood warning	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 hostile activity	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 i&w	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+ied	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+improvised explosive device	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 indication and warning	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 kidnapping	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+malicious cyber activity	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 military exercise	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 missile strike	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 riot	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
 terror alert	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+terrorism	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+terrorist	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+terrorist activity	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+threat warning	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 troop movement	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+uas	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+uav	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+unmanned aerial vehicle	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+unmanned aircraft	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
+unmanned aircraft system	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 warning	threat.monitoring	3.50	0.50	[calibration:3, specificity:4]	calibration corpus	calibrated
+warning intelligence	threat.monitoring	3.50	0.00	[doctrine:3.5]	doctrine	doctrine
 cyber threat intelligence	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
 cyberspace threat	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
 early warning	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
@@ -1427,22 +1521,33 @@ noncombatant evacuation	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctri
 noncombatant evacuation operation	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
 threat assessment	threat.monitoring	3.00	0.00	[doctrine:3]	doctrine	doctrine
 antiterrorism	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+cikr	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 critical infrastructure	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+critical infrastructure and key resource	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 displaced person	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 idp	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 internally displaced person	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 refugee flow	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 salute report	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+situation development	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 spot report	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 spotrep	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+threat network	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
+transnational threat	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 veo	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 violent extremist organization	threat.monitoring	2.50	0.00	[doctrine:2.5]	doctrine	doctrine
 battle damage assessment	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
 bda	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+guerrilla	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+guerrilla force	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
 hybrid threat	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
 no-fly zone	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+subversion	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
 threat actor	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+threat characteristic	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
 vulnerability assessment	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+weapon of mass destruction	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
+wmd	threat.monitoring	2.00	0.00	[doctrine:2]	doctrine	doctrine
 ascope	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
 geoint	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
 geospatial intelligence	threat.monitoring	1.50	0.00	[doctrine:1.5]	doctrine	doctrine
