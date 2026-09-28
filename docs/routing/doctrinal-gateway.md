@@ -79,16 +79,32 @@ history stays the same from planning to agent assignment.
 
 Every category is scored `Final = 0.5·V + 0.3·L + 0.2·U`:
 
-- `V`, vector similarity: the TF-IDF cosine (words, word pairs, four-letter groups) between the prompt's affirmed words
-  and the category's closest text, rescaled between a floor and a ceiling. A category's texts are its doctrinal
-  vocabulary and the Mission Tool Map's own tool names and server descriptions, read from the table at routing time. No
-  model or network call is involved, so the same intake and table always give the same score.
+- `V`, semantic anchor score: the best cosine between any clause of the prompt (with negated words removed) and the
+  category's anchors, embedded by a local all-MiniLM-L6-v2 model and rescaled between a floor and a ceiling.
 - `L`, doctrinal lexicon weight: the capability's matched term weight over the heavy threshold, capped at 1.
 - `U`, UI toggle bias: 1 when a feature scope or collection focus selects the category.
 
 A text part (`0.5·V + 0.3·L`) of 0.15, the weight of one cited term, infers the category. A doctrinal match always infers
-its categories; a category found only by similarity must also be the strongest text category. The floor (0), ceiling
+its categories; a category found only by similarity must also be the strongest text category. The floor (0.15), ceiling
 (0.8) and margin (1) in `doctrinal-capabilities.json` were chosen by `pnpm gridlock:calibrate` on the tuning benchmark.
+
+**The model.** `semantic.ts` runs the int8 ONNX export of sentence-transformers/all-MiniLM-L6-v2 (Xenova revision
+`751bff3`, SHA-256 pinned) on the WebAssembly build of ONNX Runtime with one thread, inside the server process: no mission
+text leaves TraceGrid and no network call is made. Each text is embedded on its own, because the int8 model quantizes
+activations over a whole batch, so a text's vector never depends on what else was embedded; the same text gives the same
+vector on every machine. Loading takes about 0.35 s and a clause about 8 ms. The model ships in the repository as six
+offline archives in `data/models/all-MiniLM-L6-v2/` (about 21 MB of text), restored by `pnpm data:restore` at install
+and build like the research data, and copied into the standalone server by `next.config.mjs`. `pnpm gridlock:model`
+fetches and verifies the pinned files when the model is updated; `pnpm data:pack` then rebuilds the archives. If the
+model cannot load, Layer 2 falls back to the lexical vector space (TF-IDF over the doctrine and the Mission Tool Map's
+texts) and the routing notes say so.
+
+**The anchors** (`semanticAnchors`) are the owner's everyday phrasings in `semantic-anchors.json` (Financial Markets,
+Geopolitical Risk, Crime & Public Safety, Information Integrity) and the routing capability vocabulary in
+`data/routing/capabilities.json`: each capability's label, description, seed phrases and paraphrases, under the category
+of its registry cluster. Doctrine already scores through `L`, and doctrinal phrases and tool names that stand for several
+categories blurred the space: adding them cost two to five points of first-choice accuracy on the tuning benchmark. The
+held-out benchmark paraphrases are never anchors.
 
 ### Layer 3: spelling
 
@@ -155,23 +171,55 @@ capability and category.
 | Snapshot of the app's providers and the registry's planned servers | 15 | 4 | 1 |
 | The same with the simulation's proxy mock rows | 20 | 0 | 0 |
 
-Crime & Public Safety and Information Integrity have no connected server: every server in both is planned.
-`simulation-proxies.json` stands in `fbi-cde-mcp` and `simple-fact-checker-mcp` for them in the simulation only; the rows
-are never written to the table, assigned or called. `--no-proxies` runs the snapshot alone and `--live` the live table,
-which today holds only the 10 connected servers (Open Web Intel, Media Extraction, People Sourcing) until the next sync adds
-the planned rows.
+The PARTIAL and FAIL cases are the Crime & Public Safety and Information Integrity categories, which have no connected
+server yet. `simulation-proxies.json` stands in `fbi-cde-mcp` and `simple-fact-checker-mcp` for them in the simulation
+only; the rows are never written to the table, assigned or called. `--no-proxies` runs the snapshot alone and `--live` the
+live table, which today holds only the 10 connected servers (Open Web Intel, Media Extraction, People Sourcing) until the
+next sync adds the planned rows.
+
+## Servers for Crime & Public Safety and Information Integrity
+
+A Mission Tool Map row becomes active only when an administrator connects its server and TraceGrid discovers its tools, so
+the sync never writes an active row for a server that is not connected.
+
+- **FBI Crime Data Explorer (`fbi-cde-mcp`)** is now a catalog provider: the open-source Pipeworx pack
+  (github.com/pipeworx-io/mcp-fbi-crime) at its hosted endpoint `https://gateway.pipeworx.io/fbi-crime/mcp`, public and
+  keyless, serving FBI CDE data from api.usa.gov. The gateway lists 42 tools; TraceGrid registers only the six crime-data
+  tools (`list_agencies`, `get_agency`, `national_estimate`, `state_summary`, `agency_summary`, `list_offense_slugs`),
+  all read-only, each categorized Crime & Public Safety, with the owner's capability text. Connect it under Integrations;
+  the next sync then writes its rows and missions 3, 5 and 19 bind a connected tool. Queries go through a third-party
+  gateway, and on 28 September 2026 its `national_estimate` failed its own output schema while `list_agencies` returned
+  data.
+- **Simple Fact Checker (`simple-fact-checker-mcp`)** stays planned, now with the owner's capability text. No hosted
+  fact-checking MCP server was found; a self-hosted server over Google's Fact Check Tools API (which needs an API key) or
+  another verification service is needed. Once it has a hosted endpoint, adding it to the provider catalog the same way
+  binds missions 6 and 8.
+
+## Deployment
+
+1. Installs and builds restore the model archives offline (`pnpm data:restore`), and `next.config.mjs` copies the model
+   and the ONNX Runtime WebAssembly files into the standalone server.
+2. `pnpm gridlock:verify-tool-map` checks the live table without changing it. On 28 September 2026: the field exists as a
+   single select of exactly the 11 categories that refuses new options, and all 228 rows have a category, so it is ready
+   for NOT NULL.
+3. The first Mission Tool Map sync after deployment fills any row created since, adds the planned registry rows, and makes
+   `Abstract_MCP_Category` NOT NULL. `pnpm gridlock:migrate-tool-map` does the same on demand.
+4. The filter index on `Abstract_MCP_Category` is still to be created in the Teable admin panel.
+
+## Accuracy on general intakes
 
 `pnpm gridlock:evaluate` scores category routing on the routing benchmarks, taking each label's category from its registry
 domain. These are general intakes, most without doctrinal wording, so they measure how far GRIDLOCK reaches beyond doctrine.
-Validation set (`gold-simulated.jsonl`, 2,000 intakes, not used for calibration):
+Validation set (`gold-simulated.jsonl`, 2,000 intakes, never used for calibration):
 
-| Gateway | Exact primary categories | First primary correct | Expected category bound | Nothing resolved |
+| Gateway | Exact primary categories | First primary correct | Expected category bound | Planner binding (with two candidates) |
 | --- | --- | --- | --- | --- |
-| Doctrine only, before Layers 1–3 | 22.4% | 40.2% | 36.3% | 28.4% |
-| Layers 2–3, doctrine texts only | 24.4% | 42.3% | 39.3% | 24.3% |
-| Layers 2–3 with the Mission Tool Map texts | 25.7% | 47.3% | 49.2% | 3.9% |
-| The planner's binding (plus two candidates) | | | 70.9% | |
+| Doctrine only, before Layers 1–3 | 22.4% | 40.2% | 36.3% | |
+| Lexical vectors over doctrine and Mission Tool Map texts | 25.7% | 47.3% | 49.2% | 70.9% |
+| all-MiniLM-L6-v2 semantic anchors | 37.1% | 76.9% | 71.0% | 90.6% (3.7 categories per intake) |
 
-The 90% target is met on the doctrinal simulation, not on these general intakes: a lexical vector cannot relate words the
-doctrine and tool descriptions do not share ("gdp growth" and "economic indicators"). Closing that gap needs semantic
-embeddings, which were measured earlier at a 94% ceiling on held-out phrases.
+The planner reaches the tools for the expected category on 90.6% of held-out intakes. Most benchmark conditions are built
+from the same capability vocabulary the anchors use; the held-out paraphrase condition avoids it, and there the semantic
+layer puts the expected category first on 80.5% of intakes and binds it on 86.0%. The gateway's own primary set is exact on
+37.1%: it often adds a toggled or second category beside the right one, which the planner tolerates but the strict measure
+does not. Typos and shorthand remain the weakest condition (48% bound by the gateway alone).
