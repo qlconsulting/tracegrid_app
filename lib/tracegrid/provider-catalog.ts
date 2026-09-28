@@ -53,6 +53,7 @@ export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
   'sitebeacon-api': 'SIGHT_BEACON_API_KEY',
   'creator-insights-mcp': 'CREATOR_INSIGHTS_API_KEY',
   'search1api-mcp': 'SEARCH_ONE_API_KEY',
+  // The granted Rival Ads secret is named RIVAL_ADDS_API_KEY, misspelled; the alias must match the grant exactly.
   'rival-ads-mcp': 'RIVAL_ADDS_API_KEY',
   'rival-ads-api': 'RIVAL_ADDS_API_KEY',
   'anytospeech-mcp': 'ANY_TO_SPEECH_API_KEY',
