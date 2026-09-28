@@ -20,6 +20,12 @@ Call sites outside this file must keep the rule wired. The lock test checks that
 - execution guidance and the planning catalog include `SPLIT_OPS_RULE`;
 - the run contract caps each replica half at `AGENT_RUN_TOOL_LIMIT`.
 
+GRIDLOCK tool coverage in `lib/tracegrid/conductor/tool-coverage.ts` keeps the rule: before the owner reviews a plan, it
+gives each tasked agent one task per relevant MCP server GRIDLOCK bound for it and fills the agent to
+`AGENT_RUN_TOOL_LIMIT`. When more than 15 servers in resolved categories are required, the plan holds up to 30 of them,
+so the governed `allocateAgentTools` directs the agent into split ops at assignment. `tests/tracegrid-tool-coverage.test.ts`
+checks that wiring.
+
 Those call sites may change for other reasons. Removing the rule call is a lock violation.
 
 ## What the rule requires
@@ -55,6 +61,7 @@ If a Teable automation attempts to write the governed file, the write must go th
 ## Owner instruction
 
 - 2026-09-27. Quintin: "Also, we need to hardcode that the max number of tools each agent can have per run is 15. This is governed logic that should be locked." and "This will be known as Trace Grid split ops and should only be used when over 15 MCP tools are deemed to be required for mission success. Again, this is hard logic that needs to be locked and only corrected with my permission." Governed file SHA-256 `c53a07f75a35607b5d4ae30a9a07ab3e95f4005a428d3f087ae91780ea70ca84`.
+- 2026-09-28. Quintin: "What safeguards do we have in place to ensure that all MCPs relevant to an agents tasks are exercised for every run up to the 15 limit and that given a task is to determine that more than 15 are needed that GRIDLOCK initiates split ops? Review the code to see if we have enforcers in place and if we dont, implement them" This adds GRIDLOCK tool coverage as a caller that keeps the rule. The governed file and its SHA-256 `c53a07f75a35607b5d4ae30a9a07ab3e95f4005a428d3f087ae91780ea70ca84` are unchanged.
 
 ## How to request an approved change
 
