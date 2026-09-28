@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { ErrorCode } from "@modelcontextprotocol/sdk/types.js";
 import { RuntimeFailure, type AdapterResult, type Connection, type CredentialVault, type JsonObject, type ToolAdapter, type ToolDefinition, type ExecutionPermit } from "./contracts";
 import { compileInputContract, digest, toolIdentity, validateArguments } from "./validation";
 import { createSafeTransport, type SafeTransport } from "./network";
@@ -53,6 +54,9 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
+      // The SDK checks structured results against the tool's declared output schema. A provider whose output breaks its
+      // own schema has answered, so this is a definite provider failure the mission can route around, not a lost call.
+      if (status === ErrorCode.InvalidParams && error instanceof Error && /output schema/i.test(error.message)) throw new RuntimeFailure("provider_error", "The provider returned a result that does not match its own declared output schema, so TraceGrid did not accept it. The task was not successful.", 502);
       if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? keylessProvider(connection.credential.provider) ? 'This public MCP server now requires authentication. Its catalog entry must be reviewed before it can connect.' : 'The MCP provider rejected the TraceGrid secret or its permissions.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
