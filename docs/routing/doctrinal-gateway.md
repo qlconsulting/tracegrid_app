@@ -169,42 +169,67 @@ capability and category.
 | Tool Map | PASS | PARTIAL | FAIL |
 | --- | --- | --- | --- |
 | Snapshot of the app's providers and the registry's planned servers | 15 | 4 | 1 |
-| The same with the simulation's proxy mock rows | 20 | 0 | 0 |
+| The same once the FBI Crime Data Explorer catalog server is connected (`--connect-catalog`) | 18 | 2 | 0 |
 
-The PARTIAL and FAIL cases are the Crime & Public Safety and Information Integrity categories, which have no connected
-server yet. `simulation-proxies.json` stands in `fbi-cde-mcp` and `simple-fact-checker-mcp` for them in the simulation
-only; the rows are never written to the table, assigned or called. `--no-proxies` runs the snapshot alone and `--live` the
-live table, which today holds only the 10 connected servers (Open Web Intel, Media Extraction, People Sourcing) until the
-next sync adds the planned rows.
+The simulation holds no mock rows. `--connect-catalog` adds only the tools the provider catalog registers once an
+administrator connects a catalog server that the app has not connected yet, by the names it allows: for the FBI server,
+its six reviewed tools. The two cases left PARTIAL are the fact-checking missions 6 and 8, whose category has planned
+servers only. `--live` reads the live table, which today holds only the 10 connected servers (Open Web Intel, Media
+Extraction, People Sourcing) until the next sync adds the planned rows.
 
 ## Servers for Crime & Public Safety and Information Integrity
 
 A Mission Tool Map row becomes active only when an administrator connects its server and TraceGrid discovers its tools, so
 the sync never writes an active row for a server that is not connected.
 
-- **FBI Crime Data Explorer (`fbi-cde-mcp`)** is now a catalog provider: the open-source Pipeworx pack
-  (github.com/pipeworx-io/mcp-fbi-crime) at its hosted endpoint `https://gateway.pipeworx.io/fbi-crime/mcp`, public and
-  keyless, serving FBI CDE data from api.usa.gov. The gateway lists 42 tools; TraceGrid registers only the six crime-data
-  tools (`list_agencies`, `get_agency`, `national_estimate`, `state_summary`, `agency_summary`, `list_offense_slugs`),
-  all read-only, each categorized Crime & Public Safety, with the owner's capability text. Connect it under Integrations;
-  the next sync then writes its rows and missions 3, 5 and 19 bind a connected tool. Queries go through a third-party
-  gateway, and on 28 September 2026 its `national_estimate` failed its own output schema while `list_agencies` returned
-  data.
-- **Simple Fact Checker (`simple-fact-checker-mcp`)** stays planned, now with the owner's capability text. No hosted
-  fact-checking MCP server was found; a self-hosted server over Google's Fact Check Tools API (which needs an API key) or
-  another verification service is needed. Once it has a hosted endpoint, adding it to the provider catalog the same way
-  binds missions 6 and 8.
+**FBI Crime Data Explorer (`fbi-cde-mcp`)** is a catalog provider: the open-source Pipeworx pack
+(github.com/pipeworx-io/mcp-fbi-crime) at its hosted endpoint `https://gateway.pipeworx.io/fbi-crime/mcp`, public and
+keyless, serving FBI CDE data from api.usa.gov. The gateway lists 42 tools; TraceGrid registers only the six crime-data
+tools (`list_agencies`, `get_agency`, `national_estimate`, `state_summary`, `agency_summary`, `list_offense_slugs`), all
+read-only and categorized Crime & Public Safety, with the owner's capability text. Connect it under Integrations; the next
+sync writes its rows, and missions 3, 5 and 19 bind a connected tool. Queries go through a third-party gateway.
+
+On 28 September 2026 its `national_estimate` returned `from` and `to` as text where its own output schema declares numbers.
+The MCP client checks results against the declared schema, so TraceGrid records that call as a provider error ("does not
+match its own declared output schema"), not as an uncertain call: the mission notes the gap, the collector tries another
+reviewed tool, and the run continues. `list_agencies` returned data the same day.
+
+**Google Fact Check Tools (`google-fact-check-mcp`)** is registered as a planned server with the owner's capability text.
+It cannot be connected as it stands:
+
+- The AG2-generated server (github.com/ag2-mcp-servers/fact-check-tools-api) is self-hosted only; no public endpoint exists.
+- Its one read tool, `factchecktools_claims_search`, takes the Google API key as a tool argument named `key`. TraceGrid
+  supplies credentials only through app grants: tool arguments are recorded in the mission journal and shown to the model
+  and on approval screens, so a key sent that way would be stored with the mission.
+- Its other five tools create, update and delete ClaimReview markup in Google's system and would be refused by the mission
+  tool containment rule.
+
+Two compliant ways to bring Information Integrity online: host a fact-check MCP server that reads the key from its own
+environment and exposes only claim search (then add it to the provider catalog like the FBI server), or add a TraceGrid API
+provider that calls `claims:search` directly with the Teable-granted secret `GOOGLE_FACT_CHECK_TOOLS_KEY` in the
+`X-Goog-Api-Key` header. The second needs no hosting, but the Mission Tool Map lists MCP tools only, so GRIDLOCK would not
+bind it by category until the map also lists API tools. `GOOGLE_FACT_CHECK_TOOLS_KEY` is not among this environment's
+secrets yet.
 
 ## Deployment
 
-1. Installs and builds restore the model archives offline (`pnpm data:restore`), and `next.config.mjs` copies the model
-   and the ONNX Runtime WebAssembly files into the standalone server.
-2. `pnpm gridlock:verify-tool-map` checks the live table without changing it. On 28 September 2026: the field exists as a
-   single select of exactly the 11 categories that refuses new options, and all 228 rows have a category, so it is ready
-   for NOT NULL.
-3. The first Mission Tool Map sync after deployment fills any row created since, adds the planned registry rows, and makes
-   `Abstract_MCP_Category` NOT NULL. `pnpm gridlock:migrate-tool-map` does the same on demand.
+1. Installs and builds restore the model archives offline (`pnpm data:restore` runs at postinstall and before
+   `next build`), and `next.config.mjs` copies the model and the ONNX Runtime WebAssembly files into the standalone
+   server. A fresh clone restores and verifies all 16 archives, including the six model parts.
+2. `pnpm gridlock:verify-tool-map` checks the live table without changing it: the field exists as a single select of
+   exactly the 11 categories that refuses new options, and every row has a category, so it is ready for NOT NULL.
+3. Once this code is deployed, `pnpm gridlock:migrate-tool-map` fills any row created since, makes
+   `Abstract_MCP_Category` NOT NULL, and re-reads the table to confirm both; it exits with an error otherwise. The first
+   Mission Tool Map sync after deployment does the same on its own and adds the planned registry rows. Running the
+   enforcing step before deployment would make the older deployment's new rows fail, so the live run used
+   `--defer-required`.
 4. The filter index on `Abstract_MCP_Category` is still to be created in the Teable admin panel.
+
+Three conductor tests fail on this branch and on its base alike (`tracegrid-diverse-mission-gauge`,
+`tracegrid-engine-million`'s controlled missions, `tracegrid-simple-scope-100k`). Their fixtures use a generic MCP
+connection with no registered domain; under the locked command tool authority rule such a connection stays closed to
+specialists until an administrator selects agents for it, so the Conductor's readiness check finds no assignable tool.
+The gap is in those fixtures, not in GRIDLOCK or production data.
 
 ## Accuracy on general intakes
 
