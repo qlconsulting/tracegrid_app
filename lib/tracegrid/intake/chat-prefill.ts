@@ -1,3 +1,4 @@
+import { authoredDescription } from './description';
 import type { Mission } from '../intelligence-types';
 import { proposedKeywords,searchTargetsText } from '../search-hints';
 import { conductorMayFill,exactQuote,isAutoField,emptyPrefillField,clearPrefillField } from './prefill';
@@ -16,7 +17,7 @@ export function requestSuggestionText(mission:Mission){
   manual('searchTargets')?searchTargetsText(mission.searchTargets):'',
   manual('expectedDeliverable')?mission.expectedDeliverable?.specifics?.trim()??'':'',
   ...(['priority','confidence','features','expectedDeliverable','outputLanguage'] as const).flatMap(field=>manual(field)&&mission.intake?.humanFields?.includes(field)?[`${field}: ${JSON.stringify(mission[field])}`]:[]),
-  ...(['name','description'] as const).flatMap(field=>manual(field)&&mission[field]?.trim()?[mission[field].trim()]:[]),
+  ...(['name','description'] as const).flatMap(field=>{const value=field==='description'?authoredDescription(mission):mission[field];return manual(field)&&value?.trim()?[value.trim()]:[];}),
   ...Object.entries(mission.intake?.details??{}).flatMap(([key,value])=>value?.trim()?[`${key}: ${value.trim()}`]:[]),
   ...(['keywords','focus'] as const).flatMap(field=>manual(field)&&mission[field]?.length?[`${field}: ${mission[field].join(', ')}`]:[]),
   ...(['startDate','endDate','timeZone'] as const).flatMap(field=>manual(field)&&mission[field]?[`${field}: ${mission[field]}`]:[]),

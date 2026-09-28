@@ -50,6 +50,8 @@ class Auth:
     prefix: str
     env: tuple[str, ...]
     oauth: bool = False
+    # A free tier accepts the server without the credential; the credential only raises its limits.
+    optional: bool = False
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,7 @@ class Server:
     endpoint: str | None = None
     transport: str | None = None
     auth: Auth | None = None
+    public: bool = False
     allowed_tools: tuple[str, ...] = ()
     identifier: str | None = None
     homepage: str | None = None
@@ -190,7 +193,8 @@ def _server(item: Mapping[str, Any]) -> Server:
         provider_id=item.get("providerId"),
         endpoint=item.get("endpoint"),
         transport=item.get("transport"),
-        auth=Auth(auth["header"], auth["prefix"], tuple(auth["env"]), bool(auth.get("oauth", False))) if auth else None,
+        auth=Auth(auth["header"], auth["prefix"], tuple(auth["env"]), bool(auth.get("oauth", False)), bool(auth.get("optional", False))) if auth else None,
+        public=bool(item.get("public", False)),
         allowed_tools=tuple(item.get("allowedTools", ())),
         identifier=item.get("identifier"),
         homepage=item.get("homepage"),
@@ -245,10 +249,12 @@ def validate(registry: Registry) -> list[str]:
         if outside:
             problems.append(f"{label} reaches {', '.join(outside)} outside {server.domain}")
         if server.status == "catalog":
-            if not (server.endpoint and server.transport in TRANSPORTS and server.auth and server.provider_id):
-                problems.append(f"{label} is a catalog server without an endpoint, transport, provider id and auth")
-        elif server.endpoint or server.provider_id:
-            problems.append(f"{label} is not in the TraceGrid catalog, so it cannot carry an endpoint or provider id")
+            if not (server.endpoint and server.transport in TRANSPORTS and (server.auth or server.public) and server.provider_id):
+                problems.append(f"{label} is a catalog server without an endpoint, transport, provider id and auth or public access")
+            if server.auth and server.public:
+                problems.append(f"{label} cannot be public and require a credential")
+        elif server.endpoint or server.provider_id or server.public:
+            problems.append(f"{label} is not in the TraceGrid catalog, so it cannot carry an endpoint, provider id or public access")
         if server.status == "blocked" and not server.blocked_reason:
             problems.append(f"{label} is blocked without a reason")
     for domain in registry.domains:

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { agentContracts } from '../lib/tracegrid/agent-contracts';
 import { candidateAgentIds, MCP_REGISTRY, registryBlocked } from '../lib/tracegrid/mcp-registry';
-import { PROVIDERS } from '../lib/tracegrid/provider-catalog';
+import { PROVIDERS, directProviderAuth, keylessProvider } from '../lib/tracegrid/provider-catalog';
 
 const requested: Record<string, string[]> = {
   'Global Affairs & Geopolitical Risk': ['World Intelligence Server', 'GovInfo Federal Repository Server', 'U.S. Census Bureau Server'],
@@ -22,7 +22,8 @@ const domainName = (id: string) => MCP_REGISTRY.domains.find(domain => domain.id
 test('every requested server is registered once under its domain, and only LibGen is blocked', () => {
   const ids = MCP_REGISTRY.servers.map(server => server.id);
   assert.equal(new Set(ids).size, ids.length);
-  const added = MCP_REGISTRY.servers.filter(server => server.status !== 'catalog');
+  const requestedNames = Object.values(requested).flat();
+  const added = MCP_REGISTRY.servers.filter(server => requestedNames.includes(server.name));
   assert.equal(added.length, 46);
   for (const [domain, names] of Object.entries(requested)) assert.deepEqual(added.filter(server => domainName(server.domain) === domain).map(server => server.name), names, domain);
   for (const [id, identifier] of Object.entries(identifiers)) assert.equal(MCP_REGISTRY.servers.find(server => server.id === id)?.identifier, identifier);
@@ -55,7 +56,18 @@ test('catalog servers mirror the provider catalog exactly, so their agents do no
     assert.deepEqual(server.agents, provider.agentIds, provider.id);
     if (provider.allowedRemoteNames) assert.deepEqual(server.allowedTools, [...provider.allowedRemoteNames], provider.id);
     if (provider.credentialKey) assert.equal(server.auth?.env[0], provider.credentialKey, provider.id);
+    const direct = directProviderAuth(provider.id);
+    if (direct) assert.deepEqual([server.auth?.header, server.auth?.prefix, server.auth?.optional === true], [direct.header, direct.header === 'Authorization' ? 'Bearer ' : '', direct.optional === true], provider.id);
+    assert.equal(server.public === true, keylessProvider(provider.id), provider.id);
+    assert.equal(Boolean(server.auth) && server.public === true, false, provider.id);
   }
+});
+
+test('hosted requested servers connect through Teable-granted secrets or public access; the rest stay planned', () => {
+  const supplied = MCP_REGISTRY.servers.filter(server => server.status === 'catalog' && Object.values(requested).flat().includes(server.name)).map(server => server.id);
+  assert.deepEqual(supplied.sort(), ['apify-business-mcp', 'apollo-mcp', 'crawlbase-mcp', 'equibles-mcp', 'exa-mcp', 'govinfo-mcp', 'legismcp', 'newsmcp', 'newzai', 'openlibrary-metadata-mcp', 'parallel-search-mcp', 'pearch-mcp', 'perplexity-mcp', 'pubmed-mcp', 'worldbank-data360-mcp', 'worldmonitor']);
+  for (const id of ['herohunt-mcp', 'mcprice-mcp', 'google-people-mcp', 'alpha-vantage-mcp']) assert.equal(MCP_REGISTRY.servers.find(server => server.id === id)?.status, 'planned', id);
+  assert.deepEqual(['govinfo-mcp', 'legismcp'].map(id => MCP_REGISTRY.servers.find(server => server.id === id)?.auth?.env), [['DATA_GOV_API_KEY'], ['DATA_GOV_API_KEY']]);
 });
 
 test('the registry agents are the TraceGrid agents, unchanged, and each server stays inside its domain', () => {

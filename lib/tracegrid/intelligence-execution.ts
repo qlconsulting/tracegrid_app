@@ -10,6 +10,7 @@ import { connectedMcpProviders, refreshOptimization } from './intake/mission-opt
 export async function executeIntelligence(operation:'plan'|'briefing',mission:Mission|undefined,actor:Identity){
  const registry=await durableStore.registry(actor),workspace=await durableStore.workspace(actor);const chosen=operation==='briefing'?(workspace.activeMissionId?workspace.draft:undefined):mission;
  if(!chosen)throw new IntelligenceError('Save a mission before generating a briefing.',409);
+ await durableStore.intakeRefinementReady(actor,chosen);
  const current=refreshOptimization(chosen,connectedMcpProviders(registry.connections));
  const hints=currentSearchHintsSchema.safeParse(current);if(!hints.success)throw new IntelligenceError(hints.error.issues[0].message,400);
  if(!hasKnownSkillAgents(current,registry.agents))throw new IntelligenceError('Choose an existing agent for every mission skill assignment.',400);

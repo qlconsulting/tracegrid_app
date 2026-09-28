@@ -1,3 +1,4 @@
+import { authoredDescription } from './description';
 import { descriptorKeys, qualificationModelSchema, type Qualification } from './contracts';
 import type { Mission } from '../intelligence-types';
 import { missionWindow } from './window';
@@ -10,7 +11,7 @@ const hasQuote=(haystack:string,quote:string)=>clean(quote).length>=3&&clean(hay
 import { searchTargetsText } from '../search-hints';
 export function missionRequestText(mission:Mission){
  const direct=mission.intake?.sourceDrafts;
- return [...new Set([isAutoField(mission,'description')||isChatField(mission,'description')?'':mission.description,direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',!isAutoField(mission,'keywords')&&!isChatField(mission,'keywords')&&mission.keywords?.length?`Keywords: ${mission.keywords.join(', ')}`:'',!isAutoField(mission,'searchTargets')&&!isChatField(mission,'searchTargets')?searchTargetsText(mission.searchTargets):'',...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft?.trim()].map(value=>value?.trim()).filter(Boolean))].join('\n\n');
+ return [...new Set([isAutoField(mission,'description')||isChatField(mission,'description')?'':authoredDescription(mission),direct?.tab==='text'&&direct.purpose==='mission-request'?direct.request:'',!isAutoField(mission,'keywords')&&!isChatField(mission,'keywords')&&mission.keywords?.length?`Keywords: ${mission.keywords.join(', ')}`:'',!isAutoField(mission,'searchTargets')&&!isChatField(mission,'searchTargets')?searchTargetsText(mission.searchTargets):'',...descriptorKeys.flatMap(key=>mission.intake?.details?.[key]?.trim()?[`${key[0].toUpperCase()+key.slice(1)}: ${mission.intake.details[key].trim()}`]:[]),...(mission.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content),mission.intake?.draft?.trim()].map(value=>value?.trim()).filter(Boolean))].join('\n\n');
 }
 /** Execution keeps a conductor-filled description when the user has not written a request. A long incoherent request is left unchanged. */
 export function executionRequestText(mission:Mission){
@@ -22,6 +23,20 @@ export function executionRequestText(mission:Mission){
 }
 export function sourceText(mission:Mission){return sourceMaterial(mission);}
 export function scopeText(mission:Mission){try{const {start,end,timeZone}=missionWindow(mission);return start||end?`${start||'open start'} to ${end||'open end'} (${timeZone})`:'';}catch{return '';}}
+/** Explicit form values describe requested coverage, not verified facts or access. */
+export function intakeInputDescriptors(mission:Mission,targetsOnly=false):Qualification['descriptors']{
+ const found:Qualification['descriptors']={who:null,what:null,when:null,where:null,why:null};
+ const manual=(field:import('./prefill-contracts').PrefillField)=>!isAutoField(mission,field)&&!isChatField(mission,field);
+ const put=(key:typeof descriptorKeys[number],value:string,known=false)=>{const text=value.trim();if(!found[key]&&!cueIsHumanLocked(mission,key)&&text.length>=3&&!unknown.test(text)&&(known||coherentCue(text)))found[key]={value:text.slice(0,600),quote:text.slice(0,1200),origin:'request'};};
+ if(manual('searchTargets'))for(const target of mission.searchTargets??[]){if(['person','organization','social-url'].includes(target.kind))put('who',target.value,target.kind==='social-url'&&/^https?:\/\//i.test(target.value));else if(target.kind==='thing')put('what',target.value);else if(target.kind==='place')put('where',target.value);}
+ if(targetsOnly)return found;
+ const description=authoredDescription(mission);
+ if(manual('description')&&coherentSpan(description)){if(/\b(search|assess|analy[sz]e|investigate|compare|monitor|track|find|review|examine|determine|identify)\b/i.test(description))put('what',description);const timing=description.match(/\b(latest|recent|current|today|yesterday|tomorrow|(?:this|next|last)\s+(?:week|month|year))\b/i);if(timing)put('when',timing[0]);}
+ if(manual('keywords'))put('what',(mission.keywords??[]).join(', '));
+ if(manual('focus'))put('what',(mission.focus??[]).join(', '));
+ if(manual('sourceScope')&&mission.sourceScope?.explicit&&mission.sourceScope.mode==='selected'&&mission.sourceScope.sources.length)put('where',mission.sourceScope.sources.map(value=>value==='x'?'X':value[0].toUpperCase()+value.slice(1).replaceAll('-',' ')).join(', '),true);
+ return found;
+}
 /** The server verifies every quoted cue. Unknowns, retrieval timestamps and model guesses never count. */
 export function groundQualification(value:unknown,mission:Mission):Qualification{
  const parsed=qualificationModelSchema.parse(value);const request=missionRequestText(mission);const source=sourceText(mission);const scope=scopeText(mission);const descriptors={...parsed.descriptors};
@@ -33,6 +48,8 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
   if(unknown.test(item.value.trim())||!hasQuote(corpus,item.quote)||!coherentCue(item.value))descriptors[key]=null;
  }
  if(!cueIsHumanLocked(mission,'when')&&scope&&!descriptors.when&&coherentCue(scope))descriptors.when={value:scope,quote:scope,origin:'scope'};
+ const typed=intakeInputDescriptors(mission,true);
+ for(const key of descriptorKeys)if(!descriptors[key]&&!cueIsHumanLocked(mission,key))descriptors[key]=typed[key];
  const explicit=new Set(descriptorKeys.filter(key=>cueIsHumanLocked(mission,key)));
  const review=currentSourceReview(mission);
  if(review){for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&review.descriptors[key])descriptors[key]=review.descriptors[key];}}
@@ -40,6 +57,8 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  const canSuggest=coherentSpan(suggestionSource);
  const suggestions=canSuggest?groundChatUpdates(parsed.chatUpdates,mission)??{suggestions:{}}:{suggestions:{}};
  if(canSuggest){const suggestionCues=structuredClone(descriptors);absorbReportedSubject(suggestionSource,suggestionCues,'request');completeCoreSuggestions(suggestionSource,suggestions.suggestions,suggestionCues,'request');completeSupportedIntake(suggestionSource,suggestions.suggestions,suggestionCues,'request');for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&suggestionCues[key])descriptors[key]=suggestionCues[key];}}
+ const inputs=intakeInputDescriptors(mission);
+ for(const key of descriptorKeys)if(!descriptors[key]&&!cueIsHumanLocked(mission,key))descriptors[key]=inputs[key];
  let objective=parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
  let objectiveQuote=objective?parsed.objectiveQuote:null;
  if(!objective&&request.trim().length<10){const suggested=mission.description?.trim()??'';if((isAutoField(mission,'description')||isChatField(mission,'description'))&&coherentSpan(suggested)){objective=suggested;objectiveQuote=suggested;}}
@@ -65,4 +84,4 @@ export function meetsThreeOfFive(mission:Mission){
  return count>=3;
 }
 /** Changes to intent, sources, scope, requested outputs or skills invalidate prior qualification/prompt receipts. */
-export function intakeSnapshot(mission:Mission){return {...mission,intake:{axiomEnabled:mission.intake?.axiomEnabled??false,...(mission.intake?.windowTimes?{windowTimes:mission.intake.windowTimes}:{}),...(mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request'?{directRequest:mission.intake.sourceDrafts.request}:{}),draft:mission.intake?.draft??'',details:mission.intake?.details??{},autoFields:mission.intake?.autoFields??[],...(mission.intake?.chatFields?{chatFields:mission.intake.chatFields}:{}),humanFields:mission.intake?.humanFields??[],...(mission.intake?.humanCues?.length?{humanCues:mission.intake.humanCues}:{}),messages:(mission.intake?.messages??[]).filter(message=>message.role==='user')},contentSource:mission.contentSource??null,supportingMaterial:mission.supportingMaterial??''};}
+export function intakeSnapshot(mission:Mission){return {...mission,intake:{axiomEnabled:mission.intake?.axiomEnabled??false,...(mission.intake?.descriptionOrigin?{descriptionOrigin:mission.intake.descriptionOrigin}:{}),...(mission.intake?.windowTimes?{windowTimes:mission.intake.windowTimes}:{}),...(mission.intake?.sourceDrafts?.tab==='text'&&mission.intake.sourceDrafts.purpose==='mission-request'?{directRequest:mission.intake.sourceDrafts.request}:{}),draft:mission.intake?.draft??'',details:mission.intake?.details??{},autoFields:mission.intake?.autoFields??[],...(mission.intake?.chatFields?{chatFields:mission.intake.chatFields}:{}),humanFields:mission.intake?.humanFields??[],...(mission.intake?.humanCues?.length?{humanCues:mission.intake.humanCues}:{}),messages:(mission.intake?.messages??[]).filter(message=>message.role==='user')},contentSource:mission.contentSource??null,supportingMaterial:mission.supportingMaterial??''};}

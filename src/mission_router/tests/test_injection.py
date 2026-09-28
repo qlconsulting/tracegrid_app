@@ -32,8 +32,10 @@ class InjectionTest(unittest.TestCase):
         a7 = self.block["agents"]["a7"]
         self.assertEqual(set(a7["mcpServers"]), set(self.decision.held("a7")))
         for server_id in a7["mcpServers"]:
-            prefix = self.registry.server(server_id).env_prefix
-            self.assertIn(f"{prefix}_URL", a7["env"])
+            server = self.registry.server(server_id)
+            needed = (server.auth.env if server.auth else ()) if server.status == "catalog" else (f"{server.env_prefix}_URL",)
+            for name in needed:
+                self.assertIn(name, a7["env"], server_id)
         for agent_id, spec in self.block["agents"].items():
             owned = set()
             for server_id in spec["mcpServers"]:
@@ -74,6 +76,18 @@ class InjectionTest(unittest.TestCase):
         self.assertEqual(missing.gaps, [("rtrvr-mcp", "missing credential: set RTRVR_API_KEY")])
         resolved = resolve_agent(block, "a3", {"RTRVR_API_KEY": "key"}, self.registry)
         self.assertEqual(resolved.connections["rtrvr-mcp"]["url"], "https://mcp.rtrvr.ai/")
+
+    def test_a_public_server_needs_no_credential_and_an_optional_key_only_raises_limits(self) -> None:
+        mission = Mission("Search PubMed and the web for recent vaccine trial papers", agents=("a7",), plan_accepted=True)
+        block = build_config_block(self.registry, RoutingPolicy(self.registry).route(mission, {"pubmed-mcp", "exa-mcp"}))
+        self.assertEqual(block["agents"]["a7"]["env"], ["EXA_API_KEY"], "A public server adds no variable")
+        free = resolve_agent(block, "a7", {}, self.registry)
+        self.assertEqual(free.gaps, [])
+        self.assertEqual(free.connections["pubmed-mcp"], {"transport": "streamable_http", "url": "https://pubmed.caseyjhand.com/mcp"})
+        self.assertEqual(free.connections["exa-mcp"], {"transport": "streamable_http", "url": "https://mcp.exa.ai/mcp"})
+        keyed = resolve_agent(block, "a7", {"EXA_API_KEY": "exa-key"}, self.registry)
+        self.assertEqual(keyed.connections["exa-mcp"]["headers"], {"x-api-key": "exa-key"})
+        self.assertNotIn("exa-key", json.dumps(redact(keyed)))
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import { featureIds } from '../conductor/contracts';
 import { expectedDeliverableSchema } from '../deliverables';
 import { ingestionAnalysisSchema, ingestionProposalSchema } from './ingestion-analysis';
 export const SOURCE_REVIEW_CONTRACT_VERSION=8;
-export const INTAKE_REVIEW_CONTRACT_VERSION=6;
+export const INTAKE_REVIEW_CONTRACT_VERSION=7;
 export const prefillFields=['name','description','startDate','endDate','focus','keywords','sourceScope','timeZone','features','expectedDeliverable','searchTargets','priority','confidence','outputLanguage'] as const;
 export type PrefillField=typeof prefillFields[number];
 const quoted=<T extends z.ZodTypeAny>(value:T)=>z.object({value,quote:z.string().min(3).max(1200)}).strict().nullable();

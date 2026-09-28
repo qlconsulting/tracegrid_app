@@ -56,7 +56,8 @@ test('the mission tool map lists each tool for its domain agents and the Mission
 test('every registered server that is not connected appears in the map as a non-renderable row, and a blocked server lists no agent', () => {
   const commanded = { ...state, agents: [...state.agents, { id: 'a1', name: 'Mission Conductor', role: 'Command', enabled: true, missionIds: [], configuration: {} }] } as unknown as RuntimeState;
   const rows = registryMapRows(commanded);
-  assert.equal(rows.length, 46);
+  assert.equal(rows.length, 30, 'Supplied catalog servers appear through their tools once added, not as registry rows');
+  assert.equal(rows.some(row => row.key === 'registry:exa-mcp' || row.key === 'registry:pubmed-mcp'), false);
   assert.equal(rows.every(row => !row.renderable && row.key.startsWith('registry:') && row.connectionId === ''), true);
   const edgar = rows.find(row => row.key === 'registry:sec-edgar-xbrlkit');
   assert.equal(edgar?.provider, 'Corporate Due Diligence & Business Registry');
@@ -64,6 +65,7 @@ test('every registered server that is not connected appears in the map as a non-
   const libgen = rows.find(row => row.key === 'registry:libgen-mcp');
   assert.deepEqual(libgen?.agentIds, []);
   assert.match(libgen?.capability ?? '', /^.+ Blocked: Library Genesis/);
-  const connected = { ...commanded, connections: [...commanded.connections, { ...commanded.connections[0], id: 'custom_exa', providerId: 'exa-mcp', name: 'Exa' }] } as unknown as RuntimeState;
-  assert.equal(registryMapRows(connected).some(row => row.key === 'registry:exa-mcp'), false);
+  assert.equal(rows.some(row => row.key === 'registry:census-mcp'), true);
+  const connected = { ...commanded, connections: [...commanded.connections, { ...commanded.connections[0], id: 'custom_census', providerId: 'census-mcp', name: 'Census' }] } as unknown as RuntimeState;
+  assert.equal(registryMapRows(connected).some(row => row.key === 'registry:census-mcp'), false);
 });

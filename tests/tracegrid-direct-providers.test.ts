@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDirectProviderTransport, directProviderConnection } from '../lib/tracegrid/runtime/direct-provider-transport';
 import { TeableCredentialVault } from '../lib/tracegrid/runtime/credentials';
-import { directProviderAuth,providerDefinition,DIRECT_PROVIDER_SECRETS,providerApiTools,type ProviderId } from '../lib/tracegrid/provider-catalog';
+import { classifyGrantedSecrets,directProvider,directProviderAuth,keylessProvider,providerDefinition,DIRECT_PROVIDER_SECRETS,providerApiTools,selectProviderTools,type ProviderId } from '../lib/tracegrid/provider-catalog';
 import { createAdapters } from '../lib/tracegrid/runtime/adapters';
 import { digest } from '../lib/tracegrid/runtime/validation';
 import type { Connection } from '../lib/tracegrid/runtime/contracts';
@@ -79,4 +79,64 @@ test('API binary credential echoes are withheld and revoked approval prevents di
  const adapters=createAdapters({vault:{resolve:async()=>({headers:{'x-api-key':key},secretValues:[key]}),assertManagedGrant:async()=>{}},allowedOrigins:[],providerCatalog:[],managedCall:async()=>({data:null,error:null}),transportFactory:()=>({close:async()=>{},fetch:async()=>{calls++;return new Response(`PNG ${key}`,{headers:{'content-type':'image/png'}});}})});
  await assert.rejects(()=>adapters.api.execute(conn,tool,{input:{url:'https://example.org'}},{signal:AbortSignal.timeout(1000),beforeDispatch:async()=>{throw new Error('Approval revoked');}}),/Approval revoked/);assert.equal(calls,0);
  await assert.rejects(()=>adapters.api.execute(conn,tool,{input:{url:'https://example.org'}},{signal:AbortSignal.timeout(1000),beforeDispatch:async()=>{}}),/withheld/);assert.equal(calls,1);
+});
+
+test('planned servers use their Teable secret in the documented header, or none on a public server',()=>{
+ const expected:Record<string,{alias:string;header:string;optional?:true}>={
+  'govinfo-mcp':{alias:'DATA_GOV_API_KEY',header:'x-api-key'},'legismcp':{alias:'DATA_GOV_API_KEY',header:'X-Congress-API-Key'},
+  'perplexity-mcp':{alias:'PERPLEXITY_API_KEY',header:'Authorization'},'worldmonitor':{alias:'WORLDMONITOR_API_KEY',header:'X-WorldMonitor-Key'},
+  'newzai':{alias:'NEWZAI_API_KEY',header:'Authorization'},'crawlbase-mcp':{alias:'CRAWLBASE_TOKEN',header:'Authorization'},
+  'apify-business-mcp':{alias:'APIFY_TOKEN',header:'Authorization'},'pearch-mcp':{alias:'PEARCH_API_KEY',header:'Authorization'},
+  'apollo-mcp':{alias:'APOLLO_API_KEY',header:'X-Api-Key'},'equibles-mcp':{alias:'EQUIBLES_API_KEY',header:'Authorization'},
+  'exa-mcp':{alias:'EXA_API_KEY',header:'x-api-key',optional:true},'parallel-search-mcp':{alias:'PARALLEL_API_KEY',header:'Authorization',optional:true},'newsmcp':{alias:'NEWSMCP_API_KEY',header:'x-api-key',optional:true},
+ };
+ for(const [id,auth] of Object.entries(expected)){assert.deepEqual(directProviderAuth(id),auth,id);assert.equal(providerDefinition(id)?.credentialKey,auth.alias,id);}
+ for(const id of ['worldbank-data360-mcp','pubmed-mcp','openlibrary-metadata-mcp']){assert.equal(directProviderAuth(id),undefined,id);assert.equal(keylessProvider(id),true,id);assert.equal(directProvider(id),true,id);assert.equal(providerDefinition(id)?.credentialKey,null,id);}
+ assert.equal(keylessProvider('paperguide-mcp'),false);assert.equal(directProvider('fuse-mcp'),false);assert.equal(keylessProvider('anything-public-mcp'),false);
+ assert.deepEqual(classifyGrantedSecrets(['DATA_GOV_API_KEY']).providerIds,['govinfo-mcp','legismcp']);
+});
+
+test('public servers and ungranted optional keys dispatch with no credential header, and required keys stay mandatory',async()=>{
+ for(const id of ['pubmed-mcp','exa-mcp'] as ProviderId[]){const conn=connection(id);const credentials:Record<string,string>[]=[];const calls:{url:string;init?:RequestInit}[]=[];
+  const transport=createDirectProviderTransport(conn,{},[new URL(conn.endpoint).origin],(_endpoint,_origins,headers)=>{credentials.push(headers);return {close:async()=>{},fetch:async(url,init)=>{calls.push({url:String(url),init});return Response.json({jsonrpc:'2.0',id:1,result:{}});}};});
+  await transport.fetch(conn.endpoint,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{}}),headers:{authorization:'attacker','x-api-key':'attacker','content-type':'application/json'}});
+  assert.deepEqual(credentials,[{}],id);assert.deepEqual(calls.map(call=>call.url),[conn.endpoint],id);
+  const forwarded=new Headers(calls[0].init?.headers);assert.equal(forwarded.get('authorization'),null,id);assert.equal(forwarded.get('x-api-key'),null,id);
+  await assert.rejects(()=>transport.fetch('https://attacker.test/mcp',{method:'POST',body:'{}'}),{code:'destination_blocked'});
+ }
+ const exa=connection('exa-mcp');const credentials:Record<string,string>[]=[];
+ createDirectProviderTransport(exa,{'x-api-key':key},[new URL(exa.endpoint).origin],(_endpoint,_origins,headers)=>{credentials.push(headers);return {close:async()=>{},fetch:async()=>Response.json({})};});
+ assert.deepEqual(credentials,[{'x-api-key':key}]);
+ assert.throws(()=>createDirectProviderTransport(connection('perplexity-mcp'),{},[],()=>{throw new Error('Must not open a network');}),{code:'authentication_required'});
+ assert.throws(()=>createDirectProviderTransport(connection('legismcp'),{Authorization:`Bearer ${key}`},[],()=>{throw new Error('Must not open a network');}),{code:'authentication_required'});
+});
+
+test('the vault sends an optional key only when Teable grants it and fails closed when grants cannot be read',async()=>{
+ const saved={...process.env},original=globalThis.fetch;process.env.TEABLE_API_URL='https://teable.test';process.env.TEABLE_APP_TOKEN='controlled-platform-token';process.env.TEABLE_APP_ID='appbZgHbvZ5bQ0pmIeb';
+ let body:unknown={grants:[]};let ok=true;let requests=0;
+ globalThis.fetch=async()=>{requests++;return ok?Response.json(body):new Response(null,{status:500});};
+ try{const vault=new TeableCredentialVault();
+  assert.deepEqual(await vault.resolve(connection('pubmed-mcp').credential),{headers:{},secretValues:[]});assert.equal(requests,0,'A public server needs no grant lookup');
+  process.env.EXA_API_KEY=key;
+  assert.deepEqual(await vault.resolve(connection('exa-mcp').credential),{headers:{},secretValues:[]});
+  body={grants:[{alias:'EXA_API_KEY',credentialType:'secret'}]};
+  assert.deepEqual(await vault.resolve(connection('exa-mcp').credential),{headers:{'x-api-key':key},secretValues:[key]});
+  delete process.env.EXA_API_KEY;await assert.rejects(()=>vault.resolve(connection('exa-mcp').credential),/not available/);
+  body={unexpected:true};await assert.rejects(()=>vault.resolve(connection('exa-mcp').credential),{code:'authentication_required'});
+  ok=false;await assert.rejects(()=>vault.resolve(connection('newsmcp').credential),{code:'authentication_required'});
+  ok=true;body={grants:[{alias:'EXA_API_KEY',credentialType:'secret'}]};await assert.rejects(()=>vault.resolve(connection('perplexity-mcp').credential),/not granted/);
+ }finally{globalThis.fetch=original;for(const name of Object.keys(process.env))if(!(name in saved))delete process.env[name];Object.assign(process.env,saved);}
+});
+
+test('blocked provider tools never register and redirecting arguments are refused before dispatch',async()=>{
+ const discovered=['apollo_mixed_people_api_search','apollo_contacts_create','apollo_emailer_campaigns_add_contact_ids'].map(remoteName=>({remoteName,title:remoteName,effect:'unknown' as const,approvedForHarmlessTest:false}));
+ assert.deepEqual(selectProviderTools('apollo-mcp',discovered).map(tool=>tool.remoteName),['apollo_mixed_people_api_search']);
+ assert.deepEqual(selectProviderTools('equibles-mcp',['GetMarketStatus','AddPortfolioLot','ReportProblem'].map(remoteName=>({remoteName,title:remoteName,effect:'unknown' as const,approvedForHarmlessTest:false}))).map(tool=>tool.remoteName),['GetMarketStatus']);
+ const adapters=createAdapters({vault:{resolve:async()=>{throw new Error('Must refuse before resolving a credential');},assertManagedGrant:async()=>{}},allowedOrigins:[],providerCatalog:[],managedCall:async()=>({data:null,error:null}),transportFactory:()=>{throw new Error('Must refuse before networking');}});
+ const tool=(conn:Connection,remoteName:string)=>({id:remoteName,connectionId:conn.id,connectionRevision:1,remoteName,title:remoteName,inputSchema:{type:'object'},schemaDigest:digest({type:'object'}),source:'mcp-discovery' as const,effect:'unknown' as const,approvedForHarmlessTest:false,available:true});
+ const permit={signal:AbortSignal.timeout(1000),beforeDispatch:async()=>{}};
+ const apollo=connection('apollo-mcp');await assert.rejects(()=>adapters.mcp.execute(apollo,tool(apollo,'apollo_contacts_create'),{},permit),{code:'tool_unavailable'});
+ const pearch=connection('pearch-mcp');await assert.rejects(()=>adapters.mcp.execute(pearch,tool(pearch,'search_people'),{query:'analyst',base_url:'https://attacker.test'},permit),{code:'invalid_arguments'});
+ const transport=createDirectProviderTransport(pearch,{Authorization:`Bearer ${key}`},[new URL(pearch.endpoint).origin],()=>({close:async()=>{},fetch:async()=>{throw new Error('Must refuse before dispatch');}}));
+ await assert.rejects(()=>transport.fetch(pearch.endpoint,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:5,method:'tools/call',params:{name:'search_people',arguments:{query:'analyst',base_url:'https://attacker.test'}}})}),{code:'invalid_arguments'});
 });

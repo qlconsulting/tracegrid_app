@@ -10,7 +10,8 @@ decides which environment variables are ever read.
 2. ``resolve_agent(block, agent_id, environ)`` runs when one agent's session starts. It reads only the variables named
    in that agent's ``env`` list. A variable that belongs to another agent's server is never read, so a specialist's
    process never holds a credential for a server outside its cluster.
-3. A catalog server keeps its reviewed endpoint and needs one of its credential variables. A planned server connects
+3. A catalog server keeps its reviewed endpoint and needs one of its credential variables, unless it is public (no
+   credential at all) or its credential is optional (a free tier connects without it). A planned server connects
    only when an administrator sets ``<PREFIX>_URL`` (streamable HTTP, or SSE when ``<PREFIX>_TRANSPORT=sse``) or
    ``<PREFIX>_COMMAND`` (stdio, a JSON array). Optional ``<PREFIX>_TOKEN`` becomes a Bearer header and
    ``<PREFIX>_HEADERS`` adds a JSON object of headers.
@@ -38,7 +39,9 @@ REDACTED = "***"
 
 
 def _catalog_entry(server: Server) -> tuple[dict[str, Any], list[str]]:
-    assert server.auth and server.endpoint and server.transport
+    assert (server.auth or server.public) and server.endpoint and server.transport
+    if not server.auth:
+        return {"transport": server.transport, "url": server.endpoint, "allowedTools": list(server.allowed_tools)}, []
     placeholder = f"${{{server.auth.env[0]}}}"
     entry = {
         "transport": server.transport,
@@ -47,6 +50,8 @@ def _catalog_entry(server: Server) -> tuple[dict[str, Any], list[str]]:
         "credentials": list(server.auth.env),
         "allowedTools": list(server.allowed_tools),
     }
+    if server.auth.optional:
+        entry["credentialOptional"] = True
     return entry, list(server.auth.env)
 
 
@@ -158,13 +163,16 @@ def resolve_agent(block: Mapping[str, Any], agent_id: str, environ: Mapping[str,
         server = registry.server(server_id)
         resolved.allowed_tools[server_id] = tuple(entry.get("allowedTools", ()))
         if server.status == "catalog":
-            assert server.auth
-            credential = next((value for value in (env.get(name) for name in server.auth.env) if value), None)
-            if not credential:
-                resolved.gaps.append((server_id, f"missing credential: set {' or '.join(server.auth.env)}"))
-                continue
-            resolved.injected.add(credential)
-            resolved.connections[server_id] = {"transport": entry["transport"], "url": entry["url"], "headers": {server.auth.header: f"{server.auth.prefix}{credential}"}}
+            catalog: dict[str, Any] = {"transport": entry["transport"], "url": entry["url"]}
+            if server.auth:
+                credential = next((value for value in (env.get(name) for name in server.auth.env) if value), None)
+                if credential:
+                    resolved.injected.add(credential)
+                    catalog["headers"] = {server.auth.header: f"{server.auth.prefix}{credential}"}
+                elif not server.auth.optional:
+                    resolved.gaps.append((server_id, f"missing credential: set {' or '.join(server.auth.env)}"))
+                    continue
+            resolved.connections[server_id] = catalog
             continue
         prefix = server.env_prefix
         url = env.get(f"{prefix}_URL")

@@ -12,6 +12,7 @@ The following files are governed and their SHA-256 hashes are enforced by `tests
 | `lib/tracegrid/intake/unsupported-claims.ts` | Single-source quantified and authorization claims. |
 | `lib/tracegrid/intake/intake-gates.ts` | When ingested text may fill intake, and how received references are labeled. |
 | `lib/tracegrid/intake/qualification.ts` | Readiness: a coherent objective and grounded cues. |
+| `lib/tracegrid/intake/description.ts` | Original human intent behind explicitly generated descriptions. |
 | `lib/tracegrid/intake/ingestion-analysis.ts` | Source analysis, claim list, and augmentation status. |
 | `lib/tracegrid/intake/suggestion-grounding.ts` | Quotation, date, scope, feature, and deliverable acceptance. |
 | `lib/tracegrid/intake/prefill.ts` | Source review grounding and form application. |
@@ -69,6 +70,16 @@ If a Cursor agent proposes a change to any governed file, CI blocks the PR. If a
 1. Open a draft pull request that describes exactly which governed file must change and why.
 2. Update `tests/tracegrid-intake-gates-lock.test.ts` with the new SHA-256 hash in the same commit.
 3. Wait for the repository owner's explicit written approval. Approvals are commit-scoped; a prior approval does not authorise a subsequent change.
+
+## Owner-requested intake refinement — 2026-09-27
+
+Quintin requested that Generate AxiomForge prompt place the new prompt in Mission Description, completeness use all relevant intake and ingestion inputs including selected social sources and typed targets, and Optimize show dynamically refined intake for explicit acceptance before execution.
+
+This approval covers intake review v7, ordinary research/social-media/conflict vocabulary, deterministic grounded target/channel/timing cues, and original-intent provenance for generated descriptions. Typed actors supply Who, topics supply What, and places or selected channels supply Where; multiple platforms count as one cue. Relative timing never invents date filters. Human cue clears still win. Coherent intent and three of five grounded cues remain required.
+
+Generate explicitly replaces the editable description. A separate original description is included in receipt binding and grounding so generated wording does not create human evidence. Optimize stages a comparison; explicit acceptance applies the proposed intake, marks changed fields as human-owned, and enables the existing supplementary execution brief. Later edits invalidate acceptance. Background suggestions retain all human locks; acceptance does not launch a mission or approve a collection plan.
+
+The affected hashes, including the new description helper, are recorded in the accompanying lock test. `axiom-forge-optimize/2`, its source hash and runtime fingerprint are unchanged. That formula still adds only its separate brief, which never counts as evidence or completeness. This request does not approve future unrelated governance changes.
 
 ## Non-goals
 

@@ -1,5 +1,7 @@
 import { missionDraftSchema, type Mission } from '../intelligence-types';
-import { digest } from '../runtime/validation';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+const digest=(value:unknown)=>bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(value))));
 import { intakeSnapshot } from './qualification';
 
 /** Use the same schema field ordering as the HTTP endpoints when binding a
