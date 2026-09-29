@@ -184,11 +184,10 @@ export async function deleteRecord(tableId: string, recordId: string): Promise<v
   await request(`/table/${tableId}/record/${recordId}`, { method: 'DELETE' });
 }
 
+/** Teable reads `recordIds` as an array, so each id is its own query parameter; a comma-joined value is refused. */
 export async function deleteRecords(tableId: string, recordIds: string[]): Promise<void> {
-  await request(`/table/${tableId}/record`, {
-    method: 'DELETE',
-    params: { recordIds: recordIds.join(',') },
-  });
+  const query = recordIds.map(id => `recordIds[]=${encodeURIComponent(id)}`).join('&');
+  await request(`/table/${tableId}/record?${query}`, { method: 'DELETE' });
 }
 
 // ── Attachments ─────────────────────────────────────────────────
