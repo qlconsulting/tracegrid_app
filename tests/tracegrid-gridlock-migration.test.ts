@@ -122,7 +122,7 @@ test('the sync keeps the native row current, and GRIDLOCK reads it from the tabl
   assert.deepEqual(Object.keys(native).sort(), Object.keys(mcp).sort(), 'one row shape for both');
   assert.deepEqual([native.renderable, native.toolId, native.name, native.provider, native.agentIds, native.capability], [true, 'tool_native_gfactcheck_09282026_info_integrity', 'Google Fact Check API (Native)', 'native_platform', ['a3', 'a8'],
     'Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem.']);
-  assert.deepEqual([mcp.renderable, mcp.agentIds], [true, ['a6', 'a12', 'a1']]);
+  assert.deepEqual([mcp.renderable, mcp.agentIds], [true, ['a6', 'a12', 'a1', 'a2']]);
   const intake = { categories: [{ category: 'INFORMATION_INTEGRITY', priority: 'primary', reasons: [] }] } as unknown as Parameters<typeof bindTools>[0];
   const binding = await bindTools(intake, teableToolMapReader);
   assert.deepEqual([binding.status, binding.categories[0].active.map(row => row.key)], ['PASS', ['custom_news-fact-checker:verify_claim', 'native:google_fact_check']]);

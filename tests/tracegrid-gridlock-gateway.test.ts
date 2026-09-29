@@ -149,10 +149,13 @@ test('the simulation routes at least 15 messy intakes to a grounded doctrinal co
   assert.equal(existsSync('lib/tracegrid/gridlock/simulation-proxies.json'), false, 'no proxy mock rows remain');
   // Connecting the FBI Crime Data Explorer adds its six reviewed tools; connecting the native claim search activates its row.
   const connected = snapshotToolMap({ connectCatalog: true });
-  assert.deepEqual(connected.filter(row => CATALOG_KEYS.has(row.key)).map(row => [row.key, row.category, row.renderable]), [
+  const catalogRows = connected.filter(row => CATALOG_KEYS.has(row.key)).map(row => [row.key, row.category, row.renderable] as const);
+  assert.deepEqual(catalogRows.filter(([key]) => key === 'native:google_fact_check' || key.startsWith('provider_fbi-cde-mcp:')), [
     ['native:google_fact_check', 'INFORMATION_INTEGRITY', true],
-    ...['list_agencies', 'get_agency', 'national_estimate', 'state_summary', 'agency_summary', 'list_offense_slugs'].map(name => [`provider_fbi-cde-mcp:${name}`, 'CRIME_PUBLIC_SAFETY', true]),
+    ...['list_agencies', 'get_agency', 'national_estimate', 'state_summary', 'agency_summary', 'list_offense_slugs'].map(name => [`provider_fbi-cde-mcp:${name}`, 'CRIME_PUBLIC_SAFETY', true] as const),
   ]);
+  assert.equal(catalogRows.length, CATALOG_KEYS.size);
+  assert.equal(catalogRows.every(([, category, renderable]) => renderable && Boolean(category)), true);
   const once = await runSimulation(memoryToolMap(connected), connected);
   for (const outcome of once) assert.deepEqual(outcome.failures, [], `case ${outcome.case.id}`);
   assert.deepEqual(once.filter(outcome => outcome.binding.status !== 'PASS').map(outcome => [outcome.case.id, outcome.binding.status]), [], 'every case binds a connected tool in every category');

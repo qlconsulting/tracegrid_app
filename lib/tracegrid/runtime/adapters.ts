@@ -207,12 +207,6 @@ export function createAdapters(options: {
   }
   const api: ToolAdapter = {
     async check(connection, tools) {
-      if (connection.credential.kind === 'worker' && connection.credential.provider === NATIVE_FACT_CHECK.providerId) {
-        const search = tools.find(tool => tool.connectionId === connection.id && tool.available && tool.remoteName === NATIVE_FACT_CHECK.remoteName);
-        if (!search) throw new RuntimeFailure('tool_unavailable', 'Register the reviewed Google Fact Check claim search before checking this connection.');
-        await apiCall(connection, search, { ...NATIVE_FACT_CHECK_PROBE });
-        return { tools };
-      }
       if(connection.providerId==='brave-search-api'){
         const tool=tools.find(item=>item.connectionId===connection.id&&item.available&&item.remoteName==='web-search');
         if(!tool)throw new RuntimeFailure('tool_unavailable','The reviewed Brave web search is unavailable.',409);

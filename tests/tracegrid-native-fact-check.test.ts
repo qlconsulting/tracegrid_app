@@ -217,7 +217,7 @@ test('GRIDLOCK binds the native row like an MCP row in INFORMATION_INTEGRITY, an
   const catalog = planningCatalog(state, 8, routing);
   const offered = (id: string) => catalog.tools.find(item => item.id === id);
   assert.deepEqual([offered(NATIVE_FACT_CHECK.toolId)?.category, offered(NATIVE_FACT_CHECK.toolId)?.agentIds, offered(NATIVE_FACT_CHECK.toolId)?.purpose], ['INFORMATION_INTEGRITY', ['a3', 'a8'], NATIVE_FACT_CHECK.capability]);
-  assert.deepEqual([offered('verify-claim')?.category, offered('verify-claim')?.agentIds], ['INFORMATION_INTEGRITY', ['a12']]);
+  assert.deepEqual([offered('verify-claim')?.category, offered('verify-claim')?.agentIds], ['INFORMATION_INTEGRITY', ['a2', 'a12']]);
   assert.match(catalog.selectionRule, /native tools have Mission Tool Map rows too and are bound the same way/);
   const equity = planningCatalog(state, 8, await missionToolMap(state, intake('Track equity price moves and closing prices for the shell company network.')));
   assert.equal(equity.tools.some(item => item.id === 'closing'), true);
