@@ -47,17 +47,17 @@ test('the mission tool map lists each tool for its domain agents and the Mission
   const rows = renderableMcpTools(commanded);
   for (const row of rows) {
     assert.equal(row.agentIds.includes('a1'), true);
-    assert.equal(row.agentIds.includes('a2'), false);
+    assert.equal(row.agentIds.includes('a2'), true);
     assert.equal(row.renderable, true);
   }
   assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a7'), false);
   assert.equal(rows.find(row => row.remoteName === 'crawl')?.agentIds.includes('a3'), false);
   const catalog = planningCatalog(commanded, 8, bound(rows));
   assert.equal(catalog.agents.some(agent => agent.id === 'a1'), false);
-  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds, []);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds, ['cloud', 'crawl']);
   assert.deepEqual(catalog.agents.find(agent => agent.id === 'a3')?.toolIds, ['cloud']);
   assert.deepEqual(catalog.agents.find(agent => agent.id === 'a7')?.toolIds, ['crawl']);
-  assert.match(catalog.selectionRule, /Every agent starts each mission with no MCP tools/);
+  assert.match(catalog.selectionRule, /enabled for every mission-eligible connected TraceGrid MCP tool/);
 });
 
 test('every registered server that is not connected appears in the map as a non-renderable row, and a blocked server lists no agent', () => {

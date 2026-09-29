@@ -55,7 +55,15 @@ export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
 }
 const GRIDLOCK_RULE='GRIDLOCK bound this mission\'s MCP tools by Abstract MCP Category: only tools in the categories it resolved from the intake are listed, primary categories first, and each carries its category. A resolved category with no connected server is a gap, not an invented call. TraceGrid\'s native tools have Mission Tool Map rows too and are bound the same way, including the reference lookups.';
-export function planningCatalog(state:RuntimeState,maxTasks=8,routing?:MissionRouting) {
+type ListedRow = { toolId: string; agentIds: readonly string[]; capability?: string; abstractCategory?: MissionRouting['rows'][number]['category']; category?: MissionRouting['rows'][number]['category']; rank?: number };
+/** Callers pass either GRIDLOCK's routing object or the Mission Tool Map rows it was built from. */
+function asRouting(supplied?: MissionRouting | readonly ListedRow[]): MissionRouting | undefined {
+  if (!supplied) return undefined;
+  if (!Array.isArray(supplied)) return supplied;
+  return { rows: supplied.map((row, index) => ({ toolId: row.toolId, agentIds: [...row.agentIds], capability: row.capability ?? '', category: row.abstractCategory ?? row.category ?? 'OPEN_WEB_INTEL', rank: row.rank ?? index })), gridlock: { status: 'PASS', source: 'Mission Tool Map', categories: [], excluded: [], notes: [] } };
+}
+export function planningCatalog(state:RuntimeState,maxTasks=8,supplied?:MissionRouting | readonly ListedRow[]) {
+  const routing=asRouting(supplied);
   const agents=state.agents.filter(agent=>agent.enabled&&!['a1','a6','a11'].includes(agent.id));
   const mapped=new Map((routing?.rows??[]).map(row=>[row.toolId,row]));
   const listedFor=(toolId:string)=>{const row=mapped.get(toolId);return row?new Set(row.agentIds):undefined;};
@@ -75,7 +83,7 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,routing?:MissionRo
     }
     tools.sort((left,right)=>(mapped.get(left.id)?.rank??Infinity)-(mapped.get(right.id)?.rank??Infinity)||Number(housekeeping(left.name))-Number(housekeeping(right.name)));
   }
-  return {maxTasks,selectionRule:`${toolSelectionMandate} ${COMMAND_TOOL_RULE} ${SPLIT_OPS_RULE} ${TOOL_COVERAGE_RULE} MCP assignments come from the Mission Tool Map. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Propose one task for every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not propose an agent with no overlap. These proposals wait for explicit owner acceptance before tasking. If a collector's tool fails after acceptance, its second run uses a different reviewed tool for that same agent. Do not repeat the failed tool. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.${routing?` ${GRIDLOCK_RULE}`:''}`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools,...(routing?{gridlock:routing.gridlock}:{})};
+  return {maxTasks,selectionRule:`${toolSelectionMandate} ${COMMAND_TOOL_RULE} ${SPLIT_OPS_RULE} ${TOOL_COVERAGE_RULE} MCP assignments come from the Mission Tool Map. A reviewed API operation is listed only when its connection, endpoint, effect and schema match the catalog. Tools that only run inside a provider app, or whose results TraceGrid cannot render, are not in that map and cannot be assigned. Assign a source only when that agent's contract lists it. Propose one task for every collector or signal agent that can search a requested source, and include every in-scope source that agent is designed to search. Do not propose an agent with no overlap. These proposals wait for explicit owner acceptance before tasking. If a collector's tool fails after acceptance, its second run uses a different reviewed tool for that same agent. Do not repeat the failed tool. Read Capabilities and Suggested Tools from the Agent Contracts table. A selected source with no designed agent is a gap, not a task. Each return uses the fixed handoff fields.${routing?` ${GRIDLOCK_RULE}`:''}`,agents:agents.map(({id,name,role})=>{const contract=agentContract(id);return {id,name,role,toolIds:tools.filter(tool=>tool.agentIds.includes(id)).map(tool=>tool.id),sources:contract.sources,focus:contract.focus,features:contract.features,handoff:handoffFields};}),tools,...(routing?{gridlock:routing.gridlock}:{})};
 }
 const normalize=(value:string)=>value.replace(/\s+/g,' ').trim();
 export function actualText(data:unknown) {
