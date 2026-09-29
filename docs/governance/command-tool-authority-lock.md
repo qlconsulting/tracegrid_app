@@ -14,6 +14,12 @@ Any edit to that file — including whitespace, comments, or reformatting — ch
 
 Call sites outside this file still have to keep the rule wired. The lock test checks that tool access uses `commandAgentHoldsMcp`, the mission tool map uses `commandMapAgentIds`, skill resolution uses `commandAgentSkillIds`, mission assignment uses `assignmentAllowed`, and execution guidance includes `COMMAND_TOOL_RULE`. Those call sites may change for other reasons. Removing the rule call is a lock violation.
 
+## API capability extension approved for this request
+
+**2026-09-29 — Quintin, provider integration request (paraphrased):** add FUSE API features as potential mission tools alongside MCP tools, plus Bright Data, Value Add VC, Tavily, LocalTry and Connect Safely. The shared capability map and command assignment checks now admit reviewed catalog API operations on the same basis as connected MCP tools. This covers the matching rule wording, callers, regression assertions and hash. API admission verifies the registered endpoint, operation, schema digest, effect and probe classification; arbitrary HTTP tools gain no command authority. Account probes remain excluded. Provider connection and testing stay explicit administrator choices. Plan acceptance, mission-scoped grants, specialist revocations, source/agent contracts, containment, learning and exact-task approval stay in force. Catalog alignments do not become permanent grants. No provider collection, outbound messaging, automatic connection or intake provider execution is authorized by registration.
+
+The MCP-specific references below describe the original rule; this approved extension also applies them to reviewed API capabilities. The original prohibition against unrelated specialist standing access remains.
+
 ## What the rule requires
 
 - The Mission Commander (`a1`) and the Planning Agent (`a2`) are enabled for every connected TraceGrid MCP tool that the mission tool map can render.

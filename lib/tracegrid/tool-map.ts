@@ -1,3 +1,4 @@
+import { missionCapabilityConnection } from './mission-capabilities';
 import 'server-only';
 import { sqlQuery, createRecords, updateRecords, deleteRecords } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
@@ -26,12 +27,13 @@ export type ToolMapRow = {
   effect: 'read' | 'write' | 'unknown'; agentIds: string[]; capability: string; parameters: string;
 };
 
-/** MCP tools whose results TraceGrid can show. Provider-app-only tools are omitted. */
+/** Connected MCP and reviewed API capabilities whose results TraceGrid can show.
+ * The export name is retained for existing callers. Catalog agent alignment is reference data. */
 export function renderableMcpTools(state: RuntimeState): ToolMapRow[] {
   const rows: ToolMapRow[] = [];
   for (const tool of state.tools) {
     const connection = state.connections.find(item => item.id === tool.connectionId);
-    if (!connection || connection.kind !== 'mcp' || !connection.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt) continue;
+    if (!connection || !missionCapabilityConnection(connection, tool) || !connection.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt) continue;
     if (!tool.available || tool.connectionRevision !== connection.revision || tool.approvedForHarmlessTest) continue;
     if (providerAppToolBlocked(connection.providerId, tool.remoteName, `${tool.title}`)) continue;
     const catalog = providerDefinition(connection.providerId);

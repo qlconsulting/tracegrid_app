@@ -15,8 +15,8 @@ function catalogIds(scope: string): string[] | undefined {
   return providerDefinition(scope)?.agentIds;
 }
 
-/** Catalog assignment, plus Validation on every integration the collector can use, then an explicit administrator row. Command agents always hold connected MCP tools. */
-export function agentMayUse(scope: string, agentId: string, overrides: readonly ToolAccessOverride[] = [], connectedMcp = providerDefinition(scope)?.kind === 'mcp'): boolean {
+/** Catalog alignment and explicit administrator rows. Command agents hold connected MCP and reviewed catalog API capabilities. */
+export function agentMayUse(scope: string, agentId: string, overrides: readonly ToolAccessOverride[] = [], connectedMcp = Boolean(providerDefinition(scope))): boolean {
   if (commandAgentHoldsMcp(agentId, connectedMcp)) return true;
   const row = overrides.find(item => item.scope === scope && item.agentId === agentId);
   if (row) return row.enabled;

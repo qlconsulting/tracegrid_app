@@ -14,7 +14,7 @@ import { toolAssignmentViolation } from '../governance/split-ops';
 import { recordedSplitOps } from './tool-needs';
 import { providerAppToolBlocked } from '../result-access';
 import { agentMayUse, connectionScope } from '../tool-access';
-import { providerDefinition } from '../provider-catalog';
+import { missionCapabilityConnection } from '../mission-capabilities';
 import { requireAccount, taskApprovalDigest } from '../runtime/engine';
 import { hasKnownSkillAgents, resolveAgentConfiguration } from '../skills';
 import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
@@ -71,23 +71,25 @@ function missionToolGrant(state:RuntimeState,missionId:string,agentId:string,too
 }
 function connectedMissionMcp(state:RuntimeState,toolId:string) {
   const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
-  if(!tool?.available||!connection?.enabled||connection.kind!=='mcp'||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||tool.approvedForHarmlessTest)return false;
+  if(!tool?.available||!connection?.enabled||!missionCapabilityConnection(connection,tool)||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||tool.approvedForHarmlessTest)return false;
   return !providerAppToolBlocked(connection.providerId,tool.remoteName,`${tool.title}`);
 }
 function specialistGrantRevoked(state:RuntimeState,agentId:string,toolId:string) {
   const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
-  return Boolean(tool&&connection&&state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled));
+  return Boolean(tool&&connection&&(state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled)||state.toolAccess?.some(row=>row.scope===connectionScope(connection)&&row.agentId===agentId&&!row.enabled)));
 }
 export function validGrant(state:RuntimeState,agentId:string,toolId:string,missionId?:string) {
   const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
   const healthy=Boolean(tool?.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision&&state.agents.some(item=>item.id===agentId&&item.enabled));
   if(!healthy||!tool||!connection)return false;
-  const mcp=connection.kind==='mcp'||providerDefinition(connection.providerId??'')?.kind==='mcp';
-  const renderable=mcp&&!tool.approvedForHarmlessTest&&!providerAppToolBlocked(connection.providerId,tool.remoteName,`${tool.title}`);
+  const missionCapability=missionCapabilityConnection(connection,tool);
+  if(connection.kind==='api'&&connection.providerId&&!missionCapability)return false;
+  const renderable=missionCapability&&!tool.approvedForHarmlessTest&&!providerAppToolBlocked(connection.providerId,tool.remoteName,`${tool.title}`);
   const revoked=state.grants.some(grant=>grant.agentId===agentId&&grant.toolId===toolId&&grant.connectionId===connection.id&&!grant.enabled);
   const granted=()=>missionId?missionToolGrant(state,missionId,agentId,tool.id,connection.id,connection.revision,tool.schemaDigest):true;
   if(commandAgentHoldsMcp(agentId,renderable))return granted();
   const allowed=agentMayUse(connectionScope(connection),agentId,state.toolAccess,false);
+  if(state.toolAccess?.some(row=>row.scope===connectionScope(connection)&&row.agentId===agentId&&!row.enabled))return false;
   if(revoked||!allowed){
     if(!missionId||revoked||!renderable)return false;
     const record=state.conductorRuns?.find(item=>item.run.id===missionId);

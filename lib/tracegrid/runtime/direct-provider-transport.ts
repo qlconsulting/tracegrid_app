@@ -24,9 +24,10 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
  // Keyless servers and optional keys that are not granted send no credential header.
  const headerValue=auth?new Headers(headers).get(auth.header):null;
  if((auth&&!auth.optional&&!headerValue)||(headerValue&&/[\r\n]/.test(headerValue)))throw new RuntimeFailure('authentication_required','The app-granted provider credential is unavailable.',401);
- const key=auth&&headerValue?auth.header==='Authorization'?headerValue.replace(/^Bearer /,''):headerValue:'';
+ const key=auth&&headerValue?auth.header==='Authorization'?provider.id==='fuse-api'?Buffer.from(headerValue.replace(/^Basic /,''),'base64').toString('utf8').replace(/:$/,''):headerValue.replace(/^Bearer /,''):headerValue:'';
  const springer=provider.id==='springer-meta-api'||provider.id==='springer-openaccess-api';
- const network=networkFactory(provider.endpoint,allowedOrigins,!springer&&auth&&headerValue?{[auth.header]:headerValue}:{},30000,springer?{springerApiKey:key}:{});
+ const mcpQueryAuth=provider.id==='brightdata-mcp'||provider.id==='connectsafely-mcp'?{provider:provider.id,key}:undefined;
+ const network=networkFactory(provider.endpoint,allowedOrigins,!springer&&!mcpQueryAuth&&auth&&headerValue?{[auth.header]:headerValue}:{},30000,springer?{springerApiKey:key}:mcpQueryAuth?{mcpQueryAuth}:{});
  return {close:network.close,fetch:async(input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input));
   if(url.origin!==new URL(provider.endpoint).origin||url.username||url.password||url.hash||(key&&url.href.includes(key)))throw new RuntimeFailure('destination_blocked','The provider destination cannot change or contain credentials.',400);

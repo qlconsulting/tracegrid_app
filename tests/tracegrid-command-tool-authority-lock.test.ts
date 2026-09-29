@@ -13,7 +13,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/governance/command-tool-authority.ts':
-    'e09f6d56075e1d270c3b57ea99fcd081e17e93d7dafd0b7bbe8836abb443fdf2',
+    '4779309ac930f6c5e9fa3608ec5098327677c256e95b64fb20d0b73fcbad2325',
 };
 
 function hashFile(relPath: string): string {
@@ -55,7 +55,8 @@ test('command tool authority stays wired and the lock document requires strict o
   assert.match(executionGuidance('a1').toolSelection, /strict written approval/);
   assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-mcp'), true);
   assert.equal(executionGuidance('a2').tools.some(tool => tool.id === 'search1api-mcp'), true);
-  assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-api'), false);
+  assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-api'), true);
+  assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'fuse-api'), true);
   assert.equal(executionGuidance('a7').tools.some(tool => tool.id === 'rtrvr-mcp'), false);
   assert.match(COMMAND_TOOL_RULE, /deems that necessary/);
 });

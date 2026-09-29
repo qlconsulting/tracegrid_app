@@ -1,3 +1,4 @@
+import { authenticatedMcpUrl, type McpQueryAuth } from './provider-query-auth';
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
@@ -27,8 +28,9 @@ export function authorizeDestination(input: string, allowedOrigins: readonly str
 
 export type SafeTransport = { fetch: typeof globalThis.fetch; close: () => Promise<void> };
 /** DNS answers are validated inside the actual connection lookup, closing DNS rebinding gaps. */
-export function createSafeTransport(endpoint: string, allowedOrigins: readonly string[], headers: Record<string, string>, timeoutMs = 15000, options: { inspectRedirects?: boolean; springerApiKey?: string } = {}): SafeTransport {
+export function createSafeTransport(endpoint: string, allowedOrigins: readonly string[], headers: Record<string, string>, timeoutMs = 15000, options: { inspectRedirects?: boolean; springerApiKey?: string; mcpQueryAuth?: McpQueryAuth } = {}): SafeTransport {
   const destination = authorizeDestination(endpoint, allowedOrigins);
+  if (options.mcpQueryAuth) authenticatedMcpUrl(destination, 'POST', options.mcpQueryAuth);
   if(options.springerApiKey!==undefined&&(destination.origin!=='https://api.springernature.com'||!options.springerApiKey.trim()||/[\r\n]/.test(options.springerApiKey)))throw new RuntimeFailure('destination_blocked','Query authentication is restricted to the reviewed scholarly provider.',400);
   const dispatcher = new Agent({
     connect: {
@@ -60,7 +62,8 @@ export function createSafeTransport(endpoint: string, allowedOrigins: readonly s
       if((init?.method??(input instanceof Request?input.method:'GET')).toUpperCase()!=='GET'||!['/meta/v2/json','/openaccess/json','/openaccess/jats'].includes(url.pathname))throw new RuntimeFailure('destination_blocked','This scholarly endpoint cannot receive the credential.',400);
       url.searchParams.set('api_key',options.springerApiKey);
     }
-    const response = await undiciFetch(url, { ...init, headers: outgoing, dispatcher, redirect: "manual", signal } as Parameters<typeof undiciFetch>[1]);
+    const outgoingUrl = options.mcpQueryAuth ? authenticatedMcpUrl(url, (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase(), options.mcpQueryAuth) : url;
+    const response = await undiciFetch(outgoingUrl, { ...init, headers: outgoing, dispatcher, redirect: "manual", signal } as Parameters<typeof undiciFetch>[1]);
     if (response.status >= 300 && response.status < 400 && !options.inspectRedirects) {
       await response.body?.cancel();
       throw new RuntimeFailure("destination_blocked", "Redirects are not supported. Configure the server's final authorized URL.");

@@ -88,7 +88,7 @@ test('every keyed provider dispatches with its TraceGrid secret in its own heade
     const auth = directProviderAuth(provider.id)!; const f = direct(provider.id, () => Response.json({ jsonrpc: '2.0', id: 1, result: {} }));
     await f.transport.fetch(provider.endpoint, { method: 'POST', body: initialize });
     assert.deepEqual(f.calls.map(call => call.url), [provider.endpoint], provider.id);
-    assert.equal(sent(f.calls[0], auth.header), auth.header === 'Authorization' ? `Bearer ${secret}` : secret, provider.id);
+    assert.equal(sent(f.calls[0], auth.header), ['brightdata-mcp','connectsafely-mcp'].includes(provider.id) ? null : auth.header === 'Authorization' ? `Bearer ${secret}` : secret, provider.id);
     assert.equal(sent(f.calls[0], auth.header === 'Authorization' ? 'x-api-key' : 'Authorization'), null, provider.id);
     await assert.rejects(() => f.transport.fetch('https://backend.proshare.in/mcp', { method: 'POST', body: initialize }), { code: 'destination_blocked' });
   }
