@@ -47,8 +47,9 @@ export const dashboardStyles = [
   // .operator
   "[&_.operator]:[width:30px] [&_.operator]:[height:30px] [&_.operator]:[display:grid] [&_.operator]:[place-items:center] [&_.operator]:[border:1px_solid_#4a356f] [&_.operator]:[border-radius:50%] [&_.operator]:[color:#cbb5fa] [&_.operator]:[background:#211632] [&_.operator]:[font:10px_'JetBrains_Mono',monospace]",
   // .dashboard
-  "[&_.dashboard]:[max-width:1900px] [&_.dashboard]:[margin:0_auto] [&_.dashboard]:[padding:14px] [&_.dashboard]:[display:grid] [&_.dashboard]:[grid-template-columns:minmax(275px,.8fr)_minmax(480px,1.55fr)_minmax(340px,1fr)] [&_.dashboard]:[grid-template-areas:'profile_profile_performance'_'left_map_feed'] [&_.dashboard]:[gap:12px] [&_.dashboard]:[align-items:stretch] [&_.dashboard]:[width:100%] [&_.dashboard]:[flex:1_1_auto] [&_.dashboard]:[min-height:calc(100vh_-_64px)] [&_.dashboard]:[grid-template-rows:auto_minmax(632px,_1fr)_auto]",
+  "[&_.dashboard]:[max-width:none] [&_.dashboard]:[margin:0] [&_.dashboard]:[padding:10px_0_0] [&_.dashboard]:[display:grid] [&_.dashboard]:[grid-template-columns:minmax(260px,.85fr)_minmax(400px,1.6fr)_minmax(300px,1fr)] [&_.dashboard]:[grid-template-areas:'profile_profile_performance'_'left_map_feed'] [&_.dashboard]:[gap:12px] [&_.dashboard]:[align-items:stretch] [&_.dashboard]:[width:100%] [&_.dashboard]:[flex:1_1_auto] [&_.dashboard]:[min-height:calc(100vh_-_64px)] [&_.dashboard]:[grid-template-rows:auto_minmax(632px,_1fr)_auto]",
   // .panel
+  "[&_.dashboard_>_*]:min-w-0 [&_.mission-top_>_*]:min-w-0 [&_.mission-identity]:break-words [&_.agent-row]:cursor-pointer [&_.feed-id]:min-w-0 [&_.feed-id_b]:break-words [&_.metric]:min-w-0 [&_.mission-meta_b]:break-words",
   "[&_.panel]:[overflow:hidden] [&_.panel]:[border:1px_solid_var(--line)] [&_.panel]:[border-radius:10px] [&_.panel]:[background:linear-gradient(150deg,rgba(18,18,26,.97),rgba(11,11,16,.98))] [&_.panel]:[box-shadow:0_12px_35px_rgba(0,0,0,.18)]",
   // .panel-header
   "[&_.panel-header]:[min-height:58px] [&_.panel-header]:[padding:13px_16px] [&_.panel-header]:[display:flex] [&_.panel-header]:[align-items:center] [&_.panel-header]:[justify-content:space-between] [&_.panel-header]:[border-bottom:1px_solid_var(--line)]",
@@ -281,7 +282,7 @@ export const dashboardStyles = [
   // .job-next svg
   "[&_.job-next_svg]:[color:#8b67d6]",
   // (max-width: 1200px) / .dashboard
-  "[@container(max-width:_1200px)]:[&_.dashboard]:[grid-template-columns:minmax(260px,.8fr)_minmax(460px,1.4fr)] [@container(max-width:_1200px)]:[&_.dashboard]:[grid-template-areas:'profile_profile'_'performance_performance'_'left_map'_'feed_feed']",
+  "[@container(max-width:_1200px)]:[&_.dashboard]:[grid-template-columns:minmax(250px,.85fr)_minmax(0,1.4fr)] [@container(max-width:_1200px)]:[&_.dashboard]:[grid-template-areas:'profile_profile'_'performance_performance'_'left_map'_'feed_feed']",
   // (max-width: 1200px) / .performance-panel
   "[@container(max-width:_1200px)]:[&_.performance-panel]:[min-height:auto]",
   // (max-width: 800px) / .app-header
@@ -511,7 +512,7 @@ export const dashboardStyles = [
   // .timeline-connection.connected i
   "[&_.timeline-connection.connected_i]:[background:#47f28f] [&_.timeline-connection.connected_i]:[box-shadow:0_0_9px_#47f28f]",
   // .timeline-track
-  "[&_.timeline-track]:[display:grid] [&_.timeline-track]:[grid-template-columns:repeat(5,_minmax(0,_1fr))] [&_.timeline-track]:[padding:24px_20px_20px]",
+  "[&_.timeline-track]:[display:grid] [&_.timeline-track]:[grid-template-columns:repeat(auto-fit,minmax(170px,1fr))] [&_.timeline-track]:[padding:24px_20px_20px]",
   // .timeline-event
   "[&_.timeline-event]:[position:relative] [&_.timeline-event]:[min-width:0] [&_.timeline-event]:[padding:0_10px] [&_.timeline-event]:[display:grid] [&_.timeline-event]:[grid-template-columns:30px_1fr] [&_.timeline-event]:[gap:10px] [&_.timeline-event]:[border:0] [&_.timeline-event]:[color:inherit] [&_.timeline-event]:[background:transparent] [&_.timeline-event]:[text-align:left] [&_.timeline-event]:[cursor:pointer]",
   // .timeline-line

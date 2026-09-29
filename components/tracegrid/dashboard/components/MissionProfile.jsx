@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import * as FiIcons from '../common/icons';
 import SafeIcon from '../common/SafeIcon';
 import Panel from './Panel';
@@ -8,7 +9,7 @@ const {
   FiCalendar,
   FiActivity
 } = FiIcons;
-const metrics = [['Average Confidence', '87.4', '%', '+2.8%'], ['Evidence Count', '12,840', '', '+328'], ['Active Missions', '07', '', '2 critical'], ['Recorded Executions', '1,284', '', '+74 today']];
+const emptyMetrics=[{label:'Average Confidence',value:'—',suffix:'',trend:'No measured numeric score'},{label:'Evidence Count',value:'0',suffix:'',trend:'—'},{label:'Active Missions',value:'0',suffix:'',trend:'—'},{label:'Recorded Executions',value:'0',suffix:'',trend:'—'}];
 function MissionProfile({
   mission,
   connection = 'disconnected'
@@ -23,17 +24,17 @@ function MissionProfile({
     phase: '--',
     timeRange: '--'
   };
-  const missionAttributes = [['Region', hasActiveMission ? mission.region || '--' : '--'], ['Language', hasActiveMission ? mission.language || '--' : '--'], ['Entity Types Assessed', hasActiveMission ? mission.entityTypesAssessed || '--' : '--']];
+  const missionAttributes = [['Region requested', hasActiveMission ? mission.region || '--' : '--'], ['Output language', hasActiveMission ? mission.language || '--' : '--'], ['Entity Types Assessed', hasActiveMission ? mission.entityTypesAssessed || '--' : '--']];
   return <Panel className="mission-profile">
       <div className="mission-top">
         <div className="mission-identity">
-          <span className="mission-kicker"><i /> {isLoading ? 'RESOLVING MISSION' : hasActiveMission ? `ACTIVE MISSION / ${displayMission.code}` : 'NO ACTIVE MISSION'}</span>
+          <span className="mission-kicker"><i /> {isLoading ? 'RESOLVING MISSION' : hasActiveMission ? `CURRENT MISSION / ${displayMission.code}` : 'NO ACTIVE MISSION'}</span>
           <h1>Operation <strong>{hasActiveMission ? displayMission.name : '--'}</strong></h1>
           <p>{hasActiveMission ? displayMission.description : 'Awaiting active mission initialization'}</p>
         </div>
         <div className="mission-actions">
-          <button className="button secondary"><SafeIcon icon={FiEdit3} /> Edit Mission</button>
-          <button className="button primary"><SafeIcon icon={FiPlus} /> Define Mission</button>
+          <Link href="/mission" className="button secondary"><SafeIcon icon={FiEdit3} /> {hasActiveMission?'Open Mission':'Edit Intake'}</Link>
+          {!hasActiveMission&&<Link href="/mission" className="button primary"><SafeIcon icon={FiPlus} /> Define Mission</Link>}
         </div>
       </div>
       <div className="mission-meta">
@@ -42,10 +43,10 @@ function MissionProfile({
         <div><span>Date &amp; Time Range</span><b><SafeIcon icon={FiCalendar} /> {hasActiveMission ? displayMission.timeRange : '--'}</b></div>
       </div>
       <div className="metric-grid">
-        {metrics.map(([label, value, suffix, trend]) => <div className="metric" key={label}>
+        {(hasActiveMission?mission.metrics:emptyMetrics).map(({label,value,suffix,trend}) => <div className="metric" key={label}>
             <span>{label}</span>
-            <div><b>{isLoading ? '--' : hasActiveMission ? value : '0'}</b><em>{suffix}</em></div>
-            <small>{isLoading ? 'RESOLVING' : hasActiveMission ? trend : '--'}</small>
+            <div><b>{isLoading ? '--' : value}</b><em>{suffix}</em></div>
+            <small>{isLoading ? 'RESOLVING' : trend}</small>
           </div>)}
       </div>
       <div className="mission-meta mission-attributes">

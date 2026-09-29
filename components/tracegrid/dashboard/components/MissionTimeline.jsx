@@ -18,7 +18,7 @@ function MissionTimeline({
   const isConnected = connection === 'connected';
   const isLoading = connection === 'connecting';
   const activeEvent = events.find(event => event.id === selectedEvent);
-  return <Panel title="Mission Timeline" eyebrow="OPERATION NIGHTGLASS / EXECUTION PHASES" className="mission-timeline-panel" action={<span className={`timeline-connection ${isConnected ? 'connected' : ''}`}>
+  return <Panel title="Mission Timeline" eyebrow="CURRENT MISSION / RECORDED PHASES" className="mission-timeline-panel" action={<span className={`timeline-connection ${isConnected ? 'connected' : ''}`}>
           <i /> {isConnected ? 'LIVE SYNC' : isLoading ? 'CONNECTING' : 'STREAM IDLE'}
         </span>}>
       {events.length ? <div className="timeline-track" role="group" aria-label="Mission phases">
@@ -39,11 +39,9 @@ function MissionTimeline({
                   </span>
                   <strong>{event.title}</strong>
                   <span className="timeline-description">{event.description}</span>
-                  <span className="timeline-progress">
-                    <ProgressFill value={event.progress} />
-                  </span>
+                  {event.progress!==null&&<span className="timeline-progress"><ProgressFill value={event.progress}/></span>}
                   <span className="timeline-event-footer">
-                    <span>{event.progress}% complete</span>
+                    <span>{isComplete?'Completed':isActive?'In progress':event.status}</span>
                     <SafeIcon icon={FiChevronRight} />
                   </span>
                 </span>

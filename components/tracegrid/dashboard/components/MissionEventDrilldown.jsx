@@ -13,8 +13,8 @@ function MissionEventDrilldown({
   onClose
 }) {
   if (!event) return null;
-  const statusLabel = event.status === 'complete' ? 'PHASE COMPLETE' : event.status === 'active' ? 'LIVE EXECUTION' : 'QUEUED';
-  const details = event.details || [`Phase window: ${event.time}`, `Collection progress currently at ${event.progress}%`, event.status === 'active' ? 'Telemetry and evidence streams are actively synchronized' : 'Awaiting the preceding mission phase to complete'];
+  const statusLabel = event.status === 'complete' ? 'PHASE COMPLETE' : event.status === 'active' ? 'IN PROGRESS' : event.status.toUpperCase();
+  const details = event.details || [];
   return <section className="timeline-drilldown" aria-live="polite">
       <div className="timeline-drilldown-header">
         <div className="timeline-drilldown-title">
@@ -38,13 +38,13 @@ function MissionEventDrilldown({
         </div>
         <div className="timeline-drilldown-metric">
           <span>COMPLETION</span>
-          <strong>{event.progress}%</strong>
-          <i><ProgressFill value={event.progress} /></i>
+          <strong>{event.progress===null?'—':`${event.progress}%`}</strong>
+          {event.progress!==null&&<i><ProgressFill value={event.progress} /></i>}
         </div>
         <div className="timeline-drilldown-metric">
           <span>MISSION TIME</span>
           <strong>{event.time}</strong>
-          <small>UTC operational window</small>
+          <small>No phase timestamp recorded</small>
         </div>
       </div>
 

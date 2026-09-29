@@ -4,7 +4,6 @@ import * as FiIcons from '../common/icons';
 import SafeIcon from '../common/SafeIcon';
 import Panel from './Panel';
 const {
-  FiMoreHorizontal,
   FiLayers
 } = FiIcons;
 const option = {
@@ -16,6 +15,7 @@ const option = {
     containLabel: true
   },
   tooltip: {
+    renderMode: 'richText',
     trigger: 'axis',
     backgroundColor: '#12121a',
     borderColor: '#30303d',
@@ -26,7 +26,7 @@ const option = {
   xAxis: {
     type: 'category',
     boundaryGap: false,
-    data: ['0:00', '2:00', '4:00', '6:00', '8:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00'],
+    data: [],
     axisLabel: {
       color: '#686878',
       fontSize: 9,
@@ -57,9 +57,9 @@ const option = {
   },
   series: [{
     type: 'line',
-    smooth: true,
+    smooth: false,
     showSymbol: false,
-    data: [38, 54, 46, 92, 125, 116, 172, 158, 218, 192, 246, 281],
+    data: [],
     lineStyle: {
       color: '#8b5cf6',
       width: 2
@@ -83,11 +83,11 @@ const option = {
   }]
 };
 function PerformanceAnalytics({
-  series = [],
+  series = [], total=0, sourceCount=0, sourceCategories=0,
   connection = 'disconnected'
 }) {
   const isLoading = connection === 'connecting';
-  const hasData = connection === 'connected' && series.length > 0;
+  const hasData = connection === 'connected' && series.some(point=>point.value>0);
   const chartData = hasData ? series : [{
     time: '--',
     value: 0
@@ -107,9 +107,9 @@ function PerformanceAnalytics({
       data: chartData.map(point => point.value)
     }]
   };
-  return <Panel title="Total Performance" eyebrow="24H COLLECTION" className="performance-panel" action={<button className="icon-button"><SafeIcon icon={FiMoreHorizontal} /></button>}>
+  return <Panel title="Total Performance" eyebrow="EVIDENCE COLLECTED · 24 UTC HOURS" className="performance-panel">
       <div className="total-row">
-        <div><strong>{isLoading ? '--' : '0'}</strong><span>items collected</span></div>
+        <div><strong>{isLoading ? '--' : total.toLocaleString()}</strong><span>evidence records collected</span></div>
         <span className="up">{isLoading ? 'RESOLVING' : '--'}</span>
       </div>
       <div className="chart-zero-state">
@@ -119,10 +119,9 @@ function PerformanceAnalytics({
       <div className="diversity">
         <div className="diversity-title">
           <span><SafeIcon icon={FiLayers} /> Source Diversity</span>
-          <b>{isLoading ? '--' : '0%'}</b>
+          <b>{isLoading ? '--' : sourceCount}</b>
         </div>
-        <div className="progress"><span className="!w-0" /></div>
-        <div className="diversity-legend"><span>{isLoading ? 'Resolving sources...' : 'No active sources'}</span><span>Target 90%</span></div>
+        <div className="diversity-legend"><span>{isLoading ? 'Resolving sources...' : `${sourceCount} distinct source URLs`}</span><span>{sourceCategories} recorded categories</span></div>
       </div>
     </Panel>;
 }

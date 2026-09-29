@@ -1,61 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import * as FiIcons from '../common/icons';
-import SafeIcon from '../common/SafeIcon';
+import {useState} from 'react';
+import {Cpu} from 'lucide-react';
 import Panel from './Panel';
 import AgentJobDetails from './AgentJobDetails';
-import { agents } from '../data/dashboardData';
-const {
-  FiCpu
-} = FiIcons;
-function AgentGrid({
-  agents: providedAgents,
-  connection = 'disconnected'
-}) {
-  const [agentRows, setAgentRows] = useState(providedAgents || agents);
-  const [selectedAgent, setSelectedAgent] = useState(null);
-  const isLoading = connection === 'connecting';
-  useEffect(() => {
-    setAgentRows(providedAgents || agents);
-  }, [providedAgents]);
-  const toggleAgent = (index, event) => {
-    event.stopPropagation();
-    setAgentRows(rows => rows.map((row, i) => i === index ? [row[0], row[1], !row[2]] : row));
-  };
-  return <>
-      <Panel title="Agent Assignment Grid" eyebrow="ORCHESTRATION" className="agent-panel">
-        <div className="table-wrap">
-          {agentRows.length === 0 ? <div className="empty-state">{isLoading ? 'Resolving agent telemetry...' : 'No Active Agents'}</div> : <table>
-              <thead>
-                <tr><th>Agent Type</th><th>Active Jobs</th><th>Status</th></tr>
-              </thead>
-              <tbody>
-                {agentRows.map(([name, jobs, active], index) => <tr key={name} className="agent-row" onClick={() => setSelectedAgent({
-              name,
-              jobs,
-              active
-            })} tabIndex="0" onKeyDown={event => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                setSelectedAgent({
-                  name,
-                  jobs,
-                  active
-                });
-              }
-            }}>
-                    <td><span className="agent-icon"><SafeIcon icon={FiCpu} /></span>{name}</td>
-                    <td><b>{connection === 'connected' ? String(jobs).padStart(2, '0') : isLoading ? '--' : '0'}</b></td>
-                    <td>
-                      <button className={`toggle ${active ? 'active' : ''}`} onClick={event => toggleAgent(index, event)} aria-label={`${active ? 'Disable' : 'Enable'} ${name}`}>
-                        <span />
-                      </button>
-                    </td>
-                  </tr>)}
-              </tbody>
-            </table>}
-        </div>
-      </Panel>
-      {selectedAgent && <AgentJobDetails agent={selectedAgent} onClose={() => setSelectedAgent(null)} />}
-    </>;
+export default function AgentGrid({agents=[],connection='idle'}){
+ const [selected,setSelected]=useState(null),agent=agents.find(item=>item.id===selected);
+ return <><Panel title="Agent Assignment Grid" eyebrow="CURRENT MISSION" className="agent-panel"><div className="table-wrap">{!agents.length?<div className="empty-state">{connection==='connecting'?'Reading agent assignments...':'No assigned agents'}</div>:<table><thead><tr><th>Agent</th><th>Running jobs</th><th>Status</th></tr></thead><tbody>{agents.map(item=><tr key={item.id} className="agent-row"><td><button type="button" className="flex items-center gap-2 text-left" onClick={()=>setSelected(item.id)}><Cpu size={13}/>{item.name}</button></td><td><b>{item.jobs}</b></td><td><span className="text-[9px]">{item.status}</span></td></tr>)}</tbody></table>}</div></Panel>{agent&&<AgentJobDetails agent={agent} onClose={()=>setSelected(null)}/>}</>;
 }
-export default AgentGrid;

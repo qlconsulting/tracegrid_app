@@ -1,30 +1,6 @@
-import React, { useState } from 'react';
-import * as FiIcons from '../common/icons';
-import SafeIcon from '../common/SafeIcon';
+import {Check,SlidersHorizontal} from 'lucide-react';
 import Panel from './Panel';
-import { filters } from '../data/dashboardData';
-const {
-  FiSliders,
-  FiCheck,
-  FiChevronRight
-} = FiIcons;
-function TaskFilters() {
-  const [active, setActive] = useState(new Set([0, 2, 4, 5]));
-  const toggle = index => {
-    setActive(current => {
-      const next = new Set(current);
-      next.has(index) ? next.delete(index) : next.add(index);
-      return next;
-    });
-  };
-  return <Panel title="Task & Engine Filters" eyebrow="CROSS-REFERENCE" className="filter-panel" action={<SafeIcon icon={FiSliders} className="header-icon" />}>
-      <div className="filter-list">
-        {filters.map((filter, index) => <button className={active.has(index) ? 'selected' : ''} key={filter} onClick={() => toggle(index)}>
-            <span className="filter-check">{active.has(index) && <SafeIcon icon={FiCheck} />}</span>
-            <span>{filter}</span>
-            <SafeIcon icon={FiChevronRight} className="chevron" />
-          </button>)}
-      </div>
-    </Panel>;
+const filters=[['task','Collection tasks'],['evidence','Collected evidence'],['agent','Agent preparation']];
+export default function TaskFilters({value,onChange}){
+ return <Panel title="Task & Engine Filters" eyebrow="ACTIVITY VIEW" className="filter-panel" action={<SlidersHorizontal size={14}/>}><div className="filter-list">{filters.map(([id,name])=><button type="button" aria-pressed={value.includes(id)} className={value.includes(id)?'selected':''} key={id} onClick={()=>onChange(value.includes(id)?value.filter(item=>item!==id):[...value,id])}><span className="filter-check">{value.includes(id)&&<Check size={12}/>}</span><span>{name}</span></button>)}</div><p className="p-3 text-[10px] text-slate-500">Filters the activity feed. Mission execution is unchanged.</p></Panel>;
 }
-export default TaskFilters;
