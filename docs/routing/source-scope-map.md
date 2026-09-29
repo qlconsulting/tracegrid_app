@@ -56,8 +56,18 @@ configured or waiting on authentication (Apify, Apollo, BlitzReels, Crawlbase, E
 LocalTry, NewzAI, OpsBliss, Paperguide MCP, Pearch, Perplexity, Press Ranger, ViralSky and World Monitor).
 
 The live Mission Tool Map had 735 rows for 547 tools. 506 rows had no category, 188 rows repeated a key, and the category
-field lacked `REFERENCE_HOLDINGS`. The deployed sync read only the first 500 rows, so it added a copy of every later tool
-on each run. Its stale-row delete sent `recordIds` as one comma-separated value, which Teable rejects. Both are fixed here.
+field lacked `REFERENCE_HOLDINGS`. Three defects caused this, and all three are fixed here:
+
+- The deployed sync read only the first 500 rows, so it added a copy of every later tool on each run.
+- Its stale-row delete sent `recordIds` as one comma-separated value, which Teable rejects with a 400.
+- Choice and NOT NULL changes were sent as a field PATCH. Teable answers that with an empty 200 and changes nothing; only
+  `PUT …/field/{id}/convert` changes them.
+
+`pnpm gridlock:migrate-tool-map --defer-required --sync` was then run against the live table. It now has 593 rows, one per
+tool, and every row has a category. `REFERENCE_HOLDINGS` is a choice, and 287 rows list at least one input: 262 Direct and
+25 Broad. The category stays optional until the app runs this code, because the deployed version still creates rows without
+it. Until then, each live mission run on the deployed version adds copies of the rows after its 500-row window; the first
+sync on this code removes them.
 
 Coverage with the connected tools, where "usable" means tools a designed collector holds that mission containment allows:
 
