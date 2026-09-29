@@ -2,6 +2,8 @@ import { scholarlyXml } from './scholarly-response';
 import { researchApiProbe } from '../research-provider-contracts';
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { ErrorCode } from '@modelcontextprotocol/sdk/types.js';
+import { NATIVE_FACT_CHECK, NATIVE_FACT_CHECK_PROBE } from '../native-fact-check';
 import { RuntimeFailure, type AdapterResult, type Connection, type CredentialVault, type JsonObject, type ToolAdapter, type ToolDefinition, type ExecutionPermit } from "./contracts";
 import { compileInputContract, digest, toolIdentity, validateArguments } from "./validation";
 import { createSafeTransport, type SafeTransport } from "./network";
@@ -55,6 +57,8 @@ export function createAdapters(options: {
       if (error instanceof RuntimeFailure) throw error;
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
+      // A received result that violates the provider's own schema is a definite failure, not an uncertain dispatch.
+      if (status === ErrorCode.InvalidParams && error instanceof Error && /output schema/i.test(error.message)) throw new RuntimeFailure('provider_error', 'The provider returned a result that does not match its own declared output schema, so TraceGrid did not accept it. The task was not successful.', 502);
       if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? keylessProvider(connection.credential.provider) ? 'This public MCP server now requires authentication. Its catalog entry must be reviewed before it can connect.' : 'The MCP provider rejected the TraceGrid secret or its permissions.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
       throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
     } finally {
@@ -141,7 +145,7 @@ export function createAdapters(options: {
         const values=args[key] as string[];if(key==='goggles')for(const value of values)url.searchParams.append(key,value);else url.searchParams.set(key,values.join(','));continue;
       }
       if (typeof args[key] === "object") throw new RuntimeFailure("invalid_arguments", "Registered query arguments must be scalar values.", 400);
-      url.searchParams.set(key, String(args[key]));
+      url.searchParams.set(tool.api.queryNames?.[key] ?? key, String(args[key]));
     }
     if (["GET", "HEAD"].includes(tool.api.method) && tool.api.sendJsonBody) throw new RuntimeFailure("tool_unavailable", "Read-only API probes cannot send an unreviewed request body.");
     const credential = await options.vault.resolve(connection.credential);
@@ -180,6 +184,12 @@ export function createAdapters(options: {
   }
   const api: ToolAdapter = {
     async check(connection, tools) {
+      if (connection.credential.kind === 'worker' && connection.credential.provider === NATIVE_FACT_CHECK.providerId) {
+        const search = tools.find(tool => tool.connectionId === connection.id && tool.available && tool.remoteName === NATIVE_FACT_CHECK.remoteName);
+        if (!search) throw new RuntimeFailure('tool_unavailable', 'Register the reviewed Google Fact Check claim search before checking this connection.');
+        await apiCall(connection, search, { ...NATIVE_FACT_CHECK_PROBE });
+        return { tools };
+      }
       if(connection.providerId==='brave-search-api'){
         const tool=tools.find(item=>item.connectionId===connection.id&&item.available&&item.remoteName==='web-search');
         if(!tool)throw new RuntimeFailure('tool_unavailable','The reviewed Brave web search is unavailable.',409);

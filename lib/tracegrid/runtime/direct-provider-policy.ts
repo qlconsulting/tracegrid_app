@@ -19,9 +19,11 @@ export function validDirectApiRequest(providerId: string, url: URL, method: stri
       if (!/^[A-Za-z0-9_-]{1,200}$/.test(parts[index])) return false;
       args[key] = parts[index]; return true;
     })) continue;
-    if ([...url.searchParams.keys()].some(key => !tool.api.queryKeys.includes(key))) continue;
+    const argumentFor = new Map(tool.api.queryKeys.map(key => [tool.api.queryNames?.[key] ?? key, key]));
+    if ([...url.searchParams.keys()].some(name => !argumentFor.has(name))) continue;
     const properties = (tool.inputSchema.properties ?? {}) as Record<string, {type?: string}>;
-    for (const [key, value] of url.searchParams) {
+    for (const [name, value] of url.searchParams) {
+      const key = argumentFor.get(name)!;
       const type = properties[key]?.type;
       args[key] = providerId==='brave-search-api'&&type==='array' ? key==='goggles'?url.searchParams.getAll(key):value.split(',') : type === 'number' || type === 'integer' ? Number(value) : type === 'boolean' && /^(true|false)$/.test(value) ? value === 'true' : value;
     }

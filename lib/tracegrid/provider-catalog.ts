@@ -6,14 +6,17 @@ import { customJsPageTools, customJsTools } from './customjs-contracts';
 import { siteBeaconTools } from './sitebeacon-contracts';
 import { miromiroTools } from './miromiro-contracts';
 import { viralSkyTools } from './viralsky-contracts';
+import { NATIVE_FACT_CHECK, nativeFactCheckTools } from './native-fact-check';
 import { providerAppToolBlocked } from './result-access';
 /** rtrvr's free account check runs on its MCP host. The Agent API has no call that spends nothing. */
 export const RTRVR_CREDIT_CHECK_ENDPOINT = 'https://mcp.rtrvr.ai/';
-export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp', 'fbi-crime-mcp', 'keenable-mcp', 'keenable-api', 'off-nadir-delta-mcp', 'arxiv-api', 'springer-meta-api', 'springer-openaccess-api', 'brave-search-api'] as const;
+export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp', 'fbi-crime-mcp', 'keenable-mcp', 'keenable-api', 'off-nadir-delta-mcp', 'arxiv-api', 'springer-meta-api', 'springer-openaccess-api', 'brave-search-api', 'fbi-cde-mcp', 'google-fact-check-api'] as const;
 export type ProviderId = typeof providerIds[number];
 /** blockedRemoteNames never register; a tools/call carrying a blockedArguments key is refused before dispatch. */
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; credentialAliases?: readonly string[]; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[]; blockedRemoteNames?: readonly string[]; blockedArguments?: readonly string[] };
 export const PROVIDERS: ProviderDefinition[] = [
+  { id: 'fbi-cde-mcp', name: 'FBI Crime Data Explorer MCP', kind: 'mcp', endpoint: 'https://gateway.pipeworx.io/fbi-crime/mcp', credentialKey: null, docs: 'https://github.com/pipeworx-io/mcp-fbi-crime', description: 'Additional FBI Crime Data Explorer access through the Pipeworx gateway: agency records, national estimates and state or agency offense summaries. Public and keyless. Only the six reviewed crime-data tools are registered. This is separate from the existing OlyPort FBI Crime Data connection.', agentIds: ['a7', 'a9', 'a6'], allowedRemoteNames: ['list_agencies', 'get_agency', 'national_estimate', 'state_summary', 'agency_summary', 'list_offense_slugs'] },
+  { id: 'google-fact-check-api', name: NATIVE_FACT_CHECK.title, kind: 'api', endpoint: 'https://factchecktools.googleapis.com', credentialKey: 'GOOGLE_FACT_CHECK_TOOLS_KEY', credentialAliases: ['GOOGLE_FACT_CHECK_API_KEY'], docs: 'https://developers.google.com/fact-check/tools/api/reference/rest/v1alpha1/claims/search', description: 'Search published fact-checks with claim text, claimant, publisher, source URL and rating. These are publisher assessments requiring mission validation. Uses the app-granted GOOGLE_FACT_CHECK_TOOLS_KEY or GOOGLE_FACT_CHECK_API_KEY solely in the server-side X-Goog-Api-Key header. Each explicit connection check makes one claim search. Adding this option does not connect it.', agentIds: ['a3', 'a8'], checkLabel: 'Check claim search (1 request)' },
   {id:'brave-search-api',name:'Brave Search API',kind:'api',endpoint:'https://api.search.brave.com',credentialKey:'BRAVE_SEARCH_API_KEY',docs:'https://api-dashboard.search.brave.com/documentation/services/web-search/index.html.md',description:'Web, news, video, image and place search using the app-granted Search key in X-Subscription-Token. Results are snippets and metadata, not full-page retrieval or verified claims. Each call uses API quota. Connection checks run one web search with count=1; no automatic pagination or retries. The separate Answers key is not used.',agentIds:['a3','a7','a8','a9'],checkLabel:'Check search access (1 request)'},
   { id:'keenable-mcp',name:'Keenable MCP',kind:'mcp',endpoint:'https://api.keenable.ai/mcp',credentialKey:'KEENABLE_API_KEY',docs:'https://docs.keenable.ai/mcp-server',description:'Web search and indexed or live page reads with the app-granted X-API-Key. Searches and fetches consume provider credits; discovery does not run them. Optional extraction prompts return derived output rather than full source text.',agentIds:['a3','a7'],allowedRemoteNames:['search_web_pages','fetch_page_content'] },
   { id:'keenable-api',name:'Keenable API',kind:'api',endpoint:'https://api.keenable.ai',credentialKey:'KEENABLE_API_KEY',docs:'https://docs.keenable.ai/api-reference',description:'Reviewed search and exact-URL fetch operations. live=true reads the source instead of the index; max_chars bounds returned content. Uses provider credits. Its connection check reads the MCP catalog without running search or fetch. No intake fallback is enabled.',agentIds:['a3','a7'] },
@@ -70,6 +73,7 @@ export const PROVIDERS: ProviderDefinition[] = [
 ];
 /** TraceGrid secret aliases, verified against this app's Teable grants before each use. Revocation fails closed. */
 export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
+  'google-fact-check-api': 'GOOGLE_FACT_CHECK_TOOLS_KEY',
   'brave-search-api':'BRAVE_SEARCH_API_KEY',
   'keenable-mcp':'KEENABLE_API_KEY',
   'keenable-api':'KEENABLE_API_KEY',
@@ -116,6 +120,7 @@ export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
 };
 /** Explicit provider-scoped aliases already granted by the administrator. No fuzzy name matching. */
 const ADDITIONAL_PROVIDER_SECRETS: Partial<Record<ProviderId, readonly string[]>> = {
+  'google-fact-check-api': ['GOOGLE_FACT_CHECK_API_KEY'],
   'govinfo-mcp': ['GOV_INFO_API_KEY'],
   'legismcp': ['LEGIS_API_KEY'],
   'crawlbase-mcp': ['CRAWL_BASE_API_KEY'],
@@ -130,6 +135,7 @@ export function providerSecretAlias(providerId: string, granted: readonly string
 }
 /** Providers that read the secret from a header other than Authorization: Bearer. */
 const DIRECT_PROVIDER_HEADERS: Partial<Record<ProviderId, string>> = {
+  'google-fact-check-api': 'X-Goog-Api-Key',
   'brave-search-api':'X-Subscription-Token',
   'keenable-mcp':'X-API-Key', 'keenable-api':'X-API-Key', 'springer-meta-api':'X-API-Key', 'springer-openaccess-api':'X-API-Key',
   'paperguide-api': 'x-api-key', 'narrateai-mcp': 'x-api-key', 'scrapecreators-mcp': 'x-api-key', 'customjs-api': 'x-api-key', 'customjs-pages': 'x-api-key', 'customjs-mcp': 'x-api-key',
@@ -137,7 +143,7 @@ const DIRECT_PROVIDER_HEADERS: Partial<Record<ProviderId, string>> = {
 };
 /** These servers have a public free tier: without the grant they connect with no credential, with it they send the key. */
 const OPTIONAL_PROVIDER_SECRETS = new Set<string>(['exa-mcp', 'parallel-search-mcp', 'newsmcp']);
-const KEYLESS_PROVIDERS = new Set<string>(['arxiv-api', 'worldbank-data360-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'fbi-crime-mcp']);
+const KEYLESS_PROVIDERS = new Set<string>(['arxiv-api', 'worldbank-data360-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'fbi-crime-mcp', 'fbi-cde-mcp']);
 export function directProviderAuth(providerId: string): { alias: string; header: string; optional?: true } | undefined {
   const alias = DIRECT_PROVIDER_SECRETS[providerId as ProviderId];
   if (!alias) return undefined;
@@ -195,8 +201,9 @@ export function classifyGrantedSecrets(aliases: readonly string[]) {
     unmapped: present.filter(alias => !catalogAliases.has(alias) && !PLATFORM_ENVIRONMENT_KEY.test(alias)),
   };
 }
-export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };
+export type ApiTool = { id?: string; remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };
 export function providerApiTools(id: string): ApiTool[] {
+  if (id === NATIVE_FACT_CHECK.providerId) return nativeFactCheckTools();
   if(id==='brave-search-api')return braveApiTools();
   const research=researchApiTools(id);if(research.length)return research;
   if (id === 'customjs-api') return customJsTools();
