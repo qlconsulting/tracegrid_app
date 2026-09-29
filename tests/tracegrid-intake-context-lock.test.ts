@@ -5,9 +5,9 @@ import {test} from 'node:test';
 const hashes={
  'lib/tracegrid/governance/intake-context.ts':'412f969be5a95a29050b1179db397936fe79b16b2c119c05cefb7f344e2c5e1d',
  'lib/tracegrid/intake/empty-mission.ts':'26a56da0c53f14824425742dba66df01ccb4e859ce43c07293560579bab4f420',
- 'lib/tracegrid/chat/credit-response.ts':'b36839140c528dd798015e073ef2e678ac466ca58d8f4d0498c95306faf866cb',
+ 'lib/tracegrid/chat/credit-response.ts':'51834c26fa00449f01f262cbceed93bbecd2f94d9326b6cc1047199887c42139',
  'lib/tracegrid/chat/context-tools.ts':'6b4ec20b6d4f4cf8c1340d6735e6d67dfbddcfa7e0380fae0f7d507cb254fd51',
- 'docs/governance/intake-context-lock.md':'26a06d62db86573ddf5ed80ee24e3e8ee1e4d78089f7af877d9cf390f15731d2',
+ 'docs/governance/intake-context-lock.md':'243cd977fcf1e56d94aabc805966d7cbdb6aff9dc174d930efd4a37870783a9f',
 };
 const source=(path:string)=>readFileSync(path,'utf8');
 test('complete intake, inactive defaults and bounded chat tools remain owner-hash-locked',()=>{

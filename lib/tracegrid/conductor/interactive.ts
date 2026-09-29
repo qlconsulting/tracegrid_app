@@ -25,7 +25,9 @@ import { applyCountryPmesii } from '../country-pmesii';
 import { relevantRepository, repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository, readMissionRepository } from '../mission-repository-table';
 import { acceptedPlan, newPlanReview, reviewForRecord, validateReviewPlan } from './plan-review';
-import { planDiscussionSchema } from './contracts';
+import { planDiscussionSchema, type PlanDiscussionResolution } from './contracts';
+import { OWNER_PLAN_AUTHORITY, withOwnerRequirements } from './plan-requirements';
+import { pendingPlanDiscussion } from './plan-discussion-state';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, reviewedPlanningRevision } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
@@ -441,21 +443,27 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       const state=await store.conductorSnapshot(caller),catalog=planningCatalog(state,8,await missionToolMap(state));
       const agent=record.run.agents.find(item=>item.id==='a1')!;
       const worker:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:a1`};
-      const result=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Discuss the current proposal within the immutable intake boundary',steps:['Review scoped mission lessons','Answer the owner or propose an in-scope replacement','Return to human review without accepting or tasking agents'],validation:['Keep the original source and tool boundary','Keep every eligible collector and required extraction assignment','Never interpret chat as plan acceptance'],contract:{protocol:PROTOCOL,phase:'plan-review',version:1},parameterShape:{message:'owner-request',plan:'current-proposal'},revisionReason:'',addressesFailures:[]},worker,async(learning,configuration)=>{
-        const response=planDiscussionSchema.parse(await clients.generate('plan-review',{...catalog,currentPlan:review.plan,analyticAssignment:review.analyticAssignment,discussion:review.messages.slice(-20),message,immutableBoundary:record.input.missionRequest}, {agent,input:record.input,mission:record.mission,review:learning,configuration,delegationCatalog:catalog,signal:AbortSignal.timeout(60000)}));
-        if(response.scope==='outside'||response.action==='decline')return {message:`Change declined. ${response.message} The current plan is unchanged.`,plan:undefined};
-        if(response.action!=='revise')return {message:response.message,plan:undefined};
-        if(!response.plan)throw new RuntimeFailure('invalid_arguments','The Conductor did not return a replacement proposal. The current plan is unchanged.',409);
-        if(!response.plan.tasks.length&&review.plan.tasks.length)return {message:'Change declined. Removing all collection tasks would abandon the selected sources. The current plan is unchanged.',plan:undefined};
-        const automation=missionAutomationTailoring(`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}`);
-        if(automation)for(const agent of automation.agents)if(['a3','a4','a5','a7'].includes(agent.agentId)&&!response.plan.tasks.some(task=>task.agentId===agent.agentId)&&response.plan.gaps.length<30)response.plan.gaps.push(`Automation tailoring still needs ${agent.agentId} for ${automation.country} on ${automation.table}.`);
-        try{return {message:response.message,plan:validateReviewPlan(record,response.plan,catalog)};}
-        catch(error){if(error instanceof RuntimeFailure&&error.code==='permission_denied')return {message:`Change declined. ${error.message}`,plan:undefined};throw error;}
+      const result:{message:string;plan?:MissionPlan;resolution:PlanDiscussionResolution}=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Apply owner direction to the current mission requirements and proposal',steps:['Review scoped mission lessons without giving them authority over the owner','Require structured completion; continue a completed text-only reply once using only the output tool','Apply clear owner changes or ask a specific contextual clarification','Save requirements, specialist selection and proposal together, then return to owner review'],validation:['Authority is user, then Conductor, then other agents','Quote owner direction for requirements changes and retain unrelated requirements','Block acceptance until pending requests are resolved','Never interpret chat as plan acceptance or invent unavailable collection'],contract:{protocol:PROTOCOL,phase:'plan-review',version:2},parameterShape:{message:'owner-request',plan:'current-proposal',requirements:'owner-revisable'},revisionReason:'Owner-directed plan discussion replaces immutable scope refusal and recovers completed text-only replies with one output-only continuation. Historical failures inform the conversation without vetoing a fresh owner request; execution gates remain enforced.',addressesFailures:[]},worker,async(learning,configuration)=>{
+        const response=planDiscussionSchema.parse(await clients.generate('plan-review',{...catalog,currentPlan:review.plan,analyticAssignment:review.analyticAssignment,discussion:review.messages,pendingRequest:pendingPlanDiscussion(review)??null,message,currentRequirements:{...record.input.missionRequest,features:record.input.features,focus:record.mission?.focus,priority:record.mission?.priority,confidence:record.mission?.confidence},authority:OWNER_PLAN_AUTHORITY}, {agent,input:record.input,mission:record.mission,review:learning,configuration,delegationCatalog:catalog,signal:AbortSignal.timeout(60000)}));
+        const clarify=(text:string)=>({message:text.includes('?')?text:`${text} How would you like to resolve this for the revised plan?`,resolution:{action:'clarify' as const}});
+        if(response.action==='clarify'||response.action==='decline')return clarify(response.message);
+        if(response.action==='withdraw')return {message:response.message,resolution:{action:'withdraw'}};
+        if(response.action==='answer'){
+          if(response.plan||response.requirements)return clarify('The reply contains a proposed change but does not identify a complete revision. Which change should I apply?');
+          return {message:response.message,resolution:{action:'answer'}};
+        }
+        if(!response.plan)return clarify('I need a complete replacement proposal to apply that request. What outcome should the revised plan prioritize?');
+        try{
+          const next=withOwnerRequirements(record,response.requirements);
+          if(next.input.missionRequest.searchScope?.output.mode==='translated')return clarify('The requested translated output needs a translation path that is not available in this workflow. Should the plan retain original-language output or wait for that capability?');
+          const plan=validateReviewPlan(next,response.plan,catalog);
+          if(!plan.tasks.length)return clarify(`${response.message} ${plan.blockers.join(' ')}`);
+          return {message:response.message,plan,resolution:{action:'revise',requirements:response.requirements??undefined}};
+        }catch(error){if(error instanceof RuntimeFailure&&['permission_denied','tool_unavailable'].includes(error.code))return clarify(error.message);throw error;}
       });
-      await store.conductorFinishPlanDiscussion(caller,id,record.token,commandId,result.message,result.plan);
-    } catch(error) {
-      const failure=safeFailure(error);
-      await store.conductorFinishPlanDiscussion(caller,id,record.token,commandId,`The requested change was not applied. ${failure.message} The current plan is unchanged and still requires explicit acceptance.`);
+      await store.conductorFinishPlanDiscussion(caller,id,record.token,commandId,result.message,result.plan,result.resolution);
+    } catch {
+      await store.conductorFinishPlanDiscussion(caller,id,record.token,commandId,'I could not finish saving a revised proposal. Your request is still pending, and acceptance is paused so the old plan cannot proceed. Retry your request, or continue here with a clarification.',undefined,{action:'failed'});
     }
     return view(caller,id);
   }

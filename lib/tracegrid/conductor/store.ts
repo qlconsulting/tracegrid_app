@@ -21,6 +21,8 @@ import { assertCaller, TRACEGRID_APP, traceGridCaller } from './auth';
 import { finishRequestedCancellation } from './cancellation';
 import { createHumanPlanStore } from './plan-review-store';
 import { acceptedPlan, assertAcceptedPlan, needsHumanPlan, reviewToolBindings } from './plan-review';
+import { pendingPlanDiscussion } from './plan-discussion-state';
+import { OWNER_PLAN_AUTHORITY } from './plan-requirements';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
 import { digest } from '../runtime/validation';
 import { recoverablePlanningDraft } from './planning-recovery';
@@ -42,7 +44,7 @@ function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun[
   return !(record.workflow?.step==='plan'&&canReplan(state,{...record,run:{...record.run,status}}));
 }
 export function projectedRun(record:StoredRun):ConductorRun {
-  if(record.workflow?.step==='plan-review'&&!record.lifecycle?.ended)return {...structuredClone(record.run),status:'planning',blockers:[],stages:record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:'Waiting for explicit owner plan acceptance on Collection.'}:stage)};
+  if(record.workflow?.step==='plan-review'&&!record.lifecycle?.ended)return {...structuredClone(record.run),status:'planning',blockers:[],stages:record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:record.workflow.review&&pendingPlanDiscussion(record.workflow.review)?'Waiting to resolve the owner’s requested plan change in chat.':'Waiting for explicit owner plan acceptance on Collection.'}:stage)};
   if(!terminal(record.run.status)&&(!record.workflow||record.workflow.activeCommand)&&Date.now()>=Date.parse(record.deadline))return {...record.run,status:'indeterminate',updatedAt:record.deadline,blockers:[...record.run.blockers,'Submission execution was interrupted or exceeded its bound. No durable mission worker is configured. Reconcile existing calls before any new mission.'],stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,status:'blocked',detail:'Execution lease expired; outcome requires reconciliation.'}:stage)};
   return structuredClone(record.run);
 }
@@ -51,6 +53,7 @@ export function runConfiguration(state:RuntimeState,agentId:string,missionId:str
   const mission=state.missions.find(item=>item.id===missionId);const config={...resolveAgentConfiguration(agentId,agent.configuration,mission?.specification),executionGovernance:executionGuidance(agentId,state)};
   const record=state.conductorRuns?.find(item=>item.run.id===missionId);
   const assigned=record?.run.agents.find(item=>item.id===agentId);
+  if(record?.ownerRevisions?.length)Object.assign(config,{missionAuthority:OWNER_PLAN_AUTHORITY,currentMissionRequirements:record.input,ownerDirections:record.ownerRevisions.map(item=>item.request)});
   // Existing runs adopt the initial approved release; later releases cannot silently replace it.
   if(agentId==='a1')return applyConductorFoundation(agentId,{...config,...(assigned?{runTask:assigned.task}:{})},record?(record.foundationVersion??'1'):ACTIVE_FOUNDATION_VERSION);
   if(!assigned?.artifacts)return config;

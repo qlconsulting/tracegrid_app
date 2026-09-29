@@ -39,6 +39,8 @@
     "test:cancellation": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-cancellation.test.ts tests/tracegrid-lifecycle.test.ts tests/tracegrid-plan-review.test.ts tests/tracegrid-conductor.test.ts tests/tracegrid-gridicon-lock.test.ts",
     "test:journal": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-journal-chunks.test.ts tests/tracegrid-storage.test.ts tests/tracegrid-lifecycle.test.ts",
     "test:intake-context": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-intake-context.test.ts tests/tracegrid-intake-context-lock.test.ts",
+    "test:plan-review": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-plan-review.test.ts tests/tracegrid-plan-revisions.test.ts",
+    "test:plan-review-ui": "node --conditions=react-server tests/tracegrid-plan-revisions.browser.cjs",
     "test:mission-chat-ui": "node --conditions=react-server tests/tracegrid-mission-chat.browser.cjs",
     "test:storage-live": "node --conditions=react-server --import tsx tests/tracegrid-storage-live.ts"
   },
