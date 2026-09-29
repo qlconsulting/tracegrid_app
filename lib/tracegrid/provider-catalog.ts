@@ -1,3 +1,4 @@
+import { braveApiTools } from './brave-contracts';
 import { researchApiTools } from './research-provider-contracts';
 import { RuntimeFailure, type ApiBinding, type JsonObject } from './runtime/contracts';
 import { rivalAdsTools } from './rival-ads-contracts';
@@ -8,11 +9,12 @@ import { viralSkyTools } from './viralsky-contracts';
 import { providerAppToolBlocked } from './result-access';
 /** rtrvr's free account check runs on its MCP host. The Agent API has no call that spends nothing. */
 export const RTRVR_CREDIT_CHECK_ENDPOINT = 'https://mcp.rtrvr.ai/';
-export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp', 'fbi-crime-mcp', 'keenable-mcp', 'keenable-api', 'off-nadir-delta-mcp', 'arxiv-api', 'springer-meta-api', 'springer-openaccess-api'] as const;
+export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp', 'fbi-crime-mcp', 'keenable-mcp', 'keenable-api', 'off-nadir-delta-mcp', 'arxiv-api', 'springer-meta-api', 'springer-openaccess-api', 'brave-search-api'] as const;
 export type ProviderId = typeof providerIds[number];
 /** blockedRemoteNames never register; a tools/call carrying a blockedArguments key is refused before dispatch. */
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; credentialAliases?: readonly string[]; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[]; blockedRemoteNames?: readonly string[]; blockedArguments?: readonly string[] };
 export const PROVIDERS: ProviderDefinition[] = [
+  {id:'brave-search-api',name:'Brave Search API',kind:'api',endpoint:'https://api.search.brave.com',credentialKey:'BRAVE_SEARCH_API_KEY',docs:'https://api-dashboard.search.brave.com/documentation/services/web-search/index.html.md',description:'Web, news, video, image and place search using the app-granted Search key in X-Subscription-Token. Results are snippets and metadata, not full-page retrieval or verified claims. Each call uses API quota. Connection checks run one web search with count=1; no automatic pagination or retries. The separate Answers key is not used.',agentIds:['a3','a7','a8','a9'],checkLabel:'Check search access (1 request)'},
   { id:'keenable-mcp',name:'Keenable MCP',kind:'mcp',endpoint:'https://api.keenable.ai/mcp',credentialKey:'KEENABLE_API_KEY',docs:'https://docs.keenable.ai/mcp-server',description:'Web search and indexed or live page reads with the app-granted X-API-Key. Searches and fetches consume provider credits; discovery does not run them. Optional extraction prompts return derived output rather than full source text.',agentIds:['a3','a7'],allowedRemoteNames:['search_web_pages','fetch_page_content'] },
   { id:'keenable-api',name:'Keenable API',kind:'api',endpoint:'https://api.keenable.ai',credentialKey:'KEENABLE_API_KEY',docs:'https://docs.keenable.ai/api-reference',description:'Reviewed search and exact-URL fetch operations. live=true reads the source instead of the index; max_chars bounds returned content. Uses provider credits. Its connection check reads the MCP catalog without running search or fetch. No intake fallback is enabled.',agentIds:['a3','a7'] },
   { id:'off-nadir-delta-mcp',name:'Off-Nadir Delta MCP',kind:'mcp',endpoint:'https://offnadir-delta.com/api/v1/mcp',credentialKey:'OFF_NADIR_DELTA_API_KEY',docs:'https://offnadir-delta.com/docs/mcp',description:'Event signals, briefs, satellite catalogs, imagery planning and analyst results. Usage and world briefs are free; signal queries currently cost 3 tokens. Plan limits and provider uncertainty remain attached to results. Watch creation, updates, deletion and notes are excluded. All metered tools need an approved mission task.',agentIds:['a7','a8','a9'],allowedRemoteNames:['query_signals','get_world_brief','get_usage','search_imagery','plan_event_imagery','rank_imaging_priority','predict_satellite_passes','assess_signal','ask_analyst','get_analyst_job','query_developments','get_event_thread','list_watches','list_notifications','get_watch','search_entities','get_entity'] },
@@ -68,6 +70,7 @@ export const PROVIDERS: ProviderDefinition[] = [
 ];
 /** TraceGrid secret aliases, verified against this app's Teable grants before each use. Revocation fails closed. */
 export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
+  'brave-search-api':'BRAVE_SEARCH_API_KEY',
   'keenable-mcp':'KEENABLE_API_KEY',
   'keenable-api':'KEENABLE_API_KEY',
   'off-nadir-delta-mcp':'OFF_NADIR_DELTA_API_KEY',
@@ -127,6 +130,7 @@ export function providerSecretAlias(providerId: string, granted: readonly string
 }
 /** Providers that read the secret from a header other than Authorization: Bearer. */
 const DIRECT_PROVIDER_HEADERS: Partial<Record<ProviderId, string>> = {
+  'brave-search-api':'X-Subscription-Token',
   'keenable-mcp':'X-API-Key', 'keenable-api':'X-API-Key', 'springer-meta-api':'X-API-Key', 'springer-openaccess-api':'X-API-Key',
   'paperguide-api': 'x-api-key', 'narrateai-mcp': 'x-api-key', 'scrapecreators-mcp': 'x-api-key', 'customjs-api': 'x-api-key', 'customjs-pages': 'x-api-key', 'customjs-mcp': 'x-api-key',
   'govinfo-mcp': 'x-api-key', 'exa-mcp': 'x-api-key', 'newsmcp': 'x-api-key', 'legismcp': 'X-Congress-API-Key', 'apollo-mcp': 'X-Api-Key', 'worldmonitor': 'X-WorldMonitor-Key',
@@ -193,6 +197,7 @@ export function classifyGrantedSecrets(aliases: readonly string[]) {
 }
 export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };
 export function providerApiTools(id: string): ApiTool[] {
+  if(id==='brave-search-api')return braveApiTools();
   const research=researchApiTools(id);if(research.length)return research;
   if (id === 'customjs-api') return customJsTools();
   if (id === 'customjs-pages') return customJsPageTools();

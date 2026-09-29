@@ -1,3 +1,4 @@
+import { validBraveArguments } from '../brave-contracts';
 import { publicSourceUrl } from '../source-retrieval/url';
 import { providerApiTools } from '../provider-catalog';
 import { compileInputContract } from './validation';
@@ -5,7 +6,7 @@ import { compileInputContract } from './validation';
 /** Validate the wire request against the same reviewed contract used to reserve a task. */
 export function validDirectApiRequest(providerId: string, url: URL, method: string, body?: string): boolean {
   if (providerId === 'customjs-api' && url.pathname === '/scraper') return false;
-  if (new Set(url.searchParams.keys()).size !== [...url.searchParams.keys()].length) return false;
+  if ([...url.searchParams.keys()].some(key=>url.searchParams.getAll(key).length>1&&!(providerId==='brave-search-api'&&key==='goggles'))) return false;
   for (const tool of providerApiTools(providerId)) {
     if (tool.available === false || tool.api.method !== method || Boolean(body) !== tool.api.sendJsonBody) continue;
     const pathKeys = tool.api.pathKeys ?? [];
@@ -22,7 +23,7 @@ export function validDirectApiRequest(providerId: string, url: URL, method: stri
     const properties = (tool.inputSchema.properties ?? {}) as Record<string, {type?: string}>;
     for (const [key, value] of url.searchParams) {
       const type = properties[key]?.type;
-      args[key] = type === 'number' || type === 'integer' ? Number(value) : type === 'boolean' && /^(true|false)$/.test(value) ? value === 'true' : value;
+      args[key] = providerId==='brave-search-api'&&type==='array' ? key==='goggles'?url.searchParams.getAll(key):value.split(',') : type === 'number' || type === 'integer' ? Number(value) : type === 'boolean' && /^(true|false)$/.test(value) ? value === 'true' : value;
     }
     if (body) {
       let parsed: unknown; try { parsed = JSON.parse(body); } catch { continue; }
@@ -31,6 +32,10 @@ export function validDirectApiRequest(providerId: string, url: URL, method: stri
     }
     if (providerId === 'customjs-api' && tool.remoteName === 'call-stored-function') {
       if (!/^[A-Za-z0-9]{1,80}$/.test(String(args.scriptId)) || Object.keys(args).some(key => key !== 'scriptId' && (!/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(key) || /^(code|authorization|api[-_]?key|access[-_]?token|refresh[-_]?token|password|secret|cookie)$/i.test(key)))) continue;
+    }
+    if(providerId==='brave-search-api'){
+      if(!validBraveArguments(args))continue;
+      try{for(const goggle of Array.isArray(args.goggles)?args.goggles:[])if(/^https?:/i.test(String(goggle)))publicSourceUrl(String(goggle));}catch{continue;}
     }
     if(providerId==='keenable-api'&&tool.remoteName==='fetch'){try{publicSourceUrl(String(args.url));}catch{continue;}}
     if(providerId==='arxiv-api'&&args.id_list!==undefined&&!/^[A-Za-z0-9.,/\-]+$/.test(String(args.id_list)))continue;

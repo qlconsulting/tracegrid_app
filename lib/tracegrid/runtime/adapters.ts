@@ -137,6 +137,9 @@ export function createAdapters(options: {
     const url = new URL(path, connection.endpoint);
     if (url.origin !== new URL(connection.endpoint).origin) throw new RuntimeFailure("destination_blocked", "The tool cannot change the connection origin.");
     for (const key of tool.api.queryKeys) if (args[key] !== undefined) {
+      if(connection.providerId==='brave-search-api'&&Array.isArray(args[key])&&['goggles','result_filter'].includes(key)){
+        const values=args[key] as string[];if(key==='goggles')for(const value of values)url.searchParams.append(key,value);else url.searchParams.set(key,values.join(','));continue;
+      }
       if (typeof args[key] === "object") throw new RuntimeFailure("invalid_arguments", "Registered query arguments must be scalar values.", 400);
       url.searchParams.set(key, String(args[key]));
     }
@@ -159,6 +162,12 @@ export function createAdapters(options: {
         : mediaType.startsWith('text/') ? { mediaType: 'text/plain', text: await response.text() }
         : await response.json();
       assertSuccessfulResponse(data, externalRequestReference);
+      if(connection.providerId==='brave-search-api'){
+        if(!data||typeof data!=='object'||(!Array.isArray(data.results)&&!data.web&&!data.query))throw new RuntimeFailure('provider_error','Brave did not return a search response.',502);
+        const results=Array.isArray(data.results)?data.results:['web','news','videos','faq','discussions','locations','infobox'].flatMap(name=>Array.isArray(data[name]?.results)?data[name].results:[]);
+        const places=tool.remoteName==='place-search'?['cities','countries','regions','neighborhoods','addresses','streets'].flatMap(name=>Array.isArray(data[name])?data[name].map((item:Record<string,unknown>)=>({...item,title:item.title??item.name})):[]):[];
+        data={...data,recordType:'search-results',description:'Search results contain excerpts and metadata; full source content has not been retrieved.',results:[...results,...places]};
+      }
       if(connection.providerId==='springer-meta-api'||connection.providerId==='springer-openaccess-api'){
         data=sanitize(data,credential.secretValues);
         if(!xmlProvider){
@@ -171,6 +180,11 @@ export function createAdapters(options: {
   }
   const api: ToolAdapter = {
     async check(connection, tools) {
+      if(connection.providerId==='brave-search-api'){
+        const tool=tools.find(item=>item.connectionId===connection.id&&item.available&&item.remoteName==='web-search');
+        if(!tool)throw new RuntimeFailure('tool_unavailable','The reviewed Brave web search is unavailable.',409);
+        await apiCall(connection,tool,{q:'Brave Search',count:1,text_decorations:false});return{tools};
+      }
       if(connection.credential.kind==='worker'&&connection.providerId==='keenable-api'){
         const provider=providerDefinition('keenable-mcp')!;
         const probe:Connection={...connection,providerId:provider.id,kind:'mcp',transport:'streamable-http',endpoint:provider.endpoint,credential:{kind:'worker',alias:connection.id,audience:provider.endpoint,provider:provider.id}};
