@@ -25,9 +25,12 @@ export function publicRetrievalNotice(status:{status?:string;native?:{status?:st
  if(status.status==='retrieved')return 'Readable source text is available. Retrieval does not establish factual accuracy.';
  if(status.status==='checking')return 'TraceGrid is reading the selected source and checking available extraction capabilities.';
  const detail=[status.direct?.detail,...(status.attempts??[]).map(a=>a.detail),...(status.blockers??[])].join(' ');
+ if(/source extraction service restricted access/i.test(detail))return 'The source extraction service restricted this website, and the public-page reader could not retrieve it. Paste readable text, upload a copy, or keep the link for later and continue with your mission request.';
+ if(/requested source page was not found|HTTP 404/i.test(detail))return 'This source page was not found. Check the exact URL, paste its text, or keep the link for later and continue with your mission request.';
  const restricted=/access denied|HTTP (?:401|403|451)|CAPTCHA|interstitial/i.test(detail);
  if(/Review related failures and save a substantive revision|This method has a documented failure/i.test(detail))return `${restricted?'The website restricted direct access. ':''}Automated recovery also stopped for review of an earlier reader failure. Your link is retained. Paste the article text in Direct Entry or upload a readable copy while an administrator reviews recovery.`;
  if(restricted)return 'The website restricted automated access or returned an access-check page. Paste the article text in Direct Entry or upload a readable copy.';
+ if(status.native?.status==='error')return 'The source extraction service could not return readable text. Paste the source, upload a readable copy, or keep the link for later and continue with your mission request.';
  if(status.direct?.status==='rejected')return publicIntakeError(detail,'Check that this link opens a supported public page or document.');
  return 'The built-in source reader could not complete this page. Your input is retained. Paste readable source text or upload a document.';
 }

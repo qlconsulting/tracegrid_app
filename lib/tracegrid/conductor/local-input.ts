@@ -21,10 +21,14 @@ export function localMissionInput(raw:Mission):ConductorInput {
   const source=mission.contentSource;
   const named=stripSuggestionLabels(mission.name);
   const described=stripSuggestionLabels(mission.description);
-  const objective=named.length>=3?named:described.slice(0,2000);
+  // Optional form labels may remain deliberately empty after the grounded run rule passes.
+  const objective=(mission.intake?.qualification?.objective||named||described||requestText).slice(0,2000);
+  const requestSource=described.length>=20?described:requestText;
+  // Untouched optional preferences allow a proposal; explicit selections/clears stay binding.
+  const unsetScope=mission.sourceScope?.mode==='selected'&&!mission.sourceScope.sources.length&&!mission.sourceScope.explicit&&!mission.intake?.humanFields?.includes('sourceScope');
   return inputSchema.parse({
-    missionRequest:{expectedDeliverable:mission.expectedDeliverable,text:requestText,objective,axiomEnabled:mission.intake?.axiomEnabled??true,searchScope:{targets:mission.searchTargets,mode:mission.sourceScope?.mode??'all',sources:mission.sourceScope?.sources??[],keywords:mission.keywords?.length?mission.keywords:undefined,...window,output:mission.outputLanguage??{mode:'original',language:'en'}}},
-    contentSource:source?{...source,governance:source.governance??initialEvidenceGovernance()}: {name:supporting?'Mission supporting material':named||described.slice(0,300),text:supporting||described,kind:'text',inputPurpose:supporting?'source-material':'mission-request',extractionMethod:'direct-entry',governance:initialEvidenceGovernance()},
+    missionRequest:{expectedDeliverable:mission.expectedDeliverable,text:requestText,objective,axiomEnabled:mission.intake?.axiomEnabled??true,searchScope:{targets:mission.searchTargets,mode:unsetScope?'all':mission.sourceScope?.mode??'all',sources:mission.sourceScope?.sources??[],keywords:mission.keywords?.length?mission.keywords:undefined,...window,output:mission.outputLanguage??{mode:'original',language:'en'}}},
+    contentSource:source?{...source,governance:source.governance??initialEvidenceGovernance()}: {name:supporting?'Mission supporting material':named||objective.slice(0,300),text:supporting||requestSource,kind:'text',inputPurpose:supporting?'source-material':'mission-request',extractionMethod:'direct-entry',governance:initialEvidenceGovernance()},
     features:mission.intake?.humanFields?.includes('features')?(mission.features??{}):(mission.features??defaultMissionFeatures),
   });
 }

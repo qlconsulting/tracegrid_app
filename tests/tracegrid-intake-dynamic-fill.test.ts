@@ -153,7 +153,9 @@ test('detected cues say when the threshold is met and which cues are still missi
   assert.match(shown.when?.value ?? '', /2024-01-01 to 2024-12-31/);
   assert.equal(shown.why ?? null, null);
   const qualified = groundQualification({ descriptors: { who: null, what: null, when: null, where: null, why: null }, objective: null, objectiveQuote: null, answer: 'Confirm the request.' }, filled);
-  assert.equal(qualified.ready, true);
+  assert.equal(qualified.ready, false);
+  assert.equal(qualified.count, 4);
+  assert.equal(qualified.objective, null);
   assert.equal(qualified.missing.includes('why'), true);
   const noise = 'qxv zlp wqrm bltt nprx kldf mwxz plkd qwxv extra words';
   const poisoned = { ...filled, focus: ['Documents' as const], intake: { ...filled.intake, axiomEnabled: false, draft: noise } };

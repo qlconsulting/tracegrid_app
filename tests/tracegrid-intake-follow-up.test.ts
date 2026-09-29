@@ -24,7 +24,7 @@ test('the exact screenshot question yields quoted What, Where and When without i
  assert.equal(result.ready,true);assert.equal(result.count,3);assert.equal(result.objective,question);
  assert.deepEqual(result.descriptors,{who:null,what:{value:'war in ukraine',quote:'war in ukraine',origin:'request'},where:{value:'ukraine',quote:'ukraine',origin:'request'},when:{value:'today',quote:'today',origin:'request'},why:null});
  assert.deepEqual(intakeInputDescriptors(input),result.descriptors);assert.equal(input.startDate,'');assert.equal(input.endDate,'');
- assert.equal(READINESS_METHOD,'grounded-intake/3');
+ assert.equal(READINESS_METHOD,'grounded-intake/4');
 });
 test('question extraction recognizes explicit country names without promoting arbitrary phrases to locations',()=>{
  for(const country of ['ukraine','france','Japan','Canada']){

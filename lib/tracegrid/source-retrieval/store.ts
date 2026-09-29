@@ -83,6 +83,16 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
         return { value: undefined };
       });
     },
+    async sourceDirectFallbackReserve(caller:Caller,id:string,snapshotId:string|undefined,reason:string){
+      return atomic('source-direct-fallback-reserved',state=>{
+        const record=sourceRecord(state,caller,id);
+        if(!record.nativeJob||record.nativeJob.snapshotId!==snapshotId||record.taskIds.length)throw new RuntimeFailure('permission_denied','Direct reading does not match the saved source.',409);
+        if(record.settled||record.directFallback)return {changed:false,value:false};
+        record.directFallback={reservedAt:new Date().toISOString(),reason};
+        record.response={...record.response,native:{status:'error'},status:'indeterminate',blockers:[reason,'The public-page reader is checking this same URL.']};
+        return {value:true};
+      });
+    },
     async sourceNativeSnapshot(caller: Caller, id: string, token: string, snapshotId: string) {
       return atomic('native-source-snapshot', state => {
         const record = sourceRecord(state, caller, id);
@@ -96,7 +106,7 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
       return atomic('native-source-completed', state => {
         const record = sourceRecord(state, caller, id);
         if (record.nativeJob?.snapshotId !== snapshotId || record.response.requestId !== checked.requestId || record.taskIds.length || checked.attempts.length || checked.source && checked.source.url !== record.url) throw new RuntimeFailure('permission_denied', 'The native source result does not match its reservation.', 409);
-        if (record.settled && record.response.status !== 'indeterminate') return { changed: false, value: record.response };
+        if (record.directFallback || record.settled && record.response.status !== 'indeterminate') return { changed: false, value: record.response };
         record.response = checked; record.settled = settled; return { value: checked };
       });
     },

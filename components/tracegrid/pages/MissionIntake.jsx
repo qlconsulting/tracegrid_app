@@ -4,8 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight,Cpu,Loader2,Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
-import { requestIntelligence,useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
-import { missionSchema } from '@/lib/tracegrid/intelligence-types';
+import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { parseMissionForRun } from '@/lib/tracegrid/intake/draft';
 import { WorkspaceHistory } from '@/components/tracegrid/WorkspaceHistory';
 import { MissionConsole,missionCommand } from '@/components/tracegrid/MissionConsole';
@@ -29,7 +28,7 @@ import { optimizationPreview } from '@/lib/tracegrid/intake/optimization-preview
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 
 export default function MissionIntake(){
- const router=useRouter();const {workspace,updateDraft,saveDraft,savePlan,resetWorkspace,ready,saving}=useWorkspace();const mission=workspace.draft;
+ const router=useRouter();const {workspace,updateDraft,saveDraft,resetWorkspace,ready,saving}=useWorkspace();const mission=workspace.draft;
  const [pendingSubmission,setPendingSubmission]=useState(false),[cancelledNotice,setCancelledNotice]=useState(false);
  const [isGenerating,setIsGenerating]=useState(false),[error,setError]=useState(''),[showRequirements,setShowRequirements]=useState(false);
  const [runId,setRunId]=useState(''),[autoStart,setAutoStart]=useState(false),[intakeBusy,setIntakeBusy]=useState(false);
@@ -46,7 +45,7 @@ export default function MissionIntake(){
  const hasDraft=Boolean(mission.name||mission.description||mission.supportingMaterial||mission.keywords?.length||mission.focus?.length||mission.sourceScope?.explicit||mission.intake);
  const localReadiness=deterministicReadiness(mission),canCheckReadiness=localReadiness.ready;
  const suggestedObjective=!localReadiness.objective&&(isAutoField(mission,'description')||isChatField(mission,'description'))&&mission.description.trim().length>=10;
- const requirements=missionReadinessErrors(mission);
+ const requirements=missionReadinessErrors(canCheckReadiness?{...mission,intake:{...mission.intake,axiomEnabled:mission.intake?.axiomEnabled??false,qualification:localReadiness}}:mission);
  const {registry,readiness,loading:registryLoading,error:registryError}=useRuntimeRegistry();
  const connectedMcp=registryLoading||registryError||!readiness?.canConfigure?undefined:connectedMcpProviders(registry.connections);
  const optimizationView=mission.intake?.optimization?(verifyOptimizationFormula()?{current:buildOptimization(mission,{connectedMcp})}:{error:'Axiom Forge optimize failed its integrity check. Restore the owner-approved release, or remove the optimization to run without it.'}):null;
@@ -63,11 +62,10 @@ export default function MissionIntake(){
  }
  async function initializeCollection(event,planOnly=false,adopted){
   event.preventDefault();if(launching.current||intakeBusy&&!canCheckReadiness&&!adopted||saving||!ready||refinementPending)return;setShowRequirements(true);setError('');
-  if(requirements.length&&!pendingStart.current&&planOnly)return;
   if(mission.intake?.optimization&&mission.intake.refinementAcceptance?.digest!==refinementDigest(mission)){setError('Your intake changed after acceptance. Review and accept the current proposal before running.');return;}
   launching.current=true;setLaunchPhase('intake');setIsGenerating(true);
   try{
-   if(planOnly){const parsed=missionSchema.parse(mission.intake?{...mission,description:executionRequestText(mission)}:mission);const plan=await requestIntelligence('plan',parsed);await savePlan(plan);toast.success('Plan ready. Collection has not started.');router.push('/planner');return;}
+   if(planOnly&&!pendingStart.current)toast.message('Preparing a plan for your approval. Collection will wait for approval.');
    const checkingPrevious=Boolean(pendingStart.current);
    if(!pendingStart.current){const prepared=await preparation.current.prepare(adopted);const issues=missionReadinessErrors(prepared);if(issues.length)throw new Error(issues.join(' '));const parsed=parseMissionForRun(prepared);updateDraft(parsed,'system');setLaunchPhase('saving');await saveDraft();pendingStart.current={action:'start',requestId:crypto.randomUUID(),mission:parsed,revision:workspace.revision+1};setPendingSubmission(true);}
    setLaunchPhase('reserving');const started=await missionCommand(pendingStart.current);pendingStart.current=null;setPendingSubmission(false);

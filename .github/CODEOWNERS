@@ -70,6 +70,10 @@
 /lib/tracegrid/conductor/store.ts @qlconsulting
 /lib/tracegrid/conductor/local-handler.ts @qlconsulting
 /tests/tracegrid-qualified-launch.test.ts @qlconsulting
+/lib/tracegrid/intake/human-intent.ts @qlconsulting
+/lib/tracegrid/conductor/local-input.ts @qlconsulting
+/lib/tracegrid/source-retrieval/contracts.ts @qlconsulting
+/tests/tracegrid-intake-reliability.test.ts @qlconsulting
 /tests/tracegrid-intake-follow-up.test.ts @qlconsulting
 
 /docs/governance/ @qlconsulting

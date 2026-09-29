@@ -56,6 +56,7 @@ export type RetrievalSelection = { provider: SourceProvider; agentId: string; co
 export type StoredSourceRetrieval = {
   id: string; caller: Caller; bodyDigest: string; url: string; token: string; createdAt: string; deadline: string; settled: boolean;
   response: BrowserSourceResponse; activeTask?: RetrievalSelection & { taskId: string; dispatchedAt?: string };
+  directFallback?: { reservedAt:string; reason:string };
   nativeJob?: { datasetId: string; reservedAt: string; snapshotId?: string };
   taskIds: string[]; agentIds: string[]; dispatchedTasks: string[];
 };

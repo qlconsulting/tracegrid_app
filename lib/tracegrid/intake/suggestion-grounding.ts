@@ -68,9 +68,11 @@ export function corpusContradictsItself(source: string, request: string) {
   return repealPattern.test(corpus) && stillBindingPattern.test(corpus);
 }
 
+const focusAliases:Record<string,RegExp>={News:/\b(?:news|mainstream[ -]media)\b/i,'Social Media':/\bsocial media\b/i,Images:/\b(?:images?|photographs?)\b/i};
+const featureAliases:Record<string,RegExp>={temporal:/\b(?:temporal|timeline|chronology)\b/i,map:/\bgeographic maps?\b/i,visual:/\b(?:visuals?|imagery)\b/i,validation:/\b(?:validation|validate|fact[ -]check)\b/i,reliability:/\b(?:reliability|source credibility)\b/i};
 export function acceptedFocus<T extends string>(values: readonly T[], quote: string, corpus: string): T[] | null {
   if (quoteCoversCorpus(quote, corpus)) return [...values];
-  const kept = values.filter(item => normalized(quote).includes(normalized(item)));
+  const kept = values.filter(item => normalized(quote).includes(normalized(item))||focusAliases[item]?.test(quote));
   return kept.length ? kept : null;
 }
 
@@ -91,7 +93,7 @@ export function acceptedFeatures<T extends Record<string, boolean>>(value: T, qu
   if (quoteCoversCorpus(quote, corpus)) return value;
   const next = { ...value };
   for (const [id, enabled] of Object.entries(next)) {
-    if (enabled && !new RegExp(`\\b${id}\\b`, 'i').test(quote)) next[id] = false;
+    if (enabled && !new RegExp(`\\b${id}\\b`, 'i').test(quote) && !featureAliases[id]?.test(quote)) next[id] = false;
   }
   if (!Object.entries(next).some(([id, enabled]) => enabled && id !== 'export')) return null;
   return next;

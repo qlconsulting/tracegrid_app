@@ -45,7 +45,7 @@ const focusCues: [RegExp, 'News' | 'Social Media' | 'Government' | 'Corporate' |
   [/\bgovernment\b/i, 'Government'],
   [/\b(?:corporate|company)\s+(?:records?|filings?|reports?)\b/i, 'Corporate'],
   [/\bacademic\b/i, 'Academic'],
-  [/\bnews\s+(?:reports?|articles?|coverage|media)\b/i, 'News'],
+  [/\b(?:news\s+(?:reports?|articles?|coverage|media)|mainstream[ -]media)\b/i, 'News'],
   [/\bdocuments?\s+(?:and\s+filings|filings?|records?|collection)\b/i, 'Documents'],
   [/\bimages?\b|\bphotographs?\b/i, 'Images'],
 ];

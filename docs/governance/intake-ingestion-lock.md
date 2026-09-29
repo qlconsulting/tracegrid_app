@@ -22,6 +22,8 @@ The approval fingerprint in `tests/tracegrid-intake-ingestion-lock.test.ts` cove
 - `lib/tracegrid/intake/capabilities.ts`
 - `lib/tracegrid/intake/service.ts`
 - `lib/tracegrid/intake/store.ts`
+- `lib/tracegrid/source-retrieval/contracts.ts`
+- `lib/tracegrid/conductor/local-input.ts`
 - `lib/tracegrid/source-retrieval/native-scraper.ts`
 - `lib/tracegrid/source-retrieval/native-service.ts`
 - `lib/tracegrid/source-retrieval/store.ts`
@@ -40,6 +42,8 @@ The approval fingerprint in `tests/tracegrid-intake-ingestion-lock.test.ts` cove
 The lock also checks the native Conductor entry point, app-credit model selection, cancellation signal wiring, CI execution and CODEOWNERS. Changes to the lock test, governance rules and workflows also require owner approval. Required CODEOWNER reviews and required CI checks must be enabled on GitHub's default branch for merge enforcement; their current remote configuration has not been verified through the managed app link.
 
 ## Approval ledger
+
+**2026-09-29 — Quintin, source/launch reliability request:** explicitly requested repairing the supplied source failure and chat-filled launch failure through approval and execution. `docs/proposals/2026-09-29-intake-reliability.md` records the verified causes and exact scope. This change allows one durably reserved, bounded direct read of the same URL only after a confirmed native page failure or rejected trigger; catalog unavailability may use the direct reader. Pending/unknown native work and interrupted fallbacks are never replayed. Safe failure categories and an explicit keep-link-for-later action replace the generic dead end. Both launch buttons use native plan approval. Untouched optional source preferences permit public-source proposals while explicit selections and clears remain binding. Empty optional analysis selections no longer cause final completion to reject an otherwise nonempty, evidence-backed, QA/Conductor-approved core report. Selected analyses still require sections. Source integrity, human locks, learning, immutable history, plan/task approvals, deadlines and native one-record billing limits remain. Matching fingerprint and tests are part of this request; no account, optimizer or scoring changes are authorized.
 
 **2026-09-29 — Quintin:** selected **“Approve all fixes (Recommended)”** for the concrete follow-up in `docs/proposals/2026-09-29-intake-recovery-follow-up.md`. This approves the prompt-preparation/store wiring for current server-computed `grounded-intake/3`, omitting only the redundant intake model call when a human objective and three cues are already grounded. Prompt generation still requires complete own-agent learning, complete context accounting and the existing app-credit client. Insufficient input and pending conversational revisions follow reviewed interpretation; original IDs and unknown outcomes are retained. Completed old incomplete prompt receipts can be replaced by a new explicit preparation under the current method, while valid prompts and pending/indeterminate operations are reused without replay. This also approves `qualified-references/2` method revisions for the observed cue/source failures and matching fingerprints. The separate, explicitly requested recovery used the existing administrator endpoint for only `fdfa007f-da75-4568-bcf0-4011cccdffa4`, preserving the original unknown result. Deadlines, grace periods, recovery permissions, native scraping and downstream approval boundaries are unchanged.
 

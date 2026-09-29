@@ -11,6 +11,12 @@ const snapshots = z.object({ status: z.enum(['pending', 'ready', 'error']), data
 const datasets = z.object({ datasets: z.array(z.object({ id: z.string().regex(/^gd_[a-z0-9]+$/i), name: z.string(), inputs: z.array(z.object({ name: z.string() })).optional() })) });
 const catalogCache = new Map<string, { until: number; value: string | null }>();
 export class NativeScrapeRejected extends RuntimeFailure {}
+export class NativePageFailure extends RuntimeFailure {}
+/** Persist only allowlisted failure categories, never provider bodies or credentials. */
+export function nativePageFailure(detail:unknown){
+ const text=typeof detail==='string'?detail:JSON.stringify(detail??'');
+ return new NativePageFailure('invalid_arguments',/blocked by|target.*blocked|proxy|access denied|forbidden|captcha|403/i.test(text)?'The source extraction service restricted access to this website.':/404|not found|does not exist/i.test(text)?'The requested source page was not found.':'The source extraction service could not read this page.',422);
+}
 export function curatedIntakeDataset(url: URL): string | null {
   const host = url.hostname.replace(/^www\./, ''), path = url.pathname;
   if (host === 'reuters.com' && path.split('/').filter(Boolean).length >= 2 && /\d{4}-\d{2}-\d{2}/.test(path)) return 'reuter_news';
@@ -70,7 +76,7 @@ export function nativeScrapeSource(data: unknown, requestedUrl: string) {
   const rows = Array.isArray(data) ? data : [data];
   if (rows.length !== 1 || !rows[0] || typeof rows[0] !== 'object') throw new RuntimeFailure('invalid_arguments', 'Native extraction did not return exactly the requested source.', 422);
   const row = rows[0] as Record<string, unknown>;
-  if (row.error || row.errors || row.error_code) throw new RuntimeFailure('invalid_arguments', 'Native extraction could not read this public source.', 422);
+  if (row.error || row.error_code || row.errors && (typeof row.errors!=='object'||Object.keys(row.errors as object).length)) throw nativePageFailure(row.error??row.errors??row.error_code);
   const returnedUrl = typeof row.url === 'string' ? row.url : typeof row.input === 'object' && row.input ? (row.input as Record<string, unknown>).url : undefined;
   if (typeof returnedUrl !== 'string') throw new RuntimeFailure('invalid_arguments', 'Native extraction did not confirm the requested URL.', 422);
   const requested = publicSourceUrl(requestedUrl), returned = publicSourceUrl(returnedUrl), comparable = new URL(returned.href);

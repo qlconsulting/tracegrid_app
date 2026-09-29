@@ -11,8 +11,9 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // file changes its SHA-256 and this test fails. Bumping a hash here requires
 // explicit owner approval per the same document.
 const GOVERNED_HASHES: Record<string, string> = {
-  'lib/tracegrid/intake/question-cues.ts':'d1a31d9ccb3112f9c6fce1ccb5b1dc9569f32b71500ed0f5521a971df479c38f',
-  'lib/tracegrid/intake/readiness.ts':'ea6b980f96bffb4d89c100d78493b4e77925af1ed23d112500b8812d9f14a4d0',
+  'lib/tracegrid/intake/human-intent.ts':'afe3276c215cfe3edad6e0533f3b2dd4487fcb9d737b05f26e7831953e25bd65',
+  'lib/tracegrid/intake/question-cues.ts':'e1244e0f7d97a70c790f96f5441ef5f2203435a9b566ebd9865a98dc5ab7127b',
+  'lib/tracegrid/intake/readiness.ts':'90ff3c5a1533ac1b9705091d029882ceae8d39f4bc0829a909bebd9009c291ba',
   'lib/tracegrid/intake/progressive.ts':'4140e7790a2cab6dd04d9dbef6536868ba7bbb4f49daa6e435e1b99c9b124a49',
   'lib/tracegrid/intake/suggestion-labels.ts':'2c32d6a76576bf87e80b3756ed76a90ffd34e0c24cda731152de4c32e9eaef51',
   'lib/tracegrid/intake/contracts.ts':'413ae27d986f2a5e70b948798dae029f6b706435ec2596147a36b4b0ea62050c',
@@ -23,21 +24,21 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/intake-gates.ts':
     '7e8e3c203d4c7b2fba693c022db54f4ec0c37b4679e5c4ce362230b9feea328f',
   'lib/tracegrid/intake/qualification.ts':
-    'cd852a63578b56dc0bcf51689351c51512365e2b4a4a2ebf7383580a59acc588',
+    'ed4e355a478da46cc63a2779dc3d48105f00c1401e5bc174dbc99ce5476fd670',
   'lib/tracegrid/intake/description.ts':
     'b2be6dcb34f81f2db86fde250fcdc09a2e0f18119406bc791587d352e71df6ef',
   'lib/tracegrid/intake/ingestion-analysis.ts':
     'b3e0d667ecb4cc4b013408c7809d8642757f6a2b24f172c942a3b8dc551449b7',
   'lib/tracegrid/intake/suggestion-grounding.ts':
-    'f9b8d40472b4989cf9b2890b009e91355a8e6affb15db9c00bf85f92e05b4461',
+    '080c817dc0750c7e91d0cb86624a117d019547beca6be5e579ce601daa532491',
   'lib/tracegrid/intake/prefill.ts':
     'd9110d0539f62475fe59be31ef61f7b10c4541f37dad1eb80a03e59d7408f7e5',
   'lib/tracegrid/intake/chat-prefill.ts':
     '20c157db548aca8d6dbe89b84480914bb60af62709f623497f4123cfcf184481',
   'lib/tracegrid/intake/suggestion-completion.ts':
-    '164311e46041b567e34ca090bdc10c1bba5db94d92ed5d08f5a078dd5a9ace14',
+    'ba3e3701a3d61b24ac8a6cd5c68ba2ceea7a9e454f98744af553ad225f81ee3a',
   'lib/tracegrid/intake/prefill-contracts.ts':
-    '9d4e21a83a3c6e466aa822466ac598780b867217d1f20a5333b38b1e4d3bbe6e',
+    'dd71719bcc3f7a1f5187cf5a7571f6d327f840e466830e97ef4751f16c2dbe6b',
   'lib/tracegrid/intake/mission-anchor.ts':
     '4522a9d9533edc523fb8a87f84071a90d176e472ea76aa0d415319a2b6d49579',
 };

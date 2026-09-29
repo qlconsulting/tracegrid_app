@@ -1,3 +1,4 @@
+import { humanIntent } from './human-intent';
 import { authoredDescription } from './description';
 import { quotedQuestionCues } from './question-cues';
 import { descriptorKeys, qualificationModelSchema, type Qualification } from './contracts';
@@ -65,9 +66,10 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  if(canSuggest){const suggestionCues=structuredClone(descriptors);absorbReportedSubject(suggestionSource,suggestionCues,'request');completeCoreSuggestions(suggestionSource,suggestions.suggestions,suggestionCues,'request');completeSupportedIntake(suggestionSource,suggestions.suggestions,suggestionCues,'request');for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&suggestionCues[key])descriptors[key]=suggestionCues[key];}}
  const inputs=intakeInputDescriptors(mission);
  for(const key of descriptorKeys)if(!descriptors[key]&&!cueIsHumanLocked(mission,key))descriptors[key]=inputs[key];
- let objective=parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
+ const intent=humanIntent(mission);
+ let objective=!intent.withdrawn&&parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
  let objectiveQuote=objective?parsed.objectiveQuote:null;
- if(!objective&&request.trim().length<10){const suggested=mission.description?.trim()??'';if((isAutoField(mission,'description')||isChatField(mission,'description'))&&coherentSpan(suggested)){objective=suggested;objectiveQuote=suggested;}}
+ if(!objective&&intent.quote){objective=intent.quote;objectiveQuote=intent.quote;}
  const objectiveCoherent=Boolean(objective)&&(coherentSpan(objective)||coherentSpan(objectiveQuote??''));
  const count=descriptorKeys.filter(key=>descriptors[key]).length;const missing=descriptorKeys.filter(key=>!descriptors[key]);const ready=objectiveCoherent&&count>=3;
  const questions:Record<typeof descriptorKeys[number],string>={who:'Who should this mission examine?',what:'What activity, issue or change should be examined?',when:'What time period matters?',where:'Which location or market should the mission cover?',why:'Which decision or outcome should this inform?'};

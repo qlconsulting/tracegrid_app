@@ -124,7 +124,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    const snapshot:Mission={...submitted,intake:{...submitted.intake,axiomEnabled:operation==='prompt',qualification:undefined,qualificationId:undefined,prompt:undefined}};
    latest.current=snapshot;updateDraft(snapshot,'system');const expected=fingerprint(snapshot);
    let result=await prepare(forLaunch?'qualify':operation,snapshot,true);
-   if(forLaunch&&result.status==='completed'&&result.qualification?.objective&&!result.qualification.ready)result=await prepare('review',snapshot,true);
+   if(forLaunch&&result.status==='completed'&&!result.qualification?.ready&&missionRequestText(snapshot).trim().length>=10)result=await prepare('review',snapshot,true);
    if(result.status!=='completed'||!result.qualification){
     const pending=result.status==='running'||result.status==='indeterminate';
     const fallback=pending?'This preparation is still pending. Check the saved review before starting another generation.':'Intake preparation stopped before completing. Your inputs are retained. Send the current request to try the revised preparation.';
@@ -181,7 +181,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
     placeholder={messages.length?'Add a clarification, narrow the request, or answer the questions above…':'For the city transit team, assess ferry disruptions in Seattle next week so we can plan alternate routes.'}
     counter={<span className={`text-[10px] ${requestText.length>16000?'text-red-300':'text-slate-500'}`}>Request total: {requestText.length.toLocaleString()} / 16,000 · Ctrl/⌘ + Enter</span>}/>
    <IntakeRecoveryHelp message={requestError}/>
-   <p aria-live="polite" className={`text-xs leading-5 ${confirmed?'text-violet-300':'text-slate-500'}`}>{!featureCount?'No outputs selected yet; the Conductor can suggest relevant outputs from your request.':confirmed?(mission.intake?.axiomEnabled&&!mission.intake.prompt?'Request grounded. You can generate an optional AxiomForge prompt or run the mission without one.':'Request ready. Your source, objective and selected scope will be assessed together.'):isAutoField(mission,'description')?'The proposed objective is included when you run. Edit it to use your own request.':'Send your request or click Run mission to confirm a clear objective and at least three grounded descriptors.'}</p>
+   <p aria-live="polite" className={`text-xs leading-5 ${confirmed?'text-violet-300':'text-slate-500'}`}>{!featureCount?'No outputs selected yet; the Conductor can suggest relevant outputs from your request.':confirmed?(mission.intake?.axiomEnabled&&!mission.intake.prompt?'Request grounded. You can generate an optional AxiomForge prompt or run the mission without one.':'Request ready. Your source, objective and selected scope will be assessed together.'):isAutoField(mission,'description')?'A source-derived objective needs your confirmation before running. Choose “Use this as my objective” or describe your goal.':'Send your request or click Run mission to confirm a clear objective and at least three grounded descriptors.'}</p>
   </div>
  </section>{children?children(refinementCards):<div className="space-y-5">{refinementCards}</div>}</>;
 });

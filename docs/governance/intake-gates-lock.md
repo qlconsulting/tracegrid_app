@@ -11,6 +11,7 @@ The following files are governed and their SHA-256 hashes are enforced by `tests
 | `lib/tracegrid/intake/coherence.ts` | Deterministic check that a request or cue is meaningful writing. |
 | `lib/tracegrid/intake/unsupported-claims.ts` | Single-source quantified and authorization claims. |
 | `lib/tracegrid/intake/intake-gates.ts` | When ingested text may fill intake, and how received references are labeled. |
+| `lib/tracegrid/intake/human-intent.ts` | Shared recognition of explicit human requests, including information requests and withdrawal. |
 | `lib/tracegrid/intake/question-cues.ts` | Literal subject, country-location and relative-time cues from human research questions. |
 | `lib/tracegrid/intake/qualification.ts` | Readiness: a coherent objective and grounded cues. |
 | `lib/tracegrid/intake/description.ts` | Original human intent behind explicitly generated descriptions. |
@@ -105,6 +106,10 @@ The added readiness, provisional suggestion, label and receipt-contract files ar
 Quintin selected **“Approve all fixes (Recommended)”** for `docs/proposals/2026-09-29-intake-recovery-follow-up.md`. This approves conservative quoted topic/location/time extraction from human research questions, the shared helper and its provisional/qualification wiring, and `grounded-intake/3`. The screenshot question yields What `war in ukraine`, Where `ukraine`, and When `today`; it invents no Who, Why, calendar dates, identity, access or facts. Known geography is recognized from a bounded local vocabulary; arbitrary text after “in” is not automatically a location. Human edits and cue clears, source-objective adoption, coherent intent and three distinct grounded cues remain required.
 
 The same approval covers server-recomputed prompt readiness before an otherwise redundant intake generation, qualified reference-accounting output contracts, the specific recorded method revisions, and matching ledgers/hashes/CI. A completed old prompt attempt without a prompt may be requalified under the new readiness method. Original request IDs, uncertain operations and valid saved prompt artifacts retain their existing identity; they are never automatically replayed. Optimizer formula, source collection permissions and GRIDICON scoring are unchanged.
+
+## Owner-requested source and launch reliability — 2026-09-29
+
+Quintin's screenshot request explicitly directs repairing source analysis, grounded intake filling, source/goal conversation and mission launch when the three-of-five threshold is met. The concrete diagnosis and bounded changes are recorded in `docs/proposals/2026-09-29-intake-reliability.md`. Shared `human-intent.ts` recognizes explicit information requests such as “I want updates …”; literal request cues restore topic, known-country location and relative timing without inventing Who/Why/dates. Conversation normalization can derive supported omitted fields from the actual request, but generated/source intent still requires adoption. `grounded-intake/4` and intake-review contract 9 invalidate obsolete completed interpretations for new attempts while retaining original IDs. News-focus and explicit feature synonyms retain grounding. Human edits, clears, scope, coherent intent, exact quotes and the three-cue rule remain unchanged. Corresponding helper ownership, test inclusion and hashes are updated in this commit.
 
 ## Non-goals
 
