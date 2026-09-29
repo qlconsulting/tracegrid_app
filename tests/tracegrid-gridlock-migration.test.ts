@@ -29,11 +29,12 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   table.calls.push(`${method} ${url.pathname}`);
   if (url.pathname.endsWith('/field') && method === 'GET') return Response.json(table.fields);
   if (url.pathname.endsWith('/field') && method === 'POST') { table.fields.push({ ...body, notNull: false }); return Response.json(body); }
-  if (url.pathname.endsWith('/field/fldAbstrMcpCategory') && method === 'PATCH') {
-    if (table.rows.some(row => !row.Abstract_MCP_Category)) return Response.json({ message: 'rows are empty' }, { status: 400 });
+  if (url.pathname.endsWith('/field/fldAbstrMcpCategory/convert') && method === 'PUT') {
+    if (body.notNull && table.rows.some(row => !row.Abstract_MCP_Category)) return Response.json({ message: 'rows are empty' }, { status: 400 });
     Object.assign(table.fields.find(field => field.id === 'fldAbstrMcpCategory')!, body);
-    return Response.json({});
+    return Response.json(body);
   }
+  if (/\/field\/fld\w+$/.test(url.pathname) && method === 'PATCH') return new Response('', { status: 200 });
   if (url.pathname.endsWith('/sql-query')) {
     const sql = String(body.sql);
     if (sql.includes('AS category')) return Response.json({ rows: table.rows.map(row => ({ Tool_Key: row.Tool_Key, Tool_ID: row.Tool_ID, Agent_IDs: row.Agent_IDs, Renderable: row.Renderable, category: row.Abstract_MCP_Category })) });
@@ -80,7 +81,7 @@ test('the migration creates, fills and then requires Abstract_MCP_Category, keep
   assert.equal(created.options.preventAutoNewOptions, true);
   assert.equal(created.notNull, false, 'deferred: the deployed app may still create rows without the field');
   assert.deepEqual(table.rows.map(row => row.Abstract_MCP_Category), ['OPEN_WEB_INTEL', 'MEDIA_EXTRACTION', 'OPEN_WEB_INTEL', 'INFORMATION_INTEGRITY', 'REFERENCE_HOLDINGS', 'REFERENCE_HOLDINGS'], 'an administrator\'s category is kept and the native reference rows are seeded');
-  assert.equal(table.calls.some(call => call === 'PATCH /api/table/tblAZ3kiy9z5nZammqU/field/fldAbstrMcpCategory'), false);
+  assert.equal(table.calls.some(call => call === 'PUT /api/table/tblAZ3kiy9z5nZammqU/field/fldAbstrMcpCategory/convert'), false);
 
   const ready = await toolMapCategoryReadiness();
   assert.deepEqual([ready.ready, ready.missing, ready.field.required], [true, 0, false]);

@@ -5,20 +5,35 @@ import { SOURCE_REACH_CHOICES, SOURCE_REACH_FIELD, SOURCE_SCOPE_CHOICES, SOURCE_
 /** The Mission Tool Map's category field. The id is fixed at creation so the app can write it like the other fields. */
 export const ABSTRACT_CATEGORY_FIELD = { id: 'fldAbstrMcpCategory', name: 'Abstract_MCP_Category', dbFieldName: 'Abstract_MCP_Category' } as const;
 
-type TeableField = { id: string; name: string; dbFieldName?: string; notNull?: boolean };
+type Choice = { id?: string; name: string; color?: string };
+type TeableField = { id: string; name: string; dbFieldName?: string; notNull?: boolean; type?: string; options?: { choices?: Choice[]; preventAutoNewOptions?: boolean } };
 export type FieldState = { present: boolean; required: boolean; created: boolean };
+
+/**
+ * Teable changes a field's options or NOT NULL only through `convert`; a PATCH of either answers 200 and changes nothing.
+ * Existing choices keep their id and colour, so every stored value stays attached.
+ */
+async function convertSelect(tableId: string, field: TeableField, names: readonly string[], extra: { notNull?: boolean } = {}) {
+  const existing = new Map((field.options?.choices ?? []).map(choice => [choice.name, choice]));
+  await request<TeableField>(`/table/${tableId}/field/${field.id}/convert`, {
+    method: 'PUT',
+    body: { type: field.type, options: { choices: names.map(name => existing.get(name) ?? { name }), preventAutoNewOptions: true }, ...extra },
+  });
+}
+
+async function tableFields(tableId: string) {
+  return request<TeableField[]>(`/table/${tableId}/field`);
+}
+
+/** Adds REFERENCE_HOLDINGS, or any later category, to a field that was created with an older list. */
+export async function alignAbstractCategoryChoices(tableId: string): Promise<void> {
+  const field = (await tableFields(tableId)).find(item => item.id === ABSTRACT_CATEGORY_FIELD.id || item.name === ABSTRACT_CATEGORY_FIELD.name);
+  if (!field || (field.options?.choices ?? []).map(choice => choice.name).join(',') === abstractMcpCategories.join(',')) return;
+  await convertSelect(tableId, field, abstractMcpCategories);
+}
 
 /** Adds the category field if the table lacks it. Values are backfilled by the tool map sync; `requireAbstractCategory`
  * then makes the field mandatory, since Postgres refuses NOT NULL while any row is still empty. */
-/** Adds REFERENCE_HOLDINGS, or any later category, to a field that was created with an older list. */
-export async function alignAbstractCategoryChoices(tableId: string): Promise<void> {
-  const field = await inspectAbstractCategoryField(tableId);
-  if (!field.present || field.choices.join(',') === abstractMcpCategories.join(',')) return;
-  await request<TeableField>(`/table/${tableId}/field/${ABSTRACT_CATEGORY_FIELD.id}`, {
-    method: 'PATCH',
-    body: { options: { choices: abstractMcpCategories.map(name => ({ name })), preventAutoNewOptions: true } },
-  });
-}
 
 export async function ensureAbstractCategoryField(tableId: string): Promise<FieldState> {
   const fields = await request<TeableField[]>(`/table/${tableId}/field`);
@@ -49,7 +64,9 @@ export async function inspectAbstractCategoryField(tableId: string): Promise<Fie
 }
 
 export async function requireAbstractCategory(tableId: string): Promise<void> {
-  await request<TeableField>(`/table/${tableId}/field/${ABSTRACT_CATEGORY_FIELD.id}`, { method: 'PATCH', body: { notNull: true } });
+  const field = (await tableFields(tableId)).find(item => item.id === ABSTRACT_CATEGORY_FIELD.id || item.name === ABSTRACT_CATEGORY_FIELD.name);
+  if (!field || field.notNull) return;
+  await convertSelect(tableId, field, (field.options?.choices ?? []).map(choice => choice.name), { notNull: true });
 }
 
 type SourceFieldSpec = { id: string; name: string; dbFieldName: string; type: 'multipleSelect' | 'singleSelect'; description: string; choices: readonly string[] };
@@ -63,7 +80,7 @@ export type SourceFieldDetails = { present: boolean; choicesAligned: boolean };
 
 /** Reads the Source_Scope and Source_Reach definitions without changing anything. */
 export async function inspectSourceScopeFields(tableId: string): Promise<SourceFieldDetails> {
-  const fields = await request<(TeableField & { options?: { choices?: { name: string }[] } })[]>(`/table/${tableId}/field`);
+  const fields = await tableFields(tableId);
   const found = SOURCE_FIELDS.map(spec => ({ spec, field: fields.find(item => item.id === spec.id || item.name === spec.name) }));
   return {
     present: found.every(item => item.field),
@@ -73,16 +90,16 @@ export async function inspectSourceScopeFields(tableId: string): Promise<SourceF
 
 /** Adds Source_Scope and Source_Reach if the table lacks them, and restores their choices if a later input list changed them. */
 export async function ensureSourceScopeFields(tableId: string): Promise<FieldState> {
-  const fields = await request<(TeableField & { options?: { choices?: { name: string }[] } })[]>(`/table/${tableId}/field`);
+  const fields = await tableFields(tableId);
   let created = false;
   for (const spec of SOURCE_FIELDS) {
     const existing = fields.find(field => field.id === spec.id || field.name === spec.name);
-    const options = { choices: spec.choices.map(name => ({ name })), preventAutoNewOptions: true };
     if (!existing) {
+      const options = { choices: spec.choices.map(name => ({ name })), preventAutoNewOptions: true };
       await request<TeableField>(`/table/${tableId}/field`, { method: 'POST', body: { id: spec.id, name: spec.name, dbFieldName: spec.dbFieldName, type: spec.type, description: spec.description, options } });
       created = true;
     } else if ((existing.options?.choices ?? []).map(choice => choice.name).join(',') !== spec.choices.join(',')) {
-      await request<TeableField>(`/table/${tableId}/field/${existing.id}`, { method: 'PATCH', body: { options } });
+      await convertSelect(tableId, existing, spec.choices);
     }
   }
   return { present: true, required: false, created };

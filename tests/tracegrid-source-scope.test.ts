@@ -199,7 +199,8 @@ const fake = (async (input: string | URL | Request, init?: RequestInit) => {
   teable.calls.push(`${method} ${url.pathname}${method === 'DELETE' ? url.search : ''}`);
   if (url.pathname.endsWith('/field') && method === 'GET') return Response.json(teable.fields);
   if (url.pathname.endsWith('/field') && method === 'POST') { teable.fields.push({ ...body, notNull: false }); return Response.json(body); }
-  if (/\/field\/fld\w+$/.test(url.pathname) && method === 'PATCH') { Object.assign(teable.fields.find(field => url.pathname.endsWith(String(field.id)))!, body); return Response.json({}); }
+  if (/\/field\/fld\w+\/convert$/.test(url.pathname) && method === 'PUT') { Object.assign(teable.fields.find(field => url.pathname.endsWith(`${String(field.id)}/convert`))!, body); return Response.json(body); }
+  if (/\/field\/fld\w+$/.test(url.pathname) && method === 'PATCH') return new Response('', { status: 200 });
   if (url.pathname.endsWith('/sql-query')) {
     const wanted = String(body.sql).match(/ IN \(([^)]*)\)/)?.[1].split(',').map(name => name.trim().replace(/^'|'$/g, ''));
     return Response.json({ rows: teable.rows.filter(item => !wanted || wanted.includes(String(item.Abstract_MCP_Category))).map(item => ({ ...item })) });
@@ -252,7 +253,7 @@ test('the sync adds the Source Scope fields, writes each row\'s inputs, keeps in
     assert.deepEqual([cloud.Source_Scope, cloud.Source_Reach, cloud.Agent_IDs], [OPEN_WEB.map(source => SOURCE_LABELS[source]), 'Broad', 'a3,a7,a1,a2']);
     assert.deepEqual(teable.rows.find(item => item.__id === 'rec3')!.Source_Scope, ['Web'], 'inputs an administrator set in the table are kept');
     assert.equal(teable.rows.find(item => item.Tool_Key === 'native:google_fact_check')?.Source_Reach, 'Direct');
-    assert.equal(teable.calls.some(call => call === 'PATCH /api/table/tblAZ3kiy9z5nZammqU/field/fldAbstrMcpCategory'), false, 'the category stays optional while an older deployment writes rows');
+    assert.equal(teable.calls.some(call => call === 'PUT /api/table/tblAZ3kiy9z5nZammqU/field/fldAbstrMcpCategory/convert'), false, 'the category stays optional while an older deployment writes rows');
     const read = await teableToolMapReader.rowsForCategories(['OPEN_WEB_INTEL']);
     const readCloud = read.find(item => item.key === 'provider_rtrvr-mcp:cloud_scrape')!;
     assert.deepEqual([readCloud.sources, readCloud.reach], [OPEN_WEB, 'broad']);
