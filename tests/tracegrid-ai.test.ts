@@ -1,3 +1,4 @@
+import {accountedResult} from './context-fixtures';
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {generateBriefing as modelBriefing,generatePlan as modelPlan,getCreditModel,type GenerationContext} from '../lib/tracegrid/ai';
@@ -17,7 +18,7 @@ const originalKey = process.env.TEABLE_AI_API_KEY;
 const systemModel = { model: "test-system-model", label: "Teable system test model", isInstance: true };
 const byokModel = { model: "test-byok-model", label: "Personal test model", isInstance: false };
 // Retain coverage for saved missions that predate expected-deliverable selection.
-const mission = { ...emptyMission, expectedDeliverable: undefined, name: "Public filings review", description: "Review public corporate filings for ownership changes.", focus: ["Corporate" as const] };
+const mission = { ...emptyMission, features:{evidence:true},sourceScope:{mode:'selected' as const,sources:['web' as const],explicit:true}, expectedDeliverable: undefined, name: "Public filings review", description: "Review public corporate filings for ownership changes.", focus: ["Corporate" as const] };
 const plan = {
   overview: "Review authorized public records.",
   requirements: [{ id: "IR-01", objective: "Identify ownership changes.", sourceTypes: ["Corporate"], suggestedAgent: "Planning Agent", completionCriteria: "Corroborate each change against public filings." }],
@@ -52,7 +53,7 @@ function mockAI(output: unknown, operation: "plan" | "briefing" = "plan") {
     calls.push({ url, body });
     return Response.json({
       id: "test-message", type: "message", role: "assistant", model: systemModel.model,
-      content: [{ type: "tool_use", id: "test-tool", name: operation === "plan" ? "submit_collection_plan" : "submit_executive_briefing", input: output }],
+      content: [{ type: "tool_use", id: "test-tool", name: operation === "plan" ? "submit_collection_plan" : "submit_executive_briefing", input: accountedResult(body,output) }],
       stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 100, output_tokens: 100 },
     });
   };

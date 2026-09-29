@@ -1,13 +1,14 @@
 import { z } from 'zod';
-import { durableStore, grantedSecretAliases, runtimeService } from '@/lib/tracegrid/runtime/bootstrap';
+import { durableStore, runtimeService } from '@/lib/tracegrid/runtime/bootstrap';
 import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { requireAdministrator } from '@/lib/tracegrid/runtime/engine';
 import { assertSameOriginBrowserRequest } from '@/lib/tracegrid/runtime/request-policy';
 import { createProviderSetup } from '@/lib/tracegrid/runtime/provider-setup';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { safeFailure } from '@/lib/tracegrid/runtime/sanitize';
-import { providerIds, DIRECT_PROVIDER_SECRETS } from '@/lib/tracegrid/provider-catalog';
-import { grantedProviderSecrets } from '@/lib/tracegrid/runtime/provider-grants';
+import { providerIds, classifyGrantedSecrets } from '@/lib/tracegrid/provider-catalog';
+import { providerCredentialStatus } from '@/lib/tracegrid/provider-credential-status';
+import { providerCredentialInventory } from '@/lib/tracegrid/runtime/provider-grants';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const setup = createProviderSetup(durableStore);
@@ -16,9 +17,10 @@ const fail = (error: unknown) => json({ error: safeFailure(error) }, error insta
 export const GET = withIdentityScope(async (request: Request) => {
   try {
     const actor = await runtimeService.identity(request); requireAdministrator(actor);
-    const granted = await grantedProviderSecrets();
-    const mapped = new Set(Object.values(DIRECT_PROVIDER_SECRETS));
-    return json({ providers: await setup.list(actor), grantedSecrets: granted, pendingCredentials: granted.filter(alias => !mapped.has(alias)), execution: 'direct' });
+    const inventory = await providerCredentialInventory();
+    const providers = (await setup.list(actor)).map(provider => ({ ...provider, credentialStatus: providerCredentialStatus(provider, provider.connection, inventory) }));
+    const related = new Set(providers.flatMap(provider => provider.credentialStatus.relatedSecrets));
+    return json({ providers, grantedSecrets: inventory.grantedSecrets, pendingCredentials: classifyGrantedSecrets(inventory.grantedSecrets).unmapped.filter(alias => !related.has(alias)), checkedAt: new Date().toISOString(), execution: 'direct' });
   } catch (error) { return fail(error); }
 });
 export const POST = withIdentityScope(async (request: Request) => {

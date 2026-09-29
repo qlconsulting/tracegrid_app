@@ -1,3 +1,4 @@
+import { cleanGeneratedField } from './suggestion-labels';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import type { Mission } from '../intelligence-types';
@@ -26,6 +27,7 @@ function realDate(value:string){const date=new Date(`${value}T00:00:00Z`);return
 /** Source cues remain contextual suggestions; source metadata never supplies a user's objective. */
 export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
  const parsed=sourceReviewInputSchema.parse(raw);const source=sourceMaterial(mission);
+ for(const field of ['name','description'] as const){const item=parsed.suggestions[field];if(item){item.value=cleanGeneratedField(item.value);if(!item.value)parsed.suggestions[field]=null;}}
  for(const key of descriptorKeys){const cue=parsed.descriptors[key];if(cue&&(!exactQuote(source,cue.quote)||unknownDetail.test(cue.value.trim())||ambiguousActor(cue.value)))parsed.descriptors[key]=null;}
  for(const field of prefillFields){const suggestion=parsed.suggestions[field];if(suggestion&&!exactQuote(source,suggestion.quote))parsed.suggestions[field]=null;}
  for(const field of ['startDate','endDate'] as const){const item=parsed.suggestions[field];if(item&&(!realDate(item.value)||!quotedDateAllowed(item.value,item.quote)))parsed.suggestions[field]=null;}
@@ -53,28 +55,29 @@ export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 export function emptyPrefillField(mission:Mission,field:PrefillField){
  const value=mission[field];
- return value===undefined||value===''||Array.isArray(value)&&!value.length||field==='sourceScope'&&!mission.sourceScope?.explicit&&mission.sourceScope?.mode!=='selected'||field==='priority'&&value==='Low'||field==='confidence'&&value===80||field==='expectedDeliverable'&&same(value,defaultDeliverable)||field==='outputLanguage'&&same(value,{mode:'original',language:'en'});
+ return value===undefined||value===null||value===''||Array.isArray(value)&&!value.length||field==='features'&&!Object.values(mission.features??{}).some(Boolean)||field==='sourceScope'&&!mission.sourceScope?.explicit&&(!mission.sourceScope?.sources.length||mission.sourceScope?.mode!=='selected')||field==='priority'&&value==='Low'||field==='confidence'&&value===80||field==='expectedDeliverable'&&same(value,defaultDeliverable)||field==='outputLanguage'&&same(value,{mode:'original',language:'en'});
 }
 export function clearPrefillField(mission:Mission,field:PrefillField){
  const target=mission as unknown as Record<string,unknown>;
  if(['name','description','startDate','endDate'].includes(field))target[field]='';
  else if(['keywords','focus','searchTargets'].includes(field))target[field]=[];
- else if(field==='sourceScope')mission.sourceScope={mode:'all',sources:[],explicit:false};
- else if(field==='priority')mission.priority='Low';
- else if(field==='confidence')mission.confidence=80;
- else if(field==='expectedDeliverable')mission.expectedDeliverable=structuredClone(defaultDeliverable);
+ else if(field==='sourceScope')mission.sourceScope={mode:'selected',sources:[],explicit:false};
+ else if(field==='priority')mission.priority=null;
+ else if(field==='confidence')mission.confidence=null;
+ else if(field==='features')mission.features={};
+ else if(field==='expectedDeliverable')delete mission.expectedDeliverable;
  else delete target[field];
 }
 function clearAutoFields(mission:Mission):Mission {
  const next=structuredClone(mission);for(const field of next.intake?.autoFields??[]){if(!conductorMayFill(next,field))continue;clearPrefillField(next,field);}
- if(next.intake)next.intake={...next.intake,autoFields:[],sourceReview:undefined,sourceReviewId:undefined,qualificationId:undefined,qualification:undefined,prompt:undefined};return next;
+ if(next.intake)next.intake={...next.intake,autoFields:[],sourcePreview:undefined,sourceReview:undefined,sourceReviewId:undefined,qualificationId:undefined,qualification:undefined,prompt:undefined};return next;
 }
 /** Run against the latest draft, not the snapshot that began the asynchronous review. */
 export function applySourcePrefill(current:Mission,review:SourceReview,operationId:string):Mission {
  if(sourceKey(current)!==review.sourceKey)return current;
  const next=clearAutoFields(current);const applied:PrefillField[]=[];
  for(const field of prefillFields){const suggestion=review.suggestions[field];if(!suggestion||!conductorMayFill(next,field)||next.intake?.chatFields?.includes(field)||!emptyPrefillField(next,field))continue;(next as unknown as Record<string,unknown>)[field]=field==='keywords'?proposedKeywords(suggestion.value as string[]):structuredClone(suggestion.value);applied.push(field);}
- next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,autoFields:applied,sourceReview:review,sourceReviewId:operationId,qualificationId:undefined,qualification:undefined,prompt:undefined};return next;
+ next.intake={...next.intake,axiomEnabled:next.intake?.axiomEnabled??false,autoFields:applied,sourcePreview:undefined,sourceReview:review,sourceReviewId:operationId,qualificationId:undefined,qualification:undefined,prompt:undefined};return next;
 }
 /** Every ordinary form edit owns its field, even if the user clears or restores its prior value. */
 export function humanDraftEdit(previous:Mission,proposed:Mission):Mission {

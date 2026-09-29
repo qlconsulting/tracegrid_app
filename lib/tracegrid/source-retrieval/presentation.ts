@@ -25,5 +25,5 @@ export function customerSources<T>(value:T):T {
 }
 
 export function publicSourceRecovery(response: BrowserSourceResponse) {
-  return { requestId:response.requestId,status:response.status,direct:response.direct ? {status:response.direct.status} : undefined, attempts:retrievalParticipants(response), notice:publicRetrievalNotice(response),blockers:response.blockers.length ? [publicRetrievalNotice(response)] : [] };
+  return { requestId:response.requestId,status:response.status,native:response.native,direct:response.direct ? {status:response.direct.status} : undefined, attempts:retrievalParticipants(response), notice:publicRetrievalNotice(response),blockers:response.blockers.length ? [publicRetrievalNotice(response)] : [] };
 }

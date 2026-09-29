@@ -10,6 +10,15 @@ export function stripSuggestionLabels(value: string) {
   return value.replace(suggestionLabel, ' ').replace(/\s{2,}/g, ' ').trim();
 }
 
+export function cleanGeneratedField(value:string){
+  return stripSuggestionLabels(value).replace(/^(?:\*\*)?(?:(?:possible|proposed|suggested)\s+(?:mission|objective|description)(?:\s+(?:name|title|description))?|mission\s+(?:name|title|description))(?:\*\*)?\s*(?::|—|–|-)\s*/i,'').replace(/\s*This proposed (?:scope|mission) requires (?:human|user|your) adoption and independent validation\.?\s*$/i,'').trim();
+}
+/** Clean only system-owned legacy values. Human wording and original source text stay intact. */
+export function cleanGeneratedFields(mission:Mission):Mission {
+ let next=mission;for(const field of ['name','description'] as const){if(mission.intake?.humanFields?.includes(field)||![...(mission.intake?.autoFields??[]),...(mission.intake?.chatFields??[])].includes(field))continue;const value=cleanGeneratedField(mission[field]);if(value!==mission[field]){if(next===mission)next=structuredClone(mission);next[field]=value;}}
+ if(next!==mission&&next.intake){next.intake.qualification=undefined;next.intake.qualificationId=undefined;next.intake.prompt=undefined;next.intake.optimization=undefined;next.intake.refinementAcceptance=undefined;}return next;
+}
+
 /** Copy used for a run. Source text stays intact so a reference can still be validated. */
 export function withoutSuggestionLabels(mission: Mission): Mission {
   const next = structuredClone(mission);

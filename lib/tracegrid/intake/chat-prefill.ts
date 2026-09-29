@@ -1,3 +1,4 @@
+import { cleanGeneratedField } from './suggestion-labels';
 import { authoredDescription } from './description';
 import type { Mission } from '../intelligence-types';
 import { proposedKeywords,searchTargetsText } from '../search-hints';
@@ -29,6 +30,7 @@ export function groundChatUpdates(raw:unknown,mission:Mission):ChatUpdates|undef
  const request=requestSuggestionText(mission);if(!raw||!request.trim()||!coherentSpan(request))return;
  const parsed=chatUpdatesSchema.safeParse(raw);if(!parsed.success)return;
  const updates=parsed.data;
+ for(const field of ['name','description'] as const){const item=updates.suggestions[field];if(item){item.value=cleanGeneratedField(item.value);if(!item.value)delete updates.suggestions[field];}}
  for(const field of prefillFields){
   const item=updates.suggestions[field];if(!item)continue;
   if(!exactQuote(request,item.quote)){delete updates.suggestions[field];continue;}

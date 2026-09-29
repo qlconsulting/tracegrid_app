@@ -119,7 +119,7 @@ test('mission selections persist in drafts and plan specifications while unknown
   await db.store.saveWorkspace({ draft }, administrator);
   assert.deepEqual((await createDurableStore(db.journal, db.learning).workspace(administrator)).draft.skillAssignments, draft.skillAssignments);
   await assert.rejects(() => db.store.saveWorkspace({ draft: { ...draft, skillAssignments: [{ agentId: 'not-an-agent', skillIds: ['notte'] }] } }, administrator), { code: 'invalid_arguments' });
-  const mission = { ...draft, name: 'Controlled skill test', description: 'Verify scoped skill configuration without external calls.', focus: ['Corporate' as const] };
+  const mission = { ...draft,features:{evidence:true},sourceScope:{mode:'selected' as const,sources:['web' as const],explicit:true}, name: 'Controlled skill test', description: 'Verify scoped skill configuration without external calls.', focus: ['Corporate' as const] };
   await db.store.saveWorkspace({ plan: { mission, generatedAt: '2026-09-23T00:00:00Z', modelLabel: 'controlled', billing: 'teable-credits', result: { overview: 'Controlled test', requirements: [{ id: 'ir1', objective: 'Read authorized records', sourceTypes: ['Corporate'], suggestedAgent: 'Controlled collector', suggestedSkills: ['clientflow'], completionCriteria: 'Keep sources' }], phases: ['Review'], gaps: [] } } }, administrator);
   assert.deepEqual(db.rows.at(-1)!.state.missions.at(-1)!.specification.skillAssignments, draft.skillAssignments);
 });

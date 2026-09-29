@@ -38,6 +38,8 @@ export async function readApiJson<T = any>(response: Response, fallback = 'The r
   const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() ?? '';
   const isJson = contentType === 'application/json' || contentType.startsWith('application/') && contentType.endsWith('+json');
   const unexpected = () => {
+    // Retain transport diagnostics without logging a body, mission, URL or credential.
+    console.warn('[TraceGrid] Unexpected API response', { status: response.status, contentType, redirected: response.redirected });
     const reason = response.status === 413 ? 'The server rejected the request because it is too large.'
       : response.status === 429 ? 'The server is receiving too many requests. Wait before checking again.'
       : response.status === 504 || response.status === 408 ? 'The server did not confirm the request before its time limit.'

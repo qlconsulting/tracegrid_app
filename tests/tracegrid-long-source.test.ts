@@ -51,7 +51,7 @@ test('long sources dynamically fill supported fields and preserve deliberately c
  const source=extractDirectText(long),mission={...emptyMission,contentSource:source,supportingMaterial:source.text,intake:{axiomEnabled:false,humanFields:['name' as const]}};
  const cue=(value:string)=>({value,quote:value,origin:'source'});
  const review=groundSourceReview({summary:'Seattle Transit describes ferry maintenance.',descriptors:{who:cue('Seattle Transit'),what:cue('ferry maintenance'),when:cue('September 2026'),where:cue('Seattle'),why:cue('plan alternate routes')},suggestions:{focus:null,keywords:null,sourceScope:null,name:{value:'Suggested title',quote:sentence.trim()},description:{value:'Assess ferry maintenance in Seattle to plan alternate routes.',quote:sentence.trim()}}},mission);
- const filled=applySourcePrefill(mission,review,crypto.randomUUID());assert.equal(filled.name,'');assert.match(filled.description,/ferry maintenance/);assert(review.count>=3);assert.equal(filled.confidence,80);
+ const filled=applySourcePrefill(mission,review,crypto.randomUUID());assert.equal(filled.name,'');assert.match(filled.description,/ferry maintenance/);assert(review.count>=3);assert.equal(filled.confidence,null);
  writeFileSync('/tmp/tracegrid-long-source-browser.json',JSON.stringify({source,review}),{mode:0o600});
 });
 test('model-generated readiness is discarded and diagnostics do not expose arbitrary keys or values',()=>{

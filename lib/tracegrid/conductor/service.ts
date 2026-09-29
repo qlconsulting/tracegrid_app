@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { createSourceRetrievalService } from '../source-retrieval/service';
+import { createNativeSourceRetrievalService } from '../source-retrieval/native-service';
 import { foundationMetadata } from '../governance/foundation';
 import { RuntimeFailure, type Evidence, type ToolAdapter } from '../runtime/contracts';
 import type { createDurableStore } from '../runtime/durable-store';
@@ -46,12 +46,12 @@ export const validationSchema=z.object({passed:z.boolean(),findings:z.array(z.ob
 const consolidationSchema=z.object({formattedReport:formattedReportSchema.optional(),summary:z.string().min(1).max(12000),sections:z.array(z.object({feature:z.enum(featureIds),title:z.string().min(1).max(300),content:z.string().min(1).max(8000),evidenceIds:z.array(z.string()).min(1).max(200)}).strict()).max(14),gaps:z.array(z.string().max(2000)).max(50)}).strict();
 export const qaSchema=z.object({passed:z.boolean(),issues:z.array(z.string().max(2000)).max(30),evidenceIds:z.array(z.string()).min(1).max(200)}).strict();
 export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
-  const tools=state.tools.slice(0,500).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
+  // Aggregate already-bounded provider catalogs without truncating readiness.
+  const tools=state.tools.map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);return {id:tool.id,connectionId:tool.connectionId,name:String(sanitize(tool.title)),effect:tool.effect,available:Boolean(tool.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision),agentIds:state.agents.filter(agent=>validGrant(state,agent.id,tool.id)).map(agent=>agent.id)};});
   const blockers=[...extra];
   try{foundationMetadata();}catch(error){blockers.push(error instanceof RuntimeFailure?error.message:'The locked Mission Conductor foundation is unavailable.');}
   for(const id of ['a1','a2','a6','a11'])if(!state.agents.some(agent=>agent.id===id&&agent.enabled))blockers.push(`Required agent ${id} is disabled or unavailable.`);
   if(!tools.some(tool=>tool.available&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('No connected, available tool can be assigned to an enabled specialist. Check integrations in TraceGrid.');
-  if(state.tools.length>500)blockers.push('The registry exceeds this bridge’s 500-tool contract; narrow the reviewed catalog before dispatch.');
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
 }
 const GRIDLOCK_RULE='GRIDLOCK bound this mission\'s MCP tools by Abstract MCP Category: only tools in the categories it resolved from the intake are listed, primary categories first, and each carries its category. A resolved category with no connected server is a gap, not an invented call. TraceGrid\'s native tools have Mission Tool Map rows too and are bound the same way, including the reference lookups.';
@@ -62,7 +62,7 @@ export function planningCatalog(state:RuntimeState,maxTasks=8,routing?:MissionRo
   const tools=state.tools.filter(tool=>{
     const connection=state.connections.find(item=>item.id===tool.connectionId);
     if(providerAppToolBlocked(connection?.providerId,tool.remoteName,tool.title)||!tool.available)return false;
-    if((connection?.kind==='mcp'||nativeMapTool(connection?.providerId,tool.remoteName))&&routing&&!mapped.has(tool.id))return false;
+    if((connection?.kind==='mcp'||connection?.kind==='api'&&connection.providerId||nativeMapTool(connection?.providerId,tool.remoteName))&&routing&&!mapped.has(tool.id))return false;
     const listed=listedFor(tool.id);
     return !tool.approvedForHarmlessTest&&agents.some(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id)));
   }).map(tool=>{const connection=state.connections.find(item=>item.id===tool.connectionId);const row=mapped.get(tool.id);const listed=listedFor(tool.id);const purpose=row?.capability??providerDefinition(connection?.providerId??'')?.description??tool.title;const agentIds=agents.filter(agent=>validGrant(state,agent.id,tool.id)&&(!listed||listed.has(agent.id))).map(agent=>agent.id);return {id:tool.id,name:tool.title,provider:connection?.name,providerId:connection?.providerId,purpose:purpose.slice(0,500),...(row?{category:row.category}:{}),effect:tool.effect,parameters:Object.keys((tool.inputSchema.properties??{}) as object).slice(0,40),agentIds};});
@@ -130,5 +130,5 @@ export function createConductorService({store,clients,adapters,readCommandPage}:
     for(let step=0;step<8&&waiting.execution==='ready';step++)waiting=await interactive.advance(caller,waiting.run.id,randomUUID());
     return waiting.run;
   }
-  return {capabilities,submit,retrieveSource:createSourceRetrievalService({store,adapters}).retrieve,status:(caller:Caller,id:string)=>store.conductorRead(caller,id)};
+  return {capabilities,submit,retrieveSource:createNativeSourceRetrievalService({store}).retrieve,status:(caller:Caller,id:string)=>store.conductorRead(caller,id)};
 }

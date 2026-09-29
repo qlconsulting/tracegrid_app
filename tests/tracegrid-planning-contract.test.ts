@@ -1,3 +1,4 @@
+import {accountedResult} from './context-fixtures';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { conductorClients, phaseContracts } from '../lib/tracegrid/conductor/clients';
@@ -12,7 +13,7 @@ const proposal={tasks:[{agentId:'a7',toolId:'reviewed-tool',task:'Read the speci
 const context=():CognitiveContext=>({agent:{id:'a1',name:'Conductor',task:'Review the public research proposal.',expertise:['Research'],status:'Planning',toolIds:[]},input:localMissionInput(reviewMission),mission:reviewMission,configuration:{runArtifacts:{system:'Controlled definition',doctrine:'Preserve provenance',spec:'Review the proposal'}},review:{agentId:'a1',reviewedAt:new Date().toISOString(),successCount:0,failureCount:0,repositoryDigest:'controlled',methodKey:'controlled',reusedSuccessKey:null,matchedFailureKeys:[],relevantSuccesses:[],relevantFailures:[]},signal:AbortSignal.timeout(10000)});
 const originalFetch=globalThis.fetch,originalBase=process.env.TEABLE_AI_API_BASE_URL,originalKey=process.env.TEABLE_AI_API_KEY;
 afterEach(()=>{globalThis.fetch=originalFetch;if(originalBase===undefined)delete process.env.TEABLE_AI_API_BASE_URL;else process.env.TEABLE_AI_API_BASE_URL=originalBase;if(originalKey===undefined)delete process.env.TEABLE_AI_API_KEY;else process.env.TEABLE_AI_API_KEY=originalKey;});
-function wire(result:unknown,status=200){const calls:any[]=[];process.env.TEABLE_AI_API_BASE_URL='https://planning.test';process.env.TEABLE_AI_API_KEY='controlled-private-key';globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled',label:'Controlled',isInstance:true}]});assert.equal(url,'https://planning.test/v1/messages');calls.push(JSON.parse(String(init?.body)));if(status!==200)return Response.json({error:{type:'invalid_request_error',message:'input_schema rejected controlled-private-key provider body'}},{status});return Response.json({id:'controlled',type:'message',role:'assistant',model:'controlled',content:[{type:'tool_use',id:'stage',name:'record_stage',input:result}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:1,output_tokens:1}});};return calls;}
+function wire(result:unknown,status=200){const calls:any[]=[];process.env.TEABLE_AI_API_BASE_URL='https://planning.test';process.env.TEABLE_AI_API_KEY='controlled-private-key';globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled',label:'Controlled',isInstance:true}]});assert.equal(url,'https://planning.test/v1/messages');calls.push(JSON.parse(String(init?.body)));if(status!==200)return Response.json({error:{type:'invalid_request_error',message:'input_schema rejected controlled-private-key provider body'}},{status});return Response.json({id:'controlled',type:'message',role:'assistant',model:'controlled',content:[{type:'tool_use',id:'stage',name:'record_stage',input:accountedResult(calls.at(-1),result)}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:1,output_tokens:1}});};return calls;}
 
 test('planning wire enforces runtime source counts, task lengths and bounded caveats',()=>{
  validateArguments(phaseContracts.plan,proposal);assert(planSchema.safeParse(proposal).success);
@@ -23,7 +24,7 @@ test('planning wire enforces runtime source counts, task lengths and bounded cav
 });
 
 test('the actual planning client validates the returned stage and does not retry malformed output',async()=>{
- const calls=wire({...proposal,tasks:[{...proposal.tasks[0],sources:[]}]});await assert.rejects(()=>conductorClients.generate('plan',{},context()),/plan response failed its stage schema \(tasks.0.sources\)/);assert.equal(calls.length,1);validateArguments(calls[0].tools[0].input_schema,proposal);
+ const calls=wire({...proposal,tasks:[{...proposal.tasks[0],sources:[]}]});await assert.rejects(()=>conductorClients.generate('plan',{},context()),/plan response failed its stage schema \(tasks.0.sources\)/);assert.equal(calls.length,1);validateArguments(calls[0].tools[0].input_schema.properties.result,proposal);
 });
 
 test('planning API failures retain safe categories and exclude provider bodies and credentials',async()=>{

@@ -45,7 +45,7 @@ test('source-review revision acknowledges known schema failures but never arbitr
 test('source review prefills grounded context while the proposed objective and dates remain suggestions',()=>{
  const original=sourceMission();const review=groundSourceReview(modelReview(),original);const mission=applySourcePrefill(original,review,randomUUID());
  assert.equal(review.count,5);assert.equal(mission.name,'Seattle ferry maintenance');assert.equal(mission.intake?.details,undefined);assert.equal(displayedDescriptors(mission).who?.origin,'source');assert.equal(missionRequestText(mission),'');assert.match(scopeText(mission),/2026-09-24/);
- assert.equal(groundQualification(qualifiedModel(mission),mission).ready,true);assert.equal(mission.intake?.qualificationId,undefined);assert.equal(mission.priority,original.priority);assert.equal(mission.confidence,original.confidence);assert.equal(mission.features,original.features);
+ assert.equal(groundQualification(qualifiedModel(mission),mission).ready,false);assert.equal(groundQualification(qualifiedModel(mission),mission).objective,null);assert.equal(mission.intake?.qualificationId,undefined);assert.equal(mission.priority,original.priority);assert.equal(mission.confidence,original.confidence);assert.deepEqual(mission.features,original.features);
  const adopted=humanDraftEdit(mission,{...mission,intake:{...mission.intake!,humanFields:['description']}});
  assert.equal(missionRequestText(adopted),mission.description);assert.equal(groundQualification(qualifiedModel(adopted),adopted).ready,true);
  assert.notDeepEqual(intakeSnapshot(mission),intakeSnapshot(adopted));

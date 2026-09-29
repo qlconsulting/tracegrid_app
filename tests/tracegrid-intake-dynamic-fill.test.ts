@@ -81,7 +81,7 @@ test('an explicit range can be suggested while one publication date and private 
 
 test('a human translation request fills language, and suggestion labels never reach execution', () => {
   const request = 'Harbor Clinic reports clinic service in Seattle. Assess the service and translate the report to French.';
-  const mission: Mission = { ...emptyMission, description: request, intake: { axiomEnabled: false, draft: request } };
+  const mission: Mission = { ...emptyMission,features:{evidence:true},sourceScope:{mode:'selected',sources:['web'],explicit:true}, description: request, intake: { axiomEnabled: false, draft: request } };
   const qualification = groundQualification({ descriptors: { who: null, what: null, when: null, where: null, why: null }, objective: request, objectiveQuote: request, answer: 'Confirm the request.' }, mission);
   const filled = applyChatPrefill(mission, qualification.chatUpdates);
   assert.equal(filled.name, 'Harbor Clinic — clinic service');
@@ -153,10 +153,12 @@ test('detected cues say when the threshold is met and which cues are still missi
   assert.match(shown.when?.value ?? '', /2024-01-01 to 2024-12-31/);
   assert.equal(shown.why ?? null, null);
   const qualified = groundQualification({ descriptors: { who: null, what: null, when: null, where: null, why: null }, objective: null, objectiveQuote: null, answer: 'Confirm the request.' }, filled);
-  assert.equal(qualified.ready, true);
+  assert.equal(qualified.ready, false);
+  assert.equal(qualified.count, 4);
+  assert.equal(qualified.objective, null);
   assert.equal(qualified.missing.includes('why'), true);
   const noise = 'qxv zlp wqrm bltt nprx kldf mwxz plkd qwxv extra words';
   const poisoned = { ...filled, focus: ['Documents' as const], intake: { ...filled.intake, axiomEnabled: false, draft: noise } };
   assert.equal(executionRequestText(poisoned), noise);
-  assert.throws(() => localMissionInput(poisoned), /coherent objective/);
+  assert.throws(() => localMissionInput({...poisoned,features:{evidence:true},sourceScope:{mode:'selected',sources:['web'],explicit:true}}), /coherent objective/);
 });

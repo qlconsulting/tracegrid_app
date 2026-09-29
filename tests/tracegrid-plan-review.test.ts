@@ -73,11 +73,11 @@ test('an in-scope replacement increments the version, invalidates stale acceptan
   if(process.env.PLAN_REVIEW_REVISED_FILE)writeFileSync(process.env.PLAN_REVIEW_REVISED_FILE,JSON.stringify(revised));
 });
 
-test('out-of-scope chat and disguised unauthorized candidates leave the existing plan intact',async()=>{
+test('unsupported candidates ask for clarification and prevent acceptance of the stale proposal',async()=>{
   for(const variant of ['outside','source','tool']) {
     const env=planEnvironment((phase,payload)=>phase==='plan-review'?{action:variant==='outside'?'decline':'revise',scope:variant==='outside'?'outside':'within',message:'Requested source is outside the selected Web scope.',plan:variant==='outside'?null:{...payload.currentPlan,tasks:payload.currentPlan.tasks.map((task:any)=>({...task,...(variant==='source'?{sources:['facebook']}:{toolId:'invented-tool'})}))}}:undefined);
     const id=await beginReview(env),old=(await toReview(env,id)).planReview!;const view=await env.service.discuss(ownerCaller,id,randomUUID(),old.revision,old.digest,'Search Facebook using an unapproved provider.',owner);
-    assert.equal(view.execution,'plan-review');assert.equal(view.planReview!.digest,old.digest);assert.deepEqual(view.planReview!.plan,old.plan);assert.match(view.planReview!.messages.at(-1)!.text,/unchanged/);assert.equal(env.calls,0);
+    assert.equal(view.execution,'plan-review');assert.equal(view.planReview!.digest,old.digest);assert.deepEqual(view.planReview!.plan,old.plan);assert.match(view.planReview!.messages.at(-1)!.text,/\?/);assert.equal(view.planReview!.pending?.kind,'clarification');await assert.rejects(()=>acceptReview(env,id),{status:409});assert.equal(env.calls,0);
     await env.service.discuss(ownerCaller,id,randomUUID(),old.revision,old.digest,'Explain the boundary again.',owner);
     assert.equal(env.generations.filter(item=>item.phase==='plan-review').length,2);assert(!env.learning.entries.some(entry=>entry.method.family==='conductor:plan-review'&&entry.outcome==='failure'),'An ordinary declined change must not poison future plan discussion');
   }

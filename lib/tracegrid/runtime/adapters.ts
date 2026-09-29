@@ -1,3 +1,8 @@
+import { blitzReelsConnection, BLITZREELS_ACCOUNT_PROBE, BLITZREELS_PROBE_ARGUMENTS, mcpCatalogProvider } from '../blitzreels-provider';
+import { providerAccountTool, PROVIDER_ACCOUNT_RULE } from '../provider-account-tools';
+import { assertMediaOperation, constrainMediaTool } from '../media-mcp-policy';
+import { scholarlyXml } from './scholarly-response';
+import { researchApiProbe } from '../research-provider-contracts';
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ErrorCode } from "@modelcontextprotocol/sdk/types.js";
@@ -87,9 +92,10 @@ export function createAdapters(options: {
         const title = String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160);
         const detail = String(sanitize(tool.description ?? '', secrets)).slice(0, 500);
         if (detail) details.set(tool.name, detail);
-        tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title, inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
+        const accountTool = providerAccountTool({remoteName:tool.name,title,inputSchema}, String(sanitize(tool.description ?? '', secrets)));
+        tools.push(constrainMediaTool(connection, { id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title, inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available, ...(accountTool ? {administratorOnly:true} : {}) }));
       }
-      if (!result.nextCursor) return selectProviderTools(connection.providerId, tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
+      if (!result.nextCursor) return selectProviderTools(mcpCatalogProvider(connection), tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
       if (seen.has(result.nextCursor)) throw new RuntimeFailure("tool_unavailable", "The MCP server repeated a pagination cursor.");
       seen.add(result.nextCursor);
       cursor = result.nextCursor;
@@ -97,9 +103,25 @@ export function createAdapters(options: {
     throw new RuntimeFailure("tool_unavailable", "The MCP catalog requires more than the supported 20 discovery pages.");
   }
   const mcp: ToolAdapter = {
-    check: connection => withMcp(connection, async (client, secrets) => ({ tools: await discover(client, connection, secrets), server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } })),
+    check: connection => withMcp(connection, async (client, secrets) => {
+      const tools = await discover(client, connection, secrets);
+      if (blitzReelsConnection(connection)) {
+        const probe = tools.find(tool => tool.remoteName === BLITZREELS_ACCOUNT_PROBE && tool.available && tool.administratorOnly && tool.effect === 'read');
+        if (!probe) throw new RuntimeFailure('tool_unavailable', 'BlitzReels did not expose its reviewed workspace authorization check.', 409);
+        validateArguments(probe.inputSchema, BLITZREELS_PROBE_ARGUMENTS);
+        await options.vault.resolve(directProviderConnection(connection).credential);
+        const result = await client.callTool({ name: BLITZREELS_ACCOUNT_PROBE, arguments: BLITZREELS_PROBE_ARGUMENTS }, undefined, { timeout: 10000 });
+        if (result.isError || result._meta?.['mcp/www_authenticate']) throw new RuntimeFailure('authentication_required', 'BlitzReels requires a valid workspace-authorized OAuth access token. Its public catalog does not establish account access.', 401);
+        const structured = result.structuredContent;
+        assertSuccessfulResponse(structured);
+        if (structured && typeof structured === 'object' && 'result' in structured) assertSuccessfulResponse(structured.result);
+      }
+      return { tools, server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } };
+    }),
     execute: async (connection, tool, args, permit) => {
-      const definition = providerDefinition(connection.providerId ?? '');
+      if (providerAccountTool(tool) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
+      await assertMediaOperation(connection, tool, args);
+      const definition = providerDefinition(mcpCatalogProvider(connection) ?? '');
       if (definition?.blockedRemoteNames?.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This provider tool is not registered in TraceGrid.', 409);
       if (definition?.blockedArguments?.some(name => Object.hasOwn(args, name))) throw new RuntimeFailure('invalid_arguments', 'This provider argument could redirect the request or its credential and is refused.', 400);
       return withMcp(connection, async (client, secrets) => {
@@ -107,21 +129,23 @@ export function createAdapters(options: {
       const allowed = definition?.allowedRemoteNames;
       if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
       if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed tools.', 409);
-      const actual = selectProviderTools(connection.providerId, await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
+      const actual = selectProviderTools(mcpCatalogProvider(connection), await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
+      if (actual && providerAccountTool(actual) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
       const reviewedUpdate = actual && reviewedPublicPageRead(connection,tool,args) && reviewedPublicPageRead(connection,actual,args);
       if (!actual?.available || actual.id !== tool.id || actual.schemaDigest !== tool.schemaDigest && !reviewedUpdate) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
       validateArguments(actual.inputSchema, args);
       // Discovery may take time; re-check both the app credential and task grant at dispatch.
-      await options.vault.resolve(connection.credential);
+      await options.vault.resolve(directProviderConnection(connection).credential);
       await permit.beforeDispatch();
       const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
       if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
-      return { data: result, secretValues: secrets, executedSchemaDigest: actual.schemaDigest };
+      return { data: result, secretValues: secrets, executedSchemaDigest: actual.schemaDigest, ...(providerAccountTool(actual) ? {administratorOnly:true as const} : {}) };
       }, permit.signal, reviewedPublicPageRead(connection,tool,args) ? 60000 : 30000);
     },
   };
 
   async function apiCall(connection: Connection, tool: ToolDefinition, args: JsonObject, permit?: ExecutionPermit): Promise<AdapterResult> {
+    if (permit && providerAccountTool(tool) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
     if (connection.transport !== "https-json" || !tool.api) throw new RuntimeFailure("tool_unavailable", "This API tool does not have a registered HTTPS operation.");
     if (connection.credential.kind === 'worker') {
       const declared = providerApiTools(connection.credential.provider).find(item => item.remoteName === tool.remoteName);
@@ -140,6 +164,9 @@ export function createAdapters(options: {
     const url = new URL(path, connection.endpoint);
     if (url.origin !== new URL(connection.endpoint).origin) throw new RuntimeFailure("destination_blocked", "The tool cannot change the connection origin.");
     for (const key of tool.api.queryKeys) if (args[key] !== undefined) {
+      if(connection.providerId==='brave-search-api'&&Array.isArray(args[key])&&['goggles','result_filter'].includes(key)){
+        const values=args[key] as string[];if(key==='goggles')for(const value of values)url.searchParams.append(key,value);else url.searchParams.set(key,values.join(','));continue;
+      }
       if (typeof args[key] === "object") throw new RuntimeFailure("invalid_arguments", "Registered query arguments must be scalar values.", 400);
       url.searchParams.set(tool.api.queryNames?.[key] ?? key, String(args[key]));
     }
@@ -148,22 +175,57 @@ export function createAdapters(options: {
     const network = await transportFor(connection, credential.headers);
     try {
       await permit?.beforeDispatch();
-      const response = await network.fetch(url, { signal: permit?.signal, method: tool.api.method, headers: { Accept: "application/json", ...(tool.api.sendJsonBody ? { "Content-Type": "application/json" } : {}) }, body: tool.api.sendJsonBody ? JSON.stringify(bodyArgs) : undefined });
+      const xmlProvider=connection.providerId==='arxiv-api'||connection.providerId==='springer-openaccess-api'&&tool.remoteName==='full-text';
+      const accept=xmlProvider?'application/atom+xml, application/xml, text/xml':'application/json';
+      const response = await network.fetch(url, { signal: permit?.signal, method: tool.api.method, headers: { Accept: accept, ...(tool.api.sendJsonBody ? { "Content-Type": "application/json" } : {}) }, body: tool.api.sendJsonBody ? JSON.stringify(bodyArgs) : undefined });
       const rawReference = response.headers.get("x-request-id") ?? response.headers.get("request-id");
       const externalRequestReference = rawReference ? String(sanitize(rawReference, credential.secretValues)).slice(0, 200) : undefined;
       if (response.status === 401 || response.status === 403) throw new RuntimeFailure("authentication_required", "The API rejected this app's credential or its scopes.", 401, externalRequestReference);
       if (!response.ok) throw new RuntimeFailure("provider_error", `The API operation returned HTTP ${response.status}.`, 502, externalRequestReference);
       const mediaType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-      const data = tool.api.method === "HEAD" ? { status: response.status }
+      let data = tool.api.method === "HEAD" ? { status: response.status }
+        : xmlProvider ? scholarlyXml(connection.providerId!,await response.text())
         : mediaType.startsWith('image/') || mediaType === 'application/pdf' ? await renderableBytes(response, mediaType, credential.secretValues)
         : mediaType.startsWith('text/') ? { mediaType: 'text/plain', text: await response.text() }
         : await response.json();
       assertSuccessfulResponse(data, externalRequestReference);
+      if(connection.providerId==='brave-search-api'){
+        if(!data||typeof data!=='object'||(!Array.isArray(data.results)&&!data.web&&!data.query))throw new RuntimeFailure('provider_error','Brave did not return a search response.',502);
+        const results=Array.isArray(data.results)?data.results:['web','news','videos','faq','discussions','locations','infobox'].flatMap(name=>Array.isArray(data[name]?.results)?data[name].results:[]);
+        const places=tool.remoteName==='place-search'?['cities','countries','regions','neighborhoods','addresses','streets'].flatMap(name=>Array.isArray(data[name])?data[name].map((item:Record<string,unknown>)=>({...item,title:item.title??item.name})):[]):[];
+        data={...data,recordType:'search-results',description:'Search results contain excerpts and metadata; full source content has not been retrieved.',results:[...results,...places]};
+      }
+      if(connection.providerId==='springer-meta-api'||connection.providerId==='springer-openaccess-api'){
+        data=sanitize(data,credential.secretValues);
+        if(!xmlProvider){
+          if(!data||typeof data!=='object'||!('records' in data)||!Array.isArray(data.records))throw new RuntimeFailure('provider_error','The publisher did not return publication metadata.',502);
+          data={...data,recordType:'publication-metadata',results:data.records.map((record:Record<string,unknown>)=>({...record,summary:record.abstract??''}))};
+        }
+      }
       return { data, secretValues: credential.secretValues, externalRequestReference };
     } finally { await network.close(); }
   }
   const api: ToolAdapter = {
     async check(connection, tools) {
+      if (connection.credential.kind === 'worker' && connection.credential.provider === NATIVE_FACT_CHECK.providerId) {
+        const search = tools.find(tool => tool.connectionId === connection.id && tool.available && tool.remoteName === NATIVE_FACT_CHECK.remoteName);
+        if (!search) throw new RuntimeFailure('tool_unavailable', 'Register the reviewed Google Fact Check claim search before checking this connection.');
+        await apiCall(connection, search, { ...NATIVE_FACT_CHECK_PROBE });
+        return { tools };
+      }
+      if(connection.providerId==='brave-search-api'){
+        const tool=tools.find(item=>item.connectionId===connection.id&&item.available&&item.remoteName==='web-search');
+        if(!tool)throw new RuntimeFailure('tool_unavailable','The reviewed Brave web search is unavailable.',409);
+        await apiCall(connection,tool,{q:'Brave Search',count:1,text_decorations:false});return{tools};
+      }
+      if(connection.credential.kind==='worker'&&connection.providerId==='keenable-api'){
+        const provider=providerDefinition('keenable-mcp')!;
+        const probe:Connection={...connection,providerId:provider.id,kind:'mcp',transport:'streamable-http',endpoint:provider.endpoint,credential:{kind:'worker',alias:connection.id,audience:provider.endpoint,provider:provider.id}};
+        await withMcp(probe,async(client,secrets)=>{const discovered=await discover(client,probe,secrets);if(!discovered.some(tool=>tool.available))throw new RuntimeFailure('tool_unavailable','No usable research tools were discovered.',409);});
+        return{tools};
+      }
+      const researchProbe=researchApiProbe(connection.providerId??'');
+      if(researchProbe){const tool=tools.find(item=>item.connectionId===connection.id&&item.available&&item.remoteName===researchProbe.name);if(!tool)throw new RuntimeFailure('tool_unavailable','The reviewed scholarly probe is unavailable.',409);await apiCall(connection,tool,researchProbe.arguments);return{tools};}
       if (connection.credential.kind === 'worker' && connection.credential.provider === 'rtrvr-api') {
         const credential = await options.vault.resolve(connection.credential);
         const origins = typeof options.allowedOrigins === 'function' ? await options.allowedOrigins() : options.allowedOrigins;

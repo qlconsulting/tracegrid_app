@@ -1,0 +1,944 @@
+[
+  {
+    "remoteName": "list-linkedin-accounts",
+    "title": "List connected LinkedIn accounts (lightweight + searchable)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": true,
+    "api": {
+      "method": "GET",
+      "path": "/linkedin/accounts",
+      "queryKeys": [
+        "q"
+      ],
+      "sendJsonBody": false
+    }
+  },
+  {
+    "remoteName": "search-companies",
+    "title": "Search LinkedIn companies",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use for the search. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Search keywords for company name or description (used for regular LinkedIn search)",
+          "maxLength": 2000
+        },
+        "count": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Total number of results to return. Pages are walked internally to reach it — see the rate-limit note."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Row offset to start from (0-indexed). Need not land on a page boundary."
+        },
+        "filters": {
+          "type": "object",
+          "description": "Optional filters to narrow down search results",
+          "properties": {
+            "locationId": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "maxItems": 100
+                }
+              ]
+            },
+            "industry": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "companySize": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E",
+                  "F",
+                  "G",
+                  "H",
+                  "I"
+                ],
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/companies",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "get-company-details",
+    "title": "Get company details",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "companyId"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "companyId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "LinkedIn company ID from search results or company page URL",
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/companies/details",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "search-groups",
+    "title": "Search LinkedIn groups",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use for the search. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Search keywords for group name or description",
+          "maxLength": 2000
+        },
+        "count": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Number of results to return per page"
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Pagination offset (0-indexed)"
+        },
+        "filters": {
+          "type": "object",
+          "description": "Optional filters to narrow down search results",
+          "properties": {},
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/groups",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "get-group-details",
+    "title": "Get group details",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "groupId"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "LinkedIn group ID from search results or group page URL",
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/groups/details",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "search-people",
+    "title": "Search LinkedIn people",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use for the search. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Search keywords for name, title, company, or skills",
+          "maxLength": 2000
+        },
+        "count": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Number of results to return per page"
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Pagination offset (0-indexed)"
+        },
+        "filters": {
+          "type": "object",
+          "description": "Optional filters to narrow down search results",
+          "properties": {
+            "firstName": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "lastName": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "company": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "school": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "locationId": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "geoUrn": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "industry": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "connectionDegree": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "F",
+                  "S",
+                  "O"
+                ],
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "currentCompanyIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "pastCompanyIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "schoolIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "profileLanguage": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "serviceCategories": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "openToVolunteer": {
+              "type": "boolean"
+            },
+            "connectionOf": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "followerOf": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/people",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "search-people-v2",
+    "title": "Search LinkedIn people (V2 - with auto-pagination)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Search keywords for name, title, company, or skills",
+          "maxLength": 2000
+        },
+        "count": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Total number of results to return. API will automatically paginate through LinkedIn pages (each page ~10 results) to collect this many."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Starting offset (0-indexed). Used to calculate which page to start from."
+        },
+        "filters": {
+          "type": "object",
+          "description": "Optional filters to narrow down search results",
+          "properties": {
+            "connectionDegree": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "F",
+                  "S",
+                  "O"
+                ],
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "geoUrn": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "firstName": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "lastName": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "company": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "school": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "currentCompanyIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "pastCompanyIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "industry": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "schoolIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "profileLanguage": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "serviceCategories": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "openToVolunteer": {
+              "type": "boolean"
+            },
+            "connectionOf": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "followerOf": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/people/v2",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "search-people-alias",
+    "title": "Search LinkedIn people (alias)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use for the search. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Search keywords for name, title, company, or skills",
+          "maxLength": 2000
+        },
+        "count": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Number of results to return per page"
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Pagination offset (0-indexed)"
+        },
+        "filters": {
+          "type": "object",
+          "description": "Optional filters to narrow down search results",
+          "properties": {
+            "firstName": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "lastName": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "company": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "school": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "locationId": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "geoUrn": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "industry": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "connectionDegree": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "F",
+                  "S",
+                  "O"
+                ],
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "currentCompanyIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "pastCompanyIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "schoolIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "profileLanguage": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "serviceCategories": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "openToVolunteer": {
+              "type": "boolean"
+            },
+            "connectionOf": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "followerOf": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/people/search",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "search-geo-locations",
+    "title": "Search geo locations",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "keywords"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use for the search. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Location name to search for (e.g., \"San Francisco\", \"United States\", \"London\")",
+          "maxLength": 2000
+        },
+        "countryCodes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "description": "Limit results to specific countries using ISO country codes (e.g., [\"US\", \"GB\"])",
+          "maxItems": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/geo",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "search-posts-v2",
+    "title": "Search LinkedIn posts (V2 - with auto-pagination)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "description": "Search keywords for post content",
+          "maxLength": 2000
+        },
+        "count": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Total number of posts to return. API will automatically paginate (10 per page) to collect this many."
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Starting offset (0-indexed) for pagination."
+        },
+        "exactSearch": {
+          "type": "boolean",
+          "description": "When true (default), the keyword is wrapped in double quotes for an exact-phrase match. Set to false for a broader search that also matches individual terms."
+        },
+        "filters": {
+          "type": "object",
+          "description": "Optional filters to narrow down search results",
+          "properties": {
+            "sortBy": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "date_posted"
+              ],
+              "maxLength": 2000
+            },
+            "datePosted": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "past-24h",
+                  "past-week",
+                  "past-month"
+                ],
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "contentType": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "images",
+                  "videos",
+                  "documents",
+                  "articles"
+                ],
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "postedBy": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "first",
+                  "followed"
+                ],
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "fromMember": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "fromOrganization": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "mentionsMember": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "mentionsOrganization": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "authorCompany": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "authorIndustry": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            },
+            "authorJobTitle": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "maxItems": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/posts/v2",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "search-schools",
+    "title": "Search schools",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "keywords"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use for the search. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "minLength": 1,
+          "description": "School name to search for (e.g., \"Stanford\", \"Pune\", \"MIT\")",
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/schools",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  },
+  {
+    "remoteName": "search-service-categories",
+    "title": "Search service categories",
+    "inputSchema": {
+      "type": "object",
+      "required": [
+        "keywords"
+      ],
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "description": "LinkedIn account ID to use for the search. If not provided, uses the default account.",
+          "maxLength": 2000
+        },
+        "keywords": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Service category name to search for (e.g., \"Fina\", \"Marketing\", \"Accounting\")",
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false
+    },
+    "effect": "read",
+    "approvedForHarmlessTest": false,
+    "api": {
+      "method": "POST",
+      "path": "/linkedin/search/service-categories",
+      "queryKeys": [],
+      "sendJsonBody": true
+    }
+  }
+]
