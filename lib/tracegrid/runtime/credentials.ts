@@ -6,7 +6,7 @@ import { TRACEGRID_APP_ID } from "../access-policy";
 import { RuntimeFailure, type Credential, type CredentialVault } from "./contracts";
 import { aliasSchema } from "./validation";
 import { deadline } from "./sanitize";
-import { createMcpTokenCipher } from "./mcp-token";
+import { createMcpTokenCipher, normalizeAccessToken } from "./mcp-token";
 import { providerDefinition, directProviderAuth, keylessProvider, providerSecretAlias } from '../provider-catalog';
 
 const bindingsSchema = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.enum(["secret", "connection"]), credential: z.object({ missing: z.boolean().optional() }).nullable().optional() }).passthrough()) });
@@ -55,8 +55,10 @@ export class TeableCredentialVault implements CredentialVault {
         }
         const value = process.env[alias];
         if (secrets.find(grant => grant.alias === alias)?.credential?.missing || !value?.trim() || /[\r\n]/.test(value)) throw new RuntimeFailure('authentication_required', 'The granted secret is not available in this app runtime. Refresh the managed environment.', 401);
-        const authorization = credential.provider === 'fuse-api' ? `Basic ${Buffer.from(`${value}:`).toString('base64')}` : `Bearer ${value}`;
-        return { headers: {[auth.header]: auth.header === 'Authorization' ? authorization : value}, secretValues: credential.provider === 'fuse-api' ? [value, authorization.slice(6)] : [value] };
+        const bearer = credential.provider === 'blitzreels-mcp' ? normalizeAccessToken(value) : value;
+        if (credential.provider === 'blitzreels-mcp' && /^br_(?:live|test)_/.test(bearer)) throw new RuntimeFailure('authentication_required', 'BlitzReels MCP needs an OAuth access token. Its REST workspace API key cannot replace that token.', 401);
+        const authorization = credential.provider === 'fuse-api' ? `Basic ${Buffer.from(`${value}:`).toString('base64')}` : `Bearer ${bearer}`;
+        return { headers: {[auth.header]: auth.header === 'Authorization' ? authorization : value}, secretValues: credential.provider === 'fuse-api' ? [value, authorization.slice(6)] : [...new Set([value, bearer])] };
       }
       throw new RuntimeFailure('authentication_required', 'This provider has no reviewed app-secret mapping. An administrator must complete its direct connection setup.', 401);
     }

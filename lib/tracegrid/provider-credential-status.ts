@@ -32,10 +32,10 @@ export function providerCredentialStatus(provider: ProviderDefinition, connectio
     const selectedAlias = providerSecretAlias(provider.id, inventory.grantedSecrets);
     if (selectedAlias) {
       if (!inventory.availableSecrets.includes(selectedAlias)) return { ...base, selectedAlias, state: 'runtime-unavailable', label: 'Granted · runtime update needed', detail: `${selectedAlias} is granted but unavailable in this running app. Refresh the managed environment and check the published deployment before testing.`, canTest: false };
-      return { ...base, selectedAlias, state: 'supplied', label: 'Key supplied', detail: `${selectedAlias} is granted and available. An explicit connection test verifies whether the provider accepts it.`, canTest: true };
+      return { ...base, selectedAlias, state: 'supplied', label: provider.id === 'blitzreels-mcp' ? 'OAuth token supplied' : 'Key supplied', detail: `${selectedAlias} is granted and available. An explicit connection test verifies whether the provider accepts it.`, canTest: true };
     }
     if (auth.optional) return { ...base, state: 'optional', label: 'Optional key not supplied', detail: `The public tier needs no key. ${auth.alias} is optional for higher limits.`, canTest: true };
-    return { ...base, state: 'missing', label: 'Secret required', detail: `Grant ${aliases.join(' or ')} to this app.`, canTest: false };
+    return { ...base, state: 'missing', label: provider.id === 'blitzreels-mcp' ? 'OAuth access token required' : 'Secret required', detail: `Grant ${aliases.join(' or ')} to this app.`, canTest: false };
   }
   if (keylessProvider(provider.id)) return { ...base, state: 'not-required', label: 'No secret required', detail: 'This public endpoint does not require a secret variable.', canTest: true };
   const saved = connection?.credential.kind === 'oauth' && connection.credential.hasAccessToken === true;

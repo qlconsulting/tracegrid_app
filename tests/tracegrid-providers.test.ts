@@ -238,7 +238,7 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   assert((await store.approvedOrigins()).includes(new URL(RTRVR_CREDIT_CHECK_ENDPOINT).origin), 'rtrvr API approves its account-check host');
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
   const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
-  const blitz = registry.connections.find(item => item.providerId === 'blitzreels-mcp')!; assert.equal(blitz.endpoint, 'https://blitzreels.com/api/mcp'); assert.equal(blitz.credential.kind, 'oauth'); assert.match(blitz.error ?? '', /BlitzReels OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === blitz.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'blitzreels-mcp')!.agentIds, ['a8', 'a12']);
+  const blitz = registry.connections.find(item => item.providerId === 'blitzreels-mcp')!; assert.equal(blitz.endpoint, 'https://blitzreels.com/api/mcp'); assert.equal(blitz.credential.kind, 'worker'); assert.match(blitz.error ?? '', /app-granted/); assert.equal(registry.tools.some(tool => tool.connectionId === blitz.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'blitzreels-mcp')!.agentIds, ['a8', 'a12']);
   const pubmed = registry.connections.find(item => item.providerId === 'pubmed-mcp')!; assert.deepEqual(pubmed.credential, { kind: 'worker', alias: pubmed.id, audience: 'https://pubmed.caseyjhand.com/mcp', provider: 'pubmed-mcp' }); assert.match(pubmed.error ?? '', /no credential is needed/);
   const fbi = registry.connections.find(item => item.providerId === 'fbi-crime-mcp')!;
   assert.equal(fbi.endpoint, 'https://mcp.olyport.com/fbi-crime/mcp');
@@ -437,7 +437,7 @@ test('all Rival Ads contracts reach their exact routes, including PUT saved ads'
   for (const tool of f.tools) {
     const args = rivalAdsExamples[tool.remoteName]; assert(args, tool.remoteName);
     assert(compileInputContract(tool.inputSchema)(args), tool.remoteName);
-    await f.adapters.api.execute(f.conn, tool, args, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => { dispatches++; } });
+    await f.adapters.api.execute(f.conn, tool, args, { signal: AbortSignal.timeout(1000), ...(tool.remoteName === 'workspace' ? {administrator:true as const} : {}), beforeDispatch: async () => { dispatches++; } });
     const call = f.calls.at(-1)!; const url = new URL(call.url);
     assert.equal(url.origin, 'https://www.rivalads.io'); assert.equal(sent(call, 'Authorization'), `Bearer ${secret}`);
     if (tool.remoteName === 'save-ad') {

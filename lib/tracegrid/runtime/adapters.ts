@@ -1,3 +1,4 @@
+import { blitzReelsConnection, BLITZREELS_ACCOUNT_PROBE, BLITZREELS_PROBE_ARGUMENTS, mcpCatalogProvider } from '../blitzreels-provider';
 import { providerAccountTool, PROVIDER_ACCOUNT_RULE } from '../provider-account-tools';
 import { assertMediaOperation, constrainMediaTool } from '../media-mcp-policy';
 import { scholarlyXml } from './scholarly-response';
@@ -93,7 +94,7 @@ export function createAdapters(options: {
         const accountTool = providerAccountTool({remoteName:tool.name,title,inputSchema}, String(sanitize(tool.description ?? '', secrets)));
         tools.push(constrainMediaTool(connection, { id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title, inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available, ...(accountTool ? {administratorOnly:true} : {}) }));
       }
-      if (!result.nextCursor) return selectProviderTools(connection.providerId, tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
+      if (!result.nextCursor) return selectProviderTools(mcpCatalogProvider(connection), tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
       if (seen.has(result.nextCursor)) throw new RuntimeFailure("tool_unavailable", "The MCP server repeated a pagination cursor.");
       seen.add(result.nextCursor);
       cursor = result.nextCursor;
@@ -101,11 +102,25 @@ export function createAdapters(options: {
     throw new RuntimeFailure("tool_unavailable", "The MCP catalog requires more than the supported 20 discovery pages.");
   }
   const mcp: ToolAdapter = {
-    check: connection => withMcp(connection, async (client, secrets) => ({ tools: await discover(client, connection, secrets), server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } })),
+    check: connection => withMcp(connection, async (client, secrets) => {
+      const tools = await discover(client, connection, secrets);
+      if (blitzReelsConnection(connection)) {
+        const probe = tools.find(tool => tool.remoteName === BLITZREELS_ACCOUNT_PROBE && tool.available && tool.administratorOnly && tool.effect === 'read');
+        if (!probe) throw new RuntimeFailure('tool_unavailable', 'BlitzReels did not expose its reviewed workspace authorization check.', 409);
+        validateArguments(probe.inputSchema, BLITZREELS_PROBE_ARGUMENTS);
+        await options.vault.resolve(directProviderConnection(connection).credential);
+        const result = await client.callTool({ name: BLITZREELS_ACCOUNT_PROBE, arguments: BLITZREELS_PROBE_ARGUMENTS }, undefined, { timeout: 10000 });
+        if (result.isError || result._meta?.['mcp/www_authenticate']) throw new RuntimeFailure('authentication_required', 'BlitzReels requires a valid workspace-authorized OAuth access token. Its public catalog does not establish account access.', 401);
+        const structured = result.structuredContent;
+        assertSuccessfulResponse(structured);
+        if (structured && typeof structured === 'object' && 'result' in structured) assertSuccessfulResponse(structured.result);
+      }
+      return { tools, server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } };
+    }),
     execute: async (connection, tool, args, permit) => {
       if (providerAccountTool(tool) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
       await assertMediaOperation(connection, tool, args);
-      const definition = providerDefinition(connection.providerId ?? '');
+      const definition = providerDefinition(mcpCatalogProvider(connection) ?? '');
       if (definition?.blockedRemoteNames?.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This provider tool is not registered in TraceGrid.', 409);
       if (definition?.blockedArguments?.some(name => Object.hasOwn(args, name))) throw new RuntimeFailure('invalid_arguments', 'This provider argument could redirect the request or its credential and is refused.', 400);
       return withMcp(connection, async (client, secrets) => {
@@ -113,13 +128,13 @@ export function createAdapters(options: {
       const allowed = definition?.allowedRemoteNames;
       if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
       if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed tools.', 409);
-      const actual = selectProviderTools(connection.providerId, await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
+      const actual = selectProviderTools(mcpCatalogProvider(connection), await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
       if (actual && providerAccountTool(actual) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
       const reviewedUpdate = actual && reviewedPublicPageRead(connection,tool,args) && reviewedPublicPageRead(connection,actual,args);
       if (!actual?.available || actual.id !== tool.id || actual.schemaDigest !== tool.schemaDigest && !reviewedUpdate) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
       validateArguments(actual.inputSchema, args);
       // Discovery may take time; re-check both the app credential and task grant at dispatch.
-      await options.vault.resolve(connection.credential);
+      await options.vault.resolve(directProviderConnection(connection).credential);
       await permit.beforeDispatch();
       const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
       if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);

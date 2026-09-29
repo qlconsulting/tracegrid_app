@@ -1,0 +1,4097 @@
+[
+  {
+    "name": "content_performance_list",
+    "title": "Read Published Content Performance",
+    "description": "Read bounded existing provider-reported engagement in the selected workspace, sorted by views. Returns source title, caption, published date and views/likes/comments/shares/saves. Does not import new data, start monitoring or infer attributable leads, sales or revenue.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "platform": {
+          "default": "all",
+          "type": "string",
+          "enum": [
+            "all",
+            "youtube",
+            "instagram",
+            "facebook",
+            "tiktok"
+          ]
+        },
+        "range": {
+          "default": "30d",
+          "type": "string",
+          "enum": [
+            "7d",
+            "30d",
+            "90d",
+            "all"
+          ]
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "search": {
+          "default": "",
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "workspaceId",
+        "platform",
+        "range",
+        "limit",
+        "offset",
+        "search"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "video_storyboard_get",
+    "title": "Review Video Storyboard",
+    "description": "Read one authorized storyboard revision, its scene and reference previews, estimate, approvals and bounded polling guidance. Refreshes signed previews. Complete means the editable timeline is assembled; use exports_start and exports_list for a downloadable MP4.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID string."
+        },
+        "revisionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "projectId",
+        "revisionId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "recording_sets_list",
+    "title": "List Synchronized Recordings",
+    "description": "Read bounded camera and screen recording sets in the selected workspace with status, duration and alignment warnings.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "collecting_assets",
+                "analyzing",
+                "finalizing",
+                "ready",
+                "failed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "workspaceId",
+        "status",
+        "limit",
+        "offset"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "recording_sets_get",
+    "title": "Inspect Synchronized Recording",
+    "description": "Read one camera and screen recording set, its primary speaker, content windows, alignment and warnings. Separate audio-only tracks are not supported.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recordingSetId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "recordingSetId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "clip_share_publish",
+    "title": "Publish a Clip Review Link",
+    "description": "Make the selected source video's clip page public with reviewed title, description and explicit download permission. Requires confirmPublicSharing=true from the user. Returns the verified public URL; no social network post is made.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        },
+        "assetId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID string."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "default": "",
+          "type": "string",
+          "maxLength": 500
+        },
+        "allowDownloads": {
+          "type": "boolean"
+        },
+        "confirmPublicSharing": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "workspaceId",
+        "idempotencyKey",
+        "assetId",
+        "title",
+        "description",
+        "allowDownloads",
+        "confirmPublicSharing"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "projects_list",
+    "title": "List Projects",
+    "description": "List the user's BlitzReels projects with status, duration, and basic metadata.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "number",
+          "description": "Maximum number of projects to return (1-50)",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "type": "number",
+          "description": "Project offset.",
+          "default": 0,
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "archived",
+            "all"
+          ],
+          "description": "Filter by project status",
+          "default": "active"
+        },
+        "search": {
+          "type": "string",
+          "description": "Search projects by name"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Optional workspace ID. Defaults to the user's default workspace. UUID string.",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "type": "string"
+              },
+              "lastExportAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "durationSeconds": {
+                "type": "number"
+              },
+              "clipCount": {
+                "type": "number"
+              },
+              "thumbnailUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "exporting",
+                  "needs_captions",
+                  "processing",
+                  "failed"
+                ]
+              },
+              "projectUrl": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "updatedAt",
+              "lastExportAt",
+              "durationSeconds",
+              "clipCount",
+              "thumbnailUrl",
+              "status",
+              "projectUrl"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "bounds": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "number"
+            },
+            "maxLimit": {
+              "type": "number"
+            },
+            "offset": {
+              "type": "number"
+            },
+            "total": {
+              "type": "number"
+            },
+            "returned": {
+              "type": "number"
+            },
+            "hasMore": {
+              "type": "boolean"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "limit",
+            "maxLimit",
+            "offset",
+            "total",
+            "returned",
+            "hasMore",
+            "truncated"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "projects",
+        "bounds"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ],
+      "ui": {
+        "resourceUri": "ui://widget/projects.html"
+      }
+    }
+  },
+  {
+    "name": "projects_get",
+    "title": "Get Project",
+    "description": "Get details for one BlitzReels project, including timeline summary, clips, captions, and current recovery state with an app path and next read tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "The project ID to get details for. UUID string.",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "projects_inspect",
+    "title": "Inspect Project",
+    "description": "Read bounded project context for editing, including timeline items, media assets, transcripts, captions, and stable IDs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "Project UUID. UUID string.",
+          "format": "uuid"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "assets",
+            "timeline",
+            "transcript",
+            "full"
+          ],
+          "description": "Bounded project context view to return.",
+          "default": "timeline"
+        },
+        "search": {
+          "type": "string",
+          "description": "Optional media search when mode is assets or full."
+        },
+        "assetLimit": {
+          "type": "integer",
+          "description": "Maximum media assets to return (1-50).",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "assetOffset": {
+          "type": "integer",
+          "description": "Media asset offset.",
+          "minimum": 0
+        },
+        "timelineLimit": {
+          "type": "integer",
+          "description": "Maximum timeline items to return (1-1000).",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "timelineOffset": {
+          "type": "integer",
+          "description": "Timeline item offset.",
+          "minimum": 0
+        },
+        "transcriptLimit": {
+          "type": "integer",
+          "description": "Maximum transcript segments to return (1-500).",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "transcriptOffset": {
+          "type": "integer",
+          "description": "Transcript segment offset.",
+          "minimum": 0
+        },
+        "captionWordLimit": {
+          "type": "integer",
+          "description": "Maximum caption words to return (1-2000).",
+          "minimum": 1,
+          "maximum": 2000
+        },
+        "captionWordOffset": {
+          "type": "integer",
+          "description": "Caption word offset.",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "assets",
+            "timeline",
+            "transcript",
+            "full"
+          ]
+        },
+        "data": {
+          "type": "object"
+        },
+        "bounds": {
+          "type": "object",
+          "properties": {
+            "collections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "offset": {
+                    "type": "number"
+                  },
+                  "limit": {
+                    "type": "number"
+                  },
+                  "total": {
+                    "type": "number"
+                  },
+                  "returned": {
+                    "type": "number"
+                  },
+                  "hasMore": {
+                    "type": "boolean"
+                  },
+                  "truncated": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "offset",
+                  "limit",
+                  "total",
+                  "returned",
+                  "hasMore",
+                  "truncated"
+                ]
+              }
+            }
+          },
+          "required": [
+            "collections"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "data",
+        "bounds"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "exports_list",
+    "title": "List Exports",
+    "description": "List exports with render status and progress. Completed exports include a signed download URL. Pass exportId to return one export.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "description": "Filter exports by project ID. UUID string.",
+          "format": "uuid"
+        },
+        "exportId": {
+          "type": "string",
+          "description": "Return only this export, including its signed download URL when the render is complete. UUID string.",
+          "format": "uuid"
+        },
+        "limit": {
+          "type": "number",
+          "description": "Maximum exports to return when exportId is absent (1-50).",
+          "default": 20,
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "type": "number",
+          "description": "Export offset when exportId is absent.",
+          "default": 0,
+          "minimum": 0
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Optional workspace ID when projectId is not provided. Defaults to the user's default workspace. UUID string.",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "exports": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "bounds": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "number"
+            },
+            "maxLimit": {
+              "type": "number"
+            },
+            "offset": {
+              "type": "number"
+            },
+            "total": {
+              "type": "number"
+            },
+            "returned": {
+              "type": "number"
+            },
+            "hasMore": {
+              "type": "boolean"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "limit",
+            "maxLimit",
+            "offset",
+            "total",
+            "returned",
+            "hasMore",
+            "truncated"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "exports",
+        "bounds"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "exports_caption_track_get",
+    "title": "Read Export Caption Track",
+    "description": "Read a WebVTT caption track from the completed export's immutable canonical speech snapshot, preserving the actual export trims. Returns unavailable for older exports or unverified speech; never fabricates captions from titles or current edited timelines.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exportId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID string."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "exportId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "editor_snapshot_get",
+    "title": "Read Editor Snapshot",
+    "description": "Read the current revision, stable timeline IDs, captions, style and bounded media context before a precise revision. Signed media links are refreshed by reading again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID string."
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "expectedRevision": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "workspaceId",
+        "projectId",
+        "offset",
+        "limit",
+        "expectedRevision"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "clips_candidates_list",
+    "title": "Review Clip Candidates",
+    "description": "Read existing suggested moments with source ranges, hooks, transcript excerpts and thumbnails before producing videos. Results are bounded; this does not generate suggestions or render clips.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assetId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID string."
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "workspaceId",
+        "assetId",
+        "limit",
+        "offset"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "captions_words_list",
+    "title": "Read Caption Words",
+    "description": "Read bounded editable caption words and stable word IDs for one project, optionally matching text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID string."
+        },
+        "matchText": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "workspaceId",
+        "projectId",
+        "matchText",
+        "limit",
+        "offset"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "workspaces_list",
+    "title": "List Workspaces",
+    "description": "List bounded workspaces the connected user belongs to, with their role and default workspace. Selecting a workspace for the task does not change account defaults.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "limit",
+        "offset"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "workspace_context_save",
+    "title": "Save Reviewed Business Context",
+    "description": "Save the user-reviewed business name, audience, offer, conversion goal, tone, protected vocabulary and editorial preferences for the selected workspace. Requires workspace settings permission and confirmReviewed=true; changes future assistant guidance, preserving existing projects. Pronunciation notes guide script drafting; they do not retime or replace source speech.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        },
+        "brandName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 160
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "audience": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "offer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "conversionGoal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tone": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 240
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "editorialPreferences": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "purpose": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "authority",
+                        "education",
+                        "product_demo",
+                        "lead_generation"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "preferredLanguage": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 40
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "avoidTerms": {
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "pronunciationNotes": {
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "term": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "pronunciation": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 160
+                      }
+                    },
+                    "required": [
+                      "term",
+                      "pronunciation"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "purpose",
+                "preferredLanguage",
+                "avoidTerms",
+                "pronunciationNotes"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "protectedWords": {
+          "maxItems": 40,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "confirmReviewed": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "workspaceId",
+        "idempotencyKey",
+        "brandName",
+        "audience",
+        "offer",
+        "conversionGoal",
+        "tone",
+        "editorialPreferences",
+        "protectedWords",
+        "confirmReviewed"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "media_list",
+    "title": "List Media",
+    "description": "List media files in user's library (videos, audio, images)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "assetType": {
+          "type": "string",
+          "enum": [
+            "video",
+            "audio",
+            "image",
+            "all"
+          ],
+          "description": "Filter by asset type",
+          "default": "all"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Maximum number of assets to return (1-50)",
+          "default": 20
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Media asset offset.",
+          "default": 0
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Optional workspace ID. Defaults to the user's default workspace. UUID string.",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "assets": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "bounds": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "number"
+            },
+            "maxLimit": {
+              "type": "number"
+            },
+            "offset": {
+              "type": "number"
+            },
+            "total": {
+              "type": "number"
+            },
+            "returned": {
+              "type": "number"
+            },
+            "hasMore": {
+              "type": "boolean"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "limit",
+            "maxLimit",
+            "offset",
+            "total",
+            "returned",
+            "hasMore",
+            "truncated"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "assets",
+        "bounds"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "media_transcript_get",
+    "title": "Get Media Transcript",
+    "description": "Get transcript summary metadata or a bounded window of transcription segments for a video asset.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "description": "The media asset ID to get transcript for. UUID string.",
+          "format": "uuid"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "text",
+            "full"
+          ],
+          "description": "Summary returns metadata only. Text returns joined text for a bounded segment window. Full returns the bounded segment objects without duplicating their text.",
+          "default": "summary"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Maximum transcript segments to return (1-200).",
+          "default": 50
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Transcript segment offset.",
+          "default": 0
+        }
+      },
+      "required": [
+        "assetId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "transcript": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "segments": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "segmentBounds": {
+              "type": "object",
+              "properties": {
+                "limit": {
+                  "type": "number"
+                },
+                "maxLimit": {
+                  "type": "number"
+                },
+                "offset": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "returned": {
+                  "type": "number"
+                },
+                "hasMore": {
+                  "type": "boolean"
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "limit",
+                "maxLimit",
+                "offset",
+                "total",
+                "returned",
+                "hasMore",
+                "truncated"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "text",
+            "segments",
+            "segmentBounds"
+          ]
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "transcript"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "clips_presets_list",
+    "title": "List Clip Presets",
+    "description": "List available clip batch presets and their clipping/caption defaults.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "presets": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "presets"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "captions_themes_list",
+    "title": "List Caption Themes",
+    "description": "List built-in caption looks and saved caption themes available to a workspace.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Optional workspace ID. Defaults to the user's default workspace. UUID string.",
+          "format": "uuid"
+        },
+        "includeBuiltInLooks": {
+          "type": "boolean",
+          "description": "Include built-in caption looks.",
+          "default": true
+        },
+        "includeSavedThemes": {
+          "type": "boolean",
+          "description": "Include saved workspace caption themes.",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "themes": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "themes"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "media_assets_get",
+    "title": "Get Media Asset",
+    "description": "Get metadata and processing state for one media-library asset without returning transcript segments.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "description": "Media asset UUID. UUID string.",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "assetId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "asset": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "folderId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "assetType": {
+              "type": "string",
+              "enum": [
+                "video",
+                "audio",
+                "image",
+                "document"
+              ]
+            },
+            "mimeType": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "fileSizeBytes": {
+              "type": "number"
+            },
+            "durationSeconds": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "dimensionsWidth": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "dimensionsHeight": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "optimizedDimensionsWidth": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "optimizedDimensionsHeight": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "fps": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "hasAudioStream": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "processing": {
+              "type": "object"
+            },
+            "transcription": {
+              "type": "object"
+            },
+            "reframeAnalysis": {
+              "type": "object"
+            },
+            "createdAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "updatedAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "description",
+            "folderId",
+            "assetType",
+            "mimeType",
+            "fileSizeBytes",
+            "durationSeconds",
+            "dimensionsWidth",
+            "dimensionsHeight",
+            "optimizedDimensionsWidth",
+            "optimizedDimensionsHeight",
+            "fps",
+            "hasAudioStream",
+            "processing",
+            "transcription",
+            "reframeAnalysis",
+            "createdAt",
+            "updatedAt"
+          ]
+        }
+      },
+      "required": [
+        "asset"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "media_assets_preview",
+    "title": "Preview Media Asset",
+    "description": "Return one bounded JPEG as MCP image content for visual inspection. Images use the stored visual; videos use the existing thumbnail.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string",
+          "description": "Media asset UUID. UUID string.",
+          "format": "uuid"
+        },
+        "maxDimension": {
+          "type": "integer",
+          "description": "Maximum preview width or height in pixels (256-1536).",
+          "minimum": 256,
+          "maximum": 1536,
+          "default": 1024
+        }
+      },
+      "required": [
+        "assetId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "asset": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "assetType": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "assetType"
+          ]
+        },
+        "preview": {
+          "type": "object",
+          "properties": {
+            "mimeType": {
+              "type": "string"
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "byteLength": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "mimeType",
+            "width",
+            "height",
+            "byteLength"
+          ]
+        }
+      },
+      "required": [
+        "asset",
+        "preview"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "clips_create",
+    "title": "Create Clips",
+    "description": "Create a private BlitzReels clip batch from an existing asset or a user-provided video URL. Supports public social videos, Google Drive, and direct media URLs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "seriesId": {
+          "type": "string",
+          "description": "Optional Series UUID. Omitted inherits the source Series; null creates standalone clips."
+        },
+        "assetId": {
+          "type": "string",
+          "description": "Existing BlitzReels video asset ID. Provide assetId or url, not both. UUID string.",
+          "format": "uuid"
+        },
+        "url": {
+          "type": "string",
+          "description": "Video URL to import before clipping. Supports social video links, Google Drive file links, and direct video file URLs.",
+          "format": "uri"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Optional workspace ID. Defaults to the user's default workspace. UUID string.",
+          "format": "uuid"
+        },
+        "clipPresetId": {
+          "type": "string",
+          "enum": [
+            "default",
+            "high-retention",
+            "demo-focus"
+          ],
+          "description": "Clip style preset. Use high-retention for High Retention clips or demo-focus for product and screen demos.",
+          "default": "default"
+        },
+        "createSharePage": {
+          "type": "boolean",
+          "description": "Create a public showcase page where completed clips appear.",
+          "default": false
+        },
+        "autoTrimSilence": {
+          "type": "boolean",
+          "description": "Trim silence around selected moments.",
+          "default": true
+        },
+        "captionThemeId": {
+          "type": "string",
+          "description": "Saved theme UUID or built-in caption look. Omitted inherits Series defaults; null uses workspace captions."
+        },
+        "selectedAudioLanguage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Audio language track for a social-video URL, using the language reported by media_import_inspect. Null uses source default. Existing assets and direct files preserve source audio."
+        },
+        "clipCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Maximum clips requested. Available source moments and account limits can yield fewer."
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "includeIds": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "uniqueItems": true
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "excludeIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "includeIds",
+                "excludeIds"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing asset only: reviewed candidate IDs to include in order or exclude. Resolve IDs with clips_candidates_list first. Null delegates selection."
+        },
+        "durationBounds": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "minSeconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 180
+                },
+                "maxSeconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 180
+                }
+              },
+              "required": [
+                "minSeconds",
+                "maxSeconds"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Requested clip duration bounds. Selection preserves complete moments; minimum cannot exceed maximum."
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "description": "Retry key. Reuse only with identical inputs."
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "object",
+          "properties": {
+            "batch": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "assetId": {
+                  "type": "string"
+                },
+                "projectFolderId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "estimatedClipCount": {
+                  "type": "number"
+                },
+                "totalClipCount": {
+                  "type": "number"
+                },
+                "renderedCount": {
+                  "type": "number"
+                },
+                "failedCount": {
+                  "type": "number"
+                },
+                "reviewCount": {
+                  "type": "number"
+                },
+                "clipPreset": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "selectedQuality": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastErrorMessage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sourceUrl": {
+                  "type": "string"
+                },
+                "studioUrl": {
+                  "type": "string"
+                },
+                "projectFolderUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "zipDownloadUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "downloadUrlExpiresInSeconds": {
+                  "type": "number"
+                },
+                "polling": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "stage": {
+                      "type": "string"
+                    },
+                    "isTerminal": {
+                      "type": "boolean"
+                    },
+                    "shouldPoll": {
+                      "type": "boolean"
+                    },
+                    "suggestedTool": {
+                      "type": "string",
+                      "enum": [
+                        "clips_get",
+                        "clips_status_get"
+                      ]
+                    },
+                    "nextPollAfterSeconds": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "maxPollSeconds": {
+                      "type": "number"
+                    },
+                    "maxPollAttempts": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "stage",
+                    "isTerminal",
+                    "shouldPoll",
+                    "suggestedTool",
+                    "nextPollAfterSeconds",
+                    "maxPollSeconds",
+                    "maxPollAttempts"
+                  ],
+                  "additionalProperties": false
+                },
+                "clips": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "suggestionId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "projectId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "exportId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      },
+                      "downloadUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "thumbnailUrl": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "errorMessage": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "suggestionId",
+                      "projectId",
+                      "exportId",
+                      "title",
+                      "status",
+                      "downloadUrl",
+                      "thumbnailUrl",
+                      "errorMessage"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "status",
+                "assetId",
+                "projectFolderId",
+                "estimatedClipCount",
+                "totalClipCount",
+                "renderedCount",
+                "failedCount",
+                "reviewCount",
+                "clipPreset",
+                "selectedQuality",
+                "lastErrorMessage",
+                "sourceUrl",
+                "studioUrl",
+                "projectFolderUrl",
+                "zipDownloadUrl",
+                "downloadUrlExpiresInSeconds",
+                "polling",
+                "clips"
+              ],
+              "additionalProperties": false
+            },
+            "importedAssetId": {
+              "type": "string"
+            },
+            "sourceKind": {
+              "type": "string"
+            },
+            "mutationReceipt": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "completed"
+                  ]
+                },
+                "replayed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "operation",
+                "status",
+                "replayed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "batch",
+            "importedAssetId",
+            "sourceKind",
+            "mutationReceipt"
+          ],
+          "additionalProperties": false
+        },
+        "batch": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "assetId": {
+              "type": "string"
+            },
+            "projectFolderId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "estimatedClipCount": {
+              "type": "number"
+            },
+            "totalClipCount": {
+              "type": "number"
+            },
+            "renderedCount": {
+              "type": "number"
+            },
+            "failedCount": {
+              "type": "number"
+            },
+            "reviewCount": {
+              "type": "number"
+            },
+            "clipPreset": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "selectedQuality": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "lastErrorMessage": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourceUrl": {
+              "type": "string"
+            },
+            "studioUrl": {
+              "type": "string"
+            },
+            "projectFolderUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "zipDownloadUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "downloadUrlExpiresInSeconds": {
+              "type": "number"
+            },
+            "polling": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "isTerminal": {
+                  "type": "boolean"
+                },
+                "shouldPoll": {
+                  "type": "boolean"
+                },
+                "suggestedTool": {
+                  "type": "string",
+                  "enum": [
+                    "clips_get",
+                    "clips_status_get"
+                  ]
+                },
+                "nextPollAfterSeconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "maxPollSeconds": {
+                  "type": "number"
+                },
+                "maxPollAttempts": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "state",
+                "stage",
+                "isTerminal",
+                "shouldPoll",
+                "suggestedTool",
+                "nextPollAfterSeconds",
+                "maxPollSeconds",
+                "maxPollAttempts"
+              ],
+              "additionalProperties": false
+            },
+            "clips": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "suggestionId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "projectId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "exportId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "downloadUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "thumbnailUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "errorMessage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "suggestionId",
+                  "projectId",
+                  "exportId",
+                  "title",
+                  "status",
+                  "downloadUrl",
+                  "thumbnailUrl",
+                  "errorMessage"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "status",
+            "assetId",
+            "projectFolderId",
+            "estimatedClipCount",
+            "totalClipCount",
+            "renderedCount",
+            "failedCount",
+            "reviewCount",
+            "clipPreset",
+            "selectedQuality",
+            "lastErrorMessage",
+            "sourceUrl",
+            "studioUrl",
+            "projectFolderUrl",
+            "zipDownloadUrl",
+            "downloadUrlExpiresInSeconds",
+            "polling",
+            "clips"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "result",
+        "batch"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ],
+      "ui": {
+        "resourceUri": "ui://widget/clip-batch.html"
+      }
+    }
+  },
+  {
+    "name": "clips_get",
+    "title": "Get Clip Batch",
+    "description": "Get status, generated clips, render counts, and download links for a BlitzReels clip batch.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "batchId": {
+          "type": "string",
+          "description": "Clip batch ID. UUID string.",
+          "format": "uuid"
+        },
+        "workspaceId": {
+          "type": "string",
+          "description": "Optional workspace ID. Defaults to the user's default workspace. UUID string.",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "batchId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "batch": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "assetId": {
+              "type": "string"
+            },
+            "projectFolderId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "estimatedClipCount": {
+              "type": "number"
+            },
+            "totalClipCount": {
+              "type": "number"
+            },
+            "renderedCount": {
+              "type": "number"
+            },
+            "failedCount": {
+              "type": "number"
+            },
+            "reviewCount": {
+              "type": "number"
+            },
+            "clipPreset": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "selectedQuality": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "lastErrorMessage": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourceUrl": {
+              "type": "string"
+            },
+            "studioUrl": {
+              "type": "string"
+            },
+            "projectFolderUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "zipDownloadUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "downloadUrlExpiresInSeconds": {
+              "type": "number"
+            },
+            "polling": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "isTerminal": {
+                  "type": "boolean"
+                },
+                "shouldPoll": {
+                  "type": "boolean"
+                },
+                "suggestedTool": {
+                  "type": "string",
+                  "enum": [
+                    "clips_get",
+                    "clips_status_get"
+                  ]
+                },
+                "nextPollAfterSeconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "maxPollSeconds": {
+                  "type": "number"
+                },
+                "maxPollAttempts": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "state",
+                "stage",
+                "isTerminal",
+                "shouldPoll",
+                "suggestedTool",
+                "nextPollAfterSeconds",
+                "maxPollSeconds",
+                "maxPollAttempts"
+              ],
+              "additionalProperties": false
+            },
+            "clips": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "suggestionId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "projectId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "exportId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "downloadUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "thumbnailUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "errorMessage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "suggestionId",
+                  "projectId",
+                  "exportId",
+                  "title",
+                  "status",
+                  "downloadUrl",
+                  "thumbnailUrl",
+                  "errorMessage"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "status",
+            "assetId",
+            "projectFolderId",
+            "estimatedClipCount",
+            "totalClipCount",
+            "renderedCount",
+            "failedCount",
+            "reviewCount",
+            "clipPreset",
+            "selectedQuality",
+            "lastErrorMessage",
+            "sourceUrl",
+            "studioUrl",
+            "projectFolderUrl",
+            "zipDownloadUrl",
+            "downloadUrlExpiresInSeconds",
+            "polling",
+            "clips"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "batch"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ],
+      "ui": {
+        "resourceUri": "ui://widget/clip-batch.html"
+      }
+    }
+  },
+  {
+    "name": "clips_status_get",
+    "title": "Refresh Clip Progress",
+    "description": "Read one existing batch's progress, ready clips and renewed signed links without opening or remounting a review widget. Safe for bounded polling and widget refresh; does not recreate or repair clips.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "batchId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID string."
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID string."
+        }
+      },
+      "required": [
+        "batchId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "batch": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "assetId": {
+              "type": "string"
+            },
+            "projectFolderId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "estimatedClipCount": {
+              "type": "number"
+            },
+            "totalClipCount": {
+              "type": "number"
+            },
+            "renderedCount": {
+              "type": "number"
+            },
+            "failedCount": {
+              "type": "number"
+            },
+            "reviewCount": {
+              "type": "number"
+            },
+            "clipPreset": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "selectedQuality": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "lastErrorMessage": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sourceUrl": {
+              "type": "string"
+            },
+            "studioUrl": {
+              "type": "string"
+            },
+            "projectFolderUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "zipDownloadUrl": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "downloadUrlExpiresInSeconds": {
+              "type": "number"
+            },
+            "polling": {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "isTerminal": {
+                  "type": "boolean"
+                },
+                "shouldPoll": {
+                  "type": "boolean"
+                },
+                "suggestedTool": {
+                  "type": "string",
+                  "enum": [
+                    "clips_get",
+                    "clips_status_get"
+                  ]
+                },
+                "nextPollAfterSeconds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "maxPollSeconds": {
+                  "type": "number"
+                },
+                "maxPollAttempts": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "state",
+                "stage",
+                "isTerminal",
+                "shouldPoll",
+                "suggestedTool",
+                "nextPollAfterSeconds",
+                "maxPollSeconds",
+                "maxPollAttempts"
+              ],
+              "additionalProperties": false
+            },
+            "clips": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "suggestionId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "projectId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "exportId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "downloadUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "thumbnailUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "errorMessage": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "suggestionId",
+                  "projectId",
+                  "exportId",
+                  "title",
+                  "status",
+                  "downloadUrl",
+                  "thumbnailUrl",
+                  "errorMessage"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "status",
+            "assetId",
+            "projectFolderId",
+            "estimatedClipCount",
+            "totalClipCount",
+            "renderedCount",
+            "failedCount",
+            "reviewCount",
+            "clipPreset",
+            "selectedQuality",
+            "lastErrorMessage",
+            "sourceUrl",
+            "studioUrl",
+            "projectFolderUrl",
+            "zipDownloadUrl",
+            "downloadUrlExpiresInSeconds",
+            "polling",
+            "clips"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "batch"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "clips_list",
+    "title": "List Clips",
+    "description": "List bounded managed clips from the selected source or project with their current workflow state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID string."
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID string."
+        },
+        "assetId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID string."
+        },
+        "status": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 20
+        },
+        "offset": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "clips_inspect",
+    "title": "Inspect One Clip",
+    "description": "Read one managed clip's selected source range, project, workflow state and delivery information.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "UUID string."
+        },
+        "clipId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "clipId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "workflow_runs_create",
+    "title": "Create Workflow Run",
+    "description": "Create an interactive workflow run from a workflow and optional inputs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workflowId": {
+          "type": "string",
+          "description": "Workflow ID to run. UUID string.",
+          "format": "uuid"
+        },
+        "inputs": {
+          "type": "object",
+          "description": "Optional workflow input values. Omit to use workflow defaults.",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default": {}
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Optional project ID for workflows that operate on an existing project. UUID string.",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "workflowId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "generation_video_create",
+    "title": "Generate Video",
+    "description": "Queue video generation, image animation, source-video editing or character replacement into the media library. Editing accepts referenceVideoAssetIds and transformation controls, including original-audio preservation. Spends AI credits and returns a job readable with generation_jobs_get.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 5000,
+          "description": "What should happen in the shot (3-5000 characters)."
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "seedance-2.5-edit",
+            "kling-o3-standard-edit",
+            "kling-o3-pro-edit",
+            "kling-v3-standard-motion-control",
+            "kling-v3-pro-motion-control",
+            "wan-2.2-animate-replace",
+            "kling-2.1",
+            "kling-2.6-pro",
+            "kling-o1",
+            "kling-3.0",
+            "kling-o3-standard",
+            "kling-o3-pro",
+            "kling-o3-4k",
+            "kling-v3-pro",
+            "minimax-01",
+            "minimax-hailuo-02",
+            "minimax-hailuo-2.3-pro",
+            "minimax-h3-max",
+            "luma-ray-2",
+            "luma-ray-3.2",
+            "minimax-hailuo-2.3-pro-t2v",
+            "minimax-h3-max-t2v",
+            "luma-ray-3.2-t2v",
+            "veo3",
+            "veo3.1",
+            "veo3.1-fast",
+            "gemini-omni-flash-ref2v",
+            "gemini-omni-flash-edit",
+            "gemini-omni-flash",
+            "veo3-fast",
+            "gemini-omni-flash-t2v",
+            "wan-2.1",
+            "wan-2.7",
+            "wan-2.7-ref2v",
+            "wan-2.7-t2v",
+            "wan-3.0",
+            "wan-3.0-t2v",
+            "happy-horse",
+            "happy-horse-ref2v",
+            "happy-horse-t2v",
+            "pixverse-v6",
+            "pixverse-v6-t2v",
+            "krea-wan-14b-t2v",
+            "grok-imagine",
+            "grok-imagine-t2v",
+            "seedance-2.0-pro",
+            "seedance-2.5",
+            "seedance-2.0-pro-fast",
+            "seedance-2.0-ref2v",
+            "seedance-2.0-ref2v-fast",
+            "seedance-2.0-pro-t2v",
+            "seedance-2.5-t2v",
+            "seedance-2.0-pro-fast-t2v",
+            "seedance-1.5-pro",
+            "seedance-1.5-pro-t2v",
+            "seedance-1.0-pro",
+            "seedance-1.0-pro-t2v",
+            "seedance-1.0-pro-fast",
+            "seedance-1.0-pro-fast-t2v",
+            "seedance-1.0-lite",
+            "seedance-1.0-lite-t2v",
+            "seedance-1.0-lite-ref2v",
+            "kling-o3-standard-t2v",
+            "kling-o3-pro-t2v",
+            "kling-v3-standard-t2v",
+            "kling-v3-pro-t2v",
+            "ltx-2-19b",
+            "ltx-2-19b-distilled",
+            "ltx-2.3",
+            "ltx-2.3-fast",
+            "ltx-2-19b-t2v",
+            "ltx-2-19b-distilled-t2v",
+            "ltx-2.3-t2v",
+            "ltx-2.3-fast-t2v"
+          ],
+          "description": "Video model. generation_options_list publishes generation type, source limits, character controls, resolution and pricing for each model.",
+          "default": "wan-2.1"
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 30,
+          "description": "Video transformations inherit the processed source duration and aspect ratio; duration_seconds is not a trim request. Choose a value from the selected model's durations_seconds. duration_seconds_min and duration_seconds_max are the bounds of that list, not a continuous range.",
+          "default": 5
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": [
+            "9:16",
+            "16:9",
+            "1:1"
+          ],
+          "description": "Output aspect ratio.",
+          "default": "9:16"
+        },
+        "sourceAssetId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "First-frame still. Required only when that model's parameters.source_asset_id.required is true. Optional on reference-capable I2V including Seedance 2.5. Text-to-video rejects it. Cannot combine with reference arrays and end_frame_asset_id."
+        },
+        "referenceAssetIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 30,
+          "description": "Ordered reference images: Seedance 2.5 up to 30; Seedance 2.0 ref2v up to 9; other reference models up to 4. Source counts toward the limit.",
+          "default": []
+        },
+        "transformation": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "default": null,
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "characters": {
+                  "default": [],
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sourceRole": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "frontalAssetId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "referenceAssetIds": {
+                        "default": [],
+                        "maxItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "sourceRole",
+                      "frontalAssetId",
+                      "referenceAssetIds"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "sourcePersonCount": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "keepOriginalAudio": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "characterOrientation": {
+                  "default": "video",
+                  "type": "string",
+                  "enum": [
+                    "video",
+                    "image"
+                  ]
+                }
+              },
+              "required": [
+                "characters",
+                "sourcePersonCount",
+                "keepOriginalAudio",
+                "characterOrientation"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "referenceVideoAssetIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 10,
+          "description": "Video transformations require one processed source video. Other reference modes have model-specific counts published by generation_options_list.",
+          "default": []
+        },
+        "referenceAudioAssetIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 10,
+          "description": "Reference audio: Seedance 2.5 up to 10; Seedance 2.0 ref2v and fast up to 3. Other models reject them.",
+          "default": []
+        },
+        "resolution": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "480p",
+                "720p",
+                "768p",
+                "1080p",
+                "4k"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Output resolution. Call generation_options_list for model-specific supported values and defaults. Unsupported settings are rejected.",
+          "default": null
+        },
+        "generateAudio": {
+          "type": "boolean",
+          "description": "null uses model audio behavior. Explicit true/false must be supported by the selected model."
+        },
+        "negativePrompt": {
+          "type": "string",
+          "maxLength": 2500,
+          "description": "What to avoid in the shot."
+        },
+        "seed": {
+          "type": "integer",
+          "description": "Optional seed for reproducible output."
+        },
+        "folderId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Optional media library folder ID."
+        },
+        "enhancePrompt": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enhance using BlitzReels model grammar and actual input context."
+        },
+        "endFrameAssetId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Last-frame still. Interpolates from the source first frame to this image across the full duration. Requires a source first frame; cannot combine with reference arrays."
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "byteplus-modelark",
+            "fal"
+          ],
+          "default": "auto",
+          "description": "Explicit provider must support the model and input mode. auto uses a configured compatible provider."
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Optional workspace ID. Defaults to the user's default workspace. UUID string."
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "description": "Retry key. Reuse only with identical inputs."
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "generation": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "image",
+                "video",
+                "voiceover",
+                "music",
+                "sound",
+                "faceless"
+              ]
+            },
+            "status": {
+              "type": "string"
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "media_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "estimated_credits": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "mutationReceipt": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "completed"
+                  ]
+                },
+                "replayed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "operation",
+                "status",
+                "replayed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "job_id",
+            "kind",
+            "status",
+            "mutationReceipt"
+          ]
+        }
+      },
+      "required": [
+        "generation"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "generation_jobs_get",
+    "title": "Get Generation Job",
+    "description": "Check a queued generation. Completed jobs carry the media asset ID and a download URL.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Job ID returned by any generation_*_create tool."
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Optional workspace ID. Defaults to the user's default workspace. UUID string."
+        }
+      },
+      "required": [
+        "jobId"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "image",
+                "video",
+                "voiceover",
+                "music",
+                "sound",
+                "faceless"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "processing",
+                "complete",
+                "failed",
+                "canceled"
+              ]
+            },
+            "progress": {
+              "type": "number"
+            },
+            "project_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "media_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "download_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "estimated_credits": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "completed_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "job_id",
+            "kind",
+            "status",
+            "progress"
+          ]
+        }
+      },
+      "required": [
+        "job"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "openid",
+            "email",
+            "profile"
+          ]
+        }
+      ]
+    }
+  }
+]
