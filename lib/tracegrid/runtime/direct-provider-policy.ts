@@ -1,3 +1,4 @@
+import { publicSourceUrl } from '../source-retrieval/url';
 import { providerApiTools } from '../provider-catalog';
 import { compileInputContract } from './validation';
 
@@ -31,6 +32,8 @@ export function validDirectApiRequest(providerId: string, url: URL, method: stri
     if (providerId === 'customjs-api' && tool.remoteName === 'call-stored-function') {
       if (!/^[A-Za-z0-9]{1,80}$/.test(String(args.scriptId)) || Object.keys(args).some(key => key !== 'scriptId' && (!/^[A-Za-z][A-Za-z0-9]{0,79}$/.test(key) || /^(code|authorization|api[-_]?key|access[-_]?token|refresh[-_]?token|password|secret|cookie)$/i.test(key)))) continue;
     }
+    if(providerId==='keenable-api'&&tool.remoteName==='fetch'){try{publicSourceUrl(String(args.url));}catch{continue;}}
+    if(providerId==='arxiv-api'&&args.id_list!==undefined&&!/^[A-Za-z0-9.,/\-]+$/.test(String(args.id_list)))continue;
     if (compileInputContract(tool.inputSchema)(args)) return true;
   }
   return false;

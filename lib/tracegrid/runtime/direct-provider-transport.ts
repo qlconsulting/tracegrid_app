@@ -1,3 +1,5 @@
+import { publicSourceUrl, resolvePublicSource } from '../source-retrieval/url';
+import { pacedArxivRead } from './arxiv-pacing';
 import { providerDefinition, directProviderAuth, directProvider } from '../provider-catalog';
 import { RuntimeFailure, type Connection } from './contracts';
 import { createSafeTransport, type SafeTransport } from './network';
@@ -23,7 +25,8 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
  const headerValue=auth?new Headers(headers).get(auth.header):null;
  if((auth&&!auth.optional&&!headerValue)||(headerValue&&/[\r\n]/.test(headerValue)))throw new RuntimeFailure('authentication_required','The app-granted provider credential is unavailable.',401);
  const key=auth&&headerValue?auth.header==='Authorization'?headerValue.replace(/^Bearer /,''):headerValue:'';
- const network=networkFactory(provider.endpoint,allowedOrigins,auth&&headerValue?{[auth.header]:headerValue}:{},30000);
+ const springer=provider.id==='springer-meta-api'||provider.id==='springer-openaccess-api';
+ const network=networkFactory(provider.endpoint,allowedOrigins,!springer&&auth&&headerValue?{[auth.header]:headerValue}:{},30000,springer?{springerApiKey:key}:{});
  return {close:network.close,fetch:async(input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input));
   if(url.origin!==new URL(provider.endpoint).origin||url.username||url.password||url.hash||(key&&url.href.includes(key)))throw new RuntimeFailure('destination_blocked','The provider destination cannot change or contain credentials.',400);
@@ -41,15 +44,17 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
     const reply=rpc&&typeof rpc==='object'&&!Array.isArray(rpc)&&rpc.jsonrpc==='2.0'&&rpc.method===undefined&&'id' in rpc&&('result' in rpc||'error' in rpc);
     if(!reply&&(rpc?.jsonrpc!=='2.0'||!['initialize','notifications/initialized','tools/list','tools/call','ping','notifications/cancelled'].includes(rpc.method)))throw new RuntimeFailure('invalid_arguments','Use a reviewed MCP protocol operation.',400);
     const args=rpc?.method==='tools/call'?rpc.params?.arguments:undefined;
+    if(provider.id==='keenable-mcp'&&rpc?.method==='tools/call'&&rpc.params?.name==='fetch_page_content')await resolvePublicSource(publicSourceUrl(String(args?.url)));
     if(args&&typeof args==='object'&&provider.blockedArguments?.some(name=>Object.hasOwn(args,name)))throw new RuntimeFailure('invalid_arguments','This provider argument could redirect the request or its credential and is refused.',400);
    }else if(body)throw new RuntimeFailure('invalid_arguments','This protocol method does not accept a body.',400);
   }else {
    if(provider.id==='sitebeacon-api'&&url.pathname===SITEBEACON_AUDIT_PATH)throw new RuntimeFailure('tool_unavailable','SiteBeacon website audits run for about three minutes, longer than a TraceGrid request allows, and are not enabled.',409);
    if(!validDirectApiRequest(provider.id,url,method,body))throw new RuntimeFailure('invalid_arguments','The request does not match its reviewed provider operation contract.',400);
+   if(provider.id==='keenable-api'&&url.pathname==='/v1/fetch')await resolvePublicSource(publicSourceUrl(url.searchParams.get('url')??''));
    if(provider.id==='rtrvr-api'&&body)body=boundedBrowserTask(body);
   }
   const forwarded=new Headers();const incoming=new Headers(init?.headers??(input instanceof Request?input.headers:undefined));
   for(const name of ['accept','content-type','mcp-session-id','mcp-protocol-version','last-event-id']){const value=incoming.get(name);if(value)forwarded.set(name,value);}
-  try{return await network.fetch(url,{...init,method,headers:forwarded,body,redirect:'manual'});}catch(error){if(error instanceof RuntimeFailure)throw error;throw new RuntimeFailure('timeout','The direct provider request could not be confirmed. Its outcome may be unknown; no retry was made.',504);}
+  try{const request=()=>network.fetch(url,{...init,method,headers:forwarded,body,redirect:'manual'});return await (provider.id==='arxiv-api'?pacedArxivRead(request,init?.signal??undefined):request());}catch(error){if(error instanceof RuntimeFailure)throw error;throw new RuntimeFailure('timeout','The direct provider request could not be confirmed. Its outcome may be unknown; no retry was made.',504);}
  }};
 }

@@ -232,7 +232,7 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   const journal: Journal = { async head() { return structuredClone(rows.at(-1)!); }, async append(commit) { rows.push(structuredClone(commit)); }, async completions() { return []; } };
   const store = createDurableStore(journal); const setup = createProviderSetup(store);
   for (const provider of PROVIDERS) await setup.install(provider.id, administrator);
-  const registry = await store.registry(administrator); assert.equal(registry.connections.length, PROVIDERS.length); assert.equal(registry.tools.length, 65); assert.equal(registry.grants.length, 0);
+  const registry = await store.registry(administrator); assert.equal(registry.connections.length, PROVIDERS.length); assert.equal(registry.tools.length, PROVIDERS.reduce((total,provider)=>total+providerApiTools(provider.id).length,0)); assert.equal(registry.grants.length, 0);
   assert(registry.connections.every(item => item.health === 'Not configured' && item.lastCheckedAt === null));
   for (const item of registry.connections) assert.equal(item.credential.kind, directProvider(item.providerId ?? '') ? 'worker' : 'oauth', item.providerId);
   assert((await store.approvedOrigins()).includes(new URL(RTRVR_CREDIT_CHECK_ENDPOINT).origin), 'rtrvr API approves its account-check host');

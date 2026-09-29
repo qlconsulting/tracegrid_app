@@ -1,3 +1,5 @@
+import { scholarlyXml } from './scholarly-response';
+import { researchApiProbe } from '../research-provider-contracts';
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { RuntimeFailure, type AdapterResult, type Connection, type CredentialVault, type JsonObject, type ToolAdapter, type ToolDefinition, type ExecutionPermit } from "./contracts";
@@ -143,22 +145,40 @@ export function createAdapters(options: {
     const network = await transportFor(connection, credential.headers);
     try {
       await permit?.beforeDispatch();
-      const response = await network.fetch(url, { signal: permit?.signal, method: tool.api.method, headers: { Accept: "application/json", ...(tool.api.sendJsonBody ? { "Content-Type": "application/json" } : {}) }, body: tool.api.sendJsonBody ? JSON.stringify(bodyArgs) : undefined });
+      const xmlProvider=connection.providerId==='arxiv-api'||connection.providerId==='springer-openaccess-api'&&tool.remoteName==='full-text';
+      const accept=xmlProvider?'application/atom+xml, application/xml, text/xml':'application/json';
+      const response = await network.fetch(url, { signal: permit?.signal, method: tool.api.method, headers: { Accept: accept, ...(tool.api.sendJsonBody ? { "Content-Type": "application/json" } : {}) }, body: tool.api.sendJsonBody ? JSON.stringify(bodyArgs) : undefined });
       const rawReference = response.headers.get("x-request-id") ?? response.headers.get("request-id");
       const externalRequestReference = rawReference ? String(sanitize(rawReference, credential.secretValues)).slice(0, 200) : undefined;
       if (response.status === 401 || response.status === 403) throw new RuntimeFailure("authentication_required", "The API rejected this app's credential or its scopes.", 401, externalRequestReference);
       if (!response.ok) throw new RuntimeFailure("provider_error", `The API operation returned HTTP ${response.status}.`, 502, externalRequestReference);
       const mediaType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
-      const data = tool.api.method === "HEAD" ? { status: response.status }
+      let data = tool.api.method === "HEAD" ? { status: response.status }
+        : xmlProvider ? scholarlyXml(connection.providerId!,await response.text())
         : mediaType.startsWith('image/') || mediaType === 'application/pdf' ? await renderableBytes(response, mediaType, credential.secretValues)
         : mediaType.startsWith('text/') ? { mediaType: 'text/plain', text: await response.text() }
         : await response.json();
       assertSuccessfulResponse(data, externalRequestReference);
+      if(connection.providerId==='springer-meta-api'||connection.providerId==='springer-openaccess-api'){
+        data=sanitize(data,credential.secretValues);
+        if(!xmlProvider){
+          if(!data||typeof data!=='object'||!('records' in data)||!Array.isArray(data.records))throw new RuntimeFailure('provider_error','The publisher did not return publication metadata.',502);
+          data={...data,recordType:'publication-metadata',results:data.records.map((record:Record<string,unknown>)=>({...record,summary:record.abstract??''}))};
+        }
+      }
       return { data, secretValues: credential.secretValues, externalRequestReference };
     } finally { await network.close(); }
   }
   const api: ToolAdapter = {
     async check(connection, tools) {
+      if(connection.credential.kind==='worker'&&connection.providerId==='keenable-api'){
+        const provider=providerDefinition('keenable-mcp')!;
+        const probe:Connection={...connection,providerId:provider.id,kind:'mcp',transport:'streamable-http',endpoint:provider.endpoint,credential:{kind:'worker',alias:connection.id,audience:provider.endpoint,provider:provider.id}};
+        await withMcp(probe,async(client,secrets)=>{const discovered=await discover(client,probe,secrets);if(!discovered.some(tool=>tool.available))throw new RuntimeFailure('tool_unavailable','No usable research tools were discovered.',409);});
+        return{tools};
+      }
+      const researchProbe=researchApiProbe(connection.providerId??'');
+      if(researchProbe){const tool=tools.find(item=>item.connectionId===connection.id&&item.available&&item.remoteName===researchProbe.name);if(!tool)throw new RuntimeFailure('tool_unavailable','The reviewed scholarly probe is unavailable.',409);await apiCall(connection,tool,researchProbe.arguments);return{tools};}
       if (connection.credential.kind === 'worker' && connection.credential.provider === 'rtrvr-api') {
         const credential = await options.vault.resolve(connection.credential);
         const origins = typeof options.allowedOrigins === 'function' ? await options.allowedOrigins() : options.allowedOrigins;

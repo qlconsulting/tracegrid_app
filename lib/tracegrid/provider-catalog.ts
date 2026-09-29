@@ -1,3 +1,4 @@
+import { researchApiTools } from './research-provider-contracts';
 import { RuntimeFailure, type ApiBinding, type JsonObject } from './runtime/contracts';
 import { rivalAdsTools } from './rival-ads-contracts';
 import { customJsPageTools, customJsTools } from './customjs-contracts';
@@ -7,11 +8,17 @@ import { viralSkyTools } from './viralsky-contracts';
 import { providerAppToolBlocked } from './result-access';
 /** rtrvr's free account check runs on its MCP host. The Agent API has no call that spends nothing. */
 export const RTRVR_CREDIT_CHECK_ENDPOINT = 'https://mcp.rtrvr.ai/';
-export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp', 'fbi-crime-mcp'] as const;
+export const providerIds = ['miromiro-mcp', 'miromiro-api', 'paperguide-mcp', 'paperguide-api', 'rtrvr-mcp', 'rtrvr-api', 'notte-mcp', 'narrateai-mcp', 'sitebeacon-api', 'creator-insights-mcp', 'search1api-mcp', 'rival-ads-mcp', 'rival-ads-api', 'anytospeech-mcp', 'tracetify-mcp', 'localtry-mcp', 'customjs-api', 'customjs-pages', 'customjs-mcp', 'fuse-mcp', 'pressranger-mcp', 'chooseflow-mcp', 'toughtongue-mcp', 'blitzreels-mcp', 'viralsky-mcp', 'viralsky-api', 'opsbliss-mcp', 'scrapecreators-mcp', 'pixeldrive-mcp', 'govinfo-mcp', 'legismcp', 'perplexity-mcp', 'exa-mcp', 'parallel-search-mcp', 'newsmcp', 'worldmonitor', 'worldbank-data360-mcp', 'newzai', 'crawlbase-mcp', 'apify-business-mcp', 'pearch-mcp', 'apollo-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'equibles-mcp', 'fbi-crime-mcp', 'keenable-mcp', 'keenable-api', 'off-nadir-delta-mcp', 'arxiv-api', 'springer-meta-api', 'springer-openaccess-api'] as const;
 export type ProviderId = typeof providerIds[number];
 /** blockedRemoteNames never register; a tools/call carrying a blockedArguments key is refused before dispatch. */
 export type ProviderDefinition = { id: ProviderId; name: string; kind: 'mcp' | 'api'; endpoint: string; credentialKey: string | null; credentialAliases?: readonly string[]; docs: string; description: string; agentIds: string[]; setupNote?: string; checkLabel?: string; allowedRemoteNames?: readonly string[]; blockedRemoteNames?: readonly string[]; blockedArguments?: readonly string[] };
 export const PROVIDERS: ProviderDefinition[] = [
+  { id:'keenable-mcp',name:'Keenable MCP',kind:'mcp',endpoint:'https://api.keenable.ai/mcp',credentialKey:'KEENABLE_API_KEY',docs:'https://docs.keenable.ai/mcp-server',description:'Web search and indexed or live page reads with the app-granted X-API-Key. Searches and fetches consume provider credits; discovery does not run them. Optional extraction prompts return derived output rather than full source text.',agentIds:['a3','a7'],allowedRemoteNames:['search_web_pages','fetch_page_content'] },
+  { id:'keenable-api',name:'Keenable API',kind:'api',endpoint:'https://api.keenable.ai',credentialKey:'KEENABLE_API_KEY',docs:'https://docs.keenable.ai/api-reference',description:'Reviewed search and exact-URL fetch operations. live=true reads the source instead of the index; max_chars bounds returned content. Uses provider credits. Its connection check reads the MCP catalog without running search or fetch. No intake fallback is enabled.',agentIds:['a3','a7'] },
+  { id:'off-nadir-delta-mcp',name:'Off-Nadir Delta MCP',kind:'mcp',endpoint:'https://offnadir-delta.com/api/v1/mcp',credentialKey:'OFF_NADIR_DELTA_API_KEY',docs:'https://offnadir-delta.com/docs/mcp',description:'Event signals, briefs, satellite catalogs, imagery planning and analyst results. Usage and world briefs are free; signal queries currently cost 3 tokens. Plan limits and provider uncertainty remain attached to results. Watch creation, updates, deletion and notes are excluded. All metered tools need an approved mission task.',agentIds:['a7','a8','a9'],allowedRemoteNames:['query_signals','get_world_brief','get_usage','search_imagery','plan_event_imagery','rank_imaging_priority','predict_satellite_passes','assess_signal','ask_analyst','get_analyst_job','query_developments','get_event_thread','list_watches','list_notifications','get_watch','search_entities','get_entity'] },
+  { id:'arxiv-api',name:'arXiv API',kind:'api',endpoint:'https://export.arxiv.org',credentialKey:null,docs:'https://info.arxiv.org/help/api/user-manual.html',description:'Official preprint metadata and abstracts as Atom, normalized into readable records with source links. Public access; no key. Up to 50 records per request. Requests are serialized with a three-second gap within each running server. Metadata access does not grant redistribution rights to paper full text.',agentIds:['a7','a8'],checkLabel:'Check public API (1 record)' },
+  { id:'springer-meta-api',name:'Springer Nature Metadata',kind:'api',endpoint:'https://api.springernature.com',credentialKey:'SPRING_NATURE_META_API_KEY',docs:'https://dev.springernature.com/docs/api-endpoints/meta-api/',description:'Current /meta/v2/json scholarly metadata, abstracts and publication links. Uses the separately granted metadata key. Credentials are attached only on the server to the fixed Springer endpoint. Each explicit connection check reads one known publication and uses one API request.',agentIds:['a7'],checkLabel:'Check metadata access (1 request)' },
+  { id:'springer-openaccess-api',name:'Springer Nature Open Access',kind:'api',endpoint:'https://api.springernature.com',credentialKey:'SPRING_NATURE_OPEN_ACCESS_API_KEY',docs:'https://dev.springernature.com/docs/api-endpoints/open-access/',description:'Open-access metadata and available JATS full text using the separate open-access key. Full-text reads are limited to one record. Subscription /xmldata access requires its own agreement and API metric and is not enabled. Connection checks read one metadata record.',agentIds:['a7','a8'],checkLabel:'Check open-access access (1 request)' },
   { id: 'pixeldrive-mcp', name: 'PixelDrive MCP', kind: 'mcp', endpoint: 'https://pixeldrive.pro/mcp', credentialKey: 'PIXEL_DRIVE_API_KEY', docs: 'https://pixeldrive.pro/docs/mcp', description: 'Templates, image assets and rendering through the documented Streamable HTTP server. Uses the app-granted Bearer token. Rendering and template changes require authorized tasks; adding this option does not connect it.', agentIds: ['a8', 'a12'] },
   { id: 'miromiro-mcp', name: 'MiroMiro MCP', kind: 'mcp', endpoint: 'https://miromiro.app/mcp', credentialKey: 'MIRO_MIRO_API_KEY', docs: 'https://miromiro.app/api/mcp', description: 'Public-page code, design tokens, fonts and media. Extraction uses provider credits.', agentIds: ['a8', 'a10'] },
   { id: 'miromiro-api', name: 'MiroMiro API', kind: 'api', endpoint: 'https://miromiro.app', credentialKey: 'MIRO_MIRO_API_KEY', docs: 'https://miromiro.app/api/mcp', description: 'Reviewed GET extraction calls for code, brand, tokens, images, SVG, fonts, video, audio, and Lottie. Each call spends credits and needs an approved task.', agentIds: ['a8', 'a10'] },
@@ -61,6 +68,11 @@ export const PROVIDERS: ProviderDefinition[] = [
 ];
 /** TraceGrid secret aliases, verified against this app's Teable grants before each use. Revocation fails closed. */
 export const DIRECT_PROVIDER_SECRETS: Partial<Record<ProviderId, string>> = {
+  'keenable-mcp':'KEENABLE_API_KEY',
+  'keenable-api':'KEENABLE_API_KEY',
+  'off-nadir-delta-mcp':'OFF_NADIR_DELTA_API_KEY',
+  'springer-meta-api':'SPRING_NATURE_META_API_KEY',
+  'springer-openaccess-api':'SPRING_NATURE_OPEN_ACCESS_API_KEY',
   'miromiro-mcp': 'MIRO_MIRO_API_KEY',
   'miromiro-api': 'MIRO_MIRO_API_KEY',
   'paperguide-api': 'PAPER_GUIDE_API_KEY',
@@ -115,12 +127,13 @@ export function providerSecretAlias(providerId: string, granted: readonly string
 }
 /** Providers that read the secret from a header other than Authorization: Bearer. */
 const DIRECT_PROVIDER_HEADERS: Partial<Record<ProviderId, string>> = {
+  'keenable-mcp':'X-API-Key', 'keenable-api':'X-API-Key', 'springer-meta-api':'X-API-Key', 'springer-openaccess-api':'X-API-Key',
   'paperguide-api': 'x-api-key', 'narrateai-mcp': 'x-api-key', 'scrapecreators-mcp': 'x-api-key', 'customjs-api': 'x-api-key', 'customjs-pages': 'x-api-key', 'customjs-mcp': 'x-api-key',
   'govinfo-mcp': 'x-api-key', 'exa-mcp': 'x-api-key', 'newsmcp': 'x-api-key', 'legismcp': 'X-Congress-API-Key', 'apollo-mcp': 'X-Api-Key', 'worldmonitor': 'X-WorldMonitor-Key',
 };
 /** These servers have a public free tier: without the grant they connect with no credential, with it they send the key. */
 const OPTIONAL_PROVIDER_SECRETS = new Set<string>(['exa-mcp', 'parallel-search-mcp', 'newsmcp']);
-const KEYLESS_PROVIDERS = new Set<string>(['worldbank-data360-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'fbi-crime-mcp']);
+const KEYLESS_PROVIDERS = new Set<string>(['arxiv-api', 'worldbank-data360-mcp', 'pubmed-mcp', 'openlibrary-metadata-mcp', 'fbi-crime-mcp']);
 export function directProviderAuth(providerId: string): { alias: string; header: string; optional?: true } | undefined {
   const alias = DIRECT_PROVIDER_SECRETS[providerId as ProviderId];
   if (!alias) return undefined;
@@ -150,12 +163,13 @@ export function selectProviderTools<T extends { remoteName: string; effect: 'rea
   const definition = providerDefinition(providerId ?? '');
   const allowed = definition?.allowedRemoteNames, blocked = definition?.blockedRemoteNames;
   const kept = (allowed ? tools.filter(tool => allowed.includes(tool.remoteName)) : tools).filter(tool => !blocked?.includes(tool.remoteName));
-  if (allowed && requireComplete && allowed.some(name => !kept.some(tool => tool.remoteName === name))) throw new RuntimeFailure('tool_unavailable', 'LocalTry did not return run_social_research. No other LocalTry tool was registered.', 409);
+  if (allowed && requireComplete && allowed.some(name => !kept.some(tool => tool.remoteName === name))) throw new RuntimeFailure('tool_unavailable', `${definition?.name ?? 'The provider'} did not return ${allowed.filter(name => !kept.some(tool => tool.remoteName === name)).join(', ')}. Check the current catalog before using it.`, 409);
   const fuseRead = new Set(['analytics', 'website_intent', 'power_dialer']);
   return kept.map(tool => {
     const { detail: _detail, ...rest } = tool;
     const blocked = providerAppToolBlocked(providerId, rest.remoteName, rest.title);
     const base = blocked ? { ...rest, available: false } : rest;
+    if (providerId === 'off-nadir-delta-mcp' && rest.remoteName === 'get_usage') return { ...base, effect: 'read' as const, approvedForHarmlessTest: true };
     if (providerId === 'localtry-mcp' && rest.remoteName === 'run_social_research') return { ...base, title: 'Run social research', effect: 'write' as const, approvedForHarmlessTest: false };
     if (providerId === 'fuse-mcp' && fuseRead.has(rest.remoteName)) return { ...base, effect: 'read' as const, approvedForHarmlessTest: false };
     if (providerId === 'viralsky-mcp' && rest.remoteName === 'get_credits') return { ...base, effect: 'read' as const, approvedForHarmlessTest: true };
@@ -179,6 +193,7 @@ export function classifyGrantedSecrets(aliases: readonly string[]) {
 }
 export type ApiTool = { remoteName: string; title: string; inputSchema: JsonObject; effect: 'read' | 'write' | 'unknown'; approvedForHarmlessTest: boolean; available?: boolean; api: ApiBinding };
 export function providerApiTools(id: string): ApiTool[] {
+  const research=researchApiTools(id);if(research.length)return research;
   if (id === 'customjs-api') return customJsTools();
   if (id === 'customjs-pages') return customJsPageTools();
   if (id === 'sitebeacon-api') return siteBeaconTools();
