@@ -138,6 +138,12 @@ A row's category comes from the first rule that applies in `tool-taxonomy.json`:
 (`provider_rtrvr-mcp:*`), its server in the owner's list, its registry cluster, the category its own words match most, then
 Open Web Intel. New registry servers need no edit; the social-signals cluster maps to Open Web Intel.
 
+Connected API and Teable-managed tools whose results render in TraceGrid get rows too (`renderableApiTools`). They use the
+same category rules and list the agents that may use the connection, so GRIDLOCK assesses them like MCP tools. A tool
+whose result stays in the provider's own dashboard gets no row. With the app's eight API providers in the snapshot, the
+21-case matrix and the gold-set scores are unchanged. After deployment, the first sync adds the connected API tools' rows
+to the live table.
+
 ## Binding and the planner
 
 `bindTools(result, teableToolMapReader)` selects rows by category from the live table. PASS means every category bound
@@ -182,10 +188,9 @@ Coverage runs on every proposal and on every revision from the plan discussion, 
 5. A tool GRIDLOCK routed runs without the owner's exact-task approval, whatever its effect: at assignment each mission
    grant records the routing, and the runtime honors it (see `docs/governance/agent-execution/README.md`). Mission tool
    containment still refuses automations, outbound actions and changes to external records; coverage lists those tools
-   instead of adding them. A tool GRIDLOCK did not route, such as an API provider outside the Mission Tool Map, is never
-   added: it runs only when the planner proposes it, and if it is not read-only it also waits for exact-task approval.
-   With no GRIDLOCK routing at all, coverage adds only read-only tools. A proposal task on a tool TraceGrid cannot call,
-   such as a reference lookup, is removed with a note.
+   instead of adding them. In a routed run the planner sees only tools GRIDLOCK routed, so nothing waits for approval.
+   With no GRIDLOCK routing at all, coverage adds only read-only tools and any other tool waits for exact-task approval.
+   A proposal task on a tool TraceGrid cannot call, such as a reference lookup, is removed with a note.
 
 Each tasked agent gets one line under the plan's coverage gaps and Conductor decisions. The accepted plan is what runs; a
 server that becomes relevant after acceptance is reported at assignment and runs after a replan. Reviewed plans use
@@ -193,20 +198,20 @@ server that becomes relevant after acceptance is reported at assignment and runs
 
 `pnpm test:tool-coverage-10k` routes 10,000 simulated missions: the 21 cases and the frozen gold set, on the production
 snapshot, the snapshot with catalog servers connected, and moderate, dense and saturated synthetic registries. Each also
-holds the eight API providers GRIDLOCK does not route. It runs the production planning catalog, wide net, coverage, plan
-validation and split ops allocation, and recomputes every rule independently. On 28 September 2026, with GRIDLOCK routing
-replacing the owner's approval, it passed with no violations in under four minutes:
+holds the app's eight API providers as Mission Tool Map rows. It runs the production planning catalog, wide net, coverage,
+plan validation and split ops allocation, and recomputes every rule independently. On 28 September 2026, with GRIDLOCK
+routing every tool and replacing the owner's approval, it passed with no violations in under four minutes:
 
 | Measure | Result |
 | --- | --- |
-| Missions with a plan | 9,946 of 10,000 (54 had no collector for the selected sources) |
-| Tasked agents | 49,352, averaging 10.45 tools |
-| Agents under 16 required servers that ran every one | 48,161 of 48,161 |
-| Agents in split ops | 1,191 in 655 missions, 64 at 30 tools with 327 more required servers reported |
-| Relevant servers run | 94.1%; every one left out was reported |
-| Tool uses that are not read-only, run without approval because GRIDLOCK routed them | 91,007 |
-| Tasks that still wait for approval | 11,627, all on tools GRIDLOCK did not route that the planner proposed; coverage added none |
-| Owner revisions coverage was applied to again | 927 |
+| Missions with a plan | 9,881 of 10,000 (119 had no collector for the selected sources) |
+| Tasked agents | 45,382, averaging 11.87 tools |
+| Agents under 16 required servers that ran every one | 44,126 of 44,126 |
+| Agents in split ops | 1,256 in 697 missions, 77 at 30 tools with 360 more required servers reported |
+| Relevant servers run | 93.7%; every one left out was reported |
+| Tool uses that are not read-only, run without approval because GRIDLOCK routed them | 116,231 |
+| Tasks that wait for approval | None: in a routed run the planner sees only tools GRIDLOCK routed |
+| Owner revisions coverage was applied to again | 948 |
 
 The production snapshot never needs split ops today: its largest requirement is 11 servers, for Entity and Record
 Research. The 21-case matrix and the gold-set scores below are identical on `main` and with coverage in place.

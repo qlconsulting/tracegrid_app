@@ -50,13 +50,15 @@ Collection starts with Unknown weight, Received evidence, Unknown independence, 
 
 ## Tool calls and approval
 
-GRIDLOCK routing is the only condition under which an agent calls a tool without the owner's approval. When the owner accepts a plan, each mission grant records whether that step's GRIDLOCK routing held the tool (`lib/tracegrid/conductor/gridlock-grants.ts`). The runtime (`authorizeTask` in `lib/tracegrid/runtime/engine.ts`) then runs a collection task on a GRIDLOCK-routed tool whatever its effect: read, write, unknown or credit-spending. It asks for no exact-task approval.
+Every tool whose results render in TraceGrid is available to an agent when GRIDLOCK assesses it as relevant to that agent's mission. That covers MCP servers, API providers, Teable-managed connections and native tools. The Mission Tool Map holds a row for each such connected tool (`renderableMcpTools`, `renderableApiTools` and the native rows in `lib/tracegrid/tool-map.ts`). GRIDLOCK binds rows by the Abstract MCP Categories it resolves for each run. When a run has GRIDLOCK routing, the planner is offered only tools that routing holds.
 
-- TraceGrid mission tool containment still applies first and is unchanged. Automations, outbound actions and changes to external records are refused for mission workers, with or without routing.
-- A tool GRIDLOCK did not route keeps the earlier rule: read-only tools run, and any other waits for the owner's exact-task approval. That covers the API providers outside the Mission Tool Map and runs with no GRIDLOCK routing at all.
+GRIDLOCK routing is also the only condition under which an agent calls a tool without the owner's approval. When the owner accepts a plan, each mission grant records whether that step's routing held the tool (`lib/tracegrid/conductor/gridlock-grants.ts`). The runtime (`authorizeTask` in `lib/tracegrid/runtime/engine.ts`) then runs a collection task on a routed tool whatever its effect: read, write, unknown or credit-spending. It asks for no exact-task approval.
+
+- TraceGrid mission tool containment still applies first and is unchanged. A tool whose result is viewed in a provider's own dashboard, or that sets up an automation, sends anything outside the mission or changes an external record, is refused for mission workers, with or without routing.
+- Only a run with no GRIDLOCK routing at all, such as a controlled run with no provider connection, keeps the earlier rule: read-only tools run, and any other waits for the owner's exact-task approval.
 - The owner still accepts each collection plan once before tasking. Standing grants cannot carry the routing mark, and the administrator grant route rejects it.
 
-Owner instruction, 28 September 2026. Quintin: "I want the agents to be able to call all tools without requiring all my approval pending tools map to their tasks/mission" and "The only stipulation is the tool routing for each run be run through the established GRIDLOCK".
+Owner instruction, 28 September 2026. Quintin: "I want the agents to be able to call all tools without requiring all my approval pending tools map to their tasks/mission", "The only stipulation is the tool routing for each run be run through the established GRIDLOCK", and "The rule not allowing users to initiate tools that render outside of the TraceGrid app still stands but all tools that can render outputs in the TraceGrid app should be available if they are accessed as being relevant to an agents mission".
 
 Confirmed collection failures can proceed to the next independently planned, assigned task. Recovery decisions and gaps are preserved. Revoked permissions and uncertain outcomes stop immediately. Missing tools, dependencies and remaining coverage gaps are disclosed; guidance never adds grants or silently expands Source Scope.
 
