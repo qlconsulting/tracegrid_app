@@ -30,13 +30,16 @@ export type ToolDefinition = {
   source: "mcp-discovery" | "registered-api" | "verified-provider-catalog" | "declared-mcp-function";
   schemaDigest: string; api?: ApiBinding; catalogKey?: string;
 };
-export type ToolGrant = { agentId: string; connectionId: string; toolId: string; enabled: boolean; schemaDigest: string; connectionRevision: number };
+/** `gridlock` is set only on a mission grant, when that run's GRIDLOCK routing held the tool. */
+export type ToolGrant = { agentId: string; connectionId: string; toolId: string; enabled: boolean; schemaDigest: string; connectionRevision: number; gridlock?: true };
 export type TaskContext = {
   revision: string;
   mission: { id: string; state: "active" | "paused" | "closed"; authorizedSubjects: string[] };
   agent: { id: string; enabled: boolean; missionId: string; configurationDigest?: string };
   task: { id: string; missionId: string; agentId: string; connectionId: string; toolId: string; arguments: JsonObject; methodology?: MethodRevision; purpose: "collection" | "harmless-test" | "source-retrieval"; writeApproval: { approvedBy: string; taskDigest: string } | null };
   connection: Connection; tool: ToolDefinition; grant: ToolGrant | null;
+  /** The run's mission grant records that GRIDLOCK routed this tool to the agent, so a collection task needs no exact-task approval. */
+  gridlockRouted?: boolean;
 };
 export type Invocation = {
   id: string; taskId: string; missionId: string; agentId: string; connectionId: string; toolId: string;

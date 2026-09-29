@@ -33,7 +33,8 @@ import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_
 import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
 import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
 import { agentToolNeeds, recordedSplitOps } from './tool-needs';
-import { callableTools, coverageDrift, enforceToolCoverage, proposalOnly } from './tool-coverage';
+import { callableTools, coverageDrift, enforceToolCoverage, gridlockRoutedIds, proposalOnly } from './tool-coverage';
+import { gridlockRoutedGrant } from './gridlock-grants';
 import { applyExternalSearchDirective, identifiedSources, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
@@ -209,7 +210,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const directive=allocation.splitOps?splitOpsDirective(agent.name,allocation.splitOps):'';if(directive)directives.push(directive);
           run.agents.push({id:agentId,name:agent.name,task:[tasks.length?tasks.map(task=>task.task).join('\n'):agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from validated original sources.':'Analyze the validated sources for the requested mission features.',directive].filter(Boolean).join('\n'),expertise:tailorAgent(agentId,automationMissionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:allocation.toolIds,...(allocation.splitOps?{splitOps:allocation.splitOps}:{}),status:allocation.splitOps?`Assigned after plan acceptance · ${SPLIT_OPS_NAME}`:'Assigned after plan acceptance'});
         }
-        run=await store.conductorAssign(caller,id,record.token,run.agents);
+        run=await store.conductorAssign(caller,id,record.token,run.agents,gridlockRoutedIds(catalog));
         finish('planning',[`${planned.tasks.length} owner-accepted collection tasks assigned.`,...directives].join(' ').slice(0,4000));flow.step='define-agents';
       } else if(flow.step==='define-agents') {
         const agent=run.agents.find(agent=>!agent.artifacts);
@@ -226,7 +227,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           validateArguments(tool.inputSchema,proposed);return proposed;
         });
         flow.taskId=await store.conductorTask(caller,id,record.token,task.agentId,tool.id,args);flow.step='collect';
-        if(tool.effect!=='read') {
+        if(tool.effect!=='read'&&!gridlockRoutedGrant(record.toolGrants,task.agentId,tool.id,tool.connectionId)) {
           flow.awaitingApproval=true;run.status='blocked';run.blockers=['Approve this exact task to allow the external operation. It may change data, create a job or use provider credits.'];
           run.stages=run.stages.map(stage=>stage.id==='collecting'?{...stage,status:'blocked',detail:'Awaiting approval of the displayed tool and arguments.'}:stage);
           run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Awaiting task approval'}:agent);
@@ -248,7 +249,8 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           const plannedAlternate=Boolean(next&&next.agentId===task.agentId&&next.toolId!==task.toolId);
           const retried=(flow.toolRetry??= {})[retryKey]??0;
           const state=await store.conductorSnapshot(caller);
-          const replacement=retried<1&&!plannedAlternate?alternateCollectorTool((await boundCatalog(state)).tools.filter(tool=>!flow.plan!.tasks.some(item=>item!==task&&item.agentId===task.agentId&&item.toolId===tool.id)),task.agentId,task.toolId):undefined;
+          const current=retried<1&&!plannedAlternate?await boundCatalog(state):undefined;
+          const replacement=current?alternateCollectorTool(current.tools.filter(tool=>!flow.plan!.tasks.some(item=>item!==task&&item.agentId===task.agentId&&item.toolId===tool.id)),task.agentId,task.toolId):undefined;
           const holder=run.agents.find(agent=>agent.id===task.agentId);
           const withReplacement=replacement?flow.plan!.tasks.map((item,index)=>index===flow.index?{...item,toolId:replacement.id}:item):[];
           const allocation=replacement?allocateAgentTools(agentToolNeeds(task.agentId,withReplacement,holder?.toolIds??[])):undefined;
@@ -261,7 +263,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
             flow.toolRetry![retryKey]=retried+1;task.toolId=alternate.id;
             const directive=allocation.splitOps&&!holder?.splitOps?splitOpsDirective(holder?.name??task.agentId,allocation.splitOps):'';
             run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,task:directive?`${agent.task}\n${directive}`:agent.task,toolIds:allocation.toolIds,splitOps:allocation.splitOps,status:allocation.splitOps?`Collection failed. Running again with a different tool under ${SPLIT_OPS_NAME}.`:'Collection failed. Running again with a different tool.'}:agent);
-            run=await store.conductorAssign(caller,id,record.token,run.agents);
+            run=await store.conductorAssign(caller,id,record.token,run.agents,current?gridlockRoutedIds(current):undefined);
             flow.taskId=undefined;flow.step='prepare-task';
           }
         }

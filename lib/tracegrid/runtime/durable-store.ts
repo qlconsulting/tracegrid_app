@@ -24,6 +24,7 @@ import { executionGuidance } from '../governance/execution';
 import { assertConductorCognitive, createConductorStore, projectedRun, runConfiguration } from '../conductor/store';
 import { terminal } from '../conductor/contracts';
 import { acceptedPlan, needsHumanPlan } from '../conductor/plan-review';
+import { gridlockRoutedGrant } from '../conductor/gridlock-grants';
 import { machineCaller, withAgentLearningScope } from '../conductor/scope';
 export type AtomicStore = <T>(operation:string, change:(state:RuntimeState)=>AtomicMutation<T>)=>Promise<T>;
 export type AtomicMutation<T> = { value: T; changed?: boolean; completion?: Completion; entityKey?: string; rejection?: Commit["rejection"] };
@@ -45,7 +46,8 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   const grants = conductor?.toolGrants ?? state.grants;
   const denied = conductor && state.grants.some(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id && !item.enabled);
   const administratorProbe = stored.purpose === 'harmless-test' && actor.role === 'administrator' && mission.state !== 'closed';
-  const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && (administratorProbe || (retrieval ? retrieval.agentIds.includes(agent.id) : agent.missionIds.includes(mission.id))), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: denied ? null : grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null };
+  const gridlockRouted = Boolean(conductor && task.purpose === 'collection' && gridlockRoutedGrant(conductor.toolGrants, agent.id, tool.id, connection.id));
+  const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && (administratorProbe || (retrieval ? retrieval.agentIds.includes(agent.id) : agent.missionIds.includes(mission.id))), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: denied ? null : grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null, gridlockRouted };
   return { ...context, revision: digest(context) };
 }
 function currentConnection(state: RuntimeState, id: string, revision: number): Connection {

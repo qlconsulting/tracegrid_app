@@ -6,7 +6,8 @@ import { reviewedPlanSchema, type MissionPlan, type StoredRun } from '../lib/tra
 import { validateReviewPlan } from '../lib/tracegrid/conductor/plan-review';
 import { planningCatalog } from '../lib/tracegrid/conductor/service';
 import { applyExternalSearchDirective, isExternalCollector } from '../lib/tracegrid/conductor/source-handoff';
-import { callableTools, enforceToolCoverage, proposalOnly, TOOL_COVERAGE_NAME, type AgentCoverage } from '../lib/tracegrid/conductor/tool-coverage';
+import { callableTools, enforceToolCoverage, gridlockRoutedIds, proposalOnly, TOOL_COVERAGE_NAME, type AgentCoverage } from '../lib/tracegrid/conductor/tool-coverage';
+import { missionToolContainmentViolation } from '../lib/tracegrid/governance/mission-tool-containment';
 import { agentToolNeeds } from '../lib/tracegrid/conductor/tool-needs';
 import { eligibleCollectors, widenCollectionPlan } from '../lib/tracegrid/conductor/wide-net';
 import { AGENT_RUN_TOOL_LIMIT, allocateAgentTools, toolAssignmentViolation } from '../lib/tracegrid/governance/split-ops';
@@ -23,7 +24,8 @@ import { sourceIds, type SourceId } from '../lib/tracegrid/source-governance';
 /**
  * GRIDLOCK tool coverage at scale. Each mission routes a real intake (the 21 doctrinal cases and the frozen 2,000-intake
  * gold set) through GRIDLOCK on one of five Mission Tool Maps: the production snapshot, the snapshot with catalog servers
- * connected, and moderate, dense and saturated synthetic registries that push agents past 15 and 30 required servers.
+ * connected, and moderate, dense and saturated synthetic registries that push agents past 15 and 30 required servers. Every
+ * registry also holds the eight API providers GRIDLOCK does not route, so each mission meets both approval paths.
  * The planning catalog, the wide net, coverage, the conductor's plan validation and the governed split ops allocation are
  * the production functions; only the planner's proposal is simulated. Every invariant is recomputed here, independently
  * of the coverage report.
@@ -44,8 +46,10 @@ const pick = <T,>(random: () => number, items: readonly T[]) => items[Math.floor
 const subset = <T,>(random: () => number, items: readonly T[], chance = 0.5) => { const chosen = items.filter(() => random() < chance); return chosen.length ? chosen : [pick(random, items)]; };
 
 const raw = JSON.parse(readFileSync('data/routing/app-providers.json', 'utf8'));
-const providers = (Array.isArray(raw) ? raw : raw.providers) as { id: string; tools?: { name: string; effect: string }[] }[];
-const effects = new Map(providers.flatMap(provider => (provider.tools ?? []).map(tool => [`provider_${provider.id}:${tool.name}`, tool.effect] as const)));
+const providers = (Array.isArray(raw) ? raw : raw.providers) as { id: string; name: string; kind: string; agentIds?: string[]; tools?: { name: string; title?: string; effect: string; available?: boolean }[] }[];
+/** API providers GRIDLOCK does not route: their tools reach the planner unrouted. */
+const apiProviders = providers.filter(provider => provider.kind === 'api');
+const effects = new Map<string, string>(providers.flatMap(provider => (provider.tools ?? []).map(tool => [`provider_${provider.id}:${tool.name}`, tool.effect] as const)));
 const describe = new Map((taxonomy as { categories: { id: string; description: string }[] }).categories.map(entry => [entry.id, entry.description]));
 
 const AGENT_SETS: Record<AbstractMcpCategory, string[]> = {
@@ -92,12 +96,18 @@ function stateFor(rows: readonly Row[]): RuntimeState {
     tools.push({ id: row.toolId, connectionId, connectionRevision: 1, remoteName: native ? 'fact_check:search_claims' : row.toolId.slice(row.toolId.indexOf(':') + 1), title: row.name, inputSchema: { type: 'object', properties: { query: { type: 'string' } } }, effect: row.effect ?? effects.get(row.toolId) ?? 'read', approvedForHarmlessTest: false, available: true, source: 'mcp-discovery', schemaDigest: row.toolId });
     for (const agentId of row.agentIds) access.set(`${providerId} ${agentId}`, { scope: providerId, agentId, enabled: true });
   }
+  for (const provider of apiProviders) {
+    const connectionId = `provider_${provider.id}`;
+    connections.set(connectionId, { id: connectionId, providerId: provider.id, name: provider.name, kind: 'api', transport: 'https-json', endpoint: `https://${provider.id}.example.test`, enabled: true, credential: { kind: 'none' }, revision: 1, health: 'Connected', lastCheckedAt: '2026-09-28T00:00:00.000Z', error: null });
+    for (const tool of provider.tools ?? []) if (tool.available !== false) tools.push({ id: `${connectionId}:${tool.name}`, connectionId, connectionRevision: 1, remoteName: tool.name, title: tool.title ?? tool.name, inputSchema: { type: 'object', properties: { query: { type: 'string' } } }, effect: tool.effect, approvedForHarmlessTest: false, available: true, source: 'registered-api', schemaDigest: tool.name });
+    for (const agentId of provider.agentIds ?? []) access.set(`${provider.id} ${agentId}`, { scope: provider.id, agentId, enabled: true });
+  }
   return { agents: AGENTS, connections: [...connections.values()], tools, grants: [], toolAccess: [...access.values()] } as unknown as RuntimeState;
 }
 
 type Mission = { intake: IntakeState; history: WorkspaceMission[] };
 const gold = readFileSync('data/routing/eval/gold-simulated.jsonl', 'utf8').split('\n').filter(Boolean).map(line => ({ intake: benchmarkIntake(JSON.parse(line) as BenchmarkRow), history: [] as WorkspaceMission[] }));
-const pool: Mission[] = [...SIMULATION_CASES.map(item => ({ intake: item.intake, history: [...(item.history ?? [])] })), ...gold];
+const pool: Mission[] = [...SIMULATION_CASES.map(item => ({ intake: item.intake, history: [] as WorkspaceMission[] })), ...gold];
 const openSources = sourceIds.filter(id => !['whatsapp', 'signal', 'discord', 'telegram', 'wechat'].includes(id));
 
 type Catalog = ReturnType<typeof planningCatalog>;
@@ -136,7 +146,9 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
     if (tools.join() !== entry.toolIds.join()) fail('the report lists exactly the plan\'s tools');
     const plannedTools = [...new Set(planned.tasks.filter(item => item.agentId === agentId && callable.has(item.toolId)).map(item => item.toolId))];
     const collection = catalog.tools.filter(tool => tool.agentIds.includes(agentId) && callable.has(tool.id) && !housekeeping(tool.name ?? '') && !housekeeping(callable.get(tool.id)!.remoteName));
-    const relevant = collection.filter(tool => tool.effect === 'read');
+    const refusedByContainment = (tool: Catalog['tools'][number]) => missionToolContainmentViolation('worker', { providerId: tool.providerId, remoteName: callable.get(tool.id)!.remoteName, title: tool.name, effect: tool.effect }) !== null;
+    const allowed = collection.filter(tool => !refusedByContainment(tool));
+    const relevant = allowed.filter(tool => tool.category !== undefined);
     const exercised = new Set(tools.map(serverOf));
     const plannedServers = new Set(plannedTools.map(serverOf));
     const relevantServers = new Set(relevant.map(tool => serverOf(tool.id)));
@@ -149,8 +161,9 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
     const added = tools.filter(id => !plannedTools.includes(id));
     for (const id of added) {
       const tool = catalog.tools.find(item => item.id === id);
-      if (!tool || !tool.agentIds.includes(agentId) || tool.effect !== 'read' || housekeeping(tool.name ?? '') || housekeeping(callable.get(id)!.remoteName)) fail('coverage adds only listed, read-only collection tools');
-      if (!routingIds.has(id)) fail('coverage adds only tools GRIDLOCK bound for this mission');
+      if (!tool || !tool.agentIds.includes(agentId) || housekeeping(tool.name ?? '') || housekeeping(callable.get(id)!.remoteName)) fail('coverage adds only listed collection tools');
+      else if (tool.category === undefined || !routingIds.has(id)) fail('coverage adds only tools GRIDLOCK routed for this mission');
+      else if (refusedByContainment(tool)) fail('coverage never adds a tool mission tool containment refuses');
     }
     if (!split) {
       for (const server of requiredServers) if (!exercised.has(server)) fail('every required server runs when 15 or fewer are required');
@@ -168,8 +181,19 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
       if (tools.length === 2 * AGENT_RUN_TOOL_LIMIT) add(totals, 'cappedAt30');
       add(totals, 'unassignedServers', entry.unassigned.length);
     }
-    const nonRead = collection.filter(tool => tool.effect !== 'read' && !plannedTools.includes(tool.id)).map(tool => tool.id);
-    if (nonRead.join() !== entry.approval.join()) fail('every relevant tool that is not read-only is reported for approval');
+    const others = collection.filter(tool => !plannedTools.includes(tool.id));
+    if (others.filter(tool => !refusedByContainment(tool) && tool.category === undefined && tool.effect !== 'read').map(tool => tool.id).join() !== entry.approval.join()) fail('every unrouted tool that is not read-only is reported for approval');
+    if (others.filter(tool => !refusedByContainment(tool) && tool.category === undefined && tool.effect === 'read').map(tool => tool.id).join() !== entry.unrouted.join()) fail('every unrouted read-only tool is reported and not added');
+    if (others.filter(refusedByContainment).map(tool => tool.id).join() !== entry.refused.join()) fail('every tool containment refuses is reported and not added');
+    // What the conductor asks the owner to approve: only tasks on non-read tools GRIDLOCK did not route, and only ones the planner proposed.
+    const routedIds = new Set(gridlockRoutedIds(catalog));
+    for (const toolId of tools) {
+      const tool = catalog.tools.find(item => item.id === toolId);
+      const needsApproval = Boolean(tool && tool.effect !== 'read' && !routedIds.has(toolId));
+      if (needsApproval && own.some(item => item.toolId === toolId && item.coverage)) fail('coverage never adds a task that would wait for approval');
+      if (needsApproval) add(totals, 'approvalPrompts');
+      else if (tool && tool.effect !== 'read') add(totals, 'approvalFreeNonRead');
+    }
     const allocation = allocateAgentTools(agentToolNeeds(agentId, covered.tasks));
     if (allocation.unassigned.length) fail('the governed allocation keeps every tool the owner accepted');
     if (Boolean(allocation.splitOps) !== split) fail('the governed allocation starts split ops exactly when coverage does');
@@ -182,7 +206,7 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
     }
     const line = covered.gaps.find(gap => gap.startsWith(`${TOOL_COVERAGE_NAME} · Agent ${agentId} runs `));
     if (!line) fail('the owner sees a coverage line for every tasked agent');
-    else if (split !== line.includes('so it runs in TraceGrid split ops') || Boolean(entry.unassigned.length) !== line.includes('Required but beyond the 30 tools') || Boolean(entry.deferred.length) !== line.includes('Not run because') || Boolean(entry.approval.length) !== line.includes('Not read-only')) fail('the coverage line states split ops, overflow, deferred servers and approval-only tools exactly when they apply');
+    else if (split !== line.includes('so it runs in TraceGrid split ops') || Boolean(entry.unassigned.length) !== line.includes('Required but beyond the 30 tools') || Boolean(entry.deferred.length) !== line.includes('Not run because') || Boolean(entry.approval.length) !== line.includes('Not routed by GRIDLOCK and not read-only') || Boolean(entry.unrouted.length) !== line.includes('Not routed by GRIDLOCK for this run, so not added') || Boolean(entry.refused.length) !== line.includes('Refused by TraceGrid mission tool containment')) fail('the coverage line states split ops, overflow, deferred servers and approval-only tools exactly when they apply');
     add(totals, 'taskedAgents'); add(totals, `tools:${bucket(tools.length)}`); add(totals, 'toolsAssigned', tools.length); add(totals, 'coverageTasks', own.filter(task => task.coverage).length);
     add(totals, 'relevantServers', relevantServers.size); add(totals, 'exercisedServers', [...relevantServers].filter(server => exercised.has(server)).length); add(totals, 'deferredServers', entry.deferred.length); add(totals, 'approvalTools', entry.approval.length);
     if (!split && [...requiredServers].every(server => exercised.has(server))) add(totals, 'allRequiredServersRan');
@@ -255,4 +279,5 @@ test(`GRIDLOCK still meets its recorded standard, and tool coverage holds every 
   assert.deepEqual(Object.fromEntries(violations), {}, 'no mission broke a coverage or split ops invariant');
   assert.ok((totals.plans ?? 0) >= RUNS * 0.9, 'nearly every mission produced a plan');
   assert.ok((totals.splitAgents ?? 0) > 0 && (totals.cappedAt30 ?? 0) > 0 && (totals.deferredServers ?? 0) > 0, 'the run reached split ops, the 30-tool cap, and the 15-tool limit');
+  assert.ok((totals.approvalFreeNonRead ?? 0) > 0 && (totals.approvalPrompts ?? 0) > 0, 'the run exercised routed non-read tools without approval and unrouted ones with it');
 });

@@ -12,6 +12,7 @@ import type { Mission } from '../intelligence-types';
 import { assignmentAllowed } from '../governance/command-tool-authority';
 import { registryMcp } from '../mcp-registry';
 import { toolAssignmentViolation } from '../governance/split-ops';
+import { gridlockRoutedGrant } from './gridlock-grants';
 import { recordedSplitOps } from './tool-needs';
 import { providerAppToolBlocked } from '../result-access';
 import { agentMayUse, connectionScope } from '../tool-access';
@@ -141,12 +142,14 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         record.run={...checked,createdAt:record.run.createdAt,updatedAt:new Date().toISOString()};recordTerminal(state,record);return {value:record.run};
       });
     },
-    async conductorAssign(caller:Caller,id:string,token:string,assignments:ConductorRun['agents']) {
+    /** `routed` lists the tools this step's GRIDLOCK routing held; without it each grant keeps the mark it had. */
+    async conductorAssign(caller:Caller,id:string,token:string,assignments:ConductorRun['agents'],routed?:readonly string[]) {
       return atomic('conductor-assign',state=>{
         const record=ownedRun(state,caller,id);assertActive(record,token);
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&assignments.some(agent=>!['a1','a2'].includes(agent.id)))throw new RuntimeFailure('approval_required','Only the Conductor and Planning Agent may be prepared before explicit plan acceptance.',409);
         for(const assignment of assignments){const violation=toolAssignmentViolation(assignment.toolIds,recordedSplitOps(assignment.splitOps));if(violation)throw new RuntimeFailure('permission_denied',violation,403);const agent=state.agents.find(item=>item.id===assignment.id&&item.enabled);if(!agent||assignment.toolIds.some(toolId=>!assignmentAllowed(validGrant(state,agent.id,toolId),acceptedPlan(record),agent.id,grantRevoked(state,agent.id,toolId))))throw new RuntimeFailure('permission_denied','An assigned agent or exact tool grant is unavailable.',403);if(!agent.missionIds.includes(id))agent.missionIds.push(id);}
-        record.toolGrants=assignments.flatMap(agent=>agent.toolIds.map(toolId=>{const tool=state.tools.find(item=>item.id===toolId)!;return {agentId:agent.id,connectionId:tool.connectionId,toolId,enabled:true,connectionRevision:tool.connectionRevision,schemaDigest:tool.schemaDigest};}));
+        const previous=record.toolGrants;
+        record.toolGrants=assignments.flatMap(agent=>agent.toolIds.map(toolId=>{const tool=state.tools.find(item=>item.id===toolId)!;const gridlock=routed?routed.includes(toolId):gridlockRoutedGrant(previous,agent.id,toolId,tool.connectionId);return {agentId:agent.id,connectionId:tool.connectionId,toolId,enabled:true,connectionRevision:tool.connectionRevision,schemaDigest:tool.schemaDigest,...(gridlock?{gridlock:true as const}:{})};}));
         record.run.agents=assignments;record.run.updatedAt=new Date().toISOString();return {value:record.run};
       });
     },
