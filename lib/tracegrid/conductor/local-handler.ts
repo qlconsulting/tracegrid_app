@@ -22,6 +22,7 @@ import type { createInteractiveConductor } from './interactive';
 const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionDraftSchema,revision:z.number().int().nonnegative().optional()}).strict(),
+  z.object({action:z.literal('review-learning'),runId}).strict(),
   z.object({action:z.literal('cancel'),runId}).strict(),
   z.object({action:z.literal('reconcile'),runId,reason:z.string().trim().min(10).max(2000)}).strict(),
   z.object({action:z.literal('conclude'),runId,status:z.enum(['blocked','escalated','conditional']),reason:z.string().trim().min(10).max(2000)}).strict(),
@@ -74,13 +75,14 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         const action=input.data;
         if(action.action==='start') {
           const qualified=action.mission.intake?await store.intakeReady(actor,action.mission):undefined;
-          const labeled=withoutSuggestionLabels(action.mission);
+          const labeled=withoutSuggestionLabels(qualified?.qualification?{...action.mission,intake:{...action.mission.intake,axiomEnabled:action.mission.intake?.axiomEnabled??false,qualificationId:qualified.id,qualification:qualified.qualification}}:action.mission);
           const mission=labeled.intake?.optimization?refreshOptimization(labeled,connectedMcpProviders((await store.conductorSnapshot(caller)).connections)):labeled;
           const missionInput=localMissionInput(mission);if(qualified?.qualification?.objective)missionInput.missionRequest.objective=stripSuggestionLabels(qualified.qualification.objectiveQuote??qualified.qualification.objective);
           const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,mission,action.revision);
           return inMissionWorkspace(caller,reservation.record.run.id,async()=>reply(await service.view(caller,reservation.record.run.id)));
         }
         return inMissionWorkspace(caller,action.runId,async()=>{
+        if(action.action==='review-learning'){await store.conductorReviewLearning(caller,action.runId,true);return reply(await service.view(caller,action.runId));}
         if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}

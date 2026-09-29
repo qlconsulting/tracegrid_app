@@ -30,9 +30,19 @@ The approval fingerprint in `tests/tracegrid-intake-ingestion-lock.test.ts` cove
 - `app/api/intake-recovery/route.ts`
 - `components/tracegrid/intake/SourceInput.tsx`
 - `components/tracegrid/pages/MissionIntake.jsx`
+- `lib/tracegrid/conductor/learning-review.ts`
+- `lib/tracegrid/runtime/learning.ts`
+- `lib/tracegrid/runtime/teable-learning.ts`
+- `lib/tracegrid/conductor/interactive.ts`
+- `lib/tracegrid/conductor/store.ts`
+- `lib/tracegrid/conductor/local-handler.ts`
 
 The lock also checks the native Conductor entry point, app-credit model selection, cancellation signal wiring, CI execution and CODEOWNERS. Changes to the lock test, governance rules and workflows also require owner approval. Required CODEOWNER reviews and required CI checks must be enabled on GitHub's default branch for merge enforcement; their current remote configuration has not been verified through the managed app link.
 
 ## Approval ledger
 
 **2026-09-28 — Quintin:** authorized diagnosing and repairing failed ingestion and dynamic intake downfill and protecting the repair so only administrators authorize changes. During the same task, explicitly directed: “Can you ensure teable and it's native scraper are used for the intake process using teable AI credits? MCPs should not be needed until a mission is executed.” This approval covers the native intake boundary, bounded generation lifecycle, targeted administrator recovery of the confirmed expired intake reservation, and these protection checks. It does not authorize replay of an unknown operation, model-formula changes, weakening another lock, or changing repository access.
+
+**2026-09-28 — Quintin:** selected **“Approve both (Recommended)”** on the concrete qualified-launch/learning proposal, retained in `docs/proposals/2026-09-28-qualified-mission-launch.md`. This approves exact server recomputation, owner/input/version receipts and reuse of accepted optimization, with human intent or adoption and three grounded cues. It also approves own-agent complete learning before approval and a durable, bounded, once-per-approved-plan broad review alongside agent preparation. Explicit retry, cancellation/plan fences, truthful scope/status and immediate task/Conductor checks remain. New workflows enforce the completed broad review before external dispatch; older workflows keep their existing policy.
+
+Related owner requests authorize progressive quoted suggestions, immediate preparation status, concurrent conversational intake and contextual generated field values. Conversation and background intake reservations are separate from mission execution; a running or unknown operation still retains its original identity and is never automatically replayed. Malformed optional source suggestions are contained individually, while required fields, unknown keys, context accounting and human ownership remain enforced. The source-based launch repair revalidates an owner-held source review and displays a nearby explicit adoption control. The fingerprint and owner paths cover the reconstructed final code; historical tests do not substitute for current verification.

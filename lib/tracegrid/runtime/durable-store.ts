@@ -1,3 +1,4 @@
+import { createConductorLearningStore } from '../conductor/learning-review';
 import { INTAKE_GENERATION_MS, INTAKE_RECOVERY_NOTICE, boundedIntakeGeneration, intakeGenerationId, intakeRecoveryCandidate } from '../intake/generation-lifecycle';
 import { administrativeView, customerRegistry } from './customer-view';
 import { randomUUID } from "node:crypto";
@@ -42,6 +43,7 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   if (!task.methodology && agent.configuration.learningMethod) task.methodology = agent.configuration.learningMethod as TaskContext['task']['methodology'];
   const conductor = state.conductorRuns?.find(item => item.run.id === mission.id);
   if(conductor&&(!agentMayUse(connectionScope(connection),agent.id,state.toolAccess)||needsHumanPlan(conductor)&&!acceptedPlan(conductor)))return null;
+  if(conductor?.workflow?.learningPolicy==='post-plan/1'&&(conductor.learningReview?.status!=='completed'||conductor.learningReview.planDigest!==conductor.workflow.review?.digest))return null;
   const scopedMission = conductor && (terminal(conductor.run.status) || Date.now() >= Date.parse(conductor.deadline)) ? { ...mission, state: 'paused' as const } : mission;
   const grants = conductor?.toolGrants ?? state.grants;
   const denied = conductor && state.grants.some(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id && !item.enabled);
@@ -58,6 +60,7 @@ function currentConnection(state: RuntimeState, id: string, revision: number): C
  * result, evidence item, QA handoff and final task status commits in one record.
  * Full results stay in their completion record, rather than every later snapshot.
  */
+function cognitiveLane(run:CognitiveRun){return intakeGenerationId(run)?`${run.subject}:${['intake:source-review','intake:cues'].includes(run.method.family)?'background':'conversation'}`:'execution';}
 export function createDurableStore(journal: Journal, learning?: LearningRepository) {
   function learningStorage() { if (!learning) throw new RuntimeFailure('learning_unavailable','Mandatory learning storage is unavailable. Execution is blocked.',503); return learning; }
   async function flushLearning() {
@@ -115,7 +118,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       const oversightMethod = conductor && context.agent.id !== CONDUCTOR_ID ? conductorMethod(method, context.agent.id, configurationDigest(runConfiguration(state, conductor.id, context.mission.id))) : undefined;
       // Source recovery must acknowledge only the exact reviewed failure keys.
       if (oversightMethod && method.addressesFailures.length && context.task.purpose !== 'source-retrieval') { const failures = await withAgentLearningScope(CONDUCTOR_ID,()=>learningStorage().read(CONDUCTOR_ID,'failure')); oversightMethod.addressesFailures = failures.filter(entry => entry.sourceAgentId === context.agent.id && entry.method.family === oversightMethod.family).map(entry => entry.key); }
-      const oversight = oversightMethod ? await withAgentLearningScope(CONDUCTOR_ID,()=>reviewMethod(learningStorage(),CONDUCTOR_ID,oversightMethod)) : undefined;
+      const oversight = oversightMethod ? await withAgentLearningScope(CONDUCTOR_ID,()=>reviewMethod(learningStorage(),CONDUCTOR_ID,oversightMethod,'agent')) : undefined;
       await atomic('review-agent-learning', current => {
         const latest = contextFor(current,expected.task.id,actor);
         if (!latest || latest.revision !== expected.revision) throw new RuntimeFailure('permission_denied','Task changed during learning review.',403);
@@ -248,7 +251,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     async learningTables(agentId:string,actor:Identity) { requireAdministrator(actor);await flushLearning();return readLearningScope(learningStorage(),agentId); },
     async conductorLearning(agentId:string,missionId:string,actor:Identity) {
       assertConductorCognitive((await journal.head()).state,agentId,missionId,actor);
-      return withAgentLearningScope(agentId,()=>readLearningScope(learningStorage(),agentId));
+      return withAgentLearningScope(agentId,()=>readLearningScope(learningStorage(),agentId,'agent'));
     },
     async intakeRecoveryStatus(actor:Identity) {
       requireAdministrator(actor);const state=(await journal.head()).state;
@@ -275,12 +278,13 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       const scope = missionScope ?? initial.missions.find(item => item.id === missionId)?.specification;
       if(scope && !hasKnownSkillAgents(scope, initial.agents)) throw new RuntimeFailure('invalid_arguments','Choose an existing agent for every mission skill assignment.',400);
       const effective = missionScope ? applyConductorFoundation(agentId, {...resolveAgentConfiguration(agentId, agent.configuration, scope),executionGovernance:executionGuidance(agentId,initial)}) : runConfiguration(initial,agentId,missionId);
-      const method={...procedure,configurationDigest:configurationDigest(effective)};const review=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));
+      const learningScope=missionId.startsWith('intake:')||initial.conductorRuns?.some(record=>record.run.id===missionId&&record.workflow?.learningPolicy==='post-plan/1')?'agent' as const:'all-agents' as const;
+      const method={...procedure,configurationDigest:configurationDigest(effective)};const review=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method,learningScope));
       const run:CognitiveRun={id:randomUUID(),subject:actor.subject,agentId,missionId,method,review:reviewReceipt(review),status:'running',startedAt:new Date().toISOString()};
       const intakeGeneration=Boolean(intakeGenerationId(run));if(intakeGeneration)run.leaseExpiresAt=new Date(Date.parse(run.startedAt)+INTAKE_GENERATION_MS).toISOString();
-      await atomic('reserve-cognitive-run',state=>{const pending=state.cognitiveRuns?.find(item=>item.agentId===agentId&&item.status==='running');if(pending)throw new RuntimeFailure('task_busy',intakeRecoveryCandidate(pending,state.intakeOperations??[])?INTAKE_RECOVERY_NOTICE:'This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
+      await atomic('reserve-cognitive-run',state=>{const pending=state.cognitiveRuns?.find(item=>item.agentId===agentId&&item.status==='running'&&cognitiveLane(item)===cognitiveLane(run));if(pending)throw new RuntimeFailure('task_busy',intakeRecoveryCandidate(pending,state.intakeOperations??[])?INTAKE_RECOVERY_NOTICE:'This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
       let result:T;let failure:unknown;
-      const generate=async(signal?:AbortSignal)=>{signal?.throwIfAborted();const latest=(await journal.head()).state;if(actor.role!=='administrator'&&actor.role!=='user')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId,latest)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method));signal?.throwIfAborted();return execute(refreshed,effective,signal);};
+      const generate=async(signal?:AbortSignal)=>{signal?.throwIfAborted();const latest=(await journal.head()).state;if(actor.role!=='administrator'&&actor.role!=='user')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId,latest)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method,learningScope));const missionRun=latest.conductorRuns?.find(record=>record.run.id===missionId),broad=missionRun?.learningReview;if(agentId===CONDUCTOR_ID&&missionRun&&acceptedPlan(missionRun)&&broad?.status==='completed'&&broad.planDigest===missionRun.workflow?.review?.digest&&broad.outcomes){refreshed.conductorReview={id:broad.id,reviewedAt:broad.finishedAt!,repositoryDigest:broad.repositoryDigest!};for(const outcome of ['success','failure'] as const){const field=outcome==='success'?'relevantSuccesses':'relevantFailures';refreshed[field]=[...new Map([...refreshed[field],...broad.outcomes[outcome]].map(entry=>[`${entry.agentId}:${entry.key}`,entry])).values()];}}signal?.throwIfAborted();return execute(refreshed,effective,signal);};
       try {if(intakeGeneration&&Date.now()>=Date.parse(run.leaseExpiresAt!))throw new RuntimeFailure('timeout','The intake generation lease expired before execution. No generation was started.',504);result=intakeGeneration?await boundedIntakeGeneration(generate,Math.max(1,Date.parse(run.leaseExpiresAt!)-Date.now())):await generate();}catch(error){failure=error;}
       await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;if(saved.status!=='running')throw new RuntimeFailure('task_busy','This intake reservation was already reconciled. Its late result was discarded.',409);saved.status=failure?(intakeGeneration&&safeFailure(failure).code==='timeout'?'indeterminate':'failed'):'succeeded';saved.finishedAt=new Date().toISOString();(state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId,taskId:run.id,agentId,phase:method.family,status:saved.status,output:sanitize(result),error:failure?safeFailure(failure).message:undefined}));if(failure)saved.error=safeFailure(failure).message;const missionRun=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);if(missionRun)(missionRun.diagnostics??=[]).push({agentId,phase:method.family,cognitiveRunId:run.id,at:saved.finishedAt,status:saved.status,...(failure?{error:safeFailure(failure).message}:{output:sanitize(result)})});(state.pendingLearning??=[]).push(learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`}));return {value:undefined};});
       await flushLearning();if(failure)throw failure;return result!;
@@ -334,5 +338,5 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     async agentConfigurations(actor: Identity) { requireAdministrator(actor); return (await journal.head()).state.agents.map(({ id, configuration }) => ({ id, configuration })); },
     /** Server-side read for a signed-in account's own intake and planning. The configuration API keeps using agentConfigurations. */
     async missionAgentConfigurations(actor: Identity) { requireAccount(actor); return (await journal.head()).state.agents.map(({ id, configuration }) => ({ id, configuration })); },
-  }, createConductorStore(journal,atomic), createSourceStore(journal,atomic), createIntakeStore(journal,atomic));
+  }, createConductorLearningStore(journal,atomic,learningStorage), createConductorStore(journal,atomic), createSourceStore(journal,atomic), createIntakeStore(journal,atomic));
 }

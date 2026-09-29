@@ -17,6 +17,7 @@ export const intakeSettingsSchema=z.object({
  chatFields:z.array(z.enum(prefillFields)).max(prefillFields.length).optional(),
  requestSuggestions:chatUpdatesSchema.shape.suggestions.optional(),
  autoFields:z.array(z.enum(prefillFields)).max(prefillFields.length).optional(),
+ sourcePreview:sourceReviewSchema.optional(),
  sourceReview:sourceReviewSchema.optional(),sourceReviewId:z.string().uuid().optional(),
  sourceRequest:z.object({url:z.string().max(8000),requestId:z.string().uuid()}).strict().optional(),
  qualification:qualificationSchema.optional(),
@@ -29,4 +30,4 @@ export const intakeSettingsSchema=z.object({
 }).strict();
 export type Qualification=z.infer<typeof qualificationSchema>;
 export type PromptArtifact=z.infer<typeof promptArtifactSchema>;
-export type StoredIntakeOperation={contextReads?:ContextToolRead[];id:string;subject:string;digest:string;sourceReviewContractVersion?:number;intakeReviewContractVersion?:number;preparedDigest?:string;refinedDigest?:string;acceptedAt?:string;operation:'review'|'prompt'|'source-review'|'cues'|'optimize';sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};
+export type StoredIntakeOperation={contextReads?:ContextToolRead[];id:string;subject:string;digest:string;sourceReviewContractVersion?:number;intakeReviewContractVersion?:number;preparedDigest?:string;refinedDigest?:string;acceptedAt?:string;operation:'qualify'|'review'|'prompt'|'source-review'|'cues'|'optimize';readinessMethod?:string;sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};

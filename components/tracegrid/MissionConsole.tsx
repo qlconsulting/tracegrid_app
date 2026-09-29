@@ -1,4 +1,5 @@
 'use client';
+import { MissionPreparationProgress } from './MissionPreparationProgress';
 import { RenderedToolResult } from './RenderedToolResult';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -40,6 +41,7 @@ export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Missio
   },[refresh,driving,view?.execution]);
   useEffect(()=>{if(autoStart&&!started.current){started.current=true;void drive();}},[autoStart,drive]);
   useEffect(()=>{if(view?.lifecycle?.workspaceResetAt){window.dispatchEvent(new Event('tracegrid-workspace-updated'));window.dispatchEvent(new Event('tracegrid-runtime-updated'));}},[view?.lifecycle?.workspaceResetAt]);
+  async function retryLearning(){if(running.current)return;setDriving(true);setError('');try{accept(await missionCommand({action:'review-learning',runId}));await drive();}catch(failure){setError(failure instanceof Error?failure.message:'Learning review could not be confirmed.');}finally{setDriving(false);}}
   async function approve() {
     if(!view?.approval||running.current)return;setDriving(true);setError('');
     try {accept(await missionCommand({action:'approve',runId,taskId:view.approval.taskId,digest:view.approval.digest,approved:true}));await drive();}
@@ -63,11 +65,13 @@ export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Missio
   function download() {
     if(!view)return;const url=URL.createObjectURL(new Blob([JSON.stringify(view,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=`${view.name.replace(/[^A-Za-z0-9_-]/g,'_')||'mission'}-${runId}.json`;link.click();URL.revokeObjectURL(url);
   }
-  if(!view)return <div className={panel}><p role="status" className="text-sm text-slate-300">Loading the saved mission…</p>{error&&<p role="alert" className="mt-3 text-sm text-amber-300">{error}</p>}<button onClick={onClose} className="mt-4 text-sm text-cyan-300">Back to mission intake</button></div>;
+  if(!view)return <div className={panel}>{autoStart?<MissionPreparationProgress phase="conductor" detail="Your mission is saved. Loading preparation status…"/>:<p role="status" className="text-sm text-slate-300">Loading the saved mission…</p>}{error&&<p role="alert" className="mt-3 text-sm text-amber-300">{error}</p>}<button onClick={onClose} className="mt-4 text-sm text-cyan-300">Back to mission intake</button></div>;
   const complete=hasReviewedMissionResult(view.run);
   const active=view.execution==='running'||driving;
   return <div className="space-y-5">
     <header className="flex flex-wrap items-start justify-between gap-4"><div><p className="mb-1 text-xs text-purple-300">Mission Conductor · {view.origin}</p><h1 className="text-2xl font-semibold text-white">{view.name}</h1><p role="status" className="mt-2 flex items-center gap-2 text-sm text-slate-400">{active&&<LoaderCircle size={15} className="animate-spin"/>}{complete?'Completed · reviewed intelligence available':view.execution==='cancelling'?'Cancellation requested · preserving the current outcome':view.run.status==='completed'?'Completion could not be verified':view.execution==='plan-review'?'Planning · waiting for human plan review':view.execution==='approval'?'Awaiting exact task approval':view.execution==='ready'&&!driving?'Ready for next execution step':view.run.status}</p></div><button onClick={onClose} disabled={driving} className="text-sm text-slate-400 disabled:opacity-50">{closeLabel}</button></header>
+    {view.preparation&&<MissionPreparationProgress {...view.preparation} detail={view.preparation.detail?missionStatusMessage(view.preparation.detail,view.canResumePreparation):undefined} paused={view.execution==='terminal'||view.execution==='cancelling'||view.execution==='ready'&&!active}/>}
+    {view.learning&&view.learning.status!=='legacy'&&<section aria-label="Conductor learning" className={panel}><p role="status" className="text-sm text-slate-300">{view.learning.status==='deferred'?'The Conductor reviews system learning after you approve the plan.':view.learning.status==='pending'?'System learning will begin alongside agent preparation.':view.learning.status==='running'?'The Conductor is reviewing system learning while agents prepare.':view.learning.status==='completed'?'The Conductor completed its system learning review. Each task still checks its own failure history and permissions.':'System learning needs attention. Saved work is retained.'}</p>{['failed','indeterminate'].includes(view.learning.status)&&!view.cancellation&&!view.lifecycle?.ended&&<button disabled={active} onClick={()=>void retryLearning()} className="mt-3 text-sm text-violet-300 underline disabled:opacity-50">Retry system learning review</button>}</section>}
     {error&&<p role="alert" className="rounded-lg border border-amber-500/30 p-4 text-sm text-amber-200">{error}</p>}
     <div className="flex flex-wrap items-center gap-3">
       <MissionCancelControl view={view} onRequested={()=>{stopRequested.current=true;}} onSaved={accept}/>

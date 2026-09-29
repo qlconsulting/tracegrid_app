@@ -1,4 +1,7 @@
 'use client';
+import { READINESS_METHOD } from '@/lib/tracegrid/intake/readiness';
+import { cleanGeneratedFields } from '@/lib/tracegrid/intake/suggestion-labels';
+import { currentSourcePreview, progressiveInputKey, progressiveIntake } from '@/lib/tracegrid/intake/progressive';
 import { forwardRef,useEffect,useLayoutEffect,useImperativeHandle,useRef,useState,type ReactNode } from 'react';
 import { ChevronDown,Loader2,MessageSquare,RotateCcw,Sparkles } from 'lucide-react';
 import { ConductorChat } from './ConductorChat';
@@ -6,12 +9,12 @@ import { useWorkspace,type DraftUpdate } from './WorkspaceProvider';
 import type { Mission } from '@/lib/tracegrid/intelligence-types';
 import { descriptorKeys,type Qualification,type StoredIntakeOperation } from '@/lib/tracegrid/intake/contracts';
 import { applySourcePrefill,currentSourceReview,displayedDescriptors,isAutoField,sourceKey,sourceMaterial } from '@/lib/tracegrid/intake/prefill';
-import { missionWithGeneratedPrompt,proposedRefinement,acceptedRefinementDraft } from '@/lib/tracegrid/intake/refinement';
+import { missionWithGeneratedPrompt,proposedRefinement,acceptedRefinementDraft,refinementDigest } from '@/lib/tracegrid/intake/refinement';
 import { cueIsHumanLocked } from '@/lib/tracegrid/intake/prefill';
 import { executionRequestText,intakeInputDescriptors,missionRequestText,scopeText } from '@/lib/tracegrid/intake/qualification';
 import { RequestCompleteness } from './intake/RequestCompleteness';
 import { intakeFingerprint as fingerprint,submittedDraft } from '@/lib/tracegrid/intake/draft';
-import { applyChatPrefill,isChatField,requestSuggestionText } from '@/lib/tracegrid/intake/chat-prefill';
+import { applyChatPrefill,isChatField,requestSuggestionText,latestChatText } from '@/lib/tracegrid/intake/chat-prefill';
 import type { PrefillField } from '@/lib/tracegrid/intake/prefill-contracts';
 import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
 import { SourceInput,intakeRequest as jsonRequest } from './intake/SourceInput';
@@ -33,10 +36,10 @@ const errorMessage=(value:unknown)=>publicIntakeError(value);
 export function SourceFieldHint({mission,field,updateDraft}:{mission:Mission;field:PrefillField;updateDraft?:DraftUpdate}) {
  const fromRequest=isChatField(mission,field),fromSource=isAutoField(mission,field);
  if(!fromRequest&&!fromSource)return null;
- const suggestion=fromRequest?mission.intake?.requestSuggestions?.[field]:currentSourceReview(mission)?.suggestions[field];
+ const suggestion=fromRequest?mission.intake?.requestSuggestions?.[field]:(currentSourceReview(mission)??currentSourcePreview(mission))?.suggestions[field];
  return <div className="mt-2 text-xs leading-5 text-violet-300"><span>Suggested from {fromRequest?'your intake':'source'}{fromSource&&(field==='startDate'||field==='endDate')?' · included when you run unless you edit it':''}. Edit or clear this field to keep your own choice.</span>{suggestion?.quote&&<details className="mt-1"><summary className="cursor-pointer text-violet-300/80">Supporting {fromRequest?'input':'source excerpt'}</summary><p className="mt-1 whitespace-pre-wrap break-words text-slate-400">“{suggestion.quote}”</p></details>}{updateDraft&&(field==='description'||fromSource&&['startDate','endDate'].includes(field))&&<button type="button" onClick={()=>updateDraft(current=>({...current,intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,humanFields:[...new Set([...(current.intake?.humanFields??[]),field])]}}))} className="mt-1 font-medium underline underline-offset-4">{field==='description'?'Use this as my objective':'Use this date'}</button>}</div>;
 }
-export type GroundedRequestHandle={prepare():Promise<Mission>;propose():Promise<{before:string;mission:Mission;operation:StoredIntakeOperation}>};
+export type GroundedRequestHandle={prepare(mission?:Mission):Promise<Mission>;propose():Promise<{before:string;mission:Mission;operation:StoredIntakeOperation}>};
 export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean;pauseAutomatic?:boolean;onBusyChange:(busy:boolean)=>void;children?:(cards:ReactNode)=>ReactNode}>(function GroundedRequest({disabled=false,pauseAutomatic=false,onBusyChange,children},ref){
  const {workspace,updateDraft,ready}=useWorkspace();const mission=workspace.draft;
  const latest=useRef(mission);useLayoutEffect(()=>{latest.current=mission;},[mission]);
@@ -48,19 +51,19 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  const [reviewRetry,setReviewRetry]=useState(0),[cueRetry,setCueRetry]=useState(0);
  const operationResults=useRef(new Map<string,StoredIntakeOperation>());
  const operationIds=useRef(new Map<string,string>()),queue=useRef(Promise.resolve()),sending=useRef(false);
- const key=sourceKey(mission),cueKey=cueFingerprint(mission),review=currentSourceReview(mission),text=sourceMaterial(mission);
+ const key=sourceKey(mission),cueKey=cueFingerprint(mission),previewKey=progressiveInputKey(mission),review=currentSourceReview(mission),preview=currentSourcePreview(mission),text=sourceMaterial(mission);
  const requestText=missionRequestText(mission),suggestionText=requestSuggestionText(mission),draft=mission.intake?.draft??'',messages=mission.intake?.messages??[];
  const confirmed=Boolean(mission.intake?.qualificationId&&mission.intake?.qualification?.ready);
  const context=mission.intake?.qualification??(contextState.key===cueKey?contextState.result:undefined);
  const descriptors=displayedDescriptors(mission,context),inputDescriptors=intakeInputDescriptors(mission);
- for(const key of descriptorKeys)if(!descriptors[key]&&!cueIsHumanLocked(mission,key))descriptors[key]=inputDescriptors[key];
+ for(const key of descriptorKeys)if(!descriptors[key]&&!cueIsHumanLocked(mission,key))descriptors[key]=inputDescriptors[key]??preview?.descriptors[key]??null;
  const featureCount=Object.values(mission.features??defaultMissionFeatures).filter(Boolean).length;
  const sourceBusy=!disabled&&!busy&&!confirmed&&!review&&sourceState.status==='loading'&&sourceState.key===key;
  const overallBusy=Boolean(busy||ingesting||sourceBusy);
  useEffect(()=>{onBusyChange(overallBusy);return()=>onBusyChange(false);},[overallBusy,onBusyChange]);
  function enqueue<T>(work:()=>Promise<T>):Promise<T>{const result=queue.current.then(work,work);queue.current=result.then(()=>{},()=>{});return result;}
  async function prepare(operation:StoredIntakeOperation['operation'],snapshot:Mission,newAttempt=false){
-  const cacheKey=`${operation}:${operation==='source-review'?sourceKey(snapshot):fingerprint(snapshot)}`;
+  const cacheKey=`${operation}:${operation==='qualify'?READINESS_METHOD+':':''}${operation==='source-review'?sourceKey(snapshot):fingerprint(snapshot)}`;
   if(newAttempt&&operationResults.current.get(cacheKey)?.status==='blocked')operationIds.current.delete(cacheKey);
   let requestId=operationIds.current.get(cacheKey);if(!requestId){requestId=crypto.randomUUID();operationIds.current.set(cacheKey,requestId);}
   let result=await jsonRequest({operation,requestId,mission:snapshot}) as StoredIntakeOperation;
@@ -71,12 +74,17 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   return result;
  }
  useEffect(()=>{
-  if(pauseAutomatic||!ready||disabled||busy||confirmed||text.trim().length<20||text.length>SOURCE_TEXT_LIMIT||review)return;
-  let cancelled=false;const snapshot=mission;
+  if(!ready||disabled||pauseAutomatic||confirmed)return;
+  const timer=setTimeout(()=>updateDraft(current=>progressiveIntake(cleanGeneratedFields(current)),'system'),150);return()=>clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[previewKey,ready,disabled,pauseAutomatic,confirmed]);
+ useEffect(()=>{
+  if(pauseAutomatic||!ready||disabled||confirmed||text.trim().length<20||text.length>SOURCE_TEXT_LIMIT||review)return;
+  let cancelled=false;
   const timer=setTimeout(()=>{
    setSourceState({status:'loading',key});
    void enqueue(async()=>{
-    if(cancelled)return;const result=await prepare('source-review',snapshot,reviewRetry>0&&sourceState.operation?.status==='blocked');if(cancelled)return;
+    if(cancelled||sourceKey(latest.current)!==key)return;const snapshot=latest.current;const result=await prepare('source-review',snapshot,reviewRetry>0&&sourceState.operation?.status==='blocked');if(cancelled)return;
     if(result.status!=='completed'||!result.sourceReview){setSourceState({status:'error',key,operation:result,error:publicIntakeError(result.error,result.status==='blocked'?'Source review stopped before completing. Your source is retained. Retry source review; if it remains blocked, ask an administrator to review the preparation.':'The saved source review is still pending. Check it again; no additional generation will be started.')});return;}
     updateDraft(current=>applySourcePrefill(current,result.sourceReview!,result.id),'system');setSourceState({status:'complete',key,operation:result});
    }).catch(error=>{if(!cancelled)setSourceState({status:'error',key,error:errorMessage(error)});});
@@ -84,12 +92,12 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   return()=>{cancelled=true;clearTimeout(timer);};
   // Source identity controls review; human edits do not restart it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
- },[key,ready,disabled,busy,confirmed,reviewRetry,pauseAutomatic]);
+ },[key,ready,disabled,confirmed,reviewRetry,pauseAutomatic]);
  useEffect(()=>{
   if(pauseAutomatic||!ready||disabled||busy||sourceBusy||ingesting||suggestionText.trim().length<10||suggestionText.length>16000||confirmed)return;
-  let cancelled=false;const snapshot=mission;const expected=fingerprint(snapshot);
+  let cancelled=false;
   const timer=setTimeout(()=>{setContextState({status:'loading',key:cueKey});void enqueue(async()=>{
-   if(cancelled||cueFingerprint(latest.current)!==cueKey)return;const result=await prepare('cues',snapshot,cueRetry>0);if(cancelled||cueFingerprint(latest.current)!==cueKey)return;
+   if(cancelled||cueFingerprint(latest.current)!==cueKey)return;const snapshot=latest.current,expected=fingerprint(snapshot);const result=await prepare('cues',snapshot,cueRetry>0);if(cancelled||cueFingerprint(latest.current)!==cueKey)return;
    if(result.status!=='completed'||!result.qualification){setContextState({status:'error',key:cueKey,operation:result,error:publicIntakeError(result.error,result.status==='blocked'?'Intake preparation stopped before completing. Your inputs are retained. Retry the current inputs; if it remains blocked, ask an administrator to review the preparation.':'The saved context preview is pending. Check it again before starting another generation.')});return;}
    if(fingerprint(latest.current)!==expected)return;
    const next=applyChatPrefill(latest.current,result.qualification.chatUpdates);latest.current=next;if(next!==snapshot)updateDraft(next,'system');
@@ -98,21 +106,24 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   return()=>{cancelled=true;clearTimeout(timer);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[cueKey,ready,disabled,busy,sourceBusy,ingesting,confirmed,cueRetry,pauseAutomatic]);
- async function send(operation:'review'|'prompt'='review',forLaunch=false):Promise<Mission>{
+ async function send(operation:'review'|'prompt'='review',forLaunch=false,provided?:Mission):Promise<Mission>{
   if(sending.current||!ready||!forLaunch&&disabled)throw new Error('Wait for the current request preparation.');
-  const before=latest.current;
+  const before=provided??latest.current;if(provided)latest.current=provided;
+  if(forLaunch&&before.intake?.optimization&&before.intake.refinementAcceptance?.digest===refinementDigest(before))return before;
   if(forLaunch&&before.intake?.qualificationId&&before.intake.qualification?.ready&&!before.intake.draft?.trim()&&(!before.intake.axiomEnabled||before.intake.prompt))return before;
   sending.current=true;setRequestError('');setBusy(operation);
   let promptOutcome:PromptNotice|undefined;
   if(operation==='prompt')setPromptNotice({kind:'working',message:'Reviewing your objective and context, then generating the prompt. Your intake is retained while this runs.'});
   try{
    const request=executionRequestText(before);
-   if(request.trim().length<10)throw new Error(operation==='prompt'?'Describe your intended outcome in the request box or Mission Description before generating a prompt. Chat is optional.':'Describe your request in at least 10 characters.');
+   if(!forLaunch&&operation==='review'&&!latestChatText(before).trim())throw new Error('Type a message for the Mission Conductor.');
+   if((forLaunch||operation==='prompt')&&request.trim().length<10)throw new Error(operation==='prompt'?'Describe your intended outcome in the request box or Mission Description before generating a prompt. Chat is optional.':'Describe your request in at least 10 characters.');
    if(request.length>16000)throw new Error('Keep the combined request under 16,000 characters.');
    const submitted=submittedDraft(before);
    const snapshot:Mission={...submitted,intake:{...submitted.intake,axiomEnabled:operation==='prompt',qualification:undefined,qualificationId:undefined,prompt:undefined}};
    latest.current=snapshot;updateDraft(snapshot,'system');const expected=fingerprint(snapshot);
-   const result=await enqueue(async()=>{if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed before review began. Send the current request when you are ready.');return prepare(operation,snapshot,true);});
+   let result=await prepare(forLaunch?'qualify':operation,snapshot,true);
+   if(forLaunch&&result.status==='completed'&&result.qualification?.objective&&!result.qualification.ready)result=await prepare('review',snapshot,true);
    if(result.status!=='completed'||!result.qualification){
     const pending=result.status==='running'||result.status==='indeterminate';
     const fallback=pending?'This preparation is still pending. Check the saved review before starting another generation.':'Intake preparation stopped before completing. Your inputs are retained. Send the current request to try the revised preparation.';
@@ -120,7 +131,10 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
     if(operation==='prompt')promptOutcome={kind:pending?'pending':'error',message};
     throw new Error(message);
    }
-   if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');
+   if(fingerprint(latest.current)!==expected){
+    if(operation==='review'&&!forLaunch){const merged=applyChatPrefill(latest.current,result.qualification.chatUpdates);const kept={...merged,intake:{...merged.intake!,qualification:undefined,qualificationId:undefined,messages:[...(merged.intake?.messages??[]),{role:'assistant' as const,content:result.qualification.answer}]}};latest.current=kept;updateDraft(kept,'system');}
+    throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');
+   }
    let prepared=applyChatPrefill(latest.current,result.qualification.chatUpdates);
    if(operation==='prompt'&&result.prompt)prepared=missionWithGeneratedPrompt(prepared,result.prompt);
    const next:Mission={...prepared,intake:{...prepared.intake,axiomEnabled:operation==='prompt',qualificationId:result.id,qualification:result.qualification,prompt:result.prompt,messages:[...(snapshot.intake?.messages??[]),{role:'assistant',content:result.qualification.answer}]}};
@@ -139,9 +153,9 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  async function propose(){
   if(sending.current||!ready||disabled)throw new Error('Wait for the current request preparation.');
   const before=latest.current,expected=fingerprint(before),snapshot=submittedDraft(before);sending.current=true;setBusy('optimize');setRequestError('');
-  try{const result=await enqueue(()=>{if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed before review began. Send the current request when you are ready.');return prepare('optimize',snapshot,true);});if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');return {before:expected,mission:acceptedRefinementDraft(snapshot,proposedRefinement(snapshot,result)),operation:result};}finally{sending.current=false;setBusy('');}
+  try{const result=await enqueue(()=>{if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed before review began. Send the current request when you are ready.');return prepare('optimize',snapshot,true);});if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');const candidate=acceptedRefinementDraft(snapshot,proposedRefinement(snapshot,result));return {before:expected,mission:{...candidate,intake:{...candidate.intake!,qualificationId:result.id,qualification:result.qualification}},operation:result};}finally{sending.current=false;setBusy('');}
  }
- useImperativeHandle(ref,()=>({prepare:()=>send('review',true),propose}));
+ useImperativeHandle(ref,()=>({prepare:mission=>send('review',true,mission),propose}));
  const perform=(operation:'review'|'prompt'='review')=>{void send(operation).catch(()=>{});};
  const changeDetail=(descriptor:Descriptor,value:string)=>updateDraft(current=>({...current,intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,details:{...current.intake?.details,[descriptor]:value}}}));
  const available=!disabled&&ready;
@@ -160,8 +174,8 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   <div className="space-y-5 p-5 sm:p-8">
    <div className="flex flex-wrap gap-2 text-[10px] text-slate-400"><span className="max-w-full break-words rounded-full border border-slate-700/60 bg-white/5 px-3 py-1.5">{text.length>=20?mission.contentSource?.name||'Pasted source':'Request only · no attached evidence'}</span><span className="rounded-full border border-slate-700/60 bg-white/5 px-3 py-1.5">{featureCount} features selected</span><span className="rounded-full border border-slate-700/60 bg-white/5 px-3 py-1.5">TraceGrid Intelligence</span></div>
    {(review||sourceBusy||(sourceState.key===key&&sourceState.status==='error'))&&<div aria-live="polite" className="rounded-xl border border-violet-400/20 bg-violet-500/5 p-4 text-xs leading-6 text-slate-400">{sourceBusy?<p role="status" className="flex items-center gap-2 text-violet-300"><Loader2 className="h-4 w-4 shrink-0 animate-spin" />Automatically reviewing the source. You can write your objective while I check it.</p>:review?<><p className="mb-1 font-semibold text-violet-200">Source reviewed · {review.count} / 5 descriptors found</p><p>{review.summary}</p>{review.analysis&&<p className="mt-2 text-violet-200">{review.analysis.status==='withheld'?'Mission Conductor withheld an expertise posture. A quoted subject needs a second independent passage before it is asserted.':'Mission Conductor expertise, Axiom Forge methodology: '+review.analysis.domain+'.'} Quoted cues: {Object.values(review.analysis.findings).filter(Boolean).length} / 5. The same cues apply to any domain. This posture is context, not evidence. Supported form suggestions appear below with their supporting excerpts.{review.analysis.augmentation==='withheld'?' This source stays attached for validation. It was not copied into the form, and it is not factual merely because it was ingested.':''}{review.analysis.unsupportedClaims?.length?` Unsupported claims: ${review.analysis.unsupportedClaims.length}. You can still ask the workflow to examine them.`:''}</p>}{Boolean(mission.intake?.autoFields?.length)&&<p className="mt-2 text-violet-300">Suggested in the form: {mission.intake!.autoFields!.map(field=>labels[field]).join(', ')}.</p>}<p className="mt-2 text-slate-500">Source context supports your request. Every suggestion is editable; your choices take priority. Running uses these suggestions until you edit them.</p></>:<><p role="alert">{sourceState.error}</p><button type="button" disabled={!!busy||!available} onClick={()=>setReviewRetry(value=>value+1)} className="mt-2 font-medium text-violet-300">{sourceState.operation?.status==='blocked'?'Retry source review':'Check saved source review'}</button></>}</div>}
-   <ConductorChat messages={messages.map(message=>({role:message.role==='user'?'user':'assistant',content:message.content??''}))} value={draft} onChange={value=>updateDraft(current=>({...current,intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,draft:value}}))} onSend={()=>perform()} disabled={!available} busy={!!busy} canSend={Boolean(!overallBusy&&requestText.length>=10&&requestText.length<=16000)} inputLabel="Your mission request" conversationLabel="Request conversation" maxLength={16000} error={requestError}
-    introduction="What would you like TraceGrid to determine or produce? I’ll review attached material automatically and combine it with your objective, feature selections, and search preferences. I’ll fill and refine the intake as you describe your intended outcome. Fields you edit or clear stay yours. Chat is optional; you can also fill in Mission settings directly."
+   <ConductorChat messages={messages.map(message=>({role:message.role==='user'?'user':'assistant',content:message.content??''}))} value={draft} onChange={value=>updateDraft(current=>({...current,intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,draft:value}}))} onSend={()=>perform()} disabled={!available} busy={!!busy} canSend={Boolean(!busy&&!ingesting&&draft.trim().length>0&&requestText.length<=16000)} inputLabel="Your mission request" conversationLabel="Request conversation" maxLength={16000} error={requestError}
+    introduction="Tell me what you want to investigate, understand or produce. I can explain which inputs matter, suggest the scope and outputs, and fill the intake as we talk. I’ll ask about missing details rather than invent them. You can also fill the form yourself; your edits and cleared fields stay yours."
     thinking={busy==='prompt'?'Checking context and preparing the AxiomForge prompt…':'Reading your context and refining the request…'}
     placeholder={messages.length?'Add a clarification, narrow the request, or answer the questions above…':'For the city transit team, assess ferry disruptions in Seattle next week so we can plan alternate routes.'}
     counter={<span className={`text-[10px] ${requestText.length>16000?'text-red-300':'text-slate-500'}`}>Request total: {requestText.length.toLocaleString()} / 16,000 · Ctrl/⌘ + Enter</span>}/>

@@ -1,3 +1,4 @@
+import { broadLearningStatus } from './learning-review';
 import { randomUUID } from 'node:crypto';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
 import { reviewedDefinitionRevision } from './definition-method';
@@ -56,11 +57,11 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
   const tool=state.tools.find(tool=>tool.id===task?.toolId);const connection=state.connections.find(connection=>connection.id===task?.connectionId);
   return {
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:'TraceGrid',
-    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingLearning?'learning-review' as const:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
     planReview:reviewForRecord(record,state)??null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
     canResumeDefinitions:!record.cancellation&&recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
-    step:flow?.step,interactive:Boolean(flow),canReplan:canReplan(state,record),canResumePlanning,canResumePreparation:recoverablePlannerPreparation(state,record),planningRevisions:record.planningRevisions??[],
+    step:flow?.step,learning:broadLearningStatus(record),preparation:flow&&['define-conductor','plan','plan-review'].includes(flow.step)?{phase:flow.step==='plan-review'?'approval' as const:flow.step==='define-conductor'?'conductor' as const:!flow.planningContext?'context' as const:!run.agents.find(agent=>agent.id==='a2')?.artifacts?'planner' as const:!flow.plannerDraft?'draft' as const:'review' as const,detail:run.stages.find(stage=>stage.status==='running')?.detail,startedAt:run.createdAt}:null,interactive:Boolean(flow),canReplan:canReplan(state,record),canResumePlanning,canResumePreparation:recoverablePlannerPreparation(state,record),planningRevisions:record.planningRevisions??[],
     handoffs:(state.agentHandoffs??[]).filter(item=>item.missionId===id),
     recoveryActions:flow?.recoveryActions??[],
     reports:record.diagnostics?.filter(item=>item.phase!=='conductor:specify')??[],
@@ -204,8 +205,12 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       } else if(flow.step==='define-agents') {
         const agent=run.agents.find(agent=>!agent.artifacts);
         await stage('specifying','specifying',agent?`Generating and applying ${agent.name}’s AxiomForge definition.`:'All selected agents have applied definitions.');
-        if(agent)await define(agent.id);
-        if(run.agents.every(agent=>agent.artifacts)){finish('specifying','Every selected agent has its own applied system, doctrine and specification.');flow.step='prepare-task';flow.index=0;}
+        const work=record.learningReview?.status==='completed'&&record.learningReview.planDigest===flow.review?.digest?undefined:store.conductorReviewLearning(caller,id);
+        const results=await Promise.allSettled([agent?define(agent.id):Promise.resolve(),work]);
+        if(results[0].status==='rejected')throw results[0].reason;if(results[1].status==='rejected')throw results[1].reason;
+        const learned=results[1].value??record.learningReview;
+        if(learned?.status!=='completed'){flow.awaitingLearning=true;run.status='specifying';run.blockers=['The Conductor system learning review needs attention. Retry its saved review to continue; completed agent preparation is retained.'];}
+        else if(run.agents.every(agent=>agent.artifacts)){finish('specifying','Every selected agent has its own applied system, doctrine and specification.');flow.step='prepare-task';flow.index=0;}
       } else if(flow.step==='prepare-task') {
         const task=flow.plan!.tasks[flow.index];activeAgent=task.agentId;
         await stage('collecting','collecting',`Preparing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);

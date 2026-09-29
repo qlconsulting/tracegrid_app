@@ -20,6 +20,10 @@ The following files are governed and their SHA-256 hashes are enforced by `tests
 | `lib/tracegrid/intake/suggestion-completion.ts` | Literal fallback suggestions from grounded cues. |
 | `lib/tracegrid/intake/prefill-contracts.ts` | Source-review and intake-review contract versions. |
 | `lib/tracegrid/intake/mission-anchor.ts` | Mission scope anchor, artifact alignment, and plan-alignment accuracy. |
+| `lib/tracegrid/intake/readiness.ts` | Deterministic human-intent qualification and revalidated source cues. |
+| `lib/tracegrid/intake/progressive.ts` | Provisional quoted suggestions without readiness authority. |
+| `lib/tracegrid/intake/suggestion-labels.ts` | Generated labels stay outside values; manual wording is preserved. |
+| `lib/tracegrid/intake/contracts.ts` | Strict stored intake, suggestion, qualification and receipt contracts. |
 
 Any edit to any of these files — including whitespace, comments, or reformatting — changes its SHA-256 hash and the lock test will fail. The failing hash test blocks CI. That block is intentional. It exists so no automated tool (Cursor agent, Teable automation, or any downstream integration) can silently drift these gates.
 
@@ -84,6 +88,16 @@ The affected hashes, including the new description helper, are recorded in the a
 ## Owner-requested complete intake and chat — 2026-09-28
 
 Quintin's current request explicitly authorizes considering all supplied intake while applying only relevant, applicable information; inactive initial selections; substantive credit-backed contextual chat; and a hard governance lock for this behavior. This narrowly approves nullable priority/confidence, empty source/output/format defaults and clearing, preserved human edits and deliberate blanks, preserved model answers alongside server-derived readiness, source-review contract 9 and intake-review contract 8, and complete-context accounting at the existing generation callers. Missing accounting and unqualified reference application are rejected. The reporting verb `reports` is excluded from subject keywords, matching the already-excluded `reported`/`announced` forms; a shared reporting verb cannot connect unrelated subjects. Original source text, semantic grounding, coherent objectives and the three-of-five gate remain required. The related lock is documented in `docs/governance/intake-context-lock.md`.
+
+## Approved launch repair and conversational intake — 2026-09-28
+
+Quintin selected **“Approve both (Recommended)”** for the concrete proposal in `docs/proposals/2026-09-28-qualified-mission-launch.md`: server-verified readiness from a human objective and three grounded cues, and broad Conductor learning after plan approval while retaining task-specific failure/permission checks. Approval survives the sandbox rollback. The later request authorizes a functional conversational intake, dynamic applicable filling and removal of “possible mission” and other generated descriptors from field values.
+
+This change restores provisional filling without invented reviews, source contract 10's individual optional-suggestion containment, exact accepted-optimization reuse, visible preparation progress, and the approved versioned deterministic receipt. Research questions can express human intent. An owner-held current source review is re-grounded against current source text and scope; client review contents and counts are not trusted. Source-only suggestions require explicit adoption, offered beside Run Mission. Human edits, cue clears, current receipt binding, full model context and separate plan/task acceptance remain mandatory.
+
+The conversational model response may omit unknown qualification fields while returning an answer and suggestions. Omission means unknown; explicitly malformed values and unknown keys remain rejected. This is adapter `nested-suggestions/3`, with a substantive revision addressing the recorded review schema failure. Actual failed methods remain in learning and unchanged new failures still block. Source-review malformed optional candidates are withheld independently without suppressing required-field or nested-key errors.
+
+The added readiness, provisional suggestion, label and receipt-contract files are covered by the matching hashes and owner paths in this same approved change. Unrelated coherence, optimizer, tool authority, GRIDICON and context-accounting behavior is unchanged.
 
 ## Non-goals
 

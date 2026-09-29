@@ -18,7 +18,7 @@ import type { createIntakeService } from './service';
 import { extractDirectText, extractReferenceFile, FILE_LIMIT } from './source-extraction';
 const command=z.discriminatedUnion('operation',[
  z.object({operation:z.literal('accept-refinement'),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
- z.object({operation:z.enum(['review','prompt','source-review','cues','optimize']),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
+ z.object({operation:z.enum(['qualify','review','prompt','source-review','cues','optimize']),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
  z.object({operation:z.literal('source-text'),text:z.string().min(20).max(INTAKE_BODY_LIMIT)}).strict(),
  z.object({operation:z.literal('source-url'),requestId:z.string().uuid(),url:z.string().min(1).max(2048)}).strict(),
 ]);
@@ -38,7 +38,7 @@ export function createIntakeHandler({authenticate,store,service,retrieval}:{auth
    const raw=await readConductorBody(request,INTAKE_BODY_LIMIT);const input=command.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));
    if(input.operation==='source-text')return reply({source:extractDirectText(input.text)});
    if(input.operation==='accept-refinement')return reply(await store.intakeAcceptRefinement(actor,input.requestId,input.mission));
-   if(input.operation==='review'||input.operation==='prompt'||input.operation==='source-review'||input.operation==='cues'||input.operation==='optimize'){const result=await service.prepare(actor,input.requestId,input.operation,input.mission);return reply(result);}
+   if(input.operation==='qualify'||input.operation==='review'||input.operation==='prompt'||input.operation==='source-review'||input.operation==='cues'||input.operation==='optimize'){const result=await service.prepare(actor,input.requestId,input.operation,input.mission);return reply(result);}
    const caller=traceGridCaller(actor);
    return await withConductorScope(caller,async()=>{
     const sourceInput=input as {operation:'source-url';requestId:string;url:string};

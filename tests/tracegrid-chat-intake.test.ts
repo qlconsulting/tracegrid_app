@@ -80,7 +80,7 @@ test('intake repairs address specific history while new failed methods still blo
  for(const phase of ['cues','review'] as const){
   const db=database();let calls=0;const service=createIntakeService(db.store,{review:async m=>{calls++;return groundQualification(model(m),m);},prompt:async()=>prompt});
   const first=await service.prepare(administrator,randomUUID(),phase,draft());assert.equal(first.status,'completed');
-  const method=db.rows.at(-1)!.state.cognitiveRuns![0].method;assert.deepEqual(method.addressesFailures,INTAKE_REPAIRED_FAILURES[phase]);assert.equal((method.contract as any).responseAdapter,'nested-suggestions/2');
+  const method=db.rows.at(-1)!.state.cognitiveRuns![0].method;assert.deepEqual(method.addressesFailures,INTAKE_REPAIRED_FAILURES[phase]);assert.equal((method.contract as any).responseAdapter,'nested-suggestions/3');
   db.learning.entries.push(learningEntry({agentId:'a1',method,runId:randomUUID(),taskId:'failure-test',missionId:'controlled',status:'failed',result:'A new, unaddressed contract failure'}));
   const blocked=await service.prepare(administrator,randomUUID(),phase,{...draft(),name:'Changed current request'});assert.equal(blocked.status,'blocked');assert.match(blocked.error!,/documented failure/);assert.equal(calls,1);
  }
