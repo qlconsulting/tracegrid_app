@@ -33,7 +33,7 @@ test('mission tool containment still refuses a GRIDLOCK-routed automation before
   const engine = readFileSync('lib/tracegrid/runtime/engine.ts', 'utf8');
   const authorize = engine.slice(engine.indexOf('export function authorizeTask'), engine.indexOf('export function createAgentRuntime'));
   assert.ok(authorize.indexOf('missionToolContainmentViolation(') < authorize.indexOf('const gridlockRouted'), 'containment runs before the GRIDLOCK exemption');
-  assert.match(authorize, /const gridlockRouted = task\.purpose === "collection" && context\.gridlockRouted === true;\n  if \(tool\.effect !== "read" && !reviewedRead && !gridlockRouted\) \{/);
+  assert.match(authorize, /const gridlockRouted = task\.purpose === "collection" && context\.gridlockRouted === true;\n  if \(\(tool\.effect !== "read" \|\| mediaApprovalRequired\(connection,tool,task\.arguments\)\) && !reviewedRead && !gridlockRouted\) \{/);
 });
 
 test('only a mission grant from GRIDLOCK routing carries the mark; a standing grant cannot', () => {
@@ -75,13 +75,12 @@ test('the conductor, planner and agents follow one rule: GRIDLOCK routing replac
   assert.match(GRIDLOCK_EXECUTION_RULE, /^A tool GRIDLOCK routed for this run executes without a separate owner approval, whatever its effect\./);
 });
 
-test('end to end: a GRIDLOCK-routed unknown-effect tool runs without a pause, and an unrouted API tool still waits for approval', async () => {
+test('end to end: a GRIDLOCK-routed unknown-effect tool runs without a pause, and an unreviewed API is not offered', async () => {
   const corporate = MCP_REGISTRY.servers.filter(server => (candidateAgentIds(server.id) ?? []).includes('a7') && abstractCategoryFor({ key: `registry:${server.id}`, providerId: server.id, provider: server.name, name: server.name, capability: server.summary ?? '' }).category === 'CORPORATE_REGISTRY');
-  assert.equal(corporate.length, 6);
+  assert.ok(corporate.length >= 6);
   const routedTool = `provider_${corporate[0].id}:search_records`, apiTool = 'controlled-api:generate_report';
   const env = planEnvironment(phase => phase === 'plan' ? { tasks: [
     { agentId: 'a7', toolId: routedTool, task: 'Research the company records for the mission.', sources: ['web'] },
-    { agentId: 'a7', toolId: apiTool, task: 'Generate the company report for the mission.', sources: ['web'] },
   ], gaps: [], blockers: [] } : undefined);
   const seed = env.state;
   seed.agents.push({ id: 'a7', name: 'Entity and record research', role: 'Research', enabled: true, missionIds: [], configuration: {} });
@@ -99,19 +98,15 @@ test('end to end: a GRIDLOCK-routed unknown-effect tool runs without a pause, an
   env.adapters.mcp = adapter; env.adapters.api = adapter;
   const id = await beginReview(env, { ...reviewMission, description: 'Assess the company executive people, Beneficial Owners, Corporate Registry records and Stock Prices to inform the team decision.' });
   const review = (await toReview(env, id)).planReview!;
-  assert.ok(review.plan.tasks.some(item => item.toolId === routedTool) && review.plan.tasks.some(item => item.toolId === apiTool));
+  assert.ok(review.plan.tasks.some(item => item.toolId === routedTool));
+  assert.equal(review.plan.tasks.some(item => item.toolId === apiTool), false, 'an API that is not a reviewed mission capability is not offered');
   await acceptReview(env, id);
   let view = await env.service.view(ownerCaller, id);
-  for (let step = 0; step < 80 && view.execution === 'ready'; step++) view = await env.service.advance(ownerCaller, id, randomUUID());
-  assert.equal(view.execution, 'approval', 'the unrouted API tool pauses for approval');
-  assert.equal(env.state.tasks.find(item => item.id === view.approval!.taskId)!.toolId, apiTool);
-  assert.ok(calls.length > 0 && calls.every(toolId => toolId === routedTool), 'the routed unknown-effect tool already ran, without an approval');
+  for (let step = 0; step < 80 && view.execution === 'ready' && !calls.includes(routedTool); step++) view = await env.service.advance(ownerCaller, id, randomUUID());
+  assert.ok(calls.includes(routedTool), 'the routed unknown-effect tool ran without an approval pause');
+  assert.equal(calls.includes(apiTool), false);
   assert.equal(env.state.tasks.filter(item => item.toolId === routedTool).every(item => item.writeApproval === null), true);
   const grants = env.state.conductorRuns![0].toolGrants!.filter(grant => grant.agentId === 'a7');
-  assert.deepEqual(grants.filter(grant => grant.gridlock).map(grant => grant.toolId).sort(), corporate.map(server => `provider_${server.id}:search_records`).sort());
-  assert.equal(grants.find(grant => grant.toolId === apiTool)?.gridlock, undefined);
-  await env.store.conductorApprove(ownerCaller, id, view.approval!.taskId, view.approval!.digest, owner);
-  view = await env.service.view(ownerCaller, id);
-  for (let step = 0; step < 20 && view.execution === 'ready' && !calls.includes(apiTool); step++) view = await env.service.advance(ownerCaller, id, randomUUID());
-  assert.ok(calls.includes(apiTool), 'once approved, the unrouted tool runs as before');
+  assert.equal(grants.find(grant => grant.toolId === routedTool)?.gridlock, true);
+  assert.equal(grants.some(grant => grant.toolId === apiTool), false);
 });

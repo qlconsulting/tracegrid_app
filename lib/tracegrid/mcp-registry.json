@@ -26,7 +26,7 @@
   ],
   "domains": [
     { "id": "geopolitical-risk", "name": "Global Affairs & Geopolitical Risk", "primaryAgents": ["a7"], "eligibleAgents": ["a6", "a7", "a9"], "focus": ["Government"], "sources": ["us-government", "foreign-government", "intelligence", "think-tanks"], "signals": ["geopolit", "sanction", "conflict", "war", "military", "election", "government", "ministry", "treaty", "diplomat", "border", "coup", "insurgen", "regime", "country risk", "federal register", "congress", "census", "population", "demograph"] },
-    { "id": "open-web-intelligence", "name": "Semantic Search & Open Web Intelligence", "primaryAgents": ["a3"], "eligibleAgents": ["a3", "a5", "a6", "a7", "a8"], "focus": ["News", "Documents"], "sources": ["web", "media-journals"], "signals": ["research", "discover", "find", "search", "website", "web", "article", "background", "overview", "investigate", "source", "report", "url"] },
+    { "id": "open-web-intelligence", "name": "Semantic Search & Open Web Intelligence", "primaryAgents": ["a3"], "eligibleAgents": ["a3", "a4", "a5", "a6", "a7", "a8", "a9"], "focus": ["News", "Documents"], "sources": ["web", "media-journals"], "signals": ["research", "discover", "find", "search", "website", "web", "article", "background", "overview", "investigate", "source", "report", "url"] },
     { "id": "realtime-situational", "name": "Real-Time Operations & Situational Awareness", "primaryAgents": ["a3"], "eligibleAgents": ["a3", "a6", "a7", "a8", "a9", "a12"], "focus": ["News"], "sources": ["us-media", "foreign-media", "us-local", "foreign-local"], "signals": ["breaking", "live", "real-time", "latest", "today", "incident", "attack", "outbreak", "disaster", "earthquake", "flood", "storm", "typhoon", "protest", "strike", "threat", "alert", "disruption", "closure", "evacuat", "development indicator", "gdp", "poverty"] },
     { "id": "corporate-due-diligence", "name": "Corporate Due Diligence & Business Registry", "primaryAgents": ["a7"], "eligibleAgents": ["a5", "a7", "a10"], "focus": ["Corporate"], "sources": ["web"], "signals": ["company", "corporat", "subsidiar", "sec", "edgar", "filing", "10-k", "10-q", "xbrl", "registry", "incorporat", "beneficial owner", "shareholder", "director", "lawsuit", "litigation", "court", "docket", "bankrupt", "merger", "acquisition", "supplier", "vendor", "due diligence", "competitor"] },
     { "id": "people-osint", "name": "Professional Profiling & OSINT People Search", "primaryAgents": ["a5"], "eligibleAgents": ["a4", "a5", "a7", "a12"], "focus": ["Corporate", "Social Media"], "sources": ["linkedin"], "signals": ["person", "people", "executive", "ceo", "founder", "employee", "staff", "profile", "biograph", "contact", "linkedin", "recruit", "candidate", "journalist", "who is", "background check", "alias", "prospect"] },
@@ -36,7 +36,7 @@
     { "id": "crime-public-safety", "name": "Crime Registry & Public Safety", "primaryAgents": ["a7"], "eligibleAgents": ["a6", "a7", "a9"], "focus": ["Government"], "sources": ["us-government", "us-local"], "signals": ["crime", "criminal", "arrest", "homicide", "murder", "robbery", "burglary", "assault", "theft", "police", "law enforcement", "nibrs", "fbi", "offense", "victim", "violence", "gang", "trafficking", "public safety"] },
     { "id": "information-integrity", "name": "Information Integrity & Fact-Checking", "primaryAgents": ["a6"], "eligibleAgents": ["a2", "a6", "a11", "a12"], "focus": [], "sources": [], "signals": ["verify", "verification", "fact", "claim", "credib", "misinformation", "disinformation", "hoax", "fake", "rumor", "debunk", "authentic", "reliab", "propaganda"] },
     { "id": "social-signals", "name": "Social Signal Monitoring", "primaryAgents": ["a4"], "eligibleAgents": ["a3", "a4", "a6", "a7", "a12"], "focus": ["Social Media"], "sources": ["facebook", "instagram", "x", "threads", "bluesky", "tiktok", "youtube", "linkedin", "reddit", "snapchat", "pinterest", "twitch", "mastodon", "weibo", "vk", "line"], "signals": ["social", "tiktok", "instagram", "youtube", "twitter", "reddit", "influencer", "creator", "viral", "trend", "hashtag", "post", "follower", "engagement"] },
-    { "id": "artifact-media", "name": "Artifact & Media Processing", "primaryAgents": ["a8"], "eligibleAgents": ["a3", "a6", "a8", "a10", "a12"], "focus": ["Documents", "Images"], "sources": ["web"], "signals": ["image", "video", "audio", "transcript", "transcrib", "translat", "pdf", "screenshot", "code", "design", "font", "logo", "media", "podcast", "caption", "speech"] }
+    { "id": "artifact-media", "name": "Artifact & Media Processing", "primaryAgents": ["a8"], "eligibleAgents": ["a3", "a4", "a6", "a7", "a8", "a10", "a12"], "focus": ["Documents", "Images"], "sources": ["web"], "signals": ["image", "video", "audio", "transcript", "transcrib", "translat", "pdf", "screenshot", "code", "design", "font", "logo", "media", "podcast", "caption", "speech"] }
   ],
   "servers": [
     { "id": "world-intel-mcp", "name": "World Intelligence Server", "domain": "geopolitical-risk", "agents": ["a7", "a9"], "status": "planned", "envPrefix": "MCP_WORLD_INTEL", "identifier": "world-intel-mcp", "homepage": "https://github.com", "intake": true, "summary": "Global events, country risk and geopolitical indicators." },
@@ -102,7 +102,7 @@
     { "id": "rival-ads-mcp", "name": "Rival Ads MCP", "domain": "corporate-due-diligence", "agents": ["a7"], "status": "catalog", "providerId": "rival-ads-mcp", "endpoint": "https://www.rivalads.io/api/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["RIVAL_ADS_API_KEY"] }, "envPrefix": "MCP_RIVAL_ADS", "keywords": ["competitor", "ads"], "summary": "Competitor monitors, ad movement and swipe files." },
     { "id": "tracetify-mcp", "name": "Tracetify MCP", "domain": "corporate-due-diligence", "agents": ["a7"], "status": "catalog", "providerId": "tracetify-mcp", "endpoint": "https://tracetify.com/api/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["TRACETIFY_API_KEY"] }, "envPrefix": "MCP_TRACETIFY", "keywords": ["seo", "growth", "search console"], "summary": "Growth reports, Search Console, audits and SEO research." },
     { "id": "fuse-mcp", "name": "Fuse MCP", "domain": "people-osint", "agents": ["a4", "a5", "a7", "a12"], "status": "catalog", "providerId": "fuse-mcp", "endpoint": "https://mcp.tryfuse.ai", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["MCP_FUSE_TOKEN"], "oauth": true }, "envPrefix": "MCP_FUSE", "allowedTools": ["prospect_search", "prospect_lists", "campaigns", "inbox", "agents", "smart_actions", "analytics", "website_intent", "power_dialer", "research", "settings", "integrations", "deep_research_start", "deep_research_status"], "summary": "Prospecting, lists, research and read-only analytics." },
-    { "id": "pressranger-mcp", "name": "Press Ranger MCP", "domain": "people-osint", "agents": ["a5", "a7"], "status": "catalog", "providerId": "pressranger-mcp", "endpoint": "https://pressranger.com/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["MCP_PRESSRANGER_TOKEN"], "oauth": true }, "envPrefix": "MCP_PRESSRANGER", "keywords": ["journalist", "reporter"], "summary": "Journalist-database search." },
+    { "id": "pressranger-mcp", "name": "Press Ranger MCP", "domain": "people-osint", "agents": ["a5", "a7"], "status": "catalog", "providerId": "pressranger-mcp", "endpoint": "https://pressranger.com/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["PRESS_RANGER_API_KEY"], "oauth": true }, "envPrefix": "MCP_PRESSRANGER", "keywords": ["journalist", "reporter"], "summary": "Journalist-database search." },
     { "id": "chooseflow-mcp", "name": "Flow MCP", "domain": "people-osint", "agents": ["a4", "a7"], "status": "catalog", "providerId": "chooseflow-mcp", "endpoint": "https://api.chooseflow.ai/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["CHOOSE_FLOW_API_KEY"] }, "envPrefix": "MCP_CHOOSEFLOW", "keywords": ["linkedin"], "summary": "LinkedIn operations. Messages and account changes need an approved task." },
     { "id": "creator-insights-mcp", "name": "Creator Insights MCP", "domain": "social-signals", "agents": ["a4", "a7", "a12"], "status": "catalog", "providerId": "creator-insights-mcp", "endpoint": "https://api.creatorinsights.in/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["CREATOR_INSIGHTS_API_KEY"] }, "envPrefix": "MCP_CREATOR_INSIGHTS", "summary": "Creator and social account insights." },
     { "id": "localtry-mcp", "name": "LocalTry MCP", "domain": "social-signals", "agents": ["a4", "a7", "a12"], "status": "catalog", "providerId": "localtry-mcp", "endpoint": "https://mcp.localtry.com/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["MCP_LOCALTRY_TOKEN"], "oauth": true }, "envPrefix": "MCP_LOCALTRY", "allowedTools": ["run_social_research"], "summary": "Public social and web research through run_social_research." },
@@ -113,8 +113,276 @@
     { "id": "anytospeech-mcp", "name": "AnyToSpeech MCP", "domain": "artifact-media", "agents": ["a8", "a12"], "status": "catalog", "providerId": "anytospeech-mcp", "endpoint": "https://anytospeech.com/api/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["ANYTOSPEECH_API_KEY", "ANY_TO_SPEECH_API_KEY"] }, "envPrefix": "MCP_ANYTOSPEECH", "summary": "Speech, transcription and translation." },
     { "id": "customjs-mcp", "name": "CustomJS MCP", "domain": "artifact-media", "agents": ["a3", "a8"], "status": "catalog", "providerId": "customjs-mcp", "endpoint": "https://mcp.customjs.space/customjs/mcp", "transport": "streamable_http", "auth": { "header": "x-api-key", "prefix": "", "env": ["CUSTOMJS_API_KEY", "CUSTOM_JS_API_KEY"] }, "envPrefix": "MCP_CUSTOMJS", "summary": "PDFs, screenshots, scraping and JavaScript." },
     { "id": "toughtongue-mcp", "name": "Tough Tongue MCP", "domain": "artifact-media", "agents": ["a8", "a12"], "status": "catalog", "providerId": "toughtongue-mcp", "endpoint": "https://api.toughtongueai.com/api/public/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["TOUGH_TOUNGE_API_KEY"] }, "envPrefix": "MCP_TOUGHTONGUE", "summary": "Voice scenarios, sessions, evaluations and analytics." },
-    { "id": "blitzreels-mcp", "name": "BlitzReels MCP", "domain": "artifact-media", "agents": ["a8", "a12"], "status": "catalog", "providerId": "blitzreels-mcp", "endpoint": "https://blitzreels.com/api/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["MCP_BLITZREELS_TOKEN"], "oauth": true }, "envPrefix": "MCP_BLITZREELS", "summary": "Video projects, media, timelines, captions and exports." },
+    { "id": "blitzreels-mcp", "name": "BlitzReels MCP", "domain": "artifact-media", "agents": ["a8", "a12"], "status": "catalog", "providerId": "blitzreels-mcp", "endpoint": "https://blitzreels.com/api/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["BLITZREELS_MCP_ACCESS_TOKEN"], "oauth": true }, "allowedTools": ["content_performance_list", "projects_list", "projects_get", "projects_inspect", "media_list", "media_transcript_get", "media_assets_get", "media_assets_preview", "clips_candidates_list", "clips_presets_list", "clips_get", "clips_status_get", "clips_list", "clips_inspect", "captions_themes_list", "captions_words_list", "exports_list", "exports_caption_track_get", "generation_jobs_get", "editor_snapshot_get", "video_storyboard_get", "recording_sets_list", "recording_sets_get", "workspaces_list"], "envPrefix": "MCP_BLITZREELS", "summary": "Video projects, media, timelines, captions and exports." },
     { "id": "pixeldrive-mcp", "name": "PixelDrive MCP", "domain": "artifact-media", "agents": ["a8", "a12"], "status": "catalog", "providerId": "pixeldrive-mcp", "endpoint": "https://pixeldrive.pro/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["PIXEL_DRIVE_API_KEY"] }, "envPrefix": "MCP_PIXELDRIVE", "summary": "Templates, image assets and rendering. Rendering and template changes need an approved task." },
-    { "id": "viralsky-mcp", "name": "ViralSky MCP", "domain": "artifact-media", "agents": ["a8", "a12"], "status": "catalog", "providerId": "viralsky-mcp", "endpoint": "https://viralsky.ai/api/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["VIRALSKY_API_KEY"] }, "envPrefix": "MCP_VIRALSKY", "allowedTools": ["generate_thread", "generate_ideas", "generate_news", "generate_image", "get_credits"], "summary": "Threads, ideas, news and images." }
+    { "id": "viralsky-mcp", "name": "ViralSky MCP", "domain": "artifact-media", "agents": ["a8", "a12"], "status": "catalog", "providerId": "viralsky-mcp", "endpoint": "https://viralsky.ai/api/mcp", "transport": "streamable_http", "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["VIRALSKY_API_KEY"] }, "envPrefix": "MCP_VIRALSKY", "allowedTools": ["generate_thread", "generate_ideas", "generate_news", "generate_image", "get_credits"], "summary": "Threads, ideas, news and images." },
+    {
+      "id": "tubeonai-mcp",
+      "name": "TubeOnAI MCP",
+      "domain": "artifact-media",
+      "agents": [
+        "a4",
+        "a7",
+        "a8"
+      ],
+      "status": "catalog",
+      "providerId": "tubeonai-mcp",
+      "endpoint": "https://app.tubeonai.com/mcp",
+      "transport": "streamable_http",
+      "auth": {
+        "header": "Authorization",
+        "prefix": "Bearer ",
+        "env": [
+          "TUBE_ON_API_KEY"
+        ]
+      },
+      "allowedTools": [
+        "summarize",
+        "query_content",
+        "search",
+        "manage_credits"
+      ],
+      "envPrefix": "MCP_TUBEONAI",
+      "homepage": "https://help.tubeonai.com/hc/tubeonai-help/articles/tubeonai-api-documentation-setup-usage-and-best-practices-1y52jng",
+      "summary": "Summarize and review public video, audio, articles and documents. Account credits stay administrator-only."
+    },
+    {
+      "id": "brightdata-mcp",
+      "name": "Bright Data MCP",
+      "domain": "open-web-intelligence",
+      "agents": [
+        "a3",
+        "a4",
+        "a5",
+        "a7",
+        "a8",
+        "a9"
+      ],
+      "status": "catalog",
+      "providerId": "brightdata-mcp",
+      "endpoint": "https://mcp.brightdata.com/mcp",
+      "transport": "streamable_http",
+      "auth": {
+        "header": "Authorization",
+        "prefix": "Bearer ",
+        "env": [
+          "BRIGHT_DATA_API_KEY"
+        ]
+      },
+      "allowedTools": [
+        "search_engine",
+        "search_engine_batch",
+        "scrape_as_markdown",
+        "scrape_batch",
+        "scrape_as_html",
+        "extract",
+        "session_stats",
+        "web_data_linkedin_person_profile",
+        "web_data_linkedin_company_profile",
+        "web_data_linkedin_job_listings",
+        "web_data_linkedin_posts",
+        "web_data_linkedin_people_search",
+        "web_data_instagram_profiles",
+        "web_data_instagram_posts",
+        "web_data_instagram_reels",
+        "web_data_instagram_comments",
+        "web_data_facebook_posts",
+        "web_data_facebook_marketplace_listings",
+        "web_data_facebook_company_reviews",
+        "web_data_facebook_events",
+        "web_data_tiktok_profiles",
+        "web_data_tiktok_posts",
+        "web_data_tiktok_shop",
+        "web_data_tiktok_comments",
+        "web_data_x_posts",
+        "web_data_x_profile_posts",
+        "web_data_youtube_videos",
+        "web_data_youtube_profiles",
+        "web_data_youtube_comments",
+        "web_data_reddit_posts",
+        "web_data_yahoo_finance_business",
+        "web_data_crunchbase_company",
+        "web_data_zoominfo_company_profile",
+        "web_data_google_maps_reviews",
+        "web_data_zillow_properties_listing",
+        "web_data_github_repository_file"
+      ],
+      "envPrefix": "MCP_BRIGHTDATA",
+      "homepage": "https://docs.brightdata.com/ai/mcp-server/overview",
+      "summary": "Reviewed search, scraping and data tools. Browser actions and account tools stay excluded."
+    },
+    {
+      "id": "valueaddvc-mcp",
+      "name": "Value Add VC MCP",
+      "domain": "corporate-due-diligence",
+      "agents": [
+        "a5",
+        "a7",
+        "a10"
+      ],
+      "status": "catalog",
+      "providerId": "valueaddvc-mcp",
+      "endpoint": "https://valueaddvc.com/api/mcp",
+      "transport": "streamable_http",
+      "public": true,
+      "allowedTools": [
+        "search_entities",
+        "get_company",
+        "get_investor",
+        "recent_funding",
+        "wire_rounds",
+        "search_filings",
+        "recent_filings",
+        "fund_filings",
+        "raise_radar",
+        "pulse_latest",
+        "pulse_search"
+      ],
+      "envPrefix": "MCP_VALUEADDVC",
+      "homepage": "https://valueaddvc.com/mcp",
+      "summary": "Free read-only company, investor, funding and SEC Form D research."
+    },
+    {
+      "id": "tavily-mcp",
+      "name": "Tavily MCP",
+      "domain": "open-web-intelligence",
+      "agents": [
+        "a3",
+        "a7",
+        "a8"
+      ],
+      "status": "catalog",
+      "providerId": "tavily-mcp",
+      "endpoint": "https://mcp.tavily.com/mcp",
+      "transport": "streamable_http",
+      "auth": {
+        "header": "Authorization",
+        "prefix": "Bearer ",
+        "env": [
+          "TAVILY_API_KEY"
+        ]
+      },
+      "allowedTools": [
+        "tavily_search",
+        "tavily_extract",
+        "tavily_crawl",
+        "tavily_map",
+        "tavily_research"
+      ],
+      "envPrefix": "MCP_TAVILY",
+      "homepage": "https://github.com/tavily-ai/tavily-mcp",
+      "summary": "Hosted web search, extraction, crawl, map and research."
+    },
+    {
+      "id": "connectsafely-mcp",
+      "name": "Connect Safely MCP",
+      "domain": "people-osint",
+      "agents": [
+        "a4",
+        "a5",
+        "a7"
+      ],
+      "status": "catalog",
+      "providerId": "connectsafely-mcp",
+      "endpoint": "https://mcp.connectsafely.ai/",
+      "transport": "streamable_http",
+      "auth": {
+        "header": "Authorization",
+        "prefix": "Bearer ",
+        "env": [
+          "CONNECT_SAFELY_MCP_API_KEY"
+        ]
+      },
+      "envPrefix": "MCP_CONNECTSAFELY",
+      "homepage": "https://connectsafely.ai/mcp",
+      "summary": "Account-specific LinkedIn search and detail reads. Outbound actions stay excluded."
+    },
+    {
+      "id": "keenable-mcp",
+      "name": "Keenable MCP",
+      "domain": "open-web-intelligence",
+      "agents": [
+        "a3",
+        "a7"
+      ],
+      "status": "catalog",
+      "providerId": "keenable-mcp",
+      "endpoint": "https://api.keenable.ai/mcp",
+      "transport": "streamable_http",
+      "auth": {
+        "header": "X-API-Key",
+        "prefix": "",
+        "env": [
+          "KEENABLE_API_KEY"
+        ]
+      },
+      "allowedTools": [
+        "search_web_pages",
+        "fetch_page_content"
+      ],
+      "envPrefix": "MCP_KEENABLE",
+      "homepage": "https://docs.keenable.ai/mcp-server",
+      "summary": "Web search and indexed or live page reads."
+    },
+    {
+      "id": "off-nadir-delta-mcp",
+      "name": "Off-Nadir Delta MCP",
+      "domain": "realtime-situational",
+      "agents": [
+        "a7",
+        "a8",
+        "a9"
+      ],
+      "status": "catalog",
+      "providerId": "off-nadir-delta-mcp",
+      "endpoint": "https://offnadir-delta.com/api/v1/mcp",
+      "transport": "streamable_http",
+      "auth": {
+        "header": "Authorization",
+        "prefix": "Bearer ",
+        "env": [
+          "OFF_NADIR_DELTA_API_KEY"
+        ]
+      },
+      "allowedTools": [
+        "query_signals",
+        "get_world_brief",
+        "get_usage",
+        "search_imagery",
+        "plan_event_imagery",
+        "rank_imaging_priority",
+        "predict_satellite_passes",
+        "assess_signal",
+        "ask_analyst",
+        "get_analyst_job",
+        "query_developments",
+        "get_event_thread",
+        "list_watches",
+        "list_notifications",
+        "get_watch",
+        "search_entities",
+        "get_entity"
+      ],
+      "envPrefix": "MCP_OFF_NADIR",
+      "homepage": "https://offnadir-delta.com/docs/mcp",
+      "summary": "Event signals, briefs, satellite catalogs and imagery planning. Watch changes stay excluded."
+    },
+    {
+      "id": "fbi-crime-mcp",
+      "name": "FBI Crime Data",
+      "domain": "crime-public-safety",
+      "agents": [
+        "a7",
+        "a9"
+      ],
+      "status": "catalog",
+      "providerId": "fbi-crime-mcp",
+      "endpoint": "https://mcp.olyport.com/fbi-crime/mcp",
+      "transport": "streamable_http",
+      "public": true,
+      "envPrefix": "MCP_FBI_CRIME",
+      "homepage": "https://olyport.com",
+      "summary": "FBI UCR crime estimates and arrest statistics. Public connection; no API secret."
+    }
   ]
 }

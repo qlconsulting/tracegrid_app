@@ -168,7 +168,7 @@ test('callable tools are the ones in the runtime registry, by their MCP server o
 test('the conductor applies coverage to every proposal and revision, reports drift at assignment, and tells the planner', () => {
   const interactive = readFileSync('lib/tracegrid/conductor/interactive.ts', 'utf8');
   assert.match(interactive, /return validateReviewPlan\(record,enforceToolCoverage\(result,catalog,callableTools\(state\),requestText\(record\),agentNamed\(state\)\)\.plan,catalog\);/);
-  assert.match(interactive, /plan:validateReviewPlan\(record,enforceToolCoverage\(response\.plan as MissionPlan,catalog,callableTools\(state\),requestText\(record\),agentNamed\(state\)\)\.plan,catalog\)/);
+  assert.match(interactive, /const plan=validateReviewPlan\(next,enforceToolCoverage\(response\.plan as MissionPlan,catalog,callableTools\(state\),requestText\(next\),agentNamed\(state\)\)\.plan,catalog\);/);
   assert.match(interactive, /currentPlan:proposalOnly\(review\.plan\)/);
   assert.match(interactive, /for\(const gap of coverageDrift\(planned,catalog,callableTools\(state\),requestText\(record\),agentNamed\(state\)\)\)/);
   assert.match(interactive, /const allocation=allocateAgentTools\(agentToolNeeds\(agentId,planned\.tasks\)\);/, 'assignment still sizes every agent with the governed split ops rule');
@@ -206,7 +206,7 @@ test('end to end without GRIDLOCK routing: the conductor runs the top 15 servers
 test('end to end with GRIDLOCK routing: 17 required registry servers put the agent into TraceGrid split ops', async () => {
   const wanted = new Set(['CORPORATE_REGISTRY', 'FINANCIAL_MARKETS', 'PEOPLE_SOURCING']);
   const servers = MCP_REGISTRY.servers.filter(server => (candidateAgentIds(server.id) ?? []).includes('a7') && wanted.has(abstractCategoryFor({ key: `registry:${server.id}`, providerId: server.id, provider: server.name, name: server.name, capability: server.summary ?? '' }).category));
-  assert.equal(servers.length, 17);
+  assert.equal(servers.length, 19);
   let proposed = '';
   const env = planEnvironment(phase => phase === 'plan' ? { tasks: [{ agentId: 'a7', toolId: proposed, task: 'Research the company records, owners and prices for the mission.', sources: ['web'] }], gaps: [], blockers: [] } : undefined);
   const seed = env.state;
@@ -223,10 +223,10 @@ test('end to end with GRIDLOCK routing: 17 required registry servers put the age
   assert.deepEqual(plan.gridlock.categories.filter(entry => entry.priority === 'primary').map(entry => entry.category), ['CORPORATE_REGISTRY', 'FINANCIAL_MARKETS', 'PEOPLE_SOURCING']);
   const tools = review.plan.tasks.filter(item => item.agentId === 'a7').map(item => item.toolId);
   assert.deepEqual([...tools].sort(), servers.map(server => `provider_${server.id}:search_records`).sort(), 'every required server has one task');
-  assert.ok(review.plan.gaps.includes(`${TOOL_COVERAGE_NAME} · Entity and record research runs 17 tools on 17 of 17 relevant servers. 17 are required, more than 15, so it runs in ${SPLIT_OPS_NAME}: 15 tools on replicas 1 to 16 and 2 on replicas 17 to 32.`));
+  assert.ok(review.plan.gaps.includes(`${TOOL_COVERAGE_NAME} · Entity and record research runs 19 tools on 19 of 19 relevant servers. 19 are required, more than 15, so it runs in ${SPLIT_OPS_NAME}: 15 tools on replicas 1 to 16 and 4 on replicas 17 to 32.`));
   const { run, agent } = await assignedAgent(env, id, 'a7');
   assert.deepEqual(run.blockers, []);
-  assert.deepEqual([agent.splitOps?.first.length, agent.splitOps?.second.length, agent.status], [15, 2, `Assigned after plan acceptance · ${SPLIT_OPS_NAME}`]);
+  assert.deepEqual([agent.splitOps?.first.length, agent.splitOps?.second.length, agent.status], [15, 4, `Assigned after plan acceptance · ${SPLIT_OPS_NAME}`]);
   assert.deepEqual([...agent.toolIds].sort(), [...tools].sort());
-  assert.match(agent.task, /Mission Commander directive: Entity and record research runs in TraceGrid split ops\. Replicas 1 to 16 use 15 tools and replicas 17 to 32 use the other 2\./);
+  assert.match(agent.task, /Mission Commander directive: Entity and record research runs in TraceGrid split ops\. Replicas 1 to 16 use 15 tools and replicas 17 to 32 use the other 4\./);
 });

@@ -3,9 +3,9 @@ import { missionCapabilityConnection } from './mission-capabilities';
 import 'server-only';
 import { sqlQuery, createRecords, updateRecords, deleteRecords } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
-import { commandMapAgentIds } from './governance/command-tool-authority';
+import { commandMapAgentIds, PLANNING_AGENT_ID } from './governance/command-tool-authority';
 import { candidateAgentIds, MCP_REGISTRY, registryDomain, registryServer } from './mcp-registry';
-import { NATIVE_MAP_TOOLS, type NativeMapTool } from './native-fact-check';
+import { NATIVE_MAP_TOOLS, nativeMapTool, type NativeMapTool } from './native-fact-check';
 import { providerApiTools, providerDefinition } from './provider-catalog';
 import { providerAppToolBlocked } from './result-access';
 import type { RuntimeState } from './runtime/persistence-types';
@@ -45,7 +45,7 @@ export function renderableMcpTools(state: RuntimeState): ToolMapRow[] {
   const rows: ToolMapRow[] = [];
   for (const tool of state.tools) {
     const connection = state.connections.find(item => item.id === tool.connectionId);
-    if (!connection || !missionCapabilityConnection(connection, tool) || !connection.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt) continue;
+    if (!connection || nativeMapTool(connection.providerId, tool.remoteName) || !missionCapabilityConnection(connection, tool) || !connection.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt) continue;
     if (!tool.available || providerAccountTool(tool) || tool.connectionRevision !== connection.revision || tool.approvedForHarmlessTest) continue;
     if (providerAppToolBlocked(connection.providerId, tool.remoteName, `${tool.title}`)) continue;
     const catalog = providerDefinition(connection.providerId);
@@ -54,6 +54,7 @@ export function renderableMcpTools(state: RuntimeState): ToolMapRow[] {
     const revoked = (id: string) => state.grants.some(grant => !grant.enabled && grant.agentId === id && grant.connectionId === connection.id && grant.toolId === tool.id);
     const domainAgentIds = (candidateAgentIds(connection.providerId ?? '') ?? []).filter(id => enabledAgentIds.includes(id) && !revoked(id));
     const agentIds = commandMapAgentIds(domainAgentIds, enabledAgentIds.filter(id => !revoked(id)));
+    if (enabledAgentIds.includes(PLANNING_AGENT_ID) && !revoked(PLANNING_AGENT_ID) && !agentIds.includes(PLANNING_AGENT_ID)) agentIds.push(PLANNING_AGENT_ID);
     if (!agentIds.length) continue;
     const key = `${connection.id}:${tool.remoteName}`.slice(0, 200);
     const capability = (catalog?.description ?? server?.summary ?? tool.title).slice(0, 2000);
