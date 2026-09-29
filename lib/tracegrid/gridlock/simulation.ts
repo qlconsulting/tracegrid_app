@@ -1,6 +1,6 @@
 import appProviders from '../../../data/routing/app-providers.json';
 import { MCP_REGISTRY, candidateAgentIds } from '../mcp-registry';
-import { NATIVE_MAP_TOOLS } from '../native-fact-check';
+import { NATIVE_MAP_TOOLS, nativeMapTool } from '../native-fact-check';
 import { PROVIDERS } from '../provider-catalog';
 import { bindTools, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
 import type { AbstractMcpCategory } from './categories';
@@ -12,7 +12,7 @@ import { nativeReferenceRows } from '../native-reference';
 
 type ExportedProvider = { id: string; name: string; kind: string; description?: string; agentIds?: string[]; tools?: { name: string; title?: string; available?: boolean }[] };
 
-const EXPORTED = (appProviders as unknown as { providers: ExportedProvider[] }).providers.filter(provider => provider.kind === 'mcp');
+const EXPORTED = (appProviders as unknown as { providers: ExportedProvider[] }).providers.filter(provider => provider.kind === 'mcp' || provider.kind === 'api');
 /** Catalog servers the app export does not hold yet whose tools the catalog fixes in advance, so connecting them adds exactly those rows. */
 const CONNECTABLE = PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.allowedRemoteNames?.length && !EXPORTED.some(exported => exported.id === provider.id));
 /** Keys of the rows that become active once connected: catalog servers' reviewed tools and TraceGrid's native tools. */
@@ -45,11 +45,12 @@ export function snapshotToolMap(options: { connectCatalog?: boolean } = {}): Cat
   for (const provider of providers) {
     const agentIds = [...(provider.agentIds ?? candidateAgentIds(provider.id) ?? [])];
     for (const tool of provider.tools ?? []) {
-      if (tool.available === false) continue;
+      if (tool.available === false || nativeMapTool(provider.id, tool.name)) continue;
       const key = `provider_${provider.id}:${tool.name}`;
       const name = tool.title ?? tool.name;
+      // An API row is categorized with its capability, as the sync does; MCP rows keep the categorization the recorded runs used.
       rows.push({ key, toolId: key, name, provider: provider.name, renderable: true, agentIds, capability: provider.description,
-        category: abstractCategoryFor({ key, providerId: provider.id, provider: provider.name, name }).category });
+        category: abstractCategoryFor({ key, providerId: provider.id, provider: provider.name, name, ...(provider.kind === 'api' ? { capability: provider.description } : {}) }).category });
     }
   }
   for (const server of MCP_REGISTRY.servers) {
