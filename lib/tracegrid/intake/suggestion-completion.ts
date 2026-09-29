@@ -3,7 +3,7 @@ import { unauthorizedSources } from '../agent-contracts';
 import { deliverableFormats, deliverableLabel, type DeliverableFormat } from '../deliverables';
 import type { SourceId } from '../source-governance';
 import { coherentCue } from './coherence';
-import { quotedQuestionCues } from './question-cues';
+import { quotedQuestionCues, isCountryName } from './question-cues';
 import type { sourceSuggestionsSchema } from './prefill-contracts';
 import { ambiguousActor, quotedDateAllowed } from './suggestion-grounding';
 
@@ -116,7 +116,7 @@ export function absorbReportedSubject(corpus: string, descriptors: DescriptorSet
   const text = clean(corpus);
   if(origin==='request'){
     const question=quotedQuestionCues(corpus);
-    for(const key of ['what','where','when'] as const)if(!usableCue(descriptors[key],origin,text)&&question[key])descriptors[key]=question[key];
+    for(const key of ['who','what','where','when'] as const)if(!usableCue(descriptors[key],origin,text)&&question[key])descriptors[key]=question[key];
   }
   const reported = text.match(reportedSubject);
   const task = reported ? null : text.match(taskSubject);
@@ -190,6 +190,8 @@ export function completeSupportedIntake(corpus: string, suggestions: Suggestions
   if (!suggestions.searchTargets) {
     const targets = ([['who', 'organization'], ['what', 'thing'], ['where', 'place']] as const).flatMap(([key, kind]) => {
       const value = usableCue(cues[key], origin, text);
+      // A country may be the political subject without being an organization.
+      if(key==='who'&&value&&isCountryName(value))return [];
       return value ? [{ kind, value }] : [];
     });
     const unique = targets.filter((target, index) => targets.findIndex(other => other.kind === target.kind && other.value.toLowerCase() === target.value.toLowerCase()) === index);

@@ -1,6 +1,6 @@
 import { humanIntent } from './human-intent';
 import { authoredDescription } from './description';
-import { quotedQuestionCues } from './question-cues';
+import { quotedQuestionCues, quotedTiming } from './question-cues';
 import { descriptorKeys, qualificationModelSchema, type Qualification } from './contracts';
 import type { Mission } from '../intelligence-types';
 import { missionWindow } from './window';
@@ -37,7 +37,7 @@ export function intakeInputDescriptors(mission:Mission,targetsOnly=false):Qualif
   const questionCues=quotedQuestionCues(description);
   for(const key of descriptorKeys)if(questionCues[key]&&!found[key]&&!cueIsHumanLocked(mission,key))found[key]=questionCues[key];
   if(/\b(search|assess|analy[sz]e|investigate|compare|monitor|track|find|review|examine|determine|identify)\b/i.test(description))put('what',description);
-  const timing=description.match(/\b(latest|recent|current|today|yesterday|tomorrow|(?:this|next|last)\s+(?:week|month|year))\b/i);if(timing)put('when',timing[0]);
+  const timing=quotedTiming(description);if(timing)put('when',timing);
  }
  if(manual('keywords'))put('what',(mission.keywords??[]).join(', '));
  if(manual('focus'))put('what',(mission.focus??[]).join(', '));

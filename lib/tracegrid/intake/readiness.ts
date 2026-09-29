@@ -4,7 +4,7 @@ import { humanIntent } from './human-intent';
 import { groundQualification, missionRequestText } from './qualification';
 import { groundSourceReview, sourceMaterial, sourceKey } from './prefill';
 import { prefillFields,type SourceReview } from './prefill-contracts';
-export const READINESS_METHOD='grounded-intake/4';
+export const READINESS_METHOD='grounded-intake/5';
 /** Recompute readiness from actual human inputs and eligible quoted text, never client receipts. */
 export function deterministicReadiness(input:Mission,trustedSourceReview?:SourceReview){
  const mission:Mission={...input,intake:{...input.intake,axiomEnabled:input.intake?.axiomEnabled??false,qualification:undefined,qualificationId:undefined,sourceReview:undefined,sourceReviewId:undefined,sourcePreview:undefined}};

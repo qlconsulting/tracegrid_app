@@ -55,7 +55,15 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
       const reply=(data:unknown)=>rawReply(missionResponse(data,actor));
       const caller=traceGridCaller(actor);
       return await withConductorScope(caller,async()=>{
-        const url=new URL(request.url);const id=url.searchParams.get('runId');
+        const url=new URL(request.url);const id=url.searchParams.get('runId'),requestId=url.searchParams.get('requestId');
+        if(requestId){
+          if(id)throw new RuntimeFailure('invalid_arguments','Look up one mission or one submission at a time.',400);
+          z.string().uuid().parse(requestId);
+          const state=await store.conductorSnapshot(caller);
+          const record=state.conductorRuns?.find(item=>item.caller.subject===caller.subject&&item.run.requestId===requestId);
+          if(!record)return reply({submission:{status:'not-found',requestId}});
+          return inMissionWorkspace(caller,record.run.id,async()=>reply({submission:{status:'found',requestId},mission:await service.view(caller,record.run.id)}));
+        }
         if(id)return inMissionWorkspace(caller,runId.parse(id),async()=>reply(await service.view(caller,id)));
         const state=await store.conductorSnapshot(caller);
         const missions=(state.conductorRuns??[]).filter(record=>record.caller.subject===caller.subject).slice(-100).reverse().map(record=>({id:record.run.id,name:record.mission?.name??record.input.missionRequest.objective??'Mission',status:projectedRun(record).status,updatedAt:record.run.updatedAt,requestId:record.run.requestId}));
@@ -74,12 +82,28 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
       return await withConductorScope(caller,async()=>{
         const action=input.data;
         if(action.action==='start') {
-          const qualified=action.mission.intake?await store.intakeReady(actor,action.mission):undefined;
-          const labeled=withoutSuggestionLabels(qualified?.qualification?{...action.mission,intake:{...action.mission.intake,axiomEnabled:action.mission.intake?.axiomEnabled??false,qualificationId:qualified.id,qualification:qualified.qualification}}:action.mission);
-          const mission=labeled.intake?.optimization?refreshOptimization(labeled,connectedMcpProviders((await store.conductorSnapshot(caller)).connections)):labeled;
-          const missionInput=localMissionInput(mission);if(qualified?.qualification?.objective)missionInput.missionRequest.objective=stripSuggestionLabels(qualified.qualification.objectiveQuote??qualified.qualification.objective);
-          const reservation=await store.conductorBegin(caller,action.requestId,createHash('sha256').update(raw).digest('hex'),missionInput,mission,action.revision);
-          return inMissionWorkspace(caller,reservation.record.run.id,async()=>reply(await service.view(caller,reservation.record.run.id)));
+          const bodyDigest=createHash('sha256').update(raw).digest('hex');
+          const snapshot=await store.conductorSnapshot(caller);
+          const existing=snapshot.conductorRuns?.find(item=>item.caller.subject===caller.subject&&item.run.requestId===action.requestId);
+          if(existing){
+            if(existing.bodyDigest!==bodyDigest)throw new RuntimeFailure('invalid_arguments','This request ID already belongs to a saved mission. Check the original submission.',409);
+            return inMissionWorkspace(caller,existing.run.id,async()=>reply(await service.view(caller,existing.run.id)));
+          }
+          let id:string;
+          try{
+            const qualified=action.mission.intake?await store.intakeReady(actor,action.mission):undefined;
+            const labeled=withoutSuggestionLabels(qualified?.qualification?{...action.mission,intake:{...action.mission.intake,axiomEnabled:action.mission.intake?.axiomEnabled??false,qualificationId:qualified.id,qualification:qualified.qualification}}:action.mission);
+            const mission=labeled.intake?.optimization?refreshOptimization(labeled,connectedMcpProviders(snapshot.connections)):labeled;
+            const missionInput=localMissionInput(mission);if(qualified?.qualification?.objective)missionInput.missionRequest.objective=stripSuggestionLabels(qualified.qualification.objectiveQuote??qualified.qualification.objective);
+            const reservation=await store.conductorBegin(caller,action.requestId,bodyDigest,missionInput,mission,action.revision);
+            id=reservation.record.run.id;
+          }catch(error){
+            // These validation/permission failures occur before an append. Storage
+            // uncertainty and errors constructing the saved view retain the ID.
+            if(error instanceof RuntimeFailure&&[400,403,409].includes(error.status)&&['invalid_arguments','permission_denied','task_busy'].includes(error.code))return rawReply({error:safeFailure(error),recovery:{submission:{status:'not-started',requestId:action.requestId}}},error.status);
+            throw error;
+          }
+          return inMissionWorkspace(caller,id,async()=>reply(await service.view(caller,id)));
         }
         return inMissionWorkspace(caller,action.runId,async()=>{
         if(action.action==='review-learning'){await store.conductorReviewLearning(caller,action.runId,true);return reply(await service.view(caller,action.runId));}

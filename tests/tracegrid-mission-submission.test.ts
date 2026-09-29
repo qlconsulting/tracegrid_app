@@ -16,7 +16,9 @@ import { missionReadinessErrors } from '../lib/tracegrid/intake/draft';
 import { administrator } from './runtime-fixtures';
 import { seedCommit } from './storage-fixtures';
 import { controlledLearning } from './learning-fixtures';
+import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
 import { readApiJson } from '../lib/tracegrid/api-response';
+import { submissionWasRejected } from '../components/tracegrid/mission-command';
 
 const draft = missionSchema.parse({ ...initialWorkspace.draft,
   name: 'Assess ferry maintenance', description: 'Determine whether planned ferry maintenance will affect commuter service and identify alternate routes.',
@@ -56,10 +58,62 @@ test('five grounded descriptors pass native review, save and mission reservation
   const response = await handlers.POST(request('/api/missions', command));
   const started = await readApiJson(response); assert.equal(response.status, 200);
   assert(started.run.id); assert.equal(started.name, mission.name);
+  db.rows.at(-1)!.state.intakeOperations=[]; // Saved starts survive obsolete preparation receipts.
   const repeated = await readApiJson(await handlers.POST(request('/api/missions', command)));
   assert.equal(repeated.run.id, started.run.id); assert.equal(reviews, 1);
   assert.equal(db.rows.at(-1)!.state.conductorRuns?.length, 1); assert.equal(db.rows.at(-1)!.state.invocations.length, 0);
   if (process.env.MISSION_SUBMISSION_FIXTURE) writeFileSync(process.env.MISSION_SUBMISSION_FIXTURE, JSON.stringify({ draft, review, mission, started, initialWorkspace, registry: await db.store.registry(administrator) }));
+});
+
+test('submission lookup is owner-bound and read-only, and does not invoke execution',async()=>{
+ const db=database(),mission={...draft,intake:undefined};
+ const service=createInteractiveConductor({store:db.store,clients:{} as never,adapters:{} as never});
+ const handlers=createMissionHandlers({authenticate:async()=>administrator,store:db.store,service});
+ const command={action:'start',requestId:randomUUID(),mission,revision:0};
+ const started=await readApiJson(await handlers.POST(request('/api/missions',command)));
+ const before=structuredClone(db.rows);
+ const found=await readApiJson(await handlers.GET(new Request(`https://app.test/api/missions?requestId=${command.requestId}`)));
+ assert.equal(found.submission.status,'found');assert.equal(found.mission.run.id,started.run.id);
+ const missing=await readApiJson(await handlers.GET(new Request(`https://app.test/api/missions?requestId=${randomUUID()}`)));
+ assert.equal(missing.submission.status,'not-found');
+ const foreign=createMissionHandlers({authenticate:async()=>({...administrator,subject:'recForeignOwner'}),store:db.store,service});
+ const hidden=await readApiJson(await foreign.GET(new Request(`https://app.test/api/missions?requestId=${command.requestId}`)));
+ assert.deepEqual(hidden,{submission:{status:'not-found',requestId:command.requestId}});
+ assert.equal((await handlers.GET(new Request('https://app.test/api/missions?requestId=invalid'))).status,400);
+ assert.equal((await handlers.GET(new Request(`https://app.test/api/missions?requestId=${command.requestId}&runId=${started.run.id}`))).status,400);
+ assert.deepEqual(db.rows,before);
+});
+
+test('a stale saved revision is a definite rejection that can be corrected under the same request ID',async()=>{
+ const db=database(),mission={...draft,intake:undefined};
+ const handlers=createMissionHandlers({authenticate:async()=>administrator,store:db.store,service:createInteractiveConductor({store:db.store,clients:{} as never,adapters:{} as never})});
+ const saved=await db.store.saveWorkspace({draft:mission},administrator,0);
+ const command={action:'start',requestId:randomUUID(),mission,revision:0};
+ const response=await handlers.POST(request('/api/missions',command));assert.equal(response.status,409);
+ await assert.rejects(()=>readApiJson(response),error=>submissionWasRejected(error,command.requestId));
+ assert.equal(db.rows.at(-1)!.state.conductorRuns?.length??0,0);
+ const corrected={...command,revision:saved.revision};
+ const responses=await Promise.all([handlers.POST(request('/api/missions',corrected)),handlers.POST(request('/api/missions',corrected))]);
+ const [first,second]=await Promise.all(responses.map(response=>readApiJson(response)));
+ assert.equal(first.run.id,second.run.id);assert.equal(db.rows.at(-1)!.state.conductorRuns?.length,1);
+ assert.equal(db.rows.at(-1)!.state.invocations.length,0);
+});
+
+test('uncertain persistence acknowledgement retains the original submission and recovers exactly one run',async()=>{
+ const db=database(),mission={...draft,intake:undefined};
+ const handlers=createMissionHandlers({authenticate:async()=>administrator,store:db.store,service:createInteractiveConductor({store:db.store,clients:{} as never,adapters:{} as never})});
+ const begin=db.store.conductorBegin.bind(db.store);
+ db.store.conductorBegin=async(...args)=>{await begin(...args);throw new RuntimeFailure('storage_unavailable','Controlled lost acknowledgement.',503);};
+ const command={action:'start',requestId:randomUUID(),mission,revision:0};
+ const failed=await handlers.POST(request('/api/missions',command));assert.equal(failed.status,503);
+ await assert.rejects(()=>readApiJson(failed),error=>!submissionWasRejected(error,command.requestId));
+ const found=await readApiJson(await handlers.GET(new Request(`https://app.test/api/missions?requestId=${command.requestId}`)));
+ assert.equal(found.submission.status,'found');
+ db.store.conductorBegin=begin;
+ const repeated=await readApiJson(await handlers.POST(request('/api/missions',command)));assert.equal(repeated.run.id,found.mission.run.id);
+ const changed=await handlers.POST(request('/api/missions',{...command,mission:{...mission,name:'Different inputs'}}));assert.equal(changed.status,409);
+ await assert.rejects(()=>readApiJson(changed),error=>!submissionWasRejected(error,command.requestId));
+ assert.equal(db.rows.at(-1)!.state.conductorRuns?.length,1);assert.equal(db.rows.at(-1)!.state.invocations.length,0);
 });
 
 test('unauthenticated intake and mission handlers return JSON without writing or running preparation', async () => {

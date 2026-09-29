@@ -19,12 +19,33 @@ const mission=():Mission=>({...structuredClone(emptyMission),description:questio
 const prompt={master:'Report the latest updates surrounding the war in Ukraine as of today. Distinguish reported claims from independently supported findings.',task:'Review the current developments described in the mission.',rubric:'Respect the human scope and disclose uncertainty.',model:'controlled',generatedAt:new Date().toISOString()};
 const none={who:null,what:null,when:null,where:null,why:null};
 
-test('the exact screenshot question yields quoted What, Where and When without inventing Who, Why or calendar dates',()=>{
+test('the country in a conflict request supplies a quoted subject and location without inventing combatants, motives or dates',()=>{
  const input=mission(),result=deterministicReadiness(input);
- assert.equal(result.ready,true);assert.equal(result.count,3);assert.equal(result.objective,question);
- assert.deepEqual(result.descriptors,{who:null,what:{value:'war in ukraine',quote:'war in ukraine',origin:'request'},where:{value:'ukraine',quote:'ukraine',origin:'request'},when:{value:'today',quote:'today',origin:'request'},why:null});
+ assert.equal(result.ready,true);assert.equal(result.count,4);assert.equal(result.objective,question);
+ assert.deepEqual(result.descriptors,{who:{value:'ukraine',quote:'ukraine',origin:'request'},what:{value:'war in ukraine',quote:'war in ukraine',origin:'request'},where:{value:'ukraine',quote:'ukraine',origin:'request'},when:{value:'today',quote:'today',origin:'request'},why:null});
  assert.deepEqual(intakeInputDescriptors(input),result.descriptors);assert.equal(input.startDate,'');assert.equal(input.endDate,'');
- assert.equal(READINESS_METHOD,'grounded-intake/4');
+ assert.equal(READINESS_METHOD,'grounded-intake/5');
+});
+test('same-day timing and the Iran subject are inferred across authored descriptions and request chat',()=>{
+ for(const time of ['same-day','same day','same‑day','same–day']){
+  const description=`Provide ${time} updates on the war in Iran from mainstream media and publicly accessible social media.`;
+  for(const input of [{...mission(),description},{...mission(),description:'',intake:{axiomEnabled:false,messages:[{role:'user' as const,content:description}]}}]){
+   const result=deterministicReadiness(input);assert.equal(result.ready,true,description);assert.equal(result.count,4);
+   assert.deepEqual(result.descriptors.who,{value:'Iran',quote:'Iran',origin:'request'});
+   assert.equal(result.descriptors.where?.value,'Iran');assert.equal(result.descriptors.when?.quote,time);assert.equal(result.descriptors.why,null);
+   assert.equal(input.startDate,'');assert.equal(input.endDate,'');
+  }
+ }
+});
+test('country subjects remain requested context and human cue clears remain final',()=>{
+ const input={...mission(),description:'Prepare same-day updates on the war in Iran.'};
+ const cleared=humanDraftEdit(input,{...input,intake:{...input.intake!,details:{who:'',when:''}}});
+ const result=deterministicReadiness(cleared);assert.equal(result.descriptors.who,null);assert.equal(result.descriptors.when,null);assert.equal(result.ready,false);
+ for(const description of ['Provide same-day updates on weather in Iran.','Prepare a briefing on tourism in France today.']){
+  assert.equal(deterministicReadiness({...mission(),description}).descriptors.who,null);
+ }
+ assert.equal(deterministicReadiness({...input,intake:{axiomEnabled:false,autoFields:['description']}}).ready,false);
+ assert.equal(deterministicReadiness({...input,description:'',supportingMaterial:input.description}).ready,false);
 });
 test('question extraction recognizes explicit country names without promoting arbitrary phrases to locations',()=>{
  for(const country of ['ukraine','france','Japan','Canada']){
@@ -39,7 +60,7 @@ test('question extraction recognizes explicit country names without promoting ar
 test('source-only questions, generated questions, withdrawal and deliberate clears cannot acquire readiness',()=>{
  const input=mission();assert.equal(deterministicReadiness({...input,description:'',supportingMaterial:question}).ready,false);
  assert.equal(deterministicReadiness({...input,intake:{axiomEnabled:true,autoFields:['description']}}).ready,false);
- const cleared=humanDraftEdit(input,{...input,intake:{...input.intake!,details:{where:''}}});const result=deterministicReadiness(cleared);assert.equal(result.ready,false);assert.equal(result.count,2);assert.equal(result.descriptors.where,null);
+ const cleared=humanDraftEdit(input,{...input,intake:{...input.intake!,details:{where:''}}});const result=deterministicReadiness(cleared);assert.equal(result.ready,true);assert.equal(result.count,3);assert.equal(result.descriptors.where,null);
  assert.equal(deterministicReadiness({...input,intake:{...input.intake!,messages:[{role:'user',content:'Cancel this mission.'}]}}).ready,false);
 });
 test('progressive question suggestions retain the human question, edits and empty relative-date fields without fabricating a receipt',()=>{
@@ -48,9 +69,9 @@ test('progressive question suggestions retain the human question, edits and empt
 });
 test('sufficient human prompt input skips intake AI but still performs prompt learning and preserves an owner-bound receipt',async()=>{
  const env=nativeIntakeFixture();let reviews=0,prompts=0;
- const service=createIntakeService(env.store,{review:async()=>{reviews++;throw Error('Redundant intake review');},prompt:async(input,qualified,context)=>{prompts++;assert.equal(input.description,question);assert.equal(qualified.count,3);assert.equal(context.review?.agentId,'a1');assert.equal(context.review?.scope,'agent');assert(context.signal);return prompt;}});
+ const service=createIntakeService(env.store,{review:async()=>{reviews++;throw Error('Redundant intake review');},prompt:async(input,qualified,context)=>{prompts++;assert.equal(input.description,question);assert.equal(qualified.count,4);assert.equal(context.review?.agentId,'a1');assert.equal(context.review?.scope,'agent');assert(context.signal);return prompt;}});
  const input=mission();input.intake!.qualification={...deterministicReadiness(input),objective:'Forged objective',count:5};
- const id=randomUUID(),result=await service.prepare(administrator,id,'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.readinessMethod,READINESS_METHOD);assert.equal(result.qualification?.count,3);assert.equal(result.qualification?.objective,question);assert.equal(reviews,0);assert.equal(prompts,1);assert.deepEqual(env.state.cognitiveRuns?.map(run=>run.method.family),['intake:prompt']);assert(env.learning.reads.length>=4);
+ const id=randomUUID(),result=await service.prepare(administrator,id,'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.readinessMethod,READINESS_METHOD);assert.equal(result.qualification?.count,4);assert.equal(result.qualification?.objective,question);assert.equal(reviews,0);assert.equal(prompts,1);assert.deepEqual(env.state.cognitiveRuns?.map(run=>run.method.family),['intake:prompt']);assert(env.learning.reads.length>=4);
  assert.equal((await service.prepare(administrator,id,'prompt',input)).id,id);assert.equal(prompts,1);assert.equal(env.state.invocations.length,0);assert.equal(env.state.conductorRuns?.length??0,0);
  await assert.rejects(()=>env.store.intakeRead({...administrator,subject:'foreign-owner'},id));
 });
@@ -64,7 +85,7 @@ test('completed old incomplete prompts can be requalified while original IDs, va
  const old=await env.store.intakeBegin(administrator,oldId,'prompt',input);await env.store.intakeFinish(administrator,{...old.record,status:'completed',readinessMethod:'grounded-intake/2',qualification:{...deterministicReadiness(input),count:1,ready:false,descriptors:{...none,when:{value:'latest',quote:'latest',origin:'request'}},missing:['who','what','where','why']}});
  const service=createIntakeService(env.store,{review:async()=>{throw Error('No redundant review');},prompt:async()=>{calls++;return prompt;}});
  assert.equal((await service.prepare(administrator,oldId,'prompt',input)).qualification?.ready,false);
- const result=await service.prepare(administrator,randomUUID(),'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.qualification?.count,3);assert.notEqual(result.id,oldId);assert.equal(calls,1);
+ const result=await service.prepare(administrator,randomUUID(),'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.qualification?.count,4);assert.notEqual(result.id,oldId);assert.equal(calls,1);
  env.state.intakeOperations!.find(record=>record.id===result.id)!.readinessMethod='grounded-intake/2';assert.equal((await service.prepare(administrator,randomUUID(),'prompt',input)).id,result.id);assert.equal(calls,1);assert.equal((await env.store.intakeRead(administrator,oldId)).qualification?.ready,false);
 });
 
