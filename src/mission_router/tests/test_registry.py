@@ -25,7 +25,8 @@ class RegistryTest(unittest.TestCase):
         self.assertNotIn("libgen-mcp", conductor)
         research = {server.id for server in self.registry.cluster("a7")}
         self.assertIn("sec-edgar-xbrlkit", research)
-        self.assertNotIn("rtrvr-mcp", research)
+        self.assertIn("rtrvr-mcp", research, "Record research uses the general web collectors for vague inputs")
+        self.assertNotIn("crawlbase-mcp", research)
         self.assertNotIn("cred1-mcp", research)
         validation = {server.id for server in self.registry.cluster("a6")}
         self.assertIn("rtrvr-mcp", validation, "Validation inherits every server the collector can use")

@@ -35,13 +35,14 @@ test('the mission tool map keeps renderable MCP tools and drops provider-app too
   assert.equal(catalog.agents.find(agent => agent.id === 'a3')?.toolIds.includes('chrome'), false);
 });
 
-test('the mission tool map lists each tool for its domain agents and the Mission Commander, and the Planning Agent starts blank', () => {
+test('the mission tool map lists each tool for its domain agents and both command agents, and keeps other specialists out', () => {
   const commanded = {
     ...state,
     agents: [
       ...state.agents,
       { id: 'a1', name: 'Mission Conductor', role: 'Command', enabled: true, missionIds: [], configuration: {} },
       { id: 'a2', name: 'Planning Agent', role: 'Planning', enabled: true, missionIds: [], configuration: {} },
+      { id: 'a12', name: 'Sentiment', role: 'Analysis', enabled: true, missionIds: [], configuration: {} },
     ],
   } as unknown as RuntimeState;
   const rows = renderableMcpTools(commanded);
@@ -50,13 +51,15 @@ test('the mission tool map lists each tool for its domain agents and the Mission
     assert.equal(row.agentIds.includes('a2'), true);
     assert.equal(row.renderable, true);
   }
-  assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a7'), false);
-  assert.equal(rows.find(row => row.remoteName === 'crawl')?.agentIds.includes('a3'), false);
+  // rtrvr and Search1API are general web collectors for both public page collection (a3) and record research (a7).
+  assert.deepEqual(rows.map(row => [row.remoteName, row.agentIds.filter(id => !['a1', 'a2'].includes(id)).sort()]), [['cloud_scrape', ['a3', 'a7']], ['crawl', ['a3', 'a7']]]);
+  assert.equal(rows.some(row => row.agentIds.includes('a12')), false);
   const catalog = planningCatalog(commanded, 8, bound(rows));
   assert.equal(catalog.agents.some(agent => agent.id === 'a1'), false);
   assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds, ['cloud', 'crawl']);
-  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a3')?.toolIds, ['cloud']);
-  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a7')?.toolIds, ['crawl']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a3')?.toolIds, ['cloud', 'crawl']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a7')?.toolIds, ['cloud', 'crawl']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a12')?.toolIds, []);
   assert.match(catalog.selectionRule, /enabled for every mission-eligible connected TraceGrid MCP tool/);
 });
 
