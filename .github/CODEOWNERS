@@ -58,6 +58,7 @@
 /tests/tracegrid-native-intake.test.ts @qlconsulting
 /tests/tracegrid-intake-generation-recovery.test.ts @qlconsulting
 
+/lib/tracegrid/intake/question-cues.ts @qlconsulting
 /lib/tracegrid/intake/readiness.ts @qlconsulting
 /lib/tracegrid/intake/progressive.ts @qlconsulting
 /lib/tracegrid/intake/suggestion-labels.ts @qlconsulting
@@ -69,6 +70,7 @@
 /lib/tracegrid/conductor/store.ts @qlconsulting
 /lib/tracegrid/conductor/local-handler.ts @qlconsulting
 /tests/tracegrid-qualified-launch.test.ts @qlconsulting
+/tests/tracegrid-intake-follow-up.test.ts @qlconsulting
 
 /docs/governance/ @qlconsulting
 /.cursor/rules/ @qlconsulting

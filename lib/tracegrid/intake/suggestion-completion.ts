@@ -3,6 +3,7 @@ import { unauthorizedSources } from '../agent-contracts';
 import { deliverableFormats, deliverableLabel, type DeliverableFormat } from '../deliverables';
 import type { SourceId } from '../source-governance';
 import { coherentCue } from './coherence';
+import { quotedQuestionCues } from './question-cues';
 import type { sourceSuggestionsSchema } from './prefill-contracts';
 import { ambiguousActor, quotedDateAllowed } from './suggestion-grounding';
 
@@ -113,6 +114,10 @@ function quotedCue(value: string, corpus: string) {
 /** A reported subject, or a quoted compare/assess request, can fill missing cues. Words must appear in the text. */
 export function absorbReportedSubject(corpus: string, descriptors: DescriptorSet, origin: 'source' | 'request') {
   const text = clean(corpus);
+  if(origin==='request'){
+    const question=quotedQuestionCues(corpus);
+    for(const key of ['what','where','when'] as const)if(!usableCue(descriptors[key],origin,text)&&question[key])descriptors[key]=question[key];
+  }
   const reported = text.match(reportedSubject);
   const task = reported ? null : text.match(taskSubject);
   const found = reported

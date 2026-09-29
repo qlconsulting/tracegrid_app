@@ -23,7 +23,7 @@ export function IntakeRecovery() {
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Recovery is unavailable.'); }
     finally { setBusy(false); }
   }
-  return <section aria-label="Intake recovery" className="space-y-3 rounded-xl border border-slate-800 p-5">
+  return <section id="intake-recovery" aria-label="Intake recovery" className="scroll-mt-6 space-y-3 rounded-xl border border-slate-800 p-5">
     <div className="flex items-center justify-between gap-4"><h2 className="font-medium text-white">Intake recovery</h2><button type="button" disabled={busy} onClick={() => void load().catch(failure => setError(failure.message))} className="text-xs text-cyan-300 underline disabled:opacity-50">Refresh intake recovery</button></div>
     <p className="text-xs leading-5 text-slate-400">An administrator can release an expired review reservation after its recovery window. Recovery preserves the original request and its unconfirmed outcome. It does not retry generation or start a mission.</p>
     {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}{notice && <p role="status" className="text-sm text-cyan-200">{notice}</p>}

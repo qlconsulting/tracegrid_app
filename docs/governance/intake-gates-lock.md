@@ -11,6 +11,7 @@ The following files are governed and their SHA-256 hashes are enforced by `tests
 | `lib/tracegrid/intake/coherence.ts` | Deterministic check that a request or cue is meaningful writing. |
 | `lib/tracegrid/intake/unsupported-claims.ts` | Single-source quantified and authorization claims. |
 | `lib/tracegrid/intake/intake-gates.ts` | When ingested text may fill intake, and how received references are labeled. |
+| `lib/tracegrid/intake/question-cues.ts` | Literal subject, country-location and relative-time cues from human research questions. |
 | `lib/tracegrid/intake/qualification.ts` | Readiness: a coherent objective and grounded cues. |
 | `lib/tracegrid/intake/description.ts` | Original human intent behind explicitly generated descriptions. |
 | `lib/tracegrid/intake/ingestion-analysis.ts` | Source analysis, claim list, and augmentation status. |
@@ -98,6 +99,12 @@ This change restores provisional filling without invented reviews, source contra
 The conversational model response may omit unknown qualification fields while returning an answer and suggestions. Omission means unknown; explicitly malformed values and unknown keys remain rejected. This is adapter `nested-suggestions/3`, with a substantive revision addressing the recorded review schema failure. Actual failed methods remain in learning and unchanged new failures still block. Source-review malformed optional candidates are withheld independently without suppressing required-field or nested-key errors.
 
 The added readiness, provisional suggestion, label and receipt-contract files are covered by the matching hashes and owner paths in this same approved change. Unrelated coherence, optimizer, tool authority, GRIDICON and context-accounting behavior is unchanged.
+
+## Approved intake follow-up — 2026-09-29
+
+Quintin selected **“Approve all fixes (Recommended)”** for `docs/proposals/2026-09-29-intake-recovery-follow-up.md`. This approves conservative quoted topic/location/time extraction from human research questions, the shared helper and its provisional/qualification wiring, and `grounded-intake/3`. The screenshot question yields What `war in ukraine`, Where `ukraine`, and When `today`; it invents no Who, Why, calendar dates, identity, access or facts. Known geography is recognized from a bounded local vocabulary; arbitrary text after “in” is not automatically a location. Human edits and cue clears, source-objective adoption, coherent intent and three distinct grounded cues remain required.
+
+The same approval covers server-recomputed prompt readiness before an otherwise redundant intake generation, qualified reference-accounting output contracts, the specific recorded method revisions, and matching ledgers/hashes/CI. A completed old prompt attempt without a prompt may be requalified under the new readiness method. Original request IDs, uncertain operations and valid saved prompt artifacts retain their existing identity; they are never automatically replayed. Optimizer formula, source collection permissions and GRIDICON scoring are unchanged.
 
 ## Non-goals
 

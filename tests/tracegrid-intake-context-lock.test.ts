@@ -3,11 +3,11 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 const hashes={
- 'lib/tracegrid/governance/intake-context.ts':'eb59572829c9b51bf1b7fb2119c26b3992312fe173487813bddf89bb97c69af7',
+ 'lib/tracegrid/governance/intake-context.ts':'412f969be5a95a29050b1179db397936fe79b16b2c119c05cefb7f344e2c5e1d',
  'lib/tracegrid/intake/empty-mission.ts':'26a56da0c53f14824425742dba66df01ccb4e859ce43c07293560579bab4f420',
- 'lib/tracegrid/chat/credit-response.ts':'3c14186acab202405a874211ae71321dda4947f6235f5bbc722eb38e53383811',
+ 'lib/tracegrid/chat/credit-response.ts':'b36839140c528dd798015e073ef2e678ac466ca58d8f4d0498c95306faf866cb',
  'lib/tracegrid/chat/context-tools.ts':'6b4ec20b6d4f4cf8c1340d6735e6d67dfbddcfa7e0380fae0f7d507cb254fd51',
- 'docs/governance/intake-context-lock.md':'4f6bfa416c0bb3770368e7e3eef7db9fd5f7b44bd891dad3adb2eaa45761071b',
+ 'docs/governance/intake-context-lock.md':'26a06d62db86573ddf5ed80ee24e3e8ee1e4d78089f7af877d9cf390f15731d2',
 };
 const source=(path:string)=>readFileSync(path,'utf8');
 test('complete intake, inactive defaults and bounded chat tools remain owner-hash-locked',()=>{

@@ -63,9 +63,12 @@ test('mission-description entry generates a prompt without requiring a chat conv
 });
 
 test('removing a chat-owned date window rechecks 3/5 before prompt generation',async()=>{
- const db=database();let prompts=0;const mission=missionDraftSchema.parse({...draft(),startDate:'2026-09-24',endDate:'2026-09-25',intake:{axiomEnabled:true,chatFields:['startDate','endDate'],draft:'Assess ferry maintenance for Seattle Transit. Remove date limits.'}});
- const service=createIntakeService(db.store,{review:async value=>groundQualification({...model(value,2),chatUpdates:{suggestions:{},clearFields:[{field:'startDate',quote:'Remove date limits.'},{field:'endDate',quote:'Remove date limits.'}]}},value),prompt:async()=>{prompts++;return prompt;}});
- const result=await service.prepare(administrator,randomUUID(),'prompt',mission);assert.equal(result.status,'completed',result.error);assert.equal(result.qualification?.count,2);assert.equal(result.qualification?.ready,false);assert.equal(prompts,0);
+ for(const input of ['draft','message'] as const){
+  const db=database();let prompts=0,reviews=0;const message='Assess ferry maintenance for Seattle Transit. Remove date limits.';
+  const mission=missionDraftSchema.parse({...draft(),startDate:'2026-09-24',endDate:'2026-09-25',intake:{axiomEnabled:true,chatFields:['startDate','endDate'],...(input==='draft'?{draft:message}:{messages:[{role:'user',content:message}]})}});
+  const service=createIntakeService(db.store,{review:async value=>{reviews++;return groundQualification({...model(value,2),chatUpdates:{suggestions:{},clearFields:[{field:'startDate',quote:'Remove date limits.'},{field:'endDate',quote:'Remove date limits.'}]}},value);},prompt:async()=>{prompts++;return prompt;}});
+  const result=await service.prepare(administrator,randomUUID(),'prompt',mission);assert.equal(result.status,'completed',result.error);assert.equal(result.qualification?.count,2);assert.equal(result.qualification?.ready,false);assert.equal(prompts,0);assert.equal(reviews,1);
+ }
 });
 
 test('misplaced suggestions preserve quotes and reject ambiguous copies and ungrounded claims',()=>{

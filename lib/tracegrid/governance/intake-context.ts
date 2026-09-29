@@ -49,13 +49,42 @@ export function contextJson(value:unknown){
  const visit=(item:unknown,path:string):unknown=>{if(typeof item==='string'&&item.length>2000){const prior=seen.get(item);if(prior)return {sameTextAs:prior,characters:item.length};seen.set(item,path);return item;}if(Array.isArray(item))return item.map((child,index)=>visit(child,`${path}.${index}`));if(item&&typeof item==='object')return Object.fromEntries(Object.entries(item).map(([key,child])=>[key,visit(child,`${path}.${key}`)]));return item;};
  return JSON.stringify(visit(value,'$'));
 }
-export function intakeContextIndex(context:IntakeContext){return {...context,requiredFieldIds:context.fields.filter(item=>item.state!=='inactive').map(item=>item.id),requiredReferenceIds:context.references.map(item=>item.id),references:context.references.map(({text,...reference})=>({...reference,characters:text.length}))};}
-export function contextReviewSchema(context:IntakeContext){return {type:'object',properties:{consideredFields:{type:'array',minItems:context.fields.filter(item=>item.state!=='inactive').length,maxItems:context.fields.filter(item=>item.state!=='inactive').length,uniqueItems:true,items:{type:'string',...(context.fields.some(item=>item.state!=='inactive')?{enum:context.fields.filter(item=>item.state!=='inactive').map(item=>item.id)}:{})}},references:{type:'array',minItems:context.references.length,maxItems:context.references.length,items:{type:'object',properties:{id:{type:'string'},use:{type:'string',enum:['apply-context','validate-only','retain-reference']},reason:{type:'string',minLength:8,maxLength:500},quotes:{type:'array',maxItems:4,items:{type:'string',minLength:3,maxLength:1200}}},required:['id','use','reason','quotes'],additionalProperties:false}}},required:['consideredFields','references'],additionalProperties:false};}
+export const INTAKE_REFERENCE_RESPONSE_CONTRACT='qualified-references/2';
+const referenceUses=(reference:ContextReference)=>reference.application==='eligible-context'?['apply-context','validate-only','retain-reference']:['validate-only','retain-reference'];
+export function intakeContextIndex(context:IntakeContext){return {...context,requiredFieldIds:context.fields.filter(item=>item.state!=='inactive').map(item=>item.id),requiredReferenceIds:context.references.map(item=>item.id),references:context.references.map(({text,...reference})=>({...reference,characters:text.length,allowedUses:referenceUses({...reference,text})}))};}
+export function contextReviewSchema(context:IntakeContext){
+ const fields=context.fields.filter(item=>item.state!=='inactive').map(item=>item.id);
+ const referenceSchema=(reference:ContextReference,apply:boolean)=>({
+  type:'object',properties:{id:{type:'string',enum:[reference.id]},use:{type:'string',enum:apply?['apply-context']:['validate-only','retain-reference']},reason:{type:'string',minLength:8,maxLength:500},quotes:{type:'array',minItems:apply?1:0,maxItems:4,items:{type:'string',minLength:3,maxLength:1200}}},required:['id','use','reason','quotes'],additionalProperties:false,
+ });
+ const references=context.references.flatMap(reference=>[referenceSchema(reference,false),...(reference.application==='eligible-context'?[referenceSchema(reference,true)]:[])]);
+ return {type:'object',properties:{
+  consideredFields:{type:'array',minItems:fields.length,maxItems:fields.length,uniqueItems:true,items:{type:'string',...(fields.length?{enum:fields}:{})}},
+  references:{type:'array',minItems:context.references.length,maxItems:context.references.length,uniqueItems:true,items:references.length?{oneOf:references}:{type:'object',properties:{},additionalProperties:false}},
+ },required:['consideredFields','references'],additionalProperties:false};
+}
 export function assertContextReview(context:IntakeContext,raw:unknown){
  const value=raw as {consideredFields?:unknown;references?:unknown}|null;
  const expected=context.fields.filter(item=>item.state!=='inactive').map(item=>item.id).sort();
  if(!value||!Array.isArray(value.consideredFields)||JSON.stringify([...value.consideredFields].sort())!==JSON.stringify(expected)||!Array.isArray(value.references)||value.references.length!==context.references.length)throw new IntakeContextError(`every provided intake input must be accounted for; missing fields: ${expected.filter(id=>!Array.isArray(value?.consideredFields)||!value.consideredFields.includes(id)).join(', ')||'none'}; field count: ${Array.isArray(value?.consideredFields)?value.consideredFields.length:0}/${expected.length}; reference count: ${Array.isArray(value?.references)?value.references.length:0}/${context.references.length}`);
+ if(Object.keys(value).some(key=>!['consideredFields','references'].includes(key)))throw new IntakeContextError('unknown accounting fields');
  const seen=new Set<string>();
- for(const item of value.references){const ref=context.references.find(reference=>reference.id===item?.id);if(!ref||seen.has(item.id)||typeof item.reason!=='string'||item.reason.trim().length<8||!['apply-context','validate-only','retain-reference'].includes(item.use)||item.use==='apply-context'&&(ref.application!=='eligible-context'||!Array.isArray(item.quotes)||!item.quotes.length||item.quotes.length>4||item.quotes.some((quote:unknown)=>typeof quote!=='string'||quote.length<3||quote.length>1200||!ref.text.includes(quote)||!quoteStaysInScope(quote,ref.text,context.anchor))))throw new IntakeContextError('unqualified reference context cannot be applied');seen.add(item.id);}
+ const reject=(detail:string):never=>{throw new IntakeContextError(`unqualified reference context cannot be applied: ${detail}`);};
+ for(const item of value.references){
+  if(!item||typeof item!=='object'||Array.isArray(item)||Object.keys(item).some(key=>!['id','use','reason','quotes'].includes(key)))reject('invalid-reference-shape');
+  const ref=context.references.find(reference=>reference.id===item.id);
+  if(!ref)reject('unknown-reference-id');
+  if(seen.has(item.id))reject('duplicate-reference-id');
+  if(typeof item.reason!=='string'||item.reason.trim().length<8||item.reason.length>500)reject('invalid-reference-reason');
+  if(!['apply-context','validate-only','retain-reference'].includes(item.use))reject('invalid-reference-use');
+  if(!Array.isArray(item.quotes)||item.quotes.length>4||item.quotes.some((quote:unknown)=>typeof quote!=='string'||quote.length<3||quote.length>1200))reject('invalid-reference-quotes');
+  if(item.use==='apply-context'){
+   if(ref.application!=='eligible-context')reject('reference-not-eligible');
+   if(!item.quotes.length)reject('reference-quote-required');
+   if(item.quotes.some((quote:string)=>!ref.text.includes(quote)))reject('reference-quote-not-found');
+   if(item.quotes.some((quote:string)=>!quoteStaysInScope(quote,ref.text,context.anchor)))reject('reference-quote-out-of-scope');
+  }
+  seen.add(item.id);
+ }
  return value;
 }

@@ -1,4 +1,5 @@
 import { authoredDescription } from './description';
+import { quotedQuestionCues } from './question-cues';
 import { descriptorKeys, qualificationModelSchema, type Qualification } from './contracts';
 import type { Mission } from '../intelligence-types';
 import { missionWindow } from './window';
@@ -31,7 +32,12 @@ export function intakeInputDescriptors(mission:Mission,targetsOnly=false):Qualif
  if(manual('searchTargets'))for(const target of mission.searchTargets??[]){if(['person','organization','social-url'].includes(target.kind))put('who',target.value,target.kind==='social-url'&&/^https?:\/\//i.test(target.value));else if(target.kind==='thing')put('what',target.value);else if(target.kind==='place')put('where',target.value);}
  if(targetsOnly)return found;
  const description=authoredDescription(mission);
- if(manual('description')&&coherentSpan(description)){if(/\b(search|assess|analy[sz]e|investigate|compare|monitor|track|find|review|examine|determine|identify)\b/i.test(description))put('what',description);const timing=description.match(/\b(latest|recent|current|today|yesterday|tomorrow|(?:this|next|last)\s+(?:week|month|year))\b/i);if(timing)put('when',timing[0]);}
+ if(manual('description')&&coherentSpan(description)){
+  const questionCues=quotedQuestionCues(description);
+  for(const key of descriptorKeys)if(questionCues[key]&&!found[key]&&!cueIsHumanLocked(mission,key))found[key]=questionCues[key];
+  if(/\b(search|assess|analy[sz]e|investigate|compare|monitor|track|find|review|examine|determine|identify)\b/i.test(description))put('what',description);
+  const timing=description.match(/\b(latest|recent|current|today|yesterday|tomorrow|(?:this|next|last)\s+(?:week|month|year))\b/i);if(timing)put('when',timing[0]);
+ }
  if(manual('keywords'))put('what',(mission.keywords??[]).join(', '));
  if(manual('focus'))put('what',(mission.focus??[]).join(', '));
  if(manual('sourceScope')&&mission.sourceScope?.explicit&&mission.sourceScope.mode==='selected'&&mission.sourceScope.sources.length)put('where',mission.sourceScope.sources.map(value=>value==='x'?'X':value[0].toUpperCase()+value.slice(1).replaceAll('-',' ')).join(', '),true);

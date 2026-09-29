@@ -6,7 +6,7 @@ import { groundQualification, missionRequestText } from './qualification';
 import { groundSourceReview, isAutoField, sourceMaterial, sourceKey } from './prefill';
 import { isChatField } from './chat-prefill';
 import { prefillFields,type SourceReview } from './prefill-contracts';
-export const READINESS_METHOD='grounded-intake/2';
+export const READINESS_METHOD='grounded-intake/3';
 const verb='(?:assess|analy[sz]e|compare|determine|identify|find|review|summari[sz]e|investigate|examine|produce|prepare|write|draft|search|monitor|track|evaluate|explain|research|understand|learn|know)';
 const objectiveRequest=new RegExp(`^(?:(?:please|help(?: me| us)?(?: to)?)\\s+|(?:can|could|would|will) you\\s+|(?:i|we) (?:want|need|would like|aim|intend|plan)(?: you)? to\\s+|(?:(?:my|our|the) )?(?:goal|objective|mission) is (?:to )?|for [^.!?]{1,200},\\s*)?${verb}\\b.+`,'i');
 const requestedDeliverable=/^(?:i|we) (?:want|need|would like) (?:an?|the) (?:assessment|analysis|report|briefing|comparison|summary)\b.+/i;
