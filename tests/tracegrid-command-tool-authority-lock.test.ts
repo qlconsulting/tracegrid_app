@@ -13,7 +13,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/governance/command-tool-authority.ts':
-    '4779309ac930f6c5e9fa3608ec5098327677c256e95b64fb20d0b73fcbad2325',
+    '51d6ba5f1654635945486992ee8853a42c9bd16f17b21c28c6e4f3ea9dc836e0',
 };
 
 function hashFile(relPath: string): string {
@@ -59,6 +59,9 @@ test('command tool authority stays wired and the lock document requires strict o
   assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'fuse-api'), true);
   assert.equal(executionGuidance('a7').tools.some(tool => tool.id === 'rtrvr-mcp'), false);
   assert.match(COMMAND_TOOL_RULE, /deems that necessary/);
+  assert.match(COMMAND_TOOL_RULE, /administrator-only/);
+  assert.match(source('lib/tracegrid/runtime/engine.ts'), /providerAccountTool/);
+  assert.match(source('lib/tracegrid/runtime/adapters.ts'), /providerAccountTool\(actual\)/);
 });
 
 test('a specialist keeps its own tools until the commander tasks a connected MCP tool during execution', () => {

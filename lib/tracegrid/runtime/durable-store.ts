@@ -1,3 +1,4 @@
+import { providerAccountTool } from '../provider-account-tools';
 import { createConductorLearningStore } from '../conductor/learning-review';
 import { INTAKE_GENERATION_MS, INTAKE_RECOVERY_NOTICE, boundedIntakeGeneration, intakeGenerationId, intakeRecoveryCandidate } from '../intake/generation-lifecycle';
 import { administrativeView, customerRegistry } from './customer-view';
@@ -141,7 +142,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     async ensureCallGrant(id, actor) {
       await atomic('grant-called-tool', state => {
         const preview = contextFor(state, id, actor);
-        if (!preview) return { changed: false, value: false };
+        if (!preview || actor.role !== 'administrator' && providerAccountTool(preview.tool)) return { changed: false, value: false };
         const wrote = grantCalledTool(state, preview.agent.id, preview.connection.id, preview.tool.id);
         return wrote ? { value: true } : { changed: false, value: false };
       });

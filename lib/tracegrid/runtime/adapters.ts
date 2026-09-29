@@ -1,3 +1,5 @@
+import { providerAccountTool, PROVIDER_ACCOUNT_RULE } from '../provider-account-tools';
+import { assertMediaOperation, constrainMediaTool } from '../media-mcp-policy';
 import { scholarlyXml } from './scholarly-response';
 import { researchApiProbe } from '../research-provider-contracts';
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -88,7 +90,8 @@ export function createAdapters(options: {
         const title = String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160);
         const detail = String(sanitize(tool.description ?? '', secrets)).slice(0, 500);
         if (detail) details.set(tool.name, detail);
-        tools.push({ id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title, inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available });
+        const accountTool = providerAccountTool({remoteName:tool.name,title,inputSchema}, String(sanitize(tool.description ?? '', secrets)));
+        tools.push(constrainMediaTool(connection, { id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title, inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available, ...(accountTool ? {administratorOnly:true} : {}) }));
       }
       if (!result.nextCursor) return selectProviderTools(connection.providerId, tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
       if (seen.has(result.nextCursor)) throw new RuntimeFailure("tool_unavailable", "The MCP server repeated a pagination cursor.");
@@ -100,6 +103,8 @@ export function createAdapters(options: {
   const mcp: ToolAdapter = {
     check: connection => withMcp(connection, async (client, secrets) => ({ tools: await discover(client, connection, secrets), server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } })),
     execute: async (connection, tool, args, permit) => {
+      if (providerAccountTool(tool) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
+      await assertMediaOperation(connection, tool, args);
       const definition = providerDefinition(connection.providerId ?? '');
       if (definition?.blockedRemoteNames?.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This provider tool is not registered in TraceGrid.', 409);
       if (definition?.blockedArguments?.some(name => Object.hasOwn(args, name))) throw new RuntimeFailure('invalid_arguments', 'This provider argument could redirect the request or its credential and is refused.', 400);
@@ -109,6 +114,7 @@ export function createAdapters(options: {
       if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
       if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed tools.', 409);
       const actual = selectProviderTools(connection.providerId, await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
+      if (actual && providerAccountTool(actual) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
       const reviewedUpdate = actual && reviewedPublicPageRead(connection,tool,args) && reviewedPublicPageRead(connection,actual,args);
       if (!actual?.available || actual.id !== tool.id || actual.schemaDigest !== tool.schemaDigest && !reviewedUpdate) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
       validateArguments(actual.inputSchema, args);
@@ -117,12 +123,13 @@ export function createAdapters(options: {
       await permit.beforeDispatch();
       const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
       if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
-      return { data: result, secretValues: secrets, executedSchemaDigest: actual.schemaDigest };
+      return { data: result, secretValues: secrets, executedSchemaDigest: actual.schemaDigest, ...(providerAccountTool(actual) ? {administratorOnly:true as const} : {}) };
       }, permit.signal, reviewedPublicPageRead(connection,tool,args) ? 60000 : 30000);
     },
   };
 
   async function apiCall(connection: Connection, tool: ToolDefinition, args: JsonObject, permit?: ExecutionPermit): Promise<AdapterResult> {
+    if (permit && providerAccountTool(tool) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
     if (connection.transport !== "https-json" || !tool.api) throw new RuntimeFailure("tool_unavailable", "This API tool does not have a registered HTTPS operation.");
     if (connection.credential.kind === 'worker') {
       const declared = providerApiTools(connection.credential.provider).find(item => item.remoteName === tool.remoteName);

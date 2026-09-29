@@ -1,3 +1,4 @@
+import { providerAccountTool } from './provider-account-tools';
 import { missionCapabilityConnection } from './mission-capabilities';
 import 'server-only';
 import { sqlQuery, createRecords, updateRecords, deleteRecords } from '@/lib/teable';
@@ -34,7 +35,7 @@ export function renderableMcpTools(state: RuntimeState): ToolMapRow[] {
   for (const tool of state.tools) {
     const connection = state.connections.find(item => item.id === tool.connectionId);
     if (!connection || !missionCapabilityConnection(connection, tool) || !connection.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt) continue;
-    if (!tool.available || tool.connectionRevision !== connection.revision || tool.approvedForHarmlessTest) continue;
+    if (!tool.available || providerAccountTool(tool) || tool.connectionRevision !== connection.revision || tool.approvedForHarmlessTest) continue;
     if (providerAppToolBlocked(connection.providerId, tool.remoteName, `${tool.title}`)) continue;
     const catalog = providerDefinition(connection.providerId);
     const enabledAgentIds = state.agents.filter(agent => agent.enabled).map(agent => agent.id);

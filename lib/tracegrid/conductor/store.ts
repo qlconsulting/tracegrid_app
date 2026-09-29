@@ -1,3 +1,4 @@
+import { providerAccountTool } from '../provider-account-tools';
 import { randomUUID } from 'node:crypto';
 import { publicBrowserProvenance } from '../source-retrieval/presentation';
 import { selectedWorkspaceSession } from '../runtime/session-workspace';
@@ -71,7 +72,7 @@ function missionToolGrant(state:RuntimeState,missionId:string,agentId:string,too
 }
 function connectedMissionMcp(state:RuntimeState,toolId:string) {
   const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
-  if(!tool?.available||!connection?.enabled||!missionCapabilityConnection(connection,tool)||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||tool.approvedForHarmlessTest)return false;
+  if(!tool?.available||providerAccountTool(tool)||!connection?.enabled||!missionCapabilityConnection(connection,tool)||connection.health!=='Connected'||!connection.lastCheckedAt||tool.connectionRevision!==connection.revision||tool.approvedForHarmlessTest)return false;
   return !providerAppToolBlocked(connection.providerId,tool.remoteName,`${tool.title}`);
 }
 function specialistGrantRevoked(state:RuntimeState,agentId:string,toolId:string) {
@@ -81,7 +82,7 @@ function specialistGrantRevoked(state:RuntimeState,agentId:string,toolId:string)
 export function validGrant(state:RuntimeState,agentId:string,toolId:string,missionId?:string) {
   const tool=state.tools.find(item=>item.id===toolId);const connection=state.connections.find(item=>item.id===tool?.connectionId);
   const healthy=Boolean(tool?.available&&connection?.enabled&&connection.health==='Connected'&&connection.lastCheckedAt&&tool.connectionRevision===connection.revision&&state.agents.some(item=>item.id===agentId&&item.enabled));
-  if(!healthy||!tool||!connection)return false;
+  if(!healthy||!tool||!connection||providerAccountTool(tool))return false;
   const missionCapability=missionCapabilityConnection(connection,tool);
   if(connection.kind==='api'&&connection.providerId&&!missionCapability)return false;
   const renderable=missionCapability&&!tool.approvedForHarmlessTest&&!providerAppToolBlocked(connection.providerId,tool.remoteName,`${tool.title}`);

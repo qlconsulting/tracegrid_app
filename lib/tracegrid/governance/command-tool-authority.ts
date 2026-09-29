@@ -3,7 +3,7 @@ export const MISSION_COMMANDER_ID = 'a1';
 export const PLANNING_AGENT_ID = 'a2';
 export const COMMAND_AGENT_IDS = [MISSION_COMMANDER_ID, PLANNING_AGENT_ID] as const;
 
-export const COMMAND_TOOL_RULE = 'The Mission Commander and the Planning Agent are enabled for every connected TraceGrid MCP tool and reviewed catalog API operation and every built-in skill. Other agents keep the tools and skills specified for them. During execution, the Mission Commander may task another agent with a connected MCP tool or reviewed catalog API operation when the commander deems that necessary. This rule is hard-coded. Only strict written approval from the repository owner can change or circumvent it.';
+export const COMMAND_TOOL_RULE = 'The Mission Commander and the Planning Agent are enabled for every mission-eligible connected TraceGrid MCP tool and reviewed catalog API operation and every built-in skill. Provider account, credit, usage, billing, quota, credential and account-setting tools are administrator-only: no command-agent entitlement, mission assignment, saved grant or task approval delegates them to a user or worker. Other agents keep the tools and skills specified for them. During execution, the Mission Commander may task another agent with a connected MCP tool or reviewed catalog API operation when the commander deems that necessary. This rule is hard-coded. Only strict written approval from the repository owner can change or circumvent it.';
 
 export function isCommandAgent(agentId: string): boolean {
   return (COMMAND_AGENT_IDS as readonly string[]).includes(agentId);

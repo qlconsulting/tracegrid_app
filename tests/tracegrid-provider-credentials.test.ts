@@ -49,7 +49,7 @@ test('only explicitly reviewed aliases satisfy their own provider and primary bi
 });
 
 test('API-named secrets do not replace separate MCP access tokens', () => {
-  for (const [id, alias] of [['localtry-mcp', 'LOCAL_TRY_API_KEY'], ['fuse-mcp', 'FUSE_AI_API_KEY'], ['pressranger-mcp', 'PRESS_RANGER_API_KEY'], ['blitzreels-mcp', 'BLITZREELS_API_KEY']]) {
+  for (const [id, alias] of [['localtry-mcp', 'LOCAL_TRY_API_KEY'], ['fuse-mcp', 'FUSE_AI_API_KEY'], ['blitzreels-mcp', 'BLITZREELS_API_KEY']]) {
     assert.equal(status(id, [alias]).state, 'token-required'); assert.equal(status(id, [alias]).canTest, false);
     assert.deepEqual(status(id, [alias]).relatedSecrets, [alias]);
     const saved = connection(id); saved.credential = { kind: 'oauth', alias: saved.id, audience: saved.endpoint, hasAccessToken: true };

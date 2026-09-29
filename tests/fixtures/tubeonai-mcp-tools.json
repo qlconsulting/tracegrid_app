@@ -1,0 +1,474 @@
+[
+  {
+    "name": "summarize",
+    "title": "Content Summarization",
+    "description": "Create AI-powered summaries from YouTube, TikTok, Instagram, Vimeo, Facebook, Twitch, Rumble and other video platforms, podcast episodes (Spotify, Apple Podcasts — see known issues in tool documentation), articles, PDFs/DOCX/PPTX, and uploaded or directly-linked audio/video files. Check processing status, repurpose into different formats, retry failed requests, or delete summaries. Use action=\"create\" with a URL to start, action=\"status\" to check progress, action=\"repurpose\" to transform content, action=\"retry\" to regenerate, or action=\"delete\" to remove.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "The operation to perform: create (new summary), status (check progress/get result), repurpose (transform with custom prompt), retry (regenerate failed/existing), delete (remove from library)",
+          "enum": [
+            "create",
+            "status",
+            "repurpose",
+            "retry",
+            "delete"
+          ],
+          "type": "string"
+        },
+        "url": {
+          "description": "Content URL to summarize. Required for action=create. Supports YouTube, TikTok, Instagram, Vimeo, Facebook, Twitch, Dailymotion, Streamable, Rumble, Threads, Snapchat, Pinterest, Likee, SoundCloud, podcast episode URLs (Spotify, Apple Podcasts — currently unreliable, see the type option below), articles, PDFs/DOCX/PPTX, and direct media URLs (auto-detected by file extension).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Summary ID (UUID). Required for action=status, repurpose, retry, delete.",
+          "type": "string"
+        },
+        "options": {
+          "description": "Additional options based on the action.",
+          "properties": {
+            "type": {
+              "description": "Content type. Auto-detected if not provided. `video` covers TikTok, Instagram, Vimeo, Facebook, Twitch, Dailymotion, Streamable, Threads, Snapchat, Pinterest and Likee. `podcast` (Spotify, Apple Podcasts) currently has a known reliability issue — some jobs end in status \"failed\" even when the episode exists; podcast RSS feed URLs are not supported.",
+              "enum": [
+                "youtube",
+                "article",
+                "podcast",
+                "document",
+                "audio",
+                "video",
+                "powerpoint",
+                "rumble"
+              ],
+              "type": "string"
+            },
+            "detail_level": {
+              "description": "Level of detail in the summary. `simple` and `takeaways` are the canonical values; `concise` and `detailed` are deprecated aliases for them.",
+              "enum": [
+                "simple",
+                "concise",
+                "takeaways",
+                "detailed",
+                "comprehensive"
+              ],
+              "type": "string"
+            },
+            "model": {
+              "description": "AI model to use for summarization (e.g., gpt-4, claude-3-opus).",
+              "type": "string"
+            },
+            "custom_prompt": {
+              "description": "Custom instructions for the summarization (max 1000 chars).",
+              "type": "string"
+            },
+            "language": {
+              "description": "Output language code (e.g., en, es, fr).",
+              "type": "string"
+            },
+            "force": {
+              "description": "For retry action: force reprocessing even if still processing.",
+              "type": "boolean"
+            },
+            "prompt": {
+              "description": "For repurpose action: custom prompt text (max 2000 chars).",
+              "type": "string"
+            },
+            "prompt_id": {
+              "description": "For repurpose action: ID of a saved prompt to use.",
+              "type": "integer"
+            },
+            "format": {
+              "description": "For repurpose action: output format.",
+              "enum": [
+                "blog",
+                "twitter",
+                "linkedin",
+                "email",
+                "bullet_points",
+                "custom"
+              ],
+              "type": "string"
+            },
+            "tone": {
+              "description": "For repurpose action: tone of the content.",
+              "enum": [
+                "professional",
+                "casual",
+                "academic",
+                "persuasive",
+                "informative"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "query_content",
+    "title": "Query Content Library",
+    "description": "Query your content library - summaries, transcripts, repurposed content, and custom prompts. Use resource=\"summaries\" to list/get summaries, resource=\"transcripts\" to get transcript text, resource=\"repurposes\" to list/get repurposed content, or resource=\"prompts\" to list/get saved prompts. Supports filtering, pagination, and multiple output formats.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "description": "Type of content to query: summaries (list/get summaries), transcripts (get transcript text), repurposes (list/get repurposed content), prompts (list/get saved prompts)",
+          "enum": [
+            "summaries",
+            "transcripts",
+            "repurposes",
+            "prompts"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "description": "Specific item ID. For summaries: UUID. For transcripts: summary UUID. For repurposes: summary UUID or repurpose ID. For prompts: prompt ID.",
+          "type": "string"
+        },
+        "filters": {
+          "description": "Filters to apply when listing content.",
+          "properties": {
+            "status": {
+              "description": "Filter by processing status (summaries only).",
+              "items": {
+                "enum": [
+                  "pending",
+                  "processing",
+                  "completed",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "source": {
+              "description": "Filter by content source type (summaries only).",
+              "items": {
+                "enum": [
+                  "youtube",
+                  "podcast",
+                  "article",
+                  "pdf",
+                  "document",
+                  "audio",
+                  "video",
+                  "powerpoint",
+                  "rumble"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "search": {
+              "description": "Search in title (summaries only).",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "pagination": {
+          "description": "Pagination options.",
+          "properties": {
+            "limit": {
+              "description": "Number of results to return (default: 20, max: 100).",
+              "type": "integer"
+            },
+            "offset": {
+              "description": "Number of results to skip (default: 0).",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "format": {
+          "description": "Output format for transcripts (default: text). VTT and SRT for subtitles.",
+          "enum": [
+            "json",
+            "text",
+            "markdown",
+            "vtt",
+            "srt"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "resource"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "manage_credits",
+    "title": "Credits & Usage",
+    "description": "Check credit balance, usage statistics, and billing history for your TubeOnAI account. Use action=\"balance\" to see available credits and limits, action=\"usage\" for consumption stats over time, or action=\"history\" for transaction log.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "The operation to perform: balance (current credits & limits), usage (consumption statistics), history (transaction log)",
+          "enum": [
+            "balance",
+            "usage",
+            "history"
+          ],
+          "type": "string"
+        },
+        "period": {
+          "description": "Time period for usage stats (default: month). Only for action=usage.",
+          "enum": [
+            "today",
+            "week",
+            "month",
+            "all"
+          ],
+          "type": "string"
+        },
+        "group_by": {
+          "description": "Grouping for usage stats (default: day). Only for action=usage.",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "description": "Filter transaction type (default: all). Only for action=history.",
+          "enum": [
+            "usage",
+            "credit",
+            "debit",
+            "refund",
+            "all"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "description": "Number of results to return (default: 20, max: 100). Only for action=history.",
+          "type": "integer"
+        },
+        "offset": {
+          "description": "Number of results to skip (default: 0). Only for action=history.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "search",
+    "title": "Search Library",
+    "description": "Search across your TubeOnAI library by semantic meaning or keyword. Use mode=\"semantic\" (default) for natural-language queries like \"videos about LLM evaluation\"; falls back to mode=\"keyword\" against title/summary if no semantic matches are found. Scope to a single video, channel, collection, or your entire library.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Search query (2-500 chars).",
+          "type": "string"
+        },
+        "mode": {
+          "description": "semantic = natural-language vector search (default); keyword = SQL LIKE on title/summary. Semantic auto-falls-back to keyword if no matches.",
+          "enum": [
+            "semantic",
+            "keyword"
+          ],
+          "type": "string"
+        },
+        "scope": {
+          "description": "Search scope. library (default) = all your summaries; video/channel/collection requires scope_id.",
+          "enum": [
+            "library",
+            "video",
+            "channel",
+            "collection"
+          ],
+          "type": "string"
+        },
+        "scope_id": {
+          "description": "ID of the video, channel, or collection when scope != library.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Max results, 1-50 (default 10).",
+          "type": "integer"
+        },
+        "filters": {
+          "description": "Additional filters.",
+          "properties": {
+            "source": {
+              "description": "Filter by content source type.",
+              "items": {
+                "enum": [
+                  "youtube",
+                  "podcast",
+                  "article",
+                  "document",
+                  "audio",
+                  "video",
+                  "powerpoint",
+                  "rumble"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "date_from": {
+              "description": "ISO date — only return summaries created on or after.",
+              "type": "string"
+            },
+            "date_to": {
+              "description": "ISO date — only return summaries created on or before.",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "manage_collections",
+    "title": "Manage Collections",
+    "description": "Organize your summaries into collections (folders). Use action=\"list\" to browse, \"create\"/\"update\"/\"delete\" to manage collections, and \"add_videos\"/\"remove_videos\" to put summaries in them. Collections are a great way for agents to save research, group topics, or build curated reading lists.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "Operation to perform.",
+          "enum": [
+            "list",
+            "get",
+            "create",
+            "update",
+            "delete",
+            "add_videos",
+            "remove_videos"
+          ],
+          "type": "string"
+        },
+        "id": {
+          "description": "Collection ID. Required for get/update/delete/add_videos/remove_videos.",
+          "type": "integer"
+        },
+        "name": {
+          "description": "Collection name (max 255 chars). Required for create.",
+          "type": "string"
+        },
+        "video_ids": {
+          "description": "Video UUIDs to add or remove. Required for add_videos/remove_videos.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "options": {
+          "description": "Collection options.",
+          "properties": {
+            "is_public": {
+              "description": "Make the collection publicly viewable.",
+              "type": "boolean"
+            },
+            "can_others_modify": {
+              "description": "Allow collaborators with the link to modify.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "pagination": {
+          "description": "Pagination for list action.",
+          "properties": {
+            "limit": {
+              "description": "Max results (default 20, max 100).",
+              "type": "integer"
+            },
+            "offset": {
+              "description": "Skip N (default 0).",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "manage_channels",
+    "title": "Manage Channels",
+    "description": "Subscribe to YouTube channels and podcasts so TubeOnAI auto-tracks them. Use action=\"search\" to find a channel, \"subscribe\"/\"unsubscribe\" to manage subscriptions, and \"set_auto_summarize\" to have new videos automatically summarized.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "description": "Operation to perform.",
+          "enum": [
+            "list",
+            "search",
+            "subscribe",
+            "unsubscribe",
+            "set_auto_summarize"
+          ],
+          "type": "string"
+        },
+        "q": {
+          "description": "Search term — channel title or handle. Required for action=search.",
+          "type": "string"
+        },
+        "channel_id": {
+          "description": "Internal Channel ID. Required for subscribe / unsubscribe / set_auto_summarize. Get one from action=search.",
+          "type": "string"
+        },
+        "options": {
+          "description": "Subscription options.",
+          "properties": {
+            "auto_summarize": {
+              "description": "When subscribing or set_auto_summarize, control auto-summarization of new videos.",
+              "type": "boolean"
+            },
+            "send_webhook": {
+              "description": "Trigger your configured webhook when this channel publishes a new video.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "pagination": {
+          "description": "Pagination.",
+          "properties": {
+            "limit": {
+              "description": "Max results (default 20 for list, 10 for search; max 100).",
+              "type": "integer"
+            },
+            "offset": {
+              "description": "Skip N (default 0). Only used for list.",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    "annotations": {}
+  }
+]

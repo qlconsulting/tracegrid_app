@@ -20,9 +20,13 @@ Call sites outside this file still have to keep the rule wired. The lock test ch
 
 The MCP-specific references below describe the original rule; this approved extension also applies them to reviewed API capabilities. The original prohibition against unrelated specialist standing access remains.
 
+## Administrator-only account tools approved for this request
+
+**2026-09-29 — Quintin, media-provider and account-access request (paraphrased):** add TubeOnAI and Press Ranger for relevant media work, and restrict every MCP provider's account, credit, usage, billing and similar tools to administrators. This explicitly narrows command-agent entitlement and specialist assignment to mission-eligible tools. Existing grants, harmless-test flags, read-only reviews and exact-task approvals cannot delegate account tools to ordinary users or mission workers. Fresh discovery and the final dispatch check enforce the same boundary, including custom MCP endpoints and old stored tools. Verified administrators retain explicit diagnostics; diagnostic output does not become mission evidence or customer history. The shared API account/probe path uses the same boundary. The corresponding rule wording, callers, regression tests, CI wiring and fingerprints are covered by this request. Provider installation and testing remain explicit; no summary job, source search, collection, outbound action or publication is authorized by catalog registration.
+
 ## What the rule requires
 
-- The Mission Commander (`a1`) and the Planning Agent (`a2`) are enabled for every connected TraceGrid MCP tool that the mission tool map can render.
+- The Mission Commander (`a1`) and the Planning Agent (`a2`) are enabled for every mission-eligible connected TraceGrid MCP tool that the mission tool map can render. Account administration tools remain reserved for verified administrators.
 - Those two agents are enabled for every built-in skill. A mission skill assignment, an empty override, or a saved selection cannot remove one.
 - Every other agent keeps the tools and skills specified for that agent today. Catalog listings, validation inheritance, and explicit administrator rows stay in force for those agents.
 - Provider-app tools whose results TraceGrid cannot render stay out of the mission tool map.

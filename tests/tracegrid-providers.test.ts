@@ -280,10 +280,10 @@ test('Fuse discovery keeps the documented tools and marks the read-only ones', (
   assert.equal(kept.every(tool => providerAppToolBlocked('fuse-mcp', tool.remoteName, tool.title)), false);
 });
 
-test('Press Ranger discovery keeps only the journalist-database search', () => {
+test('Press Ranger discovery keeps the journalist search and verified MCP credential', () => {
   const provider = PROVIDERS.find(item => item.id === 'pressranger-mcp')!;
   assert.equal(provider.endpoint, 'https://pressranger.com/mcp');
-  assert.equal(provider.credentialKey, null);
+  assert.equal(provider.credentialKey, 'PRESS_RANGER_API_KEY');
   assert.deepEqual(provider.agentIds, ['a5', 'a7']);
   const discovered = [
     { remoteName: 'list_companies', title: 'List companies', detail: 'Manage company profiles', effect: 'unknown' as const, approvedForHarmlessTest: false },
@@ -298,7 +298,7 @@ test('Press Ranger discovery keeps only the journalist-database search', () => {
   assert.equal(kept[0].approvedForHarmlessTest, false);
   assert.equal('detail' in kept[0], false);
   assert.throws(() => selectProviderTools('pressranger-mcp', discovered.filter(tool => tool.remoteName !== 'search_journalists')), { code: 'tool_unavailable' });
-  assert.throws(() => selectProviderTools('pressranger-mcp', [...discovered, { remoteName: 'find_journalists', title: 'Find journalists', detail: 'Search the journalist database', effect: 'unknown' as const, approvedForHarmlessTest: false }]), { code: 'tool_unavailable' });
+  assert.throws(() => selectProviderTools('pressranger-mcp', [...discovered, { remoteName: 'search-journalists', title: 'Find journalists', detail: 'Search the journalist database', effect: 'unknown' as const, approvedForHarmlessTest: false }]), { code: 'tool_unavailable' });
 });
 
 test('tools that only live in the provider application stay uncallable unless an API returns the result', () => {
@@ -345,7 +345,7 @@ test('SiteBeacon contracts route query, record IDs and request bodies through th
   const f = apiFixture(); let dispatches = 0;
   for (const tool of f.tools.filter(item => item.available)) {
     const args = siteBeaconExamples[tool.remoteName]; assert(compileInputContract(tool.inputSchema)(args), tool.remoteName);
-    await f.adapters.api.execute(f.conn, tool, args, { signal: AbortSignal.timeout(1000), beforeDispatch: async () => { dispatches++; } });
+    await f.adapters.api.execute(f.conn, tool, args, { signal: AbortSignal.timeout(1000), ...(tool.remoteName === 'account' ? {administrator:true as const} : {}), beforeDispatch: async () => { dispatches++; } });
     const call = f.calls.at(-1)!; const url = new URL(call.url);
     assert.equal(url.origin, 'https://sitebeacon.ai'); assert.equal(sent(call, 'Authorization'), `Bearer ${secret}`);
     if (tool.remoteName === 'get-lead') assert.equal(url.searchParams.get('findEmail'), 'false');
@@ -390,7 +390,7 @@ test('SiteBeacon refuses unknown parameters, implicit email charges and duplicat
 test('provider rate limits fail the call without returning the response body or retrying', async () => {
   const f = apiFixture('sitebeacon-api', () => new Response(secret, { status: 429, headers: { 'Retry-After': '60' } }));
   const account = f.tools.find(tool => tool.remoteName === 'account')!;
-  await assert.rejects(() => f.adapters.api.execute(f.conn, account, {}, permit), (error: Error & { code?: string }) => error.code === 'provider_error' && !error.message.includes(secret));
+  await assert.rejects(() => f.adapters.api.execute(f.conn, account, {}, {...permit,administrator:true}), (error: Error & { code?: string }) => error.code === 'provider_error' && !error.message.includes(secret));
   assert.equal(f.calls.length, 1);
 });
 

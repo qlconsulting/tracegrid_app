@@ -16,7 +16,7 @@ const RELATED_SECRETS: Partial<Record<ProviderId, readonly string[]>> = {
   'paperguide-mcp': ['PAPER_GUIDE_API_KEY'],
   'localtry-mcp': ['LOCAL_TRY_API_KEY'],
   'fuse-mcp': ['FUSE_AI_API_KEY'],
-  'pressranger-mcp': ['PRESS_RANGER_API_KEY'],
+  'tubeonai-mcp': ['TUBE_ON_DEVELOPER_API_KEY'],
   'blitzreels-mcp': ['BLITZREELS_API_KEY'],
   'pubmed-mcp': ['PUB_MED_API_KEY'],
 };
@@ -27,6 +27,7 @@ export function providerCredentialStatus(provider: ProviderDefinition, connectio
   const aliases = providerSecretAliases(provider.id);
   const relatedSecrets = (RELATED_SECRETS[provider.id] ?? []).filter(alias => inventory.grantedSecrets.includes(alias));
   const base = { aliases, relatedSecrets };
+  if (connection?.credential.kind === 'oauth' && connection.credential.hasAccessToken === true) return { ...base, state: 'token-saved', label: 'Access token saved', detail: 'Uses the explicitly saved access token for this connection. App-secret credentials do not replace that selected account.', canTest: true };
   if (auth) {
     const selectedAlias = providerSecretAlias(provider.id, inventory.grantedSecrets);
     if (selectedAlias) {

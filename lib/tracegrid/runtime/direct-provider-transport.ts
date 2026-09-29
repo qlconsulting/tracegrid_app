@@ -9,7 +9,7 @@ import { SITEBEACON_AUDIT_PATH } from '../sitebeacon-contracts';
 /** Select the explicitly mapped app grant without changing the saved connection or its revision. */
 export function directProviderConnection(connection: Connection): Connection {
  const credential=connection.credential;
- if(credential.kind!=='oauth'||!directProvider(connection.providerId??''))return connection;
+ if(credential.kind!=='oauth'||credential.encryptedToken||!directProvider(connection.providerId??''))return connection;
  const provider=providerDefinition(connection.providerId??'');
  if(!provider||provider.kind!=='mcp'||connection.kind!=='mcp'||provider.endpoint!==connection.endpoint||credential.alias!==connection.id||credential.audience!==connection.endpoint)throw new RuntimeFailure('destination_blocked','The direct provider must match its registered endpoint and credential.',400);
  return {...connection,credential:{kind:'worker',provider:provider.id,alias:connection.id,audience:connection.endpoint}};
