@@ -14,15 +14,25 @@ Any edit to that file — including whitespace, comments, or reformatting — ch
 
 Call sites outside this file still have to keep the rule wired. The lock test checks that tool access uses `conductorMaySelfAssign`, the mission tool map uses `commandMapAgentIds`, skill resolution uses `commandAgentSkillIds`, mission assignment uses `assignmentAllowed`, and execution guidance includes `COMMAND_TOOL_RULE`. Those call sites may change for other reasons. Removing the rule call is a lock violation.
 
+## API capability extension approved for this request
+
+**2026-09-29 — Quintin, provider integration request (paraphrased):** add FUSE API features as potential mission tools alongside MCP tools, plus Bright Data, Value Add VC, Tavily, LocalTry and Connect Safely. The shared capability map and command assignment checks now admit reviewed catalog API operations on the same basis as connected MCP tools. This covers the matching rule wording, callers, regression assertions and hash. API admission verifies the registered endpoint, operation, schema digest, effect and probe classification; arbitrary HTTP tools gain no command authority. Account probes remain excluded. Provider connection and testing stay explicit administrator choices. Plan acceptance, mission-scoped grants, specialist revocations, source/agent contracts, containment, learning and exact-task approval stay in force. Catalog alignments do not become permanent grants. No provider collection, outbound messaging, automatic connection or intake provider execution is authorized by registration.
+
+The MCP-specific references below describe the original rule; this approved extension also applies them to reviewed API capabilities. The original prohibition against unrelated specialist standing access remains.
+
+## Administrator-only account tools approved for this request
+
+**2026-09-29 — Quintin, media-provider and account-access request (paraphrased):** add TubeOnAI and Press Ranger for relevant media work, and restrict every MCP provider's account, credit, usage, billing and similar tools to administrators. This explicitly narrows command-agent entitlement and specialist assignment to mission-eligible tools. Existing grants, harmless-test flags, read-only reviews and exact-task approvals cannot delegate account tools to ordinary users or mission workers. Fresh discovery and the final dispatch check enforce the same boundary, including custom MCP endpoints and old stored tools. Verified administrators retain explicit diagnostics; diagnostic output does not become mission evidence or customer history. The shared API account/probe path uses the same boundary. The corresponding rule wording, callers, regression tests, CI wiring and fingerprints are covered by this request. Provider installation and testing remain explicit; no summary job, source search, collection, outbound action or publication is authorized by catalog registration.
+
 ## What the rule requires
 
-- Every agent starts each mission with no MCP tools. No agent holds an MCP tool before it is assigned.
-- As intake begins, the Mission Commander (`a1`) assigns itself only the connected MCP tools the mission needs. It may release or reassign its own tools as the mission requires.
-- When the run starts, the Mission Commander assigns MCP tools to the Planning Agent (`a2`) first, before plan acceptance, and then to each other agent after the owner accepts the plan.
-- Every assignment except the commander's own stays inside the agent's domain: the catalog listing for a TraceGrid provider, or the agents registered for the server in `lib/tracegrid/mcp-registry.json`. Validation inherits the collector's integrations. An explicit administrator row still applies. A specialist never sees a tool outside its domain, and a connection with no registered domain stays closed to specialists until an administrator selects agents for it.
-- The mission tool map lists each tool's domain agents plus the Mission Commander. Provider-app tools whose results TraceGrid cannot render stay out of the map. A registered server that is not connected appears as a non-renderable row and cannot be assigned.
-- A grant that is explicitly disabled stays disabled for every agent, including the Mission Commander. A blocked registry server is never assigned.
-- The command agents keep every built-in skill. A mission skill assignment, an empty override, or a saved selection cannot remove one.
+- The Mission Commander (`a1`) and the Planning Agent (`a2`) are enabled for every mission-eligible connected TraceGrid MCP tool that the mission tool map can render. Account administration tools remain reserved for verified administrators.
+- Those two agents are enabled for every built-in skill. A mission skill assignment, an empty override, or a saved selection cannot remove one.
+- Every other agent keeps the tools and skills specified for that agent today. Catalog listings, validation inheritance, and explicit administrator rows stay in force for those agents.
+- Provider-app tools whose results TraceGrid cannot render stay out of the mission tool map.
+- During execution, after the owner has accepted the plan, the Mission Commander may task another enabled agent with a connected MCP tool when the commander deems that necessary. That assignment is the decision. It does not rewrite the standing per-agent specification.
+- A specialist grant that is explicitly disabled stays disabled. The commander does not call a revoked specialist tool.
+- An access override cannot remove a connected MCP tool or a built-in skill from the Mission Commander or the Planning Agent.
 
 ## What is prohibited without strict owner approval
 

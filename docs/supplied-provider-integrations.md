@@ -27,30 +27,35 @@ These integrations encode the supplied MCP configurations, REST documentation an
 | Flow MCP | https://api.chooseflow.ai/mcp | `CHOOSE_FLOW_API_KEY`, TraceGrid secret, Bearer | Live discovery; unavailable contracts remain blocked |
 | Tough Tongue MCP | https://api.toughtongueai.com/api/public/mcp | `TOUGH_TOUNGE_API_KEY`, TraceGrid secret, Bearer PAT | Live discovery; no automatic calls or account changes |
 | BlitzReels MCP | https://blitzreels.com/api/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
-| ViralSky MCP | https://viralsky.ai/api/mcp | API key in Configure Connection, Bearer | Five documented tools; credits are free |
+| ViralSky MCP | https://viralsky.ai/api/mcp | `VIRALSKY_API_KEY`, TraceGrid secret, Bearer | Five documented tools; credits are free |
 | ViralSky API | https://viralsky.ai | `VIRALSKY_API_KEY`, TraceGrid secret, Bearer | Reviewed REST generation and credit read |
 | OpsBliss MCP | https://app.opsbliss.com/mcp | OAuth access token in Configure Connection | Live discovery after authorization |
 | ScrapeCreators MCP | https://api.scrapecreators.com/mcp | `SCRAPE_CREATORS_API_KEY`, TraceGrid secret, x-api-key | Live MCP discovery |
 | MiroMiro API | https://miromiro.app | `MIRO_MIRO_API_KEY`, TraceGrid secret, Bearer | Nine reviewed GET extraction calls |
-| GovInfo MCP | https://api.govinfo.gov/mcp | `DATA_GOV_API_KEY`, TraceGrid secret, x-api-key | Live MCP discovery |
-| LegisMCP | https://mcp.legismcp.com/mcp | `DATA_GOV_API_KEY`, TraceGrid secret, X-Congress-API-Key | Live MCP discovery |
+| GovInfo MCP | https://api.govinfo.gov/mcp | `DATA_GOV_API_KEY` or `GOV_INFO_API_KEY`, app-granted secret, x-api-key | Live MCP discovery |
+| LegisMCP | https://mcp.legismcp.com/mcp | `DATA_GOV_API_KEY` or `LEGIS_API_KEY`, app-granted secret, X-Congress-API-Key | Live MCP discovery |
 | Perplexity MCP | https://api.perplexity.ai/mcp | `PERPLEXITY_API_KEY`, TraceGrid secret, Bearer | Live MCP discovery |
 | Exa MCP | https://mcp.exa.ai/mcp | Free tier; optional `EXA_API_KEY`, TraceGrid secret, x-api-key | Live discovery: 2 tools without the key, more with it |
 | Parallel Search MCP | https://search.parallel.ai/mcp | Free tier; optional `PARALLEL_API_KEY`, TraceGrid secret, Bearer | Live discovery: `web_search`, `web_fetch` |
 | NewsMCP | https://mcp.newsmcp.com/mcp | Free tier; optional `NEWSMCP_API_KEY`, TraceGrid secret, x-api-key | Live discovery: 5 tools |
-| World Monitor MCP | https://worldmonitor.app/mcp | `WORLDMONITOR_API_KEY`, TraceGrid secret, X-WorldMonitor-Key | Live MCP discovery |
+| World Monitor MCP | https://worldmonitor.app/mcp | `WORLDMONITOR_API_KEY`, TraceGrid secret, X-WorldMonitor-Key (API plan) | Live MCP discovery after authentication |
 | World Bank Data360 MCP | https://maimcpext.worldbank.org/ext/data360/mcp | None; public server | Live discovery: 16 tools |
 | NewzAI MCP | https://api.newzai.ai/mcp/ | `NEWZAI_API_KEY`, TraceGrid secret, Bearer | Live discovery; preference and settings writes are not registered |
-| Crawlbase MCP | https://mcp.crawlbase.com/mcp | `CRAWLBASE_TOKEN`, TraceGrid secret, Bearer | Live discovery; storage deletes are not registered |
+| Crawlbase MCP | https://mcp.crawlbase.com/mcp | `CRAWLBASE_TOKEN` or `CRAWL_BASE_API_KEY`, app-granted normal Crawling API token, Bearer | Live discovery; storage deletes are not registered |
 | Apify MCP | https://mcp.apify.com/ | `APIFY_TOKEN`, TraceGrid secret, Bearer | Live discovery; saved-task changes, publishing and problem reports are not registered |
 | Pearch MCP | https://mcp.pearch.ai/mcp | `PEARCH_API_KEY`, TraceGrid secret, Bearer | Live discovery; `base_url` and `api_key` arguments are refused |
 | Apollo MCP | https://mcp.apollo.io/mcp | `APOLLO_API_KEY` (master key), TraceGrid secret, X-Api-Key | Live discovery; contact creation and sequence changes are not registered |
 | PubMed MCP | https://pubmed.caseyjhand.com/mcp | None; public server | Live discovery: 11 tools |
 | Open Library MCP | https://openlibrary.caseyjhand.com/mcp | None; public server | Live discovery: 10 tools |
+| FBI Crime Data | https://mcp.olyport.com/fbi-crime/mcp | None; public OlyPort server | Live discovery: 4 tools for state/national estimates, state arrests and cross-state comparisons |
 | Equibles MCP | https://mcp.equibles.com/mcp | `EQUIBLES_API_KEY`, TraceGrid secret, Bearer | Live discovery; portfolio edits and feedback submissions are not registered |
 | Google Fact Check API (Native) | https://factchecktools.googleapis.com | `GOOGLE_FACT_CHECK_TOOLS_KEY`, TraceGrid secret, X-Goog-Api-Key | GET /v1alpha1/claims:search; the check is one free search |
 
-Each secret must be granted to the TraceGrid app in Teable under the alias shown. A missing or revoked secret fails closed; there is no other credential source. The optional secrets of Exa, Parallel Search and NewsMCP are the exception: without the grant, those servers connect on their free tier with no credential. If Teable's grant list cannot be read, they still fail closed. Public servers take no credential. Paperguide MCP, LocalTry, Fuse, Press Ranger, BlitzReels, OpsBliss, and ViralSky MCP keep their separate token configuration. A Flow connection previously saved with an OAuth placeholder resolves its explicit app grant at dispatch without rewriting the saved identity, revision, or grants.
+Each secret must be granted to the TraceGrid app in Teable under the alias shown. A missing or revoked secret fails closed; there is no other credential source. The optional secrets of Exa, Parallel Search and NewsMCP are the exception: without the grant, those servers connect on their free tier with no credential. If Teable's grant list cannot be read, they still fail closed. Public servers take no credential. Paperguide MCP, LocalTry, Fuse, Press Ranger, BlitzReels and OpsBliss keep their separate token configuration. ViralSky MCP uses the app-granted `VIRALSKY_API_KEY`; its historical OAuth placeholder does not supply that grant. A Flow connection previously saved with an OAuth placeholder resolves its explicit app grant at dispatch without rewriting the saved identity, revision, or grants.
+
+**FBI Crime Data:** The owner supplied the registry identity `com.olyport/fbi-crime`, manifest version `1.1.0`, and fixed Streamable HTTP endpoint `https://mcp.olyport.com/fbi-crime/mcp`. TraceGrid's provider ID is `fbi-crime-mcp`. Unauthenticated initialization and `tools/list` succeeded on September 28, 2026; the server reported `fbi-crime` version `1.26.0` and exposed `get_state_crime_estimates`, `get_national_crime_estimates`, `get_state_arrests`, and `compare_state_crime`. OlyPort hosts the interface to FBI UCR/Crime Data Explorer data; the MCP host is not an FBI-operated domain. No API key or OAuth token is sent, and no grant lookup is needed for this public provider. All four discovered tools remain subject to normal mission permissions and exact-argument approval; discovery alone does not classify them as harmless or execute them. The schemas default to 2015–2023 for range queries and 2022 for comparisons; those defaults do not establish latest-year availability. Source accuracy and endpoint-specific usage limits were not verified by a data query. This is a separate supplied server, not an implementation claim for the previously listed `fbi-cde-mcp` or `fbi-nibrs-mcp` projects. See [setup verification](verification/2026-09-28-fbi-crime-mcp.md).
+
+**World Monitor:** The canonical Streamable HTTP endpoint is `https://worldmonitor.app/mcp`. The [official quickstart](https://www.worldmonitor.app/docs/mcp-quickstart), checked on September 28, 2026, distinguishes API-plan keys (`X-WorldMonitor-Key`) from OAuth access tokens (`Authorization: Bearer`). Pro uses OAuth; API keys require an API-tier plan. TraceGrid's supplied World Monitor entry currently uses the API-key route and has no interactive OAuth sign-in. Public discovery metadata does not establish an authenticated connection: unauthenticated initialization prompts sign-in, and most live-data tools require a subscription. A free-account connection is not evidence of paid-data access. Do not substitute an API key into a Bearer token field. See the [World Monitor setup check](verification/2026-09-28-worldmonitor-setup.md) for the current pending authentication state.
 
 Paperguide documents browser sign-in for MCP separately from its REST key. The API key is never substituted for its OAuth token, and neither connection silently falls back to the other. REST calls send the TraceGrid secret `PAPER_GUIDE_API_KEY` directly to the registered provider as `x-api-key`.
 
@@ -74,11 +79,11 @@ The credentials for the added registry servers live in Teable. TraceGrid reads o
 
    | Alias | Serves | Where the key comes from |
    | --- | --- | --- |
-   | `DATA_GOV_API_KEY` | GovInfo, LegisMCP | Free, instant signup at https://api.data.gov/signup/ |
+   | `DATA_GOV_API_KEY` (shared), or `GOV_INFO_API_KEY` / `LEGIS_API_KEY` (provider-specific) | GovInfo, LegisMCP | Free signup at https://api.data.gov/signup/; existing shared binding has priority |
    | `PERPLEXITY_API_KEY` | Perplexity | Perplexity API settings (paid credits) |
-   | `WORLDMONITOR_API_KEY` | World Monitor | World Monitor Pro or API plan |
+   | `WORLDMONITOR_API_KEY` | World Monitor | World Monitor API Starter, Business or Enterprise; Pro uses OAuth |
    | `NEWZAI_API_KEY` | NewzAI | Request an agent key from admin@newzai.ai |
-   | `CRAWLBASE_TOKEN` | Crawlbase | Crawlbase dashboard, normal token |
+   | `CRAWLBASE_TOKEN` or `CRAWL_BASE_API_KEY` | Crawlbase | Crawlbase dashboard, normal token; existing `CRAWLBASE_TOKEN` binding has priority |
    | `APIFY_TOKEN` | Apify | Apify Console → Settings → API & Integrations |
    | `PEARCH_API_KEY` | Pearch | Pearch dashboard |
    | `APOLLO_API_KEY` | Apollo | Apollo master API key; scoped keys are refused |
@@ -91,11 +96,11 @@ The credentials for the added registry servers live in Teable. TraceGrid reads o
 2. Republish the app. Teable applies a new grant or value to the preview at once, but to the published app only after a republish.
 3. In TraceGrid, open Admin → Available connections. Choose Add connection, then Test connection. World Bank Data360, PubMed, Open Library, Exa, Parallel Search and NewsMCP work before any secret is added.
 
-Four requested servers stay planned:
+The catalog does not implement every entry in the planned registry. Examples of remaining constraints are:
 
 - HeroHunt: its documented endpoint, `api.herohunt.ai`, does not exist in DNS.
 - Mcprice: the `mcprice.fly.dev` demo no longer exists in DNS. The server is now self-hosted or a paid MCPize key.
-- Google People: it needs Google OAuth, which Teable does not hand an app as a token.
+- Google People: it needs Google Contacts authorization and a reviewed integration. This MCP implementation is not in the delivered catalog; a managed Google connection would require its own app grant and reviewed tool contracts.
 - Alpha Vantage: its hosted server takes the key only in the URL or through its own OAuth page.
 
 Teable Connections can still cover some of these data sources. Alpha Vantage, the U.S. Census Bureau, Marketstack and SEC EDGAR are Teable toolkits. Connect one under Integrations → Connections and grant it to TraceGrid; its tools can then be reviewed for the managed adapter. Teable returns a toolkit's tool schemas only after it is connected.
@@ -104,11 +109,17 @@ Teable Connections can still cover some of these data sources. Alpha Vantage, th
 
 TraceGrid confirms each secret's Teable grant before use, reads the value from its own server environment, and sends it only to that provider's registered origin in the provider's documented header. Requests go only to fixed provider IDs, routes and methods. MCP connections accept one reviewed JSON-RPC message per request: `initialize`, `notifications/initialized`, `tools/list`, `tools/call`, `ping`, `notifications/cancelled`, or a reply to the server. REST providers declare their reviewed operations in `providerApiTools` (`lib/tracegrid/provider-catalog.ts`), and `lib/tracegrid/runtime/direct-provider-policy.ts` checks every request against them. Keys in URLs or request bodies, other origins, redirects and caller-supplied credential headers are rejected. Provider output is redacted with the resolved secret before it is stored. TraceGrid's durable task reservation prevents automatic re-execution, and the transport never retries.
 
-## Sync granted connections
+## Administrator setup
 
-Admin → Integrations → **Sync granted connections** reads the names of the secrets granted to the TraceGrid app in Teable. Only aliases used by the supplied provider catalog add connections; platform names and unknown aliases are reported and never become endpoints. Secret values are never read into the response. Existing connections remain in place; missing declared contracts can be repaired without creating grants.
+Admin → Available connections refreshes live grant metadata and shows separate credential and connection statuses. Filters identify supplied keys/tokens, missing credentials, public or optional-key services, and granted keys unavailable in the current runtime. Refreshing manually or returning to the tab only reads metadata; failed metadata reads remove stale readiness indicators. A supplied key is not evidence of valid provider authentication, subscription entitlement, or a successful test.
 
-The sync is an explicit administrator action. It does not test connectivity, start collection, or grant tools to agents. Providers can also be added individually.
+GovInfo, LegisMCP and Crawlbase recognize only the explicit aliases listed above. The canonical binding takes precedence when both aliases are granted; an unavailable canonical value blocks rather than silently switching accounts. No secret is copied, renamed, rotated or re-granted. Separate OAuth providers continue to require their access tokens even when similarly named API secrets exist. The public PubMed endpoint does not use `PUB_MED_API_KEY`. Other granted aliases without a reviewed mapping are listed separately with their exact names.
+
+Admin → Available connections exposes individual **Add connection** and **Test connection** actions. Adding saves a selected provider and approves its fixed destination; testing performs protocol discovery or the provider's reviewed account check. Bulk connection setup is disabled. Refreshing the catalog or granting a secret does not install, enable, test or grant tools automatically.
+
+API keys stay in Teable as secrets granted to TraceGrid under the exact aliases above. Separate OAuth/access tokens are saved through Configure Connection and sealed by the app. The selected administrator can request setup for a concrete provider list, as in the [September 28 connection verification](verification/2026-09-28-mcp-connections.md). That request does not authorize searches, generation, account changes or blanket tool grants.
+
+A saved entry is not evidence of a successful connection. Only a completed check sets Connected. Missing credentials remain Not configured or Authentication required, and absent implementations remain planned.
 
 ## Agent permissions and execution
 

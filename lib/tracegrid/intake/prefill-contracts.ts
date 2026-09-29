@@ -4,8 +4,8 @@ import { KEYWORD_LIMIT,searchTargetsSchema } from '../search-hints';
 import { featureIds } from '../conductor/contracts';
 import { expectedDeliverableSchema } from '../deliverables';
 import { ingestionAnalysisSchema, ingestionProposalSchema } from './ingestion-analysis';
-export const SOURCE_REVIEW_CONTRACT_VERSION=8;
-export const INTAKE_REVIEW_CONTRACT_VERSION=7;
+export const SOURCE_REVIEW_CONTRACT_VERSION=10;
+export const INTAKE_REVIEW_CONTRACT_VERSION=9;
 export const prefillFields=['name','description','startDate','endDate','focus','keywords','sourceScope','timeZone','features','expectedDeliverable','searchTargets','priority','confidence','outputLanguage'] as const;
 export type PrefillField=typeof prefillFields[number];
 const quoted=<T extends z.ZodTypeAny>(value:T)=>z.object({value,quote:z.string().min(3).max(1200)}).strict().nullable();
@@ -34,14 +34,15 @@ export const sourceReviewGenerationSchema=sourceReviewModelSchema.required({inge
  keywords:quoted(z.array(z.string().min(1).max(120)).min(1).max(KEYWORD_LIMIT)),
  sourceScope:quoted(z.object({mode:z.literal('selected'),sources:z.array(z.enum(sourceIds)).min(1).max(32)}).strict()),
 })});
-/** Optional date/zone candidates never make an otherwise valid source review fail. */
+/** Withhold malformed optional suggestions independently; required fields and unknown keys still fail. */
 export const sourceReviewInputSchema=z.preprocess(raw=>{
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return raw;
  const input=raw as Record<string,unknown>,values=input.suggestions;
  if(!values||typeof values!=='object'||Array.isArray(values))return raw;
  const suggestions={...values} as Record<string,unknown>;
- for(const field of ['startDate','endDate','timeZone'] as const){
-  if(!sourceSuggestionsSchema.shape[field].safeParse(suggestions[field]).success)suggestions[field]=null;
+ for(const field of prefillFields){
+  const checked=sourceSuggestionsSchema.shape[field].safeParse(suggestions[field]);
+  if((Object.hasOwn(suggestions,field)||['startDate','endDate','timeZone'].includes(field))&&!checked.success&&!checked.error.issues.some(issue=>issue.code==='unrecognized_keys'))suggestions[field]=null;
  }
  return {...input,suggestions};
 },sourceReviewModelSchema);

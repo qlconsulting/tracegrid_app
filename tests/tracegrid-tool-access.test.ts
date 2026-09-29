@@ -10,11 +10,11 @@ import { seedCommit } from './storage-fixtures';
 
 const createDurableStore = (journal: Journal) => durableStore(journal, controlledLearning());
 
-test('the Mission Commander may assign itself a connected MCP tool, the Planning Agent starts blank, and specialists stay inside their domain', () => {
+test('command agents retain catalog MCP and reviewed API eligibility despite provider overrides', () => {
   assert.equal(agentMayUse('rtrvr-mcp', 'a1'), true);
-  assert.equal(agentMayUse('search1api-mcp', 'a2'), false);
-  assert.equal(agentMayUse('rtrvr-mcp', 'a1', [{ scope: 'rtrvr-mcp', agentId: 'a1', enabled: false }]), false);
-  assert.equal(agentMayUse('rtrvr-api', 'a1'), false);
+  assert.equal(agentMayUse('search1api-mcp', 'a2'), true);
+  assert.equal(agentMayUse('rtrvr-mcp', 'a1', [{ scope: 'rtrvr-mcp', agentId: 'a1', enabled: false }]), true);
+  assert.equal(agentMayUse('rtrvr-api', 'a1'), true);
   assert.equal(agentMayUse('rtrvr-mcp', 'a7'), false);
   assert.equal(agentMayUse('exa-mcp', 'a3'), true);
   assert.equal(agentMayUse('exa-mcp', 'a6'), true);

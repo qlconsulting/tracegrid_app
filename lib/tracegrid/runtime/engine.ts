@@ -1,3 +1,5 @@
+import { providerAccountTool, PROVIDER_ACCOUNT_RULE } from '../provider-account-tools';
+import { mediaApprovalRequired, mediaEvidenceReady, reviewedTubeOnStatus } from '../media-mcp-policy';
 import { randomUUID } from "node:crypto";
 import { AUTHORIZED_EMAIL, chosenAdministratorEmail } from "../access-policy";
 import { RuntimeFailure, type Identity, type IdentitySource, type Invocation, type RuntimeStore, type TaskContext, type ToolAdapter } from "./contracts";
@@ -24,6 +26,7 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   if (!mission.authorizedSubjects.includes(identity.subject)) throw new RuntimeFailure("permission_denied", "This identity is not assigned to the mission.", 403);
   if (identity.role === "administrator") requireAdministrator(identity);
   else if (identity.taskId !== task.id || identity.missionId !== mission.id) throw new RuntimeFailure("permission_denied", "The runtime identity is not authorized for this task.", 403);
+  if (providerAccountTool(tool) && identity.role !== 'administrator') throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
   const administratorProbe = task.purpose === "harmless-test" && identity.role === "administrator" && mission.state !== "closed";
   if ((!administratorProbe && mission.state !== "active") || !agent.enabled || agent.missionId !== mission.id || task.missionId !== mission.id || task.agentId !== agent.id) throw new RuntimeFailure("permission_denied", "The mission or assigned agent is inactive or mismatched.", 403);
   if (!connection.enabled) throw new RuntimeFailure("connection_disabled", "This connection is disabled.");
@@ -34,12 +37,12 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   if (connection.health !== "Connected" || !connection.lastCheckedAt) throw new RuntimeFailure("not_configured", "The connection needs a successful live capability check before execution.");
   validateArguments(tool.inputSchema, task.arguments);
   if (task.purpose === "harmless-test" && (tool.effect !== "read" || !tool.approvedForHarmlessTest)) throw new RuntimeFailure("approval_required", "A harmless test requires a reviewed read-only tool.", 403);
-  const reviewedRead = task.purpose === 'source-retrieval' && reviewedPublicPageRead(connection,tool,task.arguments);
+  const reviewedRead = task.purpose === 'source-retrieval' && reviewedPublicPageRead(connection,tool,task.arguments) || reviewedTubeOnStatus(connection,tool,task.arguments);
   const contained = missionToolContainmentViolation(identity.role, { providerId: connection.providerId, remoteName: tool.remoteName, title: tool.title, effect: tool.effect }, reviewedRead);
   if (contained) throw new RuntimeFailure("permission_denied", `${MISSION_TOOL_CONTAINMENT_NAME}: this tool is available only to administrator accounts because ${contained}`, 403);
-  // A collection task on a tool GRIDLOCK routed for the run needs no approval. Containment above has already applied.
+  // A collection task on a tool GRIDLOCK routed for the run needs no approval. Containment and account tools above have already applied.
   const gridlockRouted = task.purpose === "collection" && context.gridlockRouted === true;
-  if (tool.effect !== "read" && !reviewedRead && !gridlockRouted) {
+  if ((tool.effect !== "read" || mediaApprovalRequired(connection,tool,task.arguments)) && !reviewedRead && !gridlockRouted) {
     const boundDigest = taskApprovalDigest(task,connection,tool);
     if (!task.writeApproval || task.writeApproval.approvedBy !== AUTHORIZED_EMAIL || task.writeApproval.taskDigest !== boundDigest) throw new RuntimeFailure("approval_required", "This exact task requires explicit administrator approval before any external mutation.", 403);
   }
@@ -99,13 +102,14 @@ export function createAgentRuntime(dependencies: {
         Object.assign(record, { learningReview: reviewReceipt(reviewed.agent), conductorReview: reviewed.conductor ? reviewReceipt(reviewed.conductor) : undefined, conductorMethodology: reviewed.conductorMethodology });
         if (signal.aborted) throw new RuntimeFailure("timeout", "The task deadline elapsed before tool dispatch.", 504);
       };
-      const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch, learning: reviews.agent }), limit);
+      const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch, learning: reviews.agent, ...(actor.role === 'administrator' ? { administrator: true as const } : {}) }), limit);
       const result = sanitize(output.data, output.secretValues);
       record.result = result;
+      if(output.administratorOnly||providerAccountTool(latest.tool))record.administratorOnly=true;
       if(output.executedSchemaDigest)record.executedSchemaDigest=output.executedSchemaDigest;
       record.status = "succeeded";
       record.externalRequestReference = output.externalRequestReference ? String(sanitize(output.externalRequestReference, output.secretValues)).slice(0, 200) : null;
-      evidence = latest.task.purpose === 'source-retrieval' ? [] : [{ id: randomUUID(), invocationId: record.id, missionId: record.missionId, taskId: record.taskId, agentId: record.agentId, connectionId: record.connectionId, toolId: record.toolId, collectedAt: new Date().toISOString(), digest: digest(result), data: result, validation: "pending", governance: initialEvidenceGovernance() }];
+      evidence = latest.task.purpose === 'source-retrieval' || record.administratorOnly || !mediaEvidenceReady(latest.connection,latest.tool,latest.task.arguments,result) ? [] : [{ id: randomUUID(), invocationId: record.id, missionId: record.missionId, taskId: record.taskId, agentId: record.agentId, connectionId: record.connectionId, toolId: record.toolId, collectedAt: new Date().toISOString(), digest: digest(result), data: result, validation: "pending", governance: initialEvidenceGovernance() }];
     } catch (error) {
       record.error = safeFailure(error);
       if (error instanceof RuntimeFailure && error.externalRequestReference) record.externalRequestReference = String(sanitize(error.externalRequestReference)).slice(0, 200);

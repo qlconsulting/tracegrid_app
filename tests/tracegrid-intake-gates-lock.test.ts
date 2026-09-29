@@ -11,6 +11,12 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // file changes its SHA-256 and this test fails. Bumping a hash here requires
 // explicit owner approval per the same document.
 const GOVERNED_HASHES: Record<string, string> = {
+  'lib/tracegrid/intake/human-intent.ts':'d6cfebddb47721b1c9b301654a9aae6e781db2a92bf23bd209df462df4814ee1',
+  'lib/tracegrid/intake/question-cues.ts':'ebbf7b60354fa3f5c2d65c4293cbc1022ce5d7e57c335c47c8d1b95da082e76e',
+  'lib/tracegrid/intake/readiness.ts':'329ab58b33524ba16ebdd097e9e3f7a24f9b8a71bdcd045596a8fa446557bc2f',
+  'lib/tracegrid/intake/progressive.ts':'4140e7790a2cab6dd04d9dbef6536868ba7bbb4f49daa6e435e1b99c9b124a49',
+  'lib/tracegrid/intake/suggestion-labels.ts':'2c32d6a76576bf87e80b3756ed76a90ffd34e0c24cda731152de4c32e9eaef51',
+  'lib/tracegrid/intake/contracts.ts':'413ae27d986f2a5e70b948798dae029f6b706435ec2596147a36b4b0ea62050c',
   'lib/tracegrid/intake/coherence.ts':
     '5ceb2a9b0b20d343e9f2aaebc5f5a4748119c9a3c5788408054c35303213ee8e',
   'lib/tracegrid/intake/unsupported-claims.ts':
@@ -18,23 +24,23 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/intake-gates.ts':
     '7e8e3c203d4c7b2fba693c022db54f4ec0c37b4679e5c4ce362230b9feea328f',
   'lib/tracegrid/intake/qualification.ts':
-    'fc7e11555e7f46cc694f7051e4a9afa327650c2827080084b062d18c72a49ae5',
+    'df002199c21252b9f05f1b52d37f1244be14e5552ac6fa5b404e57852ede53de',
   'lib/tracegrid/intake/description.ts':
     'b2be6dcb34f81f2db86fde250fcdc09a2e0f18119406bc791587d352e71df6ef',
   'lib/tracegrid/intake/ingestion-analysis.ts':
     'b3e0d667ecb4cc4b013408c7809d8642757f6a2b24f172c942a3b8dc551449b7',
   'lib/tracegrid/intake/suggestion-grounding.ts':
-    'f9b8d40472b4989cf9b2890b009e91355a8e6affb15db9c00bf85f92e05b4461',
+    '080c817dc0750c7e91d0cb86624a117d019547beca6be5e579ce601daa532491',
   'lib/tracegrid/intake/prefill.ts':
-    '68a6dff1f788c25b352f60b6b825941cf4fc62b713b9d217356dd65b4492ba7b',
+    'd9110d0539f62475fe59be31ef61f7b10c4541f37dad1eb80a03e59d7408f7e5',
   'lib/tracegrid/intake/chat-prefill.ts':
-    '07733d20a8b592bff4ca5b4775f33637028a42b41455655e24f7c014a1e3a0e8',
+    '20c157db548aca8d6dbe89b84480914bb60af62709f623497f4123cfcf184481',
   'lib/tracegrid/intake/suggestion-completion.ts':
-    '59d1e915c6590bf422955eecb9b851662ad9bc6fe6dbd61cef0b5d085784005f',
+    'e41471111c919c0f510ef3a0fa4885a997f06b3d4d303d717203449bb466d5a3',
   'lib/tracegrid/intake/prefill-contracts.ts':
-    '46b0dd9807e326aa7f32793a669cc1f6f58068d3b509f7997e8d22947bb2b7cf',
+    'dd71719bcc3f7a1f5187cf5a7571f6d327f840e466830e97ef4751f16c2dbe6b',
   'lib/tracegrid/intake/mission-anchor.ts':
-    'b64090c2f3d48cf8872afa65dbfc16b2fd31b1e82576f63548efe2cfe0b6bf26',
+    '4522a9d9533edc523fb8a87f84071a90d176e472ea76aa0d415319a2b6d49579',
 };
 
 function hashFile(relPath: string): string {
@@ -84,5 +90,5 @@ test('mission start, prefill, qualification, reports, and conductor generation k
   assert.match(source('lib/tracegrid/intake/qualification.ts'), /coherentSpan/);
   assert.match(source('lib/tracegrid/deliverables.ts'), /fabricatedClaimExpression/);
   assert.match(source('lib/tracegrid/conductor/clients.ts'), /dynamicIntakeDirective/);
-  assert.match(source('lib/tracegrid/conductor/clients.ts'), /JSON\.stringify\(\{agent:context\.agent[\s\S]*payload/);
+  assert.match(source('lib/tracegrid/conductor/clients.ts'), /contextJson\(\{agent:context\.agent[\s\S]*payload/);
 });

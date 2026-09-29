@@ -6,7 +6,7 @@ export function sanitize(value: unknown, secrets: string[] = [], depth = 0): unk
   if (typeof value === "string") {
     let result = value;
     for (const secret of secrets.filter(Boolean)) result = result.split(secret).join("[redacted]");
-    return result.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]").replace(/([?&](?:token|api_key|key|secret|password)=)[^&\s]+/gi, "$1[redacted]");
+    return result.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]").replace(/([?&](?:token|api[_-]?key|key|secret|password)=)[^&\s]+/gi, "$1[redacted]");
   }
   if (Array.isArray(value)) return value.map(item => sanitize(item, secrets, depth + 1));
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sensitiveKey.test(key) ? "[redacted]" : sanitize(item, secrets, depth + 1)]));

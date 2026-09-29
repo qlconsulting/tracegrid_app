@@ -32,6 +32,7 @@ export const retrievedSourceSchema = z.object({
 }).strict();
 function sourceResponseSchema(attempts: ReturnType<typeof orderedAttempts>) { return z.object({
   protocol: z.literal(PROTOCOL), requestId: z.string().uuid(), status: z.enum(['retrieved', 'failed', 'blocked', 'indeterminate']),
+  native: z.object({ status: z.enum(['pending', 'ready', 'error', 'unconfirmed']) }).strict().optional(),
   direct: z.object({ status: z.enum(['retrieved', 'unreadable', 'rejected']), detail: z.string().max(1000).optional() }).strict().optional(),
   attempts, blockers: z.array(z.string().min(1).max(1000)).max(10), source: retrievedSourceSchema.optional(),
 }).strict().superRefine((result, ctx) => {
@@ -55,6 +56,8 @@ export type RetrievalSelection = { provider: SourceProvider; agentId: string; co
 export type StoredSourceRetrieval = {
   id: string; caller: Caller; bodyDigest: string; url: string; token: string; createdAt: string; deadline: string; settled: boolean;
   response: BrowserSourceResponse; activeTask?: RetrievalSelection & { taskId: string; dispatchedAt?: string };
+  directFallback?: { reservedAt:string; reason:string };
+  nativeJob?: { datasetId: string; reservedAt: string; snapshotId?: string };
   taskIds: string[]; agentIds: string[]; dispatchedTasks: string[];
 };
 export const SOURCE_BUDGET_MS = 180000;

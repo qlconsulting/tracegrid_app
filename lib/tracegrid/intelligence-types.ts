@@ -1,3 +1,4 @@
+import { emptyIntake } from './intake/empty-mission';
 import { SOURCE_TEXT_LIMIT } from './intake/source-content';
 import { z } from "zod";
 import { missionSkillAssignmentsSchema, skillIdSchema } from './skills';
@@ -5,7 +6,7 @@ import { featureIds, sourceSchema } from './conductor/contracts';
 import { sourceScopeSchema, sourceIds, type SourceScope } from './source-governance';
 import { intakeSettingsSchema } from './intake/contracts';
 import { searchTargetsSchema } from './search-hints';
-import { expectedDeliverableSchema, formattedReportSchema, defaultDeliverable } from './deliverables';
+import { expectedDeliverableSchema, formattedReportSchema } from './deliverables';
 
 export const collectionFocus = ["News", "Social Media", "Government", "Corporate", "Academic", "Dark Web", "Documents", "Images"] as const;
 
@@ -13,11 +14,11 @@ const dateInput = z.string().regex(/^(?:\d{4}-\d{2}-\d{2})?$/);
 export const missionDraftSchema = z.object({
   name: z.string().trim().max(160),
   description: z.string().trim().max(6000),
-  priority: z.enum(["Low", "Medium", "High", "Critical"]),
+  priority: z.enum(["Low", "Medium", "High", "Critical"]).nullable(),
   startDate: dateInput,
   endDate: dateInput,
   focus: z.array(z.enum(collectionFocus)).max(8),
-  confidence: z.number().min(50).max(100),
+  confidence: z.number().min(50).max(100).nullable(),
   skillAssignments: missionSkillAssignmentsSchema.optional(),
   timeZone: z.string().max(100).refine(value => { try { new Intl.DateTimeFormat('en', {timeZone:value}); return true; } catch { return false; } }, 'Choose a valid time zone.').optional(),
   features: z.record(z.boolean()).refine(value => Object.keys(value).every(key => (featureIds as readonly string[]).includes(key)), 'Select supported analytical outputs.').optional(),
@@ -25,7 +26,7 @@ export const missionDraftSchema = z.object({
   // Historical lists remain readable; new preparation and writes enforce five.
   keywords: z.array(z.string().trim().min(1).max(120)).max(20).optional(),
   searchTargets: searchTargetsSchema.optional(),
-  sourceScope: sourceScopeSchema.or(z.object({mode:z.literal('selected'),sources:z.array(z.enum(sourceIds)).max(0),explicit:z.literal(true)}).strict()).optional(),
+  sourceScope: sourceScopeSchema.or(z.object({mode:z.literal('selected'),sources:z.array(z.enum(sourceIds)).max(0),explicit:z.boolean()}).strict()).optional(),
   outputLanguage:z.object({mode:z.enum(['original','translated']),language:z.enum(['en','es','fr','ar'])}).strict().optional(),
   contentSource: sourceSchema.optional(),
   expectedDeliverable: expectedDeliverableSchema.optional(),
@@ -82,7 +83,4 @@ export type Generated<T> = {
 export type SavedPlan = Generated<CollectionPlan> & { mission: Mission };
 export type SavedBriefing = Generated<Briefing> & { missionName: string; evidenceMode: "runtime-evidence" };
 
-export const emptyMission = {
-  expectedDeliverable: defaultDeliverable,
-  name: "", description: "", priority: "Low", startDate: "", endDate: "", focus: [], confidence: 80, keywords: [], sourceScope: { mode: 'all', sources: [], explicit: false },
-} satisfies Mission;
+export const emptyMission:Mission = emptyIntake();

@@ -1,6 +1,6 @@
-import { conductorMaySelfAssign } from './governance/command-tool-authority';
+import { commandAgentHoldsMcp, conductorMaySelfAssign } from './governance/command-tool-authority';
 import { candidateAgentIds, registryBlocked, registryMcp, registryServer } from './mcp-registry';
-import { PROVIDERS } from './provider-catalog';
+import { PROVIDERS, providerDefinition } from './provider-catalog';
 import type { RuntimeState } from './runtime/persistence-types';
 
 export const COLLECTOR_AGENT = 'a3';
@@ -13,12 +13,13 @@ export function connectionScope(connection: { id: string; providerId?: string })
 }
 
 /**
- * An explicit administrator row first, then the Mission Commander's self-assignment of a connected MCP tool, then the
+ * An explicit administrator row first, then a command agent's standing access to a connected catalog tool, then the
  * agents registered for the scope's domain, plus Validation on every integration the collector can use. A connection
  * with no registered domain stays closed to specialists until an administrator selects agents for it.
  */
-export function agentMayUse(scope: string, agentId: string, overrides: readonly ToolAccessOverride[] = [], connectedMcp = registryMcp(scope)): boolean {
+export function agentMayUse(scope: string, agentId: string, overrides: readonly ToolAccessOverride[] = [], connectedMcp = Boolean(providerDefinition(scope)) || registryMcp(scope)): boolean {
   if (registryBlocked(scope)) return false;
+  if (commandAgentHoldsMcp(agentId, connectedMcp)) return true;
   const row = overrides.find(item => item.scope === scope && item.agentId === agentId);
   if (row) return row.enabled;
   if (conductorMaySelfAssign(agentId, connectedMcp)) return true;
@@ -30,7 +31,7 @@ export function agentMayUse(scope: string, agentId: string, overrides: readonly 
   return Boolean(defaults?.includes(agentId));
 }
 
-export function agentsForScope(scope: string, agentIds: readonly string[], overrides: readonly ToolAccessOverride[] = [], connectedMcp = registryMcp(scope)) {
+export function agentsForScope(scope: string, agentIds: readonly string[], overrides: readonly ToolAccessOverride[] = [], connectedMcp = Boolean(providerDefinition(scope)) || registryMcp(scope)) {
   return agentIds.filter(agentId => agentMayUse(scope, agentId, overrides, connectedMcp));
 }
 /** Catalog order first, then Validation when it inherits the collector, then other allowed agents. */

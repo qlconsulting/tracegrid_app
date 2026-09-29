@@ -6,9 +6,9 @@ export const LEARNING_REVISION_REQUIRED = 'Review related failures and save a su
 export type MethodRevision = { approach: string; steps: string[]; validation: string[]; revisionReason: string; addressesFailures: string[] };
 export type Methodology = MethodRevision & { family: string; contract: unknown; configurationDigest: string; parameterShape: unknown };
 export type LearningEntry = { key: string; agentId: string; sourceAgentId: string; outcome: 'success' | 'failure'; method: Methodology; runId: string; taskId: string; missionId: string; recordedAt: string; result: string; lesson: string; status: string };
-export type LearningReview = { agentId: string; reviewedAt: string; successCount: number; failureCount: number; repositoryDigest: string; methodKey: string; reusedSuccessKey: string | null; matchedFailureKeys: string[]; relevantSuccesses: LearningEntry[]; relevantFailures: LearningEntry[] };
-export type CognitiveRun = { id: string; subject: string; agentId: string; missionId: string; status: 'running' | 'succeeded' | 'failed'; startedAt: string; finishedAt?: string; method: Methodology; review: LearningReview; error?: string };
-export interface LearningRepository { agentIds: readonly string[]; read(agentId: string, outcome: 'success' | 'failure'): Promise<LearningEntry[]>; append(entry: LearningEntry): Promise<void> }
+export type LearningReview = { failurePolicy?:'owner-discussion';scope?:'agent'|'all-agents';conductorReview?:{id:string;reviewedAt:string;repositoryDigest:string};agentId: string; reviewedAt: string; successCount: number; failureCount: number; repositoryDigest: string; methodKey: string; reusedSuccessKey: string | null; matchedFailureKeys: string[]; relevantSuccesses: LearningEntry[]; relevantFailures: LearningEntry[] };
+export type CognitiveRun = { id: string; subject: string; agentId: string; missionId: string; status: 'running' | 'succeeded' | 'failed' | 'indeterminate'; startedAt: string; leaseExpiresAt?: string; recovery?: { at: string; administrator: string; reason: string }; finishedAt?: string; method: Methodology; review: LearningReview; error?: string };
+export interface LearningRepository { agentIds: readonly string[]; read(agentId: string, outcome: 'success' | 'failure', signal?:AbortSignal): Promise<LearningEntry[]>; append(entry: LearningEntry): Promise<void> }
 export function methodKey(method: Methodology) {
   const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,canonical(item)])) : value;
   const normalize = (text: string) => text.trim().replace(/\s+/g,' ').toLowerCase();
@@ -28,23 +28,25 @@ export function toolMethod(context: TaskContext): Methodology {
 export function conductorMethod(method:Methodology, sourceAgentId:string, configuration=digest({})):Methodology {
   return {...method,family:`assignment:${sourceAgentId}:${method.family}`,approach:`Task ${sourceAgentId}: ${method.approach}`,steps:['Review all agent outcomes before tasking',`Assign this scoped operation to ${sourceAgentId}`,...method.steps,'Review downstream completion and retain tasking lessons'],configurationDigest:digest([configuration,method.configurationDigest])};
 }
-export async function readAllLearningPages(load:(cursor:number)=>Promise<{cursor:number;entry:LearningEntry}[]>) {
+export async function readAllLearningPages(load:(cursor:number)=>Promise<{cursor:number;entry:LearningEntry}[]>,signal?:AbortSignal) {
   const entries:LearningEntry[]=[];let cursor=0;
-  for(;;){const page=await load(cursor);entries.push(...page.map(item=>item.entry));if(page.length<100)return entries;const next=page.at(-1)!.cursor;if(!Number.isSafeInteger(next)||next<=cursor)throw new RuntimeFailure('learning_unavailable','Learning pagination did not advance.',503);cursor=next;}
+  for(;;){signal?.throwIfAborted();const page=await load(cursor);signal?.throwIfAborted();entries.push(...page.map(item=>item.entry));if(page.length<100)return entries;const next=page.at(-1)!.cursor;if(!Number.isSafeInteger(next)||next<=cursor)throw new RuntimeFailure('learning_unavailable','Learning pagination did not advance.',503);cursor=next;}
 }
-export async function readLearningScope(repository:LearningRepository,agentId:string){
+export async function readLearningScope(repository:LearningRepository,agentId:string,scope:'agent'|'all-agents'='all-agents',signal?:AbortSignal){
   if(!repository.agentIds.includes(agentId))throw new RuntimeFailure('learning_unavailable',"The assigned agent's learning tables are not provisioned. Execution is blocked.",503);
   const success:LearningEntry[]=[],failure:LearningEntry[]=[];
-  try{for(const id of agentId===CONDUCTOR_ID?repository.agentIds:[agentId]){success.push(...await repository.read(id,'success'));failure.push(...await repository.read(id,'failure'));}}
+  try{for(const id of agentId===CONDUCTOR_ID&&scope==='all-agents'?repository.agentIds:[agentId]){signal?.throwIfAborted();success.push(...await repository.read(id,'success',signal));signal?.throwIfAborted();failure.push(...await repository.read(id,'failure',signal));signal?.throwIfAborted();}}
   catch{throw new RuntimeFailure('learning_unavailable','Both learning tables must be readable in full before execution. No tool was dispatched.',503);}
   return {success,failure};
 }
-export async function reviewMethod(repository:LearningRepository,agentId:string,method:Methodology):Promise<LearningReview>{
-  const {success,failure}=await readLearningScope(repository,agentId);const key=methodKey(method);
+export async function reviewMethod(repository:LearningRepository,agentId:string,method:Methodology,scope:'agent'|'all-agents'='all-agents',failurePolicy:'enforce'|'owner-discussion'='enforce'):Promise<LearningReview>{
+  const {success,failure}=await readLearningScope(repository,agentId,scope);const key=methodKey(method);
   const relevantSuccesses=success.filter(entry=>entry.method.family===method.family),relevantFailures=failure.filter(entry=>entry.method.family===method.family);
-  if(relevantFailures.some(entry=>entry.key===key))throw new RuntimeFailure('learning_conflict','This method has a documented failure. Change the procedure, contract or configuration and document how the revision addresses it.',409);
-  if(relevantFailures.length&&(!method.revisionReason.trim()||relevantFailures.some(entry=>!method.addressesFailures.includes(entry.key))))throw new RuntimeFailure('learning_conflict',LEARNING_REVISION_REQUIRED,409);
-  return {agentId,reviewedAt:new Date().toISOString(),successCount:success.length,failureCount:failure.length,repositoryDigest:digest({success:success.map(entry=>[entry.agentId,entry.key]),failure:failure.map(entry=>[entry.agentId,entry.key])}),methodKey:key,reusedSuccessKey:relevantSuccesses.find(entry=>entry.key===key)?.key??null,matchedFailureKeys:relevantFailures.map(entry=>entry.key),relevantSuccesses:agentId===CONDUCTOR_ID?success:relevantSuccesses,relevantFailures:agentId===CONDUCTOR_ID?failure:relevantFailures};
+  // Only a reserved owner conversation treats past failures as advice; execution still enforces them.
+  const advisory=failurePolicy==='owner-discussion'&&agentId===CONDUCTOR_ID&&method.family==='conductor:plan-review';
+  if(!advisory&&relevantFailures.some(entry=>entry.key===key))throw new RuntimeFailure('learning_conflict','This method has a documented failure. Change the procedure, contract or configuration and document how the revision addresses it.',409);
+  if(!advisory&&relevantFailures.length&&(!method.revisionReason.trim()||relevantFailures.some(entry=>!method.addressesFailures.includes(entry.key))))throw new RuntimeFailure('learning_conflict',LEARNING_REVISION_REQUIRED,409);
+  return {...(advisory?{failurePolicy:'owner-discussion' as const}:{}),scope:agentId===CONDUCTOR_ID?scope:'agent',agentId,reviewedAt:new Date().toISOString(),successCount:success.length,failureCount:failure.length,repositoryDigest:digest({success:success.map(entry=>[entry.agentId,entry.key]),failure:failure.map(entry=>[entry.agentId,entry.key])}),methodKey:key,reusedSuccessKey:relevantSuccesses.find(entry=>entry.key===key)?.key??null,matchedFailureKeys:relevantFailures.map(entry=>entry.key),relevantSuccesses:agentId===CONDUCTOR_ID?success:relevantSuccesses,relevantFailures:agentId===CONDUCTOR_ID?failure:relevantFailures};
 }
 export function reviewReceipt(review:LearningReview):LearningReview {return {...review,relevantSuccesses:[],relevantFailures:[]};}
 export function learningEntry(input:{agentId:string;sourceAgentId?:string;method:Methodology;runId:string;taskId:string;missionId:string;status:string;result:string}):LearningEntry{

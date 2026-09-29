@@ -1,3 +1,4 @@
+import { fixedMediaEffect } from '../media-mcp-policy';
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createAgentRuntime, requireAccount, requireAdministrator } from "./engine";
@@ -113,6 +114,9 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
       const tool = saved.tools.find(item => item.id === input.toolId && item.source === "mcp-discovery");
       if (!tool) throw new RuntimeFailure("tool_unavailable", "Review requires an actually discovered MCP tool.");
       if (input.approvedForHarmlessTest && input.effect !== "read") throw new RuntimeFailure("approval_required", "Only an explicitly reviewed read-only tool can be used for a harmless test.");
+      const connection = saved.connections.find(item => item.id === tool.connectionId);
+      const fixedEffect = connection ? fixedMediaEffect(connection, tool) : undefined;
+      if (fixedEffect && input.effect !== fixedEffect) throw new RuntimeFailure('permission_denied', 'Media tool effects are fixed by their reviewed operation contracts.', 403);
       await store.registerTool({ ...tool, effect: input.effect, approvedForHarmlessTest: input.approvedForHarmlessTest }, actor);
       return { saved: true };
     }
@@ -142,7 +146,7 @@ export function createRuntimeService(dependencies: { identity: IdentitySource; s
       const checked = await dependencies.adapters[connection.kind].check(connection, existingTools);
       const reviewedTools = checked.tools.map(tool => {
         const previous = existingTools.find(item => item.id === tool.id && item.connectionRevision === connection.revision && item.schemaDigest === tool.schemaDigest);
-        return previous ? { ...tool, effect: previous.effect, approvedForHarmlessTest: previous.approvedForHarmlessTest } : tool;
+        return previous && fixedMediaEffect(connection,tool) === undefined ? { ...tool, effect: previous.effect, approvedForHarmlessTest: previous.approvedForHarmlessTest } : tool;
       });
       const health = { health: "Connected" as const, lastCheckedAt: new Date().toISOString(), error: null };
       await store.replaceDiscoveredTools(connection.id, connection.revision, reviewedTools, health);

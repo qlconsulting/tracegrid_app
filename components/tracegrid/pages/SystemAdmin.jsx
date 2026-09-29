@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { MissionSkills } from '@/components/tracegrid/MissionSkills';
 import { MissionHistory } from '@/components/tracegrid/components/admin/MissionHistory';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
+import { IntakeRecovery } from '@/components/tracegrid/components/admin/IntakeRecovery';
 import { PersistenceGovernance } from '@/components/tracegrid/components/admin/PersistenceGovernance';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
@@ -32,6 +33,7 @@ const SystemAdmin = () => {
 
       <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
       <PersistenceGovernance />
+      <IntakeRecovery />
       <div className="flex flex-wrap items-center gap-1 border-b border-slate-800">
         {[
           { id: 'overview', label: 'Overview', icon: 'Activity' },
