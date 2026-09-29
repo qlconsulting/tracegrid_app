@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import { abstractMcpCategories } from '../lib/tracegrid/gridlock/categories';
 
 // A Teable stand-in for the Mission Tool Map: its field list, SQL reads, record inserts and updates, and field changes.
-type Row = { __id: string; Tool_Key: string; Provider: string; Tool_Name: string; Capability: string; Abstract_MCP_Category: string | null } & Partial<Record<'Remote_Name' | 'Effect' | 'Agent_IDs' | 'Parameters' | 'Tool_ID' | 'Connection_ID', string> & { Renderable: boolean }>;
+type Row = { __id: string; Tool_Key: string; Provider: string; Tool_Name: string; Capability: string; Abstract_MCP_Category: string | null } & Partial<Record<'Remote_Name' | 'Effect' | 'Agent_IDs' | 'Parameters' | 'Tool_ID' | 'Connection_ID', string> & { Renderable: boolean; Source_Scope: string[]; Source_Reach: string | null }>;
 const COLUMNS: Record<string, string> = {
   fldJlTWM9WkPGMDTZ3g: 'Tool_Key', fldKcYYWRe79ZNvFTEn: 'Tool_Name', fldDkuiweWB3TnQJIYd: 'Provider', fldkHrfz9eVbXDtmM3B: 'Remote_Name', fldQbaTMriJQezrVtWL: 'Effect', fldRYZqWLh1ac4cRclz: 'Agent_IDs',
   fldrE3CFQT7EPzRE7M8: 'Capability', fldoMLtVu5Jh5yrJ20d: 'Parameters', fldTe2PieAIVs4DYZbA: 'Tool_ID', fld7V8yZejCgAjeyiJd: 'Connection_ID', fldRTrEPycuHkKpV13Q: 'Renderable', fldAbstrMcpCategory: 'Abstract_MCP_Category',
+  fldSourceScopeInput: 'Source_Scope', fldSourceScopeReach: 'Source_Reach',
 };
 const table: { fields: Record<string, unknown>[]; rows: Row[]; calls: string[] } = {
   fields: [{ id: 'fldJlTWM9WkPGMDTZ3g', name: 'Tool Key', dbFieldName: 'Tool_Key', type: 'singleLineText' }],
@@ -71,6 +72,7 @@ test('the migration creates, fills and then requires Abstract_MCP_Category, keep
     __id: 'rec4', Tool_Key: 'native:google_fact_check', Tool_Name: 'Google Fact Check API (Native)', Provider: 'native_platform', Remote_Name: 'fact_check:search_claims', Effect: 'read', Agent_IDs: 'a3,a8',
     Capability: 'Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem.',
     Parameters: 'query, reviewPublisher, maxAgeDays, languageCode', Tool_ID: 'tool_native_gfactcheck_09282026_info_integrity', Connection_ID: '', Renderable: false, Abstract_MCP_Category: 'INFORMATION_INTEGRITY',
+    Source_Scope: ['US national media', 'Foreign national media'], Source_Reach: 'Direct',
   }, 'the seed declares the native row; it stays planned until the app sees its connection check pass');
   const created = table.fields.find(field => field.id === 'fldAbstrMcpCategory') as { type: string; options: { choices: { name: string }[]; preventAutoNewOptions: boolean }; notNull: boolean };
   assert.equal(created.type, 'singleSelect');
