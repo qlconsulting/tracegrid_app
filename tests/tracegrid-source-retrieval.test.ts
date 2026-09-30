@@ -41,7 +41,7 @@ function environment(options:{direct?:typeof retrievePublicSource;fail?:SourcePr
   const rows:Commit[]=[initial];const journal:Journal={async head(){return structuredClone(rows.at(-1)!);},async append(commit){if(commit.version!==rows.at(-1)!.version+1)throw Error('CAS');rows.push(structuredClone(commit));},async completions(id){return structuredClone(rows.flatMap(row=>row.completion&&(!id||row.completion.invocation.id===id)?[row.completion]:[]));}};
   const learning=controlledLearning(['a1','a3']);const store=createDurableStore(journal,learning);const calls:SourceProvider[]=[];
   const select:typeof selectPublicReader=(state,provider,address)=>{const tool=state.tools.find(item=>item.id===`controlled-${provider}-reader`);if(!tool)return 'Controlled reader is unavailable.';const connection=state.connections.find(item=>item.id===tool.connectionId)!;if(!state.grants.some(item=>item.toolId===tool.id&&item.enabled)||tool.effect!=='read')return 'Controlled reader is not authorized.';return {provider,agentId:'a3',connectionId:connection.id,toolId:tool.id,connectionRevision:connection.revision,schemaDigest:tool.schemaDigest,arguments:{url:address}};};
-  const adapter:ToolAdapter={async check(){throw Error('No discovery operation should be requested by recovery.');},async execute(connection,_tool,args,permit){if(options.revocation)rows.at(-1)!.state.grants=[];await permit.beforeDispatch();const provider=connection.providerId!.replace(/-mcp$/,'') as SourceProvider;calls.push(provider);assert(permit.learning?.reviewedAt);assert.deepEqual(args,{url});if(options.timeout===provider)throw new RuntimeFailure('timeout','Controlled uncertain browser outcome',504);if(options.fail?.includes(provider))throw new RuntimeFailure('mcp_error','The MCP tool returned isError=true. The task was not successful.',502);return {data:options.malformed??{title:'Transit report',text,finalUrl:url,url}};}};
+  const adapter:ToolAdapter={async check(){throw Error('No discovery operation should be requested by recovery.');},async execute(connection,_tool,args,permit){if(options.revocation)rows.at(-1)!.state.grants=[];await permit.beforeDispatch();const provider=connection.providerId!.replace(/-mcp$/,'') as SourceProvider;calls.push(provider);assert.equal(permit.learning?.deferred,'mission-execution','source recovery is intake and references no learning');assert.deepEqual(args,{url});if(options.timeout===provider)throw new RuntimeFailure('timeout','Controlled uncertain browser outcome',504);if(options.fail?.includes(provider))throw new RuntimeFailure('mcp_error','The MCP tool returned isError=true. The task was not successful.',502);return {data:options.malformed??{title:'Transit report',text,finalUrl:url,url}};}};
   const adapters={mcp:adapter,api:adapter,managed:adapter};
   const service=createSourceRetrievalService({store,adapters,direct:options.direct,select:options.realSelection?selectPublicReader:select,inspect:async(value)=>({url:value,resolvedUrl:value,status:403}),parse:(data,requested,final)=>parseBrowserPage(data,requested,final,async()=>{}),invocationMs:options.invocationMs});
   return {store,journal,learning,rows,calls,adapters,service,get state(){return rows.at(-1)!.state;}};
@@ -84,15 +84,18 @@ test('a reviewed reader beyond the first 500 tools still retrieves one page afte
  assert.deepEqual(await env.service.retrievePublic(caller,id,'large-catalog',url),result);assert.equal(calls,1);
 });
 
-test('known timeout and destination failures receive the reviewed repair but unknown agent or commander failures still block',async()=>{
+test('source recovery is intake: recorded failures neither block it nor are read, and its outcome waits for agent assignment',async()=>{
  for(const unknownAgent of [null,'a3','a1'] as const){
   const env=environment({realSelection:true});const {connection,tool}=readerFixture();env.state.connections=[connection];env.state.tools=[tool];env.state.grants=[];
   for(const entry of reviewedFailures){assert.equal(methodKey(entry.method),entry.key);env.learning.entries.push({...entry,outcome:'failure',missionId:'historical-source',taskId:'historical-task',runId:'historical-invocation',recordedAt:'2026-09-27T04:29:18.767Z',lesson:'Review the recorded condition before a new request.'} as LearningEntry);}
   if(unknownAgent){const earlier=env.learning.entries.find(e=>e.agentId===unknownAgent)!;const method={...earlier.method,approach:'Different unreviewed provider failure'};env.learning.entries.push({...earlier,method,key:methodKey(method),result:'Unknown new failure requiring a separate substantive repair.'});}
-  let calls=0;env.adapters.mcp.execute=async(_c,_t,_args,permit)=>{await permit.beforeDispatch();calls++;return {data:{title:'Transit report',text,finalUrl:url,url}};};
+  let calls=0;env.adapters.mcp.execute=async(_c,_t,_args,permit)=>{await permit.beforeDispatch();calls++;assert.equal(permit.learning?.deferred,'mission-execution');return {data:{title:'Transit report',text,finalUrl:url,url}};};
+  const saved=env.learning.entries.length;
   const result=await retrieve(env);
-  if(unknownAgent){assert.equal(result.status,'blocked');assert.equal(calls,0);assert.match(result.blockers.join(' '),/Review related failures/);}
-  else {assert.equal(result.status,'retrieved');assert.equal(calls,1);const invocation=env.state.invocations[0];assert.equal(invocation.learningReview?.matchedFailureKeys.length,2);assert.equal(invocation.conductorReview?.matchedFailureKeys.length,2);}
+  assert.equal(result.status,'retrieved');assert.equal(calls,1);
+  assert.deepEqual(env.learning.reads,[],'intake reads no learning');assert.equal(env.learning.entries.length,saved,'intake saves no learning');
+  const invocation=env.state.invocations[0];assert.equal(invocation.learningReview?.deferred,'mission-execution');assert.equal(invocation.conductorReview,undefined);
+  assert(env.state.pendingLearning?.some(entry=>entry.runId===invocation.id),'the recovery outcome waits for agent assignment');
   assert.equal(env.state.conductorRuns?.length??0,0);
  }
 });
@@ -109,7 +112,7 @@ test('revoked endpoint approval prevents reader selection, reservation and dispa
 });
 
 test('source recovery uses existing exact grants, creates no qualified mission or collection evidence',async()=>{
- const env=environment();const grants=digest(env.state.grants);const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['rtrvr']);assert.equal(result.source?.text,text);assert.equal(env.state.missions.length,0);assert.equal(env.state.conductorRuns?.length??0,0);assert.equal(digest(env.state.grants),grants);assert.equal(env.state.agents[1].missionIds.length,0);assert.equal((await env.journal.completions()).flatMap(item=>item.evidence).length,0);assert.equal((await env.journal.completions())[0].handoff.stage,'source-intake');assert(env.learning.reads.includes('a3:failure'));assert(env.learning.reads.includes('a1:success'));
+ const env=environment();const grants=digest(env.state.grants);const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['rtrvr']);assert.equal(result.source?.text,text);assert.equal(env.state.missions.length,0);assert.equal(env.state.conductorRuns?.length??0,0);assert.equal(digest(env.state.grants),grants);assert.equal(env.state.agents[1].missionIds.length,0);assert.equal((await env.journal.completions()).flatMap(item=>item.evidence).length,0);assert.equal((await env.journal.completions())[0].handoff.stage,'source-intake');assert.deepEqual(env.learning.reads,[],'intake source recovery reads no learning');
 });
 test('rtrvr confirmed failure is followed by exactly one Notte attempt',async()=>{
  const env=environment({fail:['rtrvr']});const result=await retrieve(env);assert.equal(result.status,'retrieved');assert.deepEqual(env.calls,['rtrvr','notte']);assert.deepEqual(result.attempts.map(item=>item.status),['failed','succeeded']);for(const attempt of result.attempts){assert(attempt.taskId&&attempt.invocationId&&attempt.agentId&&attempt.toolId&&attempt.connectionId&&attempt.startedAt&&attempt.finishedAt);}assert(browserSourceResponseSchema.safeParse(result).success);

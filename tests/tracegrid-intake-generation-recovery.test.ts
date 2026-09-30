@@ -61,8 +61,8 @@ test('generation deadline aborts the callback and does not accept late completio
   const operation = boundedIntakeGeneration(active => { signal = active; return new Promise<string>(resolve => { finish = resolve; }); }, 5);
   await assert.rejects(operation, /deadline elapsed/); assert.equal(signal?.aborted, true); finish('Late unaccepted result');
 });
-test('an explicitly interrupted new intake generation settles as indeterminate and queues mandatory learning', async () => {
+test('an explicitly interrupted new intake generation settles as indeterminate and queues its learning for the next mission stage', async () => {
   const db = nativeIntakeFixture();
   await assert.rejects(() => db.store.runCognitive('a1', `intake:${randomUUID()}`, method, administrator, async () => { throw new RuntimeFailure('timeout', 'Controlled interrupted generation', 504); }), /Controlled interrupted/);
-  assert.equal(db.state.cognitiveRuns![0].status, 'indeterminate'); assert(db.state.cognitiveRuns![0].leaseExpiresAt); assert.equal(db.learning.entries[0].status, 'indeterminate'); assert.equal(db.learning.entries[0].outcome, 'failure');
+  assert.equal(db.state.cognitiveRuns![0].status, 'indeterminate'); assert(db.state.cognitiveRuns![0].leaseExpiresAt); assert.equal(db.state.pendingLearning![0].status, 'indeterminate'); assert.equal(db.state.pendingLearning![0].outcome, 'failure'); assert.equal(db.learning.entries.length, 0);
 });

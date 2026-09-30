@@ -24,7 +24,7 @@ const cue=(value:string)=>({value,quote:value,origin:'request' as const});
 const updates=(quote=request,city='Seattle')=>({suggestions:{name:{value:`${city} ferry assessment`,quote},description:{value:`Assess ferry maintenance in ${city} to plan alternate routes.`,quote},focus:{value:['Government'] as ['Government'],quote},keywords:{value:['ferry maintenance'],quote}}});
 const model=(mission:Mission,count=3)=>({objective:'Assess ferry maintenance',objectiveQuote:'Assess ferry maintenance',answer:'Review the intended outcome.',descriptors:{who:count>=1?cue('Seattle Transit'):null,what:count>=2?cue('ferry maintenance'):null,where:count>=3?cue('Seattle'):null,when:null,why:null},chatUpdates:updates()});
 function database(){const seed=seedCommit();seed.state.agents.push({id:'a1',name:'Mission Conductor',role:'Orchestration',enabled:true,missionIds:[],configuration:{}});const rows:Commit[]=[seed];const journal:Journal={async head(){return structuredClone(rows.at(-1)!);},async append(commit){assert.equal(commit.version,rows.at(-1)!.version+1);rows.push(structuredClone(commit));},async completions(){return [];}};const learning=controlledLearning();return {rows,learning,store:createDurableStore(journal,learning)};}
-function governance(context:GenerationContext){const config=context.configuration as any;assert.equal(config.lockedFoundation.version,'1');assert(config.runArtifacts.system.length>100);assert(config.runArtifacts.doctrine.length>100);assert(config.runArtifacts.spec.length>100);assert(config.lockedFoundation.methodologyRag.length>100);assert.equal(config.executionGovernance.loop.length,14);assert.equal(config.resolvedSkills.filter((item:any)=>item.id==='refract').length,1);assert(context.review.reviewedAt);}
+function governance(context:GenerationContext){const config=context.configuration as any;assert.equal(config.lockedFoundation.version,'1');assert(config.runArtifacts.system.length>100);assert(config.runArtifacts.doctrine.length>100);assert(config.runArtifacts.spec.length>100);assert(config.lockedFoundation.methodologyRag.length>100);assert.equal(config.executionGovernance.loop.length,14);assert.equal(config.resolvedSkills.filter((item:any)=>item.id==='refract').length,1);assert.equal(context.review.deferred,'mission-execution');}
 
 test('chat fills and refines owned fields while manual values and clear instructions remain authoritative',()=>{
  const initial=draft();const first=applyChatPrefill(initial,updates());assert.equal(first.name,'Seattle ferry assessment');assert.deepEqual(first.focus,['Government']);assert.equal(missionRequestText(first),request);
@@ -53,7 +53,7 @@ test('3/5 prompt uses the governed Conductor, preserves a receipt for the filled
  const filled=missionWithGeneratedPrompt(applyChatPrefill(mission,result.qualification!.chatUpdates),result.prompt!);const ready={...filled,intake:{...filled.intake!,qualificationId:result.id,qualification:result.qualification,prompt:result.prompt}};assert.equal((await db.store.intakeReady(administrator,ready)).id,id);
  await assert.rejects(()=>db.store.intakeReady(administrator,{...ready,name:'Unreviewed name'}),/Review the current/);
  await assert.rejects(()=>db.store.intakeReady(administrator,{...mission,intake:{...mission.intake!,qualificationId:id,prompt:result.prompt}}),/Review the current/);
- assert.equal((await service.prepare(administrator,randomUUID(),'prompt',filled)).id,id);assert.equal(calls,1);assert.equal(contexts.length,2);assert(db.learning.reads.includes('a1:success'));assert(db.learning.reads.includes('a1:failure'));assert(db.learning.entries.length>=2);
+ assert.equal((await service.prepare(administrator,randomUUID(),'prompt',filled)).id,id);assert.equal(calls,1);assert.equal(contexts.length,2);assert.deepEqual(db.learning.reads,[]);assert.equal(db.learning.entries.length,0);assert.equal(db.rows.at(-1)!.state.pendingLearning?.filter(entry=>entry.missionId.startsWith('intake:')).length,2);
  const state=db.rows.at(-1)!.state;assert.equal(state.invocations.length,0);assert(state.cognitiveRuns?.every(run=>run.agentId==='a1'&&run.status==='succeeded'));assert(state.agentHandoffs?.some(handoff=>handoff.agentId==='a1'));
  assert.deepEqual(intakeSnapshot(ready),intakeSnapshot(filled));
 });
@@ -79,13 +79,13 @@ test('misplaced suggestions preserve quotes and reject ambiguous copies and ungr
  assert.notEqual(groundQualification(normalizeIntakeReviewResponse(ungrounded),draft()).chatUpdates?.suggestions.name?.value,'Unrelated private mission');
  const {answer:_answer,...withoutAnswer}=valid;const recovered=groundQualification(normalizeIntakeReviewResponse({...withoutAnswer,clearFields:[]}),draft());assert.equal(recovered.ready,true);assert.match(recovered.answer,/objective is clear/);
 });
-test('reserved intake retains specific failure history without vetoing new preparation',async()=>{
+test('intake keeps its repaired method, and recorded failures wait for mission planning instead of blocking intake',async()=>{
  for(const phase of ['cues','review'] as const){
   const db=database();let calls=0;const service=createIntakeService(db.store,{review:async m=>{calls++;return groundQualification(model(m),m);},prompt:async()=>prompt});
   const first=await service.prepare(administrator,randomUUID(),phase,draft());assert.equal(first.status,'completed');
   const method=db.rows.at(-1)!.state.cognitiveRuns![0].method;assert.deepEqual(method.addressesFailures,INTAKE_REPAIRED_FAILURES[phase]);assert.equal((method.contract as any).responseAdapter,'nested-suggestions/4');
   db.learning.entries.push(learningEntry({agentId:'a1',method,runId:randomUUID(),taskId:'failure-test',missionId:'controlled',status:'failed',result:'A new, unaddressed contract failure'}));
-  const prepared=await service.prepare(administrator,randomUUID(),phase,{...draft(),name:'Changed current request'});assert.equal(prepared.status,'completed',prepared.error);assert.equal(calls,2);const review=db.rows.at(-1)!.state.cognitiveRuns!.at(-1)!.review;assert.equal(review.failurePolicy,'intake-preparation');assert(review.matchedFailureKeys.includes(db.learning.entries.find(entry=>entry.outcome==='failure')!.key));
+  const next=await service.prepare(administrator,randomUUID(),phase,{...draft(),name:'Changed current request'});assert.equal(next.status,'completed',next.error);assert.equal(calls,2);assert.deepEqual(db.learning.reads,[]);
  }
 });
 test('confirmed invalid output stops and original operation IDs never regenerate it',async()=>{

@@ -34,11 +34,11 @@ test('reserved intake reviews read failure history without a permanent veto; inv
  const method=db.state.cognitiveRuns![0].method;
  db.learning.entries.push(learningEntry({agentId:'a1',method,runId:randomUUID(),taskId:'historic',missionId:'historic-intake',status:'failed',result:'Previously malformed model output'}));
  fail=true;const next={...draft(),name:'Current request'},id=randomUUID();const failed=await service.prepare(administrator,id,'review',next);
- assert.equal(failed.status,'blocked');assert.equal(calls,2);assert.equal(observed[1].failurePolicy,'intake-preparation');assert.equal(observed[1].relevantFailures.length,1);
- fail=false;assert.equal((await service.prepare(administrator,id,'review',next)).status,'blocked');assert.equal(calls,2);
- const retry=await service.prepare(administrator,randomUUID(),'review',next);assert.equal(retry.status,'completed',retry.error);assert.equal(calls,3);
- assert.equal(db.state.tasks.length,0);assert.equal(db.state.invocations.length,0);assert.equal(db.state.grants.length,0);
- assert(db.learning.reads.includes('a1:success')&&db.learning.reads.includes('a1:failure'));
+  assert.equal(failed.status,'blocked');assert.equal(calls,2);assert.equal(observed[1].deferred,'mission-execution');assert.deepEqual(observed[1].matchedFailureKeys,[]);
+  fail=false;assert.equal((await service.prepare(administrator,id,'review',next)).status,'blocked');assert.equal(calls,2);
+  const retry=await service.prepare(administrator,randomUUID(),'review',next);assert.equal(retry.status,'completed',retry.error);assert.equal(calls,3);
+  assert.equal(db.state.tasks.length,0);assert.equal(db.state.invocations.length,0);assert.equal(db.state.grants.length,0);
+  assert.deepEqual(db.learning.reads,[]);
 });
 
 test('advisory intake learning requires owner, matching inputs, phase and running reservation',async()=>{
@@ -63,8 +63,8 @@ test('mission execution and unreserved cognitive calls still enforce failed proc
  const db=nativeIntakeFixture(),service=createIntakeService(db.store,{review:async m=>qualification(m),prompt:async()=>prompt});
  await service.prepare(administrator,randomUUID(),'review',draft());const method=db.state.cognitiveRuns![0].method;
  db.learning.entries.push(learningEntry({agentId:'a1',method,runId:randomUUID(),taskId:'historic',missionId:'historic',status:'failed',result:'Known failure'}));
- await assert.rejects(()=>reviewMethod(db.learning,'a1',method,'agent','enforce'),/documented failure/);
- let calls=0;await assert.rejects(()=>db.store.runCognitive('a1',`intake:${randomUUID()}`,method,administrator,async()=>{calls++;return 'forbidden';},draft()),/documented failure|substantive revision/);assert.equal(calls,0);
+  await assert.rejects(()=>reviewMethod(db.learning,'a1',method,'agent','enforce'),/documented failure/);
+  let calls=0;const reads=db.learning.reads.length;const prepared=await db.store.runCognitive('a1',`intake:${randomUUID()}`,method,administrator,async()=>{calls++;return 'allowed before execution';},draft());assert.equal(prepared,'allowed before execution');assert.equal(calls,1);assert.equal(db.learning.reads.length,reads);
  const execution={...method,family:'tool:known:operation'};db.learning.entries.push(learningEntry({agentId:'a1',method:execution,runId:randomUUID(),taskId:'historic',missionId:'historic',status:'failed',result:'Known tool failure'}));
  await assert.rejects(()=>reviewMethod(db.learning,'a1',execution,'agent','intake-preparation'),/documented failure/);
 });

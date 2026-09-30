@@ -11,7 +11,7 @@ import { digest } from "./validation";
 import { preserveHumanLocks } from "../intake/prefill";
 import { workspaceSchema, workspacePatchSchema, type Commit, type Completion, type Journal, type RuntimeState, type Workspace } from "./persistence-types";
 import { authorizeDestination } from "./network";
-import { CONDUCTOR_ID, configurationDigest, conductorMethod, learningEntry, readLearningScope, reviewMethod, reviewReceipt, toolMethod, type LearningRepository, type Methodology, type CognitiveRun } from './learning';
+import { CONDUCTOR_ID, configurationDigest, conductorMethod, deferredIntakeEntry, deferredLearningReview, deferredOutcome, learningEntry, readLearningScope, reviewMethod, reviewReceipt, toolMethod, type LearningRepository, type Methodology, type CognitiveRun } from './learning';
 import { safeFailure, sanitize } from './sanitize';
 import { agentSkillsSchema, hasKnownSkillAgents, resolveAgentConfiguration, type SkillScope } from '../skills';
 import { applyConductorFoundation } from '../governance/foundation';
@@ -46,7 +46,6 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   if (!task.methodology && agent.configuration.learningMethod) task.methodology = agent.configuration.learningMethod as TaskContext['task']['methodology'];
   const conductor = state.conductorRuns?.find(item => item.run.id === mission.id);
   if(conductor&&(!validGrant(state,agent.id,tool.id,mission.id)||needsHumanPlan(conductor)&&!acceptedPlan(conductor)))return null;
-  if(conductor?.workflow?.learningPolicy==='post-plan/1'&&(conductor.learningReview?.status!=='completed'||conductor.learningReview.planDigest!==conductor.workflow.review?.digest))return null;
   const scopedMission = conductor && (terminal(conductor.run.status) || Date.now() >= Date.parse(conductor.deadline)) ? { ...mission, state: 'paused' as const } : mission;
   const grants = conductor?.toolGrants ?? state.grants;
   const denied = conductor && state.grants.some(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id && !item.enabled);
@@ -65,12 +64,16 @@ function currentConnection(state: RuntimeState, id: string, revision: number): C
  * Full results stay in their completion record, rather than every later snapshot.
  */
 function cognitiveLane(run:CognitiveRun){return intakeGenerationId(run)?`${run.subject}:${['intake:source-review','intake:cues'].includes(run.method.family)?'background':'conversation'}`:'execution';}
+/** Learning stays off until the post-execution review for this plan is complete. Intake always stays ahead of it. */
+function beforeLearning(state:RuntimeState,missionId:string){if(missionId.startsWith('intake:'))return true;const record=state.conductorRuns?.find(item=>item.run.id===missionId);if(!record||record.workflow?.learningPolicy!=='post-plan/1')return false;const review=record.learningReview;return !(review?.status==='completed'&&review.planDigest===record.workflow.review?.digest);}
 export function createDurableStore(journal: Journal, learning?: LearningRepository) {
   function learningStorage() { if (!learning) throw new RuntimeFailure('learning_unavailable','Mandatory learning storage is unavailable. Execution is blocked.',503); return learning; }
-  async function flushLearning() {
+  /** `stage` names the mission whose stage is starting or finishing. Outcomes recorded before learning started wait until that mission saves them after agent execution. */
+  async function flushLearning(stage?:{missionId:string;subject:string}, force=false) {
     const head=(await journal.head()).state;const caller=machineCaller();
-    const pending = (head.pendingLearning ?? []).filter(entry=>!caller||(head.conductorRuns?.some(run=>run.run.id===entry.missionId&&run.caller.subject===caller.subject)||head.sourceRetrievals?.some(run=>run.id===entry.missionId&&run.caller.subject===caller.subject))); if (!pending.length) return;
-    for (const entry of pending) await learningStorage().append(entry);
+    const learningStage=Boolean(stage&&(force||!beforeLearning(head,stage.missionId))&&(!caller||head.conductorRuns?.some(run=>run.run.id===stage.missionId&&run.caller.subject===caller.subject)));
+    const pending = (head.pendingLearning ?? []).filter(entry=>entry.missionId.startsWith('intake:')?learningStage&&deferredIntakeEntry(head.cognitiveRuns,entry,stage!.subject):(!caller||head.conductorRuns?.some(run=>run.run.id===entry.missionId&&run.caller.subject===caller.subject)||head.sourceRetrievals?.some(run=>run.id===entry.missionId&&run.caller.subject===caller.subject))&&(learningStage||!deferredOutcome(head,entry))); if (!pending.length) return;
+    for (const entry of pending) { try { await learningStorage().append(entry); } catch (error) { throw error instanceof RuntimeFailure ? error : new RuntimeFailure('learning_unavailable','Learning storage could not save recorded outcomes. Execution is blocked.',503); } }
     const keys = new Set(pending.map(entry => `${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`));
     await atomic('learning-recorded', state => { state.pendingLearning = (state.pendingLearning ?? []).filter(entry => !keys.has(`${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`)); return { value: undefined }; });
   }
@@ -113,13 +116,18 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       return administrativeView(actor) ? registry : customerRegistry(registry);
     },
     async reviewLearning(expected, actor) {
-      await flushLearning(); const state = (await journal.head()).state;
+      // Source retrieval is part of intake. Mission tools also wait until agent execution has finished.
+      const preview = (await journal.head()).state;
+      const previewContext = contextFor(preview, expected.task.id, actor);
+      const intake = expected.task.purpose === 'source-retrieval';
+      const deferred = intake || Boolean(previewContext && beforeLearning(preview, previewContext.mission.id));
+      if (!deferred) await flushLearning(); const state = (await journal.head()).state;
       const context = contextFor(state, expected.task.id, actor);
       if (!context || context.revision !== expected.revision) throw new RuntimeFailure('permission_denied','Task changed before learning review.',403);
       authorizeTask(context, actor); const method = toolMethod(context);
-      const agent = await withAgentLearningScope(context.agent.id,()=>reviewMethod(learningStorage(), context.agent.id, method));
+      const agent = deferred ? deferredLearningReview(context.agent.id, method) : await withAgentLearningScope(context.agent.id,()=>reviewMethod(learningStorage(), context.agent.id, method));
       const conductor = state.agents.find(item => item.id === CONDUCTOR_ID);
-      const oversightMethod = conductor && context.agent.id !== CONDUCTOR_ID ? conductorMethod(method, context.agent.id, configurationDigest(runConfiguration(state, conductor.id, context.mission.id))) : undefined;
+      const oversightMethod = !deferred && conductor && context.agent.id !== CONDUCTOR_ID ? conductorMethod(method, context.agent.id, configurationDigest(runConfiguration(state, conductor.id, context.mission.id))) : undefined;
       // Source recovery must acknowledge only the exact reviewed failure keys.
       if (oversightMethod && method.addressesFailures.length && context.task.purpose !== 'source-retrieval') { const failures = await withAgentLearningScope(CONDUCTOR_ID,()=>learningStorage().read(CONDUCTOR_ID,'failure')); oversightMethod.addressesFailures = failures.filter(entry => entry.sourceAgentId === context.agent.id && entry.method.family === oversightMethod.family).map(entry => entry.key); }
       const oversight = oversightMethod ? await withAgentLearningScope(CONDUCTOR_ID,()=>reviewMethod(learningStorage(),CONDUCTOR_ID,oversightMethod,'agent')) : undefined;
@@ -257,6 +265,14 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       assertConductorCognitive((await journal.head()).state,agentId,missionId,actor);
       return withAgentLearningScope(agentId,()=>readLearningScope(learningStorage(),agentId,'agent'));
     },
+    /** Agent execution has finished: the user's outcomes recorded before that point are saved ahead of the full learning review. */
+    async conductorSaveLearning(caller:{subject:string},missionId:string) {
+      const head=(await journal.head()).state;
+      const record=head.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===caller.subject);
+      const executed=Boolean(record&&(record.taskIds.length||record.collection?.length||head.tasks.some(task=>task.missionId===missionId)||head.invocations.some(item=>item.missionId===missionId)));
+      if(!record||!acceptedPlan(record)||!executed)throw new RuntimeFailure('approval_required','System learning starts after assigned agents have executed.',409);
+      await flushLearning({missionId,subject:caller.subject},true);
+    },
     async intakeRecoveryStatus(actor:Identity) {
       requireAdministrator(actor);const state=(await journal.head()).state;
       return (state.cognitiveRuns??[]).map(run=>intakeRecoveryCandidate(run,state.intakeOperations??[])).filter(item=>item!==null);
@@ -277,25 +293,26 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     async runCognitive<T>(agentId:string,missionId:string,procedure:Omit<Methodology,'configurationDigest'>,actor:Identity,execute:(review:import('./learning').LearningReview,configuration:Record<string,unknown>,signal?:AbortSignal)=>Promise<T>, missionScope?:SkillScope):Promise<T> {
       const authorized=(await journal.head()).state;
       if(actor.role==='administrator')requireAdministrator(actor);else if(actor.role==='user')requireAccount(actor);else { if(missionScope)throw new RuntimeFailure('permission_denied','Machine callers cannot override mission configuration.',403);assertConductorCognitive(authorized,agentId,missionId,actor); }
-      await flushLearning();const initial=(await journal.head()).state;const agent=initial.agents.find(item=>item.id===agentId&&item.enabled);
+      const learningDeferred=beforeLearning(authorized,missionId),stage={missionId,subject:actor.subject};
+      if(!learningDeferred)await flushLearning(stage);const initial=(await journal.head()).state;const agent=initial.agents.find(item=>item.id===agentId&&item.enabled);
       if(!agent)throw new RuntimeFailure('permission_denied','The assigned agent is unavailable.',403);
       const scope = missionScope ?? initial.missions.find(item => item.id === missionId)?.specification;
       if(scope && !hasKnownSkillAgents(scope, initial.agents)) throw new RuntimeFailure('invalid_arguments','Choose an existing agent for every mission skill assignment.',400);
       const effective = missionScope ? applyConductorFoundation(agentId, {...resolveAgentConfiguration(agentId, agent.configuration, scope),executionGovernance:executionGuidance(agentId,initial)}) : runConfiguration(initial,agentId,missionId);
+      const {learningMethod:_learningMethod,...withoutLearning}=effective;
       const learningScope=missionId.startsWith('intake:')||initial.conductorRuns?.some(record=>record.run.id===missionId&&record.workflow?.learningPolicy==='post-plan/1')?'agent' as const:'all-agents' as const;
       const ownerDiscussion=(state:RuntimeState)=>agentId===CONDUCTOR_ID&&procedure.family==='conductor:plan-review'&&actor.role==='worker'&&!missionScope&&state.conductorRuns?.some(record=>record.run.id===missionId&&record.caller.subject===actor.subject&&!record.lifecycle?.ended&&record.workflow?.step==='plan-review'&&!record.workflow.review?.accepted&&record.workflow.activeCommand&&record.workflow.reviewCommands?.[record.workflow.activeCommand.id]?.status==='running'&&record.workflow.review?.messages.some(item=>item.role==='user'&&item.commandId===record.workflow?.activeCommand?.id));
       const intakePreparation=(state:RuntimeState)=>reservedIntakePreparation(state,{actor,agentId,missionId,family:procedure.family,scope:missionScope});
       const initialIntake=intakePreparation(initial);
-      const failurePolicy=(state:RuntimeState)=>ownerDiscussion(state)?'owner-discussion' as const:intakePreparation(state)?'intake-preparation' as const:'enforce' as const;
-      const method={...procedure,configurationDigest:configurationDigest(effective)};const review=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method,learningScope,failurePolicy(initial)));
+      const method={...procedure,configurationDigest:configurationDigest(effective)};const review=learningDeferred?deferredLearningReview(agentId,method):await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method,learningScope,ownerDiscussion(initial)?'owner-discussion':'enforce'));
       const run:CognitiveRun={id:randomUUID(),subject:actor.subject,agentId,missionId,method,review:reviewReceipt(review),status:'running',startedAt:new Date().toISOString()};
       const intakeGeneration=Boolean(intakeGenerationId(run));if(intakeGeneration)run.leaseExpiresAt=new Date(Date.parse(run.startedAt)+INTAKE_GENERATION_MS).toISOString();
       await atomic('reserve-cognitive-run',state=>{if(initialIntake&&!intakePreparation(state))throw new RuntimeFailure('permission_denied','The intake preparation changed before generation.',409);const pending=state.cognitiveRuns?.find(item=>item.agentId===agentId&&item.status==='running'&&cognitiveLane(item)===cognitiveLane(run));if(pending)throw new RuntimeFailure('task_busy',intakeRecoveryCandidate(pending,state.intakeOperations??[])?INTAKE_RECOVERY_NOTICE:'This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
       let result:T;let failure:unknown;
-      const generate=async(signal?:AbortSignal)=>{signal?.throwIfAborted();const latest=(await journal.head()).state;if(initialIntake&&!intakePreparation(latest))throw new RuntimeFailure('permission_denied','The intake preparation changed before generation.',409);if(actor.role!=='administrator'&&actor.role!=='user')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId,latest)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method,learningScope,failurePolicy(latest)));const missionRun=latest.conductorRuns?.find(record=>record.run.id===missionId),broad=missionRun?.learningReview;if(agentId===CONDUCTOR_ID&&missionRun&&acceptedPlan(missionRun)&&broad?.status==='completed'&&broad.planDigest===missionRun.workflow?.review?.digest&&broad.outcomes){refreshed.conductorReview={id:broad.id,reviewedAt:broad.finishedAt!,repositoryDigest:broad.repositoryDigest!};for(const outcome of ['success','failure'] as const){const field=outcome==='success'?'relevantSuccesses':'relevantFailures';refreshed[field]=[...new Map([...refreshed[field],...broad.outcomes[outcome]].map(entry=>[`${entry.agentId}:${entry.key}`,entry])).values()];}}signal?.throwIfAborted();return execute(refreshed,effective,signal);};
+      const generate=async(signal?:AbortSignal)=>{signal?.throwIfAborted();const latest=(await journal.head()).state;if(initialIntake&&!intakePreparation(latest))throw new RuntimeFailure('permission_denied','The intake preparation changed before generation.',409);if(actor.role!=='administrator'&&actor.role!=='user')assertConductorCognitive(latest,agentId,missionId,actor);const current=latest.agents.find(item=>item.id===agentId&&item.enabled);const currentScope=missionScope??latest.missions.find(item=>item.id===missionId)?.specification;if(!current||digest(missionScope?applyConductorFoundation(agentId,{...resolveAgentConfiguration(agentId,current.configuration,currentScope),executionGovernance:executionGuidance(agentId,latest)}):runConfiguration(latest,agentId,missionId))!==digest(effective))throw new RuntimeFailure('permission_denied','Agent configuration changed before generation.',403);const refreshed=learningDeferred?deferredLearningReview(agentId,method):await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method,learningScope,ownerDiscussion(latest)?'owner-discussion':'enforce'));const missionRun=latest.conductorRuns?.find(record=>record.run.id===missionId),broad=missionRun?.learningReview;if(agentId===CONDUCTOR_ID&&missionRun&&acceptedPlan(missionRun)&&broad?.status==='completed'&&broad.planDigest===missionRun.workflow?.review?.digest&&broad.outcomes){refreshed.conductorReview={id:broad.id,reviewedAt:broad.finishedAt!,repositoryDigest:broad.repositoryDigest!};for(const outcome of ['success','failure'] as const){const field=outcome==='success'?'relevantSuccesses':'relevantFailures';refreshed[field]=[...new Map([...refreshed[field],...broad.outcomes[outcome]].map(entry=>[`${entry.agentId}:${entry.key}`,entry])).values()];}}signal?.throwIfAborted();return execute(refreshed,learningDeferred?withoutLearning:effective,signal);};
       try {if(intakeGeneration&&Date.now()>=Date.parse(run.leaseExpiresAt!))throw new RuntimeFailure('timeout','The intake generation lease expired before execution. No generation was started.',504);result=intakeGeneration?await boundedIntakeGeneration(generate,Math.max(1,Date.parse(run.leaseExpiresAt!)-Date.now())):await generate();}catch(error){failure=error;}
-      await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;if(saved.status!=='running')throw new RuntimeFailure('task_busy','This intake reservation was already reconciled. Its late result was discarded.',409);saved.status=failure?(intakeGeneration&&safeFailure(failure).code==='timeout'?'indeterminate':'failed'):'succeeded';saved.finishedAt=new Date().toISOString();(state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId,taskId:run.id,agentId,phase:method.family,status:saved.status,output:sanitize(result),error:failure?safeFailure(failure).message:undefined}));if(failure)saved.error=safeFailure(failure).message;const missionRun=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);if(missionRun)(missionRun.diagnostics??=[]).push({agentId,phase:method.family,cognitiveRunId:run.id,at:saved.finishedAt,status:saved.status,...(failure?{error:safeFailure(failure).message}:{output:sanitize(result)})});(state.pendingLearning??=[]).push(learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`}));return {value:undefined};});
-      await flushLearning();if(failure)throw failure;return result!;
+      await atomic('finish-cognitive-run',state=>{const saved=state.cognitiveRuns!.find(item=>item.id===run.id)!;if(saved.status!=='running')throw new RuntimeFailure('task_busy','This intake reservation was already reconciled. Its late result was discarded.',409);saved.status=failure?(intakeGeneration&&safeFailure(failure).code==='timeout'?'indeterminate':'failed'):'succeeded';saved.finishedAt=new Date().toISOString();(state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId,taskId:run.id,agentId,phase:method.family,status:saved.status,output:sanitize(result),error:failure?safeFailure(failure).message:undefined}));if(failure)saved.error=safeFailure(failure).message;const missionRun=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);if(missionRun)(missionRun.diagnostics??=[]).push({agentId,phase:method.family,cognitiveRunId:run.id,at:saved.finishedAt,status:saved.status,...(failure?{error:safeFailure(failure).message}:{output:sanitize(result)})});const entry=learningEntry({agentId,method,runId:run.id,taskId:run.id,missionId,status:saved.status,result:failure?safeFailure(failure).message:`Output passed schema and citation checks; operator review required. Output: ${String(JSON.stringify(result)).slice(0,2000)}`});state.pendingLearning=[...(state.pendingLearning??[]).filter(item=>!missionId.startsWith('intake:')||!item.missionId.startsWith('intake:')||item.agentId!==entry.agentId||item.outcome!==entry.outcome||item.key!==entry.key),entry];return {value:undefined};});
+      if(!learningDeferred)await flushLearning(stage);if(failure)throw failure;return result!;
     },
     async health() { const head = await journal.head(); return { revision: head.version, providerVerified: head.state.invocations.some(item => item.status === "succeeded") }; },
     async workspace(actor: Identity) { requireAccount(actor); return workspaceSchema.parse((await journal.head()).state.workspace); },

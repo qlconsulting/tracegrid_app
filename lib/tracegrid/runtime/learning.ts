@@ -1,13 +1,14 @@
 import { digest } from './validation';
 import { RuntimeFailure, type TaskContext } from './contracts';
 import { sanitize } from './sanitize';
+import type { RuntimeState } from './persistence-types';
 export const CONDUCTOR_ID = 'a1';
 export const LEARNING_REVISION_REQUIRED = 'Review related failures and save a substantive revision addressing every failure key before running.';
 export type MethodRevision = { approach: string; steps: string[]; validation: string[]; revisionReason: string; addressesFailures: string[] };
 export type Methodology = MethodRevision & { family: string; contract: unknown; configurationDigest: string; parameterShape: unknown };
 export type LearningEntry = { key: string; agentId: string; sourceAgentId: string; outcome: 'success' | 'failure'; method: Methodology; runId: string; taskId: string; missionId: string; recordedAt: string; result: string; lesson: string; status: string };
 export type LearningFailurePolicy = 'enforce' | 'owner-discussion' | 'intake-preparation';
-export type LearningReview = { failurePolicy?:Exclude<LearningFailurePolicy,'enforce'>;scope?:'agent'|'all-agents';conductorReview?:{id:string;reviewedAt:string;repositoryDigest:string};agentId: string; reviewedAt: string; successCount: number; failureCount: number; repositoryDigest: string; methodKey: string; reusedSuccessKey: string | null; matchedFailureKeys: string[]; relevantSuccesses: LearningEntry[]; relevantFailures: LearningEntry[] };
+export type LearningReview = { failurePolicy?:Exclude<LearningFailurePolicy,'enforce'>;deferred?:typeof LEARNING_DEFERRAL;scope?:'agent'|'all-agents';conductorReview?:{id:string;reviewedAt:string;repositoryDigest:string};agentId: string; reviewedAt: string; successCount: number; failureCount: number; repositoryDigest: string; methodKey: string; reusedSuccessKey: string | null; matchedFailureKeys: string[]; relevantSuccesses: LearningEntry[]; relevantFailures: LearningEntry[] };
 export type CognitiveRun = { id: string; subject: string; agentId: string; missionId: string; status: 'running' | 'succeeded' | 'failed' | 'indeterminate'; startedAt: string; leaseExpiresAt?: string; recovery?: { at: string; administrator: string; reason: string }; finishedAt?: string; method: Methodology; review: LearningReview; error?: string };
 export interface LearningRepository { agentIds: readonly string[]; read(agentId: string, outcome: 'success' | 'failure', signal?:AbortSignal): Promise<LearningEntry[]>; append(entry: LearningEntry): Promise<void> }
 export function methodKey(method: Methodology) {
@@ -48,6 +49,20 @@ export async function reviewMethod(repository:LearningRepository,agentId:string,
   if(!advisory&&relevantFailures.some(entry=>entry.key===key))throw new RuntimeFailure('learning_conflict','This method has a documented failure. Change the procedure, contract or configuration and document how the revision addresses it.',409);
   if(!advisory&&relevantFailures.length&&(!method.revisionReason.trim()||relevantFailures.some(entry=>!method.addressesFailures.includes(entry.key))))throw new RuntimeFailure('learning_conflict',LEARNING_REVISION_REQUIRED,409);
   return {...(advisory?{failurePolicy:failurePolicy as Exclude<LearningFailurePolicy,'enforce'>}:{}),scope:agentId===CONDUCTOR_ID?scope:'agent',agentId,reviewedAt:new Date().toISOString(),successCount:success.length,failureCount:failure.length,repositoryDigest:digest({success:success.map(entry=>[entry.agentId,entry.key]),failure:failure.map(entry=>[entry.agentId,entry.key])}),methodKey:key,reusedSuccessKey:relevantSuccesses.find(entry=>entry.key===key)?.key??null,matchedFailureKeys:relevantFailures.map(entry=>entry.key),relevantSuccesses:agentId===CONDUCTOR_ID?success:relevantSuccesses,relevantFailures:agentId===CONDUCTOR_ID?failure:relevantFailures};
+}
+/** Learning stays off until assigned agents have executed. Intake, source retrieval, planning, plan review, assignment and tool execution neither read nor save it; their outcomes wait in the journal with this receipt. */
+export const LEARNING_DEFERRAL = 'mission-execution' as const;
+export function deferredLearningReview(agentId:string,method:Methodology):LearningReview {return {deferred:LEARNING_DEFERRAL,scope:'agent',agentId,reviewedAt:'',successCount:0,failureCount:0,repositoryDigest:'',methodKey:methodKey(method),reusedSuccessKey:null,matchedFailureKeys:[],relevantSuccesses:[],relevantFailures:[]};}
+/** The run or invocation that produced an outcome records whether learning had started. */
+export function deferredOutcome(state:RuntimeState,entry:LearningEntry){return Boolean(state.cognitiveRuns?.find(run=>run.id===entry.runId)?.review.deferred||state.invocations.find(item=>item.id===entry.runId)?.learningReview?.deferred);}
+/** A deferred intake outcome belongs to the user whose intake run produced it. Intake runs record the account subject; mission handlers act as `tracegrid-user:<account subject>`. */
+export function deferredIntakeEntry(runs:readonly CognitiveRun[]|undefined,entry:LearningEntry,subject:string){const account=subject.replace(/^tracegrid-user:/,'');return entry.missionId.startsWith('intake:')&&Boolean(runs?.some(run=>run.id===entry.runId&&run.subject===account&&run.missionId===entry.missionId));}
+/** Mission and intake handlers may save only their caller's outcomes: those of the caller's missions and source retrievals, and the caller's own intake outcomes once one of its missions is under way. */
+export function machinePublication(state:RuntimeState,entry:LearningEntry,subject:string){
+  const mission=state.conductorRuns?.find(item=>item.run.id===entry.missionId&&item.caller.subject===subject);
+  const retrieval=state.sourceRetrievals?.find(item=>item.id===entry.missionId&&item.caller.subject===subject);
+  const started=state.conductorRuns?.some(item=>item.caller.subject===subject&&!item.lifecycle?.ended&&item.run.agents.some(agent=>agent.id===entry.agentId));
+  return Boolean(mission?.run.agents.some(agent=>agent.id===entry.agentId)||retrieval?.agentIds.includes(entry.agentId)||started&&deferredIntakeEntry(state.cognitiveRuns,entry,subject));
 }
 export function reviewReceipt(review:LearningReview):LearningReview {return {...review,relevantSuccesses:[],relevantFailures:[]};}
 export function learningEntry(input:{agentId:string;sourceAgentId?:string;method:Methodology;runId:string;taskId:string;missionId:string;status:string;result:string}):LearningEntry{
