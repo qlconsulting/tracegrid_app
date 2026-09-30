@@ -1,9 +1,15 @@
+import type { SourceId } from '../source-governance';
 import type { AbstractMcpCategory } from './categories';
 import type { GatewayResult } from './gateway';
+import type { SourceReach } from './source-scope';
 
-/** A Mission Tool Map row as GRIDLOCK sees it: a tool and its category. Renderable rows are connected and usable. */
+/**
+ * A Mission Tool Map row as GRIDLOCK sees it: a tool, its category, and the Source Scope inputs it collects. Renderable
+ * rows are connected and usable.
+ */
 export type CategoryToolRow = {
   key: string; toolId: string; name: string; provider: string; category: AbstractMcpCategory; renderable: boolean; agentIds: string[]; capability?: string;
+  sources?: SourceId[]; reach?: SourceReach;
 };
 
 /** Reads the Mission Tool Map by category. GRIDLOCK finds tools only this way, so servers can change without a code edit. */

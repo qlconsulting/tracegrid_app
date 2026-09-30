@@ -99,6 +99,7 @@ test('the mission intake and the workspace history come from the stored missions
     raw_text_prompt: 'Objective text\nRun it again.\nfront company\nKeel Freight',
     ui_feature_scopes: ['evidence', 'attribution'],
     ui_collection_focus: ['Corporate', 'Social Media', 'News'],
+    ui_source_scope: ['x', 'us-media', 'web'],
   });
   const runs = [
     stored('m1', '2026-09-28T01:00:00.000Z', 'first'), stored('m3', '2026-09-28T03:00:00.000Z', 'third'), stored('m2', '2026-09-28T02:00:00.000Z', 'second'),

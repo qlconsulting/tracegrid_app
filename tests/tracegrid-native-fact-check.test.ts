@@ -187,6 +187,7 @@ test('the Mission Tool Map row carries the declared entry, planned until the con
   assert.deepEqual({ ...planned, capability: planned.capability.split(' Planned: ')[0] }, {
     key: 'native:google_fact_check', toolId: 'tool_native_gfactcheck_09282026_info_integrity', connectionId: '', name: 'Google Fact Check API (Native)', provider: 'native_platform', remoteName: 'fact_check:search_claims', effect: 'read',
     agentIds: ['a3', 'a8'], capability: NATIVE_FACT_CHECK.capability, parameters: 'query, reviewPublisher, maxAgeDays, languageCode', renderable: false, abstractCategory: 'INFORMATION_INTEGRITY',
+    sourceScope: ['us-media', 'foreign-media'], sourceReach: 'direct',
   });
   assert.match(planned.capability, / Planned: an administrator adds Google Fact Check API \(Native\) under Integrations and tests the connection\./);
   const [live] = nativeMapRows(state());

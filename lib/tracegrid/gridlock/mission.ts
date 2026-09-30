@@ -22,7 +22,7 @@ export function missionIntake(record: Pick<StoredRun, 'input' | 'mission'>): Int
     const implied = SOCIAL.includes(source) ? 'Social Media' : SOURCE_FOCUS[source];
     if (implied) focus.add(implied);
   }
-  return { raw_text_prompt: text, ui_feature_scopes: featureIds.filter(id => record.input.features[id]), ui_collection_focus: [...focus] };
+  return { raw_text_prompt: text, ui_feature_scopes: featureIds.filter(id => record.input.features[id]), ui_collection_focus: [...focus], ...(selected.length ? { ui_source_scope: [...selected] } : {}) };
 }
 
 /** The caller's last three missions in this workspace, started before this one and newest first. */
