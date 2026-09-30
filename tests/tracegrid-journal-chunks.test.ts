@@ -56,7 +56,7 @@ test('corruption, missing parts, duplicates and foreign snapshot identities fail
  const encoded=encodeJournalCommit(JSON.stringify(large()),2),manifest=journalManifest(encoded.state)!;
  for(const changed of [encoded.parts.slice(1),[...encoded.parts,encoded.parts[0]],encoded.parts.map((p,i)=>i===0?{...p,value:p.value.slice(0,-1)+'!'}:p)])assert.throws(()=>assembleJournalCommit(manifest,changed));
  assert.throws(()=>assembleJournalCommit({...manifest,commitId:randomUUID()},encoded.parts));assert.throws(()=>journalManifest('chunks-v1:{"parts":[]}'));
- const db=database(),commit=large();await db.journal.append(commit,'conductor-checkpoint');db.rows.find(x=>String(x.Commit_Key).startsWith('runtime-part:'))!.State='corrupt';await assert.rejects(()=>db.journal.head(),/integrity check/);
+ const db=database(),commit=large();await db.journal.append(commit,'conductor-checkpoint');db.rows.find(x=>String(x.Commit_Key).startsWith('runtime-part:'))!.State='corrupt';await assert.rejects(()=>createJournalRecords(db.io).head(),/integrity check/);assert.deepEqual(await db.journal.head(),commit);
 });
 
 test('completion history loads large and legacy records without returning orphan parts',async()=>{
