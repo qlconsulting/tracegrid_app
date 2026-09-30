@@ -34,6 +34,8 @@ NoCodeBackend turned the two `job_id` columns into integer foreign keys to `api_
 
 If the database is unreachable or refuses the key, the call proceeds exactly as it did before coordination existed, and coordination pauses for 60 seconds on that server instance.
 
+Administrators can confirm the mapping in the runtime readiness response (`GET /api/runtime`). `dispatchCoordination.reachable: true` means the granted key opened the database, and `enabledLimits` counts the enabled `provider_limits` rows.
+
 The Data API caches list reads per URL for one to three seconds and writes do not clear that cache. Correctness therefore never rests on a read: the unique keys arbitrate every claim, and the few reads TraceGrid makes add a no-op filter that makes the URL unique. Single-row creates only report a generic error, so claims use the bulk route, whose errors name the refusing key.
 
 ## Enabling a limit
