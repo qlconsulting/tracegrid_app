@@ -67,11 +67,11 @@ test('progressive question suggestions retain the human question, edits and empt
  const first=progressiveIntake(mission());assert.equal(first.description,question);assert.equal(first.name,'war in ukraine');assert.deepEqual(first.searchTargets,[{kind:'thing',value:'war in ukraine'},{kind:'place',value:'ukraine'}]);assert.equal(first.startDate,'');assert.equal(first.endDate,'');assert.equal(first.intake?.qualificationId,undefined);assert.equal(first.intake?.qualification,undefined);
  const edited=humanDraftEdit(first,{...first,name:'My chosen title',searchTargets:[],keywords:[]}),last=progressiveIntake(edited);assert.equal(last.name,'My chosen title');assert.deepEqual(last.searchTargets,[]);assert.deepEqual(last.keywords,[]);assert.equal(last.description,question);
 });
-test('sufficient human prompt input skips intake AI but still performs prompt learning and preserves an owner-bound receipt',async()=>{
+test('sufficient human prompt input skips intake AI, defers learning to mission planning and preserves an owner-bound receipt',async()=>{
  const env=nativeIntakeFixture();let reviews=0,prompts=0;
- const service=createIntakeService(env.store,{review:async()=>{reviews++;throw Error('Redundant intake review');},prompt:async(input,qualified,context)=>{prompts++;assert.equal(input.description,question);assert.equal(qualified.count,4);assert.equal(context.review?.agentId,'a1');assert.equal(context.review?.scope,'agent');assert(context.signal);return prompt;}});
+ const service=createIntakeService(env.store,{review:async()=>{reviews++;throw Error('Redundant intake review');},prompt:async(input,qualified,context)=>{prompts++;assert.equal(input.description,question);assert.equal(qualified.count,4);assert.equal(context.review?.agentId,'a1');assert.equal(context.review?.scope,'agent');assert.equal(context.review?.deferred,'mission-planning');assert(context.signal);return prompt;}});
  const input=mission();input.intake!.qualification={...deterministicReadiness(input),objective:'Forged objective',count:5};
- const id=randomUUID(),result=await service.prepare(administrator,id,'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.readinessMethod,READINESS_METHOD);assert.equal(result.qualification?.count,4);assert.equal(result.qualification?.objective,question);assert.equal(reviews,0);assert.equal(prompts,1);assert.deepEqual(env.state.cognitiveRuns?.map(run=>run.method.family),['intake:prompt']);assert(env.learning.reads.length>=4);
+ const id=randomUUID(),result=await service.prepare(administrator,id,'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.readinessMethod,READINESS_METHOD);assert.equal(result.qualification?.count,4);assert.equal(result.qualification?.objective,question);assert.equal(reviews,0);assert.equal(prompts,1);assert.deepEqual(env.state.cognitiveRuns?.map(run=>run.method.family),['intake:prompt']);assert.equal(env.learning.reads.length,0);
  assert.equal((await service.prepare(administrator,id,'prompt',input)).id,id);assert.equal(prompts,1);assert.equal(env.state.invocations.length,0);assert.equal(env.state.conductorRuns?.length??0,0);
  await assert.rejects(()=>env.store.intakeRead({...administrator,subject:'foreign-owner'},id));
 });
@@ -94,10 +94,10 @@ test('prompt uncertainty keeps the original operation and cannot automatically r
  const id=randomUUID(),input=mission(),first=await service.prepare(administrator,id,'prompt',input);assert.equal(first.status,'indeterminate');assert.equal(first.prompt,undefined);const history=structuredClone(env.learning.entries);
  const again=await service.prepare(administrator,id,'prompt',input);assert.equal(again.id,id);assert.equal(again.status,'indeterminate');assert.equal((await service.prepare(administrator,randomUUID(),'prompt',input)).id,id);assert.equal(calls,1);assert.deepEqual(env.learning.entries,history);assert.equal(env.state.invocations.length,0);
 });
-test('unreadable prompt learning still blocks the fast preparation path before generation',async()=>{
+test('unreadable learning no longer blocks intake preparation; it is read at mission planning',async()=>{
  const env=nativeIntakeFixture();let calls=0;env.learning.read=async()=>{throw Error('Controlled unavailable learning');};
  const service=createIntakeService(env.store,{review:async()=>{throw Error('No redundant review');},prompt:async()=>{calls++;return prompt;}});
- const result=await service.prepare(administrator,randomUUID(),'prompt',mission());assert.equal(result.status,'blocked');assert.match(result.error!,/Both learning tables/);assert.equal(calls,0);assert.equal(env.state.cognitiveRuns?.length??0,0);
+ const result=await service.prepare(administrator,randomUUID(),'prompt',mission());assert.equal(result.status,'completed',result.error);assert.equal(calls,1);assert.equal(env.state.cognitiveRuns?.length,1);
 });
 
 const referenceMission=():Mission=>({...mission(),description:'Review Seattle ferry maintenance on commuter routes.',contentSource:{name:'Ferry reference',kind:'text',inputPurpose:'source-material',text:'Seattle ferry maintenance continues on commuter routes. Transit officials describe the work and service schedule.'},supportingMaterial:'Madrid hospital staff describe new surgical equipment and patient research.'});

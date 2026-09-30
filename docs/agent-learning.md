@@ -1,6 +1,12 @@
 # Mandatory agent learning
 
-All existing execution paths use mandatory learning: stored MCP/API/managed-tool tasks, harmless tests, Mission Conductor plan/briefing generation, and the Mission Conductor's per-agent definition, reasoning, validation and QA stages. Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block dispatch. There is no disable switch.
+All mission execution paths use mandatory learning: stored MCP/API/managed-tool tasks, harmless tests, Mission Conductor plan/briefing generation, and the Mission Conductor's per-agent definition, reasoning, validation and QA stages. Intake preparation defers its learning to mission planning; see [Intake](#intake). Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block dispatch. There is no disable switch.
+
+## Intake
+
+Intake preparation (source review, chat review, cues, prompt and optimize) does not read or publish learning, so it does not wait on the learning tables or block on recorded failures. Each intake run records a review receipt marked deferred to mission planning, and generation accepts that receipt only for intake.
+
+Each intake outcome is still recorded in the journal as pending learning, one record per intake method, so repeated preparation does not grow the journal. When the same user's mission reaches its first Mission Conductor stage, that stage publishes the pending intake records and then runs its complete learning review, which includes them.
 
 ## Storage and methodology identity
 

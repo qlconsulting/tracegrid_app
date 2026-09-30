@@ -29,16 +29,15 @@ function database(){
  const learning=controlledLearning(),store=createDurableStore(journal,learning);return {rows,store,learning};
 }
 
-test('source-review revision acknowledges known schema failures but never arbitrary failures',async()=>{
+test('source review neither reads nor enforces learning at intake; recorded failures stay untouched for mission planning',async()=>{
  const known=['9b79b65289a355d4e02e441638149ade7aae096a67fde597c0504e637c188fa7','96c452d97b0536591c8ae0fa0415ef882e1f0910b31c3af1a3fa70c06be5b0b4'];
  for(const additional of [false,true]){
   const db=database();let calls=0;
   for(const key of [...known,...(additional?['f'.repeat(64)]:[])])db.learning.entries.push({key,agentId:'a1',sourceAgentId:'a1',outcome:'failure',method:{family:'intake:source-review',approach:'Historical review',steps:['Historical output validation'],validation:['Validate response'],contract:{phase:'source-review',version:3},configurationDigest:'historical-configuration',parameterShape:{source:'text'},revisionReason:'',addressesFailures:[]},runId:'historical-run',taskId:'historical-task',missionId:'historical-intake',recordedAt:'2026-09-24T23:57:48.837Z',result:'Source review returned an invalid response schema.',lesson:'Revise the output contract.',status:'failed'});
   const history=structuredClone(db.learning.entries);
-  const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async(value,context)=>{calls++;assert.deepEqual(context.review.matchedFailureKeys,known);return groundSourceReview(modelReview(),value);}});
-  const result=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(result.status,additional?'blocked':'completed');assert.equal(calls,additional?0:1);
-  assert.deepEqual(db.learning.entries.slice(0,history.length),history);
-  if(additional)assert.match(result.error!,/addressing every failure key/);
+  const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async(value,context)=>{calls++;assert.equal(context.review.deferred,'mission-planning');assert.deepEqual(context.review.matchedFailureKeys,[]);return groundSourceReview(modelReview(),value);}});
+  const result=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(result.status,'completed',result.error);assert.equal(calls,1);
+  assert.deepEqual(db.learning.entries,history);assert.deepEqual(db.learning.reads,[]);
  }
 });
 
@@ -86,9 +85,9 @@ test('conversation changes and source adoption invalidate qualification; partial
  const result=groundQualification(qualifiedModel(mission),mission);const prepared={...mission,intake:{...mission.intake!,qualificationId:randomUUID(),qualification:result,prompt:{master:'A controlled master prompt.',task:'A controlled task prompt.',rubric:'A controlled quality rubric.',model:'controlled',generatedAt:new Date().toISOString()}}};
  const edited=humanDraftEdit(prepared,{...prepared,intake:{...prepared.intake,draft:'Focus on accessibility instead.'}});assert.equal(edited.intake?.qualificationId,undefined);assert.equal(edited.intake?.prompt,undefined);assert.notDeepEqual(intakeSnapshot(prepared),intakeSnapshot(edited));
 });
-test('automatic source review uses isolated learning, persists once, stays read-only on duplicates and never qualifies execution',async()=>{
+test('automatic source review defers learning, persists once, stays read-only on duplicates and never qualifies execution',async()=>{
  const db=database();let calls=0;const mission=sourceMission();const service=createIntakeService(db.store,{review:async value=>groundQualification(qualifiedModel(value),value),prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async(value,context)=>{calls++;assert.equal(context.review.agentId,'a1');assert(context.configuration.executionGovernance);return groundSourceReview(modelReview(),value);}});
- const id=randomUUID();const first=await service.prepare(administrator,id,'source-review',mission);assert.equal(first.status,'completed');assert.equal(first.qualification,undefined);assert.equal(first.sourceReview?.count,5);assert(db.learning.reads.includes('a1:success'));assert(db.learning.reads.includes('a1:failure'));assert.equal(db.learning.entries.length,1);
+ const id=randomUUID();const first=await service.prepare(administrator,id,'source-review',mission);assert.equal(first.status,'completed');assert.equal(first.qualification,undefined);assert.equal(first.sourceReview?.count,5);assert.deepEqual(db.learning.reads,[]);assert.equal(db.learning.entries.length,0);assert.equal(db.rows.at(-1)!.state.pendingLearning?.length,1);
  const writes=db.rows.length;const again=await service.prepare(administrator,randomUUID(),'source-review',{...mission,name:'A later human title'});assert.equal(again.id,first.id);assert.equal(calls,1);assert.equal(db.rows.length,writes);await db.store.intakeRead(administrator,id);assert.equal(db.rows.length,writes);
  assert.equal(db.rows.at(-1)?.state.invocations.length,0);assert.equal(db.rows.at(-1)?.state.conductorRuns?.length??0,0);
  await assert.rejects(()=>db.store.intakeReady(administrator,{...mission,intake:{axiomEnabled:false,qualificationId:first.id}}),{status:400});
@@ -105,11 +104,11 @@ test('cue previews cannot authorize a mission and stale human input cannot reuse
 });
 test('an uncertain source review cannot be dispatched again by a fresh request ID',async()=>{
  const db=database();let calls=0;const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async()=>{calls++;throw Error('Connection interrupted after acceptance');}});
- const first=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(first.status,'indeterminate');const second=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(second.id,first.id);assert.equal(calls,1);assert.equal(db.learning.entries[0].outcome,'failure');
+ const first=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(first.status,'indeterminate');const second=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(second.id,first.id);assert.equal(calls,1);assert.equal(db.rows.at(-1)!.state.pendingLearning![0].outcome,'failure');
 });
-test('unavailable mandatory learning prevents automatic source generation',async()=>{
+test('unavailable learning storage does not hold up automatic source review at intake',async()=>{
  const db=database();db.learning.fail();let calls=0;const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async mission=>{calls++;return groundSourceReview(modelReview(),mission);}});
- assert.equal((await service.prepare(administrator,randomUUID(),'source-review',sourceMission())).status,'blocked');assert.equal(calls,0);
+ assert.equal((await service.prepare(administrator,randomUUID(),'source-review',sourceMission())).status,'completed');assert.equal(calls,1);
 });
 test('native submission uses the qualified human objective rather than a source-proposed description or title',async()=>{
  const db=database();const source=sourceMission();const suggested=applySourcePrefill(source,groundSourceReview(modelReview(),source),randomUUID());

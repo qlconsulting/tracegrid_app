@@ -33,11 +33,12 @@ test('deterministic qualification rejects topics, questions, withdrawn intent, n
  const cleared=humanDraftEdit(mission(),{...mission(),intake:{...mission().intake!,details:{who:''}}});assert.equal(deterministicReadiness(cleared).count,2);assert.equal(deterministicReadiness(cleared).ready,false);
  const forged={...generated,intake:{...generated.intake,qualification:{...deterministicReadiness(mission()),ready:true,count:5}}};assert.equal(deterministicReadiness(forged).ready,false);
 });
-test('a recorded model failure stays recorded and blocks its unchanged method while deterministic launch remains independent',async()=>{
+test('a recorded model failure waits for mission planning instead of blocking intake, and deterministic launch remains independent',async()=>{
  const env=planEnvironment();let calls=0;const service=createIntakeService(env.store,{review:async()=>{calls++;throw new RuntimeFailure('provider_error','Intake review returned an invalid response schema (descriptors:invalid_type). No retry was made.',502);},prompt:async()=>prompt});
- const failed=await service.prepare(owner,randomUUID(),'review',mission());assert.equal(failed.status,'blocked');const failures=structuredClone(env.learning.entries.filter(entry=>entry.outcome==='failure'));assert.equal(failures.length,1);
- const ready=await service.prepare(owner,randomUUID(),'qualify',mission());assert.equal(ready.qualification?.ready,true);assert.deepEqual(env.learning.entries.filter(entry=>entry.outcome==='failure'),failures);
- const blocked=await service.prepare(owner,randomUUID(),'review',{...mission(),name:'Changed request'});assert.equal(blocked.status,'blocked');assert.match(blocked.error!,/documented failure/);assert.equal(calls,1);assert.equal(env.calls,0);
+ const pendingFailures=()=>(env.state.pendingLearning??[]).filter(entry=>entry.outcome==='failure');
+ const failed=await service.prepare(owner,randomUUID(),'review',mission());assert.equal(failed.status,'blocked');const failures=structuredClone(pendingFailures());assert.equal(failures.length,1);assert.equal(env.learning.entries.length,0);
+ const ready=await service.prepare(owner,randomUUID(),'qualify',mission());assert.equal(ready.qualification?.ready,true);assert.deepEqual(pendingFailures(),failures);
+ const retried=await service.prepare(owner,randomUUID(),'review',{...mission(),name:'Changed request'});assert.equal(retried.status,'blocked');assert.match(retried.error!,/invalid response schema/);assert.equal(calls,2);assert.equal(env.calls,0);assert.equal(pendingFailures().length,1);
 });
 test('accepted optimization reuses its exact saved readiness and rejects prompt changes, foreign ownership and stale contracts',async()=>{
  const env=planEnvironment();let reviews=0;const service=createIntakeService(env.store,{review:async value=>{reviews++;return deterministicReadiness(value);},prompt:async()=>prompt});const input=mission();const proposal=await service.prepare(owner,randomUUID(),'optimize',input);assert.equal(proposal.status,'completed',proposal.error);
