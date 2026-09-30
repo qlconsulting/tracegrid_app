@@ -23,12 +23,17 @@ export function SourceInput({disabled,onBusyChange,reviewProgress}:{disabled:boo
  useEffect(()=>{onBusyChange(busy);return()=>onBusyChange(false);},[busy,onBusyChange]);
  useEffect(()=>{sequence.current++;setBusy(false);setError('');setRetrieval(null);},[workspace.revision]);
  function change(patch:Partial<Inputs>){
+  const currentInput=sourceInputs(latest.current);
+  if(Object.entries(patch).every(([key,value])=>currentInput[key as keyof Inputs]===value))return;
   sequence.current++;setBusy(false);setError('');setRetrieval(null);
   updateDraft(current=>{
    const previous=sourceInputs(current);if(current.contentSource)cache.current.set(current.contentSource.kind==='url'?current.contentSource.url!:current.contentSource.kind,current.contentSource);
    const next={...previous,...patch};if(Object.prototype.hasOwnProperty.call(patch,'fileName'))cache.current.delete('file');let contentSource:Mission['contentSource'];let supportingMaterial='';
    if(next.tab==='text'&&next.purpose==='source-material'){
-    const prepared=prepareSourceContent(next.text);next.text=prepared.text;supportingMaterial=prepared.text;
+    const prepared=prepareSourceContent(next.text);
+    // Normalize the review copy without removing spaces or newlines being typed.
+    if(prepared.coverage||next.text.length>SOURCE_TEXT_LIMIT)next.text=prepared.text;
+    supportingMaterial=prepared.text;
     const saved=cache.current.get('text');
     if(prepared.text.length>=20)contentSource=saved?.text===prepared.text?saved:{name:'Direct reference',...prepared,kind:'text',extractionMethod:'direct-entry',inputPurpose:'source-material'};
    }

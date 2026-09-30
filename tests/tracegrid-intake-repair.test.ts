@@ -123,6 +123,28 @@ test('malformed success and mismatched saved responses retain the original reque
  await assert.rejects(()=>client.prepare('key','review',draft()),/Lost response/);await assert.rejects(()=>client.prepare('key','review',draft(),true),/did not confirm/);
 });
 
+test('completed prompt and optimization reviews can request more context without a generated artifact',async()=>{
+ for(const operation of ['prompt','optimize'] as const){
+  const db=nativeIntakeFixture();let generations=0,submissions=0;
+  const mission={...structuredClone(emptyMission),description:'Assess ferry maintenance.',intake:{axiomEnabled:operation==='prompt'}};
+  const service=createIntakeService(db.store,{review:async m=>groundQualification({descriptors:{who:null,what:null,when:null,where:null,why:null},objective:null,objectiveQuote:null,answer:'Add an audience, location or timeframe.',chatUpdates:{suggestions:{}}},m),prompt:async()=>{generations++;return prompt;}});
+  const client=createIntakePreparer({polls:0,submit:async(body:any)=>{submissions++;return service.prepare(administrator,body.requestId,body.operation,body.mission);},read:id=>db.store.intakeRead(administrator,id)});
+  const result=await client.prepare(operation,operation,mission);
+  assert.equal(result.status,'completed');assert.equal(result.qualification?.ready,false);assert.equal(result.prompt,undefined);assert(result.qualification!.clarifications.length>0);
+  assert.equal((await client.prepare(operation,operation,mission,true)).id,result.id);assert.equal(submissions,1);assert.equal(generations,0);
+ }
+});
+
+test('ready prompt responses still require both qualification and a valid artifact',async()=>{
+ for(const operation of ['prompt','optimize'] as const)for(const invalid of ['missing-qualification','missing-prompt','malformed-prompt']){
+  const id=randomUUID(),ready={...qualification(draft()),ready:true};
+  const record={...failureResult(id,'completed'),operation,qualification:invalid==='missing-qualification'?undefined:ready,prompt:invalid==='missing-prompt'?undefined:invalid==='malformed-prompt'?{...prompt,master:''}:prompt};
+  let posts=0;const client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{posts++;return record;},read:async()=>record});
+  await assert.rejects(()=>client.prepare(operation,operation,draft()),/did not confirm/);
+  await assert.rejects(()=>client.prepare(operation,operation,draft(),true),/did not confirm/);assert.equal(posts,1);
+ }
+});
+
 test('a missing saved request needs a confirmed lookup then an explicit retry',async()=>{
  let posts=0;const id=randomUUID(),client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{posts++;if(posts===1)throw Error('Uncertain delivery');return failureResult(id,'completed');},read:async()=>{throw new ApiResponseError('Not found',404);}});
  await assert.rejects(()=>client.prepare('key','review',draft()),/Uncertain/);

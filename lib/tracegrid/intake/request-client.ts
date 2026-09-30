@@ -28,9 +28,12 @@ export function createIntakePreparer(dependencies: {
     const record = value as StoredIntakeOperation | null;
     if (!record || record.id !== id || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) || record.operation !== operation || !['running', 'completed', 'blocked', 'indeterminate'].includes(record.status)) throw new Error('The intake response did not confirm this saved request. Check its original result before retrying.');
     if (record.status === 'completed') {
+      const qualification = qualificationSchema.safeParse(record.qualification);
+      const generatesPrompt = operation === 'prompt' || operation === 'optimize';
       const valid = operation === 'source-review' ? sourceReviewSchema.safeParse(record.sourceReview).success
-        : operation === 'prompt' || operation === 'optimize' ? promptArtifactSchema.safeParse(record.prompt).success
-        : qualificationSchema.safeParse(record.qualification).success;
+        : qualification.success && (!generatesPrompt || (qualification.data.ready
+          ? promptArtifactSchema.safeParse(record.prompt).success
+          : record.prompt === undefined));
       if (!valid) throw new Error('The intake response did not confirm a complete saved result. Check its original result before retrying.');
     }
     return record;

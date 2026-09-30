@@ -69,10 +69,10 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   return preparer.current.prepare(preparationKey(operation,snapshot),operation,snapshot,newAttempt);
  }
  useEffect(()=>{
-  if(!ready||disabled||pauseAutomatic||confirmed)return;
+  if(!ready||disabled||pauseAutomatic||busy||confirmed)return;
   const timer=setTimeout(()=>updateDraft(current=>progressiveIntake(cleanGeneratedFields(current)),'system'),150);return()=>clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
- },[previewKey,ready,disabled,pauseAutomatic,confirmed]);
+ },[previewKey,ready,disabled,pauseAutomatic,busy,confirmed]);
  useEffect(()=>{
   if(pauseAutomatic||!ready||disabled||confirmed||text.trim().length<20||text.length>SOURCE_TEXT_LIMIT||review)return;
   let cancelled=false;
