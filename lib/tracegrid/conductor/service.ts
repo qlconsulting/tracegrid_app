@@ -13,8 +13,8 @@ import { SPLIT_OPS_RULE } from '../governance/split-ops';
 import { toolSelectionMandate } from '../governance/execution';
 import { agentContract, handoffFields } from '../agent-contracts';
 import type { liveCommandPage } from '../combatant-command-sites';
-import { providerDefinition } from '../provider-catalog';
 import { nativeMapTool } from '../native-fact-check';
+import { providerDefinition } from '../provider-catalog';
 import { providerAppToolBlocked } from '../result-access';
 import { housekeeping } from '../gridlock/binding';
 import { NATIVE_DOCTRINE_LOOKUP } from '../native-doctrine';
@@ -54,7 +54,7 @@ export function registryCapabilities(state:RuntimeState,extra:string[]=[]) {
   if(!tools.some(tool=>tool.available&&tool.agentIds.some(id=>!['a1','a6','a11'].includes(id))))blockers.push('No connected, available tool can be assigned to an enabled specialist. Check integrations in TraceGrid.');
   return capabilitiesSchema.parse({protocol:PROTOCOL,ready:blockers.length===0,tools,blockers:blockers.slice(0,50)});
 }
-const GRIDLOCK_RULE='GRIDLOCK bound this mission\'s MCP tools by Abstract MCP Category: only tools in the categories it resolved from the intake are listed, primary categories first, and each carries its category. A resolved category with no connected server is a gap, not an invented call. TraceGrid\'s native tools have Mission Tool Map rows too and are bound the same way, including the reference lookups. When the intake selects Source Scope inputs, GRIDLOCK also binds every connected tool whose row lists one of them, and gridlock.sources counts the direct and broad tools for each input.';
+const GRIDLOCK_RULE='GRIDLOCK bound this mission\'s MCP tools by Abstract MCP Category: only tools in the categories it resolved from the intake are listed, primary categories first, and each carries its category. A resolved category with no connected server is a gap, not an invented call. TraceGrid\'s API and native tools have Mission Tool Map rows too and are bound the same way, including the reference lookups. When the intake selects Source Scope inputs, GRIDLOCK also binds every connected tool whose row lists one of them, and gridlock.sources counts the direct and broad tools for each input.';
 type PlanningRow = MissionRouting['rows'][number];
 type ListedRow = { toolId: string; agentIds: readonly string[]; capability?: string; abstractCategory?: PlanningRow['category']; category?: PlanningRow['category']; rank?: number; sourceScope?: PlanningRow['sources']; sources?: PlanningRow['sources']; sourceReach?: PlanningRow['reach']; reach?: PlanningRow['reach'] };
 /** Callers pass either GRIDLOCK's routing object or the Mission Tool Map rows it was built from. */
