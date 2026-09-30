@@ -1,3 +1,4 @@
+import { EQUIBLES_TOOLS, EQUIBLES_ACCOUNT_TOOLS, EQUIBLES_DERIVED_TOOLS, EQUIBLES_PROBE } from '../equibles-provider';
 import { WORLD_MONITOR_TOOLS, WORLD_MONITOR_DERIVED, WORLD_MONITOR_METADATA } from '../worldmonitor-provider';
 import { unauthorizedSources } from '../agent-contracts';
 import { NATIVE_MAP_TOOLS } from '../native-fact-check';
@@ -102,6 +103,13 @@ export function sourceScopeFor(subject: SourceSubject): SourceMapping {
   const name = subject.name || remote;
   if (!remote || housekeeping(remote) || housekeeping(name) || providerAccountTool({ remoteName: remote, title: name })) return { sources: [] };
   const providerId = subject.providerId || serverIdFromKey(subject.key) || NATIVE_MAP_TOOLS.find(tool => tool.key === subject.key)?.providerId;
+  if (providerId === 'equibles-mcp') {
+    if (!EQUIBLES_TOOLS.includes(remote) || EQUIBLES_ACCOUNT_TOOLS.has(remote) || EQUIBLES_DERIVED_TOOLS.has(remote) || remote === EQUIBLES_PROBE || remote === 'GetMarketHolidayCalendar') return { sources: [] };
+    const government = ['GetCftcPositioning', 'GetLatestCftcPositioning', 'SearchCftcMarkets', 'GetGovernmentContracts', 'GetTopGovernmentContractors', 'GetFdaAdvisoryCommitteeMeetings', 'GetCongressionalTrades', 'GetMarketWideCongressionalActivity', 'GetMemberTrades', 'GetMemberNetWorth', 'SearchCongressMembers', 'GetFinancialStatement', 'GetFinancialFact', 'CompareFinancialFact', 'GetFormDOfferings', 'GetForm144ProposedSales', 'GetInsiderTransactions', 'GetFundNcenReports', 'GetInvestmentAdviser', 'SearchInvestmentAdvisers'];
+    if (government.includes(remote)) return { sources: ['us-government'], reach: 'direct' };
+    if (['ListFilings', 'SearchDocument', 'SearchDocuments', 'ReadDocumentLines'].includes(remote)) return { sources: ordered(['intelligence', 'us-government']), reach: 'direct' };
+    return { sources: ['intelligence'], reach: 'direct' };
+  }
   if (providerId === 'worldmonitor') {
     if (!WORLD_MONITOR_TOOLS.includes(remote) || WORLD_MONITOR_DERIVED.has(remote) || WORLD_MONITOR_METADATA.has(remote) || remote.startsWith('search_flight')) return { sources: [] };
     if (remote === 'list_x_feed') return { sources: ['x'], reach: 'direct' };

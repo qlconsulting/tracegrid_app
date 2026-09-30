@@ -1,3 +1,4 @@
+import { equiblesEvidenceReady } from './equibles-provider';
 import { worldMonitorConnection, WORLD_MONITOR_ON_DEMAND, worldMonitorEvidenceReady } from './worldmonitor-provider';
 import { reapEvidenceReady } from './reap-provider';
 import { assertResearchOperation, constrainResearchTool, fixedResearchEffect, reviewedResearchProvider } from './reviewed-research-mcp';
@@ -54,6 +55,7 @@ export function mediaApprovalRequired(connection:Connection,tool:ToolDefinition,
 }
 /** Job acknowledgements and pending/failed jobs are operational results, never collected media. */
 export function mediaEvidenceReady(connection:Connection,tool:ToolDefinition,args:JsonObject,data:unknown):boolean {
+  const equiblesReady=equiblesEvidenceReady(connection,tool,data);if(equiblesReady!==undefined)return equiblesReady;
   const worldMonitorReady=worldMonitorEvidenceReady(connection,tool,args,data);if(worldMonitorReady!==undefined)return worldMonitorReady;
   const reapReady=reapEvidenceReady(connection,tool.remoteName,data);if(reapReady!==undefined)return reapReady;
   if(!tubeOnConnection(connection))return true;

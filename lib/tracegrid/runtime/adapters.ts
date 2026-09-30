@@ -1,3 +1,4 @@
+import { equiblesConnection, equiblesProtocolFailure, assertEquiblesProbe, assertEquiblesResult, EQUIBLES_PROBE } from '../equibles-provider';
 import { WORLD_MONITOR_ACCOUNT_RESOURCE, worldMonitorConnection, worldMonitorProtocolFailure, assertWorldMonitorAccount, assertWorldMonitorResult } from '../worldmonitor-provider';
 import { reviewedResearchProvider, redactResearchAccountData } from '../reviewed-research-mcp';
 import { blitzReelsConnection, BLITZREELS_ACCOUNT_PROBE, BLITZREELS_PROBE_ARGUMENTS, mcpCatalogProvider } from '../blitzreels-provider';
@@ -60,6 +61,7 @@ export function createAdapters(options: {
       return await deadline(operation(client, credential.secretValues), operationMs);
     } catch (error) {
       if (error instanceof RuntimeFailure) throw error;
+      if (equiblesConnection(connection)) { const failure = equiblesProtocolFailure(error); if (failure) throw failure; }
       if (worldMonitorConnection(connection)) { const failure = worldMonitorProtocolFailure(error); if (failure) throw failure; }
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
@@ -90,6 +92,7 @@ export function createAdapters(options: {
         if (sanitize(tool.name, secrets) !== tool.name) throw new RuntimeFailure("tool_unavailable", "The remote tool catalog contains credential data.");
         const inputSchema = sanitizeInputSchema(tool.inputSchema, secrets) as JsonObject;
         let available = digest(inputSchema) === digest(tool.inputSchema);
+        if (equiblesConnection(connection) && (tool.annotations?.readOnlyHint !== true || tool.annotations?.destructiveHint === true)) available = false;
         try { compileInputContract(inputSchema); } catch { available = false; }
         if (providerAppToolBlocked(connection.providerId, tool.name, `${tool.title ?? ''} ${tool.description ?? ''}`)) available = false;
         const title = String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160);
@@ -108,6 +111,13 @@ export function createAdapters(options: {
   const mcp: ToolAdapter = {
     check: connection => withMcp(connection, async (client, secrets) => {
       const tools = await discover(client, connection, secrets);
+      if (equiblesConnection(connection)) {
+        const probe = tools.find(tool => tool.remoteName === EQUIBLES_PROBE && tool.available && tool.effect === 'read');
+        if (!probe) throw new RuntimeFailure('tool_unavailable', 'Equibles did not expose its reviewed market-status check.', 409);
+        validateArguments(probe.inputSchema, {});
+        await options.vault.resolve(directProviderConnection(connection).credential);
+        assertEquiblesProbe(await client.callTool({ name: EQUIBLES_PROBE, arguments: {} }, undefined, { timeout: 10000 }));
+      }
       if (worldMonitorConnection(connection)) {
         if (!tools.some(tool => tool.available)) throw new RuntimeFailure('tool_unavailable', 'World Monitor did not expose any usable reviewed tools.', 409);
         await options.vault.resolve(directProviderConnection(connection).credential);
@@ -147,6 +157,7 @@ export function createAdapters(options: {
       await options.vault.resolve(directProviderConnection(connection).credential);
       await permit.beforeDispatch();
       const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
+      if (equiblesConnection(connection)) assertEquiblesResult(result);
       if (worldMonitorConnection(connection)) assertWorldMonitorResult(result);
       if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
       return { data: redactResearchAccountData(connection, result, permit.administrator === true), secretValues: secrets, executedSchemaDigest: actual.schemaDigest, ...(providerAccountTool(actual) ? {administratorOnly:true as const} : {}) };
