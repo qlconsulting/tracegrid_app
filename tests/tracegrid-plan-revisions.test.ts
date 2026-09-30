@@ -64,14 +64,16 @@ test('a source quotation cannot authorize requirements and a rejected proposal i
   const view=await say(env,id,'Explain the proposal.');assert.deepEqual(env.state.conductorRuns![0].input,before);assert.equal(view.planReview!.revision,1);assert.equal(view.planReview!.pending?.kind,'clarification');assert.equal(env.state.conductorRuns![0].ownerRevisions,undefined);await assert.rejects(()=>acceptReview(env,id),{status:409});assert.equal(env.calls,0);
 });
 
-test('failed replies permit fresh owner requests, retain failure learning and never replay old commands',async()=>{
+test('failed replies permit fresh owner requests, keep their failure outcome for agent assignment and never replay old commands',async()=>{
   let attempts=0;
   const env=planEnvironment((phase,payload)=>{if(phase==='plan-review'){if(++attempts===1)throw new RuntimeFailure('provider_error','A controlled model failure.',502);return twitterRevision(payload);}});
   const id=await beginReview(env),old=(await toReview(env,id)).planReview!,command=randomUUID();
   const failed=await env.service.discuss(ownerCaller,id,command,old.revision,old.digest,twitterRequest,owner);assert.equal(failed.planReview!.pending?.kind,'generation-failed');assert.equal(failed.planReview!.pending?.request,twitterRequest);await assert.rejects(()=>acceptReview(env,id),{status:409});
   const count=env.generations.length,before=digest(env.rows);await env.service.discuss(ownerCaller,id,command,old.revision,old.digest,twitterRequest,owner);assert.equal(env.generations.length,count);assert.equal(digest(env.rows),before);
   const retried=await say(env,id,twitterRequest);assert.equal(retried.planReview!.revision,2);assert.equal(retried.planReview!.pending,undefined);assert.equal(attempts,2);assert.equal(env.calls,0);
-  const receipts=env.state.cognitiveRuns!.filter(item=>item.method.family==='conductor:plan-review');assert.deepEqual(receipts.map(item=>item.status),['failed','succeeded']);assert(receipts.every(item=>item.review.failurePolicy==='owner-discussion'));assert(receipts[1].review.failureCount>0);
+  const receipts=env.state.cognitiveRuns!.filter(item=>item.method.family==='conductor:plan-review');assert.deepEqual(receipts.map(item=>item.status),['failed','succeeded']);assert(receipts.every(item=>item.review.deferred==='mission-execution'&&!item.review.reviewedAt),'plan review references no learning');assert.deepEqual(env.learning.reads,[]);
+  assert(env.state.pendingLearning?.some(entry=>entry.runId===receipts[0].id&&entry.outcome==='failure'),'the failed reply waits for agent assignment');
+  await acceptReview(env,id);await env.service.advance(ownerCaller,id,randomUUID());assert.equal(env.calls,0);
   await assert.rejects(()=>reviewMethod(env.learning,'a1',receipts[0].method,'agent'),{code:'learning_conflict'});
   await assert.rejects(()=>env.store.runCognitive('a1',id,receipts[0].method,owner,async()=>{throw Error('Must not generate outside owner discussion');}),{code:'learning_conflict'});
 });

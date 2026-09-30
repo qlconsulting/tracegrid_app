@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
-import { deferredIntakeEntry, deferredLearningReview, learningEntry, machinePublication, INTAKE_LEARNING_DEFERRAL, type CognitiveRun, type Methodology } from '../lib/tracegrid/runtime/learning';
+import { deferredIntakeEntry, deferredLearningReview, learningEntry, machinePublication, LEARNING_DEFERRAL, type CognitiveRun, type Methodology } from '../lib/tracegrid/runtime/learning';
+import { conductorClients } from '../lib/tracegrid/conductor/clients';
 import type { Commit, Journal, RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 import { digest } from '../lib/tracegrid/runtime/validation';
 import { generateIntakeReview } from '../lib/tracegrid/ai';
@@ -39,7 +40,7 @@ test('intake generation neither reads nor publishes learning, and repeated metho
   }
   assert.deepEqual(db.learning.reads, []);
   assert.equal(db.learning.entries.length, 0);
-  assert(reviews.every(review => (review as { deferred?: string }).deferred === INTAKE_LEARNING_DEFERRAL));
+  assert(reviews.every(review => (review as { deferred?: string }).deferred === LEARNING_DEFERRAL));
   const pending = db.state.pendingLearning ?? [];
   assert.equal(pending.length, 1, 'identical intake methods coalesce into one pending record');
   assert(pending[0].missionId.startsWith('intake:'));
@@ -121,10 +122,16 @@ test('the learning storage boundary lets a mission handler save its user\'s inta
   }
 });
 
-test('mission stages still refuse a deferred review; only intake may run on one', async () => {
+test('only intake, planning and plan review may run on a deferred receipt, and none of them carries learning into a prompt', async () => {
   const deferred = deferredLearningReview('a1', full());
   await assert.rejects(generateIntakeReview(structuredClone(emptyMission), { review: deferred, configuration: {}, agents: [], evidence: [] }), /Mandatory learning review is missing/);
-  const ai = readFileSync('lib/tracegrid/ai.ts', 'utf8');
-  assert.match(ai, /const learningDeferred = Boolean\(context\?\.intakeCapabilities\) && context\?\.review\?\.deferred === INTAKE_LEARNING_DEFERRAL;/);
-  assert.match(readFileSync('lib/tracegrid/conductor/clients.ts', 'utf8'), /if\(!context\.review\.reviewedAt\)throw new RuntimeFailure\('learning_unavailable'/);
+  const stage = (phase: 'plan' | 'validate') => conductorClients.generate(phase, {}, { review: deferred, configuration: {} } as unknown as Parameters<typeof conductorClients.generate>[2]);
+  await assert.rejects(stage('validate'), /mandatory learning review/, 'execution phases require a completed review');
+  await assert.rejects(stage('plan'), (error: Error) => !/learning/i.test(error.message), 'planning accepts the deferred receipt');
+  const ai = readFileSync('lib/tracegrid/ai.ts', 'utf8'), clients = readFileSync('lib/tracegrid/conductor/clients.ts', 'utf8');
+  assert.match(ai, /\$\{learningDeferred \? '' : `MANDATORY LEARNING REVIEW:/, 'intake prompts carry no learning text');
+  assert.match(clients, /\.\.\.\(learningDeferred\?\{\}:\{mandatoryLearning:context\.review\}\)/);
+  assert.match(clients, /\.\.\.\(context\.review\.deferred===LEARNING_DEFERRAL\?\{\}:\{reasoning:\{learning:context\.review\}\}\)/);
+  assert.doesNotMatch(readFileSync('lib/tracegrid/intake/axiom.ts', 'utf8'), /learning:context\.review/);
+  assert.doesNotMatch(readFileSync('lib/tracegrid/intake/service.ts', 'utf8'), /learningMethod|Success and Failure learning/);
 });

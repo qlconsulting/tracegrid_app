@@ -47,7 +47,7 @@ function assertRequiredRefract(context:CognitiveContext) {
 }
 function environment(options:{phase?:(phase:Phase,payload:any,context:CognitiveContext)=>unknown;dispatch?:()=>Promise<void>;output?:unknown;blockers?:string[]}={}) {
   const db=database();let calls=0;const generations:{phase:string;agentId:string;context:CognitiveContext}[]=[];
-  const clients:ConductorClients={blockers:()=>options.blockers??[],async artifacts(context){assertRequiredRefract(context);generations.push({phase:'specify',agentId:context.agent.id,context});assert(context.review.reviewedAt);assert.notEqual(context.agent.id,'a1','The Conductor foundation must never be regenerated');assert.equal(context.delegationCatalog,undefined);const now=new Date().toISOString();return {system:`System for ${context.agent.id}: ${context.agent.task}`,doctrine:`Doctrine only for ${context.agent.id}`,spec:`Spec for ${context.agent.id}; ${context.input.missionRequest.objective}`,model:'controlled',generatedAt:now,appliedAt:now};},async generate(phase,payload:any,context){assertRequiredRefract(context);generations.push({phase,agentId:context.agent.id,context});assert(context.configuration.runArtifacts);assert(context.review.reviewedAt);if(context.agent.id==='a1'){assert.equal(context.agent.toolIds.length,0);assert(context.delegationCatalog?.tools.some(tool=>tool.agentIds.includes('agent-1')),'Conductor must receive eligible delegation pairs despite having no direct collection tools');assert(context.configuration.lockedFoundation);}const override=options.phase?.(phase,payload,context);if(override!==undefined)return override;
+  const clients:ConductorClients={blockers:()=>options.blockers??[],async artifacts(context){assertRequiredRefract(context);generations.push({phase:'specify',agentId:context.agent.id,context});assert(context.agent.id==='a2'?context.review.deferred==='mission-execution'&&!context.review.reviewedAt:context.review.reviewedAt,'Learning starts at agent assignment: only the Planning Agent is defined before it');assert.notEqual(context.agent.id,'a1','The Conductor foundation must never be regenerated');assert.equal(context.delegationCatalog,undefined);const now=new Date().toISOString();return {system:`System for ${context.agent.id}: ${context.agent.task}`,doctrine:`Doctrine only for ${context.agent.id}`,spec:`Spec for ${context.agent.id}; ${context.input.missionRequest.objective}`,model:'controlled',generatedAt:now,appliedAt:now};},async generate(phase,payload:any,context){assertRequiredRefract(context);generations.push({phase,agentId:context.agent.id,context});assert(context.configuration.runArtifacts);assert(phase==='plan'||phase==='plan-review'?context.review.deferred==='mission-execution'&&!context.review.reviewedAt:context.review.reviewedAt,'Planning and plan review run before learning starts; every later phase has a completed review');if(context.agent.id==='a1'){assert.equal(context.agent.toolIds.length,0);assert(context.delegationCatalog?.tools.some(tool=>tool.agentIds.includes('agent-1')),'Conductor must receive eligible delegation pairs despite having no direct collection tools');assert(context.configuration.lockedFoundation);}const override=options.phase?.(phase,payload,context);if(override!==undefined)return override;
     if(phase==='plan')return {tasks:[{agentId:'agent-1',toolId:db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]};
     if(phase==='arguments')return {arguments:{query:input.missionRequest.objective}};
     if(phase==='validate')return {passed:true,findings:payload.evidence.map((item:any)=>({evidenceId:item.id,relevant:true,quote:source.text,sourceUrl:source.url,sourceCategory:'web',publishedAt:source.publishedAt,publishedAtQuote:source.publishedAt,governance:{claim:source.text,sourceWeight:'Moderate',weightingRationale:'The original report directly documents its own program announcement; independent operational verification is not available.',evidenceStatus:'Validated',independenceStatus:'Unknown',validationStatus:'Validated',confidenceContribution:'Slightly Increases'}})),issues:[]};
@@ -141,8 +141,13 @@ test('revoked grants immediately before dispatch block the request and preserve 
   const run=await runAcceptedMission(env,randomUUID(),'revoked-grant',input);assert.equal(run.status,'blocked');assert.equal(env.calls,0);assert(run.blockers.some(message=>/grant|permissions/.test(message)));
 });
 
-test('mandatory learning failure blocks AxiomForge and provider execution',async()=>{
-  const env=environment();env.db.learning.fail();const run=await env.service.submit(caller,randomUUID(),'failed-learning',input);assert.equal(run.status,'blocked');assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),/learning/i);
+test('unavailable learning storage no longer holds up planning; it stops the mission at agent assignment before any provider call',async()=>{
+  const env=environment();env.db.learning.fail();const run=await env.service.submit(caller,randomUUID(),'failed-learning',input);
+  assert.equal(run.status,'planning','planning completes without the learning tables');assert.equal(env.calls,0);assert(env.generations.some(item=>item.phase==='plan'));assert.deepEqual(env.db.learning.reads,[]);
+  const service=interactive(env),review=(await service.view(localCaller,run.id)).planReview!;
+  await env.store.conductorAcceptPlan(localCaller,run.id,randomUUID(),review.revision,review.digest,administrator);
+  const stopped=await service.advance(localCaller,run.id,randomUUID());
+  assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,0);
 });
 
 test('a planner can report missing collection tools without inventing a task',async()=>{
@@ -150,8 +155,9 @@ test('a planner can report missing collection tools without inventing a task',as
   const run=await env.service.submit(caller,randomUUID(),'no-valid-plan',input);assert.equal(run.status,'planning');assert.equal(env.calls,0);assert.equal(env.db.state.conductorRuns![0].taskIds.length,0);assert.match(env.db.state.conductorRuns![0].workflow!.review!.plan.blockers.join(' '),/No authorized tool/);
 });
 
-test('invented assignments and malformed tool arguments enter the responsible agent’s Failure learning',async()=>{
-  const planner=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'invented-agent',toolId:'invented-tool',task:'Collect the requested scoped records.',sources:['web']}],gaps:[],blockers:[]}:undefined});assert.equal((await planner.service.submit(caller,randomUUID(),'bad-assignment',input)).status,'blocked');assert.equal(planner.calls,0);assert(planner.db.learning.entries.some(entry=>entry.agentId==='a1'&&entry.outcome==='failure'));
+test('an invented assignment is kept for agent assignment and malformed tool arguments enter the responsible agent’s Failure learning',async()=>{
+  const planner=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'invented-agent',toolId:'invented-tool',task:'Collect the requested scoped records.',sources:['web']}],gaps:[],blockers:[]}:undefined});assert.equal((await planner.service.submit(caller,randomUUID(),'bad-assignment',input)).status,'blocked');assert.equal(planner.calls,0);
+  assert.deepEqual(planner.db.learning.entries,[],'planning saves no learning');assert(planner.db.state.pendingLearning?.some(entry=>entry.agentId==='a1'&&entry.outcome==='failure'),'the planning failure waits for agent assignment');
   const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await runAcceptedMission(specialist,randomUUID(),'bad-arguments',input)).status,'blocked');assert.equal(specialist.calls,0);assert(specialist.db.learning.entries.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));
 });
 
@@ -483,7 +489,7 @@ test('verified pre-dispatch planning pauses recover the saved draft but unknown 
   const resumed=await service.advance(localCaller,id,randomUUID());
   assert.equal(resumed.step,'plan-review');assert.equal(resumed.execution,'plan-review');
   assert.deepEqual(env.generations.map(item=>`${item.agentId}:${item.phase}`),['a2:specify','a2:plan','a1:plan']);
-  const review=env.db.state.cognitiveRuns!.at(-1)!;assert.equal(review.status,'succeeded');assert(review.method.revisionReason.includes('separate durable steps'));assert.equal(review.method.addressesFailures.length,1);
+  const review=env.db.state.cognitiveRuns!.at(-1)!;assert.equal(review.status,'succeeded');assert.equal(review.review.deferred,'mission-execution','planning resumes without consulting the recorded pause');assert.equal(review.method.revisionReason,'');assert.deepEqual(review.method.addressesFailures,[]);
   assert.equal(resumed.planningRevisions[0].previousBlockers[0],LEGACY_STEP_NOT_STARTED);
 });
 
@@ -648,23 +654,28 @@ test('unavailable pinned foundation blocks an existing mission before another mo
   assert.match(stopped.run.blockers.join(' '),/foundation/);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
 });
 
-test('intake outcomes wait for the mission; its first Mission Conductor stage saves them, then runs the full review that includes them',async()=>{
+test('learning starts at agent assignment: intake, mission launch, planning and plan review reference none, then recorded outcomes are saved before the full review',async()=>{
   const env=environment(),learning=env.db.learning,events:string[]=[];
   const append=learning.append.bind(learning),read=learning.read.bind(learning);
   learning.append=async(entry:LearningEntry)=>{const machine=machineCaller();if(machine&&!machinePublication(env.db.state,entry,machine.subject))throw new RuntimeFailure('permission_denied','Learning publication is limited to this caller’s assigned mission agents.',403);events.push(entry.missionId.startsWith('intake:')?'save intake':'save mission');return append(entry);};
   learning.read=async(agentId,outcome,signal)=>{events.push(`read ${agentId} ${outcome}`);return read(agentId,outcome,signal);};
   const intake={family:'intake:review',approach:'Controlled intake preparation',steps:['Read supplied text'],validation:['Retain source quotes'],contract:{phase:'review',version:1},parameterShape:{},revisionReason:'',addressesFailures:[]};
   await env.db.store.runCognitive('a1',`intake:${randomUUID()}`,intake,administrator,async()=>({ok:true}));
-  assert.deepEqual(events,[],'intake neither reads nor saves learning');
   const mine=env.db.state.pendingLearning![0];
   env.db.state.cognitiveRuns!.push({...structuredClone(env.db.state.cognitiveRuns!.at(-1)!),id:'other-run',subject:'another-user',missionId:'intake:other'});
   env.db.state.pendingLearning!.push({...structuredClone(mine),runId:'other-run',taskId:'other-run',missionId:'intake:other'});
-  const id=await beginLocal(env);
-  await withConductorScope(localCaller,()=>interactive(env).advance(localCaller,id,randomUUID()));
-  assert.equal(events[0],'save intake','the intake outcome is saved when the mission reaches its first Mission Conductor stage');
-  assert(events.indexOf('read a1 success')>0&&events.indexOf('read a1 failure')>0,'the full review runs after the save');
-  assert(learning.entries.some(entry=>entry.runId===mine.runId));
+  const id=await beginLocal(env),service=interactive(env),step=()=>withConductorScope(localCaller,()=>service.advance(localCaller,id,randomUUID()));
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<8&&view.execution==='ready';index++)view=await step();
+  assert.equal(view.execution,'plan-review');
+  assert.deepEqual(events,[],'intake, mission launch, planning and plan review neither read nor save learning');
+  assert(env.generations.some(item=>item.phase==='plan'),'planning ran');
+  const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);
+  view=await step();
+  assert(events.includes('save intake')&&events.includes('save mission'),'agent assignment saves the recorded outcomes');
+  assert.equal(events.filter(event=>event.startsWith('read')).length,0,'the save comes before any learning read');
   assert.deepEqual(env.db.state.pendingLearning!.map(entry=>entry.missionId),['intake:other'],'another user’s intake outcome waits for that user’s mission');
-  const stage=env.db.state.cognitiveRuns!.find(run=>run.missionId===id&&run.method.family==='conductor:foundation')!;
-  assert.equal(stage.review.successCount,1,'the first stage’s review includes the saved intake outcome');
+  view=await step();
+  const saved=env.db.state.conductorRuns!.find(record=>record.run.id===id)!.learningReview;
+  assert.equal(saved?.status,'completed');assert(saved!.outcomes!.success.some(entry=>entry.runId===mine.runId),'the full learning review includes the saved intake outcome');
 });

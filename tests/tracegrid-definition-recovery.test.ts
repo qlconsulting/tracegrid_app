@@ -15,9 +15,10 @@ const failure:LearningEntry={
  method:{family:'conductor:specify',approach:'Perform specify within the submitted source and feature scope',steps:['Review the assigned Success and Failure tables','Apply the agent definition and perform specify','Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:'tracegrid-conductor-v1',phase:'specify',version:6},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],configurationDigest:'f56c438765f3d21bf041aabd840098a4fdf1694481a7ae1a092cfde535f1c24e'},
 };
 
+// Missions created before the post-plan learning policy still review learning while the planner is prepared.
 async function blockedPreparation() {
  const env=planEnvironment();env.learning.entries.push(structuredClone(failure));
- const id=await beginReview(env);const view=await toReview(env,id);
+ const id=await beginReview(env);env.state.conductorRuns!.find(r=>r.run.id===id)!.workflow!.learningPolicy=undefined;const view=await toReview(env,id);
  assert.equal(view.run.status,'blocked');assert.deepEqual(view.run.blockers,[LEARNING_REVISION_REQUIRED]);
  assert.equal(env.generations.length,0);assert.equal(env.calls,0);
  return {env,id,view};
@@ -31,6 +32,15 @@ test('the historical definition revision passes learning with a changed procedur
  const unknown={...failure,key:'f'.repeat(64)};assert.equal(reviewedDefinitionRevision([failure,unknown]),undefined);learning.entries.push(unknown);
  await assert.rejects(reviewMethod(learning,'a2',method),/addressing every failure key/);
  assert.equal(learning.entries.length,2);
+});
+
+test('a recorded planner failure no longer stops preparation, because the Planning Agent is defined before learning starts',async()=>{
+ const env=planEnvironment();env.learning.entries.push(structuredClone(failure));
+ const id=await beginReview(env);const view=await toReview(env,id);
+ assert.equal(view.execution,'plan-review');assert.deepEqual(env.learning.reads,[]);assert.equal(env.calls,0);
+ const definition=env.state.cognitiveRuns!.find(r=>r.missionId===id&&r.agentId==='a2'&&r.method.family==='conductor:specify')!;
+ assert.equal(definition.status,'succeeded');assert.equal(definition.review.deferred,'mission-execution');assert.deepEqual(definition.method.addressesFailures,[]);
+ assert.deepEqual(env.learning.entries,[failure],'the historical failure is untouched and nothing is saved before agent assignment');
 });
 
 test('resume preserves completed preparation, makes one planner definition and stops at human acceptance',async()=>{
