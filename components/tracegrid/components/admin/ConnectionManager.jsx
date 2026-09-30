@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { mcpBrowserOAuth } from '@/lib/tracegrid/mcp-oauth-providers';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
@@ -30,6 +31,12 @@ const ConnectionManager = () => {
   const pendingFunction = tools.some(tool => tool.source === 'declared-mcp-function' && !tool.available);
   const canConfigure = readiness?.canConfigure === true;
   const canKeepToken = persisted?.kind === 'mcp' && persisted.credential.kind === 'oauth' && persisted.credential.hasAccessToken && persisted.endpoint === draft.endpoint.trim();
+  useEffect(() => {
+    if (!canConfigure) return;
+    const refresh = () => { runtime.refresh().catch(() => undefined); };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [canConfigure, runtime.refresh]);
 
   async function run(command) {
     setBusy(true);
@@ -99,7 +106,8 @@ const ConnectionManager = () => {
                 {persisted?.error && <p className="mt-2 text-xs text-amber-300">{persisted.error}</p>}
               </div>
             </div>
-            {(directAuth || persisted?.credential.kind === 'worker') ? <button type="button" disabled={busy || !canConfigure} onClick={() => run({ action: 'check', connectionId: selected.id })} className="rounded-lg border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{pendingFunction ? 'Inspect function' : 'Test Connection'}</button> : <button type="button" disabled={busy || !canConfigure} onClick={configure} className="px-3 py-2 rounded-lg text-xs font-medium text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 transition-colors"><SafeIcon name="Settings" size={13} className="inline mr-1.5" />{isConfigured ? 'Hide Connection' : 'Configure Connection'}</button>}
+            <div className="flex flex-wrap gap-2">{mcpBrowserOAuth(persisted?.providerId) && <a href={`/mcp/authorize?providerId=${encodeURIComponent(persisted.providerId)}`} target="_blank" rel="noopener noreferrer" className="rounded-md bg-cyan-600 px-3 py-2 text-xs text-white">Connect with OAuth</a>}
+            {(directAuth || persisted?.credential.kind === 'worker') ? <button type="button" disabled={busy || !canConfigure} onClick={() => run({ action: 'check', connectionId: selected.id })} className="rounded-lg border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{pendingFunction ? 'Inspect function' : 'Test Connection'}</button> : <button type="button" disabled={busy || !canConfigure} onClick={configure} className="px-3 py-2 rounded-lg text-xs font-medium text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 transition-colors"><SafeIcon name="Settings" size={13} className="inline mr-1.5" />{isConfigured ? 'Hide Connection' : 'Configure Connection'}</button>}</div>
           </div>
           {isConfigured && <form onSubmit={saveConnection} autoComplete="off">
             <fieldset disabled={!canConfigure || busy} className="p-5 border-b border-slate-800 bg-slate-950/20 grid grid-cols-1 md:grid-cols-2 gap-4">

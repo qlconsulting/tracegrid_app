@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import { runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
+import { mcpBrowserOAuth } from '@/lib/tracegrid/mcp-oauth-providers';
 import { type ProviderDefinition } from '@/lib/tracegrid/provider-catalog';
 import { credentialGroup, type ProviderCredentialStatus } from '@/lib/tracegrid/provider-credential-status';
 import type { Connection } from '@/lib/tracegrid/runtime/contracts';
@@ -81,7 +82,7 @@ export default function ProviderIntegrations() {
           {item.connection?.lastCheckedAt && <p className="mt-2 text-xs text-slate-500">Last connection test: {new Date(item.connection.lastCheckedAt).toLocaleString()}</p>}
           {item.connection?.error && item.connection.lastCheckedAt && <p className="mt-2 text-xs text-amber-200">Previous check: {item.connection.error}</p>}
           {item.connection && <p className="mt-1 text-xs text-slate-500">{item.toolCount} current tool contracts · allocation is handled during mission preparation</p>}
-          <div className="mt-3 flex items-center gap-4"><button type="button" disabled={Boolean(busy) || Boolean(item.connection && (!status.canTest || !item.connection.enabled))} onClick={() => run(item)} className="rounded-md border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{busy === item.id ? 'Working…' : item.connection ? item.checkLabel ?? 'Test connection' : 'Add connection'}</button><a href={item.docs} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:text-slate-200">Provider docs</a></div>
+          <div className="mt-3 flex flex-wrap items-center gap-4">{mcpBrowserOAuth(item.id) && <a href={`/mcp/authorize?providerId=${encodeURIComponent(item.id)}`} target="_blank" rel="noopener noreferrer" className="rounded-md bg-cyan-600 px-3 py-2 text-xs text-white">Connect with OAuth</a>}<button type="button" disabled={Boolean(busy) || Boolean(item.connection && (!status.canTest || !item.connection.enabled))} onClick={() => run(item)} className="rounded-md border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{busy === item.id ? 'Working…' : item.connection ? item.checkLabel ?? 'Test connection' : 'Add connection'}</button><a href={item.docs} target="_blank" rel="noreferrer" className="text-xs text-slate-400 hover:text-slate-200">Provider docs</a></div>
         </section>;
       })}</div>
       {pending.length > 0 && <section className="rounded-lg border border-slate-800 p-4"><h3 className="text-sm font-medium text-white">Other granted secrets · no matching connection</h3><p className="mt-2 text-xs leading-5 text-slate-400">These exact aliases are granted to this app but have no reviewed mapping in this catalog. They do not satisfy another provider’s credential requirement.</p><ul className="mt-3 space-y-1 break-all font-mono text-xs text-slate-300">{pending.map(alias => <li key={alias}>{alias}</li>)}</ul></section>}

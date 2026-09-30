@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthorizationFrame } from "@/components/tracegrid/authorization-screen";
 import { AUTHORIZED_EMAIL } from "@/lib/tracegrid/access-policy";
+import { mcpOAuthSignInReturn } from '@/lib/tracegrid/mcp-oauth-providers';
 import { OAUTH_ERROR_MESSAGES } from "@/lib/tracegrid/oauth-policy";
 import {
   sendCodeAction,
@@ -80,7 +81,7 @@ export default function LoginPage() {
         const result = await pollRelayResultAction(nonce);
         if (cancelled) return true;
         if (result.success) {
-          window.location.href = "/";
+          window.location.href = mcpOAuthSignInReturn(new URLSearchParams(window.location.search).get('from'));
           return true;
         }
         if (result.error) {
