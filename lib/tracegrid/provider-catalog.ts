@@ -1,5 +1,4 @@
-import { EQUIBLES_TOOLS, EQUIBLES_BLOCKED_TOOLS } from './equibles-provider';
-import { WORLD_MONITOR_TOOLS } from './worldmonitor-provider';
+import { EQUIBLES_TOOLS, EQUIBLES_BLOCKED_TOOLS, WORLD_MONITOR_TOOLS } from './research-provider-metadata';
 import { reapApiTools, REAP_MCP_READS } from './reap-provider';
 import legisSchemas from './provider-contracts/legis-mcp.json';
 import { businessApiTools, BRIGHT_DATA_TOOLS, TAVILY_TOOLS, VALUE_ADD_VC_TOOLS, connectSafelySearchTool } from './business-provider-contracts';

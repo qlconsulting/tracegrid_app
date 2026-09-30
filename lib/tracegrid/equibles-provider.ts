@@ -2,13 +2,8 @@ import contracts from './provider-contracts/equibles-mcp.json';
 import { RuntimeFailure, type Connection, type JsonObject, type ToolDefinition } from './runtime/contracts';
 import { compileInputContract } from './runtime/validation';
 
-export const EQUIBLES_ENDPOINT = 'https://mcp.equibles.com/mcp';
-export const EQUIBLES_PROBE = 'GetMarketStatus';
-export const EQUIBLES_ACCOUNT_TOOLS = new Set(['GetMyPortfolio', 'ListWebDataFeeds', 'GetWebDataFeed']);
-export const EQUIBLES_METADATA_TOOLS = new Set(['GetInvestorRelationsNews', 'GetInvestorEventSlideMetadata', 'ListInvestorEvents', 'GetUpcomingInvestorEvents', 'GetEarningsCallEvent', 'ListFilings']);
-export const EQUIBLES_DERIVED_TOOLS = new Set(['GetEarningsBrief', 'GetEarningsCallToneAndThemes', 'GetIndexForecast', 'GetInstitutionCloneBacktest']);
-export const EQUIBLES_BLOCKED_TOOLS = ['AddPortfolioLot', 'UpdatePortfolioLot', 'ClosePortfolioLot', 'RemovePortfolioLot', 'CreateMyPortfolio', 'DeleteMyPortfolio', 'WatchInstrument', 'UnwatchInstrument', 'ReportProblem', 'SuggestToolImprovement'];
-export const EQUIBLES_TOOLS = Object.keys(contracts);
+import { EQUIBLES_ENDPOINT, EQUIBLES_PROBE, EQUIBLES_ACCOUNT_TOOLS, EQUIBLES_METADATA_TOOLS, EQUIBLES_DERIVED_TOOLS, EQUIBLES_TOOLS } from './research-provider-metadata';
+export { EQUIBLES_ENDPOINT, EQUIBLES_PROBE, EQUIBLES_ACCOUNT_TOOLS, EQUIBLES_METADATA_TOOLS, EQUIBLES_DERIVED_TOOLS, EQUIBLES_BLOCKED_TOOLS, EQUIBLES_TOOLS } from './research-provider-metadata';
 export function equiblesConnection(connection: Pick<Connection, 'providerId' | 'endpoint'>) {
   return connection.providerId === 'equibles-mcp' || connection.endpoint === EQUIBLES_ENDPOINT;
 }

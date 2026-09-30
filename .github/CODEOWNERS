@@ -42,6 +42,11 @@
 /lib/tracegrid/governance/split-ops.ts @qlconsulting
 /tests/tracegrid-split-ops-lock.test.ts @qlconsulting
 
+/lib/tracegrid/intake/learning-scope.ts @qlconsulting
+/lib/tracegrid/intake/request-client.ts @qlconsulting
+/lib/tracegrid/intake/accounting-guide.ts @qlconsulting
+/tests/tracegrid-intake-repair.test.ts @qlconsulting
+/tests/tracegrid-intake-repair.browser.cjs @qlconsulting
 /lib/tracegrid/intake/generation-lifecycle.ts @qlconsulting
 /lib/tracegrid/intake/recovery-handler.ts @qlconsulting
 /lib/tracegrid/intake/capabilities.ts @qlconsulting

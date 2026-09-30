@@ -6,6 +6,11 @@ export function publicIntakeError(error:unknown,fallback='TraceGrid could not co
  const text=error instanceof Error?error.message:typeof error==='string'?error:'';
  if(text===SESSION_REQUIRED_MESSAGE)return text;
  if(text===INTAKE_RECOVERY_NOTICE)return INTAKE_RECOVERY_NOTICE;
+ if(/Review related failures and save a substantive revision|This method has a documented failure/.test(text))return 'Intake preparation is blocked by an earlier recorded failure. Your input is retained. An administrator must review this preparation; repeated submissions will not resolve it.';
+ if(text==='No saved review was found for this request. Your text is retained; retry the request to submit it.')return text;
+ if(/did not confirm (?:this saved request|the requested operation)/.test(text))return 'The response could not be confirmed. Your request is retained; check the original saved review before retrying.';
+ if(/invalid response schema|did not return one bounded response/.test(text))return 'The Conductor returned an incomplete or invalid review. Your input and edits are retained. Retry this request when ready; no mission was started.';
+ if(/timed out|timeout|deadline elapsed/i.test(text)||error instanceof Error&&error.name==='TimeoutError')return 'The review did not finish within its time limit. Your input is retained. Check the saved result before retrying.';
  if(/This agent has an unfinished generation/.test(text))return 'An earlier review is still running or awaiting recovery. Your source and edits are retained. If this persists, an administrator can check intake recovery.';
  if(text==='Your inputs changed before review began. Send the current request when you are ready.'||text==='Your inputs changed during review. Your edits were kept; send the updated request to confirm it.')return text;
  if(text==='The generated mission prompt must fit the 6,000-character description. Your current intake is retained.'||text.startsWith('Prompt not generated. Confirm a clear objective and at least 3 of Who, What, When, Where and Why'))return text;
@@ -27,6 +32,7 @@ export function publicRetrievalNotice(status:{status?:string;native?:{status?:st
  const detail=[status.direct?.detail,...(status.attempts??[]).map(a=>a.detail),...(status.blockers??[])].join(' ');
  if(/source extraction service restricted access/i.test(detail))return 'The source extraction service restricted this website, and the public-page reader could not retrieve it. Paste readable text, upload a copy, or keep the link for later and continue with your mission request.';
  if(/requested source page was not found|HTTP 404/i.test(detail))return 'This source page was not found. Check the exact URL, paste its text, or keep the link for later and continue with your mission request.';
+ if(/Direct GET timed out|Direct GET could not read|website closed the connection/i.test(detail))return 'The public-page reader could not finish retrieving this website. Your link is retained. Retry this confirmed failed read, paste readable text, or continue with your request.';
  const restricted=/access denied|HTTP (?:401|403|451)|CAPTCHA|interstitial/i.test(detail);
  if(/Review related failures and save a substantive revision|This method has a documented failure/i.test(detail))return `${restricted?'The website restricted direct access. ':''}Automated recovery also stopped for review of an earlier reader failure. Your link is retained. Paste the article text in Direct Entry or upload a readable copy while an administrator reviews recovery.`;
  if(restricted)return 'The website restricted automated access or returned an access-check page. Paste the article text in Direct Entry or upload a readable copy.';

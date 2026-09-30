@@ -79,13 +79,13 @@ test('misplaced suggestions preserve quotes and reject ambiguous copies and ungr
  assert.notEqual(groundQualification(normalizeIntakeReviewResponse(ungrounded),draft()).chatUpdates?.suggestions.name?.value,'Unrelated private mission');
  const {answer:_answer,...withoutAnswer}=valid;const recovered=groundQualification(normalizeIntakeReviewResponse({...withoutAnswer,clearFields:[]}),draft());assert.equal(recovered.ready,true);assert.match(recovered.answer,/objective is clear/);
 });
-test('intake repairs address specific history while new failed methods still block',async()=>{
+test('reserved intake retains specific failure history without vetoing new preparation',async()=>{
  for(const phase of ['cues','review'] as const){
   const db=database();let calls=0;const service=createIntakeService(db.store,{review:async m=>{calls++;return groundQualification(model(m),m);},prompt:async()=>prompt});
   const first=await service.prepare(administrator,randomUUID(),phase,draft());assert.equal(first.status,'completed');
-  const method=db.rows.at(-1)!.state.cognitiveRuns![0].method;assert.deepEqual(method.addressesFailures,INTAKE_REPAIRED_FAILURES[phase]);assert.equal((method.contract as any).responseAdapter,'nested-suggestions/3');
+  const method=db.rows.at(-1)!.state.cognitiveRuns![0].method;assert.deepEqual(method.addressesFailures,INTAKE_REPAIRED_FAILURES[phase]);assert.equal((method.contract as any).responseAdapter,'nested-suggestions/4');
   db.learning.entries.push(learningEntry({agentId:'a1',method,runId:randomUUID(),taskId:'failure-test',missionId:'controlled',status:'failed',result:'A new, unaddressed contract failure'}));
-  const blocked=await service.prepare(administrator,randomUUID(),phase,{...draft(),name:'Changed current request'});assert.equal(blocked.status,'blocked');assert.match(blocked.error!,/documented failure/);assert.equal(calls,1);
+  const prepared=await service.prepare(administrator,randomUUID(),phase,{...draft(),name:'Changed current request'});assert.equal(prepared.status,'completed',prepared.error);assert.equal(calls,2);const review=db.rows.at(-1)!.state.cognitiveRuns!.at(-1)!.review;assert.equal(review.failurePolicy,'intake-preparation');assert(review.matchedFailureKeys.includes(db.learning.entries.find(entry=>entry.outcome==='failure')!.key));
  }
 });
 test('confirmed invalid output stops and original operation IDs never regenerate it',async()=>{

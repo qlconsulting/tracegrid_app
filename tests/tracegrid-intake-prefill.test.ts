@@ -29,16 +29,15 @@ function database(){
  const learning=controlledLearning(),store=createDurableStore(journal,learning);return {rows,store,learning};
 }
 
-test('source-review revision acknowledges known schema failures but never arbitrary failures',async()=>{
+test('reserved source review retains and considers every historical schema failure',async()=>{
  const known=['9b79b65289a355d4e02e441638149ade7aae096a67fde597c0504e637c188fa7','96c452d97b0536591c8ae0fa0415ef882e1f0910b31c3af1a3fa70c06be5b0b4'];
  for(const additional of [false,true]){
   const db=database();let calls=0;
   for(const key of [...known,...(additional?['f'.repeat(64)]:[])])db.learning.entries.push({key,agentId:'a1',sourceAgentId:'a1',outcome:'failure',method:{family:'intake:source-review',approach:'Historical review',steps:['Historical output validation'],validation:['Validate response'],contract:{phase:'source-review',version:3},configurationDigest:'historical-configuration',parameterShape:{source:'text'},revisionReason:'',addressesFailures:[]},runId:'historical-run',taskId:'historical-task',missionId:'historical-intake',recordedAt:'2026-09-24T23:57:48.837Z',result:'Source review returned an invalid response schema.',lesson:'Revise the output contract.',status:'failed'});
   const history=structuredClone(db.learning.entries);
-  const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async(value,context)=>{calls++;assert.deepEqual(context.review.matchedFailureKeys,known);return groundSourceReview(modelReview(),value);}});
-  const result=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(result.status,additional?'blocked':'completed');assert.equal(calls,additional?0:1);
+  const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async(value,context)=>{calls++;assert.deepEqual(context.review.matchedFailureKeys,[...known,...(additional?['f'.repeat(64)]:[])]);assert.equal(context.review.failurePolicy,'intake-preparation');return groundSourceReview(modelReview(),value);}});
+  const result=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(result.status,'completed',result.error);assert.equal(calls,1);
   assert.deepEqual(db.learning.entries.slice(0,history.length),history);
-  if(additional)assert.match(result.error!,/addressing every failure key/);
  }
 });
 

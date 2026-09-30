@@ -17,8 +17,8 @@ import { intakeFingerprint as fingerprint,submittedDraft } from '@/lib/tracegrid
 import { applyChatPrefill,isChatField,requestSuggestionText,latestChatText } from '@/lib/tracegrid/intake/chat-prefill';
 import type { PrefillField } from '@/lib/tracegrid/intake/prefill-contracts';
 import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
-import { SourceInput,intakeRequest as jsonRequest } from './intake/SourceInput';
-import { readApiJson } from '@/lib/tracegrid/api-response';
+import { SourceInput } from './intake/SourceInput';
+import { createIntakePreparer } from '@/lib/tracegrid/intake/request-client';
 import { SOURCE_TEXT_LIMIT } from '@/lib/tracegrid/intake/source-content';
 import { publicIntakeError } from '@/lib/tracegrid/intake/public-status';
 import { IntakeRecoveryHelp, needsIntakeRecovery } from './intake/IntakeRecoveryHelp';
@@ -50,8 +50,9 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  const [ingesting,setIngesting]=useState(false),[requestError,setRequestError]=useState(''),[busy,setBusy]=useState('');
  const [promptNotice,setPromptNotice]=useState<PromptNotice|null>(null);
  const [reviewRetry,setReviewRetry]=useState(0),[cueRetry,setCueRetry]=useState(0);
- const operationResults=useRef(new Map<string,StoredIntakeOperation>());
- const operationIds=useRef(new Map<string,string>()),queue=useRef(Promise.resolve()),sending=useRef(false);
+ const [requestRecovery,setRequestRecovery]=useState<'retry'|'check'|null>(null);
+ const lastRequest=useRef<{snapshot:Mission;key:string}|null>(null);
+ const preparer=useRef(createIntakePreparer()),queue=useRef(Promise.resolve()),sending=useRef(false);
  const key=sourceKey(mission),cueKey=cueFingerprint(mission),previewKey=progressiveInputKey(mission),review=currentSourceReview(mission),preview=currentSourcePreview(mission),text=sourceMaterial(mission);
  const requestText=missionRequestText(mission),suggestionText=requestSuggestionText(mission),draft=mission.intake?.draft??'',messages=mission.intake?.messages??[];
  const confirmed=Boolean(mission.intake?.qualificationId&&mission.intake?.qualification?.ready);
@@ -63,16 +64,9 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  const overallBusy=Boolean(busy||ingesting||sourceBusy);
  useEffect(()=>{onBusyChange(overallBusy);return()=>onBusyChange(false);},[overallBusy,onBusyChange]);
  function enqueue<T>(work:()=>Promise<T>):Promise<T>{const result=queue.current.then(work,work);queue.current=result.then(()=>{},()=>{});return result;}
+ const preparationKey=(operation:StoredIntakeOperation['operation'],snapshot:Mission)=>`${operation}:${operation==='qualify'||operation==='prompt'?READINESS_METHOD+':':''}${operation==='source-review'?sourceKey(snapshot):fingerprint(snapshot)}`;
  async function prepare(operation:StoredIntakeOperation['operation'],snapshot:Mission,newAttempt=false){
-  const cacheKey=`${operation}:${operation==='qualify'||operation==='prompt'?READINESS_METHOD+':':''}${operation==='source-review'?sourceKey(snapshot):fingerprint(snapshot)}`;
-  if(newAttempt&&operationResults.current.get(cacheKey)?.status==='blocked')operationIds.current.delete(cacheKey);
-  let requestId=operationIds.current.get(cacheKey);if(!requestId){requestId=crypto.randomUUID();operationIds.current.set(cacheKey,requestId);}
-  let result=await jsonRequest({operation,requestId,mission:snapshot}) as StoredIntakeOperation;
-  for(let attempt=0;result.status==='running'&&attempt<30;attempt++){
-   await new Promise(resolve=>setTimeout(resolve,2000));const response=await fetch(`/api/intake?requestId=${encodeURIComponent(result.id)}`,{cache:'no-store'});result=await readApiJson<StoredIntakeOperation>(response,'The saved review is unavailable. Check again before requesting another generation.');
-  }
-  operationResults.current.set(cacheKey,result);
-  return result;
+  return preparer.current.prepare(preparationKey(operation,snapshot),operation,snapshot,newAttempt);
  }
  useEffect(()=>{
   if(!ready||disabled||pauseAutomatic||confirmed)return;
@@ -107,12 +101,12 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   return()=>{cancelled=true;clearTimeout(timer);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[cueKey,ready,disabled,busy,sourceBusy,ingesting,confirmed,cueRetry,pauseAutomatic]);
- async function send(operation:'review'|'prompt'='review',forLaunch=false,provided?:Mission):Promise<Mission>{
+ async function send(operation:'review'|'prompt'='review',forLaunch=false,provided?:Mission,checking=false):Promise<Mission>{
   if(sending.current||!ready||!forLaunch&&disabled)throw new Error('Wait for the current request preparation.');
-  const before=provided??latest.current;if(provided)latest.current=provided;
+  const before=checking&&lastRequest.current?lastRequest.current.snapshot:provided??latest.current;if(provided)latest.current=provided;
   if(forLaunch&&before.intake?.optimization&&before.intake.refinementAcceptance?.digest===refinementDigest(before))return before;
   if(forLaunch&&before.intake?.qualificationId&&before.intake.qualification?.ready&&!before.intake.draft?.trim()&&(!before.intake.axiomEnabled||before.intake.prompt))return before;
-  sending.current=true;setRequestError('');setBusy(operation);
+  sending.current=true;setRequestError('');setRequestRecovery(null);setBusy(operation);
   let promptOutcome:PromptNotice|undefined;
   if(operation==='prompt')setPromptNotice({kind:'working',message:'Reviewing your objective and context, then generating the prompt. Your intake is retained while this runs.'});
   try{
@@ -122,7 +116,8 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    if(request.length>16000)throw new Error('Keep the combined request under 16,000 characters.');
    const submitted=submittedDraft(before);
    const snapshot:Mission={...submitted,intake:{...submitted.intake,axiomEnabled:operation==='prompt',qualification:undefined,qualificationId:undefined,prompt:undefined}};
-   latest.current=snapshot;updateDraft(snapshot,'system');const expected=fingerprint(snapshot);
+   if(!checking){latest.current=snapshot;updateDraft(snapshot,'system');}const expected=fingerprint(snapshot);
+   if(operation==='review'&&!forLaunch)lastRequest.current={snapshot,key:preparationKey(operation,snapshot)};
    let result=await prepare(forLaunch?'qualify':operation,snapshot,true);
    if(forLaunch&&result.status==='completed'&&!result.qualification?.ready&&missionRequestText(snapshot).trim().length>=10)result=await prepare('review',snapshot,true);
    if(result.status!=='completed'||!result.qualification){
@@ -149,7 +144,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    if(operation==='prompt'&&result.qualification.ready&&!result.prompt)throw new Error('AxiomForge did not return a prompt artifact. Your request and edits are retained.');
    if(operation==='prompt')setPromptNotice({kind:'success',message:'Prompt ready. Mission Description now contains the editable master prompt. View the task and quality rubric below. No mission has been started.'});
    return next;
-  }catch(error){if(operation==='prompt')setPromptNotice(promptOutcome??{kind:'error',message:promptFailure(error)});else setRequestError(errorMessage(error));throw error;}finally{sending.current=false;setBusy('');}
+  }catch(error){if(operation==='prompt')setPromptNotice(promptOutcome??{kind:'error',message:promptFailure(error)});else {setRequestError(errorMessage(error));if(lastRequest.current){const outcome=preparer.current.outcome(lastRequest.current.key);setRequestRecovery(outcome==='completed'?null:outcome==='blocked'||outcome==='missing'?'retry':'check');}}throw error;}finally{sending.current=false;setBusy('');}
  }
  async function propose(){
   if(sending.current||!ready||disabled)throw new Error('Wait for the current request preparation.');
@@ -180,6 +175,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
     thinking={busy==='prompt'?'Checking context and preparing the AxiomForge prompt…':'Reading your context and refining the request…'}
     placeholder={messages.length?'Add a clarification, narrow the request, or answer the questions above…':'For the city transit team, assess ferry disruptions in Seattle next week so we can plan alternate routes.'}
     counter={<span className={`text-[10px] ${requestText.length>16000?'text-red-300':'text-slate-500'}`}>Request total: {requestText.length.toLocaleString()} / 16,000 · Ctrl/⌘ + Enter</span>}/>
+   {requestError&&requestRecovery&&<div className="space-y-2 text-xs leading-5 text-slate-400"><p>{requestRecovery==='check'?'Check the original request before submitting it again. This will not start another generation.':'Your request is retained. You can retry it without retyping; your current edits stay in place.'}</p><button type="button" disabled={!available||!!busy||ingesting} onClick={()=>{void send('review',false,undefined,requestRecovery==='check').catch(()=>{});}} className="font-medium text-violet-300 underline underline-offset-4 disabled:opacity-40">{requestRecovery==='check'?'Check saved request review':'Retry request review'}</button></div>}
    <IntakeRecoveryHelp message={requestError}/>
    <p aria-live="polite" className={`text-xs leading-5 ${confirmed?'text-violet-300':'text-slate-500'}`}>{!featureCount?'No outputs selected yet; the Conductor can suggest relevant outputs from your request.':confirmed?(mission.intake?.axiomEnabled&&!mission.intake.prompt?'Request grounded. You can generate an optional AxiomForge prompt or run the mission without one.':'Request ready. Your source, objective and selected scope will be assessed together.'):isAutoField(mission,'description')?'A source-derived objective needs your confirmation before running. Choose “Use this as my objective” or describe your goal.':'Send your request or click Run mission to confirm a clear objective and at least three grounded descriptors.'}</p>
   </div>

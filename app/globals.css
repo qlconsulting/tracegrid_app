@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Archived research/model data contains no UI utility classes. */
+@source not "../data";
+
 nextjs-portal { display: none !important; }
 
 @custom-variant dark (&:is(.dark *));

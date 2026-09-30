@@ -4,14 +4,14 @@ import { CloudUpload,Link2,FileText,File,Trash2,Info,Loader2 } from 'lucide-reac
 import { useWorkspace } from '../WorkspaceProvider';
 import type { Mission } from '@/lib/tracegrid/intelligence-types';
 import { humanDraftEdit } from '@/lib/tracegrid/intake/prefill';
-import { readApiJson } from '@/lib/tracegrid/api-response';
+import { requestIntake } from '@/lib/tracegrid/intake/request-client';
 import { prepareSourceContent, SOURCE_TEXT_LIMIT } from '@/lib/tracegrid/intake/source-content';
 import { publicIntakeError, publicRetrievalNotice } from '@/lib/tracegrid/intake/public-status';
 import { SourceRetrievalStatus,type IntakeReviewProgress } from './SourceRetrievalStatus';
 
 type Inputs=NonNullable<NonNullable<Mission['intake']>['sourceDrafts']>;
 export function sourceInputs(mission:Mission):Inputs{return mission.intake?.sourceDrafts??{tab:mission.contentSource?.kind??(mission.intake?.sourceRequest?.url?'url':mission.supportingMaterial?'text':'file'),purpose:'source-material',url:mission.intake?.sourceRequest?.url??mission.contentSource?.url??'',text:mission.contentSource?.kind==='file'||mission.contentSource?.kind==='url'?'':mission.supportingMaterial??'',request:'',...(mission.contentSource?.kind==='file'?{fileName:mission.contentSource.name}:{})};}
-export async function intakeRequest(body:object|FormData):Promise<any>{const response=await fetch('/api/intake',{method:'POST',...(body instanceof FormData?{body}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});return readApiJson(response,'Source preparation could not be confirmed.');}
+export async function intakeRequest(body:object|FormData):Promise<any>{return requestIntake(body);}
 const tabs=[{id:'file',label:'Intelligence Products',description:'PDF, DOCX, PPTX, TXT, MD, CSV',Icon:CloudUpload},{id:'url',label:'External Signals',description:'Public webpages and documents',Icon:Link2},{id:'text',label:'Direct Entry',description:'Source text or mission requests',Icon:FileText}] as const;
 export function SourceInput({disabled,onBusyChange,reviewProgress}:{disabled:boolean;onBusyChange:(value:boolean)=>void;reviewProgress?:IntakeReviewProgress}){
  const {workspace,updateDraft,ready}=useWorkspace();const mission=workspace.draft;const input=sourceInputs(mission);const latest=useRef(mission);useLayoutEffect(()=>{latest.current=mission;},[mission]);
