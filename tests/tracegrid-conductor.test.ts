@@ -27,7 +27,7 @@ import { seedCommit } from './storage-fixtures';
 import { configuredAxiomEndpoint,AXIOMFORGE_PUBLISHED_ORIGIN } from '../lib/tracegrid/conductor/axiom-endpoint';
 import { recoverableDefinitions } from '../lib/tracegrid/conductor/definition-recovery';
 import { finalizeMission } from '../lib/tracegrid/runtime/lifecycle';
-import { LEARNING_REVISION_REQUIRED } from '../lib/tracegrid/runtime/learning';
+import { LEARNING_REVISION_REQUIRED, machinePublication, type LearningEntry } from '../lib/tracegrid/runtime/learning';
 import { controlledLearning } from './learning-fixtures';
 import { builtInSkillIds } from '../lib/tracegrid/skills';
 const caller=traceGridCaller(administrator);
@@ -646,4 +646,25 @@ test('unavailable pinned foundation blocks an existing mission before another mo
   env.db.state.conductorRuns![0].foundationVersion='missing';
   const stopped=await driveLocal(env,id);assert.equal(stopped.run.status,'blocked');
   assert.match(stopped.run.blockers.join(' '),/foundation/);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
+});
+
+test('intake outcomes wait for the mission; its first Mission Conductor stage saves them, then runs the full review that includes them',async()=>{
+  const env=environment(),learning=env.db.learning,events:string[]=[];
+  const append=learning.append.bind(learning),read=learning.read.bind(learning);
+  learning.append=async(entry:LearningEntry)=>{const machine=machineCaller();if(machine&&!machinePublication(env.db.state,entry,machine.subject))throw new RuntimeFailure('permission_denied','Learning publication is limited to this caller’s assigned mission agents.',403);events.push(entry.missionId.startsWith('intake:')?'save intake':'save mission');return append(entry);};
+  learning.read=async(agentId,outcome,signal)=>{events.push(`read ${agentId} ${outcome}`);return read(agentId,outcome,signal);};
+  const intake={family:'intake:review',approach:'Controlled intake preparation',steps:['Read supplied text'],validation:['Retain source quotes'],contract:{phase:'review',version:1},parameterShape:{},revisionReason:'',addressesFailures:[]};
+  await env.db.store.runCognitive('a1',`intake:${randomUUID()}`,intake,administrator,async()=>({ok:true}));
+  assert.deepEqual(events,[],'intake neither reads nor saves learning');
+  const mine=env.db.state.pendingLearning![0];
+  env.db.state.cognitiveRuns!.push({...structuredClone(env.db.state.cognitiveRuns!.at(-1)!),id:'other-run',subject:'another-user',missionId:'intake:other'});
+  env.db.state.pendingLearning!.push({...structuredClone(mine),runId:'other-run',taskId:'other-run',missionId:'intake:other'});
+  const id=await beginLocal(env);
+  await withConductorScope(localCaller,()=>interactive(env).advance(localCaller,id,randomUUID()));
+  assert.equal(events[0],'save intake','the intake outcome is saved when the mission reaches its first Mission Conductor stage');
+  assert(events.indexOf('read a1 success')>0&&events.indexOf('read a1 failure')>0,'the full review runs after the save');
+  assert(learning.entries.some(entry=>entry.runId===mine.runId));
+  assert.deepEqual(env.db.state.pendingLearning!.map(entry=>entry.missionId),['intake:other'],'another user’s intake outcome waits for that user’s mission');
+  const stage=env.db.state.cognitiveRuns!.find(run=>run.missionId===id&&run.method.family==='conductor:foundation')!;
+  assert.equal(stage.review.successCount,1,'the first stage’s review includes the saved intake outcome');
 });

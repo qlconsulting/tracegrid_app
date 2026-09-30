@@ -4,7 +4,7 @@ import { createLearningRecord,queryRuntimeRows } from './native-data';
 import { readHeadRow } from './teable-io';
 import { requireAdministrator } from './engine';
 import { RuntimeFailure } from './contracts';
-import { methodKey,type LearningEntry } from './learning';
+import { machinePublication,methodKey,type LearningEntry } from './learning';
 import { parseCommit } from './journal-format';
 import { digest } from './validation';
 import { allowMachineLearningRead, machineCaller } from '../conductor/scope';
@@ -18,7 +18,7 @@ export async function readLearningPage(agentId:string,outcome:'success'|'failure
 }
 export async function appendLearningEntry(entry:LearningEntry){
  const caller=machineCaller();
- if(caller){const current=parseCommit(await readHeadRow());const mission=current.state.conductorRuns?.find(item=>item.run.id===entry.missionId&&item.caller.subject===caller.subject);const retrieval=current.state.sourceRetrievals?.find(item=>item.id===entry.missionId&&item.caller.subject===caller.subject);if(!mission?.run.agents.some(agent=>agent.id===entry.agentId)&&!retrieval?.agentIds.includes(entry.agentId))throw new RuntimeFailure('permission_denied','Learning publication is limited to this caller’s assigned mission agents.',403);}else await authorize();
+ if(caller){if(!machinePublication(parseCommit(await readHeadRow()).state,entry,caller.subject))throw new RuntimeFailure('permission_denied','Learning publication is limited to this caller’s assigned mission agents.',403);}else await authorize();
  const table=tableFor(entry.agentId,entry.outcome);if(!/^[a-f0-9]{64}$/.test(entry.key)||methodKey(entry.method)!==entry.key)throw new RuntimeFailure('invalid_arguments','Invalid method key.',400);
  const exists=async()=>{const {rows}=await queryRuntimeRows(`SELECT "${table.fields.Record.dbFieldName}" AS "record" FROM ${table.dbTableName} WHERE "${table.fields['Method Key'].dbFieldName}" = '${entry.key}' LIMIT 1`);return rows.some(row=>{const saved=JSON.parse(String(row.record));return saved.agentId===entry.agentId&&saved.outcome===entry.outcome&&saved.key===entry.key&&saved.key===methodKey(saved.method);});};
  if(await exists())return;const head=parseCommit(await readHeadRow());if(!head.state.pendingLearning?.some(item=>digest(item)===digest(entry))){if(await exists())return;throw new RuntimeFailure('permission_denied','Only committed execution outcomes may enter learning.',403);}
