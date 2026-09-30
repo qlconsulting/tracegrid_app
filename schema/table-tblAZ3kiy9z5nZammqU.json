@@ -141,7 +141,7 @@
       "name": "Abstract_MCP_Category",
       "dbFieldName": "Abstract_MCP_Category",
       "type": "singleSelect",
-      "description": "Abstract MCP Category from GRIDLOCK's doctrinal routing gateway. GRIDLOCK selects tools by this field, never by server.",
+      "description": "Abstract MCP Category from GRIDLOCK's doctrinal routing gateway. Mandatory; GRIDLOCK selects tools by this field, never by server. Created and backfilled by lib/tracegrid/gridlock/migration.ts on the first tool map sync; indexed from the Teable admin panel.",
       "options": [
         "GEOPOLITICAL_RISK",
         "OPEN_WEB_INTEL",
@@ -153,8 +153,10 @@
         "FINANCIAL_MARKETS",
         "CRIME_PUBLIC_SAFETY",
         "INFORMATION_INTEGRITY",
-        "MEDIA_EXTRACTION"
+        "MEDIA_EXTRACTION",
+        "REFERENCE_HOLDINGS"
       ],
+      "notNull": true,
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
