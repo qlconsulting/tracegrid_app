@@ -8,6 +8,7 @@ import { candidateAgentIds, MCP_REGISTRY, registryDomain, registryServer } from 
 import { NATIVE_MAP_TOOLS, nativeMapTool, type NativeMapTool } from './native-fact-check';
 import { providerApiTools, providerDefinition } from './provider-catalog';
 import { providerAppToolBlocked } from './result-access';
+import { agentMayUse, connectionScope } from './tool-access';
 import type { RuntimeState } from './runtime/persistence-types';
 import { memoryToolMap, type CategoryToolRow, type MissionToolMapReader } from './gridlock/binding';
 import { abstractMcpCategories, isAbstractMcpCategory, type AbstractMcpCategory } from './gridlock/categories';
@@ -144,9 +145,45 @@ export function nativeMapRows(state: RuntimeState): ToolMapRow[] {
   });
 }
 
-/** Every row the sync writes: connected MCP tools, native fact-check, the reference lookups, and unconnected registry servers. */
+/**
+ * A row for each connected API or Teable-managed tool whose result renders in TraceGrid, so GRIDLOCK assesses it by
+ * category like an MCP tool. A native tool keeps its own row. These tools are not MCP tools, so the Mission Commander
+ * cannot assign them to itself: the row lists the enabled agents that may use the connection.
+ */
+export function renderableApiTools(state: RuntimeState): ToolMapRow[] {
+  const rows: ToolMapRow[] = [];
+  const enabledAgentIds = state.agents.filter(agent => agent.enabled).map(agent => agent.id);
+  for (const tool of state.tools) {
+    const connection = state.connections.find(item => item.id === tool.connectionId);
+    if (!connection || connection.kind === 'mcp' || !connection.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt) continue;
+    if (!tool.available || tool.connectionRevision !== connection.revision || tool.approvedForHarmlessTest) continue;
+    if (nativeMapTool(connection.providerId, tool.remoteName) || providerAppToolBlocked(connection.providerId, tool.remoteName, `${tool.title}`)) continue;
+    const revoked = (id: string) => state.grants.some(grant => !grant.enabled && grant.agentId === id && grant.connectionId === connection.id && grant.toolId === tool.id);
+    const agentIds = enabledAgentIds.filter(id => !revoked(id) && agentMayUse(connectionScope(connection), id, state.toolAccess, false));
+    if (!agentIds.length) continue;
+    const key = `${connection.id}:${tool.remoteName}`.slice(0, 200);
+    const capability = (providerDefinition(connection.providerId)?.description ?? tool.title).slice(0, 2000);
+    rows.push({
+      key,
+      toolId: tool.id,
+      connectionId: connection.id,
+      name: tool.title.slice(0, 160),
+      provider: connection.name.slice(0, 160),
+      remoteName: tool.remoteName.slice(0, 128),
+      effect: tool.effect,
+      agentIds,
+      capability,
+      parameters: Object.keys((tool.inputSchema.properties ?? {}) as object).slice(0, 40).join(', ').slice(0, 2000),
+      renderable: true,
+      abstractCategory: abstractCategoryFor({ key, providerId: connection.providerId, provider: connection.name, name: tool.title, capability }).category,
+    });
+  }
+  return rows;
+}
+
+/** Every row the sync writes: connected MCP, API and managed tools, native fact-check, the reference lookups, and unconnected registry servers. */
 function mapRows(state: RuntimeState): ToolMapRow[] {
-  return [...renderableMcpTools(state), ...nativeMapRows(state), ...nativeReferenceRows(), ...registryMapRows(state)];
+  return [...renderableMcpTools(state), ...renderableApiTools(state), ...nativeMapRows(state), ...nativeReferenceRows(), ...registryMapRows(state)];
 }
 
 const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;

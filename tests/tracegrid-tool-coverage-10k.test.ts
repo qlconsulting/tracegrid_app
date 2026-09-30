@@ -17,6 +17,8 @@ import { benchmarkIntake, type BenchmarkRow } from '../lib/tracegrid/gridlock/ev
 import type { IntakeState, WorkspaceMission } from '../lib/tracegrid/gridlock/gateway';
 import { routeMission } from '../lib/tracegrid/gridlock/planner';
 import { runSimulation, SIMULATION_CASES, snapshotToolMap } from '../lib/tracegrid/gridlock/simulation';
+import { abstractCategoryFor } from '../lib/tracegrid/gridlock/taxonomy';
+import { providerDefinition } from '../lib/tracegrid/provider-catalog';
 import { sourceScopeFor, VAGUE_SOURCES, type SourceReach } from '../lib/tracegrid/gridlock/source-scope';
 import taxonomy from '../lib/tracegrid/gridlock/tool-taxonomy.json';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
@@ -26,7 +28,7 @@ import { sourceIds, type SourceId } from '../lib/tracegrid/source-governance';
  * GRIDLOCK tool coverage at scale. Each mission routes a real intake (the 21 doctrinal cases and the frozen 2,000-intake
  * gold set) through GRIDLOCK on one of five Mission Tool Maps: the production snapshot, the snapshot with catalog servers
  * connected, and moderate, dense and saturated synthetic registries that push agents past 15 and 30 required servers. Every
- * registry also holds the eight API providers GRIDLOCK does not route, so each mission meets both approval paths.
+ * registry also holds the eight API providers as Mission Tool Map rows, so GRIDLOCK assesses them like MCP tools.
  * The planning catalog, the wide net, coverage, the conductor's plan validation and the governed split ops allocation are
  * the production functions; only the planner's proposal is simulated. Every invariant is recomputed here, independently
  * of the coverage report.
@@ -48,8 +50,13 @@ const subset = <T,>(random: () => number, items: readonly T[], chance = 0.5) => 
 
 const raw = JSON.parse(readFileSync('data/routing/app-providers.json', 'utf8'));
 const providers = (Array.isArray(raw) ? raw : raw.providers) as { id: string; name: string; kind: string; agentIds?: string[]; tools?: { name: string; title?: string; effect: string; available?: boolean }[] }[];
-/** API providers GRIDLOCK does not route: their tools reach the planner unrouted. */
 const apiProviders = providers.filter(provider => provider.kind === 'api');
+const apiIds = new Set(apiProviders.map(provider => provider.id));
+/** The Mission Tool Map rows the sync writes for the app's API tools; the production snapshot already holds them. */
+const apiRows = (): Row[] => apiProviders.flatMap(provider => (provider.tools ?? []).filter(tool => tool.available !== false).map(tool => {
+  const key = `provider_${provider.id}:${tool.name}`, name = tool.title ?? tool.name, capability = providerDefinition(provider.id)?.description ?? '';
+  return { key, toolId: key, name, provider: provider.name, renderable: true, agentIds: [...(provider.agentIds ?? [])], capability, effect: tool.effect, category: abstractCategoryFor({ key, providerId: provider.id, provider: provider.name, name, capability }).category };
+}));
 const effects = new Map<string, string>(providers.flatMap(provider => (provider.tools ?? []).map(tool => [`provider_${provider.id}:${tool.name}`, tool.effect] as const)));
 const describe = new Map((taxonomy as { categories: { id: string; description: string }[] }).categories.map(entry => [entry.id, entry.description]));
 
@@ -104,15 +111,10 @@ function stateFor(rows: readonly Row[]): RuntimeState {
     const native = row.key === 'native:google_fact_check';
     const connectionId = native ? 'provider_google-fact-check-api' : row.toolId.slice(0, row.toolId.indexOf(':'));
     const providerId = connectionId.replace(/^provider_/, '');
-    if (!connections.has(connectionId)) connections.set(connectionId, { id: connectionId, providerId, name: row.provider, kind: native ? 'api' : 'mcp', transport: native ? 'https-json' : 'streamable-http', endpoint: `https://${providerId}.example.test/mcp`, enabled: true, credential: { kind: 'none' }, revision: 1, health: 'Connected', lastCheckedAt: '2026-09-28T00:00:00.000Z', error: null });
+    const api = native || apiIds.has(providerId);
+    if (!connections.has(connectionId)) connections.set(connectionId, { id: connectionId, providerId, name: row.provider, kind: api ? 'api' : 'mcp', transport: api ? 'https-json' : 'streamable-http', endpoint: `https://${providerId}.example.test/mcp`, enabled: true, credential: { kind: 'none' }, revision: 1, health: 'Connected', lastCheckedAt: '2026-09-28T00:00:00.000Z', error: null });
     tools.push({ id: row.toolId, connectionId, connectionRevision: 1, remoteName: native ? 'fact_check:search_claims' : row.toolId.slice(row.toolId.indexOf(':') + 1), title: row.name, inputSchema: { type: 'object', properties: { query: { type: 'string' } } }, effect: row.effect ?? effects.get(row.toolId) ?? 'read', approvedForHarmlessTest: false, available: true, source: 'mcp-discovery', schemaDigest: row.toolId });
     for (const agentId of row.agentIds) access.set(`${providerId} ${agentId}`, { scope: providerId, agentId, enabled: true });
-  }
-  for (const provider of apiProviders) {
-    const connectionId = `provider_${provider.id}`;
-    connections.set(connectionId, { id: connectionId, providerId: provider.id, name: provider.name, kind: 'api', transport: 'https-json', endpoint: `https://${provider.id}.example.test`, enabled: true, credential: { kind: 'none' }, revision: 1, health: 'Connected', lastCheckedAt: '2026-09-28T00:00:00.000Z', error: null });
-    for (const tool of provider.tools ?? []) if (tool.available !== false) tools.push({ id: `${connectionId}:${tool.name}`, connectionId, connectionRevision: 1, remoteName: tool.name, title: tool.title ?? tool.name, inputSchema: { type: 'object', properties: { query: { type: 'string' } } }, effect: tool.effect, approvedForHarmlessTest: false, available: true, source: 'registered-api', schemaDigest: tool.name });
-    for (const agentId of provider.agentIds ?? []) access.set(`${provider.id} ${agentId}`, { scope: provider.id, agentId, enabled: true });
   }
   return { agents: AGENTS, connections: [...connections.values()], tools, grants: [], toolAccess: [...access.values()] } as unknown as RuntimeState;
 }
@@ -273,7 +275,7 @@ test(`GRIDLOCK still meets its recorded standard, and tool coverage holds every 
     const random = prng(20260928 + mission * 7919);
     const variant: Variant = VARIANTS[mission % VARIANTS.length];
     const source = pool[Math.floor(mission / VARIANTS.length) % pool.length];
-    const world = variant === 'snapshot' || variant === 'snapshot+catalog' ? fixed[variant] : (() => { const rows = syntheticMap(random, variant); return { rows, state: stateFor(rows) }; })();
+    const world = variant === 'snapshot' || variant === 'snapshot+catalog' ? fixed[variant] : (() => { const rows = [...syntheticMap(random, variant), ...apiRows()]; return { rows, state: stateFor(rows) }; })();
     const fail = (rule: string) => { const seen = violations.get(rule); if (seen) seen.count += 1; else violations.set(rule, { count: 1, first: mission }); };
     const tally = (perVariant[variant] ??= {});
     add(totals, 'missions'); add(tally, 'missions');
@@ -281,6 +283,7 @@ test(`GRIDLOCK still meets its recorded standard, and tool coverage holds every 
     const intake = scope.mode === 'selected' ? { ...source.intake, ui_source_scope: [...scope.sources] } : source.intake;
     const routing = await routeMission(intake, source.history, memoryToolMap(world.rows), 'simulation');
     const catalog = planningCatalog(world.state, 8, routing);
+    if (catalog.tools.some(tool => tool.category === undefined || !routing.rows.some(row => row.toolId === tool.id))) fail('in a routed run the planner sees only tools GRIDLOCK routed');
     const callable = callableTools(world.state);
     const proposed = proposal(random, catalog, scope);
     if (proposed.blockers.length) { add(totals, 'noViablePlan'); add(tally, 'noViablePlan'); continue; }
@@ -320,7 +323,7 @@ test(`GRIDLOCK still meets its recorded standard, and tool coverage holds every 
   assert.deepEqual(Object.fromEntries(violations), {}, 'no mission broke a coverage or split ops invariant');
   assert.ok((totals.plans ?? 0) >= RUNS * 0.9, 'nearly every mission produced a plan');
   assert.ok((totals.splitAgents ?? 0) > 0 && (totals.cappedAt30 ?? 0) > 0 && (totals.deferredServers ?? 0) > 0, 'the run reached split ops, the 30-tool cap, and the 15-tool limit');
-  assert.ok((totals.approvalFreeNonRead ?? 0) > 0, 'the run exercised routed non-read tools without approval');
-  assert.equal(totals.approvalPrompts ?? 0, 0, 'every tool that renders in TraceGrid has a Mission Tool Map row, so a routed run offers no unrouted tool to approve');
+  assert.ok((totals.approvalFreeNonRead ?? 0) > 0, 'the run exercised routed tools that are not read-only');
+  assert.equal(totals.approvalPrompts ?? 0, 0, 'in a GRIDLOCK-routed run nothing waits for the owner\'s approval');
   assert.ok((totals.sourceTasks ?? 0) > 0 && (totals.inputsCollected ?? 0) > 0, 'the run exercised Source Scope coverage');
 });
