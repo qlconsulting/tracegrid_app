@@ -6,17 +6,6 @@ const previewBuild = process.env.TEABLE_PREVIEW === '1' && existsSync('./.teable
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
-  // GRIDLOCK's local semantic model: the ONNX runtime loads its WebAssembly from its own package, and the model files are
-  // read at runtime, so both must be copied into the server output.
-  serverExternalPackages: ['onnxruntime-web', '@huggingface/tokenizers'],
-  outputFileTracingIncludes: {
-    '/**': [
-      './data/models/all-MiniLM-L6-v2/**',
-      './node_modules/onnxruntime-web/dist/ort.node.min.*',
-      './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs',
-      './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
-    ],
-  },
   typescript: {
     ignoreBuildErrors: true,
   },
