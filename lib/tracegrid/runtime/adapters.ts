@@ -1,3 +1,4 @@
+import { WORLD_MONITOR_ACCOUNT_RESOURCE, worldMonitorConnection, worldMonitorProtocolFailure, assertWorldMonitorAccount, assertWorldMonitorResult } from '../worldmonitor-provider';
 import { reviewedResearchProvider, redactResearchAccountData } from '../reviewed-research-mcp';
 import { blitzReelsConnection, BLITZREELS_ACCOUNT_PROBE, BLITZREELS_PROBE_ARGUMENTS, mcpCatalogProvider } from '../blitzreels-provider';
 import { providerAccountTool, PROVIDER_ACCOUNT_RULE } from '../provider-account-tools';
@@ -59,6 +60,7 @@ export function createAdapters(options: {
       return await deadline(operation(client, credential.secretValues), operationMs);
     } catch (error) {
       if (error instanceof RuntimeFailure) throw error;
+      if (worldMonitorConnection(connection)) { const failure = worldMonitorProtocolFailure(error); if (failure) throw failure; }
       const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
       if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
       // The SDK checks structured results against the tool's declared output schema. A provider whose output breaks its
@@ -106,6 +108,12 @@ export function createAdapters(options: {
   const mcp: ToolAdapter = {
     check: connection => withMcp(connection, async (client, secrets) => {
       const tools = await discover(client, connection, secrets);
+      if (worldMonitorConnection(connection)) {
+        if (!tools.some(tool => tool.available)) throw new RuntimeFailure('tool_unavailable', 'World Monitor did not expose any usable reviewed tools.', 409);
+        await options.vault.resolve(directProviderConnection(connection).credential);
+        // This exact quota-free account resource is available only through administrator connection checks.
+        assertWorldMonitorAccount(await client.readResource({ uri: WORLD_MONITOR_ACCOUNT_RESOURCE }, { timeout: 10000 }));
+      }
       if (blitzReelsConnection(connection)) {
         const probe = tools.find(tool => tool.remoteName === BLITZREELS_ACCOUNT_PROBE && tool.available && tool.administratorOnly && tool.effect === 'read');
         if (!probe) throw new RuntimeFailure('tool_unavailable', 'BlitzReels did not expose its reviewed workspace authorization check.', 409);
@@ -139,6 +147,7 @@ export function createAdapters(options: {
       await options.vault.resolve(directProviderConnection(connection).credential);
       await permit.beforeDispatch();
       const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
+      if (worldMonitorConnection(connection)) assertWorldMonitorResult(result);
       if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
       return { data: redactResearchAccountData(connection, result, permit.administrator === true), secretValues: secrets, executedSchemaDigest: actual.schemaDigest, ...(providerAccountTool(actual) ? {administratorOnly:true as const} : {}) };
       }, permit.signal, reviewedPublicPageRead(connection,tool,args) ? 60000 : 30000);

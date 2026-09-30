@@ -1,3 +1,4 @@
+import { WORLD_MONITOR_TOOLS, WORLD_MONITOR_DERIVED, WORLD_MONITOR_METADATA } from '../worldmonitor-provider';
 import { unauthorizedSources } from '../agent-contracts';
 import { NATIVE_MAP_TOOLS } from '../native-fact-check';
 import { providerAccountTool } from '../provider-account-tools';
@@ -76,7 +77,6 @@ const RULES: readonly Rule[] = [
   { providers: ['paperguide-api', 'paperguide-mcp'], tools: /search|paper|read|fetch/, sources: ['academic'], reach: 'direct' },
   { providers: ['fbi-crime-mcp', 'fbi-cde-mcp', 'govinfo-mcp', 'legismcp'], tools: /./, sources: ['us-government'], reach: 'direct' },
   { providers: ['off-nadir-delta-mcp'], tools: /^(get_world_brief|ask_analyst|get_analyst_job|query_developments|get_event_thread|query_signals|assess_signal|search_entities|get_entity)$/, sources: ['intelligence'], reach: 'direct' },
-  { providers: ['worldmonitor'], tools: /^get_/, sources: ['intelligence'], reach: 'direct' },
   { providers: ['connectsafely-mcp', 'connectsafely-api', 'chooseflow-mcp'], tools: /search|profile|compan|group|school|people|person/, sources: ['linkedin'], reach: 'direct' },
 ];
 /** Servers that are registered but not connected yet, by what they would collect once an administrator connects them. */
@@ -101,11 +101,18 @@ export function sourceScopeFor(subject: SourceSubject): SourceMapping {
   const remote = subject.remoteName || subject.key.split(':').slice(1).join(':');
   const name = subject.name || remote;
   if (!remote || housekeeping(remote) || housekeeping(name) || providerAccountTool({ remoteName: remote, title: name })) return { sources: [] };
+  const providerId = subject.providerId || serverIdFromKey(subject.key) || NATIVE_MAP_TOOLS.find(tool => tool.key === subject.key)?.providerId;
+  if (providerId === 'worldmonitor') {
+    if (!WORLD_MONITOR_TOOLS.includes(remote) || WORLD_MONITOR_DERIVED.has(remote) || WORLD_MONITOR_METADATA.has(remote) || remote.startsWith('search_flight')) return { sources: [] };
+    if (remote === 'list_x_feed') return { sources: ['x'], reach: 'direct' };
+    if (remote === 'get_social_velocity') return { sources: ['reddit'], reach: 'direct' };
+    if (['get_news_intelligence', 'get_news_clusters', 'get_keyword_spikes'].includes(remote)) return { sources: ordered(['us-media', 'foreign-media']), reach: 'direct' };
+    return { sources: ['intelligence'], reach: 'direct' };
+  }
   const words = new Set([...sourceWords(remote), ...sourceWords(name)]);
   if ([...words].some(word => MAKES.has(word))) return { sources: [] };
   const platforms = [...words].flatMap(word => PLATFORM_WORDS[word] ? [PLATFORM_WORDS[word]] : []);
   if (platforms.length) return { sources: ordered(platforms), reach: 'direct' };
-  const providerId = subject.providerId || serverIdFromKey(subject.key) || NATIVE_MAP_TOOLS.find(tool => tool.key === subject.key)?.providerId;
   const rule = RULES.find(item => item.providers.includes(providerId ?? '') && item.tools.test(remote));
   return rule ? { sources: ordered(rule.sources), reach: rule.reach } : { sources: [] };
 }

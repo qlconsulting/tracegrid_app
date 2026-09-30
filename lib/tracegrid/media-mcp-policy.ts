@@ -1,3 +1,4 @@
+import { worldMonitorConnection, WORLD_MONITOR_ON_DEMAND, worldMonitorEvidenceReady } from './worldmonitor-provider';
 import { reapEvidenceReady } from './reap-provider';
 import { assertResearchOperation, constrainResearchTool, fixedResearchEffect, reviewedResearchProvider } from './reviewed-research-mcp';
 import { RuntimeFailure, type Connection, type JsonObject, type ToolDefinition } from './runtime/contracts';
@@ -49,10 +50,11 @@ export function mediaCreation(connection:Connection,tool:ToolDefinition,args:Jso
   return tubeOnConnection(connection)&&tool.remoteName==='summarize'&&args.action==='create';
 }
 export function mediaApprovalRequired(connection:Connection,tool:ToolDefinition,args:JsonObject):boolean {
-  return reviewedResearchProvider(connection)==='pearch-mcp'&&['search_people','search_company_leads','get_profile'].includes(tool.remoteName)||mediaCreation(connection,tool,args)||pressConnection(connection)&&Boolean(mediaSchema(connection,tool.remoteName));
+  return worldMonitorConnection(connection)&&WORLD_MONITOR_ON_DEMAND.includes(tool.remoteName)||reviewedResearchProvider(connection)==='pearch-mcp'&&['search_people','search_company_leads','get_profile'].includes(tool.remoteName)||mediaCreation(connection,tool,args)||pressConnection(connection)&&Boolean(mediaSchema(connection,tool.remoteName));
 }
 /** Job acknowledgements and pending/failed jobs are operational results, never collected media. */
 export function mediaEvidenceReady(connection:Connection,tool:ToolDefinition,args:JsonObject,data:unknown):boolean {
+  const worldMonitorReady=worldMonitorEvidenceReady(connection,tool,args,data);if(worldMonitorReady!==undefined)return worldMonitorReady;
   const reapReady=reapEvidenceReady(connection,tool.remoteName,data);if(reapReady!==undefined)return reapReady;
   if(!tubeOnConnection(connection))return true;
   if(tool.remoteName==='manage_credits'||mediaCreation(connection,tool,args))return false;

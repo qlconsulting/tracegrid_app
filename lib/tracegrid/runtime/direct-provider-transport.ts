@@ -1,3 +1,4 @@
+import { WORLD_MONITOR_ACCOUNT_RESOURCE } from '../worldmonitor-provider';
 import { publicSourceUrl, resolvePublicSource } from '../source-retrieval/url';
 import { pacedArxivRead } from './arxiv-pacing';
 import { providerDefinition, directProviderAuth, directProvider } from '../provider-catalog';
@@ -43,7 +44,9 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
     let rpc;try{rpc=JSON.parse(body??'');}catch{throw new RuntimeFailure('invalid_arguments','Send a valid MCP protocol request.',400);}
     // A reply to a server-initiated request, such as a ping, carries an id and a result or error and no method.
     const reply=rpc&&typeof rpc==='object'&&!Array.isArray(rpc)&&rpc.jsonrpc==='2.0'&&rpc.method===undefined&&'id' in rpc&&('result' in rpc||'error' in rpc);
-    if(!reply&&(rpc?.jsonrpc!=='2.0'||!['initialize','notifications/initialized','tools/list','tools/call','ping','notifications/cancelled'].includes(rpc.method)))throw new RuntimeFailure('invalid_arguments','Use a reviewed MCP protocol operation.',400);
+    // The administrator check may read this one quota-free account resource; no arbitrary resource passthrough.
+    const accountProbe=provider.id==='worldmonitor'&&rpc?.method==='resources/read'&&rpc.params?.uri===WORLD_MONITOR_ACCOUNT_RESOURCE&&Object.keys(rpc.params).length===1;
+    if(!reply&&(rpc?.jsonrpc!=='2.0'||(!accountProbe&&!['initialize','notifications/initialized','tools/list','tools/call','ping','notifications/cancelled'].includes(rpc.method))))throw new RuntimeFailure('invalid_arguments','Use a reviewed MCP protocol operation.',400);
     const args=rpc?.method==='tools/call'?rpc.params?.arguments:undefined;
     if(provider.id==='keenable-mcp'&&rpc?.method==='tools/call'&&rpc.params?.name==='fetch_page_content')await resolvePublicSource(publicSourceUrl(String(args?.url)));
     if(args&&typeof args==='object'&&provider.blockedArguments?.some(name=>Object.hasOwn(args,name)))throw new RuntimeFailure('invalid_arguments','This provider argument could redirect the request or its credential and is refused.',400);
