@@ -1,3 +1,5 @@
+import { reapEvidenceReady } from './reap-provider';
+import { assertResearchOperation, constrainResearchTool, fixedResearchEffect, reviewedResearchProvider } from './reviewed-research-mcp';
 import { RuntimeFailure, type Connection, type JsonObject, type ToolDefinition } from './runtime/contracts';
 import { compileInputContract, digest } from './runtime/validation';
 import { publicSourceUrl, resolvePublicSource } from './source-retrieval/url';
@@ -23,13 +25,13 @@ export function tubeOnConnection(connection:Pick<Connection,'providerId'|'endpoi
 function pressConnection(connection:Connection){return connection.providerId==='pressranger-mcp'||connection.endpoint==='https://pressranger.com/mcp';}
 function mediaSchema(connection:Connection,name:string){return tubeOnConnection(connection)?schemas[name]:pressConnection(connection)?pressSchemas[name.replaceAll('_','-')]:undefined;}
 export function fixedMediaEffect(connection:Connection,tool:ToolDefinition):ToolDefinition['effect']|undefined {
-  if(!mediaSchema(connection,tool.remoteName))return undefined;
+  if(!mediaSchema(connection,tool.remoteName))return fixedResearchEffect(connection,tool);
   return tubeOnConnection(connection)?tool.remoteName==='summarize'?'write':'read':'unknown';
 }
 
 /** Intersect live discovery with reviewed actions. Changes to either contract invalidate old grants. */
 export function constrainMediaTool(connection:Connection,tool:ToolDefinition):ToolDefinition {
-  if(!tubeOnConnection(connection)&&!pressConnection(connection))return tool;
+  if(!tubeOnConnection(connection)&&!pressConnection(connection))return constrainResearchTool(connection,tool);
   const boundary=mediaSchema(connection,tool.remoteName);if(!boundary)return {...tool,available:false};
   const upstream=tool.inputSchema;
   const properties=boundary.properties as Record<string,JsonObject>;
@@ -47,10 +49,11 @@ export function mediaCreation(connection:Connection,tool:ToolDefinition,args:Jso
   return tubeOnConnection(connection)&&tool.remoteName==='summarize'&&args.action==='create';
 }
 export function mediaApprovalRequired(connection:Connection,tool:ToolDefinition,args:JsonObject):boolean {
-  return mediaCreation(connection,tool,args)||pressConnection(connection)&&Boolean(mediaSchema(connection,tool.remoteName));
+  return reviewedResearchProvider(connection)==='pearch-mcp'&&['search_people','search_company_leads','get_profile'].includes(tool.remoteName)||mediaCreation(connection,tool,args)||pressConnection(connection)&&Boolean(mediaSchema(connection,tool.remoteName));
 }
 /** Job acknowledgements and pending/failed jobs are operational results, never collected media. */
 export function mediaEvidenceReady(connection:Connection,tool:ToolDefinition,args:JsonObject,data:unknown):boolean {
+  const reapReady=reapEvidenceReady(connection,tool.remoteName,data);if(reapReady!==undefined)return reapReady;
   if(!tubeOnConnection(connection))return true;
   if(tool.remoteName==='manage_credits'||mediaCreation(connection,tool,args))return false;
   let completed=false,content=false,unready=false;
@@ -67,7 +70,7 @@ export function mediaEvidenceReady(connection:Connection,tool:ToolDefinition,arg
   return !unready&&content&&(tool.remoteName!=='summarize'||completed);
 }
 export async function assertMediaOperation(connection:Connection,tool:ToolDefinition,args:JsonObject) {
-  if(!tubeOnConnection(connection)&&!pressConnection(connection))return;
+  if(!tubeOnConnection(connection)&&!pressConnection(connection))return assertResearchOperation(connection,tool,args);
   const schema=mediaSchema(connection,tool.remoteName);
   if(!schema||!compileInputContract(schema)(args))throw new RuntimeFailure('permission_denied','Media providers are limited to reviewed summary, content and source-search operations; account diagnostics require an administrator.',403);
   if(tool.remoteName==='summarize'&&args.action==='create')await resolvePublicSource(publicSourceUrl(String(args.url)));

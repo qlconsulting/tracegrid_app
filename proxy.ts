@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyJWT } from "./lib/auth";
 import { publicUrl } from "./lib/public-url";
+import { mcpOAuthSignInReturn } from './lib/tracegrid/mcp-oauth-providers';
 import { SESSION_REQUIRED_MESSAGE } from './lib/tracegrid/api-response';
 import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSessionToken } from "./lib/tracegrid/preview-session";
 import { findEnabledListedUser } from "./lib/tracegrid/runtime/listed-user";
@@ -24,7 +25,8 @@ function redirectToLogin(request: NextRequest) {
   // On the public origin: behind the preview ingress `request.url` carries the
   // sandbox's internal address, which the browser cannot reach.
   const loginUrl = publicUrl(request, "/login");
-  loginUrl.searchParams.set("from", request.nextUrl.pathname);
+  const authorizationReturn=mcpOAuthSignInReturn(request.nextUrl.pathname+request.nextUrl.search);
+  loginUrl.searchParams.set("from", authorizationReturn!=='/'?authorizationReturn:request.nextUrl.pathname);
   // API callers must receive JSON, not follow a redirect into the HTML login
   // page. Page navigation still uses the native sign-in redirect.
   const response = request.nextUrl.pathname.startsWith('/api/')

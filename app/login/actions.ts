@@ -1,5 +1,6 @@
 "use server";
 
+import { mcpOAuthSignInReturn } from '@/lib/tracegrid/mcp-oauth-providers';
 import { redirect } from "next/navigation";
 import { DIRECTORY_ACCESS_DENIED, findEnabledListedUser } from "@/lib/tracegrid/runtime/listed-user";
 import {
@@ -28,7 +29,7 @@ function ensureProvider(type: string): string | null {
 export async function developerPreviewSignInAction(_from?: string, embedded = false): Promise<{ error?: string }> {
   try { await startDeveloperPreviewSession(embedded); }
   catch (error) { return { error: error instanceof Error ? error.message : "Developer preview sign-in failed." }; }
-  redirect("/");
+  redirect(mcpOAuthSignInReturn(_from));
 }
 
 // ── Email OTP ───────────────────────────────────────────────────
@@ -63,7 +64,7 @@ export async function verifyCodeAction(
   if (result.success === false) {
     return { error: result.error };
   }
-  redirect("/");
+  redirect(mcpOAuthSignInReturn(_from));
 }
 
 // ── OAuth ───────────────────────────────────────────────────────
@@ -78,7 +79,7 @@ export async function getOAuthAuthorizeUrlAction(
   const disabled = ensureProvider(provider);
   if (disabled) return { error: disabled };
   try {
-    const url = await getOAuthAuthorizeUrl(provider, "/", popup, nonce);
+    const url = await getOAuthAuthorizeUrl(provider, mcpOAuthSignInReturn(_from), popup, nonce);
     return { url: provider === 'google' ? googleAccountHint(url, loginEmail) : url };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to start sign-in" };
