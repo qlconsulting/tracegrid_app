@@ -1,4 +1,6 @@
 import { providerAccountTool } from '../provider-account-tools';
+import { createSpecificationStore } from './specification-store';
+import { acceptedConductorSpecification, assertAgentSpecificationIntegrity, newConductorSetup } from './specification-policy';
 import { randomUUID } from 'node:crypto';
 import { publicBrowserProvenance } from '../source-retrieval/presentation';
 import { selectedWorkspaceSession } from '../runtime/session-workspace';
@@ -57,9 +59,19 @@ export function runConfiguration(state:RuntimeState,agentId:string,missionId:str
   const assigned=record?.run.agents.find(item=>item.id===agentId);
   if(record?.ownerRevisions?.length)Object.assign(config,{missionAuthority:OWNER_PLAN_AUTHORITY,currentMissionRequirements:record.input,ownerDirections:record.ownerRevisions.map(item=>item.request)});
   // Existing runs adopt the initial approved release; later releases cannot silently replace it.
-  if(agentId==='a1')return applyConductorFoundation(agentId,{...config,...(assigned?{runTask:assigned.task}:{})},record?(record.foundationVersion??'1'):ACTIVE_FOUNDATION_VERSION);
+  if(record)assertAgentSpecificationIntegrity(record,record.run.agents);
+  const manual=record?acceptedConductorSpecification(record):undefined;
+  if(agentId==='a1'){
+    const foundation=applyConductorFoundation(agentId,{...config,...(assigned?{runTask:assigned.task}:{})},record?(record.foundationVersion??'1'):ACTIVE_FOUNDATION_VERSION);
+    if(record?.conductorSpecification?.status==='generating'){
+      const setup=record.conductorSpecification;
+      if(!setup.state||digest(setup.state)!==setup.generation?.digest)throw new RuntimeFailure('permission_denied','The reserved specification inputs changed.',409);
+      return {...foundation,missionSpecificationPreparation:{state:setup.state,digest:setup.generation.digest}};
+    }
+    return manual?{...foundation,runArtifacts:{system:manual.artifacts.system,doctrine:manual.artifacts.doctrine,spec:manual.artifacts.spec},missionSpecification:{state:manual.state,parentDigest:manual.digest,rule:'Owner-accepted selections govern this mission. They cannot grant tools or change runtime safeguards.'}}:foundation;
+  }
   if(!assigned?.artifacts)return config;
-  const {system,doctrine,spec}=assigned.artifacts;return {...config,runArtifacts:{system,doctrine,spec},runTask:assigned.task};
+  const {system,doctrine,spec}=assigned.artifacts;return {...config,runArtifacts:{system,doctrine,spec},runTask:assigned.task,...(assigned.specification?{missionSpecification:assigned.specification}:{})};
 }
 export function assertConductorCognitive(state:RuntimeState,agentId:string,missionId:string,actor:Identity) {
   const record=state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===actor.subject);
@@ -117,6 +129,7 @@ export function canReplan(state:RuntimeState,record:StoredRun) {
 export function createConductorStore(journal:Journal,atomic:AtomicStore) {
   return {
     ...createHumanPlanStore(atomic),
+    ...createSpecificationStore(atomic),
     async conductorSnapshot(caller:Caller) {assertCaller(caller);return (await journal.head()).state;},
     async conductorRead(caller:Caller,id:string) {return projectedRun(ownedRun((await journal.head()).state,caller,id));},
     async conductorBegin(caller:Caller,requestId:string,bodyDigest:string,input:ConductorInput,mission?:Mission,revision?:number):Promise<{acquired:boolean;record:StoredRun}> {
@@ -136,7 +149,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
           if(!retrieval?.settled||retrieval.response.status!=='retrieved'||!source||!matches||Object.entries(source).some(([key,value])=>JSON.stringify(input.contentSource[key as keyof typeof input.contentSource])!==JSON.stringify(value)))throw new RuntimeFailure('permission_denied','Browser source provenance must match this caller’s saved TraceGrid retrieval. Intake extraction is not independent validation or QA.',403);
         }
         if(mission&&!hasKnownSkillAgents(mission,state.agents))throw new RuntimeFailure('invalid_arguments','Choose existing agents for mission skill assignments.',400);
-        const record:StoredRun={workspaceSessionId:selectedWorkspaceSession(state),planReviewRequired:true,governanceVersion:'1',foundationVersion:ACTIVE_FOUNDATION_VERSION,caller,bodyDigest,input,...(mission?{mission}:{}),workflow:{learningPolicy:'post-plan/1',step:'define-conductor',index:0,commands:[]},toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
+        const record:StoredRun={conductorSpecification:newConductorSetup(),workspaceSessionId:selectedWorkspaceSession(state),planReviewRequired:true,governanceVersion:'1',foundationVersion:ACTIVE_FOUNDATION_VERSION,caller,bodyDigest,input,...(mission?{mission}:{}),workflow:{learningPolicy:'post-plan/1',step:'define-conductor',index:0,commands:[]},toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
         (state.conductorRuns??=[]).push(record);
         if(mission){archiveWorkspace(state,caller.subject,'New mission started');state.workspace={...cleanWorkspace(state.workspace),draft:mission,activeMissionId:id,activeMissionStartedAt:now};}
         const objective=input.missionRequest.objective??input.missionRequest.text;
@@ -152,7 +165,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         if(record.token!==token||terminal(record.run.status)||checked.id!==id||checked.requestId!==record.run.requestId)throw new RuntimeFailure('permission_denied','The conductor execution reservation changed.',409);
         if(!terminal(checked.status))assertActive(record,token);
         if(checked.status==='completed')assertActive(record,token);
-        assertCompleted(state,record,checked);
+        assertCompleted(state,record,checked);assertAgentSpecificationIntegrity(record,checked.agents);
         record.run={...checked,createdAt:record.run.createdAt,updatedAt:new Date().toISOString()};recordTerminal(state,record);return {value:record.run};
       });
     },
@@ -162,6 +175,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         const record=ownedRun(state,caller,id);assertActive(record,token);
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&assignments.some(agent=>!['a1','a2'].includes(agent.id)))throw new RuntimeFailure('approval_required','Only the Conductor and Planning Agent may be prepared before explicit plan acceptance.',409);
         for(const assignment of assignments){const violation=toolAssignmentViolation(assignment.toolIds,recordedSplitOps(assignment.splitOps));if(violation)throw new RuntimeFailure('permission_denied',violation,403);const agent=state.agents.find(item=>item.id===assignment.id&&item.enabled);if(!agent||assignment.toolIds.some(toolId=>!assignmentAllowed(validGrant(state,agent.id,toolId),acceptedPlan(record),agent.id,grantRevoked(state,agent.id,toolId))))throw new RuntimeFailure('permission_denied','An assigned agent or exact tool grant is unavailable.',403);if(!agent.missionIds.includes(id))agent.missionIds.push(id);}
+        assertAgentSpecificationIntegrity(record,assignments);
         const previous=record.toolGrants;
         record.toolGrants=assignments.flatMap(agent=>agent.toolIds.map(toolId=>{const tool=state.tools.find(item=>item.id===toolId)!;const gridlock=routed?routed.includes(toolId):gridlockRoutedGrant(previous,agent.id,toolId,tool.connectionId);return {agentId:agent.id,connectionId:tool.connectionId,toolId,enabled:true,connectionRevision:tool.connectionRevision,schemaDigest:tool.schemaDigest,...(gridlock?{gridlock:true as const}:{})};}));
         record.run.agents=assignments;record.run.updatedAt=new Date().toISOString();return {value:record.run};
@@ -214,6 +228,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-claim-step',state=>{
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(!flow)throw new RuntimeFailure('permission_denied','This mission uses the signed submission workflow.',403);
+        if(record.conductorSpecification&&record.conductorSpecification.status!=='accepted')return {changed:false,value:{acquired:false,record}};
         if(record.cancellation||flow.commands.includes(commandId)||flow.activeCommand||flow.awaitingLearning||flow.awaitingApproval||flow.step==='plan-review'||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&!['define-conductor','plan'].includes(flow.step))throw new RuntimeFailure('approval_required','Return to Collection and explicitly accept the current plan before continuing.',409);
         if(flow.commands.length>=MISSION_STEP_LIMIT)throw new RuntimeFailure('unavailable','The mission exceeded its bounded execution steps.',409);
@@ -227,7 +242,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         const record=ownedRun(state,caller,id);
         if(record.token!==token||!record.workflow?.activeCommand||terminal(record.run.status)||checked.id!==id||checked.requestId!==record.run.requestId)throw new RuntimeFailure('permission_denied','The mission step reservation changed.',409);
         if(!terminal(checked.status)||checked.status==='completed')assertActive(record,token);
-        assertCompleted(state,record,checked);
+        assertCompleted(state,record,checked);assertAgentSpecificationIntegrity(record,checked.agents);
         record.run={...checked,createdAt:record.run.createdAt,updatedAt:new Date().toISOString()};
         if(JSON.stringify(next.workflow?.review?.accepted)!==JSON.stringify(record.workflow?.review?.accepted))throw new RuntimeFailure('permission_denied','Only the explicit owner acceptance command can accept a plan.',403);
         if(record.workflow?.review?.accepted&&digest(next.workflow?.review)!==digest(record.workflow.review))throw new RuntimeFailure('permission_denied','The accepted plan snapshot is immutable.',409);

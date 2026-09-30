@@ -82,6 +82,22 @@
 /tests/tracegrid-intake-reliability.test.ts @qlconsulting
 /tests/tracegrid-intake-follow-up.test.ts @qlconsulting
 
+/lib/tracegrid/conductor/specification-contract.ts @qlconsulting
+/lib/tracegrid/conductor/specification-policy.ts @qlconsulting
+/lib/tracegrid/conductor/specification-store.ts @qlconsulting
+/lib/tracegrid/conductor/specification-service.ts @qlconsulting
+/lib/tracegrid/conductor/contracts.ts @qlconsulting
+/lib/tracegrid/conductor/clients.ts @qlconsulting
+/lib/tracegrid/runtime/customer-view.ts @qlconsulting
+/components/tracegrid/ConductorConfiguration.tsx @qlconsulting
+/components/tracegrid/SpecificationOutputs.tsx @qlconsulting
+/components/tracegrid/AgentSpecificationPanel.tsx @qlconsulting
+/components/tracegrid/MissionConsole.tsx @qlconsulting
+/components/tracegrid/pages/AgentOpsCenter.jsx @qlconsulting
+/tests/tracegrid-manual-conductor.test.ts @qlconsulting
+/tests/tracegrid-manual-conductor.browser.cjs @qlconsulting
+/tests/tracegrid-mission-specification-lock.test.ts @qlconsulting
+
 /docs/governance/ @qlconsulting
 /.cursor/rules/ @qlconsulting
 /.github/ @qlconsulting

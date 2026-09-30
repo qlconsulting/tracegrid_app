@@ -1,3 +1,4 @@
+import { specificationCommandSchema } from './specification-store';
 import { administrativeView, approvalDetails, missionResponse } from '../runtime/customer-view';
 import { INTAKE_BODY_LIMIT } from '../intake/source-content';
 import { createHash } from 'node:crypto';
@@ -21,6 +22,7 @@ import type { createInteractiveConductor } from './interactive';
 
 const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
+  z.object({action:z.literal('configure-conductor'),runId,commandId:z.string().uuid(),revision:z.number().int().nonnegative(),command:specificationCommandSchema}).strict(),
   z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionDraftSchema,revision:z.number().int().nonnegative().optional()}).strict(),
   z.object({action:z.literal('review-learning'),runId}).strict(),
   z.object({action:z.literal('cancel'),runId}).strict(),
@@ -106,6 +108,7 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
           return inMissionWorkspace(caller,id,async()=>reply(await service.view(caller,id)));
         }
         return inMissionWorkspace(caller,action.runId,async()=>{
+        if(action.action==='configure-conductor')return reply(await service.configure(caller,action.runId,action.commandId,action.revision,action.command,actor));
         if(action.action==='review-learning'){await store.conductorReviewLearning(caller,action.runId,true);return reply(await service.view(caller,action.runId));}
         if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}

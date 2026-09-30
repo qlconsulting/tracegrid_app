@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { AgentSpecificationPanel } from '@/components/tracegrid/AgentSpecificationPanel';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import ProgressBar from '@/components/tracegrid/components/ui/ProgressBar';
@@ -16,6 +17,7 @@ import { motion } from 'framer-motion';
 const AgentOpsCenter = () => {
   const runtime = useRuntimeRegistry();
   const [openHistory, setOpenHistory] = useState([]);
+  const [selectedAgent,setSelectedAgent]=useState(null);
   const agents = runtime.registry.agents;
   const routed = routeRegistry(runtime.registry);
 
@@ -66,7 +68,7 @@ const AgentOpsCenter = () => {
                       <SafeIcon name={agent.role === 'Orchestration' ? 'Cpu' : agent.role === 'Collection' ? 'Globe' : 'Activity'} size={20} />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-white">{agent.name}</h3>
+                      <h3 className="font-semibold text-white"><button type="button" onClick={()=>setSelectedAgent(agent)} className="text-left hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-violet-400" aria-label={`View ${agent.name} specification`}>{agent.name}</button></h3>
                       <p className="text-xs text-slate-400">{agent.role}</p>
                     </div>
                   </div>
@@ -128,6 +130,7 @@ const AgentOpsCenter = () => {
         })}
       </div>
 
+      <AgentSpecificationPanel missionId={runtime.registry.activeMissionId??null} agent={selectedAgent} onClose={()=>setSelectedAgent(null)}/>
       <AgentFailureAlerts invocations={runtime.registry.invocations} available={runtime.readiness?.ready} />
     </div>
   );

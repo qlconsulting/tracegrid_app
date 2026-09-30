@@ -1,3 +1,4 @@
+import type { AgentSpecification } from './specification-contract';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createNativeSourceRetrievalService } from '../source-retrieval/native-service';
@@ -33,11 +34,12 @@ const GRIDICON_PRIVATE_CHANNELS: ReadonlySet<string> = new Set(['whatsapp', 'sig
 
 export { planSchema } from './contracts';
 type Store=ReturnType<typeof createDurableStore>;
-export type Phase='plan'|'plan-review'|'arguments'|'validate'|'consolidate'|'analyze'|'qa'|'report';
-export type CognitiveContext={delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
+export type Phase='tailor-specification'|'plan'|'plan-review'|'arguments'|'validate'|'consolidate'|'analyze'|'qa'|'report';
+export type CognitiveContext={specificationState?:AgentSpecification;delegationCatalog?:ReturnType<typeof planningCatalog>;agent:ConductorRun['agents'][number];input:ConductorInput;mission?:import('../intelligence-types').Mission;configuration:Record<string,unknown>;review:LearningReview;signal:AbortSignal};
 export type ConductorClients={
   blockers():string[];
   preflight?():Promise<string[]>;
+  manualArtifacts?(context:CognitiveContext,state:AgentSpecification):Promise<z.infer<typeof artifactsSchema>>;
   artifacts(context:CognitiveContext):Promise<z.infer<typeof artifactsSchema>>;
   generate(phase:Phase,payload:unknown,context:CognitiveContext):Promise<unknown>;
 };

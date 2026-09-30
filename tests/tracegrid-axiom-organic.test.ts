@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
 import { assertOrganicAxiomRequest, ORGANIC_AXIOM_DARK, ORGANIC_AXIOM_GREENLIGHT, runOrganicAxiom } from '../lib/tracegrid/conductor/axiom-organic';
 import { conductorClients } from '../lib/tracegrid/conductor/clients';
+import { initialSpecification } from '../lib/tracegrid/conductor/specification-contract';
+import { localMissionInput } from '../lib/tracegrid/conductor/local-input';
+import type { CognitiveContext } from '../lib/tracegrid/conductor/service';
 import { generateAxiomPrompt } from '../lib/tracegrid/intake/axiom';
 import type { Mission } from '../lib/tracegrid/intelligence-types';
 import type { Qualification } from '../lib/tracegrid/intake/contracts';
@@ -54,7 +57,9 @@ test('TraceGrid callers do not import dark Axiom Forge routes', () => {
     ...walk(join(root, 'automation')),
   ];
   const imports = callers.filter(path => /from\s+['"][^'"]*axiom-forge\//.test(read(path)));
-  assert.deepEqual(imports.map(path => path.slice(root.length + 1)), ['lib/tracegrid/conductor/axiom-organic.ts']);
+  assert.deepEqual(imports.map(path => path.slice(root.length + 1)), ['lib/tracegrid/conductor/axiom-organic.ts','lib/tracegrid/conductor/specification-contract.ts']);
+  const specificationImports=read(imports[1]).split('\n').filter(line=>/^\s*import\s/.test(line)&&line.includes('axiom-forge/')).map(line=>line.match(/from '([^']+)'/)![1]);
+  assert.deepEqual(specificationImports,['../../../axiom-forge/app/axiom/store/agentState','../../../axiom-forge/app/axiom/utils/validation']);
   const importLines = read(imports[0]).split('\n').filter(line => /^\s*import\s/.test(line) && line.includes('axiom-forge/'));
   assert.deepEqual(importLines, ["import { generateAi, isAiConfigured } from '../../../axiom-forge/app/api/ai/generation';"]);
   const clients = read(join(root, 'lib/tracegrid/conductor/clients.ts'));
@@ -153,6 +158,9 @@ test('organic generators call Teable credit AI and not the Axiom Forge app', asy
     assert.match(prompts[1], /AxiomForge prompt architecture/);
     assert.match(prompts[2], /AxiomForge prompt architecture/);
     assert.match(prompts[2], /Examine coastal logistics/);
+    const selected=initialSpecification(quote);selected.identity.role='Human-selected Conductor';selected.reasoning.depth='Human-selected reasoning depth';
+    const generated=await conductorClients.manualArtifacts!({phase:'define-conductor',signal:new AbortController().signal,runId:'manual-organic-test',mission,input:localMissionInput(mission),agent:{id:'a1',name:'Mission Conductor',role:'coordinator',task:'Lead the accepted mission'},agents:[],evidence:[],configuration:{privateFoundationBody:'PRIVATE_FOUNDATION_MUST_NOT_BE_COPIED'},review:context.review} as CognitiveContext,selected);
+    assert.match(generated.system,/Organic system/);assert.equal(generated.model,'credit-model');const manualPrompt=prompts.at(-1)!;const manualState=JSON.parse(manualPrompt.split('STATE:\n')[1].split('\n\nReturn')[0]);for(const [key,value] of Object.entries(selected))assert.deepEqual(manualState[key],value);assert.equal(manualState.tracegridBinding.agentId,'a1');assert.equal(manualState.tracegridBinding.missionInput.missionRequest.text,mission.description);assert(manualState.tracegridBinding.intakeContextRule);assert.doesNotMatch(manualPrompt,/PRIVATE_FOUNDATION_MUST_NOT_BE_COPIED/);
     for (const url of urls) {
       assert.equal(new URL(url).host, 'ai.example.test');
       assert.doesNotMatch(url, /teable\.app|sandbox\.teable|\/api\/beacon|\/api\/agents\/specifications|\/api\/ai$/);
