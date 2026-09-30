@@ -102,7 +102,8 @@ export function createAgentRuntime(dependencies: {
         Object.assign(record, { learningReview: reviewReceipt(reviewed.agent), conductorReview: reviewed.conductor ? reviewReceipt(reviewed.conductor) : undefined, conductorMethodology: reviewed.conductorMethodology });
         if (signal.aborted) throw new RuntimeFailure("timeout", "The task deadline elapsed before tool dispatch.", 504);
       };
-      const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch, learning: reviews.agent, ...(actor.role === 'administrator' ? { administrator: true as const } : {}) }), limit);
+      const dispatch = { invocationId: record.id, missionId: latest.mission.id, taskId: latest.task.id, agentId: latest.agent.id, ownerId: actor.subject, deadlineAt: Date.now() + limit, ...(actor.workspaceSessionId ? { workspaceSessionId: actor.workspaceSessionId } : {}), ...(latest.task.writeApproval ? { approvalRef: latest.task.writeApproval.taskDigest } : {}) };
+      const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch, learning: reviews.agent, dispatch, ...(actor.role === 'administrator' ? { administrator: true as const } : {}) }), limit);
       const result = sanitize(output.data, output.secretValues);
       record.result = result;
       if(output.administratorOnly||providerAccountTool(latest.tool))record.administratorOnly=true;
