@@ -2,17 +2,9 @@ import contracts from './provider-contracts/worldmonitor-mcp.json';
 import { RuntimeFailure, type Connection, type JsonObject, type ToolDefinition } from './runtime/contracts';
 import { compileInputContract } from './runtime/validation';
 
-export const WORLD_MONITOR_ENDPOINT = 'https://worldmonitor.app/mcp';
-export const WORLD_MONITOR_ACCOUNT_RESOURCE = 'worldmonitor://account/mcp-allowance';
+import { WORLD_MONITOR_ENDPOINT, WORLD_MONITOR_ACCOUNT_RESOURCE, WORLD_MONITOR_TOOLS, WORLD_MONITOR_DERIVED, WORLD_MONITOR_METADATA } from './research-provider-metadata';
+export { WORLD_MONITOR_ENDPOINT, WORLD_MONITOR_ACCOUNT_RESOURCE, WORLD_MONITOR_TOOLS, WORLD_MONITOR_ON_DEMAND, WORLD_MONITOR_DERIVED, WORLD_MONITOR_METADATA } from './research-provider-metadata';
 const reviewed = contracts as Record<string, { schema: JsonObject; access: string; weight: number; onDemand: boolean }>;
-export const WORLD_MONITOR_TOOLS = Object.keys(reviewed);
-export const WORLD_MONITOR_ON_DEMAND = WORLD_MONITOR_TOOLS.filter(name => reviewed[name].onDemand);
-export const WORLD_MONITOR_DERIVED = new Set([
-  'get_world_brief', 'get_country_brief', 'analyze_situation', 'generate_forecasts',
-  'get_forecast_predictions', 'get_forecast_scorecard', 'classify_event', 'analyze_news_headlines',
-  'extract_entities', 'simulate_infrastructure_cascade',
-]);
-export const WORLD_MONITOR_METADATA = new Set(['get_sources', 'describe_tool']);
 export function worldMonitorConnection(connection: Pick<Connection, 'providerId' | 'endpoint'>) {
   return connection.providerId === 'worldmonitor' || connection.endpoint === WORLD_MONITOR_ENDPOINT;
 }

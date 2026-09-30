@@ -1,5 +1,4 @@
-import { EQUIBLES_TOOLS, EQUIBLES_ACCOUNT_TOOLS, EQUIBLES_DERIVED_TOOLS, EQUIBLES_PROBE } from '../equibles-provider';
-import { WORLD_MONITOR_TOOLS, WORLD_MONITOR_DERIVED, WORLD_MONITOR_METADATA } from '../worldmonitor-provider';
+import { EQUIBLES_TOOLS, EQUIBLES_ACCOUNT_TOOLS, EQUIBLES_DERIVED_TOOLS, EQUIBLES_PROBE, WORLD_MONITOR_TOOLS, WORLD_MONITOR_DERIVED, WORLD_MONITOR_METADATA } from '../research-provider-metadata';
 import { unauthorizedSources } from '../agent-contracts';
 import { NATIVE_MAP_TOOLS } from '../native-fact-check';
 import { providerAccountTool } from '../provider-account-tools';

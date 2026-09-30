@@ -55,6 +55,8 @@ export function mediaApprovalRequired(connection:Connection,tool:ToolDefinition,
 }
 /** Job acknowledgements and pending/failed jobs are operational results, never collected media. */
 export function mediaEvidenceReady(connection:Connection,tool:ToolDefinition,args:JsonObject,data:unknown):boolean {
+  // Reviewed NewzAI operations return headlines/derived summaries, not original article bodies.
+  if(reviewedResearchProvider(connection)==='newzai')return false;
   const equiblesReady=equiblesEvidenceReady(connection,tool,data);if(equiblesReady!==undefined)return equiblesReady;
   const worldMonitorReady=worldMonitorEvidenceReady(connection,tool,args,data);if(worldMonitorReady!==undefined)return worldMonitorReady;
   const reapReady=reapEvidenceReady(connection,tool.remoteName,data);if(reapReady!==undefined)return reapReady;

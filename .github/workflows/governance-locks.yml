@@ -23,6 +23,10 @@ jobs:
           node-version: 22
       - run: pnpm install --ignore-scripts --no-frozen-lockfile
       - run: pnpm test:plan-review
+      - name: Verify human-selected mission specifications and exact inheritance
+        run: pnpm test:manual-conductor
+      - name: Verify intake source and chat recovery
+        run: pnpm test:intake-repair
       - name: Verify mission submission and recovery
         run: node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-mission-submission.test.ts tests/tracegrid-api-response.test.ts
       - name: Preserve current mission behavior and reviewed provider integrations

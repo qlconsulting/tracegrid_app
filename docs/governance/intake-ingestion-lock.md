@@ -11,6 +11,7 @@ Only the owner-chosen, enabled TraceGrid administrator may authorize changes to 
 - An intake generation has a 180-second deadline and an additional 120-second administrator recovery grace period. Recovery requires a matching saved intake preparation and an expired intake-only reservation. It cannot release mission execution, active generations, or unrelated agent work.
 - Recovery requires the server-verified administrator identity and an explicit reason. Preserve the original request, unknown outcome, inputs and history. Record the administrator and time; do not rerun generation, add tool grants, clear learning failures or create mission evidence.
 - Late generation results cannot overwrite a reconciled reservation. Ordinary completed/failed generation still records mandatory learning. A recovered unknown outcome is not falsely classified as a successful or failed model result.
+- Historical failure learning is advisory only for Conductor a1 preparing an authenticated owner's matching running intake request, with exact request, phase and input-digest checks before reservation and generation. Required learning reads and outcome records remain mandatory; invalid output remains rejected. Uncertain requests retain their original identity. Mission execution and unrelated cognitive work still enforce failures.
 - Human edits and deliberate clears prevail over automatic suggestions, including late replies. Existing grounding, blank-intake, complete-context and acceptance locks remain unchanged.
 
 ## Protected implementation and wiring
@@ -18,6 +19,8 @@ Only the owner-chosen, enabled TraceGrid administrator may authorize changes to 
 The approval fingerprint in `tests/tracegrid-intake-ingestion-lock.test.ts` covers:
 
 - `lib/tracegrid/intake/generation-lifecycle.ts`
+- `lib/tracegrid/intake/learning-scope.ts`
+- `lib/tracegrid/intake/request-client.ts`
 - `lib/tracegrid/intake/recovery-handler.ts`
 - `lib/tracegrid/intake/capabilities.ts`
 - `lib/tracegrid/intake/service.ts`
@@ -42,6 +45,10 @@ The approval fingerprint in `tests/tracegrid-intake-ingestion-lock.test.ts` cove
 The lock also checks the native Conductor entry point, app-credit model selection, cancellation signal wiring, CI execution and CODEOWNERS. Changes to the lock test, governance rules and workflows also require owner approval. Required CODEOWNER reviews and required CI checks must be enabled on GitHub's default branch for merge enforcement; their current remote configuration has not been verified through the managed app link.
 
 ## Approval ledger
+
+**2026-09-30 — Quintin, per-mission configuration amendment:** explicitly requested preserving the standard Conductor default while prompting each new mission owner to choose it or manually complete Axiom Forge, prefilled with the accepted intake mission. The exact scoped rule is recorded in `docs/governance/mission-specification-lock.md`: immutable generated outputs, accept/restart, return to the next checkpoint, and exact specialist inheritance except Primary Objective, Deliverable Specifics and Capabilities. This approves the shared Conductor/store/handler wiring and matching fingerprint updates for that request. Native intake, source review, its generation/recovery limits, human edits, complete context, learning, optimizer, source/agent permissions and separate collection-plan acceptance remain. No collection is started by configuration or specification acceptance.
+
+**2026-09-30 — Quintin:** selected **“Approve complete repair (Recommended)”** for `docs/proposals/2026-09-30-intake-chat-repair.md`, including the intake-only learning exception and matching governance updates. The reviewed remaining patch SHA-256 was `f31a881f1e83396cd23bf1bbf1da933f6ba2a8a54ebdbab2c8da3e67291e4e73`. This approves advisory historical failures only for a matching owner-held running intake preparation, with agent/role/phase/input checks and reservation rechecks; bounded browser waits; saved-result lookup before uncertain resubmission; explicit retry of confirmed failures; source-error guidance; and the associated response/accounting repair, tests, CI, CODEOWNERS and fingerprints. Required learning reads, output validation, retained history, native one-record scraping, server generation/recovery deadlines, human edits, explicit plan acceptance and mission execution enforcement remain. No new mission authority, provider dispatch or factual status is created by preparation. The new reservation and request-recovery helpers are included in this lock.
 
 **2026-09-29 — Quintin, merge of the pending Teable sync:** land the intake, dashboard, media, and provider work already recorded below, while the shared Conductor, store, and durable-dispatch files also keep GRIDLOCK routing, tool coverage, and routed execution. This entry records the fingerprint of that combined wiring. Native intake still does not discover, grant, or call MCP tools.
 

@@ -38,10 +38,16 @@ export function planEnvironment(override?:(phase:Phase,payload:any,context:Cogni
 }
 export async function beginReview(env:ReturnType<typeof planEnvironment>,mission=reviewMission) {
   const input=localMissionInput(mission);input.missionRequest.searchScope={...input.missionRequest.searchScope!,mode:'selected',sources:['web']};
-  return (await env.store.conductorBegin(ownerCaller,randomUUID(),randomUUID(),input,mission)).record.run.id;
+  const id=(await env.store.conductorBegin(ownerCaller,randomUUID(),randomUUID(),input,mission)).record.run.id;
+  await env.store.conductorConfigure(ownerCaller,id,randomUUID(),0,{action:'choose-conductor',mode:'standard'},owner);
+  return id;
 }
 export async function toReview(env:ReturnType<typeof planEnvironment>,id:string) {
   let view=await env.service.view(ownerCaller,id);
+  if(view.execution==='conductor-configuration'&&view.specificationSetup?.mode==='choice'){
+    await env.store.conductorConfigure(ownerCaller,id,randomUUID(),view.specificationSetup.revision,{action:'choose-conductor',mode:'standard'},owner);
+    view=await env.service.view(ownerCaller,id);
+  }
   for(let i=0;i<8&&view.execution==='ready';i++)view=await env.service.advance(ownerCaller,id,randomUUID());
   return view;
 }

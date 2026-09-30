@@ -15,7 +15,6 @@ export type ProviderCredentialStatus = {
 /** These secrets are related, but cannot authenticate the supplied OAuth or public endpoint. */
 const RELATED_SECRETS: Partial<Record<ProviderId, readonly string[]>> = {
   'reap-mcp': ['REAP_AI_API_KEY'],
-  'newzai': ['NEWZAI_API_KEY'],
   'paperguide-mcp': ['PAPER_GUIDE_API_KEY'],
   'localtry-mcp': ['LOCAL_TRY_API_KEY'],
   'fuse-mcp': ['FUSE_AI_API_KEY'],

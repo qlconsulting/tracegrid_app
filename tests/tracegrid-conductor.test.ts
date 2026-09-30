@@ -55,7 +55,9 @@ function environment(options:{phase?:(phase:Phase,payload:any,context:CognitiveC
     return {passed:true,issues:[],evidenceIds:payload.result.evidence.map((item:any)=>item.id)};
   }};
   const adapter:ToolAdapter={async check(){throw Error('Discovery must not be called');},async execute(_connection,_tool,_args,permit){await options.dispatch?.();await permit.beforeDispatch();calls++;assert(permit.learning?.reviewedAt);return {data:options.output??source};}};
-  const adapters={mcp:adapter,api:adapter,managed:adapter};const service=createConductorService({store:db.store,clients,adapters});
+  const adapters={mcp:adapter,api:adapter,managed:adapter};const rawService=createConductorService({store:db.store,clients,adapters});
+  // These existing execution cases explicitly choose the standard path; gate behavior has its own suite.
+  const service={...rawService,async submit(...args:Parameters<typeof rawService.submit>){const result=await rawService.submit(...args),interactive=createInteractiveConductor({store:db.store,clients,adapters});let view=await interactive.view(args[0],result.id);if(view.execution==='conductor-configuration'&&view.specificationSetup?.mode==='choice'){await db.store.conductorConfigure(args[0],result.id,result.requestId,0,{action:'choose-conductor',mode:'standard'},administrator);view=await interactive.view(args[0],result.id);for(let i=0;i<8&&view.execution==='ready';i++)view=await interactive.advance(args[0],result.id,randomUUID());}return view.run;}};
   return {...db,db,clients,adapters,service,generations,get calls(){return calls;}};
 }
 
@@ -203,7 +205,7 @@ function enableCollector(env:ReturnType<typeof environment>,id:string,name:strin
   (env.db.learning.agentIds as string[]).push(id);
 }
 function interactive(env:ReturnType<typeof environment>) {return createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters});}
-async function beginLocal(env:ReturnType<typeof environment>) {env.db.state.grants=[];return (await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(localMission),localMission)).record.run.id;}
+async function beginLocal(env:ReturnType<typeof environment>) {env.db.state.grants=[];const id=(await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(localMission),localMission)).record.run.id;await env.store.conductorConfigure(localCaller,id,randomUUID(),0,{action:'choose-conductor',mode:'standard'},administrator);return id;}
 async function driveLocal(env:ReturnType<typeof environment>,id:string,observe?:(view:Awaited<ReturnType<ReturnType<typeof interactive>['view']>>)=>void) {
   const service=interactive(env);let view=await service.view(localCaller,id);
   for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
@@ -218,6 +220,7 @@ async function driveLocal(env:ReturnType<typeof environment>,id:string,observe?:
 }
 async function runAcceptedMission(env:ReturnType<typeof environment>,requestId:string,bodyDigest:string,missionInput:ConductorInput) {
   const reservation=await env.store.conductorBegin(localCaller,requestId,bodyDigest,missionInput,{...localMission,features:missionInput.features});
+  await env.store.conductorConfigure(localCaller,reservation.record.run.id,requestId,0,{action:'choose-conductor',mode:'standard'},administrator);
   return (await driveLocal(env,reservation.record.run.id)).run;
 }
 function localRequest(body:unknown,headers:Record<string,string>={}) {return new Request('https://tracegrid.example.org/api/missions',{method:'POST',headers:{'Content-Type':'application/json','sec-fetch-site':'same-origin',...headers},body:JSON.stringify(body)});}
@@ -226,7 +229,7 @@ test('standalone intake authenticates locally, preserves mission scope and never
   const env=environment();env.db.state.grants=[];const service=interactive(env);
   const handlers=createMissionHandlers({authenticate:async()=>administrator,store:env.db.store,service});
   const body={action:'start',requestId:randomUUID(),mission:localMission};
-  const created=await handlers.POST(localRequest(body));assert.equal(created.status,200);const first=await created.json();assert.equal(first.execution,'ready');assert.equal(first.run.status,'accepted');assert.equal(env.generations.length,0);
+  const created=await handlers.POST(localRequest(body));assert.equal(created.status,200);const first=await created.json();assert.equal(first.execution,'conductor-configuration');assert.equal(first.run.status,'accepted');assert.equal(env.generations.length,0);
   assert.deepEqual(env.db.state.conductorRuns![0].mission,localMission);assert.deepEqual(env.db.state.missions.at(-1)!.specification,localMission);
   assert.equal((await (await handlers.POST(localRequest(body))).json()).run.id,first.run.id);assert.equal(env.db.state.conductorRuns!.length,1);
   const before=digest(env.db.rows);const status=await handlers.GET(new Request(`https://tracegrid.example.org/api/missions?runId=${first.run.id}`));assert.equal(status.status,200);assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);

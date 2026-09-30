@@ -11,7 +11,9 @@ import { extractReferenceFile, FILE_LIMIT } from '../intake/source-extraction';
 import { readablePageText, UnreadablePage } from './readers';
 import { retrievedSourceSchema } from './contracts';
 
-export class RecoverableSourceError extends Error {}
+export class RecoverableSourceError extends RuntimeFailure {
+  constructor(message: string) { super('unavailable', message, 422); }
+}
 type Address = { address: string; family: number };
 type RemotePage = { status: number; headers: Headers; body: Buffer };
 const rejected = (message: string, status = 422) => new RuntimeFailure('invalid_arguments', message, status);

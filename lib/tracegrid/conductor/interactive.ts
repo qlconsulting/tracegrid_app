@@ -1,3 +1,7 @@
+import { inheritSpecification, tailoringSchema } from './specification-contract';
+import { acceptedConductorSpecification, agentSpecificationDigest, missionAgentSpecifications, specificationSetupView } from './specification-policy';
+import { configureMissionConductor } from './specification-service';
+import type { SpecificationCommand } from './specification-store';
 import { broadLearningStatus } from './learning-review';
 import { randomUUID } from 'node:crypto';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
@@ -65,7 +69,8 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
   const tool=state.tools.find(tool=>tool.id===task?.toolId);const connection=state.connections.find(connection=>connection.id===task?.connectionId);
   return {
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:'TraceGrid',
-    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingLearning?'learning-review' as const:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    specificationSetup:specificationSetupView(record),agentSpecifications:missionAgentSpecifications(record),
+    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:record.conductorSpecification&&!record.lifecycle?.ended&&!terminal(run.status)&&record.conductorSpecification.status!=='accepted'?(flow?.activeCommand?'running' as const:'conductor-configuration' as const):flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingLearning?'learning-review' as const:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
     planReview:reviewForRecord(record,state)??null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
     canResumeDefinitions:!record.cancellation&&recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
@@ -120,8 +125,14 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:['Review the assigned Success and Failure tables',`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:flow.step==='plan'?6:4},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,async(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,delegationCatalog:agentId==='a1'?await boundCatalog(state):undefined,signal:signal()}));
     }
     async function define(agentId:string) {
-      const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts(context)));
-      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:agentId==='a1'?'Locked foundation applied':'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()}}:agent);
+      const manual=acceptedConductorSpecification(record);let specificationState:import('./specification-contract').AgentSpecification|undefined;
+      if(manual&&agentId!=='a1'){
+        const assigned=run.agents.find(agent=>agent.id===agentId)!;
+        const patch=await cognitive('a1','tailor-specification',async context=>tailoringSchema.parse(await clients.generate('tailor-specification',{acceptedSelections:manual.state,assignedAgent:assigned,agentContract:tailorAgent(agentId,automationMissionBounds(record.input,record.mission)),missionRequirements:record.input,permission:'Change only primaryObjective, deliverableSpecifics and capabilities. All other selections are inherited by the server.'},context)));
+        specificationState=inheritSpecification(manual.state,patch);
+      }
+      const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts({...context,specificationState})));
+      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:agentId==='a1'?'Locked foundation applied':'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()},...(specificationState&&manual?{specification:{state:specificationState,parentDigest:manual.digest,digest:agentSpecificationDigest(specificationState,manual.digest)}}:{})}:agent);
     }
     try {
       foundationArtifacts(record.foundationVersion??'1');
@@ -486,5 +497,5 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
     await store.conductorResumeDefinitions(caller,id,commandId,revision,actor);
     return view(caller,id);
   }
-  return {view,advance,discuss,resumeDefinitions,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
+  return {configure:async(caller:Caller,id:string,commandId:string,revision:number,command:SpecificationCommand,actor:Identity)=>{await configureMissionConductor(store,clients,caller,id,commandId,revision,command,actor);return view(caller,id);},view,advance,discuss,resumeDefinitions,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
 }
