@@ -190,3 +190,14 @@ export function dispatchCoordinationStatus(env: Record<string, string | undefine
     ? { store: 'NoCodeBackend', configured: true, instance: configuration.instance, host: new URL(configuration.dataUrl).hostname }
     : { store: 'NoCodeBackend', configured: false };
 }
+
+/** One live read for the administrator readiness view: proves the granted key is the database key. */
+export async function dispatchCoordinationHealth(env: Record<string, string | undefined> = process.env, send?: typeof fetch) {
+  const status = dispatchCoordinationStatus(env);
+  const configuration = nocodebackendConfiguration(env);
+  if (!configuration) return status;
+  const limits = await createNocodebackendClient(configuration, { timeoutMs: 3000, fetch: send }).rows('provider_limits', {}, { fresh: true, limit: 100 });
+  return limits === null
+    ? { ...status, reachable: false, message: 'The coordination database refused the key or could not be reached. Provider calls proceed without coordination.' }
+    : { ...status, reachable: true, enabledLimits: limits.filter(row => Number(row.enabled) === 1).length };
+}

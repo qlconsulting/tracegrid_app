@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createAgentRuntime } from '../lib/tracegrid/runtime/engine';
 import { RuntimeFailure, type Connection, type DispatchContext, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { createNocodebackendClient, nocodebackendConfiguration, NOCODEBACKEND_DATA_URL, NOCODEBACKEND_INSTANCE, type NocodebackendRow } from '../lib/tracegrid/runtime/nocodebackend';
-import { coordinateAdapters, createDispatchCoordinator, dispatchCoordinationStatus, dispatchOutcome } from '../lib/tracegrid/runtime/dispatch-coordination';
+import { coordinateAdapters, createDispatchCoordinator, dispatchCoordinationHealth, dispatchCoordinationStatus, dispatchOutcome } from '../lib/tracegrid/runtime/dispatch-coordination';
 import { administrator, controlledStore, taskContext } from './runtime-fixtures';
 
 const SECRET = 'controlled-database-secret';
@@ -259,4 +259,18 @@ test('every runtime path shares the coordinated adapters', () => {
   assert.match(bootstrap, /export const externalAdapters = coordinateAdapters\(createAdapters\(/);
   assert.match(bootstrap, /dispatchCoordination: dispatchCoordinationStatus\(\)/);
   assert.match(readFileSync('app/api/missions/route.ts', 'utf8'), /adapters:externalAdapters/);
+});
+
+test('the administrator readiness check proves the granted key opens the database without revealing it', async () => {
+  const database = fakeDatabase();
+  limit(database, 'connection-1', 2);
+  limit(database, 'connection-2', 1, 0, 0);
+  const healthy = await dispatchCoordinationHealth({ TRACEGRID_NOCODEBACKEND_API_KEY: SECRET }, database.fetch);
+  assert.deepEqual(healthy, { store: 'NoCodeBackend', configured: true, instance: '777726_tracegrid', host: 'data.tracegrid.ai', reachable: true, enabledLimits: 1 });
+  const refused = await dispatchCoordinationHealth({ TRACEGRID_NOCODEBACKEND_API_KEY: 'account-key-not-database-key' }, database.fetch);
+  assert.equal(refused.configured && 'reachable' in refused && refused.reachable, false);
+  assert(!JSON.stringify(refused).includes('account-key-not-database-key'));
+  assert.deepEqual(await dispatchCoordinationHealth({}, database.fetch), { store: 'NoCodeBackend', configured: false });
+  const route = readFileSync('app/api/runtime/route.ts', 'utf8');
+  assert.match(route, /administrator \? dispatchCoordinationHealth\(\) : undefined/);
 });

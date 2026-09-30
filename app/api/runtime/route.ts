@@ -2,6 +2,7 @@ import { administrativeView } from '@/lib/tracegrid/runtime/customer-view';
 import { requireAdministrator } from '@/lib/tracegrid/runtime/engine';
 import { withIdentityScope } from "@/lib/tracegrid/runtime/identity-scope";
 import { runtimeReadiness, runtimeService } from "@/lib/tracegrid/runtime/bootstrap";
+import { dispatchCoordinationHealth } from "@/lib/tracegrid/runtime/dispatch-coordination";
 import { runtimeRequestSchema } from "@/lib/tracegrid/runtime/service";
 import { assertSameOriginBrowserRequest } from "@/lib/tracegrid/runtime/request-policy";
 import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
@@ -18,8 +19,8 @@ async function get(request: Request) {
   try {
     const actor = await runtimeService.identity(request);
     const administrator = administrativeView(actor);
-    const full = await runtimeReadiness();
-    const readiness = administrator ? full : { ready: full.ready, canConfigure: false, canExecute: full.canExecute, dependencies: full.ready ? [] : [{ id: 'availability', status: 'Unavailable', message: 'The saved mission workspace is temporarily unavailable. Your records are retained.' }] };
+    const [full, dispatchCoordination] = await Promise.all([runtimeReadiness(), administrator ? dispatchCoordinationHealth() : undefined]);
+    const readiness = administrator ? { ...full, dispatchCoordination } : { ready: full.ready, canConfigure: false, canExecute: full.canExecute, dependencies: full.ready ? [] : [{ id: 'availability', status: 'Unavailable', message: 'The saved mission workspace is temporarily unavailable. Your records are retained.' }] };
     if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(readiness, { headers: { 'Cache-Control': 'private, no-store' } });
     return Response.json(sanitizeRuntimeResponse({ registry: await runtimeService.registry(request), readiness }), { headers: { 'Cache-Control': 'private, no-store' } });
   }
