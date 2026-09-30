@@ -271,6 +271,7 @@ test('the administrator readiness check proves the granted key opens the databas
   assert.equal(refused.configured && 'reachable' in refused && refused.reachable, false);
   assert(!JSON.stringify(refused).includes('account-key-not-database-key'));
   assert.deepEqual(await dispatchCoordinationHealth({}, database.fetch), { store: 'NoCodeBackend', configured: false });
-  const route = readFileSync('app/api/runtime/route.ts', 'utf8');
-  assert.match(route, /administrator \? dispatchCoordinationHealth\(\) : undefined/);
+  const bootstrap = readFileSync('lib/tracegrid/runtime/bootstrap.ts', 'utf8');
+  assert.match(bootstrap, /administrativeView\(identity\)\?dispatchCoordinationHealth\(\)/);
+  assert.match(bootstrap, /dispatchCoordination:await coordination/);
 });
