@@ -4,9 +4,11 @@ All mission execution paths use mandatory learning: stored MCP/API/managed-tool 
 
 ## Intake
 
-Intake preparation (source review, chat review, cues, prompt and optimize) does not read or publish learning, so it does not wait on the learning tables or block on recorded failures. Each intake run records a review receipt marked deferred to mission planning, and generation accepts that receipt only for intake.
+Intake preparation (source review, chat review, cues, prompt and optimize) does not read or publish learning, so it does not wait on the learning tables or block on recorded failures. Each intake run records a review receipt marked deferred to mission execution, and generation accepts that receipt only for intake.
 
-Each intake outcome is still recorded in the journal as pending learning, one record per intake method, so repeated preparation does not grow the journal. When the same user's mission reaches its first Mission Conductor stage, that stage publishes the pending intake records and then runs its complete learning review, which includes them.
+Each intake outcome is still recorded in the journal as pending learning, one record per intake method, so repeated preparation does not grow the journal. The learning review starts once mission execution has started: when that user's mission reaches its first Mission Conductor stage, those records are saved to the learning tables, and the Mission Conductor's full review of its Success and Failure tables then runs and includes them. The all-agent review after plan acceptance includes them too.
+
+Only a stage of the same user's mission saves that user's intake records. The learning storage accepts them from a mission handler only while one of that user's missions is under way. Other saves, including tool and source-retrieval runs and the administrator's learning tables view, leave intake records waiting.
 
 ## Storage and methodology identity
 
