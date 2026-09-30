@@ -27,7 +27,7 @@ function mission(description: string, source: string): Mission {
     name: 'Cedar Trial support check',
     description,
     focus: ['Documents'],
-    features: { evidence: true },
+    features: { evidence: true },sourceScope:{mode:'selected',sources:['web'],explicit:true},
     supportingMaterial: source,
     contentSource: { kind: 'text', name: 'Attached note', text: source, inputPurpose: 'source-material' },
   };
@@ -83,10 +83,10 @@ test('a coherent inquiry still runs with a false or incoherent reference attache
     const next = applySourcePrefill(current, review, randomUUID());
     assert.equal(next.startDate, '');
     assert.equal(next.endDate, '');
-    assert.equal(next.sourceScope?.mode, 'all');
-    assert.equal(next.priority, 'Low');
-    assert.equal(next.confidence, 80);
-    assert.equal(next.expectedDeliverable?.format, 'Executive Brief');
+    assert.deepEqual(next.sourceScope, current.sourceScope);
+    assert.equal(next.priority, null);
+    assert.equal(next.confidence, null);
+    assert.equal(next.expectedDeliverable, undefined);
     assert.equal(next.features?.risk, undefined);
     assert.equal(localMissionInput(next).contentSource.text.includes(source), true);
   }
@@ -130,7 +130,7 @@ test('the user can set a window while examining a claim, and nonsense cannot sta
   assert.equal(filled.endDate, '2024-12-31');
   assert.equal(filled.expectedDeliverable?.format, 'Research Summary');
   assert.equal(localMissionInput(filled).contentSource.text.includes(claim), true);
-  const nonsense: Mission = { ...emptyMission, name: 'qxv', description: noise, focus: ['News'], intake: { axiomEnabled: false, draft: noise } };
+  const nonsense: Mission = { ...emptyMission,features:{evidence:true},sourceScope:{mode:'selected',sources:['web'],explicit:true}, name: 'qxv', description: noise, focus: ['News'], intake: { axiomEnabled: false, draft: noise } };
   assert.throws(() => localMissionInput(nonsense), /coherent objective/);
   assert.equal(applyChatPrefill(nonsense, { suggestions: { startDate: { value: '2024-01-01', quote: noise } } }).startDate, '');
 });
@@ -160,7 +160,7 @@ test('meaningful requests stay eligible across ordinary and non-Latin wording', 
       answer: 'Model proposal.',
     }, current);
     assert.equal(qualified.ready, true, `${text} ${qualified.clarifications.join(' | ')}`);
-    assert.match(qualified.answer, /objective is clear/i);
+    assert.equal(qualified.answer, 'Model proposal.');
   }
   assert.equal(coherentSpan('The zorblax wibbled a qorvex because snard qorped for maffix.'), false);
 });
@@ -180,5 +180,5 @@ test('a report may quote a store share, and a cure rate stays marked until valid
 test('conductor generation keeps received references in the payload', () => {
   const source = readFileSync(new URL('../lib/tracegrid/conductor/clients.ts', import.meta.url), 'utf8');
   assert.match(source, /dynamicIntakeDirectives/);
-  assert.match(source, /JSON\.stringify\(\{agent:context\.agent[\s\S]*payload/);
+  assert.match(source, /contextJson\(\{agent:context\.agent[\s\S]*payload/);
 });

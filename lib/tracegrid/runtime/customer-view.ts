@@ -1,3 +1,4 @@
+import { providerAccountTool } from '../provider-account-tools';
 import { chosenAdministratorEmail } from '../access-policy';
 import type { Identity, Registry } from './contracts';
 import type { MissionView } from '../conductor/interactive';
@@ -42,6 +43,9 @@ export function readableResult(value: unknown): string {
   return [...new Set(parts)].join('\n\n') || 'Material is saved. A readable account will appear after review.';
 }
 export function customerRegistry(registry: Registry): Registry {
+  const accountTools = new Set(registry.tools.filter(tool => providerAccountTool(tool)).map(tool => tool.id));
+  const hiddenInvocations = new Set(registry.invocations.filter(item => item.administratorOnly || accountTools.has(item.toolId)).map(item => item.id));
+  registry = { ...registry, tasks: registry.tasks.filter(item => !accountTools.has(item.toolId)), invocations: registry.invocations.filter(item => !hiddenInvocations.has(item.id)), evidence: registry.evidence.filter(item => !accountTools.has(item.toolId) && !hiddenInvocations.has(item.invocationId)), handoffs: registry.handoffs.filter(item => !hiddenInvocations.has(item.invocationId)) };
   const result = customerData(registry);
   result.connections = []; result.tools = []; result.grants = []; result.providerAccess = [];
   result.cognitiveRuns = [];

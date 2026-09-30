@@ -4,6 +4,7 @@ import { parseHTML } from 'linkedom';
 import { Readability } from '@mozilla/readability';
 import { preferredAgents, agentMayUse, connectionScope } from '../tool-access';
 import { RuntimeFailure, type Connection, type ToolDefinition } from '../runtime/contracts';
+import { authorizeDestination } from '../runtime/network';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { digest, validateArguments } from '../runtime/validation';
 import { retrievedSourceSchema, type RetrievedSource, type RetrievalSelection, type SourceProvider } from './contracts';
@@ -32,6 +33,8 @@ export function selectPublicReader(state: RuntimeState, provider: SourceProvider
   let reason = `${provider} has no registered single-call public-page reader. Browser creation, navigation and interaction are outside this request.`;
   for (const connection of connections) {
     if (!connection.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt) { reason = `${provider} is disabled or has no current successful connection check.`; continue; }
+    try { authorizeDestination(connection.endpoint, state.approvedOrigins); }
+    catch { reason = `${provider}'s public-page endpoint is not an approved HTTPS destination. Review its connection before retrieval.`; continue; }
     if (connection.credential.kind === 'none' || !connection.credential.alias) { reason = `${provider} has no configured runtime credential.`; continue; }
     for (const tool of state.tools.filter(tool => tool.connectionId === connection.id)) {
       const args = publicReadArguments(provider, tool, url); if (!args) continue;

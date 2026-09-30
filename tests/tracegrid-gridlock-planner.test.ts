@@ -74,15 +74,15 @@ test('the planning catalog inherits the routing: bound tools only, labeled by ca
   assert.equal(routing.gridlock.source, 'Mission Tool Map rows from current connections', 'without Teable the same rows are read by category in memory');
   const catalog = planningCatalog(state, 8, routing);
   assert.deepEqual(catalog.gridlock?.categories.map(entry => [entry.category, entry.priority, entry.active]),
-    [['FINANCIAL_MARKETS', 'primary', 1], ['CORPORATE_REGISTRY', 'primary', 0], ['REALTIME_MONITORING', 'candidate', 0], ['PEOPLE_SOURCING', 'candidate', 0], ['OPEN_WEB_INTEL', 'coverage', 3]]);
-  assert.deepEqual(catalog.tools.map(item => [item.id, item.category]), [['closing', 'FINANCIAL_MARKETS'], ['cloud', 'OPEN_WEB_INTEL'], ['search', 'OPEN_WEB_INTEL'], ['credits', 'OPEN_WEB_INTEL']]);
+    [['FINANCIAL_MARKETS', 'primary', 1], ['CORPORATE_REGISTRY', 'primary', 0], ['REALTIME_MONITORING', 'candidate', 0], ['PEOPLE_SOURCING', 'candidate', 0], ['OPEN_WEB_INTEL', 'coverage', 2]]);
+  assert.deepEqual(catalog.tools.map(item => [item.id, item.category]), [['closing', 'FINANCIAL_MARKETS'], ['cloud', 'OPEN_WEB_INTEL'], ['search', 'OPEN_WEB_INTEL']]);
   assert.equal(catalog.tools.some(item => item.id === 'brand'), false, 'media extraction was not resolved, so its tool is not offered');
   assert.match(routingGaps(catalog.gridlock!)[0], /^GRIDLOCK resolved CORPORATE_REGISTRY, but no connected server serves it \(planned: Corporate Due Diligence/);
   assert.match(catalog.selectionRule, /GRIDLOCK bound this mission's MCP tools by Abstract MCP Category/);
   const web = planningCatalog(state, 8, await missionToolMap(state, intake('Scour forums and online sources for early warning of an attack on the pipeline.')));
-  assert.deepEqual(web.tools.map(item => item.id), ['cloud', 'search', 'credits'], 'account tools follow the tools that collect');
+  assert.deepEqual(web.tools.map(item => item.id), ['cloud', 'search'], 'account tools are not mission capabilities');
   assert.equal(await missionToolMap({ ...state, connections: [] } as unknown as RuntimeState, intake('anything')), undefined, 'controlled runs have no map');
-  assert.equal(planningCatalog(state, 8).tools.length, 5, 'without a map the catalog is unchanged');
+  assert.equal(planningCatalog(state, 8).tools.length, 4, 'without a map the catalog still omits account tools');
 });
 
 const stored = (id: string, createdAt: string, text: string, overrides: Partial<StoredRun> = {}) => ({
@@ -99,6 +99,7 @@ test('the mission intake and the workspace history come from the stored missions
     raw_text_prompt: 'Objective text\nRun it again.\nfront company\nKeel Freight',
     ui_feature_scopes: ['evidence', 'attribution'],
     ui_collection_focus: ['Corporate', 'Social Media', 'News'],
+    ui_source_scope: ['x', 'us-media', 'web'],
   });
   const runs = [
     stored('m1', '2026-09-28T01:00:00.000Z', 'first'), stored('m3', '2026-09-28T03:00:00.000Z', 'third'), stored('m2', '2026-09-28T02:00:00.000Z', 'second'),

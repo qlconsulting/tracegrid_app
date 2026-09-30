@@ -1,0 +1,452 @@
+[
+  {
+    "name": "crawl",
+    "description": "Crawl a URL and return HTML content. Pass store=true to push the result to Crawlbase Cloud Storage instead of returning the body — the response will then contain only the RID and metadata, which can later be retrieved via storage_get.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The URL to crawl"
+        },
+        "user_agent": {
+          "type": "string",
+          "description": "Custom user agent string"
+        },
+        "device": {
+          "type": "string",
+          "enum": [
+            "desktop",
+            "mobile",
+            "tablet"
+          ],
+          "description": "Device type for crawling"
+        },
+        "country": {
+          "type": "string",
+          "description": "Country code for geo-targeting"
+        },
+        "ajax_wait": {
+          "type": "number",
+          "description": "Wait time for AJAX requests in milliseconds"
+        },
+        "page_wait": {
+          "type": "number",
+          "description": "Wait time for page load in milliseconds"
+        },
+        "screenshot": {
+          "type": "boolean",
+          "description": "Take a screenshot of the page"
+        },
+        "store": {
+          "type": "boolean",
+          "description": "Push the result to Crawlbase Cloud Storage. When true, the response returns only RID + metadata (no body) so the body can be fetched later via storage_get."
+        }
+      },
+      "required": [
+        "url"
+      ]
+    }
+  },
+  {
+    "name": "crawl_markdown",
+    "description": "Crawl a URL and extract clean markdown content. Pass store=true to persist the original page in Cloud Storage and return only the RID + metadata.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The URL to crawl"
+        },
+        "user_agent": {
+          "type": "string",
+          "description": "Custom user agent string"
+        },
+        "device": {
+          "type": "string",
+          "enum": [
+            "desktop",
+            "mobile",
+            "tablet"
+          ],
+          "description": "Device type for crawling"
+        },
+        "store": {
+          "type": "boolean",
+          "description": "Push the result to Crawlbase Cloud Storage. When true, returns only RID + metadata; retrieve later with storage_get (use as=markdown to convert)."
+        }
+      },
+      "required": [
+        "url"
+      ]
+    }
+  },
+  {
+    "name": "crawl_screenshot",
+    "description": "Take a screenshot of a webpage. Pass store=true to persist the underlying HTML page to Cloud Storage (the screenshot itself is not stored and is still returned as an ephemeral screenshot_url).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "The URL to screenshot"
+        },
+        "device": {
+          "type": "string",
+          "enum": [
+            "desktop",
+            "mobile",
+            "tablet"
+          ],
+          "description": "Device type for screenshot"
+        },
+        "page_wait": {
+          "type": "number",
+          "description": "Wait time before taking screenshot"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "fullpage",
+            "viewport"
+          ],
+          "description": "Screenshot mode (default: fullpage)"
+        },
+        "width": {
+          "type": "number",
+          "description": "Maximum width in pixels (only with mode=viewport)"
+        },
+        "height": {
+          "type": "number",
+          "description": "Maximum height in pixels (only with mode=viewport)"
+        },
+        "store": {
+          "type": "boolean",
+          "description": "Persist the underlying HTML page to Cloud Storage. The screenshot itself is not stored; only RID + metadata + screenshot_url are returned (no image download). Storage is scoped to the JS token — use_js_token=true is required when retrieving it later."
+        }
+      },
+      "required": [
+        "url"
+      ]
+    }
+  },
+  {
+    "name": "datasets_brief",
+    "description": "Brief a living dataset in one sentence: sources, fields, freshness, where it should land. Crawlbase samples every source for free and quotes a price per row. Nothing runs until datasets_approve. Poll datasets_get until state is quoted.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "string",
+          "description": "What data you need, from where, how fresh, and where it should go"
+        },
+        "deliver_to": {
+          "type": "object",
+          "description": "Optional destination named in the brief, for instance { \"type\": \"postgres\", \"detail\": \"public.nike_eu\" }",
+          "properties": {
+            "type": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "brief"
+      ]
+    }
+  },
+  {
+    "name": "datasets_get",
+    "description": "Read a dataset by handle: state (sampling, quoted, running, live, requoted, paused, attention, failed), the quote (credits per row, estimated rows, per-source breakdown, locked_until), the row schema, sources and the last events.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "description": "Dataset handle from datasets_brief"
+        }
+      },
+      "required": [
+        "handle"
+      ]
+    }
+  },
+  {
+    "name": "datasets_approve",
+    "description": "Approve a quoted dataset and start the first pass. Rows are charged at the locked price only when new or changed; unchanged and failed rows are free. Explicit approval is the only way a dataset runs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "description": "Dataset handle"
+        }
+      },
+      "required": [
+        "handle"
+      ]
+    }
+  },
+  {
+    "name": "datasets_rows",
+    "description": "Rows of a dataset, or the diff since a run: pass since=<run_id or ISO timestamp> to get only rows new, changed or gone (_gone: true) after it. Pages of 1000 with after=<last row id>. The answer carries run_id, the latest finished run, to use as the next since.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "description": "Dataset handle"
+        },
+        "since": {
+          "type": "string",
+          "description": "Run id or ISO timestamp; omit for the whole live table"
+        },
+        "after": {
+          "type": "string",
+          "description": "Last row id of the previous page"
+        }
+      },
+      "required": [
+        "handle"
+      ]
+    }
+  },
+  {
+    "name": "scrapers_propose",
+    "description": "Build a scraper from a URL and a sentence. Crawlbase checks the built-in scrapers first, then derives and tests extraction rules on three pages of the same shape. Returns a proposal id; poll scrapers_proposal until status is ok, partial or failed, then scrapers_save.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "A page of the kind to scrape"
+        },
+        "ask": {
+          "type": "string",
+          "description": "What you want from it, in plain English"
+        },
+        "name": {
+          "type": "string",
+          "description": "Scraper name to use as &scraper=<name>; lowercase letters, digits and dashes, 3 to 40 characters"
+        }
+      },
+      "required": [
+        "url",
+        "ask"
+      ]
+    }
+  },
+  {
+    "name": "scrapers_proposal",
+    "description": "Read a scraper proposal: status, the fields with their samples on three pages, which fields held (per_field), the built-in match if any, and the reason when something did not hold.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Proposal id from scrapers_propose"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  {
+    "name": "scrapers_save",
+    "description": "Save a proposal as your own &scraper=<name>. Only fields that held on every tested page are kept; pass fields to keep a subset of them. Answers the call URL to use on the Crawling API.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "proposal_id": {
+          "type": "string",
+          "description": "Proposal id"
+        },
+        "name": {
+          "type": "string",
+          "description": "Scraper name; defaults to the one given at propose"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "extend",
+            "scratch"
+          ],
+          "description": "extend a matching built-in, or scratch"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Names of your own fields to keep; omit for all that held"
+        }
+      },
+      "required": [
+        "proposal_id"
+      ]
+    }
+  },
+  {
+    "name": "storage_get",
+    "description": "Retrieve a single stored page from Crawlbase Cloud Storage by RID or URL. Only works for pages previously crawled with store=true. Returns the raw JSON record by default; pass as=html to return just the body, or as=markdown to convert it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "type": "string",
+          "description": "Storage request ID. Either rid or url must be provided."
+        },
+        "url": {
+          "type": "string",
+          "description": "Original crawled URL. Either rid or url must be provided."
+        },
+        "as": {
+          "type": "string",
+          "enum": [
+            "json",
+            "html",
+            "markdown"
+          ],
+          "description": "How to render the body. Default: json (full record)."
+        },
+        "use_js_token": {
+          "type": "boolean",
+          "description": "Query the JS token's storage instead of the normal token's. Storage is per-token. Set this to true if the prior crawl response showed token_type=js (i.e. screenshot or JS-rendered pages); otherwise the lookup will return 'Not found'."
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "storage_delete",
+    "description": "Delete a single item from Crawlbase Cloud Storage by RID.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "type": "string",
+          "description": "Storage request ID to delete."
+        },
+        "use_js_token": {
+          "type": "boolean",
+          "description": "Operate on the JS token's storage instead of the normal token's. Set to true if the target RIDs came from a crawl whose response showed token_type=js."
+        }
+      },
+      "required": [
+        "rid"
+      ]
+    }
+  },
+  {
+    "name": "storage_list",
+    "description": "List RIDs of pages previously crawled with store=true in Crawlbase Cloud Storage. Supports scroll-based pagination (scroll session expires after 15s of inactivity). Returns at most 1000 per call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "number",
+          "description": "Max RIDs to return (≤1000)."
+        },
+        "scroll": {
+          "type": "boolean",
+          "description": "Enable scroll pagination."
+        },
+        "scroll_id": {
+          "type": "string",
+          "description": "Continuation token from a previous response."
+        },
+        "scroll_order": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "description": "Sort direction (default desc)."
+        },
+        "use_js_token": {
+          "type": "boolean",
+          "description": "Query the JS token's storage instead of the normal token's. Set to true if the prior crawl response showed token_type=js."
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "storage_count",
+    "description": "Get the total number of documents in Crawlbase Cloud Storage.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "use_js_token": {
+          "type": "boolean",
+          "description": "Query the JS token's storage instead of the normal token's. Set to true if the prior crawl response showed token_type=js."
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "storage_bulk_get",
+    "description": "Bulk-fetch up to 100 stored items by RID. Bodies are decoded automatically. Default as=metadata_only returns just RID/URL/timestamps to keep context lean; use as=html or as=markdown to include bodies.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "rids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Up to 100 storage RIDs to retrieve."
+        },
+        "auto_delete": {
+          "type": "boolean",
+          "description": "Delete each item from storage after it is retrieved."
+        },
+        "as": {
+          "type": "string",
+          "enum": [
+            "metadata_only",
+            "json",
+            "html",
+            "markdown"
+          ],
+          "description": "metadata_only (default) returns RID/URL/timestamps only; json returns full records; html/markdown include bodies."
+        },
+        "use_js_token": {
+          "type": "boolean",
+          "description": "Operate on the JS token's storage instead of the normal token's. Set to true if the target RIDs came from a crawl whose response showed token_type=js."
+        }
+      },
+      "required": [
+        "rids"
+      ]
+    }
+  },
+  {
+    "name": "storage_bulk_delete",
+    "description": "Bulk-delete up to 100 items from Crawlbase Cloud Storage by RID. Irreversible.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "rids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Up to 100 storage RIDs to delete."
+        },
+        "use_js_token": {
+          "type": "boolean",
+          "description": "Operate on the JS token's storage instead of the normal token's. Set to true if the target RIDs came from a crawl whose response showed token_type=js."
+        }
+      },
+      "required": [
+        "rids"
+      ]
+    }
+  }
+]

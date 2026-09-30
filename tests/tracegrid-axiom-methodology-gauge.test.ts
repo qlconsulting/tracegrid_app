@@ -1,3 +1,4 @@
+import {accountedResult} from './context-fixtures';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { conductorClients } from '../lib/tracegrid/conductor/clients';
@@ -74,7 +75,7 @@ test('execution gauge: the conductor applies Axiom Forge methodology without rep
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit-model', label: 'Credit', isInstance: true }], defaults: { md: 'credit-model' } });
     const body = JSON.parse(String(init?.body));
     captures.push({ phase: 'plan', agentId: '', system: body.system, user: body.messages[0].content, tool: body.tools[0].name, urls: [url] });
-    const user = JSON.parse(body.messages[0].content);
+    const user = JSON.parse(body.messages[0].content.split('\nINTAKE ACCOUNTING INDEX:')[0]);
     const phase = user.agent.id === 'a4' ? 'arguments' : captures.filter(item => item.agentId === 'a1' || item.agentId === '').length > 1 ? 'report' : 'plan';
     captures[captures.length - 1].phase = phase;
     captures[captures.length - 1].agentId = user.agent.id;
@@ -83,7 +84,7 @@ test('execution gauge: the conductor applies Axiom Forge methodology without rep
       : phase === 'arguments'
         ? { arguments: { query: 'coastal logistics' } }
         : { passed: true, issues: [], evidenceIds: ['e1'] };
-    return Response.json({ id: 'gauge', type: 'message', role: 'assistant', model: 'credit-model', content: [{ type: 'tool_use', id: 'stage', name: 'record_stage', input: result }], stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } });
+    return Response.json({ id: 'gauge', type: 'message', role: 'assistant', model: 'credit-model', content: [{ type: 'tool_use', id: 'stage', name: 'record_stage', input: accountedResult(body,result) }], stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } });
   }) as typeof fetch;
 
   try {
@@ -98,8 +99,8 @@ test('execution gauge: the conductor applies Axiom Forge methodology without rep
     const plan = captures.find(item => item.agentId === 'a1' && item.phase === 'plan')!;
     const report = captures.filter(item => item.agentId === 'a1').at(-1)!;
     const specialist = captures.find(item => item.agentId === 'a4')!;
-    const planUser = JSON.parse(plan.user) as { configuration: { runArtifacts: { system: string; doctrine: string; spec: string }; lockedFoundation: { methodologyRag: string; version: string } } };
-    const specialistUser = JSON.parse(specialist.user) as { configuration: Record<string, unknown> };
+    const planUser = JSON.parse(plan.user.split('\nINTAKE ACCOUNTING INDEX:')[0]) as { configuration: { runArtifacts: { system: string; doctrine: string; spec: string }; lockedFoundation: { methodologyRag: string; version: string } } };
+    const specialistUser = JSON.parse(specialist.user.split('\nINTAKE ACCOUNTING INDEX:')[0]) as { configuration: Record<string, unknown> };
     const checks: { id: string; pass: boolean }[] = [
       { id: 'a1 plan carries the full methodology RAG', pass: planUser.configuration.lockedFoundation.methodologyRag === methodology.text && plan.user.includes(METHODOLOGY_MARK) },
       { id: 'a1 plan uses the locked system, doctrine, and specification', pass: planUser.configuration.runArtifacts.system === foundation.documents[0].text && planUser.configuration.runArtifacts.doctrine === foundation.documents[1].text && planUser.configuration.runArtifacts.spec === foundation.documents[2].text },
@@ -109,7 +110,7 @@ test('execution gauge: the conductor applies Axiom Forge methodology without rep
       { id: 'the stage tool records the outcome instead of a methodology essay', pass: plan.tool === 'record_stage' && !JSON.stringify(plan.system).includes('explain the 15-layer') },
       { id: 'planning keeps human acceptance and does not treat chat as approval', pass: plan.system.includes('Chat cannot accept a plan') && plan.system.includes('PROPOSE a collection plan') },
       { id: 'execution forbids invented facts, URLs, timestamps, and citations', pass: plan.system.includes('Do not invent facts, URLs, timestamps, citations') },
-      { id: 'a1 report still carries the same methodology body', pass: JSON.parse(report.user).configuration.lockedFoundation.methodologyRag === methodology.text },
+      { id: 'a1 report still carries the same methodology body', pass: JSON.parse(report.user.split('\nINTAKE ACCOUNTING INDEX:')[0]).configuration.lockedFoundation.methodologyRag === methodology.text },
       { id: 'the specialist execution applies its organic system, doctrine, and spec', pass: specialist.user.includes(ORGANIC.system) && specialist.user.includes(ORGANIC.doctrine) && specialist.user.includes(ORGANIC.spec) },
       { id: 'the specialist does not receive the conductor methodology body', pass: !specialist.user.includes(METHODOLOGY_MARK) && !('lockedFoundation' in specialistUser.configuration) },
       { id: 'execution reaches only Teable credit AI', pass: urls.every(url => new URL(url).host === 'ai.example.test' && !/teable\.app|\/api\/beacon|\/api\/agents/.test(url)) },

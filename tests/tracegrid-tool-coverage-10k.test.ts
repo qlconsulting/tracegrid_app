@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { agentContract } from '../lib/tracegrid/agent-contracts';
+import { agentContract, agentContracts } from '../lib/tracegrid/agent-contracts';
 import { reviewedPlanSchema, type MissionPlan, type StoredRun } from '../lib/tracegrid/conductor/contracts';
 import { validateReviewPlan } from '../lib/tracegrid/conductor/plan-review';
 import { planningCatalog } from '../lib/tracegrid/conductor/service';
 import { applyExternalSearchDirective, isExternalCollector } from '../lib/tracegrid/conductor/source-handoff';
-import { callableTools, enforceToolCoverage, gridlockRoutedIds, proposalOnly, TOOL_COVERAGE_NAME, type AgentCoverage } from '../lib/tracegrid/conductor/tool-coverage';
+import { callableTools, enforceToolCoverage, gridlockRoutedIds, proposalOnly, SOURCE_COVERAGE_NAME, TOOL_COVERAGE_NAME, type AgentCoverage } from '../lib/tracegrid/conductor/tool-coverage';
 import { missionToolContainmentViolation } from '../lib/tracegrid/governance/mission-tool-containment';
 import { agentToolNeeds } from '../lib/tracegrid/conductor/tool-needs';
 import { eligibleCollectors, widenCollectionPlan } from '../lib/tracegrid/conductor/wide-net';
@@ -19,6 +19,7 @@ import { routeMission } from '../lib/tracegrid/gridlock/planner';
 import { runSimulation, SIMULATION_CASES, snapshotToolMap } from '../lib/tracegrid/gridlock/simulation';
 import { abstractCategoryFor } from '../lib/tracegrid/gridlock/taxonomy';
 import { providerDefinition } from '../lib/tracegrid/provider-catalog';
+import { sourceScopeFor, VAGUE_SOURCES, type SourceReach } from '../lib/tracegrid/gridlock/source-scope';
 import taxonomy from '../lib/tracegrid/gridlock/tool-taxonomy.json';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 import { sourceIds, type SourceId } from '../lib/tracegrid/source-governance';
@@ -65,6 +66,16 @@ const AGENT_SETS: Record<AbstractMcpCategory, string[]> = {
   INFORMATION_INTEGRITY: ['a3', 'a6', 'a8'], MEDIA_EXTRACTION: ['a3', 'a8', 'a12'], REFERENCE_HOLDINGS: ['a10'],
 };
 const VERBS = ['search', 'lookup', 'read', 'fetch', 'query', 'get', 'list', 'extract', 'profile', 'scan'];
+const OPEN_WEB = sourceScopeFor({ key: 'provider_rtrvr-mcp:cloud_scrape' }).sources;
+/** Source Scope values synthetic servers take from their category, so dense and saturated maps exercise the source pass too. */
+const SYNTHETIC_SOURCES: Partial<Record<AbstractMcpCategory, { sources: SourceId[]; reach: SourceReach }>> = {
+  OPEN_WEB_INTEL: { sources: OPEN_WEB, reach: 'broad' }, REALTIME_MONITORING: { sources: ['x', 'reddit', 'us-media', 'foreign-media', 'us-local', 'foreign-local'], reach: 'direct' },
+  MEDIA_EXTRACTION: { sources: ['instagram', 'tiktok', 'youtube'], reach: 'direct' }, PEOPLE_SOURCING: { sources: ['linkedin'], reach: 'direct' },
+  POLICY_RESEARCH: { sources: ['academic', 'think-tanks'], reach: 'direct' }, GEOPOLITICAL_RISK: { sources: ['intelligence', 'foreign-government'], reach: 'direct' },
+  CRIME_PUBLIC_SAFETY: { sources: ['us-government'], reach: 'direct' },
+};
+/** A snapshot row's Source Scope, computed by the production mapping from its key, name and capability. */
+const withSources = (row: Row): Row => { const mapping = sourceScopeFor({ key: row.key, name: row.name, capability: row.capability }); return { ...row, sources: mapping.sources, ...(mapping.reach ? { reach: mapping.reach } : {}) }; };
 const HOUSEKEEPING = ['get_current_credits', 'account_status', 'health_check', 'usage_report'];
 
 function syntheticMap(random: () => number, profile: 'moderate' | 'dense' | 'saturated'): Row[] {
@@ -80,7 +91,8 @@ function syntheticMap(random: () => number, profile: 'moderate' | 'dense' | 'sat
       for (let index = 0, count = between(random, 1, profile === 'moderate' ? 5 : 4); index < count; index++) {
         const name = random() < 0.08 ? `${pick(random, HOUSEKEEPING)}_${index}` : `${pick(random, VERBS)}_${pick(random, words.length ? words : ['records'])}_${index}`;
         const roll = random();
-        rows.push({ key: `provider_${provider}:${name}`, toolId: `provider_${provider}:${name}`, name, provider: `Sim ${category} ${server}`, category, renderable: true, agentIds, capability: describe.get(category), effect: roll < 0.75 ? 'read' : roll < 0.9 ? 'write' : 'unknown' });
+        const scoped = SYNTHETIC_SOURCES[category] && random() < 0.6 ? SYNTHETIC_SOURCES[category] : undefined;
+        rows.push({ key: `provider_${provider}:${name}`, toolId: `provider_${provider}:${name}`, name, provider: `Sim ${category} ${server}`, category, renderable: true, agentIds, capability: describe.get(category), effect: roll < 0.75 ? 'read' : roll < 0.9 ? 'write' : 'unknown', ...(scoped && !HOUSEKEEPING.some(word => name.startsWith(word)) ? { sources: subset(random, scoped.sources, 0.5), reach: scoped.reach } : { sources: [] }) });
       }
     }
   }
@@ -139,6 +151,31 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
   if (covered.tasks.some(item => !callable.has(item.toolId))) fail('no task uses a tool TraceGrid cannot call');
   const serverOf = (id: string) => callable.get(id)!.server;
   const requiredCategory = (category?: string) => REQUIRED.has(priority.get(category ?? '') ?? '');
+  // Source Scope: every selected input a designed collector can reach with a usable listed tool is collected, a vague one also broadly.
+  const toolOf = (id: string) => catalog.tools.find(tool => tool.id === id);
+  const containmentRefuses = (tool: Catalog['tools'][number]) => missionToolContainmentViolation('worker', { providerId: tool.providerId, remoteName: callable.get(tool.id)!.remoteName, title: tool.name, effect: tool.effect }) !== null;
+  const selectedInputs = scope.mode === 'selected' ? scope.sources.filter(id => openSources.includes(id)) : [];
+  if ((catalog.gridlock?.sources ?? []).map(entry => entry.source).join() !== selectedInputs.join()) fail('GRIDLOCK reports every selected input TraceGrid collects');
+  for (const item of covered.tasks.filter(task => task.task.startsWith(SOURCE_COVERAGE_NAME))) {
+    const tool = toolOf(item.toolId);
+    if (!item.coverage || !isExternalCollector(item.agentId)) fail('a source task is a coverage task for an external collector');
+    if (!tool || !routingIds.has(item.toolId) || !tool.agentIds.includes(item.agentId) || housekeeping(tool.name ?? '')) fail('source coverage uses only routed collection tools listed for the agent');
+    else if (containmentRefuses(tool)) fail('source coverage never uses a tool containment refuses');
+    if (item.sources.some(id => !selectedInputs.includes(id) || !tool?.sources?.includes(id) || !agentContract(item.agentId).sources.includes(id))) fail('a source task collects only selected inputs its tool lists and its agent searches');
+    if (isExternalCollector(item.agentId) && item.duty !== 'search') fail('external collectors search on every source task');
+    add(totals, 'sourceTasks');
+  }
+  for (const source of selectedInputs) {
+    const designed = agentContracts.filter(contract => isExternalCollector(contract.id) && contract.sources.includes(source)).map(contract => contract.id);
+    if (!designed.length) continue;
+    add(totals, 'selectedInputs');
+    const usable = catalog.tools.filter(tool => tool.sources?.includes(source) && callable.has(tool.id) && tool.category !== undefined && !housekeeping(tool.name ?? '') && !housekeeping(callable.get(tool.id)!.remoteName) && !containmentRefuses(tool) && tool.agentIds.some(id => designed.includes(id)));
+    const collects = (reach?: string) => covered.tasks.some(item => item.sources.includes(source) && Boolean(toolOf(item.toolId)?.sources?.includes(source)) && (!reach || (toolOf(item.toolId)?.reach ?? 'direct') === reach));
+    if (!usable.length) { add(totals, 'inputsWithoutTool'); continue; }
+    if (!collects()) fail('every selected input a designed collector can reach is collected by a tool that lists it');
+    else add(totals, 'inputsCollected');
+    if (VAGUE_SOURCES.includes(source) && usable.some(tool => tool.reach === 'broad') && !collects('broad')) fail('a vague input also runs a broad web collector');
+  }
   const tasked = [...new Set(covered.tasks.map(item => item.agentId))];
   if (tasked.join() !== coverage.map(entry => entry.agentId).join()) fail('every tasked agent has a coverage report');
   for (const entry of coverage) {
@@ -146,7 +183,8 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
     const own = covered.tasks.filter(item => item.agentId === agentId);
     const tools = [...new Set(own.map(item => item.toolId))];
     if (tools.join() !== entry.toolIds.join()) fail('the report lists exactly the plan\'s tools');
-    const plannedTools = [...new Set(planned.tasks.filter(item => item.agentId === agentId && callable.has(item.toolId)).map(item => item.toolId))];
+    const bySource = own.filter(item => item.coverage && item.task.startsWith(SOURCE_COVERAGE_NAME));
+    const plannedTools = [...new Set([...planned.tasks.filter(item => item.agentId === agentId && callable.has(item.toolId)).map(item => item.toolId), ...bySource.map(item => item.toolId)])];
     const collection = catalog.tools.filter(tool => tool.agentIds.includes(agentId) && callable.has(tool.id) && !housekeeping(tool.name ?? '') && !housekeeping(callable.get(tool.id)!.remoteName));
     const refusedByContainment = (tool: Catalog['tools'][number]) => missionToolContainmentViolation('worker', { providerId: tool.providerId, remoteName: callable.get(tool.id)!.remoteName, title: tool.name, effect: tool.effect }) !== null;
     const allowed = collection.filter(tool => !refusedByContainment(tool));
@@ -200,9 +238,11 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
     if (allocation.unassigned.length) fail('the governed allocation keeps every tool the owner accepted');
     if (Boolean(allocation.splitOps) !== split) fail('the governed allocation starts split ops exactly when coverage does');
     if (toolAssignmentViolation(allocation.toolIds, allocation.splitOps)) fail('every assignment passes the split ops lock');
-    const firstSources = planned.tasks.find(item => item.agentId === agentId && callable.has(item.toolId))?.sources.join();
-    for (const item of own.filter(task => task.coverage)) {
-      if (item.sources.join() !== firstSources) fail('coverage tasks keep the agent\'s first sources');
+    const firstSources = (planned.tasks.find(item => item.agentId === agentId && callable.has(item.toolId)) ?? bySource[0])?.sources.join();
+    const searches = new Set(agentContract(agentId).sources);
+    for (const item of own.filter(task => task.coverage && !task.task.startsWith(SOURCE_COVERAGE_NAME))) {
+      const listed = (catalog.tools.find(tool => tool.id === item.toolId)?.sources ?? []).filter(id => searches.has(id) && (scope.mode === 'all' || scope.sources.includes(id)));
+      if (item.sources.join() !== (listed.length ? listed.join() : firstSources)) fail('coverage tasks take the inputs their tool collects, or the agent\'s first sources');
       if (scope.mode === 'selected' && item.sources.some(id => !scope.sources.includes(id))) fail('coverage tasks stay within the selected sources');
       if (isExternalCollector(agentId) && item.duty !== 'search') fail('external collectors search on every coverage task');
     }
@@ -225,8 +265,8 @@ test(`GRIDLOCK still meets its recorded standard, and tool coverage holds every 
   assert.deepEqual(standard, { routed: 21, activation: [15, 5, 1], routedConnected: 21, activationConnected: [21, 0, 0] }, 'the 21-case GRIDLOCK matrix is unchanged');
 
   const fixed: Record<string, { rows: Row[]; state: RuntimeState }> = {
-    snapshot: { rows: snapshot.map(row => ({ ...row, effect: effects.get(row.toolId) })), state: stateFor(snapshot.map(row => ({ ...row, effect: effects.get(row.toolId) }))) },
-    'snapshot+catalog': { rows: connected.map(row => ({ ...row, effect: effects.get(row.toolId) })), state: stateFor(connected.map(row => ({ ...row, effect: effects.get(row.toolId) }))) },
+    snapshot: { rows: snapshot.map(row => withSources({ ...row, effect: effects.get(row.toolId) })), state: stateFor(snapshot.map(row => ({ ...row, effect: effects.get(row.toolId) }))) },
+    'snapshot+catalog': { rows: connected.map(row => withSources({ ...row, effect: effects.get(row.toolId) })), state: stateFor(connected.map(row => ({ ...row, effect: effects.get(row.toolId) }))) },
   };
   const totals: Totals = {};
   const violations = new Map<string, { count: number; first: number }>();
@@ -239,11 +279,12 @@ test(`GRIDLOCK still meets its recorded standard, and tool coverage holds every 
     const fail = (rule: string) => { const seen = violations.get(rule); if (seen) seen.count += 1; else violations.set(rule, { count: 1, first: mission }); };
     const tally = (perVariant[variant] ??= {});
     add(totals, 'missions'); add(tally, 'missions');
-    const routing = await routeMission(source.intake, source.history, memoryToolMap(world.rows), 'simulation');
+    const scope = random() < 0.6 ? { mode: 'all' as const, sources: [] as SourceId[] } : { mode: 'selected' as const, sources: subset(random, openSources, 0.35) as SourceId[] };
+    const intake = scope.mode === 'selected' ? { ...source.intake, ui_source_scope: [...scope.sources] } : source.intake;
+    const routing = await routeMission(intake, source.history, memoryToolMap(world.rows), 'simulation');
     const catalog = planningCatalog(world.state, 8, routing);
     if (catalog.tools.some(tool => tool.category === undefined || !routing.rows.some(row => row.toolId === tool.id))) fail('in a routed run the planner sees only tools GRIDLOCK routed');
     const callable = callableTools(world.state);
-    const scope = random() < 0.6 ? { mode: 'all' as const, sources: [] as SourceId[] } : { mode: 'selected' as const, sources: subset(random, openSources, 0.35) as SourceId[] };
     const proposed = proposal(random, catalog, scope);
     if (proposed.blockers.length) { add(totals, 'noViablePlan'); add(tally, 'noViablePlan'); continue; }
     const widened = widenCollectionPlan(proposed.tasks, proposed.gaps, scope, catalog.tools, source.intake.raw_text_prompt);
@@ -284,4 +325,5 @@ test(`GRIDLOCK still meets its recorded standard, and tool coverage holds every 
   assert.ok((totals.splitAgents ?? 0) > 0 && (totals.cappedAt30 ?? 0) > 0 && (totals.deferredServers ?? 0) > 0, 'the run reached split ops, the 30-tool cap, and the 15-tool limit');
   assert.ok((totals.approvalFreeNonRead ?? 0) > 0, 'the run exercised routed tools that are not read-only');
   assert.equal(totals.approvalPrompts ?? 0, 0, 'in a GRIDLOCK-routed run nothing waits for the owner\'s approval');
+  assert.ok((totals.sourceTasks ?? 0) > 0 && (totals.inputsCollected ?? 0) > 0, 'the run exercised Source Scope coverage');
 });

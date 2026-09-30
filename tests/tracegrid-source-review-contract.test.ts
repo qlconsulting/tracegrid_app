@@ -1,3 +1,4 @@
+import {accountedResult} from './context-fixtures';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import Ajv from 'ajv';
@@ -13,11 +14,11 @@ const output=()=>({summary:'NASA describes the Apollo 11 mission.',descriptors:{
 const context:GenerationContext={review:{agentId:'a1',reviewedAt:new Date().toISOString(),successCount:0,failureCount:0,repositoryDigest:'test',methodKey:'test',reusedSuccessKey:null,matchedFailureKeys:[],relevantSuccesses:[],relevantFailures:[]},configuration:{},agents:[],evidence:[]};
 const originalFetch=globalThis.fetch,originalBase=process.env.TEABLE_AI_API_BASE_URL,originalKey=process.env.TEABLE_AI_API_KEY;
 afterEach(()=>{globalThis.fetch=originalFetch;if(originalBase===undefined)delete process.env.TEABLE_AI_API_BASE_URL;else process.env.TEABLE_AI_API_BASE_URL=originalBase;if(originalKey===undefined)delete process.env.TEABLE_AI_API_KEY;else process.env.TEABLE_AI_API_KEY=originalKey;});
-function wire(value:unknown,toolName='review_intake_source'){const calls:Record<string,any>[]=[];process.env.TEABLE_AI_API_BASE_URL='https://source-review.test';process.env.TEABLE_AI_API_KEY='controlled-key';globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled-model',label:'Controlled model',isInstance:true}]});assert.equal(url,'https://source-review.test/v1/messages');calls.push(JSON.parse(String(init?.body)));return Response.json({id:'controlled-response',type:'message',role:'assistant',model:'controlled-model',content:[{type:'tool_use',id:'controlled-tool',name:toolName,input:value}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:1,output_tokens:1}});};return calls;}
+function wire(value:unknown,toolName='review_intake_source'){const calls:Record<string,any>[]=[];process.env.TEABLE_AI_API_BASE_URL='https://source-review.test';process.env.TEABLE_AI_API_KEY='controlled-key';globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled-model',label:'Controlled model',isInstance:true}]});assert.equal(url,'https://source-review.test/v1/messages');calls.push(JSON.parse(String(init?.body)));return Response.json({id:'controlled-response',type:'message',role:'assistant',model:'controlled-model',content:[{type:'tool_use',id:'controlled-tool',name:toolName,input:accountedResult(calls.at(-1),value)}],stop_reason:'tool_use',stop_sequence:null,usage:{input_tokens:1,output_tokens:1}});};return calls;}
 
 test('the actual model wire accepts grounded output and null dates using the runtime contract',async()=>{
  const raw=output(),calls=wire(raw);const result=await generateSourceReview(mission,context);assert.equal(result.count,4);assert(sourceReviewSchema.safeParse(result).success);assert.equal(calls.length,1);
- const tool=calls[0].tools[0],validate=new Ajv({strict:false}).compile(tool.input_schema);assert(validate(raw),JSON.stringify(validate.errors));assert(sourceReviewModelSchema.safeParse(raw).success);
+ const tool=calls[0].tools[0],validate=new Ajv({strict:false}).compile(tool.input_schema.properties.result);assert(validate(raw),JSON.stringify(validate.errors));assert(sourceReviewModelSchema.safeParse(raw).success);
  assert(!validate({...raw,reviewedAt:'model-invented'}));assert(!validate({...raw,suggestions:{...raw.suggestions,startDate:{value:'July 16, 1969',quote:'July 16, 1969'}}}));
  assert(!validate({...raw,suggestions:{...raw.suggestions,timeZone:{value:null,quote:null}}}));
  assert(!JSON.stringify(result).includes('controlled-key'));
@@ -28,7 +29,7 @@ test('the intake model receives the expanded shared controls contract and return
  const quote=<T,>(value:T)=>({value,quote:request});
  const raw={descriptors:{who:{value:'NASA',quote:'NASA',origin:'request'},what:{value:'Apollo 11',quote:'Apollo 11',origin:'request'},where:null,when:null,why:null},objective:request,objectiveQuote:request,answer:'Review the proposed controls.',chatUpdates:{suggestions:{features:quote({evidence:true,temporal:true,export:true}),expectedDeliverable:quote({format:'Research Summary',specifics:''}),priority:quote('High'),confidence:quote(90)}}};
  const calls=wire(raw,'review_mission_intake');const result=await generateIntakeReview({...emptyMission,intake:{axiomEnabled:false,draft:request}},context);
- assert.equal(calls.length,1);const validate=new Ajv({strict:false}).compile(calls[0].tools[0].input_schema);assert(validate(raw),JSON.stringify(validate.errors));assert.equal(result.chatUpdates?.suggestions.features?.value.temporal,true);assert.equal(result.chatUpdates?.suggestions.priority?.value,'High');assert.equal(result.chatUpdates?.suggestions.confidence?.value,90);
+ assert.equal(calls.length,1);const validate=new Ajv({strict:false}).compile(calls[0].tools[0].input_schema.properties.result);assert(validate(raw),JSON.stringify(validate.errors));assert.equal(result.chatUpdates?.suggestions.features?.value.temporal,true);assert.equal(result.chatUpdates?.suggestions.priority?.value,'High');assert.equal(result.chatUpdates?.suggestions.confidence?.value,90);
  assert(!validate({...raw,chatUpdates:{suggestions:{features:quote({made_up_feature:true})}}}));
 });
 

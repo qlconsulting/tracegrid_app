@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {randomUUID} from 'node:crypto';
+import Ajv from 'ajv';
+import {emptyMission,type Mission} from '../lib/tracegrid/intelligence-types';
+import {deterministicReadiness,READINESS_METHOD} from '../lib/tracegrid/intake/readiness';
+import {intakeInputDescriptors} from '../lib/tracegrid/intake/qualification';
+import {progressiveIntake} from '../lib/tracegrid/intake/progressive';
+import {humanDraftEdit,groundSourceReview} from '../lib/tracegrid/intake/prefill';
+import {prefillFields} from '../lib/tracegrid/intake/prefill-contracts';
+import {createIntakeService} from '../lib/tracegrid/intake/service';
+import {intakeContext,contextReviewSchema,intakeContextIndex,assertContextReview,INTAKE_REFERENCE_RESPONSE_CONTRACT} from '../lib/tracegrid/governance/intake-context';
+import {methodKey} from '../lib/tracegrid/runtime/learning';
+import {nativeIntakeFixture} from './native-intake-fixtures';
+import {administrator} from './runtime-fixtures';
+
+const question='What are the latest updates surrounding the war in ukraine as of today?';
+const mission=():Mission=>({...structuredClone(emptyMission),description:question,intake:{axiomEnabled:true,humanFields:['description']}});
+const prompt={master:'Report the latest updates surrounding the war in Ukraine as of today. Distinguish reported claims from independently supported findings.',task:'Review the current developments described in the mission.',rubric:'Respect the human scope and disclose uncertainty.',model:'controlled',generatedAt:new Date().toISOString()};
+const none={who:null,what:null,when:null,where:null,why:null};
+
+test('the country in a conflict request supplies a quoted subject and location without inventing combatants, motives or dates',()=>{
+ const input=mission(),result=deterministicReadiness(input);
+ assert.equal(result.ready,true);assert.equal(result.count,4);assert.equal(result.objective,question);
+ assert.deepEqual(result.descriptors,{who:{value:'ukraine',quote:'ukraine',origin:'request'},what:{value:'war in ukraine',quote:'war in ukraine',origin:'request'},where:{value:'ukraine',quote:'ukraine',origin:'request'},when:{value:'today',quote:'today',origin:'request'},why:null});
+ assert.deepEqual(intakeInputDescriptors(input),result.descriptors);assert.equal(input.startDate,'');assert.equal(input.endDate,'');
+ assert.equal(READINESS_METHOD,'grounded-intake/5');
+});
+test('same-day timing and the Iran subject are inferred across authored descriptions and request chat',()=>{
+ for(const time of ['same-day','same day','same‑day','same–day']){
+  const description=`Provide ${time} updates on the war in Iran from mainstream media and publicly accessible social media.`;
+  for(const input of [{...mission(),description},{...mission(),description:'',intake:{axiomEnabled:false,messages:[{role:'user' as const,content:description}]}}]){
+   const result=deterministicReadiness(input);assert.equal(result.ready,true,description);assert.equal(result.count,4);
+   assert.deepEqual(result.descriptors.who,{value:'Iran',quote:'Iran',origin:'request'});
+   assert.equal(result.descriptors.where?.value,'Iran');assert.equal(result.descriptors.when?.quote,time);assert.equal(result.descriptors.why,null);
+   assert.equal(input.startDate,'');assert.equal(input.endDate,'');
+  }
+ }
+});
+test('country subjects remain requested context and human cue clears remain final',()=>{
+ const input={...mission(),description:'Prepare same-day updates on the war in Iran.'};
+ const cleared=humanDraftEdit(input,{...input,intake:{...input.intake!,details:{who:'',when:''}}});
+ const result=deterministicReadiness(cleared);assert.equal(result.descriptors.who,null);assert.equal(result.descriptors.when,null);assert.equal(result.ready,false);
+ for(const description of ['Provide same-day updates on weather in Iran.','Prepare a briefing on tourism in France today.']){
+  assert.equal(deterministicReadiness({...mission(),description}).descriptors.who,null);
+ }
+ assert.equal(deterministicReadiness({...input,intake:{axiomEnabled:false,autoFields:['description']}}).ready,false);
+ assert.equal(deterministicReadiness({...input,description:'',supportingMaterial:input.description}).ready,false);
+});
+test('question extraction recognizes explicit country names without promoting arbitrary phrases to locations',()=>{
+ for(const country of ['ukraine','france','Japan','Canada']){
+  const input={...mission(),description:`What are the latest updates regarding war in ${country} today?`};
+  const result=deterministicReadiness(input);assert.equal(result.ready,true,JSON.stringify(result));assert.equal(result.descriptors.where?.quote,country);
+ }
+ for(const description of ['What are the latest updates today?','What are the latest updates surrounding war in the Cloud today?','What are the required inputs for this mission today?','war in ukraine today']){
+  const result=deterministicReadiness({...mission(),description});assert.equal(result.ready,false,description);
+  if(description.includes('Cloud'))assert.equal(result.descriptors.where,null);
+ }
+});
+test('source-only questions, generated questions, withdrawal and deliberate clears cannot acquire readiness',()=>{
+ const input=mission();assert.equal(deterministicReadiness({...input,description:'',supportingMaterial:question}).ready,false);
+ assert.equal(deterministicReadiness({...input,intake:{axiomEnabled:true,autoFields:['description']}}).ready,false);
+ const cleared=humanDraftEdit(input,{...input,intake:{...input.intake!,details:{where:''}}});const result=deterministicReadiness(cleared);assert.equal(result.ready,true);assert.equal(result.count,3);assert.equal(result.descriptors.where,null);
+ assert.equal(deterministicReadiness({...input,intake:{...input.intake!,messages:[{role:'user',content:'Cancel this mission.'}]}}).ready,false);
+});
+test('progressive question suggestions retain the human question, edits and empty relative-date fields without fabricating a receipt',()=>{
+ const first=progressiveIntake(mission());assert.equal(first.description,question);assert.equal(first.name,'war in ukraine');assert.deepEqual(first.searchTargets,[{kind:'thing',value:'war in ukraine'},{kind:'place',value:'ukraine'}]);assert.equal(first.startDate,'');assert.equal(first.endDate,'');assert.equal(first.intake?.qualificationId,undefined);assert.equal(first.intake?.qualification,undefined);
+ const edited=humanDraftEdit(first,{...first,name:'My chosen title',searchTargets:[],keywords:[]}),last=progressiveIntake(edited);assert.equal(last.name,'My chosen title');assert.deepEqual(last.searchTargets,[]);assert.deepEqual(last.keywords,[]);assert.equal(last.description,question);
+});
+test('sufficient human prompt input skips intake AI but still performs prompt learning and preserves an owner-bound receipt',async()=>{
+ const env=nativeIntakeFixture();let reviews=0,prompts=0;
+ const service=createIntakeService(env.store,{review:async()=>{reviews++;throw Error('Redundant intake review');},prompt:async(input,qualified,context)=>{prompts++;assert.equal(input.description,question);assert.equal(qualified.count,4);assert.equal(context.review?.agentId,'a1');assert.equal(context.review?.scope,'agent');assert(context.signal);return prompt;}});
+ const input=mission();input.intake!.qualification={...deterministicReadiness(input),objective:'Forged objective',count:5};
+ const id=randomUUID(),result=await service.prepare(administrator,id,'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.readinessMethod,READINESS_METHOD);assert.equal(result.qualification?.count,4);assert.equal(result.qualification?.objective,question);assert.equal(reviews,0);assert.equal(prompts,1);assert.deepEqual(env.state.cognitiveRuns?.map(run=>run.method.family),['intake:prompt']);assert(env.learning.reads.length>=4);
+ assert.equal((await service.prepare(administrator,id,'prompt',input)).id,id);assert.equal(prompts,1);assert.equal(env.state.invocations.length,0);assert.equal(env.state.conductorRuns?.length??0,0);
+ await assert.rejects(()=>env.store.intakeRead({...administrator,subject:'foreign-owner'},id));
+});
+test('insufficient or generated input retains interpretation rather than using forged client readiness',async()=>{
+ const env=nativeIntakeFixture();let reviews=0,prompts=0;const input={...mission(),supportingMaterial:question,intake:{axiomEnabled:true,autoFields:['description'] as ['description']}};
+ const service=createIntakeService(env.store,{review:async value=>{reviews++;return deterministicReadiness(value);},prompt:async()=>{prompts++;return prompt;}});
+ const result=await service.prepare(administrator,randomUUID(),'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.qualification?.ready,false);assert.equal(reviews,1);assert.equal(prompts,0);assert.equal(result.readinessMethod,READINESS_METHOD);
+});
+test('completed old incomplete prompts can be requalified while original IDs, valid prompts and uncertain operations stay intact',async()=>{
+ const env=nativeIntakeFixture();let calls=0;const input=mission(),oldId=randomUUID();
+ const old=await env.store.intakeBegin(administrator,oldId,'prompt',input);await env.store.intakeFinish(administrator,{...old.record,status:'completed',readinessMethod:'grounded-intake/2',qualification:{...deterministicReadiness(input),count:1,ready:false,descriptors:{...none,when:{value:'latest',quote:'latest',origin:'request'}},missing:['who','what','where','why']}});
+ const service=createIntakeService(env.store,{review:async()=>{throw Error('No redundant review');},prompt:async()=>{calls++;return prompt;}});
+ assert.equal((await service.prepare(administrator,oldId,'prompt',input)).qualification?.ready,false);
+ const result=await service.prepare(administrator,randomUUID(),'prompt',input);assert.equal(result.status,'completed',result.error);assert.equal(result.qualification?.count,4);assert.notEqual(result.id,oldId);assert.equal(calls,1);
+ env.state.intakeOperations!.find(record=>record.id===result.id)!.readinessMethod='grounded-intake/2';assert.equal((await service.prepare(administrator,randomUUID(),'prompt',input)).id,result.id);assert.equal(calls,1);assert.equal((await env.store.intakeRead(administrator,oldId)).qualification?.ready,false);
+});
+
+test('prompt uncertainty keeps the original operation and cannot automatically regenerate',async()=>{
+ const env=nativeIntakeFixture();let calls=0;const service=createIntakeService(env.store,{review:async()=>{throw Error('No redundant review');},prompt:async()=>{calls++;throw Error('Controlled connection loss');}});
+ const id=randomUUID(),input=mission(),first=await service.prepare(administrator,id,'prompt',input);assert.equal(first.status,'indeterminate');assert.equal(first.prompt,undefined);const history=structuredClone(env.learning.entries);
+ const again=await service.prepare(administrator,id,'prompt',input);assert.equal(again.id,id);assert.equal(again.status,'indeterminate');assert.equal((await service.prepare(administrator,randomUUID(),'prompt',input)).id,id);assert.equal(calls,1);assert.deepEqual(env.learning.entries,history);assert.equal(env.state.invocations.length,0);
+});
+test('unreadable prompt learning still blocks the fast preparation path before generation',async()=>{
+ const env=nativeIntakeFixture();let calls=0;env.learning.read=async()=>{throw Error('Controlled unavailable learning');};
+ const service=createIntakeService(env.store,{review:async()=>{throw Error('No redundant review');},prompt:async()=>{calls++;return prompt;}});
+ const result=await service.prepare(administrator,randomUUID(),'prompt',mission());assert.equal(result.status,'blocked');assert.match(result.error!,/Both learning tables/);assert.equal(calls,0);assert.equal(env.state.cognitiveRuns?.length??0,0);
+});
+
+const referenceMission=():Mission=>({...mission(),description:'Review Seattle ferry maintenance on commuter routes.',contentSource:{name:'Ferry reference',kind:'text',inputPurpose:'source-material',text:'Seattle ferry maintenance continues on commuter routes. Transit officials describe the work and service schedule.'},supportingMaterial:'Madrid hospital staff describe new surgical equipment and patient research.'});
+const receipt=(context:ReturnType<typeof intakeContext>)=>({consideredFields:context.fields.filter(field=>field.state!=='inactive').map(field=>field.id),references:context.references.map(ref=>({id:ref.id,use:'retain-reference',reason:'Retain as unverified material without expanding scope.',quotes:[] as string[]}))});
+test('the actual model schema only permits current reference IDs, eligible uses and required application quotes',()=>{
+ const context=intakeContext(referenceMission()),schema=contextReviewSchema(context),validate=new Ajv({strict:false}).compile(schema),valid=receipt(context);
+ assert(validate(valid));assert.deepEqual(intakeContextIndex(context).references[1].allowedUses,['validate-only','retain-reference']);
+ const unknown=structuredClone(valid);unknown.references[0].id='invented-reference';assert.equal(validate(unknown),false);
+ const ineligible=structuredClone(valid);ineligible.references[1].use='apply-context';ineligible.references[1].quotes=['Madrid hospital staff'];assert.equal(validate(ineligible),false);
+ const missingQuote=structuredClone(valid);missingQuote.references[0].use='apply-context';assert.equal(validate(missingQuote),false);
+ const applied=structuredClone(missingQuote);applied.references[0].quotes=['Seattle ferry maintenance continues on commuter routes.'];assert(validate(applied));assert.doesNotThrow(()=>assertContextReview(context,applied));
+ const noReferences=intakeContext(mission());assert(new Ajv({strict:false}).compile(contextReviewSchema(noReferences))(receipt(noReferences)));
+});
+test('reference diagnostics distinguish rejection categories without returning source text or weakening scope checks',()=>{
+ const context=intakeContext(referenceMission()),valid=receipt(context);
+ const change=(mutate:(value:ReturnType<typeof receipt>)=>void,code:string)=>{const value=structuredClone(valid);mutate(value);assert.throws(()=>assertContextReview(context,value),error=>error instanceof Error&&error.message.includes(code)&&!error.message.includes('Madrid hospital'));};
+ change(value=>{value.references[0].id='secret-reference-identifier';},'unknown-reference-id');
+ change(value=>{value.references[1]=structuredClone(value.references[0]);},'duplicate-reference-id');
+ change(value=>{value.references[0].reason='short';},'invalid-reference-reason');
+ change(value=>{value.references[0].use='eligible-context';},'invalid-reference-use');
+ change(value=>{value.references[1].use='apply-context';},'reference-not-eligible');
+ change(value=>{value.references[0].use='apply-context';},'reference-quote-required');
+ change(value=>{value.references[0].use='apply-context';value.references[0].quotes=['Fabricated quote with private-looking content'];},'reference-quote-not-found');
+ const contextWithSecondSubject=intakeContext({...referenceMission(),contentSource:{...referenceMission().contentSource!,text:referenceMission().contentSource!.text+' Madrid Hospital reports surgical equipment.'}}),outOfScope=receipt(contextWithSecondSubject);outOfScope.references[0].use='apply-context';outOfScope.references[0].quotes=['Madrid Hospital reports surgical equipment.'];assert.throws(()=>assertContextReview(contextWithSecondSubject,outOfScope),/reference-quote-out-of-scope/);
+ assert.throws(()=>assertContextReview(context,{...valid,ignored:true}),/unknown accounting fields/);assert.throws(()=>assertContextReview(context,{...valid,consideredFields:[]}),/every provided intake/);
+});
+test('revised cue and source methods explicitly address the two observed failures without reusing their procedures',async()=>{
+ for(const [phase,key] of [['cues','d103d955cfb57f234a3fb5b26d75b39b0e8241085c10b8e43946780ec58e0eb1'],['source-review','8a6c8950d86673b76d65b7d2569db836f2bae59368c687c4a9bb13f76a671698']] as const){
+  const env=nativeIntakeFixture(),input=referenceMission();
+  const service=createIntakeService(env.store,{review:async value=>deterministicReadiness(value),prompt:async()=>prompt,sourceReview:async value=>groundSourceReview({summary:'The supplied ferry reference remains unverified.',descriptors:none,suggestions:Object.fromEntries(prefillFields.map(field=>[field,null]))},value)});
+  const result=await service.prepare(administrator,randomUUID(),phase,input);assert.equal(result.status,'completed',result.error);const method=env.state.cognitiveRuns![0].method;assert(method.addressesFailures.includes(key));assert.notEqual(methodKey(method),key);assert.equal((method.contract as Record<string,unknown>).referenceAccounting,INTAKE_REFERENCE_RESPONSE_CONTRACT);assert.match(method.revisionReason,/historic payload was not retained/);assert.equal(env.state.invocations.length,0);
+ }
+});

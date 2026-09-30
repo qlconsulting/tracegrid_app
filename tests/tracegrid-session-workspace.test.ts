@@ -15,7 +15,7 @@ import type { Mission } from '../lib/tracegrid/intelligence-types';
 import { administrator } from './runtime-fixtures';
 
 const caller = traceGridCaller(administrator);
-const mission: Mission = { ...structuredClone(initialWorkspace.draft), name: 'Saved session mission', description: 'Review public records and preserve the evidence for this mission.', focus: ['Corporate'], keywords: ['public filing'], sourceScope: { mode: 'selected' as const, sources: ['web' as const], explicit: true } };
+const mission: Mission = { ...structuredClone(initialWorkspace.draft), features:{evidence:true},name: 'Saved session mission', description: 'Review public records and preserve the evidence for this mission.', focus: ['Corporate'], keywords: ['public filing'], sourceScope: { mode: 'selected' as const, sources: ['web' as const], explicit: true } };
 function database() {
   const rows: Commit[] = [seedCommit()]; let fail = false;
   const journal: Journal = {

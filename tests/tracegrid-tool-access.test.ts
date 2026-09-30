@@ -10,12 +10,14 @@ import { seedCommit } from './storage-fixtures';
 
 const createDurableStore = (journal: Journal) => durableStore(journal, controlledLearning());
 
-test('the Mission Commander may assign itself a connected MCP tool, the Planning Agent starts blank, and specialists stay inside their domain', () => {
+test('command agents retain catalog MCP and reviewed API eligibility despite provider overrides', () => {
   assert.equal(agentMayUse('rtrvr-mcp', 'a1'), true);
-  assert.equal(agentMayUse('search1api-mcp', 'a2'), false);
-  assert.equal(agentMayUse('rtrvr-mcp', 'a1', [{ scope: 'rtrvr-mcp', agentId: 'a1', enabled: false }]), false);
-  assert.equal(agentMayUse('rtrvr-api', 'a1'), false);
-  assert.equal(agentMayUse('rtrvr-mcp', 'a7'), false);
+  assert.equal(agentMayUse('search1api-mcp', 'a2'), true);
+  assert.equal(agentMayUse('rtrvr-mcp', 'a1', [{ scope: 'rtrvr-mcp', agentId: 'a1', enabled: false }]), true);
+  assert.equal(agentMayUse('rtrvr-api', 'a1'), true);
+  assert.equal(agentMayUse('rtrvr-mcp', 'a7'), true, 'record research uses the general web collectors for vague Source Scope inputs');
+  assert.equal(agentMayUse('search1api-mcp', 'a3'), true, 'public page collection uses Search1API beside rtrvr and Notte');
+  assert.equal(agentMayUse('rtrvr-mcp', 'a12'), false);
   assert.equal(agentMayUse('exa-mcp', 'a3'), true);
   assert.equal(agentMayUse('exa-mcp', 'a6'), true);
   assert.equal(agentMayUse('exa-mcp', 'a12'), false);
@@ -31,7 +33,7 @@ test('validation inherits collector tools and an administrator can change later 
   assert.equal(agentMayUse('rtrvr-mcp', 'a6'), true);
   assert.equal(agentMayUse('rtrvr-api', 'a6'), true);
   assert.equal(agentMayUse('notte-mcp', 'a6'), true);
-  assert.equal(agentMayUse('rtrvr-mcp', 'a7'), false);
+  assert.equal(agentMayUse('rtrvr-mcp', 'a12'), false);
   assert.equal(agentMayUse('tracetify-mcp', 'a6'), false);
   assert.equal(agentMayUse('rtrvr-mcp', 'a6', [{ scope: 'rtrvr-mcp', agentId: 'a6', enabled: false }]), false);
   assert.equal(agentMayUse('tracetify-mcp', 'a3', [{ scope: 'tracetify-mcp', agentId: 'a3', enabled: true }]), true);
@@ -48,20 +50,20 @@ test('validation inherits collector tools and an administrator can change later 
   state.agents.push(
     { id: 'a3', name: 'Collector', role: 'Collection', enabled: true, missionIds: [], configuration: {} },
     { id: 'a6', name: 'Validation', role: 'Validation', enabled: true, missionIds: [], configuration: {} },
-    { id: 'a7', name: 'Research', role: 'Research', enabled: true, missionIds: [], configuration: {} },
+    { id: 'a12', name: 'Sentiment', role: 'Analysis', enabled: true, missionIds: [], configuration: {} },
   );
   state.connections[0].providerId = 'rtrvr-mcp';
   const store = createDurableStore(journal);
   const toolId = state.tools[0].id;
   assert.equal(validGrant(state, 'a6', toolId), true);
-  assert.equal(validGrant(state, 'a7', toolId), false);
+  assert.equal(validGrant(state, 'a12', toolId), false);
   assert.equal(validGrant(state, 'a3', toolId), true);
-  await store.setToolAccess({ scope: 'rtrvr-mcp', agentId: 'a7', enabled: true }, administrator);
+  await store.setToolAccess({ scope: 'rtrvr-mcp', agentId: 'a12', enabled: true }, administrator);
   const added = (await journal.head()).state;
-  assert.equal(validGrant(added, 'a7', toolId), true);
+  assert.equal(validGrant(added, 'a12', toolId), true);
   assert.equal(validGrant(added, 'a6', toolId), true);
   const registry = await store.registry(administrator);
-  assert.equal(registry.providerAccess?.find(item => item.scope === 'rtrvr-mcp')?.agentIds.includes('a7'), true);
+  assert.equal(registry.providerAccess?.find(item => item.scope === 'rtrvr-mcp')?.agentIds.includes('a12'), true);
   assert.equal(registry.providerAccess?.find(item => item.scope === 'rtrvr-mcp')?.toolTitles.includes('Lookup'), true);
   await store.setToolAccess({ scope: 'rtrvr-mcp', agentId: 'a6', enabled: false }, administrator);
   assert.equal(validGrant((await journal.head()).state, 'a6', toolId), false);

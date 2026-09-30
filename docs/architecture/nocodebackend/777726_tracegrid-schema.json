@@ -1,0 +1,303 @@
+{
+  "instance": "777726_tracegrid",
+  "engine": "MariaDB 10.6 (InnoDB, REPEATABLE-READ, strict mode, UTC)",
+  "region": "us",
+  "auth": "disabled (server-to-server; no end-user tables)",
+  "dataApi": {
+    "hosts": [
+      "https://data.tracegrid.ai",
+      "https://app.nocodebackend.com/api/data",
+      "https://openapi.nocodebackend.com"
+    ],
+    "authorization": "Bearer database secret key (Teable grant TRACEGRID_NOCODEBACKEND_API_KEY)"
+  },
+  "tables": {
+    "api_jobs": {
+      "primaryKey": "id",
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nullable": false,
+          "autoIncrement": true
+        },
+        "job_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "nullable": false
+        },
+        "mission_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "task_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "owner_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "workspace_session_id": {
+          "type": "string",
+          "nullable": true
+        },
+        "provider_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "connection_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "connection_revision": {
+          "type": "string",
+          "nullable": true
+        },
+        "tool_digest": {
+          "type": "string",
+          "nullable": false
+        },
+        "approval_ref": {
+          "type": "string",
+          "nullable": true
+        },
+        "state": {
+          "type": "enum",
+          "nullable": false,
+          "default": "queued",
+          "values": [
+            "queued",
+            "leased",
+            "dispatched",
+            "succeeded",
+            "failed",
+            "uncertain",
+            "cancelled"
+          ]
+        },
+        "priority": {
+          "type": "integer",
+          "nullable": true,
+          "default": 0
+        },
+        "next_eligible_at": {
+          "type": "datetime",
+          "nullable": true
+        },
+        "lease_owner": {
+          "type": "string",
+          "nullable": true
+        },
+        "lease_expires_at": {
+          "type": "datetime",
+          "nullable": true
+        },
+        "result_ref": {
+          "type": "string",
+          "nullable": true
+        },
+        "enqueued_at": {
+          "type": "datetime",
+          "nullable": false
+        },
+        "changed_at": {
+          "type": "datetime",
+          "nullable": false
+        }
+      },
+      "unique": {
+        "uq_api_jobs_job_id": [
+          "job_id"
+        ],
+        "uq_api_jobs_idempotency": [
+          "idempotency_key"
+        ]
+      },
+      "index": {
+        "ix_api_jobs_ready": [
+          "state",
+          "next_eligible_at",
+          "priority"
+        ],
+        "ix_api_jobs_connection": [
+          "connection_id",
+          "state"
+        ]
+      }
+    },
+    "api_attempts": {
+      "primaryKey": "id",
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nullable": false,
+          "autoIncrement": true
+        },
+        "attempt_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "job_id": {
+          "type": "integer",
+          "nullable": false,
+          "references": "api_jobs.id (on delete cascade)"
+        },
+        "started_at": {
+          "type": "datetime",
+          "nullable": false
+        },
+        "ended_at": {
+          "type": "datetime",
+          "nullable": true
+        },
+        "outcome": {
+          "type": "enum",
+          "nullable": false,
+          "default": "running",
+          "values": [
+            "running",
+            "succeeded",
+            "failed",
+            "uncertain",
+            "cancelled",
+            "rate_limited"
+          ]
+        },
+        "http_status": {
+          "type": "integer",
+          "nullable": true
+        },
+        "provider_request_ref": {
+          "type": "string",
+          "nullable": true
+        },
+        "failure_code": {
+          "type": "string",
+          "nullable": true
+        },
+        "retry_after_at": {
+          "type": "datetime",
+          "nullable": true
+        }
+      },
+      "unique": {
+        "uq_api_attempts_attempt_id": [
+          "attempt_id"
+        ]
+      },
+      "index": {}
+    },
+    "provider_limits": {
+      "primaryKey": "id",
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nullable": false,
+          "autoIncrement": true
+        },
+        "connection_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "provider_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "max_in_flight": {
+          "type": "integer",
+          "nullable": false,
+          "default": 1
+        },
+        "request_budget": {
+          "type": "integer",
+          "nullable": true
+        },
+        "budget_window_seconds": {
+          "type": "integer",
+          "nullable": true
+        },
+        "cooldown_seconds": {
+          "type": "integer",
+          "nullable": true,
+          "default": 0
+        },
+        "enabled": {
+          "type": "integer",
+          "nullable": false,
+          "default": 0
+        },
+        "config_revision": {
+          "type": "integer",
+          "nullable": false,
+          "default": 1
+        },
+        "limit_source": {
+          "type": "string",
+          "nullable": true
+        }
+      },
+      "unique": {
+        "uq_provider_limits_connection": [
+          "connection_id"
+        ]
+      },
+      "index": {}
+    },
+    "dispatch_leases": {
+      "primaryKey": "id",
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nullable": false,
+          "autoIncrement": true
+        },
+        "lease_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "connection_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "slot": {
+          "type": "integer",
+          "nullable": false
+        },
+        "job_id": {
+          "type": "integer",
+          "nullable": false,
+          "references": "api_jobs.id (on delete cascade)"
+        },
+        "worker_id": {
+          "type": "string",
+          "nullable": false
+        },
+        "expires_at": {
+          "type": "datetime",
+          "nullable": false
+        }
+      },
+      "unique": {
+        "uq_dispatch_leases_lease_id": [
+          "lease_id"
+        ],
+        "uq_dispatch_leases_job": [
+          "job_id"
+        ],
+        "uq_dispatch_leases_slot": [
+          "connection_id",
+          "slot"
+        ]
+      },
+      "index": {
+        "ix_dispatch_leases_expiry": [
+          "connection_id",
+          "expires_at"
+        ]
+      }
+    }
+  }
+}

@@ -29,6 +29,8 @@ export type ToolDefinition = {
   effect: "read" | "write" | "unknown"; approvedForHarmlessTest: boolean; available: boolean;
   source: "mcp-discovery" | "registered-api" | "verified-provider-catalog" | "declared-mcp-function";
   schemaDigest: string; api?: ApiBinding; catalogKey?: string;
+  /** Server-classified account administration; never delegated to user missions. */
+  administratorOnly?: boolean;
 };
 /** `gridlock` is set only on a mission grant, when that run's GRIDLOCK routing held the tool. */
 export type ToolGrant = { agentId: string; connectionId: string; toolId: string; enabled: boolean; schemaDigest: string; connectionRevision: number; gridlock?: true };
@@ -44,7 +46,7 @@ export type TaskContext = {
 export type Invocation = {
   id: string; taskId: string; missionId: string; agentId: string; connectionId: string; toolId: string;
   startedAt: string; finishedAt: string | null; durationMs: number | null; status: "running" | "succeeded" | "failed" | "blocked" | "indeterminate";
-  externalRequestReference: string | null; result?: unknown;
+  externalRequestReference: string | null; result?: unknown; administratorOnly?: true;
   executedSchemaDigest?: string;
   methodology?: Methodology; learningReview?: LearningReview; conductorReview?: LearningReview; conductorMethodology?: Methodology; error: { code: FailureCode; message: string } | null;
 };
@@ -87,8 +89,10 @@ export interface RuntimeStore {
   createHarmlessTestTask(input: { missionId: string; agentId: string; toolId: string; connectionId: string; arguments: JsonObject; methodology?: MethodRevision }, identity: Identity): Promise<string>;
 }
 export interface IdentitySource { authenticate(request?: Request): Promise<Identity | null> }
-export type AdapterResult = { data: unknown; executedSchemaDigest?: string; externalRequestReference?: string; secretValues?: string[] };
-export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; beforeDispatch(): Promise<void> };
+export type AdapterResult = { data: unknown; administratorOnly?: true; executedSchemaDigest?: string; externalRequestReference?: string; secretValues?: string[] };
+/** Coordination metadata for one invocation. `deadlineAt` is the epoch ms at which the task's own deadline elapses. */
+export type DispatchContext = { invocationId: string; missionId: string; taskId: string; agentId: string; ownerId: string; workspaceSessionId?: string; approvalRef?: string; deadlineAt: number };
+export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; administrator?: true; dispatch?: DispatchContext; beforeDispatch(): Promise<void> };
 export interface ToolAdapter {
   check(connection: Connection, tools: ToolDefinition[]): Promise<{ tools: ToolDefinition[]; server?: { name: string; version: string } }>;
   execute(connection: Connection, tool: ToolDefinition, args: JsonObject, permit: ExecutionPermit): Promise<AdapterResult>;

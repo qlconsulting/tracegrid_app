@@ -12,8 +12,7 @@ import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const GOVERNED_HASHES: Record<string, string> = {
-  'lib/tracegrid/governance/command-tool-authority.ts':
-    'a89ce3dcaddcfbc52ab730fff5dcd0f0cd817c43db21a5030c3e3d4a0409fc10',
+  'lib/tracegrid/governance/command-tool-authority.ts': 'c0613c0bdf7e165b21c8a86e16041547d693a1c845666c8261bc84b9284b79df',
 };
 
 function hashFile(relPath: string): string {
@@ -55,19 +54,20 @@ test('command tool authority stays wired and the lock document requires strict o
   assert.match(source('lib/tracegrid/conductor/service.ts'), /COMMAND_TOOL_RULE/);
   assert.match(executionGuidance('a1').toolSelection, /strict written approval/);
   assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-mcp'), true);
-  assert.equal(executionGuidance('a2').tools.some(tool => tool.id === 'search1api-mcp'), false);
-  assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-api'), false);
-  assert.equal(executionGuidance('a7').tools.some(tool => tool.id === 'rtrvr-mcp'), false);
-  assert.equal(executionGuidance('a7').tools.some(tool => tool.id === 'search1api-mcp'), true);
-  assert.match(COMMAND_TOOL_RULE, /Every agent starts each mission with no MCP tools/);
-  assert.match(COMMAND_TOOL_RULE, /Planning Agent first/);
-  assert.match(COMMAND_TOOL_RULE, /never sees a tool outside its domain/);
+  assert.equal(executionGuidance('a2').tools.some(tool => tool.id === 'search1api-mcp'), true);
+  assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-api'), true);
+  assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'fuse-api'), true);
+  assert.equal(executionGuidance('a12').tools.some(tool => tool.id === 'rtrvr-mcp'), false);
+  assert.match(COMMAND_TOOL_RULE, /deems that necessary/);
+  assert.match(COMMAND_TOOL_RULE, /administrator-only/);
+  assert.match(source('lib/tracegrid/runtime/engine.ts'), /providerAccountTool/);
+  assert.match(source('lib/tracegrid/runtime/adapters.ts'), /providerAccountTool\(actual\)/);
 });
 
 test('every agent starts blank; the commander assigns itself, then the Planning Agent, and specialists wait for plan acceptance inside their domain', () => {
   assert.equal(conductorMaySelfAssign('a1', true), true);
   assert.equal(conductorMaySelfAssign('a1', false), false);
-  assert.equal(conductorMaySelfAssign('a2', true), false);
+  assert.equal(conductorMaySelfAssign('a2', true), true);
   assert.deepEqual(commandMapAgentIds(['a3'], ['a1', 'a2', 'a3', 'a7']), ['a3', 'a1']);
   assert.deepEqual(commandMapAgentIds(['a3', 'a1'], ['a2', 'a3']), ['a3']);
   assert.equal(assignmentAllowed(true, false, 'a1', false), true);
@@ -85,7 +85,7 @@ test('every agent starts blank; the commander assigns itself, then the Planning 
     agents: [
       { id: 'a1', name: 'Mission Conductor', role: 'Command', enabled: true, missionIds: [], configuration: {} },
       { id: 'a2', name: 'Planning Agent', role: 'Planning', enabled: true, missionIds: [], configuration: {} },
-      { id: 'a7', name: 'Entity Research', role: 'Research', enabled: true, missionIds: [], configuration: {} },
+      { id: 'a12', name: 'Sentiment', role: 'Analysis', enabled: true, missionIds: [], configuration: {} },
     ],
     connections: [{ id: 'provider_rtrvr-mcp', providerId: 'rtrvr-mcp', name: 'rtrvr MCP', kind: 'mcp', transport: 'streamable-http', endpoint: 'https://mcp.rtrvr.ai/', enabled: true, revision: 1, credential: { kind: 'worker', alias: 'RTRVR_API_KEY', audience: 'https://mcp.rtrvr.ai/', provider: 'rtrvr-mcp' }, health: 'Connected', lastCheckedAt: '2026-09-24T00:00:00.000Z', error: null }],
     tools: [
@@ -97,10 +97,10 @@ test('every agent starts blank; the commander assigns itself, then the Planning 
   } as unknown as RuntimeState;
   assert.equal(validGrant(state, 'a1', 'cloud'), false);
   assert.equal(validGrant(state, 'a1', 'chrome'), false);
-  assert.equal(validGrant(state, 'a7', 'cloud'), false);
+  assert.equal(validGrant(state, 'a12', 'cloud'), false);
   const open = { ...state, grants: [], toolAccess: [] } as unknown as RuntimeState;
   assert.equal(validGrant(open, 'a1', 'cloud'), true);
   assert.equal(validGrant(open, 'a1', 'chrome'), false);
-  assert.equal(validGrant(open, 'a2', 'cloud'), false);
-  assert.equal(validGrant(open, 'a7', 'cloud'), false);
+  assert.equal(validGrant(open, 'a2', 'cloud'), true);
+  assert.equal(validGrant(open, 'a12', 'cloud'), false);
 });

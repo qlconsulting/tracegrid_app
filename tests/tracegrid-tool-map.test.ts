@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { registryMapRows, renderableApiTools, renderableMcpTools, type ToolMapRow } from '../lib/tracegrid/tool-map';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 import { planningCatalog } from '../lib/tracegrid/conductor/service';
+import { providerApiTools, providerDefinition } from '../lib/tracegrid/provider-catalog';
+import { digest } from '../lib/tracegrid/runtime/validation';
 import type { MissionRouting } from '../lib/tracegrid/gridlock/planner';
 
 /** A routing in which GRIDLOCK bound every row, so these tests check the map's own filtering. */
@@ -35,29 +37,32 @@ test('the mission tool map keeps renderable MCP tools and drops provider-app too
   assert.equal(catalog.agents.find(agent => agent.id === 'a3')?.toolIds.includes('chrome'), false);
 });
 
-test('the mission tool map lists each tool for its domain agents and the Mission Commander, and the Planning Agent starts blank', () => {
+test('the mission tool map lists each tool for its domain agents and both command agents, and keeps other specialists out', () => {
   const commanded = {
     ...state,
     agents: [
       ...state.agents,
       { id: 'a1', name: 'Mission Conductor', role: 'Command', enabled: true, missionIds: [], configuration: {} },
       { id: 'a2', name: 'Planning Agent', role: 'Planning', enabled: true, missionIds: [], configuration: {} },
+      { id: 'a12', name: 'Sentiment', role: 'Analysis', enabled: true, missionIds: [], configuration: {} },
     ],
   } as unknown as RuntimeState;
   const rows = renderableMcpTools(commanded);
   for (const row of rows) {
     assert.equal(row.agentIds.includes('a1'), true);
-    assert.equal(row.agentIds.includes('a2'), false);
+    assert.equal(row.agentIds.includes('a2'), true);
     assert.equal(row.renderable, true);
   }
-  assert.equal(rows.find(row => row.remoteName === 'cloud_scrape')?.agentIds.includes('a7'), false);
-  assert.equal(rows.find(row => row.remoteName === 'crawl')?.agentIds.includes('a3'), false);
+  // rtrvr and Search1API are general web collectors for both public page collection (a3) and record research (a7).
+  assert.deepEqual(rows.map(row => [row.remoteName, row.agentIds.filter(id => !['a1', 'a2'].includes(id)).sort()]), [['cloud_scrape', ['a3', 'a7']], ['crawl', ['a3', 'a7']]]);
+  assert.equal(rows.some(row => row.agentIds.includes('a12')), false);
   const catalog = planningCatalog(commanded, 8, bound(rows));
   assert.equal(catalog.agents.some(agent => agent.id === 'a1'), false);
-  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds, []);
-  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a3')?.toolIds, ['cloud']);
-  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a7')?.toolIds, ['crawl']);
-  assert.match(catalog.selectionRule, /Every agent starts each mission with no MCP tools/);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a2')?.toolIds, ['cloud', 'crawl']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a3')?.toolIds, ['cloud', 'crawl']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a7')?.toolIds, ['cloud', 'crawl']);
+  assert.deepEqual(catalog.agents.find(agent => agent.id === 'a12')?.toolIds, []);
+  assert.match(catalog.selectionRule, /enabled for every mission-eligible connected TraceGrid MCP tool/);
 });
 
 test('every registered server that is not connected appears in the map as a non-renderable row, and a blocked server lists no agent', () => {
@@ -78,13 +83,15 @@ test('every registered server that is not connected appears in the map as a non-
 });
 
 test('connected API tools whose results render in TraceGrid get GRIDLOCK rows; native, dashboard-only and disconnected ones do not', () => {
-  const connection = (id: string, providerId: string, extra: Record<string, unknown> = {}) => ({ id, providerId, name: providerId, kind: 'api', transport: 'https-json', endpoint: `https://${providerId}.example.test`, enabled: true, revision: 1, credential: { kind: 'none' }, health: 'Connected', lastCheckedAt: '2026-09-28T00:00:00.000Z', error: null, ...extra });
+  const connection = (id: string, providerId: string, extra: Record<string, unknown> = {}) => ({ id, providerId, name: providerId, kind: 'api', transport: 'https-json', endpoint: providerDefinition(providerId)?.endpoint ?? `https://${providerId}.example.test`, enabled: true, revision: 1, credential: { kind: 'none' }, health: 'Connected', lastCheckedAt: '2026-09-28T00:00:00.000Z', error: null, ...extra });
+  const declared = providerApiTools('miromiro-api').find(item => item.remoteName === 'brand')!;
+  const reviewed = (id: string, connectionId: string, remoteName: string) => { const source = providerApiTools(connectionId.replace('provider_', '')).find(item => item.remoteName === remoteName) ?? declared; return { ...source, id, connectionId, connectionRevision: 1, schemaDigest: digest(source.inputSchema), source: 'registered-api' as const, available: true }; };
   const tool = (id: string, connectionId: string, remoteName: string, title: string, effect = 'unknown') => ({ id, connectionId, connectionRevision: 1, remoteName, title, inputSchema: { type: 'object', properties: { url: { type: 'string' } } }, schemaDigest: id, effect, approvedForHarmlessTest: false, available: true, source: 'registered-api' });
   const withApi = {
     ...state,
     agents: [...state.agents, { id: 'a8', name: 'Artifact extraction', role: 'Extraction', enabled: true, missionIds: [], configuration: {} }],
     connections: [...state.connections, connection('provider_miromiro-api', 'miromiro-api'), connection('provider_google-fact-check-api', 'google-fact-check-api'), connection('provider_customjs-api', 'customjs-api', { health: 'Unavailable' })],
-    tools: [...state.tools, tool('brand', 'provider_miromiro-api', 'brand', 'Read brand colors, logo, and social profiles'), tool('claims', 'provider_google-fact-check-api', 'fact_check:search_claims', 'Search fact checks', 'read'), tool('pdf', 'provider_customjs-api', 'html2pdf', 'HTML to PDF'), tool('panel', 'provider_miromiro-api', 'panel', 'Open the result only in the provider dashboard')],
+    tools: [...state.tools, reviewed('brand', 'provider_miromiro-api', 'brand'), tool('claims', 'provider_google-fact-check-api', 'fact_check:search_claims', 'Search fact checks', 'read'), tool('pdf', 'provider_customjs-api', 'html2pdf', 'HTML to PDF'), tool('panel', 'provider_miromiro-api', 'panel', 'Open the result only in the provider dashboard')],
   } as unknown as RuntimeState;
   const rows = renderableApiTools(withApi);
   assert.deepEqual(rows.map(row => [row.toolId, row.abstractCategory, row.agentIds, row.renderable]), [['brand', 'MEDIA_EXTRACTION', ['a8'], true]], 'the native claim search keeps its own row and a disconnected API has none');

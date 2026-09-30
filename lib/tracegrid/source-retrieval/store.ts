@@ -7,6 +7,7 @@ import type { AtomicStore } from '../runtime/durable-store';
 import type { Journal, RuntimeState } from '../runtime/persistence-types';
 import { grantCalledTool } from '../runtime/call-grant';
 import { RuntimeFailure } from '../runtime/contracts';
+import { authorizeDestination } from '../runtime/network';
 import { digest, validateArguments } from '../runtime/validation';
 import { publicReaderTimeoutRevision } from './methodology';
 import { reviewedPublicPageRead } from './public-read-contract';
@@ -24,6 +25,7 @@ export function assertSourceSelection(state: RuntimeState, selection: RetrievalS
   const tool = state.tools.find(item => item.id === selection.toolId);
   const agent = state.agents.find(item => item.id === selection.agentId);
   const grant = state.grants.find(item => item.agentId === selection.agentId && item.connectionId === selection.connectionId && item.toolId === selection.toolId && item.enabled);
+  if (connection) authorizeDestination(connection.endpoint, state.approvedOrigins);
   if (!connection?.enabled || connection.health !== 'Connected' || !connection.lastCheckedAt || !tool?.available || (tool.effect !== 'read' && !reviewedPublicPageRead(connection,tool,selection.arguments)) || !agent?.enabled || !agentMayUse(connectionScope(connection),selection.agentId,state.toolAccess) || !grant || state.grants.some(item => item.agentId === selection.agentId && item.connectionId === selection.connectionId && item.toolId === selection.toolId && !item.enabled) || connection.revision !== selection.connectionRevision || tool.connectionId !== connection.id || tool.connectionRevision !== connection.revision || tool.schemaDigest !== selection.schemaDigest || digest(tool.inputSchema) !== selection.schemaDigest || grant.connectionRevision !== connection.revision || grant.schemaDigest !== tool.schemaDigest) throw new RuntimeFailure('permission_denied', 'The existing public-page grant, read contract, agent or connection is unavailable or changed.', 403);
   validateArguments(tool.inputSchema, selection.arguments);
 }
@@ -70,6 +72,42 @@ export function createSourceStore(journal: Journal, atomic: AtomicStore) {
         if (existing) { if (existing.bodyDigest !== bodyDigest) throw new RuntimeFailure('invalid_arguments', 'This request ID was already used with a different signed body.', 409); return { changed: false, value: { acquired: false, record: existing } }; }
         const record: StoredSourceRetrieval = { id, caller, bodyDigest, url, token: randomUUID(), createdAt: now, deadline: new Date(Date.now() + SOURCE_BUDGET_MS).toISOString(), settled: false, taskIds: [], agentIds: [], dispatchedTasks: [], response: { protocol: PROTOCOL, requestId, status: 'indeterminate', attempts: [], blockers: ['Source recovery has been reserved; its outcome is not yet available.'] } };
         (state.sourceRetrievals ??= []).push(record); return { value: { acquired: true, record }, entityKey: `${caller.subject}:${requestId}` };
+      });
+    },
+    async sourceNativeReserve(caller: Caller, id: string, token: string, datasetId: string) {
+      return atomic('native-source-reserved', state => {
+        const record = sourceRecord(state, caller, id); active(record, token);
+        if (record.nativeJob || record.taskIds.length || record.activeTask) throw new RuntimeFailure('permission_denied', 'This source already has a reserved operation. Read its saved result.', 409);
+        record.nativeJob = { datasetId, reservedAt: new Date().toISOString() };
+        record.response.native = { status: 'unconfirmed' };
+        return { value: undefined };
+      });
+    },
+    async sourceDirectFallbackReserve(caller:Caller,id:string,snapshotId:string|undefined,reason:string){
+      return atomic('source-direct-fallback-reserved',state=>{
+        const record=sourceRecord(state,caller,id);
+        if(!record.nativeJob||record.nativeJob.snapshotId!==snapshotId||record.taskIds.length)throw new RuntimeFailure('permission_denied','Direct reading does not match the saved source.',409);
+        if(record.settled||record.directFallback)return {changed:false,value:false};
+        record.directFallback={reservedAt:new Date().toISOString(),reason};
+        record.response={...record.response,native:{status:'error'},status:'indeterminate',blockers:[reason,'The public-page reader is checking this same URL.']};
+        return {value:true};
+      });
+    },
+    async sourceNativeSnapshot(caller: Caller, id: string, token: string, snapshotId: string) {
+      return atomic('native-source-snapshot', state => {
+        const record = sourceRecord(state, caller, id);
+        if (record.token !== token || !record.nativeJob || record.nativeJob.snapshotId && record.nativeJob.snapshotId !== snapshotId) throw new RuntimeFailure('permission_denied', 'The native source reservation changed.', 409);
+        record.nativeJob.snapshotId = snapshotId; record.response.native = { status: 'pending' };
+        return { value: undefined };
+      });
+    },
+    async sourceNativeCheckpoint(caller: Caller, id: string, snapshotId: string, response: BrowserSourceResponse, settled: boolean) {
+      const checked = browserSourceResponseSchema.parse(response);
+      return atomic('native-source-completed', state => {
+        const record = sourceRecord(state, caller, id);
+        if (record.nativeJob?.snapshotId !== snapshotId || record.response.requestId !== checked.requestId || record.taskIds.length || checked.attempts.length || checked.source && checked.source.url !== record.url) throw new RuntimeFailure('permission_denied', 'The native source result does not match its reservation.', 409);
+        if (record.directFallback || record.settled && record.response.status !== 'indeterminate') return { changed: false, value: record.response };
+        record.response = checked; record.settled = settled; return { value: checked };
       });
     },
     async sourceRead(caller: Caller, id: string) {

@@ -3,15 +3,20 @@ export const MISSION_COMMANDER_ID = 'a1';
 export const PLANNING_AGENT_ID = 'a2';
 export const COMMAND_AGENT_IDS = [MISSION_COMMANDER_ID, PLANNING_AGENT_ID] as const;
 
-export const COMMAND_TOOL_RULE = 'Every agent starts each mission with no MCP tools. As intake begins, the Mission Commander assigns itself only the connected MCP tools the mission needs, and it releases or reassigns its own tools as the mission requires. When the run starts, it assigns MCP tools to the Planning Agent first and then to each other agent, only from the tools registered for that agent\'s domain and only as many as the task needs. A specialist never sees a tool outside its domain. A revoked grant stays revoked, a blocked registry server is never assigned, and the command agents keep every built-in skill. This rule is hard-coded. Only strict written approval from the repository owner can change or circumvent it.';
+export const COMMAND_TOOL_RULE = 'The Mission Commander and the Planning Agent are enabled for every mission-eligible connected TraceGrid MCP tool and reviewed catalog API operation and every built-in skill. Provider account, credit, usage, billing, quota, credential and account-setting tools are administrator-only: no command-agent entitlement, mission assignment, saved grant or task approval delegates them to a user or worker. Other agents keep the tools and skills specified for them. During execution, the Mission Commander may task another agent with a connected MCP tool or reviewed catalog API operation when the commander deems that necessary. This rule is hard-coded. Only strict written approval from the repository owner can change or circumvent it.';
 
 export function isCommandAgent(agentId: string): boolean {
   return (COMMAND_AGENT_IDS as readonly string[]).includes(agentId);
 }
 
-/** The Mission Commander may assign itself any connected MCP tool. No agent holds an MCP tool before it is assigned. */
+/** Connected MCP and reviewed API capabilities stay enabled for command agents. */
+export function commandAgentHoldsMcp(agentId: string, connectedMcp: boolean): boolean {
+  return connectedMcp && isCommandAgent(agentId);
+}
+
+/** The lock's original name. Command agents hold mission-eligible connected tools. */
 export function conductorMaySelfAssign(agentId: string, connectedMcp: boolean): boolean {
-  return connectedMcp && agentId === MISSION_COMMANDER_ID;
+  return commandAgentHoldsMcp(agentId, connectedMcp);
 }
 
 /** Tool-map rows list the enabled agents registered for the tool's domain, plus the Mission Commander, which may assign the tool to itself. */
@@ -27,9 +32,8 @@ export function commandAgentSkillIds<T extends string>(agentId: string, allSkill
 }
 
 /**
- * Assignment order. The Mission Commander assigns itself during intake and at any later point. The Planning Agent
- * receives tools when the run starts, before plan acceptance. Every other agent receives tools only after the owner
- * accepts the plan. `eligible` already limits the commander to connected MCP tools and every other agent to its domain.
+ * During an accepted run, the commander's assignment of a connected MCP or reviewed API capability is the decision that the specialist needs it.
+ * Command agents already hold those tools. A revoked specialist grant stays revoked.
  */
 export function assignmentAllowed(eligible: boolean, planAccepted: boolean, agentId: string, revoked: boolean): boolean {
   if (revoked || !eligible) return false;

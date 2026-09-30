@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import { abstractMcpCategories } from '../lib/tracegrid/gridlock/categories';
 
 // A Teable stand-in for the Mission Tool Map: its field list, SQL reads, record inserts and updates, and field changes.
-type Row = { __id: string; Tool_Key: string; Provider: string; Tool_Name: string; Capability: string; Abstract_MCP_Category: string | null } & Partial<Record<'Remote_Name' | 'Effect' | 'Agent_IDs' | 'Parameters' | 'Tool_ID' | 'Connection_ID', string> & { Renderable: boolean }>;
+type Row = { __id: string; Tool_Key: string; Provider: string; Tool_Name: string; Capability: string; Abstract_MCP_Category: string | null } & Partial<Record<'Remote_Name' | 'Effect' | 'Agent_IDs' | 'Parameters' | 'Tool_ID' | 'Connection_ID', string> & { Renderable: boolean; Source_Scope: string[]; Source_Reach: string | null }>;
 const COLUMNS: Record<string, string> = {
   fldJlTWM9WkPGMDTZ3g: 'Tool_Key', fldKcYYWRe79ZNvFTEn: 'Tool_Name', fldDkuiweWB3TnQJIYd: 'Provider', fldkHrfz9eVbXDtmM3B: 'Remote_Name', fldQbaTMriJQezrVtWL: 'Effect', fldRYZqWLh1ac4cRclz: 'Agent_IDs',
   fldrE3CFQT7EPzRE7M8: 'Capability', fldoMLtVu5Jh5yrJ20d: 'Parameters', fldTe2PieAIVs4DYZbA: 'Tool_ID', fld7V8yZejCgAjeyiJd: 'Connection_ID', fldRTrEPycuHkKpV13Q: 'Renderable', fldAbstrMcpCategory: 'Abstract_MCP_Category',
+  fldSourceScopeInput: 'Source_Scope', fldSourceScopeReach: 'Source_Reach',
 };
 const table: { fields: Record<string, unknown>[]; rows: Row[]; calls: string[] } = {
   fields: [{ id: 'fldJlTWM9WkPGMDTZ3g', name: 'Tool Key', dbFieldName: 'Tool_Key', type: 'singleLineText' }],
@@ -28,11 +29,12 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   table.calls.push(`${method} ${url.pathname}`);
   if (url.pathname.endsWith('/field') && method === 'GET') return Response.json(table.fields);
   if (url.pathname.endsWith('/field') && method === 'POST') { table.fields.push({ ...body, notNull: false }); return Response.json(body); }
-  if (url.pathname.endsWith('/field/fldAbstrMcpCategory') && method === 'PATCH') {
-    if (table.rows.some(row => !row.Abstract_MCP_Category)) return Response.json({ message: 'rows are empty' }, { status: 400 });
+  if (url.pathname.endsWith('/field/fldAbstrMcpCategory/convert') && method === 'PUT') {
+    if (body.notNull && table.rows.some(row => !row.Abstract_MCP_Category)) return Response.json({ message: 'rows are empty' }, { status: 400 });
     Object.assign(table.fields.find(field => field.id === 'fldAbstrMcpCategory')!, body);
-    return Response.json({});
+    return Response.json(body);
   }
+  if (/\/field\/fld\w+$/.test(url.pathname) && method === 'PATCH') return new Response('', { status: 200 });
   if (url.pathname.endsWith('/sql-query')) {
     const sql = String(body.sql);
     if (sql.includes('AS category')) return Response.json({ rows: table.rows.map(row => ({ Tool_Key: row.Tool_Key, Tool_ID: row.Tool_ID, Agent_IDs: row.Agent_IDs, Renderable: row.Renderable, category: row.Abstract_MCP_Category })) });
@@ -71,6 +73,7 @@ test('the migration creates, fills and then requires Abstract_MCP_Category, keep
     __id: 'rec4', Tool_Key: 'native:google_fact_check', Tool_Name: 'Google Fact Check API (Native)', Provider: 'native_platform', Remote_Name: 'fact_check:search_claims', Effect: 'read', Agent_IDs: 'a3,a8',
     Capability: 'Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem.',
     Parameters: 'query, reviewPublisher, maxAgeDays, languageCode', Tool_ID: 'tool_native_gfactcheck_09282026_info_integrity', Connection_ID: '', Renderable: false, Abstract_MCP_Category: 'INFORMATION_INTEGRITY',
+    Source_Scope: ['US national media', 'Foreign national media'], Source_Reach: 'Direct',
   }, 'the seed declares the native row; it stays planned until the app sees its connection check pass');
   const created = table.fields.find(field => field.id === 'fldAbstrMcpCategory') as { type: string; options: { choices: { name: string }[]; preventAutoNewOptions: boolean }; notNull: boolean };
   assert.equal(created.type, 'singleSelect');
@@ -78,7 +81,7 @@ test('the migration creates, fills and then requires Abstract_MCP_Category, keep
   assert.equal(created.options.preventAutoNewOptions, true);
   assert.equal(created.notNull, false, 'deferred: the deployed app may still create rows without the field');
   assert.deepEqual(table.rows.map(row => row.Abstract_MCP_Category), ['OPEN_WEB_INTEL', 'MEDIA_EXTRACTION', 'OPEN_WEB_INTEL', 'INFORMATION_INTEGRITY', 'REFERENCE_HOLDINGS', 'REFERENCE_HOLDINGS'], 'an administrator\'s category is kept and the native reference rows are seeded');
-  assert.equal(table.calls.some(call => call === 'PATCH /api/table/tblAZ3kiy9z5nZammqU/field/fldAbstrMcpCategory'), false);
+  assert.equal(table.calls.some(call => call === 'PUT /api/table/tblAZ3kiy9z5nZammqU/field/fldAbstrMcpCategory/convert'), false);
 
   const ready = await toolMapCategoryReadiness();
   assert.deepEqual([ready.ready, ready.missing, ready.field.required], [true, 0, false]);
@@ -122,7 +125,7 @@ test('the sync keeps the native row current, and GRIDLOCK reads it from the tabl
   assert.deepEqual(Object.keys(native).sort(), Object.keys(mcp).sort(), 'one row shape for both');
   assert.deepEqual([native.renderable, native.toolId, native.name, native.provider, native.agentIds, native.capability], [true, 'tool_native_gfactcheck_09282026_info_integrity', 'Google Fact Check API (Native)', 'native_platform', ['a3', 'a8'],
     'Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem.']);
-  assert.deepEqual([mcp.renderable, mcp.agentIds], [true, ['a6', 'a12', 'a1']]);
+  assert.deepEqual([mcp.renderable, mcp.agentIds], [true, ['a6', 'a12', 'a1', 'a2']]);
   const intake = { categories: [{ category: 'INFORMATION_INTEGRITY', priority: 'primary', reasons: [] }] } as unknown as Parameters<typeof bindTools>[0];
   const binding = await bindTools(intake, teableToolMapReader);
   assert.deepEqual([binding.status, binding.categories[0].active.map(row => row.key)], ['PASS', ['custom_news-fact-checker:verify_claim', 'native:google_fact_check']]);

@@ -1,11 +1,11 @@
-import { durableStore, externalAdapters, platformIdentity } from '@/lib/tracegrid/runtime/bootstrap';
+import { durableStore, platformIdentity } from '@/lib/tracegrid/runtime/bootstrap';
 import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { createIntakeService } from '@/lib/tracegrid/intake/service';
 import { createIntakeHandler } from '@/lib/tracegrid/intake/handler';
-import { createSourceRetrievalService } from '@/lib/tracegrid/source-retrieval/service';
+import { createNativeSourceRetrievalService } from '@/lib/tracegrid/source-retrieval/native-service';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 export const maxDuration=210;
-const handler=withIdentityScope(createIntakeHandler({authenticate:request=>platformIdentity.authenticate(request),store:durableStore,service:createIntakeService(durableStore),retrieval:createSourceRetrievalService({store:durableStore,adapters:externalAdapters})}));
+const handler=withIdentityScope(createIntakeHandler({authenticate:request=>platformIdentity.authenticate(request),store:durableStore,service:createIntakeService(durableStore),retrieval:createNativeSourceRetrievalService({store:durableStore})}));
 export const POST=handler;
 export const GET=handler;

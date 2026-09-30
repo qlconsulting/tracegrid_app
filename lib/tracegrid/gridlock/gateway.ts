@@ -10,7 +10,8 @@ import { stem, tokens, words } from './text';
 import { vectorIndex, type VectorDoc, type VectorIndex } from './vector';
 
 /** The intake as the Mission Conductor form holds it. Feature scopes accept the owner's names or the form's ids. */
-export type IntakeState = { raw_text_prompt: string; ui_feature_scopes: string[]; ui_collection_focus: string[] };
+/** `ui_source_scope` holds the Source Scope inputs the owner selected. The gateway does not read it; the Mission Tool Map binding does. */
+export type IntakeState = { raw_text_prompt: string; ui_feature_scopes: string[]; ui_collection_focus: string[]; ui_source_scope?: string[] };
 
 type TermSpec = { term: string; weight: number };
 type AliasSpec = { alias: string; term: string; weight?: number };

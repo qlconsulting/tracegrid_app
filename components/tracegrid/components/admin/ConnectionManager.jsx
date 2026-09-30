@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { mcpBrowserOAuth } from '@/lib/tracegrid/mcp-oauth-providers';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
+import { providerAccountTool } from '@/lib/tracegrid/provider-account-tools';
 import { directProviderAuth, keylessProvider } from '@/lib/tracegrid/provider-catalog';
 import { RuntimeDependencyNotice, runtimeCommand, useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 
@@ -24,11 +26,17 @@ const ConnectionManager = () => {
   const [message, setMessage] = useState('');
   const selected = (selectedId === '__new__' ? null : connections.find(connection => connection.id === selectedId) || connections[0]) || { id: '', name: 'New connection', kind: 'mcp', health: 'Not configured' };
   const persisted = registry.connections.find(connection => connection.id === selected.id);
-  const directAuth = directProviderAuth(persisted?.providerId ?? '');
+  const directAuth = persisted?.credential.kind === 'oauth' && persisted.credential.hasAccessToken ? undefined : directProviderAuth(persisted?.providerId ?? '');
   const tools = registry.tools.filter(tool => tool.connectionId === selected.id);
   const pendingFunction = tools.some(tool => tool.source === 'declared-mcp-function' && !tool.available);
   const canConfigure = readiness?.canConfigure === true;
   const canKeepToken = persisted?.kind === 'mcp' && persisted.credential.kind === 'oauth' && persisted.credential.hasAccessToken && persisted.endpoint === draft.endpoint.trim();
+  useEffect(() => {
+    if (!canConfigure) return;
+    const refresh = () => { runtime.refresh().catch(() => undefined); };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [canConfigure, runtime.refresh]);
 
   async function run(command) {
     setBusy(true);
@@ -98,7 +106,8 @@ const ConnectionManager = () => {
                 {persisted?.error && <p className="mt-2 text-xs text-amber-300">{persisted.error}</p>}
               </div>
             </div>
-            {(directAuth || persisted?.credential.kind === 'worker') ? <button type="button" disabled={busy || !canConfigure} onClick={() => run({ action: 'check', connectionId: selected.id })} className="rounded-lg border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{pendingFunction ? 'Inspect function' : 'Test Connection'}</button> : <button type="button" disabled={busy || !canConfigure} onClick={configure} className="px-3 py-2 rounded-lg text-xs font-medium text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 transition-colors"><SafeIcon name="Settings" size={13} className="inline mr-1.5" />{isConfigured ? 'Hide Connection' : 'Configure Connection'}</button>}
+            <div className="flex flex-wrap gap-2">{mcpBrowserOAuth(persisted?.providerId) && <a href={`/mcp/authorize?providerId=${encodeURIComponent(persisted.providerId)}`} target="_blank" rel="noopener noreferrer" className="rounded-md bg-cyan-600 px-3 py-2 text-xs text-white">Connect with OAuth</a>}
+            {(directAuth || persisted?.credential.kind === 'worker') ? <button type="button" disabled={busy || !canConfigure} onClick={() => run({ action: 'check', connectionId: selected.id })} className="rounded-lg border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">{pendingFunction ? 'Inspect function' : 'Test Connection'}</button> : <button type="button" disabled={busy || !canConfigure} onClick={configure} className="px-3 py-2 rounded-lg text-xs font-medium text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 transition-colors"><SafeIcon name="Settings" size={13} className="inline mr-1.5" />{isConfigured ? 'Hide Connection' : 'Configure Connection'}</button>}</div>
           </div>
           {isConfigured && <form onSubmit={saveConnection} autoComplete="off">
             <fieldset disabled={!canConfigure || busy} className="p-5 border-b border-slate-800 bg-slate-950/20 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -121,9 +130,9 @@ const ConnectionManager = () => {
             </fieldset>
           </form>}
           {persisted && <div className="border-b border-slate-800 p-4"><button disabled={busy || !canConfigure} onClick={() => { if (window.confirm('Delete this connection and revoke its tool permissions? Execution history and learning records will remain.')) run({ action: 'delete-connection', connectionId: selected.id }); }} className="text-xs text-red-300 disabled:opacity-50">Delete connection</button></div>}
-            {tools.length > 0 && <div className="space-y-2 border-t border-slate-800 p-5"><h3 className="text-sm text-white">Tool contracts</h3>{tools.map(tool => <details key={tool.id} className="rounded-md border border-slate-800 p-3"><summary className="cursor-pointer text-xs text-slate-300">{tool.title} · {tool.effect} · {tool.available ? 'Available contract' : tool.source === 'declared-mcp-function' ? 'Pending function verification' : 'Unavailable until its result can be rendered here'}</summary><p className="my-2 break-all text-xs text-slate-500">{tool.remoteName} · {tool.id}</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all text-xs text-slate-400">{JSON.stringify(tool.inputSchema, null, 2)}</pre></details>)}</div>}
+            {tools.length > 0 && <div className="space-y-2 border-t border-slate-800 p-5"><h3 className="text-sm text-white">Tool contracts</h3>{tools.map(tool => <details key={tool.id} className="rounded-md border border-slate-800 p-3"><summary className="cursor-pointer text-xs text-slate-300">{tool.title} · {tool.effect} · {providerAccountTool(tool) ? 'Administrators only · ' : ''}{tool.available ? 'Available contract' : tool.source === 'declared-mcp-function' ? 'Pending function verification' : 'Unavailable until its result can be rendered here'}</summary><p className="my-2 break-all text-xs text-slate-500">{tool.remoteName} · {tool.id}</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all text-xs text-slate-400">{JSON.stringify(tool.inputSchema, null, 2)}</pre></details>)}</div>}
             {selected.kind === 'api' && persisted?.credential.kind !== 'worker' && <fieldset disabled={!canConfigure || !persisted || busy} className="border-t border-slate-800 p-5"><label className="text-xs text-slate-400">Register real API tool and input contract (JSON)<textarea rows={6} value={toolContract} onChange={event => setToolContract(event.target.value)} className={inputClass} /></label><button onClick={registerTool} className="mt-3 rounded-md border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">Register tool</button></fieldset>}
-            {selected.kind === 'mcp' && tools.length > 0 && <div className="space-y-3 border-t border-slate-800 p-5"><p className="text-xs text-slate-400">Review each discovered tool. Server descriptions and annotations never authorize execution.</p>{tools.map(tool => <div key={tool.id} className="flex flex-wrap items-center justify-between gap-3 text-xs"><span className="text-slate-300">{tool.title}</span><select aria-label={`Reviewed effect for ${tool.title}`} disabled={!canConfigure || !tool.available || busy} value={tool.effect} onChange={event => run({ action: 'review-mcp-tool', toolId: tool.id, effect: event.target.value, approvedForHarmlessTest: false })} className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-300"><option value="unknown">Unknown effect</option><option value="read">Reviewed read-only</option><option value="write">Mutates external data</option></select><label className="flex items-center gap-2 text-slate-400"><input type="checkbox" disabled={!canConfigure || !tool.available || tool.effect !== 'read' || busy} checked={tool.approvedForHarmlessTest} onChange={event => run({ action: 'review-mcp-tool', toolId: tool.id, effect: tool.effect, approvedForHarmlessTest: event.target.checked })} /> Approved harmless test</label></div>)}</div>}
+            {selected.kind === 'mcp' && tools.length > 0 && <div className="space-y-3 border-t border-slate-800 p-5"><p className="text-xs text-slate-400">Review each discovered tool. Account, credit, usage and billing tools remain administrator-only, regardless of read-only or harmless-test settings.</p>{tools.map(tool => <div key={tool.id} className="flex flex-wrap items-center justify-between gap-3 text-xs"><span className="text-slate-300">{tool.title}</span><select aria-label={`Reviewed effect for ${tool.title}`} disabled={!canConfigure || !tool.available || busy} value={tool.effect} onChange={event => run({ action: 'review-mcp-tool', toolId: tool.id, effect: event.target.value, approvedForHarmlessTest: false })} className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-300"><option value="unknown">Unknown effect</option><option value="read">Reviewed read-only</option><option value="write">Mutates external data</option></select><label className="flex items-center gap-2 text-slate-400"><input type="checkbox" disabled={!canConfigure || !tool.available || tool.effect !== 'read' || busy} checked={tool.approvedForHarmlessTest} onChange={event => run({ action: 'review-mcp-tool', toolId: tool.id, effect: tool.effect, approvedForHarmlessTest: event.target.checked })} /> Approved harmless test</label></div>)}</div>}
         </GlassPanel>
       </div>
     </div>

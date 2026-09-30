@@ -1,4 +1,6 @@
+import { humanIntent } from './human-intent';
 import { authoredDescription } from './description';
+import { quotedQuestionCues, quotedTiming } from './question-cues';
 import { descriptorKeys, qualificationModelSchema, type Qualification } from './contracts';
 import type { Mission } from '../intelligence-types';
 import { missionWindow } from './window';
@@ -31,7 +33,12 @@ export function intakeInputDescriptors(mission:Mission,targetsOnly=false):Qualif
  if(manual('searchTargets'))for(const target of mission.searchTargets??[]){if(['person','organization','social-url'].includes(target.kind))put('who',target.value,target.kind==='social-url'&&/^https?:\/\//i.test(target.value));else if(target.kind==='thing')put('what',target.value);else if(target.kind==='place')put('where',target.value);}
  if(targetsOnly)return found;
  const description=authoredDescription(mission);
- if(manual('description')&&coherentSpan(description)){if(/\b(search|assess|analy[sz]e|investigate|compare|monitor|track|find|review|examine|determine|identify)\b/i.test(description))put('what',description);const timing=description.match(/\b(latest|recent|current|today|yesterday|tomorrow|(?:this|next|last)\s+(?:week|month|year))\b/i);if(timing)put('when',timing[0]);}
+ if(manual('description')&&coherentSpan(description)){
+  const questionCues=quotedQuestionCues(description);
+  for(const key of descriptorKeys)if(questionCues[key]&&!found[key]&&!cueIsHumanLocked(mission,key))found[key]=questionCues[key];
+  if(/\b(search|assess|analy[sz]e|investigate|compare|monitor|track|find|review|examine|determine|identify)\b/i.test(description))put('what',description);
+  const timing=quotedTiming(description);if(timing)put('when',timing);
+ }
  if(manual('keywords'))put('what',(mission.keywords??[]).join(', '));
  if(manual('focus'))put('what',(mission.focus??[]).join(', '));
  if(manual('sourceScope')&&mission.sourceScope?.explicit&&mission.sourceScope.mode==='selected'&&mission.sourceScope.sources.length)put('where',mission.sourceScope.sources.map(value=>value==='x'?'X':value[0].toUpperCase()+value.slice(1).replaceAll('-',' ')).join(', '),true);
@@ -59,15 +66,16 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  if(canSuggest){const suggestionCues=structuredClone(descriptors);absorbReportedSubject(suggestionSource,suggestionCues,'request');completeCoreSuggestions(suggestionSource,suggestions.suggestions,suggestionCues,'request');completeSupportedIntake(suggestionSource,suggestions.suggestions,suggestionCues,'request');for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&suggestionCues[key])descriptors[key]=suggestionCues[key];}}
  const inputs=intakeInputDescriptors(mission);
  for(const key of descriptorKeys)if(!descriptors[key]&&!cueIsHumanLocked(mission,key))descriptors[key]=inputs[key];
- let objective=parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
+ const intent=humanIntent(mission);
+ let objective=!intent.withdrawn&&parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
  let objectiveQuote=objective?parsed.objectiveQuote:null;
- if(!objective&&request.trim().length<10){const suggested=mission.description?.trim()??'';if((isAutoField(mission,'description')||isChatField(mission,'description'))&&coherentSpan(suggested)){objective=suggested;objectiveQuote=suggested;}}
+ if(!objective&&intent.quote){objective=intent.quote;objectiveQuote=intent.quote;}
  const objectiveCoherent=Boolean(objective)&&(coherentSpan(objective)||coherentSpan(objectiveQuote??''));
  const count=descriptorKeys.filter(key=>descriptors[key]).length;const missing=descriptorKeys.filter(key=>!descriptors[key]);const ready=objectiveCoherent&&count>=3;
  const questions:Record<typeof descriptorKeys[number],string>={who:'Who should this mission examine?',what:'What activity, issue or change should be examined?',when:'What time period matters?',where:'Which location or market should the mission cover?',why:'Which decision or outcome should this inform?'};
  const clarifications=objectiveCoherent?[...missing.slice(0,Math.max(0,3-count)).map(key=>questions[key])]:[objective?'Rewrite the objective as a meaningful request. Nonsense cannot start a run.':'What should TraceGrid investigate or produce for you?',...missing.slice(0,2).map(key=>questions[key])];
  const chatUpdates=Object.keys(suggestions.suggestions).length||suggestions.clearFields?.length?suggestions:undefined;
- return {...parsed,chatUpdates,descriptors,objective,objectiveQuote,count,missing,ready,clarifications,answer:ready?`The objective is clear and ${count} of 5 details are grounded. Three of five cues are enough to run. Plan alignment becomes more accurate as more intake is filled. This is separate from the information confidence scale. You can refine the mission further or continue.`:clarifications.join(' ')};
+ return {...parsed,chatUpdates,descriptors,objective,objectiveQuote,count,missing,ready,clarifications,answer:parsed.answer.trim()||(ready?`The objective is clear and ${count} of 5 details are grounded. Three of five cues are enough to run. Plan alignment becomes more accurate as more intake is filled. This is separate from the information confidence scale. You can refine the mission further or continue.`:clarifications.join(' '))};
 }
 /** Messages that do not block a run once three of five cues are grounded. Locked empty fields stay empty. */
 export const fieldsBeyondTheRunRule=new Set(['Enter a mission name.','Describe the mission in at least 20 characters.','Select at least one collection focus.','Select at least one analytical output.','Select at least one source category or use All sources.']);

@@ -19,7 +19,7 @@ export function createProviderSetup(store: RuntimeStore & { approveOrigin(endpoi
       requireAdministrator(actor); const provider = providerDefinition(id);
       if (!provider) throw new RuntimeFailure('invalid_arguments', 'Choose a supplied provider.', 400);
       const registry = await store.registry(actor);
-      const existing = registry.connections.find(item => item.providerId === id || (item.endpoint === provider.endpoint && item.kind === provider.kind));
+      const existing = registry.connections.find(item => item.providerId === id || (!item.providerId && item.endpoint === provider.endpoint && item.kind === provider.kind));
       let connection: Connection;
       if (existing?.providerId === id) connection = existing;
       else {
