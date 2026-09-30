@@ -210,16 +210,35 @@ async function deleteMapRecords(ids: readonly string[]) {
   for (let index = 0; index < ids.length; index += 100) await deleteRecords(TOOL_MAP_TABLE, ids.slice(index, index + 100));
 }
 
+const COLUMNS: Readonly<Record<string, string>> = {
+  [fields.key]: 'Tool_Key', [fields.name]: 'Tool_Name', [fields.provider]: 'Provider', [fields.remoteName]: 'Remote_Name', [fields.effect]: 'Effect',
+  [fields.agents]: 'Agent_IDs', [fields.capability]: 'Capability', [fields.parameters]: 'Parameters', [fields.toolId]: 'Tool_ID', [fields.connectionId]: 'Connection_ID',
+  [fields.renderable]: 'Renderable', [fields.abstractCategory]: ABSTRACT_CATEGORY_FIELD.dbFieldName, [fields.sourceScope]: SOURCE_SCOPE_FIELD.dbFieldName, [fields.sourceReach]: SOURCE_REACH_FIELD.dbFieldName,
+};
+const storedList = (value: unknown): unknown[] => {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'string' || !value) return [];
+  try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : [value]; } catch { return [value]; }
+};
+const sameCell = (stored: unknown, value: unknown) =>
+  Array.isArray(value) ? JSON.stringify(storedList(stored)) === JSON.stringify(value)
+    : typeof value === 'boolean' ? (stored === true) === value
+      : String(stored ?? '') === String(value ?? '');
+/** Whether a saved row already holds every value the sync would write, so the row needs no update call. */
+const unchanged = (saved: Record<string, unknown>, next: Record<string, unknown>) => Object.entries(next).every(([id, value]) => sameCell(saved[COLUMNS[id]], value));
+
 /**
- * Writes every map row for the current connections. A category or Source Scope set in the table wins over the computed
- * one, so an administrator can move a tool without a code change. `requireCategory: false` leaves Abstract_MCP_Category
- * optional while an older deployment still creates rows without it.
+ * Brings the map in line with the current connections and returns its rows. A category or Source Scope set in the table wins
+ * over the computed one, so an administrator can move a tool without a code change. Only rows whose values changed are
+ * written: the sync runs on most mission steps, and Teable limits API calls per second. `requireCategory: false` leaves
+ * Abstract_MCP_Category optional while an older deployment still creates rows without it.
  */
 export async function syncMissionToolMap(state: RuntimeState, options: { requireCategory?: boolean } = {}): Promise<ToolMapRow[]> {
   const rows = mapRows(state);
   const withCategory = Boolean((await categoryFieldState())?.present);
   const withSources = Boolean((await sourceFieldState())?.present);
-  const existing = await readMapRows(['__id', 'Tool_Key', ...(withCategory ? [ABSTRACT_CATEGORY_FIELD.dbFieldName] : []), ...(withSources ? [SOURCE_SCOPE_FIELD.dbFieldName, SOURCE_REACH_FIELD.dbFieldName] : [])]);
+  const existing = await readMapRows(['__id', 'Tool_Key', 'Tool_Name', 'Provider', 'Remote_Name', 'Effect', 'Agent_IDs', 'Capability', 'Parameters', 'Tool_ID', 'Connection_ID', 'Renderable',
+    ...(withCategory ? [ABSTRACT_CATEGORY_FIELD.dbFieldName] : []), ...(withSources ? [SOURCE_SCOPE_FIELD.dbFieldName, SOURCE_REACH_FIELD.dbFieldName] : [])]);
   const { first, duplicates } = byKey(existing);
   const chosen = new Map([...first].filter(([, row]) => isAbstractMcpCategory(row[ABSTRACT_CATEGORY_FIELD.dbFieldName])).map(([key, row]) => [key, row[ABSTRACT_CATEGORY_FIELD.dbFieldName] as AbstractMcpCategory]));
   const listed = new Map([...first].flatMap(([key, row]) => {
@@ -233,11 +252,13 @@ export async function syncMissionToolMap(state: RuntimeState, options: { require
   }
   const current = new Set(rows.map(row => row.key));
   const creating = rows.filter(row => !first.has(row.key));
-  const updating = rows.filter(row => first.has(row.key));
+  const updating = rows.flatMap(row => {
+    const saved = first.get(row.key);
+    const next = saved && recordFields(row, withCategory && !chosen.has(row.key), withSources && !listed.has(row.key));
+    return saved && next && !unchanged(saved, next) ? [{ id: String(saved.__id), fields: next }] : [];
+  });
   for (let index = 0; index < creating.length; index += 20) await createRecords(TOOL_MAP_TABLE, creating.slice(index, index + 20).map(row => ({ fields: recordFields(row, withCategory, withSources) })));
-  for (let index = 0; index < updating.length; index += 20) {
-    await updateRecords(TOOL_MAP_TABLE, updating.slice(index, index + 20).map(row => ({ id: String(first.get(row.key)!.__id), fields: recordFields(row, withCategory && !chosen.has(row.key), withSources && !listed.has(row.key)) })));
-  }
+  for (let index = 0; index < updating.length; index += 20) await updateRecords(TOOL_MAP_TABLE, updating.slice(index, index + 20));
   const stale = [...first].filter(([key]) => !current.has(key)).map(([, row]) => String(row.__id));
   if (stale.length || duplicates.length) await deleteMapRecords([...stale, ...duplicates]);
   // Every remaining row now carries a category, so the field can become mandatory.
@@ -394,8 +415,13 @@ const categoryRow = (row: ToolMapRow): CategoryToolRow => ({
 export async function missionToolMap(state: RuntimeState, intake: IntakeState, history: readonly WorkspaceMission[] = [], options: { refresh?: boolean } = {}): Promise<MissionRouting | undefined> {
   if (!state.connections.some(connection => connection.id.startsWith('provider_'))) return undefined;
   try {
-    if (options.refresh ?? true) await syncMissionToolMap(state);
-    if ((await categoryFieldState())?.present) return await routeMission(intake, history, teableToolMapReader, 'Mission Tool Map');
+    // After a sync the table holds exactly the synced rows, so GRIDLOCK reads them by category in memory instead of querying
+    // Teable once for every category group it binds. Without a sync, the table is read once.
+    const synced = options.refresh ?? true ? await syncMissionToolMap(state) : undefined;
+    if ((await categoryFieldState())?.present) {
+      const rows = synced ? synced.map(categoryRow) : await teableToolMapReader.rowsForCategories(abstractMcpCategories);
+      return await routeMission(intake, history, memoryToolMap(rows), 'Mission Tool Map');
+    }
   } catch { /* The connections below hold the same rows. */ }
   return routeMission(intake, history, memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections');
 }

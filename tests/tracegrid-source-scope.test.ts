@@ -5,7 +5,7 @@ import { agentMayUse } from '../lib/tracegrid/tool-access';
 import { memoryToolMap, type CategoryToolRow } from '../lib/tracegrid/gridlock/binding';
 import { routeMission, routingGaps, selectedSources } from '../lib/tracegrid/gridlock/planner';
 import { collectionRank, parseSourceReach, parseSourceScope, sourceScopeFor, SOURCE_LABELS, SOURCE_REACH_CHOICES, SOURCE_SCOPE_CHOICES, VAGUE_SOURCES, type SourceReach } from '../lib/tracegrid/gridlock/source-scope';
-import { enforceToolCoverage, proposalOnly, SOURCE_COVERAGE_NAME, type CallableTool, type CoverageCatalog, type CoverageTool } from '../lib/tracegrid/conductor/tool-coverage';
+import { enforceToolCoverage, proposalOnly, SOURCE_COVERAGE_NAME, type CallableTool, type CoverageCatalog, type CoveragePlan, type CoverageTool } from '../lib/tracegrid/conductor/tool-coverage';
 import { sourceIds, type SourceId } from '../lib/tracegrid/source-governance';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 
@@ -153,7 +153,7 @@ const catalog: CoverageCatalog = { tools, gridlock: {
   categories: [{ category: 'OPEN_WEB_INTEL', priority: 'primary', reasons: [], active: tools.length, planned: [] }],
   sources: selected.map(source => ({ source, label: SOURCE_LABELS[source], direct: 0, broad: 0, planned: [] })),
 } };
-const proposal = { tasks: [{ agentId: 'a4', toolId: 'scrapecreators-mcp:v1_tiktok_search_keyword', task: 'Search public videos about the ferry strike response.', sources: ['tiktok', 'instagram', 'x'] as SourceId[] }], gaps: [], blockers: [] };
+const proposal: CoveragePlan = { tasks: [{ agentId: 'a4', toolId: 'scrapecreators-mcp:v1_tiktok_search_keyword', task: 'Search public videos about the ferry strike response.', sources: ['tiktok', 'instagram', 'x'] }], gaps: [], blockers: [] };
 const request = 'Assess the ferry strike response.';
 
 test('every selected input gets a task on a tool that collects it, and a vague input also gets a broad web collector', () => {
@@ -232,7 +232,7 @@ test('the sync adds the Source Scope fields, writes each row\'s inputs, keeps in
       { __id: 'rec2', Tool_Key: 'provider_rtrvr-mcp:cloud_scrape', ...saved },
       { __id: 'rec3', Tool_Key: 'provider_rtrvr-mcp:scrape', ...saved, Tool_Name: 'Scrape', Remote_Name: 'scrape', Source_Scope: ['Web'], Source_Reach: 'Broad' },
     );
-    const { syncMissionToolMap, teableToolMapReader, migrateMissionToolMapCategories, toolMapCategoryReadiness } = await import('../lib/tracegrid/tool-map');
+    const { missionToolMap, syncMissionToolMap, teableToolMapReader, migrateMissionToolMapCategories, toolMapCategoryReadiness } = await import('../lib/tracegrid/tool-map');
     const checked = { enabled: true, revision: 1, health: 'Connected', lastCheckedAt: '2026-09-29T00:00:00.000Z', error: null };
     const rtrvr = (remoteName: string, title: string) => ({ id: `provider_rtrvr-mcp:${remoteName}`, connectionId: 'provider_rtrvr-mcp', connectionRevision: 1, remoteName, title, inputSchema: { type: 'object', properties: { urls: { type: 'array' } } }, schemaDigest: remoteName, effect: 'unknown', approvedForHarmlessTest: false, available: true, source: 'mcp-discovery' });
     const state = {
@@ -258,9 +258,21 @@ test('the sync adds the Source Scope fields, writes each row\'s inputs, keeps in
     const readCloud = read.find(item => item.key === 'provider_rtrvr-mcp:cloud_scrape')!;
     assert.deepEqual([readCloud.sources, readCloud.reach], [OPEN_WEB, 'broad']);
     assert.deepEqual(read.find(item => item.key === 'provider_rtrvr-mcp:scrape')?.sources, ['web']);
+    // Teable limits API calls per second, and the sync runs on most mission steps.
+    const writes = () => teable.calls.filter(call => /^(POST|PATCH|DELETE) \/api\/table\/tblAZ3kiy9z5nZammqU\/record/.test(call)).length;
+    const reads = () => teable.calls.filter(call => call.endsWith('/sql-query')).length;
+    const written = writes();
+    await syncMissionToolMap(state, { requireCategory: false });
+    assert.equal(writes(), written, 'an unchanged map needs no write call');
+    const readBefore = reads();
+    const routing = await missionToolMap(state, { raw_text_prompt: 'Read the think tank reports on the export control rule.', ui_feature_scopes: [], ui_collection_focus: [], ui_source_scope: ['think-tanks'] });
+    assert.equal(routing?.gridlock.source, 'Mission Tool Map');
+    assert.equal(reads() - readBefore, 1, 'GRIDLOCK routes from the synced rows: one page read, not a query per category group');
+    assert.ok(routing!.rows.some(row => row.toolId === 'provider_rtrvr-mcp:cloud_scrape' && row.reach === 'broad'));
     teable.rows.push({ ...cloud, __id: 'rec9' });
+    assert.equal((teable.fields.find(field => field.id === 'fldAbstrMcpCategory') as { notNull?: boolean }).notNull, true, 'a production sync makes the category mandatory once every row has one');
     const migrated = await migrateMissionToolMapCategories({ deferRequired: true });
-    assert.deepEqual([migrated.duplicates, migrated.sources.filled, migrated.required], [1, 0, false]);
+    assert.deepEqual([migrated.duplicates, migrated.sources.filled, migrated.required], [1, 0, true]);
     const ready = await toolMapCategoryReadiness();
     assert.deepEqual([ready.sources.present, ready.sources.choicesAligned, ready.duplicates, ready.missing], [true, true, 0, 0]);
     assert.ok((ready.sources.inputs.intelligence ?? 0) >= 2);
