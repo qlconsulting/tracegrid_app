@@ -90,7 +90,9 @@ export interface RuntimeStore {
 }
 export interface IdentitySource { authenticate(request?: Request): Promise<Identity | null> }
 export type AdapterResult = { data: unknown; administratorOnly?: true; executedSchemaDigest?: string; externalRequestReference?: string; secretValues?: string[] };
-export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; administrator?: true; beforeDispatch(): Promise<void> };
+/** Coordination metadata for one invocation. `deadlineAt` is the epoch ms at which the task's own deadline elapses. */
+export type DispatchContext = { invocationId: string; missionId: string; taskId: string; agentId: string; ownerId: string; workspaceSessionId?: string; approvalRef?: string; deadlineAt: number };
+export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; administrator?: true; dispatch?: DispatchContext; beforeDispatch(): Promise<void> };
 export interface ToolAdapter {
   check(connection: Connection, tools: ToolDefinition[]): Promise<{ tools: ToolDefinition[]; server?: { name: string; version: string } }>;
   execute(connection: Connection, tool: ToolDefinition, args: JsonObject, permit: ExecutionPermit): Promise<AdapterResult>;

@@ -1,0 +1,262 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { createAgentRuntime } from '../lib/tracegrid/runtime/engine';
+import { RuntimeFailure, type Connection, type DispatchContext, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
+import { createNocodebackendClient, nocodebackendConfiguration, NOCODEBACKEND_DATA_URL, NOCODEBACKEND_INSTANCE, type NocodebackendRow } from '../lib/tracegrid/runtime/nocodebackend';
+import { coordinateAdapters, createDispatchCoordinator, dispatchCoordinationStatus, dispatchOutcome } from '../lib/tracegrid/runtime/dispatch-coordination';
+import { administrator, controlledStore, taskContext } from './runtime-fixtures';
+
+const SECRET = 'controlled-database-secret';
+const config = { instance: NOCODEBACKEND_INSTANCE, dataUrl: NOCODEBACKEND_DATA_URL, secret: SECRET };
+const UNIQUE: Record<string, [string[], string][]> = {
+  api_jobs: [[['job_id'], 'uq_api_jobs_job_id'], [['idempotency_key'], 'uq_api_jobs_idempotency']],
+  api_attempts: [[['attempt_id'], 'uq_api_attempts_attempt_id']],
+  provider_limits: [[['connection_id'], 'uq_provider_limits_connection']],
+  dispatch_leases: [[['lease_id'], 'uq_dispatch_leases_lease_id'], [['job_id'], 'uq_dispatch_leases_job'], [['connection_id', 'slot'], 'uq_dispatch_leases_slot']],
+};
+
+/** TEST ONLY. Mirrors the live 777726_tracegrid Data API: its keys, response shapes, and its uncleared list-read cache. */
+function fakeDatabase(options: { staleMs?: number } = {}) {
+  const tables: Record<string, NocodebackendRow[]> = { api_jobs: [], api_attempts: [], provider_limits: [], dispatch_leases: [] };
+  const requests: { method: string; url: string; authorization: string | null; body: string }[] = [];
+  const cache = new Map<string, { at: number; text: string }>();
+  let nextId = 1, down = false;
+  function insert(table: string, record: Record<string, unknown>): { id: number } | { error: string } {
+    for (const [columns, key] of UNIQUE[table]) {
+      if (tables[table].some(row => columns.every(column => row[column] === record[column]))) return { error: `Duplicate entry '${columns.map(column => record[column]).join('-')}' for key '${key}'` };
+    }
+    if (['dispatch_leases', 'api_attempts'].includes(table) && !tables.api_jobs.some(row => row.id === record.job_id)) return { error: 'Cannot add or update a child row: a foreign key constraint fails' };
+    const row = { ...record, id: nextId++ } as NocodebackendRow;
+    tables[table].push(row);
+    return { id: row.id };
+  }
+  const matches = (row: NocodebackendRow, query: URLSearchParams) => [...query].every(([name, value]) => {
+    if (['Instance', 'limit', 'page', 'sort', 'order'].includes(name)) return true;
+    const [, column, operator] = /^([a-z_]+)(?:\[([a-z]+)\])?$/.exec(name)!;
+    const cell = row[column];
+    if (operator === 'lt') return String(cell) < value;
+    if (operator === 'gt') return Number(cell) > Number(value);
+    return String(cell) === value;
+  });
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    const method = init?.method ?? 'GET', body = typeof init?.body === 'string' ? init.body : '';
+    const authorization = new Headers(init?.headers).get('authorization');
+    requests.push({ method, url: url.href, authorization, body });
+    if (down) throw new TypeError('fetch failed');
+    assert.equal(init?.redirect, 'error');
+    if (authorization !== `Bearer ${SECRET}`) return Response.json({ status: 'failed', error: 'Invalid secret_key.' }, { status: 403 });
+    const parts = url.pathname.split('/').filter(Boolean);
+    const payload = body ? JSON.parse(body) : undefined;
+    if (parts[0] === 'create') {
+      const created = insert(parts[1], payload);
+      return 'id' in created ? Response.json({ status: 'success', message: 'Record created successfully', id: created.id }, { status: 201 }) : Response.json({ status: 'failed', error: 'Error creating record.' }, { status: 500 });
+    }
+    if (parts[0] === 'bulk' && parts[1] === 'create') {
+      const created = insert(parts[2], payload.records[0]);
+      return 'id' in created ? Response.json({ status: 'success', summary: { total: 1, succeeded: 1, failed: 0 } }, { status: 207 }) : Response.json({ status: 'failed', error: created.error }, { status: 500 });
+    }
+    if (parts[0] === 'read') {
+      const cached = cache.get(url.href);
+      if (options.staleMs && cached && Date.now() - cached.at < options.staleMs) return new Response(cached.text, { status: 200 });
+      const text = JSON.stringify({ status: 'success', data: tables[parts[1]].filter(row => matches(row, url.searchParams)).map(row => ({ ...row })) });
+      cache.set(url.href, { at: Date.now(), text });
+      return new Response(text, { status: 200 });
+    }
+    const row = tables[parts[1]]?.find(item => item.id === Number(parts[2]));
+    if (!row) return Response.json({ status: 'failed', message: 'Record not found or secret_key is incorrect' }, { status: 404 });
+    if (parts[0] === 'update') { Object.assign(row, payload); return Response.json({ status: 'success', message: 'Record updated successfully' }); }
+    tables[parts[1]] = tables[parts[1]].filter(item => item !== row);
+    if (parts[1] === 'api_jobs') for (const child of ['dispatch_leases', 'api_attempts']) tables[child] = tables[child].filter(item => item.job_id !== row.id);
+    return Response.json({ status: 'success' });
+  };
+  return { fetch, tables, requests, setDown(value: boolean) { down = value; } };
+}
+
+const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+const connection = (id = 'connection-1'): Connection => ({ ...taskContext().connection, id, providerId: 'exa-mcp' });
+const tool = taskContext().tool;
+let invocation = 0;
+const dispatch = (deadlineInMs = 60_000): DispatchContext => ({ invocationId: `invocation-${++invocation}`, missionId: 'mission-1', taskId: `task-${invocation}`, agentId: 'agent-1', ownerId: 'verified-admin', deadlineAt: Date.now() + deadlineInMs });
+const permit = (context: DispatchContext, beforeDispatch = async () => {}) => ({ signal: new AbortController().signal, dispatch: context, beforeDispatch });
+function limit(database: ReturnType<typeof fakeDatabase>, connectionId: string, maxInFlight: number, cooldownSeconds = 0, enabled = 1) {
+  database.tables.provider_limits.push({ id: 900 + database.tables.provider_limits.length, connection_id: connectionId, provider_id: 'exa-mcp', max_in_flight: maxInFlight, cooldown_seconds: cooldownSeconds, enabled, config_revision: 1 });
+}
+
+test('configuration uses the Teable grant first and sends the secret only to the TraceGrid data hosts', () => {
+  assert.equal(nocodebackendConfiguration({}), null);
+  assert.deepEqual(nocodebackendConfiguration({ TRACEGRID_NOCODEBACKEND_API_KEY: 'granted', NCB_SECRET_KEY: 'documented' }), { instance: '777726_tracegrid', dataUrl: 'https://data.tracegrid.ai', secret: 'granted' });
+  assert.equal(nocodebackendConfiguration({ TRACEgrid_NCP_DATABASE_API_KEY: 'workspace' })?.secret, 'workspace');
+  assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 'documented', NCB_DATA_API_URL: 'https://app.nocodebackend.com/api/data/' })?.dataUrl, 'https://app.nocodebackend.com/api/data');
+  for (const dataUrl of ['https://evil.example.com', 'http://data.tracegrid.ai', 'https://data.tracegrid.ai:8443', 'https://data.tracegrid.ai?x=1', 'not a url']) assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 's', NCB_DATA_API_URL: dataUrl }), null, dataUrl);
+  assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 's', NCB_INSTANCE: '../other' }), null);
+  assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 'two words' }), null);
+  assert.deepEqual(dispatchCoordinationStatus({ TRACEGRID_NOCODEBACKEND_API_KEY: 'granted' }), { store: 'NoCodeBackend', configured: true, instance: '777726_tracegrid', host: 'data.tracegrid.ai' });
+  assert.deepEqual(dispatchCoordinationStatus({}), { store: 'NoCodeBackend', configured: false });
+});
+
+test('the client names the refusing key, and the secret travels only in the Authorization header', async () => {
+  const database = fakeDatabase();
+  const client = createNocodebackendClient(config, { fetch: database.fetch });
+  const job = await client.create('api_jobs', { job_id: 'j', idempotency_key: 'k' });
+  assert.deepEqual(job, { ok: true, id: 1 });
+  assert.deepEqual(await client.create('api_jobs', { job_id: 'j', idempotency_key: 'k2' }), { ok: false, reason: 'rejected' });
+  assert.deepEqual(await client.insert('dispatch_leases', { lease_id: 'a', connection_id: 'c', slot: 0, job_id: 1 }), { ok: true });
+  assert.deepEqual(await client.insert('dispatch_leases', { lease_id: 'b', connection_id: 'c', slot: 0, job_id: 1 }), { ok: false, reason: 'conflict', constraint: 'uq_dispatch_leases_job' });
+  assert.deepEqual(await client.insert('dispatch_leases', { lease_id: 'c', connection_id: 'c', slot: 1, job_id: 42 }), { ok: false, reason: 'missing_parent' });
+  assert.equal(await client.remove('dispatch_leases', 999), 'missing');
+  for (const request of database.requests) {
+    assert.equal(request.authorization, `Bearer ${SECRET}`);
+    assert(!request.url.includes(SECRET) && !request.body.includes(SECRET));
+    assert.equal(new URL(request.url).searchParams.get('Instance'), '777726_tracegrid');
+  }
+  const wrongKey = createNocodebackendClient({ ...config, secret: 'revoked' }, { fetch: database.fetch });
+  assert.deepEqual(await wrongKey.create('api_jobs', { job_id: 'x' }), { ok: false, reason: 'unavailable' });
+});
+
+test('a connection without an enabled limit is recorded but never held back', async () => {
+  const database = fakeDatabase();
+  limit(database, 'connection-1', 1, 0, 0);
+  const coordinator = createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch }));
+  const context = dispatch();
+  const lease = await coordinator.acquire({ connection: connection(), tool, dispatch: context, signal: new AbortController().signal });
+  assert(lease && !lease.slot);
+  const [job] = database.tables.api_jobs;
+  assert.equal(job.state, 'dispatched');
+  assert.equal(job.idempotency_key, `invocation:${context.invocationId}`);
+  assert.equal(job.connection_id, 'connection-1');
+  assert.equal(job.provider_id, 'exa-mcp');
+  assert.match(String(job.owner_id), /^[0-9a-f]{32}$/);
+  assert.notEqual(job.owner_id, 'verified-admin');
+  await coordinator.release(lease, { outcome: 'succeeded', providerRequestRef: 'req-1' });
+  assert.equal(database.tables.api_jobs[0].state, 'succeeded');
+  assert.deepEqual(database.tables.api_attempts.map(row => [row.outcome, row.provider_request_ref, row.job_id]), [['succeeded', 'req-1', job.id]]);
+  assert.equal(database.tables.dispatch_leases.length, 0);
+});
+
+test('an enabled limit keeps concurrent calls within max_in_flight across workers, even with stale list reads', async () => {
+  const database = fakeDatabase({ staleMs: 60_000 });
+  limit(database, 'connection-1', 2);
+  const workers = [0, 1, 2].map(() => createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch }), { maxWaitMs: 10_000 }));
+  let inFlight = 0, peak = 0, calls = 0;
+  const provider: ToolAdapter = {
+    async check(_connection, tools) { return { tools }; },
+    async execute(_connection, _tool, _args, grant) {
+      await grant.beforeDispatch();
+      inFlight++; peak = Math.max(peak, inFlight); calls++;
+      assert(database.tables.dispatch_leases.length <= 2);
+      await new Promise(resolve => setTimeout(resolve, 25));
+      inFlight--;
+      return { data: { ok: true }, externalRequestReference: `req-${calls}` };
+    },
+  };
+  const adapters = workers.map(worker => coordinateAdapters({ mcp: provider, api: provider, managed: provider }, worker));
+  const results = await Promise.all(Array.from({ length: 9 }, (_, index) => adapters[index % 3].mcp.execute(connection(), tool, { query: 'public records' }, permit(dispatch()))));
+  assert.equal(results.length, 9);
+  assert.equal(calls, 9);
+  assert.equal(peak, 2);
+  assert.equal(database.tables.dispatch_leases.length, 0);
+  assert.deepEqual([...new Set(database.tables.api_jobs.map(row => row.state))], ['succeeded']);
+  assert.equal(database.tables.api_attempts.filter(row => row.outcome === 'succeeded').length, 9);
+});
+
+test('a full limit sends no request once the wait would eat into the call, and says so', async () => {
+  const database = fakeDatabase();
+  limit(database, 'connection-1', 1);
+  const client = createNocodebackendClient(config, { fetch: database.fetch });
+  const holder = createDispatchCoordinator(client, { workerId: 'holder' });
+  await holder.acquire({ connection: connection(), tool, dispatch: dispatch(), signal: new AbortController().signal });
+  const waiting = createDispatchCoordinator(client);
+  let sent = false;
+  const provider: ToolAdapter = { async check(_c, tools) { return { tools }; }, async execute(_c, _t, _a, grant) { await grant.beforeDispatch(); sent = true; return { data: {} }; } };
+  const adapters = coordinateAdapters({ mcp: provider, api: provider, managed: provider }, waiting);
+  await assert.rejects(adapters.mcp.execute(connection(), tool, {}, permit(dispatch(8_600))), (error: unknown) => error instanceof RuntimeFailure && error.code === 'task_busy' && /sent no request/.test(error.message));
+  assert.equal(sent, false);
+  assert.equal(database.tables.api_jobs.at(-1)?.state, 'cancelled');
+  assert.equal(database.tables.dispatch_leases.length, 1);
+});
+
+test('an expired lease is reclaimed by its row ID, and a live lease is never removed', async () => {
+  const database = fakeDatabase({ staleMs: 60_000 });
+  limit(database, 'connection-1', 1);
+  const client = createNocodebackendClient(config, { fetch: database.fetch });
+  await client.rows('dispatch_leases', { connection_id: 'connection-1' });
+  const crashed = await client.create('api_jobs', { job_id: 'crashed', idempotency_key: 'crashed' });
+  assert(crashed.ok);
+  await client.insert('dispatch_leases', { lease_id: 'stale', connection_id: 'connection-1', slot: 0, job_id: crashed.id, worker_id: 'gone', expires_at: sqlTime(Date.now() - 5_000) });
+  const coordinator = createDispatchCoordinator(client);
+  const lease = await coordinator.acquire({ connection: connection(), tool, dispatch: dispatch(), signal: new AbortController().signal });
+  assert.equal(lease?.slot?.slot, 0);
+  assert.deepEqual(database.tables.dispatch_leases.map(row => row.lease_id), [lease?.slot?.leaseId]);
+  const other = createDispatchCoordinator(client);
+  await assert.rejects(other.acquire({ connection: connection(), tool, dispatch: dispatch(8_400), signal: new AbortController().signal }), { code: 'task_busy' });
+  assert.deepEqual(database.tables.dispatch_leases.map(row => row.lease_id), [lease?.slot?.leaseId]);
+});
+
+test('a rate-limited call holds its slot through the configured cooldown and records when it ends', async () => {
+  const database = fakeDatabase();
+  limit(database, 'connection-1', 1, 30);
+  const client = createNocodebackendClient(config, { fetch: database.fetch });
+  const coordinator = createDispatchCoordinator(client);
+  const provider: ToolAdapter = { async check(_c, tools) { return { tools }; }, async execute(_c, _t, _a, grant) { await grant.beforeDispatch(); throw new RuntimeFailure('provider_error', 'The API operation returned HTTP 429.', 502); } };
+  const adapters = coordinateAdapters({ mcp: provider, api: provider, managed: provider }, coordinator);
+  const before = Date.now();
+  await assert.rejects(adapters.api.execute(connection(), tool, {}, permit(dispatch())), { code: 'provider_error' });
+  const [attempt] = database.tables.api_attempts;
+  assert.deepEqual([attempt.outcome, attempt.http_status, attempt.failure_code], ['rate_limited', 429, 'provider_error']);
+  const [held] = database.tables.dispatch_leases;
+  assert(String(held.expires_at) >= sqlTime(before + 29_000));
+  assert.equal(attempt.retry_after_at, held.expires_at);
+  await assert.rejects(createDispatchCoordinator(client).acquire({ connection: connection(), tool, dispatch: dispatch(8_400), signal: new AbortController().signal }), { code: 'task_busy' });
+  assert.deepEqual(dispatchOutcome(new RuntimeFailure('timeout', 'x', 504)), { outcome: 'uncertain', failureCode: 'timeout' });
+});
+
+test('when the database is unreachable the call proceeds as before and coordination pauses', async () => {
+  const database = fakeDatabase();
+  database.setDown(true);
+  const coordinator = createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch }), { outageMs: 60_000 });
+  let calls = 0;
+  const provider: ToolAdapter = { async check(_c, tools) { return { tools }; }, async execute(_c, _t, _a, grant) { await grant.beforeDispatch(); calls++; return { data: { ok: true } }; } };
+  const adapters = coordinateAdapters({ mcp: provider, api: provider, managed: provider }, coordinator);
+  await adapters.mcp.execute(connection(), tool, {}, permit(dispatch()));
+  const attempted = database.requests.length;
+  assert(attempted >= 1);
+  await adapters.mcp.execute(connection(), tool, {}, permit(dispatch()));
+  assert.equal(calls, 2);
+  assert.equal(database.requests.length, attempted);
+});
+
+test('existing dispatch checks run first; a refusal reaches no database and no provider', async () => {
+  const database = fakeDatabase();
+  const coordinator = createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch }));
+  let sent = false;
+  const provider: ToolAdapter = { async check(_c, tools) { return { tools }; }, async execute(_c, _t, _a, grant) { await grant.beforeDispatch(); sent = true; return { data: {} }; } };
+  const adapters = coordinateAdapters({ mcp: provider, api: provider, managed: provider }, coordinator);
+  await assert.rejects(adapters.mcp.execute(connection(), tool, {}, permit(dispatch(), async () => { throw new RuntimeFailure('permission_denied', 'Grant revoked.', 403); })), { code: 'permission_denied' });
+  assert.equal(sent, false);
+  assert.equal(database.requests.length, 0);
+  assert.equal(coordinateAdapters({ mcp: provider, api: provider, managed: provider }, null).mcp, provider);
+});
+
+test('the runtime records each invocation against its mission and task without storing the account identity', async () => {
+  const database = fakeDatabase();
+  const repository = controlledStore();
+  const provider: ToolAdapter = { async check(_c, tools) { return { tools }; }, async execute(_c, _t, _a, grant) { await grant.beforeDispatch(); return { data: { records: ['public'] }, externalRequestReference: 'provider-req' }; } };
+  const adapters = coordinateAdapters({ mcp: provider, api: provider, managed: provider }, createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch })));
+  const runtime = createAgentRuntime({ identity: { authenticate: async () => administrator }, store: repository.store, adapters });
+  const record = await runtime.execute('task-1');
+  assert.equal(record.status, 'succeeded');
+  const [job] = database.tables.api_jobs;
+  assert.deepEqual([job.job_id, job.mission_id, job.task_id, job.connection_id, job.state], [record.id, 'mission-1', 'task-1', 'connection-1', 'succeeded']);
+  assert.equal(job.tool_digest, taskContext().tool.schemaDigest);
+  assert(!JSON.stringify(database.tables).includes(administrator.subject) && !JSON.stringify(database.tables).includes(administrator.email));
+  assert.equal(database.tables.api_attempts[0].provider_request_ref, 'provider-req');
+});
+
+test('every runtime path shares the coordinated adapters', () => {
+  const bootstrap = readFileSync('lib/tracegrid/runtime/bootstrap.ts', 'utf8');
+  assert.match(bootstrap, /export const externalAdapters = coordinateAdapters\(createAdapters\(/);
+  assert.match(bootstrap, /dispatchCoordination: dispatchCoordinationStatus\(\)/);
+  assert.match(readFileSync('app/api/missions/route.ts', 'utf8'), /adapters:externalAdapters/);
+});
