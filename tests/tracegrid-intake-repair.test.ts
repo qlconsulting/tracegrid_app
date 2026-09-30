@@ -64,7 +64,7 @@ test('mission execution and unreserved cognitive calls still enforce failed proc
  await service.prepare(administrator,randomUUID(),'review',draft());const method=db.state.cognitiveRuns![0].method;
  db.learning.entries.push(learningEntry({agentId:'a1',method,runId:randomUUID(),taskId:'historic',missionId:'historic',status:'failed',result:'Known failure'}));
   await assert.rejects(()=>reviewMethod(db.learning,'a1',method,'agent','enforce'),/documented failure/);
-  let calls=0;const prepared=await db.store.runCognitive('a1',`intake:${randomUUID()}`,method,administrator,async()=>{calls++;return 'allowed before execution';},draft());assert.equal(prepared,'allowed before execution');assert.equal(calls,1);assert.deepEqual(db.learning.reads,[]);
+  let calls=0;const reads=db.learning.reads.length;const prepared=await db.store.runCognitive('a1',`intake:${randomUUID()}`,method,administrator,async()=>{calls++;return 'allowed before execution';},draft());assert.equal(prepared,'allowed before execution');assert.equal(calls,1);assert.equal(db.learning.reads.length,reads);
  const execution={...method,family:'tool:known:operation'};db.learning.entries.push(learningEntry({agentId:'a1',method:execution,runId:randomUUID(),taskId:'historic',missionId:'historic',status:'failed',result:'Known tool failure'}));
  await assert.rejects(()=>reviewMethod(db.learning,'a1',execution,'agent','intake-preparation'),/documented failure/);
 });
