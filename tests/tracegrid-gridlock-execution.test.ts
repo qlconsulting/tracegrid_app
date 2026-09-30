@@ -9,7 +9,8 @@ import { abstractCategoryFor } from '../lib/tracegrid/gridlock/taxonomy';
 import { candidateAgentIds, MCP_REGISTRY } from '../lib/tracegrid/mcp-registry';
 import type { Identity, ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { authorizeTask } from '../lib/tracegrid/runtime/engine';
-import { toolGrantSchema } from '../lib/tracegrid/runtime/validation';
+import { providerApiTools, providerDefinition } from '../lib/tracegrid/provider-catalog';
+import { digest, toolGrantSchema } from '../lib/tracegrid/runtime/validation';
 import { acceptReview, beginReview, owner, ownerCaller, planEnvironment, reviewMission, toReview } from './plan-review-fixtures';
 import { administrator, taskContext } from './runtime-fixtures';
 
@@ -75,38 +76,60 @@ test('the conductor, planner and agents follow one rule: GRIDLOCK routing replac
   assert.match(GRIDLOCK_EXECUTION_RULE, /^A tool GRIDLOCK routed for this run executes without a separate owner approval, whatever its effect\./);
 });
 
-test('end to end: a GRIDLOCK-routed unknown-effect tool runs without a pause, and an unreviewed API is not offered', async () => {
+test('end to end: GRIDLOCK-routed MCP and API tools run without a pause, and an API tool GRIDLOCK did not route is never offered', async () => {
   const corporate = MCP_REGISTRY.servers.filter(server => (candidateAgentIds(server.id) ?? []).includes('a7') && abstractCategoryFor({ key: `registry:${server.id}`, providerId: server.id, provider: server.name, name: server.name, capability: server.summary ?? '' }).category === 'CORPORATE_REGISTRY');
   assert.ok(corporate.length >= 6);
-  const routedTool = `provider_${corporate[0].id}:search_records`, apiTool = 'controlled-api:generate_report';
-  const env = planEnvironment(phase => phase === 'plan' ? { tasks: [
-    { agentId: 'a7', toolId: routedTool, task: 'Research the company records for the mission.', sources: ['web'] },
-  ], gaps: [], blockers: [] } : undefined);
+  const routedTool = `provider_${corporate[0].id}:search_records`, apiTool = 'provider_miromiro-api:brand', unroutedTool = 'controlled-api:generate_report';
+  const env = planEnvironment((phase, payload) => {
+    if (phase === 'plan') return { tasks: [
+      { agentId: 'a7', toolId: routedTool, task: 'Research the company records for the mission.', sources: ['web'] },
+      { agentId: 'a8', toolId: apiTool, task: 'Extract the brand image for the mission.', sources: ['web'] },
+    ], gaps: [], blockers: [] };
+    if (phase === 'arguments') {
+      const required = (payload as { tool?: { inputSchema?: { required?: string[] } } }).tool?.inputSchema?.required ?? [];
+      return { arguments: required.includes('url') ? { url: 'https://evidence.example.org/report' } : { query: 'public research program' } };
+    }
+  });
   const seed = env.state;
-  seed.agents.push({ id: 'a7', name: 'Entity and record research', role: 'Research', enabled: true, missionIds: [], configuration: {} });
-  (env.learning.agentIds as string[]).push('a7');
+  seed.agents.push({ id: 'a7', name: 'Entity and record research', role: 'Research', enabled: true, missionIds: [], configuration: {} }, { id: 'a8', name: 'Artifact extraction', role: 'Extraction', enabled: true, missionIds: [], configuration: {} });
+  (env.learning.agentIds as string[]).push('a7', 'a8');
   for (const server of corporate) {
     const connectionId = `provider_${server.id}`;
     seed.connections.push({ ...structuredClone(seed.connections[0]), id: connectionId, providerId: server.id, name: server.name, endpoint: `https://${server.id}.example.test/mcp` });
     seed.tools.push({ ...structuredClone(seed.tools[0]), id: `${connectionId}:search_records`, connectionId, remoteName: 'search_records', title: `${server.name} records search`, effect: server === corporate[0] ? 'unknown' : 'read' });
   }
-  seed.connections.push({ ...structuredClone(seed.connections[0]), id: 'controlled-api', providerId: 'controlled-api', name: 'Controlled report API', kind: 'api', transport: 'https-json', endpoint: 'https://reports.example.test' });
-  seed.tools.push({ ...structuredClone(seed.tools[0]), id: apiTool, connectionId: 'controlled-api', remoteName: 'generate_report', title: 'Generate company report', effect: 'unknown' });
-  seed.toolAccess!.push({ scope: 'controlled-api', agentId: 'a7', enabled: true });
+  const miromiro = providerDefinition('miromiro-api')!, declared = providerApiTools('miromiro-api').find(item => item.remoteName === 'brand')!;
+  const api = (id: string, providerId: string, name: string, endpoint: string) => ({ ...structuredClone(seed.connections[0]), id, providerId, name, kind: 'api' as const, transport: 'https-json' as const, endpoint });
+  seed.connections.push(api('controlled-api', 'controlled-api', 'Controlled report API', 'https://controlled-api.example.test'), api('provider_miromiro-api', 'miromiro-api', 'MiroMiro API', miromiro.endpoint));
+  seed.tools.push({ ...declared, id: apiTool, connectionId: 'provider_miromiro-api', connectionRevision: 1, schemaDigest: digest(declared.inputSchema), source: 'registered-api' as const, available: true });
+  seed.tools.push({ ...structuredClone(seed.tools[0]), id: unroutedTool, connectionId: 'controlled-api', remoteName: 'generate_report', title: 'Generate company report', effect: 'unknown', source: 'registered-api' });
   const calls: string[] = [];
   const adapter: ToolAdapter = { async check() { throw Error('No discovery'); }, async execute(_connection, tool, _args, permit) { await permit.beforeDispatch(); calls.push(tool.id); return { data: { url: 'https://evidence.example.org/report', text: 'The public research program launched in September.' } }; } };
   env.adapters.mcp = adapter; env.adapters.api = adapter;
-  const id = await beginReview(env, { ...reviewMission, description: 'Assess the company executive people, Beneficial Owners, Corporate Registry records and Stock Prices to inform the team decision.' });
-  const review = (await toReview(env, id)).planReview!;
-  assert.ok(review.plan.tasks.some(item => item.toolId === routedTool));
-  assert.equal(review.plan.tasks.some(item => item.toolId === apiTool), false, 'an API that is not a reviewed mission capability is not offered');
+  const id = await beginReview(env, { ...reviewMission, focus: ['Corporate'], description: 'Assess the company executive people, Beneficial Owners, Corporate Registry records and Stock Prices, and extract the image and screenshot of the public brand, to inform the team decision.' });
+  await toReview(env, id);
+  const offered = (env.generations.find(item => item.phase === 'plan' && item.agentId === 'a1')!.payload as { tools: { id: string; category?: string }[] }).tools;
+  assert.equal(offered.find(tool => tool.id === apiTool)?.category, 'MEDIA_EXTRACTION', 'GRIDLOCK routes the reviewed API tool like an MCP tool');
+  assert.equal(offered.some(tool => tool.id === unroutedTool), false, 'an API tool that is not a reviewed catalog operation is not offered');
   await acceptReview(env, id);
   let view = await env.service.view(ownerCaller, id);
-  for (let step = 0; step < 80 && view.execution === 'ready' && !calls.includes(routedTool); step++) view = await env.service.advance(ownerCaller, id, randomUUID());
-  assert.ok(calls.includes(routedTool), 'the routed unknown-effect tool ran without an approval pause');
-  assert.equal(calls.includes(apiTool), false);
-  assert.equal(env.state.tasks.filter(item => item.toolId === routedTool).every(item => item.writeApproval === null), true);
-  const grants = env.state.conductorRuns![0].toolGrants!.filter(grant => grant.agentId === 'a7');
-  assert.equal(grants.find(grant => grant.toolId === routedTool)?.gridlock, true);
-  assert.equal(grants.some(grant => grant.toolId === apiTool), false);
+  for (let step = 0; step < 80 && view.execution === 'ready' && !calls.includes(apiTool); step++) view = await env.service.advance(ownerCaller, id, randomUUID());
+  assert.notEqual(view.execution, 'approval');
+  assert.ok(calls.includes(routedTool) && calls.includes(apiTool), 'both unknown-effect tools ran without an approval');
+  assert.equal(env.state.tasks.filter(item => [routedTool, apiTool].includes(item.toolId)).every(item => item.writeApproval === null), true);
+  const grants = env.state.conductorRuns![0].toolGrants!;
+  assert.deepEqual(grants.filter(grant => grant.agentId === 'a7' && grant.gridlock).map(grant => grant.toolId).sort(), corporate.map(server => `provider_${server.id}:search_records`).sort());
+  assert.equal(grants.find(grant => grant.toolId === apiTool)?.gridlock, true);
+});
+
+test('without any GRIDLOCK routing, an unknown-effect task still waits for exact-task approval', async () => {
+  const env = planEnvironment();
+  env.state.tools[0].effect = 'unknown';
+  const id = await beginReview(env);
+  await toReview(env, id);
+  await acceptReview(env, id);
+  let view = await env.service.view(ownerCaller, id);
+  for (let step = 0; step < 20 && view.execution === 'ready'; step++) view = await env.service.advance(ownerCaller, id, randomUUID());
+  assert.equal(view.execution, 'approval');
+  assert.equal(env.state.conductorRuns![0].toolGrants!.some(grant => grant.gridlock), false);
 });

@@ -1,3 +1,7 @@
+import { inheritSpecification, tailoringSchema } from './specification-contract';
+import { acceptedConductorSpecification, agentSpecificationDigest, missionAgentSpecifications, specificationSetupView } from './specification-policy';
+import { configureMissionConductor } from './specification-service';
+import type { SpecificationCommand } from './specification-store';
 import { broadLearningStatus } from './learning-review';
 import { randomUUID } from 'node:crypto';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
@@ -65,7 +69,8 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
   const tool=state.tools.find(tool=>tool.id===task?.toolId);const connection=state.connections.find(connection=>connection.id===task?.connectionId);
   return {
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:'TraceGrid',
-    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingLearning?'learning-review' as const:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    specificationSetup:specificationSetupView(record),agentSpecifications:missionAgentSpecifications(record),
+    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:record.conductorSpecification&&!record.lifecycle?.ended&&!terminal(run.status)&&record.conductorSpecification.status!=='accepted'?(flow?.activeCommand?'running' as const:'conductor-configuration' as const):flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingLearning?'learning-review' as const:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
     planReview:reviewForRecord(record,state)??null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
     canResumeDefinitions:!record.cancellation&&recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
@@ -106,8 +111,8 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
     async function cognitive<T>(agentId:string,phase:string,execute:(context:CognitiveContext)=>Promise<T>) {
       activeAgent=agentId;run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:phase==='specify'?'Generating AxiomForge specification':`Working: ${phase}`} : agent);await save();
       const agent=run.agents.find(item=>item.id===agentId)!;
-      // Learning starts with agent assignment after owner acceptance; earlier stages use no saved revision, failure or review.
-      const learning=record.workflow?.learningPolicy!=='post-plan/1'||acceptedPlan(record);
+      // Learning stays off until the post-execution review for this plan is complete.
+      const learning=record.workflow?.learningPolicy!=='post-plan/1'||record.learningReview?.status==='completed'&&record.learningReview.planDigest===record.workflow?.review?.digest;
       const state=await store.conductorSnapshot(caller);let revision=learning?state.agents.find(item=>item.id===agentId)?.configuration.learningMethod as MethodRevision|undefined:undefined;
       const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:${agentId}`};
       if(learning&&phase==='specify'&&clients.preflight&&!revision) {
@@ -122,8 +127,14 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:[...(learning?['Review the assigned Success and Failure tables']:[]),`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:flow.step==='plan'?6:4},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,async(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,delegationCatalog:agentId==='a1'?await boundCatalog(state):undefined,signal:signal()}));
     }
     async function define(agentId:string) {
-      const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts(context)));
-      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:agentId==='a1'?'Locked foundation applied':'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()}}:agent);
+      const manual=acceptedConductorSpecification(record);let specificationState:import('./specification-contract').AgentSpecification|undefined;
+      if(manual&&agentId!=='a1'){
+        const assigned=run.agents.find(agent=>agent.id===agentId)!;
+        const patch=await cognitive('a1','tailor-specification',async context=>tailoringSchema.parse(await clients.generate('tailor-specification',{acceptedSelections:manual.state,assignedAgent:assigned,agentContract:tailorAgent(agentId,automationMissionBounds(record.input,record.mission)),missionRequirements:record.input,permission:'Change only primaryObjective, deliverableSpecifics and capabilities. All other selections are inherited by the server.'},context)));
+        specificationState=inheritSpecification(manual.state,patch);
+      }
+      const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts({...context,specificationState})));
+      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:agentId==='a1'?'Locked foundation applied':'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()},...(specificationState&&manual?{specification:{state:specificationState,parentDigest:manual.digest,digest:agentSpecificationDigest(specificationState,manual.digest)}}:{})}:agent);
     }
     try {
       foundationArtifacts(record.foundationVersion??'1');
@@ -196,7 +207,6 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         }
       } else if(flow.step==='assign-agents') {
         if(!acceptedPlan(record))throw new RuntimeFailure('approval_required','Explicit owner plan acceptance is required.',409);
-        await store.conductorSaveLearning(caller,id);
         const state=await store.conductorSnapshot(caller);const planned=flow.plan!;const catalog=await boundCatalog(state);
         validateReviewPlan(record,planned,catalog);
         for(const gap of coverageDrift(planned,catalog,callableTools(state),requestText(record),agentNamed(state)))if(!planned.gaps.includes(gap))planned.gaps.push(gap);
@@ -221,12 +231,8 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       } else if(flow.step==='define-agents') {
         const agent=run.agents.find(agent=>!agent.artifacts);
         await stage('specifying','specifying',agent?`Generating and applying ${agent.name}’s AxiomForge definition.`:'All selected agents have applied definitions.');
-        const work=record.learningReview?.status==='completed'&&record.learningReview.planDigest===flow.review?.digest?undefined:store.conductorReviewLearning(caller,id);
-        const results=await Promise.allSettled([agent?define(agent.id):Promise.resolve(),work]);
-        if(results[0].status==='rejected')throw results[0].reason;if(results[1].status==='rejected')throw results[1].reason;
-        const learned=results[1].value??record.learningReview;
-        if(learned?.status!=='completed'){flow.awaitingLearning=true;run.status='specifying';run.blockers=['The Conductor system learning review needs attention. Retry its saved review to continue; completed agent preparation is retained.'];}
-        else if(run.agents.every(agent=>agent.artifacts)){finish('specifying','Every selected agent has its own applied system, doctrine and specification.');flow.step='prepare-task';flow.index=0;}
+        if(agent)await define(agent.id);
+        if(run.agents.every(item=>item.artifacts)){finish('specifying','Every selected agent has its own applied system, doctrine and specification.');flow.step='prepare-task';flow.index=0;}
       } else if(flow.step==='prepare-task') {
         const task=flow.plan!.tasks[flow.index];activeAgent=task.agentId;
         await stage('collecting','collecting',`Preparing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);
@@ -350,8 +356,13 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           flow.index++;flow.taskId=undefined;
         }
         if(flow.index<flow.plan!.tasks.length)flow.step='prepare-task';
-        else if(!collection.length){run.status='escalated';run.blockers.push('Assigned collection tasks produced no usable evidence. Their failures and available recovery limits are recorded; additional work needs a revised authorized mission.');flow.step='done';}
-        else {finish('collecting',`${collection.length} actual provider evidence records collected. ${flow.recoveryActions?.length??0} collection gaps require review.`);flow.step='validate';}
+        else {
+          await store.conductorSaveLearning(caller,id);
+          const learned=await store.conductorReviewLearning(caller,id);
+          if(learned.status!=='completed'){flow.awaitingLearning=true;run.status='validating';run.blockers=['The Conductor system learning review needs attention. Retry its saved review to continue; completed agent execution is retained.'];flow.step=collection.length?'validate':'done';}
+          else if(!collection.length){run.status='escalated';run.blockers.push('Assigned collection tasks produced no usable evidence. Their failures and available recovery limits are recorded; additional work needs a revised authorized mission.');flow.step='done';}
+          else {finish('collecting',`${collection.length} actual provider evidence records collected. ${flow.recoveryActions?.length??0} collection gaps require review.`);flow.step='validate';}
+        }
       } else if(flow.step==='validate') {
         await stage('validating','validating','Checking collected evidence, source coverage, quotations and publication dates.');
         if(!collection.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. A mission cannot complete with a plan alone.',409);
@@ -458,7 +469,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       const state=await store.conductorSnapshot(caller),catalog=planningCatalog(state,8,await missionToolMap(state,missionIntake(record),workspaceHistory(state,record)));
       const agent=record.run.agents.find(item=>item.id==='a1')!;
       const worker:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:a1`};
-      const result:{message:string;plan?:MissionPlan;resolution:PlanDiscussionResolution}=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Apply owner direction to the current mission requirements and proposal',steps:['Require structured completion; continue a completed text-only reply once using only the output tool','Apply clear owner changes or ask a specific contextual clarification','Save requirements, specialist selection and proposal together, then return to owner review'],validation:['Authority is user, then Conductor, then other agents','Quote owner direction for requirements changes and retain unrelated requirements','Block acceptance until pending requests are resolved','Never interpret chat as plan acceptance or invent unavailable collection'],contract:{protocol:PROTOCOL,phase:'plan-review',version:2},parameterShape:{message:'owner-request',plan:'current-proposal',requirements:'owner-revisable'},revisionReason:'Owner-directed plan discussion replaces immutable scope refusal and recovers completed text-only replies with one output-only continuation. Learning starts at agent assignment after acceptance, so the discussion consults no recorded failures; execution gates remain enforced.',addressesFailures:[]},worker,async(learning,configuration)=>{
+      const result:{message:string;plan?:MissionPlan;resolution:PlanDiscussionResolution}=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Apply owner direction to the current mission requirements and proposal',steps:['Require structured completion; continue a completed text-only reply once using only the output tool','Apply clear owner changes or ask a specific contextual clarification','Save requirements, specialist selection and proposal together, then return to owner review'],validation:['Authority is user, then Conductor, then other agents','Quote owner direction for requirements changes and retain unrelated requirements','Block acceptance until pending requests are resolved','Never interpret chat as plan acceptance or invent unavailable collection'],contract:{protocol:PROTOCOL,phase:'plan-review',version:2},parameterShape:{message:'owner-request',plan:'current-proposal',requirements:'owner-revisable'},revisionReason:'Owner-directed plan discussion replaces immutable scope refusal and recovers completed text-only replies with one output-only continuation. Learning stays off until after agent execution, so the discussion consults no recorded failures.',addressesFailures:[]},worker,async(learning,configuration)=>{
         const response=planDiscussionSchema.parse(await clients.generate('plan-review',{...catalog,currentPlan:proposalOnly(review.plan),analyticAssignment:review.analyticAssignment,discussion:review.messages,pendingRequest:pendingPlanDiscussion(review)??null,message,currentRequirements:{...record.input.missionRequest,features:record.input.features,focus:record.mission?.focus,priority:record.mission?.priority,confidence:record.mission?.confidence},authority:OWNER_PLAN_AUTHORITY}, {agent,input:record.input,mission:record.mission,review:learning,configuration,delegationCatalog:catalog,signal:AbortSignal.timeout(60000)}));
         const clarify=(text:string)=>({message:text.includes('?')?text:`${text} How would you like to resolve this for the revised plan?`,resolution:{action:'clarify' as const}});
         if(response.action==='clarify'||response.action==='decline')return clarify(response.message);
@@ -489,5 +500,5 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
     await store.conductorResumeDefinitions(caller,id,commandId,revision,actor);
     return view(caller,id);
   }
-  return {view,advance,discuss,resumeDefinitions,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
+  return {configure:async(caller:Caller,id:string,commandId:string,revision:number,command:SpecificationCommand,actor:Identity)=>{await configureMissionConductor(store,clients,caller,id,commandId,revision,command,actor);return view(caller,id);},view,advance,discuss,resumeDefinitions,capabilities:async(caller:Caller)=>registryCapabilities(await store.conductorSnapshot(caller),clients.blockers()),newCommandId:()=>randomUUID()};
 }

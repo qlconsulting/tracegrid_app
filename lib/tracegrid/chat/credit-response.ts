@@ -21,7 +21,7 @@ export async function creditResponse(input:{client:Anthropic;model:string;system
   if(calls.length===0&&input.completeStructuredReply&&!completing&&message.stop_reason==='end_turn'&&message.content.some(item=>item.type==='text'&&item.text.trim())){
    // Continue one known completed reply with output-only formatting. Never replay reads or uncertain requests.
    completing=true;
-   messages.push({role:'assistant',content:message.content},{role:'user',content:`Complete that response by calling ${output.name} now. Supply the required intakeReview and validated result, including the complete replacement plan for a revision, or a specific clarification question. Do not perform more context reads or claim a saved change.`});
+   messages.push({role:'assistant',content:message.content},{role:'user',content:`Complete that response by calling ${output.name} now. Supply the required intakeReview and result according to the output tool schema, preserving the known answer, grounded suggestions and any specific clarification. Do not invent fields or an action. Do not perform more context reads or claim a saved change.`});
    continue;
   }
   if(calls.length!==1)throw new RuntimeFailure('provider_error','The agent did not return one bounded response or context-tool request. No automatic retry was made.',502);

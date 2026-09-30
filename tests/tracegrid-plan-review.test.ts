@@ -143,7 +143,9 @@ test('a proposal with coverage gaps is planning and waiting for a human, never a
 
 test('a programmatic submission also stops at review and only the signed-in owner can accept it',async()=>{
   const env=planEnvironment();const caller=ownerCaller;const service=createConductorService({store:env.store,clients:env.clients,adapters:env.adapters});const request=randomUUID(),input=localMissionInput(reviewMission);
-  const run=await service.submit(caller,request,'submitted-body',input);assert.equal(run.status,'planning');assert.equal(env.calls,0);const review=env.state.conductorRuns![0].workflow!.review!;
+  const run=await service.submit(caller,request,'submitted-body',input);assert.equal(run.status,'accepted');assert.equal(env.generations.length,0);
+  await env.store.conductorConfigure(caller,run.id,randomUUID(),0,{action:'choose-conductor',mode:'standard'},owner);
+  const planned=await toReview(env,run.id);assert.equal(planned.run.status,'planning');assert.equal(env.calls,0);const review=env.state.conductorRuns![0].workflow!.review!;
   for(const actor of [{...owner,role:'worker' as const},{...owner,subject:'another-user'}])await assert.rejects(()=>env.store.conductorAcceptPlan(caller,run.id,randomUUID(),review.revision,review.digest,actor),{status:403});
   const before=digest(env.rows);await service.submit(caller,request,'submitted-body',input);await service.status(caller,run.id);assert.equal(digest(env.rows),before);
 });

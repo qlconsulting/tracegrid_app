@@ -85,14 +85,14 @@ test('planned servers use their Teable secret in the documented header, or none 
  const expected:Record<string,{alias:string;header:string;optional?:true}>={
   'govinfo-mcp':{alias:'DATA_GOV_API_KEY',header:'x-api-key'},'legismcp':{alias:'DATA_GOV_API_KEY',header:'X-Congress-API-Key'},
   'perplexity-mcp':{alias:'PERPLEXITY_API_KEY',header:'Authorization'},'worldmonitor':{alias:'WORLDMONITOR_API_KEY',header:'X-WorldMonitor-Key'},
-  'crawlbase-mcp':{alias:'CRAWLBASE_TOKEN',header:'Authorization'},
+  'crawlbase-mcp':{alias:'CRAWLBASE_TOKEN',header:'Authorization'},'newzai':{alias:'NEWZAI_API_KEY',header:'Authorization'},
   'apify-business-mcp':{alias:'APIFY_TOKEN',header:'Authorization'},'pearch-mcp':{alias:'PEARCH_API_KEY',header:'Authorization'},
   'apollo-mcp':{alias:'APOLLO_API_KEY',header:'X-Api-Key'},'equibles-mcp':{alias:'EQUIBLES_API_KEY',header:'Authorization'},
   'exa-mcp':{alias:'EXA_API_KEY',header:'x-api-key',optional:true},'parallel-search-mcp':{alias:'PARALLEL_API_KEY',header:'Authorization',optional:true},'newsmcp':{alias:'NEWSMCP_API_KEY',header:'x-api-key',optional:true},
  };
  for(const [id,auth] of Object.entries(expected)){assert.deepEqual(directProviderAuth(id),auth,id);assert.equal(providerDefinition(id)?.credentialKey,auth.alias,id);}
  for(const id of ['worldbank-data360-mcp','pubmed-mcp','openlibrary-metadata-mcp','fbi-crime-mcp']){assert.equal(directProviderAuth(id),undefined,id);assert.equal(keylessProvider(id),true,id);assert.equal(directProvider(id),true,id);assert.equal(providerDefinition(id)?.credentialKey,null,id);}
- for(const id of ['newzai','reap-mcp']){assert.equal(directProviderAuth(id),undefined);assert.equal(keylessProvider(id),false);assert.equal(providerDefinition(id)?.credentialKey,null);}
+ for(const id of ['reap-mcp']){assert.equal(directProviderAuth(id),undefined);assert.equal(keylessProvider(id),false);assert.equal(providerDefinition(id)?.credentialKey,null);}
  assert.equal(keylessProvider('paperguide-mcp'),false);assert.equal(directProvider('fuse-mcp'),false);assert.equal(keylessProvider('anything-public-mcp'),false);
  assert.deepEqual(classifyGrantedSecrets(['DATA_GOV_API_KEY']).providerIds,['govinfo-mcp','legismcp']);
 });

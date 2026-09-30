@@ -47,15 +47,17 @@ function assertRequiredRefract(context:CognitiveContext) {
 }
 function environment(options:{phase?:(phase:Phase,payload:any,context:CognitiveContext)=>unknown;dispatch?:()=>Promise<void>;output?:unknown;blockers?:string[]}={}) {
   const db=database();let calls=0;const generations:{phase:string;agentId:string;context:CognitiveContext}[]=[];
-  const clients:ConductorClients={blockers:()=>options.blockers??[],async artifacts(context){assertRequiredRefract(context);generations.push({phase:'specify',agentId:context.agent.id,context});assert(context.agent.id==='a2'?context.review.deferred==='mission-execution'&&!context.review.reviewedAt:context.review.reviewedAt,'Learning starts at agent assignment: only the Planning Agent is defined before it');assert.notEqual(context.agent.id,'a1','The Conductor foundation must never be regenerated');assert.equal(context.delegationCatalog,undefined);const now=new Date().toISOString();return {system:`System for ${context.agent.id}: ${context.agent.task}`,doctrine:`Doctrine only for ${context.agent.id}`,spec:`Spec for ${context.agent.id}; ${context.input.missionRequest.objective}`,model:'controlled',generatedAt:now,appliedAt:now};},async generate(phase,payload:any,context){assertRequiredRefract(context);generations.push({phase,agentId:context.agent.id,context});assert(context.configuration.runArtifacts);assert(phase==='plan'||phase==='plan-review'?context.review.deferred==='mission-execution'&&!context.review.reviewedAt:context.review.reviewedAt,'Planning and plan review run before learning starts; every later phase has a completed review');if(context.agent.id==='a1'){assert.equal(context.agent.toolIds.length,0);assert(context.delegationCatalog?.tools.some(tool=>tool.agentIds.includes('agent-1')),'Conductor must receive eligible delegation pairs despite having no direct collection tools');assert(context.configuration.lockedFoundation);}const override=options.phase?.(phase,payload,context);if(override!==undefined)return override;
+  const clients:ConductorClients={blockers:()=>options.blockers??[],async artifacts(context){assertRequiredRefract(context);generations.push({phase:'specify',agentId:context.agent.id,context});assert(context.review.deferred==='mission-execution'? !context.review.reviewedAt : context.review.reviewedAt,'Learning stays deferred until after agent execution');assert.notEqual(context.agent.id,'a1','The Conductor foundation must never be regenerated');assert.equal(context.delegationCatalog,undefined);const now=new Date().toISOString();return {system:`System for ${context.agent.id}: ${context.agent.task}`,doctrine:`Doctrine only for ${context.agent.id}`,spec:`Spec for ${context.agent.id}; ${context.input.missionRequest.objective}`,model:'controlled',generatedAt:now,appliedAt:now};},async generate(phase,payload:any,context){assertRequiredRefract(context);generations.push({phase,agentId:context.agent.id,context});assert(context.configuration.runArtifacts);assert(context.review.deferred==='mission-execution'? !context.review.reviewedAt : context.review.reviewedAt,'Phases before the post-execution review carry a deferred receipt');if(context.agent.id==='a1'){assert.equal(context.agent.toolIds.length,0);assert(context.delegationCatalog?.tools.some(tool=>tool.agentIds.includes('agent-1')),'Conductor must receive eligible delegation pairs despite having no direct collection tools');assert(context.configuration.lockedFoundation);}const override=options.phase?.(phase,payload,context);if(override!==undefined)return override;
     if(phase==='plan')return {tasks:[{agentId:'agent-1',toolId:db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]};
     if(phase==='arguments')return {arguments:{query:input.missionRequest.objective}};
     if(phase==='validate')return {passed:true,findings:payload.evidence.map((item:any)=>({evidenceId:item.id,relevant:true,quote:source.text,sourceUrl:source.url,sourceCategory:'web',publishedAt:source.publishedAt,publishedAtQuote:source.publishedAt,governance:{claim:source.text,sourceWeight:'Moderate',weightingRationale:'The original report directly documents its own program announcement; independent operational verification is not available.',evidenceStatus:'Validated',independenceStatus:'Unknown',validationStatus:'Validated',confidenceContribution:'Slightly Increases'}})),issues:[]};
     if(phase==='consolidate')return {summary:'A scoped finding based on collected evidence.',sections:[{feature:'evidence',title:'Evidence',content:source.text,evidenceIds:payload.evidence.map((item:any)=>item.id)}],gaps:[]};
     return {passed:true,issues:[],evidenceIds:payload.result.evidence.map((item:any)=>item.id)};
   }};
-  const adapter:ToolAdapter={async check(){throw Error('Discovery must not be called');},async execute(_connection,_tool,_args,permit){await options.dispatch?.();await permit.beforeDispatch();calls++;assert(permit.learning?.reviewedAt);return {data:options.output??source};}};
-  const adapters={mcp:adapter,api:adapter,managed:adapter};const service=createConductorService({store:db.store,clients,adapters});
+  const adapter:ToolAdapter={async check(){throw Error('Discovery must not be called');},async execute(_connection,_tool,_args,permit){await options.dispatch?.();await permit.beforeDispatch();calls++;assert(permit.learning?.reviewedAt||permit.learning?.deferred==='mission-execution');return {data:options.output??source};}};
+  const adapters={mcp:adapter,api:adapter,managed:adapter};const rawService=createConductorService({store:db.store,clients,adapters});
+  // These existing execution cases explicitly choose the standard path; gate behavior has its own suite.
+  const service={...rawService,async submit(...args:Parameters<typeof rawService.submit>){const result=await rawService.submit(...args),interactive=createInteractiveConductor({store:db.store,clients,adapters});let view=await interactive.view(args[0],result.id);if(view.execution==='conductor-configuration'&&view.specificationSetup?.mode==='choice'){await db.store.conductorConfigure(args[0],result.id,result.requestId,0,{action:'choose-conductor',mode:'standard'},administrator);view=await interactive.view(args[0],result.id);for(let i=0;i<8&&view.execution==='ready';i++)view=await interactive.advance(args[0],result.id,randomUUID());}return view.run;}};
   return {...db,db,clients,adapters,service,generations,get calls(){return calls;}};
 }
 
@@ -209,7 +211,7 @@ function enableCollector(env:ReturnType<typeof environment>,id:string,name:strin
   (env.db.learning.agentIds as string[]).push(id);
 }
 function interactive(env:ReturnType<typeof environment>) {return createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters});}
-async function beginLocal(env:ReturnType<typeof environment>) {env.db.state.grants=[];return (await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(localMission),localMission)).record.run.id;}
+async function beginLocal(env:ReturnType<typeof environment>) {env.db.state.grants=[];const id=(await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(localMission),localMission)).record.run.id;await env.store.conductorConfigure(localCaller,id,randomUUID(),0,{action:'choose-conductor',mode:'standard'},administrator);return id;}
 async function driveLocal(env:ReturnType<typeof environment>,id:string,observe?:(view:Awaited<ReturnType<ReturnType<typeof interactive>['view']>>)=>void) {
   const service=interactive(env);let view=await service.view(localCaller,id);
   for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
@@ -224,6 +226,7 @@ async function driveLocal(env:ReturnType<typeof environment>,id:string,observe?:
 }
 async function runAcceptedMission(env:ReturnType<typeof environment>,requestId:string,bodyDigest:string,missionInput:ConductorInput) {
   const reservation=await env.store.conductorBegin(localCaller,requestId,bodyDigest,missionInput,{...localMission,features:missionInput.features});
+  await env.store.conductorConfigure(localCaller,reservation.record.run.id,requestId,0,{action:'choose-conductor',mode:'standard'},administrator);
   return (await driveLocal(env,reservation.record.run.id)).run;
 }
 function localRequest(body:unknown,headers:Record<string,string>={}) {return new Request('https://tracegrid.example.org/api/missions',{method:'POST',headers:{'Content-Type':'application/json','sec-fetch-site':'same-origin',...headers},body:JSON.stringify(body)});}
@@ -232,7 +235,7 @@ test('standalone intake authenticates locally, preserves mission scope and never
   const env=environment();env.db.state.grants=[];const service=interactive(env);
   const handlers=createMissionHandlers({authenticate:async()=>administrator,store:env.db.store,service});
   const body={action:'start',requestId:randomUUID(),mission:localMission};
-  const created=await handlers.POST(localRequest(body));assert.equal(created.status,200);const first=await created.json();assert.equal(first.execution,'ready');assert.equal(first.run.status,'accepted');assert.equal(env.generations.length,0);
+  const created=await handlers.POST(localRequest(body));assert.equal(created.status,200);const first=await created.json();assert.equal(first.execution,'conductor-configuration');assert.equal(first.run.status,'accepted');assert.equal(env.generations.length,0);
   assert.deepEqual(env.db.state.conductorRuns![0].mission,localMission);assert.deepEqual(env.db.state.missions.at(-1)!.specification,localMission);
   assert.equal((await (await handlers.POST(localRequest(body))).json()).run.id,first.run.id);assert.equal(env.db.state.conductorRuns!.length,1);
   const before=digest(env.db.rows);const status=await handlers.GET(new Request(`https://tracegrid.example.org/api/missions?runId=${first.run.id}`));assert.equal(status.status,200);assert.equal(digest(env.db.rows),before);assert.equal(env.calls,0);assert.equal(env.generations.length,0);
@@ -654,7 +657,7 @@ test('unavailable pinned foundation blocks an existing mission before another mo
   assert.match(stopped.run.blockers.join(' '),/foundation/);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
 });
 
-test('learning starts at agent assignment: intake, mission launch, planning and plan review reference none, then recorded outcomes are saved before the full review',async()=>{
+test('learning stays off until after agent execution, then recorded outcomes are saved before the full review',async()=>{
   const env=environment(),learning=env.db.learning,events:string[]=[];
   const append=learning.append.bind(learning),read=learning.read.bind(learning);
   learning.append=async(entry:LearningEntry)=>{const machine=machineCaller();if(machine&&!machinePublication(env.db.state,entry,machine.subject))throw new RuntimeFailure('permission_denied','Learning publication is limited to this caller’s assigned mission agents.',403);events.push(entry.missionId.startsWith('intake:')?'save intake':'save mission');return append(entry);};
@@ -671,11 +674,12 @@ test('learning starts at agent assignment: intake, mission launch, planning and 
   assert.deepEqual(events,[],'intake, mission launch, planning and plan review neither read nor save learning');
   assert(env.generations.some(item=>item.phase==='plan'),'planning ran');
   const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);
-  view=await step();
-  assert(events.includes('save intake')&&events.includes('save mission'),'agent assignment saves the recorded outcomes');
-  assert.equal(events.filter(event=>event.startsWith('read')).length,0,'the save comes before any learning read');
+  await assert.rejects(()=>env.store.conductorSaveLearning(localCaller,id));
+  for(let index=0;index<40&&!events.includes('save intake');index++)view=await step();
+  assert(env.calls>0,'assigned agents executed before learning');
+  assert(events.includes('save intake')&&events.includes('save mission'),'post-execution save records the pending outcomes');
+  assert(events.indexOf('save intake')<events.findIndex(event=>event.startsWith('read')),'the save comes before any learning read');
   assert.deepEqual(env.db.state.pendingLearning!.map(entry=>entry.missionId),['intake:other'],'another user’s intake outcome waits for that user’s mission');
-  view=await step();
   const saved=env.db.state.conductorRuns!.find(record=>record.run.id===id)!.learningReview;
   assert.equal(saved?.status,'completed');assert(saved!.outcomes!.success.some(entry=>entry.runId===mine.runId),'the full learning review includes the saved intake outcome');
 });

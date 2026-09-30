@@ -1,14 +1,14 @@
 # Mandatory agent learning
 
-Learning starts at agent assignment, after the owner accepts the plan. From then on every execution path uses mandatory learning: stored MCP/API/managed-tool tasks, harmless tests, briefing generation, and the Mission Conductor's per-agent definition, reasoning, validation and QA stages. Nothing before it references learning; see [Before agent assignment](#before-agent-assignment). Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block dispatch. There is no disable switch.
+Learning starts after assigned agents have executed. Validation, consolidation, QA and later stages use mandatory learning. Intake, source recovery, mission launch, planning, plan review, agent definition and tool execution reference none of it; see [Before agent execution](#before-agent-execution). Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block the post-execution review. There is no disable switch.
 
-## Before agent assignment
+## Before agent execution
 
-Intake (source review, chat review, cues, prompt, optimize and source recovery), mission launch, planning and plan review reference no learning. They read no Success or Failure records, apply no saved learning revision, put no learning into a prompt, save nothing to the learning tables and never block on a recorded failure or unavailable learning storage. Each of these runs records a review receipt marked deferred to mission execution; only intake generation, planning and plan review accept that receipt.
+Intake (source review, chat review, cues, prompt, optimize and source recovery), mission launch, planning and plan review reference no learning. They read no Success or Failure records, apply no saved learning revision, put no learning into a prompt, save nothing to the learning tables and never block on a recorded failure or unavailable learning storage. Each of these runs records a review receipt marked deferred to mission execution. Assignment, specification and tool execution use the same receipt.
 
-Their outcomes are still recorded in the journal as pending learning. Intake keeps one record per intake method, so repeated preparation does not grow the journal. When the owner accepts the plan, agent assignment saves that user's pending outcomes to the learning tables. The full all-agent review then runs while the assigned agents are defined and includes them, and every later definition, task and tool run keeps its own mandatory review.
+Their outcomes are still recorded in the journal as pending learning. Intake keeps one record per intake method, so repeated preparation does not grow the journal. After the assigned agents have executed, that mission saves that user's pending outcomes to the learning tables. The full all-agent review then runs and includes them. Validation and later stages keep their own mandatory review.
 
-Only agent assignment for the same user's mission saves that user's pending outcomes. The learning storage accepts intake outcomes from a mission handler only while one of that user's missions is under way. Other saves, including tool completions and the administrator's learning tables view, leave them waiting.
+Only the post-execution save for the same user's mission writes that user's pending outcomes. The learning storage accepts intake outcomes from a mission handler only while one of that user's missions is under way. Other saves, including tool completions during execution and the administrator's learning tables view, leave them waiting.
 
 ## Storage and methodology identity
 
