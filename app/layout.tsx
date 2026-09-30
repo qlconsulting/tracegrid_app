@@ -21,6 +21,10 @@ export default async function RootLayout({
       <head>
         {/* CloudFilt.com */}
         <script async src="https://srv22166.cloudfilt.com/analyz.js?render=Wh9ILNMzGTu1Aptw5JMg" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- The dashboard styles name these families directly. */}
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
       </head>
       <body className="font-sans antialiased overflow-hidden bg-navy-950 text-slate-300">
         <ReactErrorBoundary>
