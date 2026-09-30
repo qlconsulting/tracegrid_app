@@ -24,13 +24,14 @@ const Sidebar = ({ userMenu, accountRole = 'user' }) => {
   const items = NAV_ITEMS.filter(item => item.path !== '/admin' || accountRole === 'administrator');
 
   return (
-    <div className="w-16 md:w-64 h-screen flex-shrink-0 glass-panel rounded-none flex flex-col z-10 relative">
-      <div className="p-3 md:p-6 flex items-center gap-3 border-b border-white/5">
+    <div className="w-16 md:w-[220px] h-full flex-shrink-0 flex flex-col z-10 relative border-r border-[#252530] bg-[rgba(10,10,15,0.92)] backdrop-blur-[18px]">
+      <div className="h-16 px-3 md:px-[18px] flex items-center gap-[11px] border-b border-[#252530]">
         <TraceGridMark size="md" priority />
-        <h1 className="hidden md:block text-xl font-bold tracking-wider text-white">TRACE<span className="text-cyan-400">GRID</span></h1>
+        <h1 className="hidden md:block text-[15px] font-bold tracking-[0.08em] text-white">TRACE<span className="text-[#8b5cf6]">GRID</span></h1>
       </div>
 
-      <div className="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-1">
+      <nav aria-label="TraceGrid" className="flex-1 overflow-y-auto py-[14px] px-[10px] flex flex-col gap-1">
+        <p className="hidden md:block mx-2 mt-1 mb-2.5 font-mono text-[8px] tracking-[0.16em] text-[#626272]">WORKSPACE</p>
         {items.map((item) => (
           <Link
             key={item.path}
@@ -39,20 +40,20 @@ const Sidebar = ({ userMenu, accountRole = 'user' }) => {
             aria-label={item.label}
             aria-current={pathname === item.path ? 'page' : undefined}
             className={`
-              flex items-center justify-center md:justify-start gap-3 px-1 md:px-3 py-2.5 rounded-lg transition-all duration-200
+              flex items-center justify-center md:justify-start gap-[10px] px-1 md:px-[10px] py-[9px] rounded-lg border text-[13px] transition-colors duration-200
               ${pathname === item.path
-                ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20'
-                : 'text-slate-400 hover:bg-white/5 hover:text-slate-200 border border-transparent'}
+                ? 'text-[#e7e7ef] border-[rgba(139,92,246,0.35)] bg-[rgba(139,92,246,0.12)]'
+                : 'text-[#8d8d9b] border-transparent hover:text-[#e7e7ef] hover:border-[rgba(139,92,246,0.35)] hover:bg-[rgba(139,92,246,0.12)]'}
             `}
           >
-            <SafeIcon name={item.icon} size={18} />
-            <span className="hidden md:inline text-sm font-medium">{item.label}</span>
+            <SafeIcon name={item.icon} size={16} />
+            <span className="hidden md:inline">{item.label}</span>
           </Link>
         ))}
-      </div>
+      </nav>
 
-      {userMenu && <div className="border-t border-white/5 px-4 py-3">{userMenu}</div>}
-      <div className="hidden md:flex p-4 border-t border-white/5 text-xs text-slate-500 items-center justify-between">
+      {userMenu && <div className="border-t border-[#252530] px-4 py-3">{userMenu}</div>}
+      <div className="hidden md:flex gap-2 p-4 border-t border-[#252530] font-mono text-[9px] tracking-[0.06em] uppercase whitespace-nowrap text-[#626272] items-center justify-between">
         <span>TraceGrid</span>
         <span>Authorized workspace</span>
       </div>

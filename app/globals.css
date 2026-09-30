@@ -11,44 +11,44 @@ nextjs-portal { display: none !important; }
 :root,
 .dark {
   color-scheme: dark;
-  --background: oklch(0.105 0.008 275);
-  --foreground: oklch(0.94 0.004 275);
-  --card: oklch(0.15 0.008 275);
-  --card-foreground: oklch(0.94 0.004 275);
-  --popover: oklch(0.16 0.009 275);
-  --popover-foreground: oklch(0.94 0.004 275);
-  --primary: oklch(0.57 0.22 292);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.2 0.01 275);
-  --secondary-foreground: oklch(0.9 0.004 275);
-  --muted: oklch(0.19 0.008 275);
-  --muted-foreground: oklch(0.58 0.01 275);
-  --accent: oklch(0.24 0.035 292);
-  --accent-foreground: oklch(0.94 0.02 292);
-  --destructive: oklch(0.55 0.21 26);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.25 0.01 275 / 72%);
-  --input: oklch(0.24 0.01 275);
-  --ring: oklch(0.57 0.2 292);
+  --background: #07070b;
+  --foreground: #f2f2f7;
+  --card: #0e0e14;
+  --card-foreground: #f2f2f7;
+  --popover: #111118;
+  --popover-foreground: #f2f2f7;
+  --primary: #4f2aa8;
+  --primary-foreground: #ffffff;
+  --secondary: #17171f;
+  --secondary-foreground: #e2e2ea;
+  --muted: #17171f;
+  --muted-foreground: #8d8d9b;
+  --accent: #211632;
+  --accent-foreground: #cbb5fa;
+  --destructive: #ff466d;
+  --destructive-foreground: #ffffff;
+  --border: #252530;
+  --input: #30303a;
+  --ring: #8b5cf6;
   --chart-1: oklch(0.58 0.2 255);
   --chart-2: oklch(0.58 0.22 292);
   --chart-3: oklch(0.62 0.14 185);
   --chart-4: oklch(0.72 0.16 73);
   --chart-5: oklch(0.62 0.2 29);
   --radius: 0.375rem;
-  --sidebar: oklch(0.12 0.008 275);
-  --sidebar-foreground: oklch(0.9 0.004 275);
-  --sidebar-primary: oklch(0.57 0.22 292);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.2 0.02 292);
-  --sidebar-accent-foreground: oklch(0.94 0.02 292);
-  --sidebar-border: oklch(0.25 0.01 275 / 72%);
-  --sidebar-ring: oklch(0.57 0.2 292);
+  --sidebar: #0a0a0f;
+  --sidebar-foreground: #e7e7ef;
+  --sidebar-primary: #4f2aa8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(139, 92, 246, 0.12);
+  --sidebar-accent-foreground: #e7e7ef;
+  --sidebar-border: #252530;
+  --sidebar-ring: #8b5cf6;
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -77,7 +77,9 @@ nextjs-portal { display: none !important; }
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.875rem;
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -99,22 +101,24 @@ nextjs-portal { display: none !important; }
 
 /* Preserve existing layout utilities while applying the reference TraceGrid palette. */
 @theme {
-  --color-navy-800: #101116;
-  --color-navy-900: #0b0c10;
-  --color-navy-950: #08090d;
-  --color-charcoal-800: #22232b;
-  --color-charcoal-900: #111217;
+  --color-navy-800: #0e0e14;
+  --color-navy-900: #0a0a0f;
+  --color-navy-950: #07070b;
+  --color-charcoal-800: #1e1e27;
+  --color-charcoal-900: #111118;
   --color-slate-50: #fafafa;
-  --color-slate-100: #f4f4f5;
-  --color-slate-200: #e4e4e7;
-  --color-slate-300: #d4d4d8;
-  --color-slate-400: #a1a1aa;
-  --color-slate-500: #71717a;
-  --color-slate-600: #52525b;
-  --color-slate-700: #30313a;
-  --color-slate-800: #1a1b22;
-  --color-slate-900: #101116;
-  --color-slate-950: #08090d;
+  --color-slate-100: #f2f2f7;
+  --color-slate-200: #e2e2ea;
+  --color-slate-300: #c8c8d2;
+  --color-slate-400: #9a9aaa;
+  --color-slate-500: #777789;
+  --color-slate-600: #4b4b5a;
+  --color-slate-700: #30303a;
+  --color-slate-800: #1e1e27;
+  --color-slate-900: #0e0e14;
+  --color-slate-950: #07070b;
+  --color-violet-600: #4f2aa8;
+  --color-violet-700: #3f2286;
   --color-cyan-50: #f5f3ff;
   --color-cyan-100: #ede9fe;
   --color-cyan-200: #ddd6fe;
@@ -131,7 +135,7 @@ nextjs-portal { display: none !important; }
   --color-purple-400: #c084fc;
   --color-purple-500: #a855f7;
   --color-purple-glow: rgba(192, 132, 252, 0.15);
-  --color-green-400: #4ade80;
+  --color-green-400: #47f28f;
   --color-green-500: #22c55e;
   --color-emerald-300: #6ee7b7;
   --color-emerald-400: #34d399;
@@ -148,12 +152,14 @@ nextjs-portal { display: none !important; }
   --color-amber-500: #f59e0b;
   --color-amber-950: #451a03;
   --background-image-gradient-radial: radial-gradient(var(--tw-gradient-stops));
-  --background-image-glass: linear-gradient(180deg, rgba(26, 27, 34, 0.4) 0%, rgba(16, 17, 22, 0.4) 100%);
+  --background-image-glass: linear-gradient(150deg, rgba(18, 18, 26, 0.97) 0%, rgba(11, 11, 16, 0.98) 100%);
 }
 
 @layer utilities {
   .glass-panel {
-    @apply bg-slate-900/40 backdrop-blur-md border border-white/10 shadow-xl;
+    border: 1px solid #252530;
+    background: linear-gradient(150deg, rgba(18, 18, 26, 0.97), rgba(11, 11, 16, 0.98));
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.18);
   }
 
   .text-glow {
@@ -163,9 +169,12 @@ nextjs-portal { display: none !important; }
 
 @layer base {
   body {
-    background-image:
-      radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.05) 0%, transparent 50%),
-      radial-gradient(circle at 100% 100%, rgba(192, 132, 252, 0.05) 0%, transparent 50%);
+    background-image: radial-gradient(circle at 38% -10%, rgba(94, 45, 180, 0.15), transparent 30%);
+  }
+
+  ::selection {
+    color: #ffffff;
+    background: #6335b8;
   }
 
   /* Preserve the original input placeholders and control affordances. */
@@ -192,4 +201,32 @@ nextjs-portal { display: none !important; }
   ::-webkit-scrollbar-thumb:hover {
     @apply bg-slate-600;
   }
+}
+
+/* Kept outside @layer so these override Tailwind utilities on page markup. */
+.tg-shell {
+  background: radial-gradient(circle at 38% -10%, rgba(94, 45, 180, 0.15), transparent 30%), #07070b;
+}
+
+/* The workspace view strip renders above the shell, so the shell takes the remaining height instead of a full viewport. */
+body:has(.tg-shell) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+body:has(.tg-shell) > .tg-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.tg-page h1 {
+  font-size: 1.625rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.tg-shell .uppercase {
+  font-family: var(--font-mono);
 }
