@@ -92,7 +92,7 @@ export function createAdapters(options: {
         if (sanitize(tool.name, secrets) !== tool.name) throw new RuntimeFailure("tool_unavailable", "The remote tool catalog contains credential data.");
         const inputSchema = sanitizeInputSchema(tool.inputSchema, secrets) as JsonObject;
         let available = digest(inputSchema) === digest(tool.inputSchema);
-        if (equiblesConnection(connection) && (tool.annotations?.readOnlyHint !== true || tool.annotations?.destructiveHint === true)) available = false;
+        if ((equiblesConnection(connection) || reviewedResearchProvider(connection) === 'newzai') && (tool.annotations?.readOnlyHint !== true || tool.annotations?.destructiveHint === true)) available = false;
         try { compileInputContract(inputSchema); } catch { available = false; }
         if (providerAppToolBlocked(connection.providerId, tool.name, `${tool.title ?? ''} ${tool.description ?? ''}`)) available = false;
         const title = String(sanitize(tool.title ?? tool.name, secrets)).slice(0, 160);
