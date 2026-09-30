@@ -1,14 +1,14 @@
 # Mandatory agent learning
 
-All mission execution paths use mandatory learning: stored MCP/API/managed-tool tasks, harmless tests, Mission Conductor plan/briefing generation, and the Mission Conductor's per-agent definition, reasoning, validation and QA stages. Intake preparation defers its learning to mission planning; see [Intake](#intake). Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block dispatch. There is no disable switch.
+Learning starts at agent assignment, after the owner accepts the plan. From then on every execution path uses mandatory learning: stored MCP/API/managed-tool tasks, harmless tests, briefing generation, and the Mission Conductor's per-agent definition, reasoning, validation and QA stages. Nothing before it references learning; see [Before agent assignment](#before-agent-assignment). Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block dispatch. There is no disable switch.
 
-## Intake
+## Before agent assignment
 
-Intake preparation (source review, chat review, cues, prompt and optimize) does not read or publish learning, so it does not wait on the learning tables or block on recorded failures. Each intake run records a review receipt marked deferred to mission execution, and generation accepts that receipt only for intake.
+Intake (source review, chat review, cues, prompt, optimize and source recovery), mission launch, planning and plan review reference no learning. They read no Success or Failure records, apply no saved learning revision, put no learning into a prompt, save nothing to the learning tables and never block on a recorded failure or unavailable learning storage. Each of these runs records a review receipt marked deferred to mission execution; only intake generation, planning and plan review accept that receipt.
 
-Each intake outcome is still recorded in the journal as pending learning, one record per intake method, so repeated preparation does not grow the journal. The learning review starts once mission execution has started: when that user's mission reaches its first Mission Conductor stage, those records are saved to the learning tables, and the Mission Conductor's full review of its Success and Failure tables then runs and includes them. The all-agent review after plan acceptance includes them too.
+Their outcomes are still recorded in the journal as pending learning. Intake keeps one record per intake method, so repeated preparation does not grow the journal. When the owner accepts the plan, agent assignment saves that user's pending outcomes to the learning tables. The full all-agent review then runs while the assigned agents are defined and includes them, and every later definition, task and tool run keeps its own mandatory review.
 
-Only a stage of the same user's mission saves that user's intake records. The learning storage accepts them from a mission handler only while one of that user's missions is under way. Other saves, including tool and source-retrieval runs and the administrator's learning tables view, leave intake records waiting.
+Only agent assignment for the same user's mission saves that user's pending outcomes. The learning storage accepts intake outcomes from a mission handler only while one of that user's missions is under way. Other saves, including tool completions and the administrator's learning tables view, leave them waiting.
 
 ## Storage and methodology identity
 
@@ -22,11 +22,11 @@ Method fingerprints normalize whitespace, case and object-key order. They exclud
 
 Ordinary agents read only their own table pair, selected from the server's stored task identity. Workers cannot browse the administrator registry or learning API. Administrator UI access to all agents does not grant workers cross-agent knowledge.
 
-Mission Conductor reviews all pairs and retains its own assignment-method outcomes for specialist executions. Its plan/briefing generation receives historical outcomes as context to improve analysis and tasking. Specialists never receive conductor history or another agent's memory. Tools only receive the assigned operation and arguments; memory does not authorize additional actions.
+Mission Conductor reviews all pairs and retains its own assignment-method outcomes for specialist executions. From agent assignment on, it receives historical outcomes as context for definitions, tasking and briefings; planning and plan review do not. Specialists never receive conductor history or another agent's memory. Tools only receive the assigned operation and arguments; memory does not authorize additional actions.
 
 Both tables are paginated in full before execution, without a recent-history cutoff. Persisted review receipts record time, counts, repository hash, matched success and addressed failures. Full records are passed to the execution context but are not duplicated into every journal snapshot. Immediately before a tool dispatch, the runtime repeats authorization and learning review. Exact previously failed methods are blocked, even if they also succeeded. Related failures require changed procedure/configuration/contract, a reason, and all relevant failure keys. The Success & Failure tab provides the revision form.
 
-New agents must have their table pair provisioned before they can run. Mission Conductor performs plan/briefing generation and also runs scoped specialist cognition and QA with per-run AxiomForge definitions. Conductor storage authorization remains distinct from administrator identity, and its learning reads are explicitly scoped to the assigned agent. There is no background autonomous mission scheduler.
+New agents must have their table pair provisioned before they can run. Mission Conductor performs planning and briefing generation and also runs scoped specialist cognition and QA with per-run AxiomForge definitions. Conductor storage authorization remains distinct from administrator identity, and its learning reads are explicitly scoped to the assigned agent. There is no background autonomous mission scheduler.
 
 ## Atomic outcomes and recovery
 
