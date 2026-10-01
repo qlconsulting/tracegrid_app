@@ -21,6 +21,8 @@ export function progressiveIntake(mission:Mission):Mission {
   else preview={...preview,descriptors:emptyCues(),count:0,suggestions:Object.fromEntries(prefillFields.map(field=>[field,null])) as SourceReview['suggestions']};
   const filled=applySourcePrefill(mission,preview,'');const {sourceReview:_review,sourceReviewId:_id,...intake}=filled.intake!;next={...filled,intake:{...intake,sourcePreview:preview}};
  }
- if(!mission.intake?.qualification&&requestSuggestionText(next).trim().length>=10){const reviewed=groundQualification({descriptors:emptyCues(),objective:null,objectiveQuote:null,answer:'',chatUpdates:{suggestions:{}}},next);next=applyChatPrefill(next,reviewed.chatUpdates);}
+ // Once the Conductor has answered the latest message, its reply owns those fields; literal previews resume when the person types again.
+ const answered=!mission.intake?.draft?.trim()&&mission.intake?.messages?.at(-1)?.role==='assistant';
+ if(!mission.intake?.qualification&&!answered&&requestSuggestionText(next).trim().length>=10){const reviewed=groundQualification({descriptors:emptyCues(),objective:null,objectiveQuote:null,answer:'',chatUpdates:{suggestions:{}}},next);next=applyChatPrefill(next,reviewed.chatUpdates);}
  return next;
 }
