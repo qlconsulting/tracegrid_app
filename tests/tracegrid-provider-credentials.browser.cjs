@@ -27,12 +27,15 @@ const item = (id, name, status) => ({ id, name, kind: 'mcp', description: 'Contr
    await apollo.getByText('Key supplied', { exact: true }).waitFor(); assert(await apollo.getByRole('button', { name: 'Test connection' }).isEnabled());
    await apollo.getByText('Connection: Not configured', { exact: true }).waitFor();
    await page.getByRole('button', { name: 'Credentials supplied · 2', exact: true }).click(); assert.equal(await page.getByRole('region', { name: 'World Monitor MCP', exact: true }).count(), 0);
+   await page.getByRole('combobox', { name: 'Available connection', exact: true }).selectOption('govinfo-mcp');
    await page.getByRole('region', { name: 'GovInfo MCP', exact: true }).getByText(/GOV_INFO_API_KEY is granted/).waitFor();
    await page.getByRole('button', { name: 'Credentials needed · 2', exact: true }).click();
+   await page.getByRole('combobox', { name: 'Available connection', exact: true }).selectOption('localtry-mcp');
    await page.getByRole('region', { name: 'LocalTry MCP', exact: true }).getByText(/These do not replace the separate access token/).waitFor();
    await page.getByRole('button', { name: 'No key needed · 1', exact: true }).click(); await page.getByText('No secret required', { exact: true }).waitFor();
    await page.getByRole('button', { name: 'Runtime update needed · 1', exact: true }).click(); assert(await page.getByRole('region', { name: 'Pearch MCP', exact: true }).getByRole('button', { name: 'Test connection' }).isDisabled());
    await page.getByRole('button', { name: 'All connections · 6', exact: true }).click();
+   await page.getByRole('combobox', { name: 'Available connection', exact: true }).selectOption('apollo-mcp');
    phase = 2; await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await apollo.getByText('Secret required', { exact: true }).waitFor();
    phase = 3; await page.getByRole('button', { name: 'Refresh catalog', exact: true }).click(); await page.getByText('Credential grant metadata is unavailable.', { exact: true }).waitFor(); assert.equal(await page.getByText('Key supplied', { exact: true }).count(), 0);
    phase = 0; await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await apollo.getByText('Secret required', { exact: true }).waitFor(); assert.equal(await page.getByText('Credential grant metadata is unavailable.', { exact: true }).count(), 0);
