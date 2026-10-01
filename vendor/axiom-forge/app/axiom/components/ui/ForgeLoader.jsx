@@ -1,17 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
-const sparks = [
-  { x: -166, y: -92, duration: 1.8, delay: 0.2 },
-  { x: 132, y: -154, duration: 2.1, delay: 0.7 },
-  { x: 186, y: 74, duration: 1.6, delay: 1.1 },
-  { x: 72, y: 178, duration: 2.3, delay: 0.4 },
-  { x: -118, y: 151, duration: 1.9, delay: 1.5 },
-  { x: -191, y: 35, duration: 2.4, delay: 0.9 },
-  { x: 41, y: -188, duration: 1.7, delay: 1.8 },
-  { x: 157, y: 137, duration: 2.2, delay: 0.1 }
-];
-
 const MechanicalGear = ({ 
   size = 100, 
   teeth = 12, 
@@ -137,22 +126,22 @@ export const ForgeLoader = ({ status = "Forging Intelligence", intensity = "stan
         </div>
 
         {/* Energy Sparks */}
-        {sparks.map((spark, i) => (
+        {[...Array(8)].map((_, i) => (
           <motion.div
             key={i}
             className="absolute w-1 h-1 bg-axiom-gold rounded-full blur-[1px]"
             initial={{ opacity: 0, scale: 0 }}
-            animate={{
+            animate={{ 
               opacity: [0, 1, 0],
               scale: [0, 1.5, 0],
-              x: spark.x,
-              y: spark.y
+              x: (Math.random() - 0.5) * 400,
+              y: (Math.random() - 0.5) * 400
             }}
-            transition={{
-              duration: spark.duration,
-              repeat: Infinity,
-              delay: spark.delay,
-              ease: "easeOut"
+            transition={{ 
+              duration: 1.5 + Math.random(), 
+              repeat: Infinity, 
+              delay: Math.random() * 2,
+              ease: "easeOut" 
             }}
           />
         ))}

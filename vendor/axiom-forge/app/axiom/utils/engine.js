@@ -6,8 +6,6 @@
  * Outputs are LOCKED to specific formats and must NOT be simplified or explained.
  */
 
-import { describeAgentGeography } from './geography';
-
 export const generatePrompts = (state, mode = 'prompt') => {
   const isAgentMode = mode === 'agent';
   
@@ -313,7 +311,6 @@ const generateAgentSystemPrompt = (state) => {
   prompt += `Agent Role: ${getDefault(identity?.role, 'Expert Strategic Intelligence Agent')}\n`;
   prompt += `Expertise Level: ${getDefault(identity?.seniority, 'Senior/Principal Level')}\n`;
   prompt += `Domain Specialization: ${getDefault(identity?.domain, 'Strategic Operations & Intelligence Analysis')}\n`;
-  prompt += `Geographic Expertise: ${describeAgentGeography(identity)}\n`;
   
   if (identity?.archetype) {
     prompt += `Professional Archetype: ${identity.archetype}\n`;
@@ -513,7 +510,6 @@ const generateAgentDoctrine = (state) => {
   doc += `This agent operates with a fixed professional identity:\n`;
   doc += `- Role: ${identity?.seniority || 'Senior'} ${identity?.role || 'Strategic Agent'}\n`;
   doc += `- Domain: ${identity?.domain || 'General Strategic Operations'}\n`;
-  doc += `- Geographic Expertise: ${describeAgentGeography(identity)}\n`;
   
   if (identity?.archetype) {
     doc += `- Archetype: ${identity.archetype}\n`;
@@ -648,7 +644,6 @@ const generateAgentSpec = (state) => {
   spec += `[PROFILE]\n`;
   spec += `Agent Type: ${identity?.role || 'Strategic Intelligence Agent'}\n`;
   spec += `Expertise Level: ${identity?.seniority || 'Senior'} in ${identity?.domain || 'general operations'}\n`;
-  spec += `Geographic Expertise: ${describeAgentGeography(identity)}\n`;
   
   if (identity?.archetype) {
     spec += `Archetype: ${identity.archetype}\n`;

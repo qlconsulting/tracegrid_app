@@ -1,4 +1,3 @@
-/* eslint-disable react/no-unescaped-entities */
 import React from 'react';
 import { FiTarget } from 'react-icons/fi';
 import { Input, TextArea, Select } from '../ui/Forms';

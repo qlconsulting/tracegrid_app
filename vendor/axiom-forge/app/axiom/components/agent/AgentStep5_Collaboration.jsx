@@ -1,4 +1,3 @@
-/* eslint-disable react/no-unescaped-entities */
 import React from 'react';
 import { FiUsers } from 'react-icons/fi';
 import { Select, Input } from '../ui/Forms';

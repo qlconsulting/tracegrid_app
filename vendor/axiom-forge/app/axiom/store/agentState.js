@@ -1,5 +1,5 @@
 export const agentInitialState = {
-  // Core Identity (required selections with optional country and refinements)
+  // Core Identity (ALL REQUIRED - STRICT STRUCTURED INTAKE)
   identity: {
     role: '',
     seniority: '',
@@ -133,16 +133,16 @@ export const regions = [
   { value: 'Global/Multi-Regional', label: 'Global / Multi-Regional' }
 ];
 
-// Countries (optional refinement; empty value covers the entire region)
+// Countries (REQUIRED FIELD - Cascaded from Region)
 export const countriesByRegion = {
   'North America': [
-    { value: '', label: 'Entire Region / No Specific Country' },
+    { value: '', label: '-- Select Country --' },
     { value: 'United States', label: 'United States' },
     { value: 'Canada', label: 'Canada' },
     { value: 'Mexico', label: 'Mexico' }
   ],
   'Europe': [
-    { value: '', label: 'Entire Region / No Specific Country' },
+    { value: '', label: '-- Select Country --' },
     { value: 'United Kingdom', label: 'United Kingdom' },
     { value: 'Germany', label: 'Germany' },
     { value: 'France', label: 'France' },
@@ -153,7 +153,7 @@ export const countriesByRegion = {
     { value: 'Other Europe', label: 'Other European Country' }
   ],
   'Asia-Pacific': [
-    { value: '', label: 'Entire Region / No Specific Country' },
+    { value: '', label: '-- Select Country --' },
     { value: 'Japan', label: 'Japan' },
     { value: 'South Korea', label: 'South Korea' },
     { value: 'Australia', label: 'Australia' },
@@ -164,7 +164,7 @@ export const countriesByRegion = {
     { value: 'Other Asia-Pacific', label: 'Other Asia-Pacific Country' }
   ],
   'Middle East': [
-    { value: '', label: 'Entire Region / No Specific Country' },
+    { value: '', label: '-- Select Country --' },
     { value: 'Israel', label: 'Israel' },
     { value: 'Saudi Arabia', label: 'Saudi Arabia' },
     { value: 'United Arab Emirates', label: 'United Arab Emirates' },
@@ -173,7 +173,7 @@ export const countriesByRegion = {
     { value: 'Other Middle East', label: 'Other Middle East Country' }
   ],
   'Africa': [
-    { value: '', label: 'Entire Region / No Specific Country' },
+    { value: '', label: '-- Select Country --' },
     { value: 'Egypt', label: 'Egypt' },
     { value: 'South Africa', label: 'South Africa' },
     { value: 'Kenya', label: 'Kenya' },
@@ -181,7 +181,7 @@ export const countriesByRegion = {
     { value: 'Other Africa', label: 'Other African Country' }
   ],
   'Latin America': [
-    { value: '', label: 'Entire Region / No Specific Country' },
+    { value: '', label: '-- Select Country --' },
     { value: 'Brazil', label: 'Brazil' },
     { value: 'Colombia', label: 'Colombia' },
     { value: 'Argentina', label: 'Argentina' },
@@ -189,7 +189,7 @@ export const countriesByRegion = {
     { value: 'Other Latin America', label: 'Other Latin American Country' }
   ],
   'Global/Multi-Regional': [
-    { value: '', label: 'Global / No Specific Country' }
+    { value: 'Global', label: 'Global / No Specific Country' }
   ]
 };
 

@@ -2,7 +2,7 @@ import nextConfig from "eslint-config-next/core-web-vitals";
 
 export default [
   ...nextConfig,
-  { ignores: [".next/**", "out/**", "build/**", "components/ui/**"] },
+  { ignores: [".next/**", "out/**", "build/**", "components/ui/**", "vendor/**"] },
   {
     rules: {
       "react-hooks/set-state-in-effect": "off",

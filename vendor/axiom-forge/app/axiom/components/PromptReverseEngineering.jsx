@@ -1,13 +1,10 @@
-/* eslint-disable react/no-unescaped-entities */
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { toast } from 'sonner';
 import { FiCpu, FiTarget, FiBox, FiUsers, FiSearch, FiZap, FiActivity, FiLayers, FiFileText, FiShield, FiArrowRight } from 'react-icons/fi';
 import { TextArea, Select, Toggle } from './ui/Forms';
 import { SafetyWarning } from './ui/SafetyWarning';
 import { ReportLogo } from './ui/ReportLogo';
 import { reverseEngineerPrompt } from '../utils/reverseEngine';
-import { callTeableAi } from '../utils/teableAi';
 
 const InfoCard = ({ icon: Icon, title, value, subValue }) => (
   <div className="p-6 rounded-xl bg-axiom-charcoal/40 border border-white/5 group hover:border-axiom-gold/20 transition-all duration-500">
@@ -33,23 +30,13 @@ export const PromptReverseEngineering = ({ onSendToGenerator }) => {
     includeRebuilt: true
   });
 
-  const handleProcess = async () => {
+  const handleProcess = () => {
     setIsProcessing(true);
-
-    try {
-      const data = await callTeableAi({
-        action: 'reverse',
-        promptText,
-        settings
-      });
+    setTimeout(() => {
+      const data = reverseEngineerPrompt(promptText, settings);
       setResult(data);
-    } catch (error) {
-      console.error('Axiom Forge reverse engineering failed:', error);
-      toast.warning('Axiom Forge is temporarily unavailable. A local fallback was used.');
-      setResult(reverseEngineerPrompt(promptText, settings));
-    } finally {
       setIsProcessing(false);
-    }
+    }, 2000);
   };
 
   return (
@@ -96,7 +83,7 @@ export const PromptReverseEngineering = ({ onSendToGenerator }) => {
             disabled={!promptText || isProcessing}
             className="btn-forge-active w-full flex justify-center items-center gap-6 disabled:opacity-20"
           >
-            {isProcessing ? 'Axiom Forge Deconstructing...' : 'Infer with Axiom Forge'}
+            {isProcessing ? 'Deconstructing...' : 'Infer Prompt Structure'}
             <FiLayers className={isProcessing ? 'animate-spin' : ''} />
           </button>
         </div>
@@ -113,7 +100,7 @@ export const PromptReverseEngineering = ({ onSendToGenerator }) => {
                 <FiSearch className="absolute inset-0 m-auto text-axiom-gold w-8 h-8 animate-pulse" />
               </div>
               <h3 className="text-axiom-gold text-xs font-black uppercase tracking-[0.4em]">Extracting Logic Gates</h3>
-              <p className="mt-4 text-[10px] font-mono text-slate-500 uppercase tracking-widest italic">Axiom Forge mapping tokens to framework specifications...</p>
+              <p className="mt-4 text-[10px] font-mono text-slate-500 uppercase tracking-widest italic">Mapping tokens to framework specifications...</p>
             </motion.div>
           ) : result ? (
             <motion.div key="result" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-16 pb-20">

@@ -1,5 +1,4 @@
-/* eslint-disable react/no-unescaped-entities */
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { FiCpu, FiAlertCircle, FiGlobe, FiTarget, FiUsers } from 'react-icons/fi';
 import { Select, TextArea } from '../ui/Forms';
 import { 
@@ -17,9 +16,21 @@ import {
 import { SafetyWarning } from '../ui/SafetyWarning';
 
 export const AgentStep1_Identity = ({ data, update }) => {
-  const availableCountries = countriesByRegion[data.identity.region] || [
-    { value: '', label: '-- Select Region First --' }
-  ];
+  const [availableCountries, setAvailableCountries] = useState([]);
+
+  // Update available countries when region changes
+  useEffect(() => {
+    if (data.identity.region && countriesByRegion[data.identity.region]) {
+      setAvailableCountries(countriesByRegion[data.identity.region]);
+      // Reset country if region changes
+      if (data.identity.country && !countriesByRegion[data.identity.region].find(c => c.value === data.identity.country)) {
+        update('identity', { country: '' });
+      }
+    } else {
+      setAvailableCountries([{ value: '', label: '-- Select Region First --' }]);
+      update('identity', { country: '' });
+    }
+  }, [data.identity.region]);
 
   return (
     <div className="space-y-8">
@@ -42,8 +53,9 @@ export const AgentStep1_Identity = ({ data, update }) => {
         <div>
           <p className="text-xs font-bold text-red-400 mb-1">STRICT STRUCTURED INTAKE REQUIRED</p>
           <p className="text-[11px] text-red-300 leading-relaxed">
-            Complete the fields marked Required using the available selections. Country is optional: choose one only to narrow the agent's geographic expertise.
-            Auto-generation is not available on this foundational page.
+            Agent Generator uses strict structured intake. All fields on this page are REQUIRED and must be completed using selectable options only. 
+            Auto-generation is not available on this foundational page. The system will automatically infer language, cultural context, 
+            and regional communication norms based on your selections.
           </p>
         </div>
       </div>
@@ -129,14 +141,15 @@ export const AgentStep1_Identity = ({ data, update }) => {
             label="Region"
             options={regions}
             value={data.identity.region}
-            onChange={e => update('identity', { region: e.target.value, country: '' })}
+            onChange={e => update('identity', { region: e.target.value })}
             required
           />
           <Select
-            label="Country (Optional)"
+            label="Country"
             options={availableCountries}
-            value={data.identity.country === 'Global' ? '' : data.identity.country}
+            value={data.identity.country}
             onChange={e => update('identity', { country: e.target.value })}
+            required
             disabled={!data.identity.region}
           />
         </div>
@@ -144,9 +157,9 @@ export const AgentStep1_Identity = ({ data, update }) => {
         <div className="p-4 rounded-lg bg-axiom-gold/5 border border-axiom-gold/10 flex gap-3 items-start">
           <div className="text-axiom-gold text-xs">ℹ️</div>
           <p className="text-[10px] text-slate-500 font-mono leading-relaxed">
-            <strong className="text-axiom-gold">Geographic Expertise:</strong> Without a country selection, the agent covers the entire selected region.
-            Global / Multi-Regional means worldwide coverage. Choose a country only for country-specific expertise;
-            language and cultural context should reflect the relevant location within that scope.
+            <strong className="text-axiom-gold">Automatic Inference:</strong> The system will automatically infer primary language, 
+            cultural communication norms, and regional context based on your region and country selections. You do not need to manually 
+            specify these attributes.
           </p>
         </div>
       </div>
@@ -199,8 +212,9 @@ export const AgentStep1_Identity = ({ data, update }) => {
       <div className="p-6 rounded-xl bg-axiom-gold/5 border border-axiom-gold/10 flex gap-4 items-start">
         <div className="text-axiom-gold text-xs">💡</div>
         <p className="text-[11px] text-slate-500 font-serif italic leading-relaxed">
-          <strong className="text-axiom-gold">Structured Intake:</strong> Complete the required identity selections to establish the agent's professional and geographic scope.
-          Country and the advanced refinements are optional.
+          <strong className="text-axiom-gold">Strict Structured Intake:</strong> Agent Generator requires all core identity fields 
+          to be completed using predefined selections. This ensures deterministic agent construction and enables the system to 
+          intelligently infer cultural, linguistic, and operational context based on your selections.
         </p>
       </div>
     </div>
