@@ -10,7 +10,9 @@ import { pathToFileURL } from 'node:url';
 export const NETLIFY_SITE_ID = 'e8e3fff3-1a3e-4d49-bed4-792a78266442';
 const TRACEGRID_APP_ID = 'appbZgHbvZ5bQ0pmIeb';
 const CONTEXTS = ['production', 'deploy-preview', 'branch-deploy'];
-const SCOPES = ['builds', 'functions', 'runtime'];
+// Runtime and functions only. Provider secrets are not needed to build the app, and injecting
+// them into the build environment made the production build exit before it could publish.
+const SCOPES = ['functions', 'runtime'];
 // Teable injects AI access separately from granted secrets.
 const PLATFORM_VARIABLES = ['TEABLE_AI_API_KEY', 'TEABLE_AI_API_BASE_URL'];
 // Netlify keeps its own Teable connection settings, and the Netlify token stays in Teable.
