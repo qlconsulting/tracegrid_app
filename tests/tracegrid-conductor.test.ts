@@ -127,7 +127,7 @@ test('a conductor caller identity never becomes an administrator or gains config
 test('missing tools and translation bindings produce explicit blocked stages without generated fallback',async()=>{
   for(const mode of ['tools','translation']){const env=environment();if(mode==='tools')env.db.state.tools=[];
     const mission=mode==='translation'?{...input,missionRequest:{...input.missionRequest,searchScope:{...input.missionRequest.searchScope!,output:{mode:'translated' as const,language:'es' as const}}}}:input;
-    const run=await env.service.submit(caller,randomUUID(),digest(mission),mission);assert.equal(run.status,'blocked');assert(run.stages.some(stage=>stage.status==='blocked'));assert.equal(run.result,undefined);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),mode==='tools'?/tool/:/translation/i);
+    const run=await env.service.submit(caller,randomUUID(),digest(mission),mission);assert.equal(run.status,'blocked');assert(run.stages.some(stage=>stage.status==='blocked'));assert.equal(run.result,undefined);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),mode==='tools'?/source route/:/translation/i);
   }
 });
 
@@ -148,8 +148,9 @@ test('unavailable learning storage never holds up a mission; the ended mission r
   assert.equal(run.status,'planning','planning completes without the learning tables');assert.equal(env.calls,0);assert(env.generations.some(item=>item.phase==='plan'));assert.deepEqual(env.db.learning.reads,[]);
   const service=interactive(env),review=(await service.view(localCaller,run.id)).planReview!;
   await env.store.conductorAcceptPlan(localCaller,run.id,randomUUID(),review.revision,review.digest,administrator);
-  let view=await service.view(localCaller,run.id);for(let n=0;n<40&&!view.lifecycle?.ended;n++)view=await service.advance(localCaller,run.id,randomUUID());
+  let view=await service.view(localCaller,run.id);for(let n=0;n<60&&!view.lifecycle?.ended;n++)view=await service.advance(localCaller,run.id,randomUUID());
   assert(view.lifecycle?.ended,'the mission ran to its end');assert(env.calls>0,'agents executed without the learning tables');assert.equal(view.learning.status,'failed','post-mission learning records the storage failure');
+  const count=env.generations.length;await service.advance(localCaller,run.id,randomUUID());assert.equal(env.generations.length,count,'an ended mission replays nothing');
 });
 
 test('a planner can report missing collection tools without inventing a task',async()=>{
@@ -326,7 +327,7 @@ test('a failed collector whose other tools are all planned retries on a tool the
   const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id==='alternate-14')throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
   env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));
   assert.deepEqual(calls.slice(0,16),[first.id,...Array.from({length:14},(_,index)=>`alternate-${String(index+1).padStart(2,'0')}`),'alternate-15'],'the plan runs 15 tools, and the retry takes the one tool it had not planned');
-  assert.equal(view.recoveryActions[0].nextAction,'Run the same collector again with a different reviewed tool.');
+  assert.equal(view.recoveryActions[0].nextAction,'Run the same collector again with a different reviewed source route.');
 });
 
 test('unknown-effect tasks pause with exact arguments and require bound approval before collection',async()=>{
@@ -373,7 +374,7 @@ test('failed QA and empty provider metadata never produce a completed standalone
   const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'blocked');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
 });
 
-test('historical AxiomForge definition failures never block a new definition during a mission',async()=>{
+test('historical definition failures and retired endpoint checks never block a new definition during a mission',async()=>{
  for(const scenario of ['ready','unavailable','unknown-failure']){
   const env=environment();env.clients.preflight=async()=>[];
   const failure={key:'17d6e0b8acec923719f7c39a82097adf21b3397f4523b1af1b3bf63d05538ec8',agentId:'a6',sourceAgentId:'a6',outcome:'failure' as const,method:{family:'conductor:specify',approach:'Historical definition',steps:[],validation:[],contract:{phase:'specify',version:4},configurationDigest:'historical',parameterShape:{},revisionReason:'',addressesFailures:[]},runId:'historical',taskId:'historical',missionId:'historical',recordedAt:'2026-09-23T20:41:45.100Z',result:scenario==='unknown-failure'?'Unknown generation outcome':'AxiomForge’s agent API is not available. Restore its standalone app and authenticated agent route before generating specifications.',lesson:'Check the standalone API.',status:'failed'};
@@ -386,6 +387,7 @@ test('historical AxiomForge definition failures never block a new definition dur
   assert.equal(env.generations.filter(item=>item.agentId==='a6'&&item.phase==='specify').length,1);
   assert.equal(preflights,0,'no stage consults failure learning to choose a revision');
   assert.deepEqual(env.learning.entries.find(item=>item.key===failure.key),failure,'the historical record is retained');
+  assert.equal(env.calls,1);
  }
 });
 
@@ -626,7 +628,7 @@ test('accepted definition recovery preserves acceptance and completed cognition 
   env.clients.preflight=async()=>[];
   const resumed=await env.service.resumeDefinitions(localCaller,env.id,command,revision,administrator);assert.equal(resumed.execution,'ready');assert.deepEqual(resumed.planReview,accepted);assert.equal(env.generations.length,generations);assert.deepEqual(env.db.state.cognitiveRuns,receipts);assert.equal(env.db.state.workspace.activeMissionId,env.id);
   const version=env.db.rows.length;await env.service.resumeDefinitions(localCaller,env.id,command,revision,administrator);assert.equal(env.db.rows.length,version);
-  await env.service.advance(localCaller,env.id,randomUUID());assert.equal(env.generations.length,generations+1);assert.equal(env.generations.at(-1)?.agentId,'a6');assert.equal(env.calls,0);assert.deepEqual(env.db.state.conductorRuns![0].workflow!.review,accepted);
+  await env.service.advance(localCaller,env.id,randomUUID());assert.equal(env.generations.length,generations+1);assert.equal(env.generations.at(-1)?.agentId,'agent-1');assert.equal(env.calls,0);assert.deepEqual(env.db.state.conductorRuns![0].workflow!.review,accepted);
  }
 });
 

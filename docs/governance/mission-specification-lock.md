@@ -20,9 +20,17 @@ This written request authorizes the scoped implementation, tests and correspondi
 10. Mission owners can read their saved generated outputs in the Agents side panel, including non-administrator owners. This explicit display does not expose private foundation bodies, credentials, provider account information or general administrator diagnostics. Standard Conductor output remains a public receipt referring to its protected foundation.
 11. Later owner-directed plan changes retain existing authority. Frozen human selections remain recorded as accepted; specialist task-specific fields can be prepared for the revised requirements through the existing planning workflow. No frozen output is silently edited.
 
+12. After separate collection-plan acceptance, approved idle steps are scheduled independently of the browser. Navigation, unmounting, reload and status GET do not execute, pause, cancel or reset work. An explicit owner cancellation stops new steps; known failures, uncertain operations and required authorization still retain their real state.
+13. The initial group includes every selected collector, signal monitor and entity-discovery/research agent necessary for this mission. All are prepared first, then each receives its first collection assignment before repeat searches or discovered-source work. Receiving-agent preparation may overlap actual authorized collection. A failed receiver generation is saved, never silently regenerated. Applied manual inheritance remains exact.
+14. Validation, artifact extraction, individual quality reviews and final Conductor review use saved bounded steps. Manual specialist tailoring is saved before its separate generation call. These checkpoints preserve evidence and review identities without loosening completion criteria or replaying unknown operations.
+15. User-facing plans are concise and conceptual, including in the normal administrator mission view. Exact internal assignments, tool bindings, grants and approval digests remain authoritative. Mission questions use a separate owner-bound reservation and complete intake accounting; they can explain saved progress but cannot accept, change, cancel or advance a mission.
+16. Background requests use a body-bound, short-lived server signature scoped to this app. Every step requires the saved accepted owner, a current enabled directory identity and the original workspace. A scheduled production check can recover an idle missed handoff. Missing execution configuration leaves work queued before any claim and allows later scheduling once configuration is available. Active or uncertain reservations are never cleared by that check. No browser session or credential is stored in the run.
+
 ## Approval ledger
 
-**2026-09-30 — Quintin, learning moves after mission completion:** “Now, refine the code to make all learning take place post mission completion to further speed up the process and remove inhibitors to mission execution. Each mission run will end with learning for all agents.” and “Ensure any governing logic surrounding this is edited to reflect also”. Manual specification, specialist tailoring, assignment, tool execution and every later stage use the deferred receipt; no stage pauses for learning. After the mission ends, its pending outcomes are saved and learning runs for all agents. That learning is claimed before the reply and runs after the reply is sent, so it never delays the mission's last step or the Cancel button. The Mission Console keeps refreshing while it runs, says when it has finished, and offers Retry learning when it has not. This entry records the fingerprint of that combined wiring.
+**2026-09-30 — Quintin, learning moves after mission completion:** “Now, refine the code to make all learning take place post mission completion to further speed up the process and remove inhibitors to mission execution. Each mission run will end with learning for all agents.” and “Ensure any governing logic surrounding this is edited to reflect also”. Manual specification, specialist tailoring, assignment, tool execution and every later stage use the deferred receipt; no stage pauses for learning. After the mission ends, its pending outcomes are saved and learning runs for all agents. Missions finished by the signed background runner learn inside the runner after their final saved step, so no mission stage, page visit or status refresh waits on it. For Cancel, Conclude and Reconcile the review is claimed before the reply and does its work after the reply is sent, so learning never delays those buttons. The runner also advances missions that still carry the earlier learning pause, so their next step releases it. The Mission Console keeps refreshing while learning runs, says when it has finished, and offers Retry learning when it has not. This entry records the fingerprint of that combined wiring.
+
+**2026-09-30 — Quintin, concise plans and continuous execution (request paraphrased):** greatly abbreviate the plan while retaining its information and intent; omit tool identities; start the collection group after acceptance while downstream agents prepare; let approved missions continue when changing pages or refreshing status, without Continue Mission; allow questions during execution; prioritize continuity, speed and accuracy. Quintin further clarified that the initial group includes all collectors, signal monitors and entity-discovery agents assessed as necessary. This authorizes the scoped presentation, scheduling, saved-step, owner/workspace-bound worker, conversation, deployment-wiring and verification changes below, plus matching shared locks and fingerprints. The production schedule runs only after deployment; local artifact and controlled tests are not claims of a deployed completed mission. No login/OAuth implementation, credential replacement, provider activation, foundation rewrite, optimizer change or publication is part of this amendment.
 
 **2026-09-30 — Quintin, learning stays off until after agent execution:** manual specification, specialist tailoring, assignment and tool execution use the deferred receipt. After the assigned agents have executed, the mission saves pending outcomes and the full review includes them. This entry records the fingerprint of that combined wiring.
 
@@ -43,5 +51,24 @@ This written request authorizes the scoped implementation, tests and correspondi
 - `components/tracegrid/AgentSpecificationPanel.tsx`
 - `components/tracegrid/MissionConsole.tsx`
 - `components/tracegrid/pages/AgentOpsCenter.jsx`
+- `lib/tracegrid/conductor/collection-pipeline.ts`
+- `lib/tracegrid/conductor/definition-recovery.ts`
+- `lib/tracegrid/conductor/plan-review-store.ts`
+- `lib/tracegrid/conductor/source-handoff.ts`
+- `lib/tracegrid/conductor/plan-brief.ts`
+- `lib/tracegrid/conductor/background-runner.ts`
+- `lib/tracegrid/conductor/runner-auth.ts`
+- `lib/tracegrid/conductor/runner-runtime.ts`
+- `lib/tracegrid/conductor/question-store.ts`
+- `lib/tracegrid/conductor/question-client.ts`
+- `lib/tracegrid/conductor/scope.ts`
+- `app/api/missions/route.ts`
+- `app/api/missions/worker.json/route.ts`
+- `components/tracegrid/CollectionPlanReview.tsx`
+- `components/tracegrid/MissionQuestions.tsx`
+- `workers/mission-step.ts`
+- `netlify/functions/mission-scheduler.mjs`
+- `scripts/build-mission-worker.mjs`
+- `netlify.toml`
 
 The owner fingerprint test and behavioral suite protect this amendment. The separate native-intake fingerprint records the shared Conductor wiring change. All prior locks remain active.

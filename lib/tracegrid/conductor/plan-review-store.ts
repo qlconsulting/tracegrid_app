@@ -41,7 +41,7 @@ export function createHumanPlanStore(atomic:AtomicStore) {
         if(!checked.tasks.length||checked.blockers.length)throw new RuntimeFailure('approval_required','The proposal has no executable collection tasks. Discuss its gaps before accepting.',409);
         if(digest(review.toolBindings)!==digest(reviewToolBindings(state,checked))||review.analyticAssignment.some(id=>!state.agents.some(agent=>agent.id===id&&agent.enabled)))throw new RuntimeFailure('permission_denied','A proposed tool or specialist changed. Discuss the plan again to refresh the proposal before accepting.',409);
         review.accepted={subject:caller.subject,email:actor.email,at:new Date().toISOString(),digest:review.digest,revision:review.revision,commandId};
-        (flow.reviewCommands??={})[commandId]={digest:bound,status:'completed'};flow.commands.push(commandId);flow.plan=structuredClone(review.plan);flow.analyticAssignment=[...review.analyticAssignment];flow.awaitingPlanApproval=false;flow.step='assign-agents';
+        (flow.reviewCommands??={})[commandId]={digest:bound,status:'completed'};flow.commands.push(commandId);flow.plan=structuredClone(review.plan);flow.analyticAssignment=[...review.analyticAssignment];flow.awaitingPlanApproval=false;flow.pipeline='collection-first/1';flow.step='assign-agents';
         record.run.updatedAt=new Date().toISOString();record.run.stages=record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'completed',detail:`Plan version ${review.revision} explicitly accepted by its owner. Agent tasking may now begin.`}:stage);
         return {value:record};
       });

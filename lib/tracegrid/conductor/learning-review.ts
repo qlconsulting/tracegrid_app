@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { after } from 'next/server';
 import type { Journal } from '../runtime/persistence-types';
 import type { AtomicStore } from '../runtime/durable-store';
 import { POST_MISSION_LEARNING, readLearningScope, type LearningEntry, type LearningRepository } from '../runtime/learning';
@@ -14,13 +13,11 @@ export function broadLearningStatus(record:StoredRun){
  const review=record.learningReview;if(!review&&!record.workflow?.learningPolicy)return {status:'legacy' as const};if(!review||!review.afterMission&&record.workflow?.learningPolicy)return {status:record.lifecycle?.ended?'pending' as const:'deferred' as const};
  const {outcomes:_outcomes,previous:_history,...status}=review;return {...status,status:review.status==='running'&&Date.now()>=Date.parse(review.expiresAt)?'indeterminate' as const:review.status};
 }
-type Defer=(work:()=>Promise<unknown>)=>Promise<void>;
+export type Defer=(work:()=>Promise<unknown>)=>Promise<void>;
 type LearningRunner={conductorRecord(caller:Caller,id:string):Promise<StoredRun>;conductorReviewLearning(caller:Caller,id:string,retry?:boolean,defer?:Defer):Promise<BroadLearningReview>};
-/** Where the request can keep work alive after replying, the work runs once the reply is sent. Elsewhere, such as tests and scripts, it runs before returning. */
-async function afterReply(work:()=>Promise<unknown>){try{after(work);}catch{await work();}}
-/** Every mission run ends with learning for all agents. Its review is claimed before the reply and runs after it, so learning never delays the mission's last step or the Cancel button.
- * The mission result is already saved, so a learning failure stays on its review for an explicit retry. */
-export async function learnAfterMission(store:LearningRunner,caller:Caller,id:string){
+/** Every mission run ends with learning for all agents. A request handler passes `afterReply` so the review is claimed before its reply and does its work after it.
+ * Without it, as in the background runner, learning runs after the mission's final saved step. The mission result is already saved, so a learning failure stays on its review for an explicit retry. */
+export async function learnAfterMission(store:LearningRunner,caller:Caller,id:string,afterReply?:Defer){
  try{if((await store.conductorRecord(caller,id)).lifecycle?.ended)await store.conductorReviewLearning(caller,id,false,afterReply);}catch{/* The saved mission is unchanged; Retry learning runs it again. */}
 }
 /** Learning for all agents after the mission ends: the mission's pending outcomes are saved, then every agent's tables are read once.

@@ -4,7 +4,8 @@ import { RuntimeFailure } from '../runtime/contracts';
 import { assertCaller } from './auth';
 import type { Caller } from './contracts';
 // This is storage authorization, never a browser identity or an administrator role.
-// Only the verified TraceGrid mission and intake handlers enter it; no exported Server Action can set it.
+// Verified mission/intake handlers and the signed, owner-bound mission runner enter it.
+// No exported Server Action can set it.
 const scope=new AsyncLocalStorage<{caller:Caller;learningAgent?:string}>();
 export const machineCaller=()=>scope.getStore()?.caller;
 export function withConductorScope<T>(caller:Caller,run:()=>Promise<T>):Promise<T> {assertCaller(caller);return scope.run({caller},run);}

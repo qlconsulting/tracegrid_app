@@ -98,6 +98,28 @@
 /tests/tracegrid-manual-conductor.browser.cjs @qlconsulting
 /tests/tracegrid-mission-specification-lock.test.ts @qlconsulting
 
+/lib/tracegrid/conductor/collection-pipeline.ts @qlconsulting
+/lib/tracegrid/conductor/definition-recovery.ts @qlconsulting
+/lib/tracegrid/conductor/plan-review-store.ts @qlconsulting
+/lib/tracegrid/conductor/source-handoff.ts @qlconsulting
+/lib/tracegrid/conductor/plan-brief.ts @qlconsulting
+/lib/tracegrid/conductor/background-runner.ts @qlconsulting
+/lib/tracegrid/conductor/runner-auth.ts @qlconsulting
+/lib/tracegrid/conductor/runner-runtime.ts @qlconsulting
+/lib/tracegrid/conductor/question-store.ts @qlconsulting
+/lib/tracegrid/conductor/question-client.ts @qlconsulting
+/lib/tracegrid/conductor/scope.ts @qlconsulting
+/app/api/missions/route.ts @qlconsulting
+/app/api/missions/worker.json/route.ts @qlconsulting
+/components/tracegrid/CollectionPlanReview.tsx @qlconsulting
+/components/tracegrid/MissionQuestions.tsx @qlconsulting
+/workers/mission-step.ts @qlconsulting
+/netlify/functions/mission-scheduler.mjs @qlconsulting
+/scripts/build-mission-worker.mjs @qlconsulting
+/netlify.toml @qlconsulting
+/tests/tracegrid-mission-continuity.test.ts @qlconsulting
+/tests/tracegrid-mission-continuity.browser.cjs @qlconsulting
+
 /docs/governance/ @qlconsulting
 /.cursor/rules/ @qlconsulting
 /.github/ @qlconsulting

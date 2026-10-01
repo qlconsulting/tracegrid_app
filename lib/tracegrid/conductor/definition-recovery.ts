@@ -1,3 +1,4 @@
+import { collectionWave, interleaveCollection } from './collection-pipeline';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { initialWorkspace } from '../runtime/persistence-types';
 import type { StoredRun } from './contracts';
@@ -20,13 +21,13 @@ export function recoverablePlannerPreparation(state:RuntimeState,record:StoredRu
 export function recoverableDefinitions(state:RuntimeState,record:StoredRun):boolean {
  const flow=record.workflow,id=record.run.id,accepted=flow?.review?.accepted;
  if(!record.mission||!accepted||!acceptedPlan(record)||flow?.step!=='define-agents'||flow.activeCommand||flow.awaitingApproval||flow.taskId||record.run.status!=='blocked'||record.run.blockers.length!==1||record.run.blockers[0]!==LEARNING_REVISION_REQUIRED||record.taskIds.length||record.collection?.length||record.run.result)return false;
- if(digest(flow.plan)!==digest(flow.review!.plan)||state.tasks.some(item=>item.missionId===id)||state.invocations.some(item=>item.missionId===id))return false;
+ if(digest(flow.plan)!==digest(flow.pipeline?{...flow.review!.plan,tasks:interleaveCollection(flow.review!.plan)}:flow.review!.plan)||state.tasks.some(item=>item.missionId===id)||state.invocations.some(item=>item.missionId===id))return false;
  const receipts=(state.cognitiveRuns??[]).filter(item=>item.missionId===id);
  if(!receipts.length||receipts.some(item=>item.status!=='succeeded'||!item.finishedAt||item.finishedAt>accepted.at||!['a1','a2'].includes(item.agentId)))return false;
  if(!['a1:conductor:foundation','a2:conductor:specify','a2:conductor:plan','a1:conductor:plan'].every(key=>receipts.some(item=>`${item.agentId}:${item.method.family}`===key)))return false;
  if((record.diagnostics??[]).some(item=>item.status!=='succeeded'||!receipts.some(receipt=>receipt.id===item.cognitiveRunId&&receipt.finishedAt===item.at)))return false;
  if(record.run.agents.some(item=>!['a1','a2'].includes(item.id)&&item.artifacts)||!record.run.agents.some(item=>item.id==='a1'&&item.artifacts)||!record.run.agents.some(item=>item.id==='a2'&&item.artifacts))return false;
- const first=record.run.agents.find(item=>!item.artifacts);
+ const first=flow.pipeline?collectionWave(flow.plan!).map(id=>record.run.agents.find(item=>item.id===id)).find(item=>item&&!item.artifacts):record.run.agents.find(item=>!item.artifacts);
  if(!first||first.status!=='blocked'||record.run.stages.find(item=>item.id==='specifying')?.detail!==LEARNING_REVISION_REQUIRED)return false;
  if(!record.lifecycle?.ended)return state.workspace.activeMissionId===id;
  // Prior releases closed this undispatched stop. Restore only that exact, untouched reset workspace.
