@@ -16,7 +16,7 @@ const UNIQUE: Record<string, [string[], string][]> = {
   dispatch_leases: [[['lease_id'], 'uq_dispatch_leases_lease_id'], [['job_id'], 'uq_dispatch_leases_job'], [['connection_id', 'slot'], 'uq_dispatch_leases_slot']],
 };
 
-/** TEST ONLY. Mirrors the live 777726_tracegrid Data API: its keys, response shapes, and its uncleared list-read cache. */
+/** TEST ONLY. Mirrors the live 777726_tracegrid_1 Data API: its keys, response shapes, and its uncleared list-read cache. */
 function fakeDatabase(options: { staleMs?: number } = {}) {
   const tables: Record<string, NocodebackendRow[]> = { api_jobs: [], api_attempts: [], provider_limits: [], dispatch_leases: [] };
   const requests: { method: string; url: string; authorization: string | null; body: string }[] = [];
@@ -86,13 +86,14 @@ function limit(database: ReturnType<typeof fakeDatabase>, connectionId: string, 
 
 test('configuration uses the Teable grant first and sends the secret only to the TraceGrid data hosts', () => {
   assert.equal(nocodebackendConfiguration({}), null);
-  assert.deepEqual(nocodebackendConfiguration({ TRACEGRID_NOCODEBACKEND_API_KEY: 'granted', NCB_SECRET_KEY: 'documented' }), { instance: '777726_tracegrid', dataUrl: 'https://data.tracegrid.ai', secret: 'granted' });
-  assert.equal(nocodebackendConfiguration({ TRACEgrid_NCP_DATABASE_API_KEY: 'workspace' })?.secret, 'workspace');
+  assert.deepEqual(nocodebackendConfiguration({ NOCODEBACKEND_API_KEY: 'granted', NCB_SECRET_KEY: 'documented' }), { instance: '777726_tracegrid_1', dataUrl: 'https://data.tracegrid.ai', secret: 'granted' });
+  assert.equal(nocodebackendConfiguration({ TRACEGRID_NOCODEBACKEND_API_KEY: 'previous-database' }), null, 'the previous database key is not used');
+  assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 'database-scoped' })?.secret, 'database-scoped');
   assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 'documented', NCB_DATA_API_URL: 'https://app.nocodebackend.com/api/data/' })?.dataUrl, 'https://app.nocodebackend.com/api/data');
   for (const dataUrl of ['https://evil.example.com', 'http://data.tracegrid.ai', 'https://data.tracegrid.ai:8443', 'https://data.tracegrid.ai?x=1', 'not a url']) assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 's', NCB_DATA_API_URL: dataUrl }), null, dataUrl);
   assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 's', NCB_INSTANCE: '../other' }), null);
   assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 'two words' }), null);
-  assert.deepEqual(dispatchCoordinationStatus({ TRACEGRID_NOCODEBACKEND_API_KEY: 'granted' }), { store: 'NoCodeBackend', configured: true, instance: '777726_tracegrid', host: 'data.tracegrid.ai' });
+  assert.deepEqual(dispatchCoordinationStatus({ NOCODEBACKEND_API_KEY: 'granted' }), { store: 'NoCodeBackend', configured: true, instance: '777726_tracegrid_1', host: 'data.tracegrid.ai' });
   assert.deepEqual(dispatchCoordinationStatus({}), { store: 'NoCodeBackend', configured: false });
 });
 
@@ -109,7 +110,7 @@ test('the client names the refusing key, and the secret travels only in the Auth
   for (const request of database.requests) {
     assert.equal(request.authorization, `Bearer ${SECRET}`);
     assert(!request.url.includes(SECRET) && !request.body.includes(SECRET));
-    assert.equal(new URL(request.url).searchParams.get('Instance'), '777726_tracegrid');
+    assert.equal(new URL(request.url).searchParams.get('Instance'), '777726_tracegrid_1');
   }
   const wrongKey = createNocodebackendClient({ ...config, secret: 'revoked' }, { fetch: database.fetch });
   assert.deepEqual(await wrongKey.create('api_jobs', { job_id: 'x' }), { ok: false, reason: 'unavailable' });
@@ -265,9 +266,9 @@ test('the administrator readiness check proves the granted key opens the databas
   const database = fakeDatabase();
   limit(database, 'connection-1', 2);
   limit(database, 'connection-2', 1, 0, 0);
-  const healthy = await dispatchCoordinationHealth({ TRACEGRID_NOCODEBACKEND_API_KEY: SECRET }, database.fetch);
-  assert.deepEqual(healthy, { store: 'NoCodeBackend', configured: true, instance: '777726_tracegrid', host: 'data.tracegrid.ai', reachable: true, enabledLimits: 1 });
-  const refused = await dispatchCoordinationHealth({ TRACEGRID_NOCODEBACKEND_API_KEY: 'account-key-not-database-key' }, database.fetch);
+  const healthy = await dispatchCoordinationHealth({ NOCODEBACKEND_API_KEY: SECRET }, database.fetch);
+  assert.deepEqual(healthy, { store: 'NoCodeBackend', configured: true, instance: '777726_tracegrid_1', host: 'data.tracegrid.ai', reachable: true, enabledLimits: 1 });
+  const refused = await dispatchCoordinationHealth({ NOCODEBACKEND_API_KEY: 'account-key-not-database-key' }, database.fetch);
   assert.equal(refused.configured && 'reachable' in refused && refused.reachable, false);
   assert(!JSON.stringify(refused).includes('account-key-not-database-key'));
   assert.deepEqual(await dispatchCoordinationHealth({}, database.fetch), { store: 'NoCodeBackend', configured: false });

@@ -1,16 +1,15 @@
 # TraceGrid API coordination database
 
-Status: provisioned and mapped. The NoCodeBackend database `777726_tracegrid` exists, its constraints passed live verification, and every provider dispatch in TraceGrid is coordinated through it. No provider limit is enabled yet, so calls are recorded but none are held back (see "Enabling a limit").
+Status: connected to the auth-enabled database `777726_tracegrid_1`. The previous database `777726_tracegrid` is no longer used. Every provider dispatch is coordinated through the new database. No provider limit is enabled yet, so calls are recorded but none are held back (see "Enabling a limit").
 
 ## Authorized connection
 
-- Provisioning: the user-supplied MCP endpoint `https://app.nocodebackend.com/api/mcp/sse`, authenticated with `Authorization: Bearer` from the `NOCODEBACKEND_API_KEY` grant. That account key manages databases; the Data API refuses it (`Invalid secret_key`), so the runtime never uses it.
-- Runtime: the database's own secret key, sent only as `Authorization: Bearer` to the Data API. TraceGrid reads it from the Teable grant `TRACEGRID_NOCODEBACKEND_API_KEY`, then `NCB_SECRET_KEY`, then the Cursor workspace secret `TRACEgrid_NCP_DATABASE_API_KEY`. Never put either value in a URL, source file, database record, browser response, or report.
-- Data API hosts: `https://data.tracegrid.ai` (default), `https://app.nocodebackend.com/api/data` and `https://openapi.nocodebackend.com` all resolve to the same server. `NCB_DATA_API_URL` may select one of them; any other host is refused so the secret cannot be sent elsewhere. `NCB_INSTANCE` defaults to `777726_tracegrid`.
+- Runtime: `Authorization: Bearer` from the granted `NOCODEBACKEND_API_KEY`. The auth-enabled database accepts that key; the previous database refuses it, which is what keeps the app disconnected from `777726_tracegrid`. `NCB_SECRET_KEY` is used only when the account key is absent. `TRACEGRID_NOCODEBACKEND_API_KEY` and `TRACEgrid_NCP_DATABASE_API_KEY` are not read. Never put a key in a URL, source file, database record, browser response, or report.
+- Data API hosts: `https://data.tracegrid.ai` (default), `https://app.nocodebackend.com/api/data` and `https://openapi.nocodebackend.com` all resolve to the same server. `NCB_DATA_API_URL` may select one of them; any other host is refused so the secret cannot be sent elsewhere. `NCB_INSTANCE` defaults to `777726_tracegrid_1`.
 
 ## Provisioned database
 
-`777726_tracegrid` was created with the MCP `create_database` tool: region `us`, end-user authentication disabled (server-to-server only), MariaDB 10.6 in strict mode on UTC. The full schema with every key is in `docs/architecture/nocodebackend/777726_tracegrid-schema.json`.
+`777726_tracegrid_1` is the owner's auth-enabled database (region `us`). It keeps NoCodeBackend's end-user tables (`ncba_user`, `ncba_account`, `ncba_session`, `ncba_verification`, `ncba_config`, `ncba_rls_config`). TraceGrid does not use those for sign-in. The same database now holds the coordination tables below, with the same unique keys as the previous database. The previous schema remains recorded in `docs/architecture/nocodebackend/777726_tracegrid-schema.json` and is not written to.
 
 | Table | Purpose | Guarantees |
 | --- | --- | --- |
@@ -56,7 +55,7 @@ A database can reduce coordination contention and preserve queued work. It canno
 
 ## Verification
 
-`pnpm ncb:verify` runs the real client and coordinator against the live database on throwaway connection IDs, sends no provider request, and deletes everything it created. Run on 2026-09-30 through `data.tracegrid.ai`:
+`pnpm ncb:verify` runs the real client and coordinator against the live database on throwaway connection IDs, sends no provider request, and deletes everything it created. Run on 2026-10-01 against `777726_tracegrid_1` through `data.tracegrid.ai`: 12 calls from 3 workers stayed at 2 in flight, 30 claims on one job admitted 1, a single unreleased slot refused 11 calls without sending them, an expired lease was reclaimed, a cooldown held the next call, 12 ungated calls were recorded, and cleanup left 0 rows. The same checks on 2026-09-30 used the previous database:
 
 | Check | Result |
 | --- | --- |

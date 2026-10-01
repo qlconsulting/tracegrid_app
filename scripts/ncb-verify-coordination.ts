@@ -13,7 +13,7 @@ import { coordinateAdapters, createDispatchCoordinator } from '../lib/tracegrid/
 async function main() {
   const configuration = nocodebackendConfiguration();
   if (!configuration) {
-    console.error('NoCodeBackend is not configured: grant TRACEGRID_NOCODEBACKEND_API_KEY (or set NCB_SECRET_KEY).');
+    console.error('NoCodeBackend is not configured: grant NOCODEBACKEND_API_KEY (or set NCB_SECRET_KEY).');
     process.exitCode = 2;
     return;
   }

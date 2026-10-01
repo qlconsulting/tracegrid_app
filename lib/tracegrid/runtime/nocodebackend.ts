@@ -1,8 +1,9 @@
 import 'server-only';
 
-/** TraceGrid's Teable grant first, then NoCodeBackend's documented name and the Cursor workspace secret. */
-export const NOCODEBACKEND_SECRET_ALIASES = ['TRACEGRID_NOCODEBACKEND_API_KEY', 'NCB_SECRET_KEY', 'TRACEgrid_NCP_DATABASE_API_KEY'] as const;
-export const NOCODEBACKEND_INSTANCE = '777726_tracegrid';
+/** The auth-enabled database accepts the granted account key. A database-scoped `NCB_SECRET_KEY` is used only when that account key is absent.
+ * The previous database's key (`TRACEGRID_NOCODEBACKEND_API_KEY`) is not read, so this app cannot keep writing to `777726_tracegrid`. */
+export const NOCODEBACKEND_SECRET_ALIASES = ['NOCODEBACKEND_API_KEY', 'NCB_SECRET_KEY'] as const;
+export const NOCODEBACKEND_INSTANCE = '777726_tracegrid_1';
 export const NOCODEBACKEND_DATA_URL = 'https://data.tracegrid.ai';
 /** The same Data API answers on all three hosts. The database secret is never sent anywhere else. */
 const DATA_HOSTS = new Set(['data.tracegrid.ai', 'app.nocodebackend.com', 'openapi.nocodebackend.com']);
