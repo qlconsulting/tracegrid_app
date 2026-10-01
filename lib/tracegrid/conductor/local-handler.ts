@@ -20,6 +20,8 @@ import { terminal } from './contracts';
 import { repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository } from '../mission-repository-table';
 import type { createInteractiveConductor } from './interactive';
+import { after } from 'next/server';
+import { learnAfterMission } from './learning-review';
 
 const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
@@ -39,6 +41,8 @@ const command=z.discriminatedUnion('action',[
 ]);
 function rawReply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
 function failed(error:unknown) {return rawReply({error:safeFailure(error)},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError?400:503);}
+/** Cancel, Conclude and Reconcile reply before their post-mission learning does its work. Outside a request, as in tests, the work runs before returning. */
+async function afterReply(work:()=>Promise<unknown>){try{after(work);}catch{await work();}}
 export function createMissionHandlers({authenticate,store,service,answerQuestion=answerMissionQuestion,wake}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createInteractiveConductor>;answerQuestion?:typeof answerMissionQuestion;wake?:(runId:string)=>void}) {
   async function inMissionWorkspace<T>(caller: ReturnType<typeof traceGridCaller>, id: string, work: () => Promise<T>): Promise<T> {
     const record = await store.conductorRecord(caller, id); // verifies stored ownership
@@ -124,9 +128,9 @@ export function createMissionHandlers({authenticate,store,service,answerQuestion
         }
         if(action.action==='configure-conductor')return reply(await service.configure(caller,action.runId,action.commandId,action.revision,action.command,actor));
         if(action.action==='review-learning'){await store.conductorReviewLearning(caller,action.runId,true);return reply(await service.view(caller,action.runId));}
-        if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
-        if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
-        if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
+        if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);await learnAfterMission(store,caller,action.runId,afterReply);return reply(await service.view(caller,action.runId));}
+        if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);await learnAfterMission(store,caller,action.runId,afterReply);return reply(await service.view(caller,action.runId));}
+        if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);await learnAfterMission(store,caller,action.runId,afterReply);return reply(await service.view(caller,action.runId));}
         if(action.action==='accept-plan'){await store.conductorAcceptPlan(caller,action.runId,action.commandId,action.revision,action.digest,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='discuss-plan')return reply(await service.discuss(caller,action.runId,action.commandId,action.revision,action.digest,action.message,actor));
         if(action.action==='resume-definitions')return reply(await service.resumeDefinitions(caller,action.runId,action.commandId,action.revision,actor));

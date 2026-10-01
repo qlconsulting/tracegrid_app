@@ -1,14 +1,20 @@
 # Mandatory agent learning
 
-Learning starts after assigned agents have executed. Validation, consolidation, QA and later stages use mandatory learning. Intake, source recovery, mission launch, planning, plan review, agent definition and tool execution reference none of it; see [Before agent execution](#before-agent-execution). Missing tables, partial reads, invalid records, review persistence failure, or unaddressed prior failures block the post-execution review. There is no disable switch.
+Every mission run ends with learning for all agents. No mission stage reads, saves or waits on learning: intake, source recovery, mission launch, planning, plan review, agent definition, assignment, tool execution, validation, consolidation, QA and reporting all run without it; see [During a mission](#during-a-mission). When the mission ends, its outcomes are saved and every agent's Success and Failure tables are reviewed; see [After the mission ends](#after-the-mission-ends). A learning failure never blocks a mission or changes its saved result. There is no disable switch.
 
-## Before agent execution
+## During a mission
 
-Intake (source review, chat review, cues, prompt, optimize and source recovery), mission launch, planning and plan review reference no learning. They read no Success or Failure records, apply no saved learning revision, put no learning into a prompt, save nothing to the learning tables and never block on a recorded failure or unavailable learning storage. Each of these runs records a review receipt marked deferred to mission execution. Assignment, specification and tool execution use the same receipt.
+These stages read no Success or Failure records, apply no saved learning revision, put no learning into a prompt, save nothing to the learning tables and never block on a recorded failure or unavailable learning storage. Each run records a review receipt marked deferred until the mission ends.
 
-Their outcomes are still recorded in the journal as pending learning. Intake keeps one record per intake method, so repeated preparation does not grow the journal. After the assigned agents have executed, that mission saves that user's pending outcomes to the learning tables. The full all-agent review then runs and includes them. Validation and later stages keep their own mandatory review.
+Their outcomes are still recorded in the journal as pending learning, including the Mission Conductor's tasking outcome for each specialist tool run. Intake keeps one record per intake method, so repeated preparation does not grow the journal.
 
-Only the post-execution save for the same user's mission writes that user's pending outcomes. The learning storage accepts intake outcomes from a mission handler only while one of that user's missions is under way. Other saves, including tool completions during execution and the administrator's learning tables view, leave them waiting.
+## After the mission ends
+
+A mission ends when it completes, fails, is cancelled, or is concluded or reconciled by its owner. Right after that final save, TraceGrid saves the mission's pending outcomes, that user's pending intake and source-recovery outcomes, and any outcomes still waiting from that user's earlier ended missions. It then reads every agent's Success and Failure tables in full and records the review with the mission. Outcomes of missions still under way wait for their own end.
+
+Approved missions advance through the signed background runner, so a mission that finishes there learns inside the runner right after its final saved step; no page visit or status refresh waits on it. When the owner cancels, concludes or reconciles a mission, the review is claimed before TraceGrid replies, and the saving and reading run after the reply is sent, so learning never delays those buttons. The Mission Console keeps refreshing until learning finishes. Where the host cannot keep work running after a reply, as in tests and scripts, learning runs before the reply instead.
+
+The learning storage accepts intake outcomes from a mission handler only after one of that user's missions has ended. If saving or reading fails, the review is recorded as failed and the Mission Console offers Retry learning. The mission result, evidence and workspace reset are already saved and do not change.
 
 ## Storage and methodology identity
 
@@ -22,17 +28,17 @@ Method fingerprints normalize whitespace, case and object-key order. They exclud
 
 Ordinary agents read only their own table pair, selected from the server's stored task identity. Workers cannot browse the administrator registry or learning API. Administrator UI access to all agents does not grant workers cross-agent knowledge.
 
-Mission Conductor reviews all pairs and retains its own assignment-method outcomes for specialist executions. From agent assignment on, it receives historical outcomes as context for definitions, tasking and briefings; planning and plan review do not. Specialists never receive conductor history or another agent's memory. Tools only receive the assigned operation and arguments; memory does not authorize additional actions.
+Mission Conductor reviews all pairs after each mission and retains its own assignment-method outcomes for specialist executions. Mission stages do not receive historical outcomes. Specialists never receive conductor history or another agent's memory. Tools only receive the assigned operation and arguments; memory does not authorize additional actions.
 
-Both tables are paginated in full before execution, without a recent-history cutoff. Persisted review receipts record time, counts, repository hash, matched success and addressed failures. Full records are passed to the execution context but are not duplicated into every journal snapshot. Immediately before a tool dispatch, the runtime repeats authorization and learning review. Exact previously failed methods are blocked, even if they also succeeded. Related failures require changed procedure/configuration/contract, a reason, and all relevant failure keys. The Success & Failure tab provides the revision form.
+The post-mission review paginates both tables of every agent in full, without a recent-history cutoff, and records time, counts and a repository hash with the mission. Immediately before a tool dispatch, the runtime repeats authorization; it does not review learning during a mission. Mission records saved before learning policies existed keep their original checks: exact previously failed methods are blocked, and related failures require a changed procedure, configuration or contract, a reason, and all relevant failure keys. The Success & Failure tab provides the revision form.
 
-New agents must have their table pair provisioned before they can run. Mission Conductor performs planning and briefing generation and also runs scoped specialist cognition and QA with per-run AxiomForge definitions. Conductor storage authorization remains distinct from administrator identity, and its learning reads are explicitly scoped to the assigned agent. There is no background autonomous mission scheduler.
+New agents need their table pair provisioned; until then post-mission learning cannot save their outcomes and records a failure. Mission Conductor performs planning and briefing generation and also runs scoped specialist cognition and QA with per-run AxiomForge definitions. Conductor storage authorization remains distinct from administrator identity, and its learning reads are explicitly scoped to the assigned agent. There is no background autonomous mission scheduler.
 
 ## Atomic outcomes and recovery
 
-Tool completion atomically commits task status, result, evidence, QA handoff and pending learning entries to the durable journal. Publication to native learning tables is idempotent and protected by Method Key uniqueness. Failed publication cannot erase a result or permit duplicate provider calls. A later review or administrator learning read flushes pending entries first; if publication remains unavailable, execution stays blocked. Cognitive runs likewise reserve and record outcomes. Concurrent generation for the same agent is blocked.
+Tool completion atomically commits task status, result, evidence, QA handoff and pending learning entries to the durable journal. Publication to native learning tables is idempotent and protected by Method Key uniqueness. Failed publication cannot erase a result or permit duplicate provider calls. Post-mission learning saves pending entries; the administrator's learning view saves only outcomes that were never deferred. If publication is unavailable, the mission result stays saved and learning can be retried; execution is not blocked. Cognitive runs likewise reserve and record outcomes. Concurrent generation for the same agent is blocked.
 
-Interrupted or indeterminate calls stay reserved for reconciliation and are never retried automatically. Saved revisions affect new runs, not history. Learning tables have no pruning or record-count cutoff; application/model storage limits still apply and failures stop execution rather than silently dropping history.
+Interrupted or indeterminate calls stay reserved for reconciliation and are never retried automatically. Saved revisions affect new runs, not history. Learning tables have no pruning or record-count cutoff; application/model storage limits still apply, and a failed save is recorded on the post-mission review rather than silently dropping history.
 
 ## Integrations and clean workspace
 

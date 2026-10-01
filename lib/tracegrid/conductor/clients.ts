@@ -99,8 +99,8 @@ export const conductorClients:ConductorClients={
     const parsed=z.object({data:z.object({system:z.string(),doctrine:z.string(),spec:z.string()}),model:z.string()}).parse(sanitize(await runOrganicAxiom('final','agent',state,{signal:context.signal,timeoutMs:DEFINITION_TIMEOUT_MS,maxTokens:DEFINITION_MAX_TOKENS})));const now=new Date().toISOString();return artifactsSchema.parse({...parsed.data,model:parsed.model,generatedAt:now,appliedAt:now});
   },
   async generate(phase,payload,context){
-    // Learning stays off until after agent execution, so planning, plan review, tailoring and argument preparation may run on a deferred receipt.
-    const learningDeferred=context.review.deferred===LEARNING_DEFERRAL&&(phase==='plan'||phase==='plan-review'||phase==='tailor-specification'||phase==='arguments');
+    // Learning stays off until the mission ends, so every stage may run on a deferred receipt.
+    const learningDeferred=context.review.deferred===LEARNING_DEFERRAL;
     if(!context.review.reviewedAt&&!learningDeferred)throw new RuntimeFailure('learning_unavailable','The cognitive stage requires its mandatory learning review.',409);
     if(!context.configuration.runArtifacts)throw new RuntimeFailure('permission_denied','The selected agent has no applied per-run AxiomForge definition.',403);
     const model=await getCreditModel();context.signal.throwIfAborted();

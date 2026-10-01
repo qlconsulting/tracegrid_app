@@ -143,14 +143,14 @@ test('revoked grants immediately before dispatch block the request and preserve 
   const run=await runAcceptedMission(env,randomUUID(),'revoked-grant',input);assert.equal(run.status,'blocked');assert.equal(env.calls,0);assert(run.blockers.some(message=>/grant|permissions/.test(message)));
 });
 
-test('a learning outage preserves completed collection without claiming a reviewed mission result',async()=>{
+test('unavailable learning storage never holds up a mission; the ended mission records its learning failure',async()=>{
   const env=environment();env.db.learning.fail();const run=await env.service.submit(caller,randomUUID(),'failed-learning',input);
   assert.equal(run.status,'planning','planning completes without the learning tables');assert.equal(env.calls,0);assert(env.generations.some(item=>item.phase==='plan'));assert.deepEqual(env.db.learning.reads,[]);
   const service=interactive(env),review=(await service.view(localCaller,run.id)).planReview!;
   await env.store.conductorAcceptPlan(localCaller,run.id,randomUUID(),review.revision,review.digest,administrator);
-  const stopped=await driveLocal(env,run.id);
-  assert.equal(stopped.execution,'terminal');assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,1);assert.equal(stopped.collection.length,1);assert(!hasReviewedMissionResult(stopped.run));
-  const count=env.generations.length;await service.advance(localCaller,run.id,randomUUID());assert.equal(env.generations.length,count);assert.equal(env.calls,1,'a recorded failure cannot replay collection');
+  let view=await service.view(localCaller,run.id);for(let n=0;n<60&&!view.lifecycle?.ended;n++)view=await service.advance(localCaller,run.id,randomUUID());
+  assert(view.lifecycle?.ended,'the mission ran to its end');assert(env.calls>0,'agents executed without the learning tables');assert.equal(view.learning.status,'failed','post-mission learning records the storage failure');
+  const count=env.generations.length;await service.advance(localCaller,run.id,randomUUID());assert.equal(env.generations.length,count,'an ended mission replays nothing');
 });
 
 test('a planner can report missing collection tools without inventing a task',async()=>{
@@ -158,10 +158,10 @@ test('a planner can report missing collection tools without inventing a task',as
   const run=await env.service.submit(caller,randomUUID(),'no-valid-plan',input);assert.equal(run.status,'planning');assert.equal(env.calls,0);assert.equal(env.db.state.conductorRuns![0].taskIds.length,0);assert.match(env.db.state.conductorRuns![0].workflow!.review!.plan.blockers.join(' '),/No authorized tool/);
 });
 
-test('invented assignments are rejected and malformed arguments retain the responsible agent’s failure for later learning',async()=>{
-  const planner=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'invented-agent',toolId:'invented-tool',task:'Collect the requested scoped records.',sources:['web']}],gaps:[],blockers:[]}:undefined});assert.equal((await planner.service.submit(caller,randomUUID(),'bad-assignment',input)).status,'blocked');assert.equal(planner.calls,0);
-  assert.deepEqual(planner.db.learning.entries,[],'planning saves no learning');assert(planner.db.state.pendingLearning?.some(entry=>entry.agentId==='a1'&&entry.outcome==='failure'),'the planning failure waits for agent assignment');
-  const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await runAcceptedMission(specialist,randomUUID(),'bad-arguments',input)).status,'blocked');assert.equal(specialist.calls,0);assert(specialist.db.state.pendingLearning?.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));assert.deepEqual(specialist.db.learning.entries,[]);
+test('an invented assignment is kept for agent assignment and malformed tool arguments enter the responsible agent’s Failure learning after the mission ends',async()=>{
+  const planner=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'invented-agent',toolId:'invented-tool',task:'Collect the requested scoped records.',sources:['web']}],gaps:[],blockers:[]}:undefined});const blocked=await planner.service.submit(caller,randomUUID(),'bad-assignment',input);assert.equal(blocked.status,'blocked');assert.equal(planner.calls,0);
+  assert(planner.db.state.conductorRuns?.find(record=>record.run.id===blocked.id)?.lifecycle?.ended,'the blocked mission ended');assert(planner.db.learning.entries.some(entry=>entry.agentId==='a1'&&entry.outcome==='failure'),'its planning failure is saved after the mission ends');assert(!planner.db.state.pendingLearning?.some(entry=>entry.missionId===blocked.id));
+  const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await runAcceptedMission(specialist,randomUUID(),'bad-arguments',input)).status,'blocked');assert.equal(specialist.calls,0);assert(specialist.db.learning.entries.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));
 });
 
 test('a timed-out generation is indeterminate and never restarted by submit or polling',async()=>{
@@ -374,18 +374,19 @@ test('failed QA and empty provider metadata never produce a completed standalone
   const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'blocked');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
 });
 
-test('historical definition failures and retired endpoint checks do not veto deferred preparation',async()=>{
+test('historical definition failures and retired endpoint checks never block a new definition during a mission',async()=>{
  for(const scenario of ['ready','unavailable','unknown-failure']){
   const env=environment();env.clients.preflight=async()=>[];
   const failure={key:'17d6e0b8acec923719f7c39a82097adf21b3397f4523b1af1b3bf63d05538ec8',agentId:'a6',sourceAgentId:'a6',outcome:'failure' as const,method:{family:'conductor:specify',approach:'Historical definition',steps:[],validation:[],contract:{phase:'specify',version:4},configurationDigest:'historical',parameterShape:{},revisionReason:'',addressesFailures:[]},runId:'historical',taskId:'historical',missionId:'historical',recordedAt:'2026-09-23T20:41:45.100Z',result:scenario==='unknown-failure'?'Unknown generation outcome':'AxiomForge’s agent API is not available. Restore its standalone app and authenticated agent route before generating specifications.',lesson:'Check the standalone API.',status:'failed'};
   env.learning.entries.push(failure);const id=await beginLocal(env),service=interactive(env);
   for(let i=0;i<5;i++)await service.advance(localCaller,id,randomUUID());
   assert.equal((await service.view(localCaller,id)).execution,'plan-review');
-  if(scenario==='unavailable')env.clients.preflight=async()=>['The standalone API is unavailable'];
+  let preflights=0;env.clients.preflight=async()=>{preflights++;return scenario==='unavailable'?['The standalone API is unavailable']:[];};
   const result=await driveLocal(env,id);
-  assert.equal(result.run.status,'completed');
+  assert.equal(result.run.status,'completed',`${scenario}: the recorded failure does not block the mission`);
   assert.equal(env.generations.filter(item=>item.agentId==='a6'&&item.phase==='specify').length,1);
-  assert.deepEqual(env.learning.entries.find(item=>item.key===failure.key),failure);
+  assert.equal(preflights,0,'no stage consults failure learning to choose a revision');
+  assert.deepEqual(env.learning.entries.find(item=>item.key===failure.key),failure,'the historical record is retained');
   assert.equal(env.calls,1);
  }
 });
@@ -658,7 +659,7 @@ test('unavailable pinned foundation blocks an existing mission before another mo
   assert.match(stopped.run.blockers.join(' '),/foundation/);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
 });
 
-test('learning stays off until after agent execution, then recorded outcomes are saved before the full review',async()=>{
+test('learning stays off for the whole mission, then the ended mission saves recorded outcomes before learning for all agents',async()=>{
   const env=environment(),learning=env.db.learning,events:string[]=[];
   const append=learning.append.bind(learning),read=learning.read.bind(learning);
   learning.append=async(entry:LearningEntry)=>{const machine=machineCaller();if(machine&&!machinePublication(env.db.state,entry,machine.subject))throw new RuntimeFailure('permission_denied','Learning publication is limited to this caller’s assigned mission agents.',403);events.push(entry.missionId.startsWith('intake:')?'save intake':'save mission');return append(entry);};
@@ -675,12 +676,13 @@ test('learning stays off until after agent execution, then recorded outcomes are
   assert.deepEqual(events,[],'intake, mission launch, planning and plan review neither read nor save learning');
   assert(env.generations.some(item=>item.phase==='plan'),'planning ran');
   const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);
-  await assert.rejects(()=>env.store.conductorSaveLearning(localCaller,id));
-  for(let index=0;index<40&&!events.includes('save intake');index++)view=await step();
-  assert(env.calls>0,'assigned agents executed before learning');
-  assert(events.includes('save intake')&&events.includes('save mission'),'post-execution save records the pending outcomes');
+  await assert.rejects(()=>env.store.conductorSaveLearning(localCaller,id),/after the mission ends/);
+  for(let index=0;index<40&&!view.lifecycle?.ended;index++){view=await step();if(!view.lifecycle?.ended)assert.deepEqual(events,[],'no mission stage reads or saves learning');}
+  assert(view.lifecycle?.ended,'the mission ran to its end');assert(env.calls>0,'assigned agents executed before learning');
+  assert(events.includes('save intake')&&events.includes('save mission'),'the ended mission saves the pending outcomes');
   assert(events.indexOf('save intake')<events.findIndex(event=>event.startsWith('read')),'the save comes before any learning read');
   assert.deepEqual(env.db.state.pendingLearning!.map(entry=>entry.missionId),['intake:other'],'another user’s intake outcome waits for that user’s mission');
   const saved=env.db.state.conductorRuns!.find(record=>record.run.id===id)!.learningReview;
-  assert.equal(saved?.status,'completed');assert(saved!.outcomes!.success.some(entry=>entry.runId===mine.runId),'the full learning review includes the saved intake outcome');
+  assert.equal(saved?.status,'completed');assert.equal(saved?.afterMission,true);assert(saved!.outcomes!.success.some(entry=>entry.runId===mine.runId),'learning for all agents includes the saved intake outcome');
+  assert(env.db.learning.entries.some(entry=>entry.agentId==='a1'&&entry.sourceAgentId!=='a1'&&entry.method.family.startsWith('assignment:')),'the Conductor’s tasking outcome for a specialist tool run is saved after the mission');
 });

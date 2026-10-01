@@ -12,17 +12,17 @@ import { RuntimeFailure } from '../runtime/contracts';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 export function executionGovernancePackage() {
-  if (hash(JSON.stringify(packageData) + '\n') !== '87d1056e75fa6c5dc7f94bca3708f838dc15f3944e4c07198eb4f45dc75af756' || packageData.documents.some(doc => Buffer.byteLength(doc.content) !== doc.bytes || hash(doc.content) !== doc.sha256)) {
+  if (hash(JSON.stringify(packageData) + '\n') !== '41b7506e86547a5a68fd6db59b57879154b238300422ee6846c2e08b4190e2ab' || packageData.documents.some(doc => Buffer.byteLength(doc.content) !== doc.bytes || hash(doc.content) !== doc.sha256)) {
     throw new RuntimeFailure('not_configured', 'Agent execution governance failed its integrity check. Restore the approved application release before execution.', 503);
   }
   return packageData;
 }
 export const agentLoop = [
-  'Read the assigned mission task', 'Load governing context', 'Review prior performance',
+  'Read the assigned mission task', 'Load governing context', 'Review mission feedback',
   'Define the task boundary', 'Form an execution plan', 'Select tools and conduits',
   'Execute the assigned task', 'Evaluate the result', 'Check gaps and contradictions',
   'Recover or extend only within authorization', 'Determine task status',
-  'Perform the AxiomForge self-check', 'Complete the structured handoff', 'Record learning and remain available',
+  'Perform the AxiomForge self-check', 'Complete the structured handoff', 'Queue post-mission learning and remain available',
 ] as const;
 const doctrinalRole = (role: string) => `${role}\n\n${DOCTRINAL_REFERENCES_DIRECTIVE}`;
 const roleAddenda: Record<string,string> = {

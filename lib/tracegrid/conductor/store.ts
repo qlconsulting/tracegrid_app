@@ -151,7 +151,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
           if(!retrieval?.settled||retrieval.response.status!=='retrieved'||!source||!matches||Object.entries(source).some(([key,value])=>JSON.stringify(input.contentSource[key as keyof typeof input.contentSource])!==JSON.stringify(value)))throw new RuntimeFailure('permission_denied','Browser source provenance must match this caller’s saved TraceGrid retrieval. Intake extraction is not independent validation or QA.',403);
         }
         if(mission&&!hasKnownSkillAgents(mission,state.agents))throw new RuntimeFailure('invalid_arguments','Choose existing agents for mission skill assignments.',400);
-        const record:StoredRun={conductorSpecification:newConductorSetup(),workspaceSessionId:selectedWorkspaceSession(state),planReviewRequired:true,governanceVersion:'1',foundationVersion:ACTIVE_FOUNDATION_VERSION,caller,bodyDigest,input,...(mission?{mission}:{}),workflow:{learningPolicy:'post-plan/1',step:'define-conductor',index:0,commands:[]},toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
+        const record:StoredRun={conductorSpecification:newConductorSetup(),workspaceSessionId:selectedWorkspaceSession(state),planReviewRequired:true,governanceVersion:'1',foundationVersion:ACTIVE_FOUNDATION_VERSION,caller,bodyDigest,input,...(mission?{mission}:{}),workflow:{learningPolicy:'post-mission/1',step:'define-conductor',index:0,commands:[]},toolGrants:[],deadline:new Date(Date.now()+MAX_RUN_MS).toISOString(),token:randomUUID(),taskIds:[],run:{id,requestId,status:'accepted',createdAt:now,updatedAt:now,stages:stages(),agents:[],blockers:[]}};
         (state.conductorRuns??=[]).push(record);
         if(mission){archiveWorkspace(state,caller.subject,'New mission started');state.workspace={...cleanWorkspace(state.workspace),draft:mission,activeMissionId:id,activeMissionStartedAt:now};}
         const objective=input.missionRequest.objective??input.missionRequest.text;
@@ -231,9 +231,11 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(!flow)throw new RuntimeFailure('permission_denied','This mission uses the signed submission workflow.',403);
         if(record.conductorSpecification&&record.conductorSpecification.status!=='accepted')return {changed:false,value:{acquired:false,record}};
-        if(record.cancellation||flow.commands.includes(commandId)||flow.activeCommand||flow.awaitingLearning||flow.awaitingApproval||flow.step==='plan-review'||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
+        if(record.cancellation||flow.commands.includes(commandId)||flow.activeCommand||flow.awaitingApproval||flow.step==='plan-review'||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&!['define-conductor','plan'].includes(flow.step))throw new RuntimeFailure('approval_required','Return to Collection and explicitly accept the current plan before continuing.',409);
         if(flow.commands.length>=MISSION_STEP_LIMIT)throw new RuntimeFailure('unavailable','The mission exceeded its bounded execution steps.',409);
+        // A mission saved before learning moved after mission end may still carry its old learning pause.
+        if(flow.awaitingLearning){flow.awaitingLearning=undefined;record.run.blockers=record.run.blockers.filter(item=>!item.startsWith('The Conductor system learning review needs attention'));}
         record.token=randomUUID();record.deadline=new Date(Date.now()+110000).toISOString();flow.activeCommand={id:commandId,until:record.deadline};flow.commands.push(commandId);record.run.updatedAt=new Date().toISOString();
         return {value:{acquired:true,record}};
       });

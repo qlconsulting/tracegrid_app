@@ -32,7 +32,7 @@ The four governing components load automatically for Conductor cognitive executi
 
 New mission records pin the release version. Records created before the initial installation use version 1 when next explicitly advanced; they do not follow future active releases automatically. Historical artifacts are retained as historical records. No existing mission is started, reopened, resumed or replayed by this import.
 
-The Conductor's foundation-application stage still reviews scoped Success/Failure learning and records its actual outcome. It makes no AxiomForge generation call. Execution responses contain document references and checksums instead of foundation bodies; model execution resolves the complete approved documents on the server. Model calls continue to use Teable credits.
+The Conductor's foundation-application stage records its actual outcome as pending learning; like every mission stage it reads no learning, and the outcome is saved when the mission ends. It makes no AxiomForge generation call. Execution responses contain document references and checksums instead of foundation bodies; model execution resolves the complete approved documents on the server. Model calls continue to use Teable credits.
 
 Admin → Integrations shows the locked package, original text, downloads, checksums and release history. `/api/conductor-foundation` requires the existing authenticated administrator identity and returns `private, no-store`. It has no write route. Individual `a1` RAG, specification, prompt and behavioral-document edits are rejected by the configuration store. Skill and learning controls retain their existing boundaries.
 
@@ -55,7 +55,7 @@ The foundation and its administrator inspection are implemented here. The refere
 - Incremental validated promotion across evidence, entities, relationships, reports and every related view, with prior values, provenance, report versions and synchronized confidence updates.
 - Separately structured, provenance-preserving RAG packages for each sub-agent and complete mission-specific artifact/handoff contracts beyond the existing system/doctrine/spec fields.
 - Explicit calibrated confidence/release states, including the distinction between preliminary, conditional and final outcomes, without invented numerical scores.
-- Configuration-driven deployment/degraded modes and approved reconciliation when Teable is unavailable. Unavailable learning/storage currently blocks execution.
+- Configuration-driven deployment/degraded modes and approved reconciliation when Teable is unavailable. Unavailable runtime storage currently blocks execution. Unavailable learning storage does not; post-mission learning records the failure for a retry.
 - Cloudfilt controls only where actually configured, plus any additional source and input capabilities after access and tool contracts are verified.
 
 The broader standalone mission work also retains its known external blockers. An authenticated AxiomForge endpoint check previously succeeded, but its Preview later expired; this document import does not establish that live provider collection or a reviewed final mission has succeeded.

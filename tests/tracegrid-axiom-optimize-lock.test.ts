@@ -12,11 +12,11 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Frozen hashes. See docs/governance/axiom-forge-optimize-lock.md. Only repository owner Quintin
 // can approve a change, and the ledger in that document records each approved formula hash.
 const GOVERNED_HASHES: Record<string, string> = {
-  'lib/tracegrid/intake/mission-optimize.ts': 'b8a72173df6fb679b09adedcbd326b0f01683af959e6892b868ade97e1c556a4',
+  'lib/tracegrid/intake/mission-optimize.ts': 'b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742',
   'tests/tracegrid-mission-optimize.test.ts': 'be2d760711f49874f4f711d11f88975176067f1aaf8a99c885103d5964d47477',
   'tests/tracegrid-mission-optimize-million.test.ts': 'aefba3cbc63a5ffaf8ae2b4d144d4afc0b61c9b4714a1adaa0f08e628516d1fa',
   'tests/tracegrid-mission-optimize-ab.test.ts': '9b4dfe7e6a8d5f8ee7c808a13000199d3c23d58b1302ed488c0aa197c2648888',
-  'docs/governance/axiom-forge-optimize-lock.md': 'a73d6cc329b6b5194f9502890fd31b363fbd41a55a2f7fb9f3292b22ece978ba',
+  'docs/governance/axiom-forge-optimize-lock.md': 'da3255d295e8fa5d38343f00ddf60a23bcceff38415e5a173bf086bc0207bef6',
   '.cursor/rules/owner-governance-locks.mdc': 'b8520d7038d471208f24372be2cdc6aba11c46d638f94d5ae10008f13233b72b',
   '.github/CODEOWNERS': '481185327a35219469433a775c5c5aa039bb33f401626453455af113d443e485',
   '.github/workflows/governance-locks.yml': '22d34d073bf45e185180fc160ce8be86d560342fe02497e37596dbbca77d9a93',

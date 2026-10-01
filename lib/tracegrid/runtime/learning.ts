@@ -50,19 +50,20 @@ export async function reviewMethod(repository:LearningRepository,agentId:string,
   if(!advisory&&relevantFailures.length&&(!method.revisionReason.trim()||relevantFailures.some(entry=>!method.addressesFailures.includes(entry.key))))throw new RuntimeFailure('learning_conflict',LEARNING_REVISION_REQUIRED,409);
   return {...(advisory?{failurePolicy:failurePolicy as Exclude<LearningFailurePolicy,'enforce'>}:{}),scope:agentId===CONDUCTOR_ID?scope:'agent',agentId,reviewedAt:new Date().toISOString(),successCount:success.length,failureCount:failure.length,repositoryDigest:digest({success:success.map(entry=>[entry.agentId,entry.key]),failure:failure.map(entry=>[entry.agentId,entry.key])}),methodKey:key,reusedSuccessKey:relevantSuccesses.find(entry=>entry.key===key)?.key??null,matchedFailureKeys:relevantFailures.map(entry=>entry.key),relevantSuccesses:agentId===CONDUCTOR_ID?success:relevantSuccesses,relevantFailures:agentId===CONDUCTOR_ID?failure:relevantFailures};
 }
-/** Learning stays off until assigned agents have executed. Intake, source retrieval, planning, plan review, assignment and tool execution neither read nor save it; their outcomes wait in the journal with this receipt. */
+/** Learning stays off until the mission ends. Intake, source retrieval, planning, every mission stage and tool execution neither read nor save it; their outcomes wait in the journal with this receipt and are saved when the mission ends, followed by learning for all agents. The stored value predates this policy and stays unchanged so saved receipts keep matching. */
 export const LEARNING_DEFERRAL = 'mission-execution' as const;
+export const POST_MISSION_LEARNING = 'Learning for all agents runs after the mission ends.';
 export function deferredLearningReview(agentId:string,method:Methodology):LearningReview {return {deferred:LEARNING_DEFERRAL,scope:'agent',agentId,reviewedAt:'',successCount:0,failureCount:0,repositoryDigest:'',methodKey:methodKey(method),reusedSuccessKey:null,matchedFailureKeys:[],relevantSuccesses:[],relevantFailures:[]};}
 /** The run or invocation that produced an outcome records whether learning had started. */
 export function deferredOutcome(state:RuntimeState,entry:LearningEntry){return Boolean(state.cognitiveRuns?.find(run=>run.id===entry.runId)?.review.deferred||state.invocations.find(item=>item.id===entry.runId)?.learningReview?.deferred);}
 /** A deferred intake outcome belongs to the user whose intake run produced it. Intake runs record the account subject; mission handlers act as `tracegrid-user:<account subject>`. */
 export function deferredIntakeEntry(runs:readonly CognitiveRun[]|undefined,entry:LearningEntry,subject:string){const account=subject.replace(/^tracegrid-user:/,'');return entry.missionId.startsWith('intake:')&&Boolean(runs?.some(run=>run.id===entry.runId&&run.subject===account&&run.missionId===entry.missionId));}
-/** Mission and intake handlers may save only their caller's outcomes: those of the caller's missions and source retrievals, and the caller's own intake outcomes once one of its missions is under way. */
+/** Mission and intake handlers may save only their caller's outcomes: those of the caller's missions and source retrievals, and the caller's own intake outcomes once one of its missions has ended. */
 export function machinePublication(state:RuntimeState,entry:LearningEntry,subject:string){
   const mission=state.conductorRuns?.find(item=>item.run.id===entry.missionId&&item.caller.subject===subject);
   const retrieval=state.sourceRetrievals?.find(item=>item.id===entry.missionId&&item.caller.subject===subject);
-  const started=state.conductorRuns?.some(item=>item.caller.subject===subject&&!item.lifecycle?.ended&&item.run.agents.some(agent=>agent.id===entry.agentId));
-  return Boolean(mission?.run.agents.some(agent=>agent.id===entry.agentId)||retrieval?.agentIds.includes(entry.agentId)||started&&deferredIntakeEntry(state.cognitiveRuns,entry,subject));
+  const ended=state.conductorRuns?.some(item=>item.caller.subject===subject&&item.lifecycle?.ended);
+  return Boolean(mission&&(entry.agentId===CONDUCTOR_ID||mission.run.agents.some(agent=>agent.id===entry.agentId))||retrieval?.agentIds.includes(entry.agentId)||ended&&deferredIntakeEntry(state.cognitiveRuns,entry,subject));
 }
 export function reviewReceipt(review:LearningReview):LearningReview {return {...review,relevantSuccesses:[],relevantFailures:[]};}
 export function learningEntry(input:{agentId:string;sourceAgentId?:string;method:Methodology;runId:string;taskId:string;missionId:string;status:string;result:string}):LearningEntry{

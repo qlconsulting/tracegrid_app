@@ -26,6 +26,20 @@ test('approved missions finish with fresh server workers and no browser advancem
  const count=env.generations.length;await runner(env).step(id,randomUUID());assert.equal(env.generations.length,count);assert.equal(env.calls,1);
 });
 
+test('a mission the background runner finishes ends with learning for all agents, and no earlier step reads or saves learning',async()=>{
+ const env=planEnvironment(),id=await accepted(env);let more=true,steps=0;
+ assert.deepEqual([env.learning.reads,env.learning.entries],[[],[]],'intake, planning and plan review reference no learning');
+ while(more&&steps++<45){
+  if(!env.state.conductorRuns!.find(item=>item.run.id===id)!.lifecycle?.ended)assert.deepEqual([env.learning.reads,env.learning.entries],[[],[]],'no step before the end reads or saves learning');
+  const store=createDurableStore(env.journal,env.learning);const service=createInteractiveConductor({store,clients:env.clients,adapters:env.adapters});more=await createMissionRunner({store,service,lookupOwner}).step(id,randomUUID());
+ }
+ const record=env.state.conductorRuns!.find(item=>item.run.id===id)!;
+ assert(record.lifecycle?.ended);assert.equal(record.run.status,'completed');
+ assert.equal(record.learningReview?.status,'completed');assert.equal(record.learningReview?.afterMission,true);
+ assert(env.learning.entries.length>0,'the mission\'s outcomes are saved after it ends');
+ for(const agentId of env.learning.agentIds)assert(env.learning.reads.includes(`${agentId}:success`)&&env.learning.reads.includes(`${agentId}:failure`),`learning reads every agent's tables: ${agentId}`);
+});
+
 test('background work stays in the approving workspace after the owner signs in to a fresh workspace',async()=>{
  const env=planEnvironment();let current='approving-session';const store=createDurableStore(createSessionWorkspaceJournal(env.journal,async()=>current),env.learning),service=createInteractiveConductor({store,clients:env.clients,adapters:env.adapters});
  const id=await withWorkspaceSession(current,async()=>{

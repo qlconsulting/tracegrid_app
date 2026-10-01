@@ -15,7 +15,7 @@ const scanner = { appId: TRACEGRID_APP, baseId: TRACEGRID_BASE, subject: 'traceg
 export function backgroundEligible(record: StoredRun): boolean {
   const flow = record.workflow;
   return Boolean(record.caller.appId===TRACEGRID_APP && record.caller.baseId===TRACEGRID_BASE && flow && acceptedPlan(record) && !record.cancellation && !record.lifecycle?.ended
-    && !terminal(record.run.status) && !flow.activeCommand && !flow.awaitingApproval && !flow.awaitingLearning
+    && !terminal(record.run.status) && !flow.activeCommand && !flow.awaitingApproval
     && !['done', 'plan-review', 'define-conductor', 'plan'].includes(flow.step)
     && (!record.conductorSpecification || record.conductorSpecification.status === 'accepted'));
 }
