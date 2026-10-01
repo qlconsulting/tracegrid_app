@@ -26,6 +26,12 @@ const NAV_SECTIONS = [
     items: [
       { path: '/grid', label: 'The Grid', icon: 'Grid' },
       { path: '/axiom-forge', label: 'Axiom Forge', icon: 'Zap' },
+      { path: '/analyst/fact-checker', label: 'Fact Checker', icon: 'CheckSquare' },
+      { path: '/analyst/sentiment', label: 'Sentiment Analysis', icon: 'BarChart2' },
+      { path: '/analyst/intelligence-report', label: 'Intelligence Information Report', icon: 'Clipboard' },
+      { path: '/analyst/translator', label: 'Translator', icon: 'Globe' },
+      { path: '/analyst/social-research', label: 'Social Research', icon: 'Users' },
+      { path: '/analyst/information-domain', label: 'Information Domain Analysis', icon: 'Radio' },
     ],
   },
   { label: 'Settings', items: [{ path: '/admin', label: 'Admin', icon: 'Settings' }] },
@@ -65,7 +71,7 @@ const Sidebar = ({ userMenu, accountRole = 'user' }) => {
             `}
           >
             <SafeIcon name={item.icon} size={16} />
-            <span className="hidden md:inline">{item.label}</span>
+            <span className="hidden md:inline leading-snug">{item.label}</span>
           </Link>
               ))}
             </div>

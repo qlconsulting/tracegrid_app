@@ -245,6 +245,10 @@ const results = await Promise.allSettled([...]);
 
 Keep `<ErrorReporter />` in `app/layout.tsx`.
 
+## Analyst Workspace
+
+- Analyst tools (Fact Checker, Sentiment Analysis, Intelligence Information Report, Translator, Social Research, Information Domain Analysis) are siloed: each keeps its code in `lib/tracegrid/analyst/<tool>/`, `app/api/analyst/<tool>/` and `app/(analyst)/analyst/<tool>/`, and never imports another tool or mission workspace state. Translator, Social Research and Information Domain Analysis are templates whose routes return 501 until their services are built. See `docs/integrations/analyst-workspace.md`.
+
 ## Teable Resources Context
 
 ### Current Teable Project
