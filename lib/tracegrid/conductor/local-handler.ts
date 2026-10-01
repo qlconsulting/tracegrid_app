@@ -1,3 +1,4 @@
+import { answerMissionQuestion } from './question-client';
 import { specificationCommandSchema } from './specification-store';
 import { administrativeView, approvalDetails, missionResponse } from '../runtime/customer-view';
 import { INTAKE_BODY_LIMIT } from '../intake/source-content';
@@ -24,6 +25,7 @@ const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('configure-conductor'),runId,commandId:z.string().uuid(),revision:z.number().int().nonnegative(),command:specificationCommandSchema}).strict(),
   z.object({action:z.literal('start'),requestId:z.string().uuid(),mission:missionDraftSchema,revision:z.number().int().nonnegative().optional()}).strict(),
+  z.object({action:z.literal('ask-mission'),runId,commandId:z.string().uuid(),message:z.string().trim().min(1).max(2000)}).strict(),
   z.object({action:z.literal('review-learning'),runId}).strict(),
   z.object({action:z.literal('cancel'),runId}).strict(),
   z.object({action:z.literal('reconcile'),runId,reason:z.string().trim().min(10).max(2000)}).strict(),
@@ -37,7 +39,7 @@ const command=z.discriminatedUnion('action',[
 ]);
 function rawReply(data:unknown,status=200) {return Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store'}});}
 function failed(error:unknown) {return rawReply({error:safeFailure(error)},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError?400:503);}
-export function createMissionHandlers({authenticate,store,service}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createInteractiveConductor>}) {
+export function createMissionHandlers({authenticate,store,service,answerQuestion=answerMissionQuestion,wake}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createInteractiveConductor>;answerQuestion?:typeof answerMissionQuestion;wake?:(runId:string)=>void}) {
   async function inMissionWorkspace<T>(caller: ReturnType<typeof traceGridCaller>, id: string, work: () => Promise<T>): Promise<T> {
     const record = await store.conductorRecord(caller, id); // verifies stored ownership
     return withWorkspaceSession(record.workspaceSessionId ?? null, work);
@@ -77,12 +79,16 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
     try {
       assertSameOriginBrowserRequest(request);
       const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to execute missions.',401);
-      const reply=(data:unknown)=>rawReply(missionResponse(data,actor));
       const caller=traceGridCaller(actor);const raw=await readConductorBody(request,INTAKE_BODY_LIMIT);
       let parsed:unknown;try{parsed=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{throw new RuntimeFailure('invalid_arguments','Send a valid mission command.',400);}
       const input=command.safeParse(parsed);if(!input.success)throw new RuntimeFailure('invalid_arguments',input.error.issues[0]?.message??'Invalid mission command.',400);
       return await withConductorScope(caller,async()=>{
         const action=input.data;
+        const reply=(data:unknown)=>{
+          const view=data as {execution?:string;planReview?:{accepted?:unknown};run?:{id:string};cancellation?:unknown};
+          if(['accept-plan','approve','resume-definitions','review-learning','advance'].includes(action.action)&&view.execution==='ready'&&view.planReview?.accepted&&!view.cancellation&&view.run?.id)wake?.(view.run.id);
+          return rawReply(missionResponse(data,actor));
+        };
         if(action.action==='start') {
           const bodyDigest=createHash('sha256').update(raw).digest('hex');
           const snapshot=await store.conductorSnapshot(caller);
@@ -108,6 +114,14 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
           return inMissionWorkspace(caller,id,async()=>reply(await service.view(caller,id)));
         }
         return inMissionWorkspace(caller,action.runId,async()=>{
+        if(action.action==='ask-mission'){
+          const claim=await store.conductorQuestion(caller,action.runId,action.commandId,action.message,actor);
+          if(claim.acquired){
+            try{const answer=await answerQuestion(claim.record,action.message,await store.conductorSnapshot(caller));await store.conductorAnswer(caller,action.runId,action.commandId,answer);}
+            catch{await store.conductorAnswer(caller,action.runId,action.commandId);}
+          }
+          return reply(await service.view(caller,action.runId));
+        }
         if(action.action==='configure-conductor')return reply(await service.configure(caller,action.runId,action.commandId,action.revision,action.command,actor));
         if(action.action==='review-learning'){await store.conductorReviewLearning(caller,action.runId,true);return reply(await service.view(caller,action.runId));}
         if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}

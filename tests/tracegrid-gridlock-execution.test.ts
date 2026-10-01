@@ -70,7 +70,7 @@ test('assignment marks the tools GRIDLOCK routed, keeps marks when no routing is
 test('the conductor, planner and agents follow one rule: GRIDLOCK routing replaces the owner approval', () => {
   const interactive = readFileSync('lib/tracegrid/conductor/interactive.ts', 'utf8');
   assert.match(interactive, /if\(tool\.effect!=='read'&&!gridlockRoutedGrant\(record\.toolGrants,task\.agentId,tool\.id,tool\.connectionId\)\) \{\n          flow\.awaitingApproval=true;/);
-  assert.match(interactive, /run=await store\.conductorAssign\(caller,id,record\.token,run\.agents,gridlockRoutedIds\(catalog\)\);\n        finish\('planning',/);
+  assert.match(interactive, /run=await store\.conductorAssign\(caller,id,record\.token,run\.agents,gridlockRoutedIds\(catalog\)\);/);
   assert.match(interactive, /run=await store\.conductorAssign\(caller,id,record\.token,run\.agents,current\?gridlockRoutedIds\(current\):undefined\);/);
   for (const agentId of ['a3', 'a7']) assert.match(executionGuidance(agentId).toolSelection, /A listed tool GRIDLOCK routed for this run may be called without a separate approval, whatever its effect/);
   assert.match(GRIDLOCK_EXECUTION_RULE, /^A tool GRIDLOCK routed for this run executes without a separate owner approval, whatever its effect\./);

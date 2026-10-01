@@ -1,0 +1,34 @@
+import { after } from 'next/server';
+import { z } from 'zod';
+import { verifiedRunnerRequest } from '@/lib/tracegrid/conductor/runner-auth';
+import { continueMission, missionRunner, queueMissionStep } from '@/lib/tracegrid/conductor/runner-runtime';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 120;
+const command = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('step'), runId: z.string().regex(/^conductor_[a-f0-9-]{36}$/), commandId: z.string().uuid() }).strict(),
+  z.object({ action: z.literal('sweep') }).strict(),
+]);
+// A separate signed machine endpoint. It does not accept browser sessions or grant mission approval.
+export async function POST(request: Request) {
+  if (Number(request.headers.get('content-length') ?? 0) > 2048) return new Response(null, { status: 413 });
+  const reader = request.body?.getReader(); let body = '', bytes = 0;
+  if (!reader) return new Response(null, { status: 400 });
+  const decoder = new TextDecoder();
+  try {
+    for (;;) { const chunk = await reader.read(); if (chunk.done) break; bytes += chunk.value.length; if (bytes > 2048) { await reader.cancel(); return new Response(null, { status: 413 }); } body += decoder.decode(chunk.value, { stream: true }); }
+    body += decoder.decode();
+  } finally { reader.releaseLock(); }
+  if (!verifiedRunnerRequest(body, request.headers, process.env.TEABLE_APP_TOKEN)) return new Response(null, { status: 401 });
+  let parsed; try { parsed = command.parse(JSON.parse(body)); } catch { return new Response(null, { status: 400 }); }
+  const job = parsed;
+  after(async () => {
+    if (job.action === 'step') await continueMission(job.runId, job.commandId);
+    else {
+      try { for (const runId of await missionRunner.pending()) await queueMissionStep(runId); }
+      catch { console.error('[TraceGrid mission runner] Scheduled handoff needs another check.'); }
+    }
+  });
+  return new Response(null, { status: 202, headers: { 'Cache-Control': 'no-store' } });
+}

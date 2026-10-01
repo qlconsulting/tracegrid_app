@@ -18,7 +18,7 @@ Repository owner Quintin (`quintin@tracegrid.ai`, the `AUTHORIZED_EMAIL` in `lib
 | Complete intake and chat context | The files listed in `docs/governance/intake-context-lock.md` | `tests/tracegrid-intake-context-lock.test.ts` |
 | Mission tool containment | `lib/tracegrid/governance/mission-tool-containment.ts` | `tests/tracegrid-mission-tool-containment-lock.test.ts` |
 | Native intake and recovery | The files listed in `docs/governance/intake-ingestion-lock.md` | `tests/tracegrid-intake-ingestion-lock.test.ts` |
-| Mission specification choice and inheritance | The files listed in `docs/governance/mission-specification-lock.md` | `tests/tracegrid-mission-specification-lock.test.ts` |
+| Mission specification choice, inheritance and approved continuation | The files listed in `docs/governance/mission-specification-lock.md` | `tests/tracegrid-mission-specification-lock.test.ts` |
 | Split operations | `lib/tracegrid/governance/split-ops.ts` | `tests/tracegrid-split-ops-lock.test.ts` |
 
 ## Rules for every agent
