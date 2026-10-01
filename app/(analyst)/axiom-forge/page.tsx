@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+export const dynamic = 'force-dynamic';
 import { UserMenu } from '@/components/auth/user-menu';
 import Sidebar from '@/components/tracegrid/components/layout/Sidebar';
 import { platformIdentity } from '@/lib/tracegrid/runtime/bootstrap';
