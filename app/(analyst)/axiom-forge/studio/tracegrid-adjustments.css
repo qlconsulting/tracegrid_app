@@ -19,6 +19,10 @@ body { background-image: none; }
 h1, h2 { font-weight: 500; letter-spacing: -0.025em; }
 header { border-color: #252530; background: #0a0a0f; }
 header h1 { font-size: 1.625rem; }
+img[src="/axiomforge-logo-purple.png"],
+[role="img"][aria-label="AxiomForge logo"] {
+  filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.6)) drop-shadow(0 0 22px rgba(139, 92, 246, 0.35));
+}
 header nav { border-color: #252530; border-radius: 0.75rem; }
 header nav button { border-radius: 0.5rem; }
 header nav button.bg-axiom-gold { background: rgba(139, 92, 246, 0.16); color: #e7e7ef; box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.35); }
