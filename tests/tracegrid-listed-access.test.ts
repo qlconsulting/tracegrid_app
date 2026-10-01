@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { AUTHORIZED_EMAIL, TRACEGRID_APP_ID, TRACEGRID_BASE_ID } from "../lib/tracegrid/access-policy";
 import { requireAccount, requireAdministrator } from "../lib/tracegrid/runtime/engine";
-import { findEnabledListedUser, listedAccount, normalizeLoginEmail } from "../lib/tracegrid/runtime/listed-user";
+import { findEnabledListedUser, listedAccount, normalizeLoginEmail, sessionMatchesListedUser } from "../lib/tracegrid/runtime/listed-user";
 
 const envKeys = ["TEABLE_API_URL", "TEABLE_APP_TOKEN", "TEABLE_APP_ID", "TEABLE_BASE_ID"];
 let originalEnv: Record<string, string | undefined>;
@@ -62,6 +62,22 @@ test("the directory query matches one email and refuses a missing, disabled, or 
   assert.equal(await findEnabledListedUser("disabled@example.com"), null);
   assert.equal(await findEnabledListedUser("duplicate@example.com"), null);
   assert.equal(queries.length, 4);
+});
+
+test("the owner's Google addresses sign in as the one administrator record", async () => {
+  const queries: string[] = [];
+  globalThis.fetch = async (_url, options) => {
+    const { sql } = JSON.parse(String(options?.body)) as { sql: string };
+    queries.push(sql);
+    return Response.json({ rows: sql.includes(AUTHORIZED_EMAIL) ? [chosenAdmin] : [] });
+  };
+  const signedIn = await findEnabledListedUser("Quintin@QLConsulting.com");
+  assert.deepEqual(signedIn, { id: chosenAdmin.__id, email: AUTHORIZED_EMAIL, role: "Administrator" });
+  assert.match(queries[0], new RegExp(`LOWER\\("Email"\\) = '${AUTHORIZED_EMAIL}'`));
+  assert.equal(sessionMatchesListedUser("recGoogleUser12345", "quintin@qlconsulting.com", signedIn), true);
+  assert.equal(sessionMatchesListedUser("recGoogleUser12345", "quintin@leveragelab.ai", signedIn), true);
+  assert.equal(sessionMatchesListedUser(chosenAdmin.__id, AUTHORIZED_EMAIL, signedIn), true);
+  assert.equal(sessionMatchesListedUser("recOtherUser123456", "casey@example.com", { id: customer.__id, email: "casey@example.com", role: "User" }), false);
 });
 
 test("a customer can use a TraceGrid account, and only a chosen administrator email can administer", () => {
