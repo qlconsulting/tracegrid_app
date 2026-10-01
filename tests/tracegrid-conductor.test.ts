@@ -127,7 +127,7 @@ test('a conductor caller identity never becomes an administrator or gains config
 test('missing tools and translation bindings produce explicit blocked stages without generated fallback',async()=>{
   for(const mode of ['tools','translation']){const env=environment();if(mode==='tools')env.db.state.tools=[];
     const mission=mode==='translation'?{...input,missionRequest:{...input.missionRequest,searchScope:{...input.missionRequest.searchScope!,output:{mode:'translated' as const,language:'es' as const}}}}:input;
-    const run=await env.service.submit(caller,randomUUID(),digest(mission),mission);assert.equal(run.status,'blocked');assert(run.stages.some(stage=>stage.status==='blocked'));assert.equal(run.result,undefined);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),mode==='tools'?/tool/:/translation/i);
+    const run=await env.service.submit(caller,randomUUID(),digest(mission),mission);assert.equal(run.status,'blocked');assert(run.stages.some(stage=>stage.status==='blocked'));assert.equal(run.result,undefined);assert.equal(env.calls,0);assert.equal(env.generations.length,0);assert.match(run.blockers.join(' '),mode==='tools'?/source route/:/translation/i);
   }
 });
 
@@ -143,13 +143,14 @@ test('revoked grants immediately before dispatch block the request and preserve 
   const run=await runAcceptedMission(env,randomUUID(),'revoked-grant',input);assert.equal(run.status,'blocked');assert.equal(env.calls,0);assert(run.blockers.some(message=>/grant|permissions/.test(message)));
 });
 
-test('unavailable learning storage no longer holds up planning; it stops the mission at agent assignment before any provider call',async()=>{
+test('a learning outage preserves completed collection without claiming a reviewed mission result',async()=>{
   const env=environment();env.db.learning.fail();const run=await env.service.submit(caller,randomUUID(),'failed-learning',input);
   assert.equal(run.status,'planning','planning completes without the learning tables');assert.equal(env.calls,0);assert(env.generations.some(item=>item.phase==='plan'));assert.deepEqual(env.db.learning.reads,[]);
   const service=interactive(env),review=(await service.view(localCaller,run.id)).planReview!;
   await env.store.conductorAcceptPlan(localCaller,run.id,randomUUID(),review.revision,review.digest,administrator);
-  const stopped=await service.advance(localCaller,run.id,randomUUID());
-  assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,0);
+  const stopped=await driveLocal(env,run.id);
+  assert.equal(stopped.execution,'terminal');assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,1);assert.equal(stopped.collection.length,1);assert(!hasReviewedMissionResult(stopped.run));
+  const count=env.generations.length;await service.advance(localCaller,run.id,randomUUID());assert.equal(env.generations.length,count);assert.equal(env.calls,1,'a recorded failure cannot replay collection');
 });
 
 test('a planner can report missing collection tools without inventing a task',async()=>{
@@ -157,10 +158,10 @@ test('a planner can report missing collection tools without inventing a task',as
   const run=await env.service.submit(caller,randomUUID(),'no-valid-plan',input);assert.equal(run.status,'planning');assert.equal(env.calls,0);assert.equal(env.db.state.conductorRuns![0].taskIds.length,0);assert.match(env.db.state.conductorRuns![0].workflow!.review!.plan.blockers.join(' '),/No authorized tool/);
 });
 
-test('an invented assignment is kept for agent assignment and malformed tool arguments enter the responsible agent’s Failure learning',async()=>{
+test('invented assignments are rejected and malformed arguments retain the responsible agent’s failure for later learning',async()=>{
   const planner=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'invented-agent',toolId:'invented-tool',task:'Collect the requested scoped records.',sources:['web']}],gaps:[],blockers:[]}:undefined});assert.equal((await planner.service.submit(caller,randomUUID(),'bad-assignment',input)).status,'blocked');assert.equal(planner.calls,0);
   assert.deepEqual(planner.db.learning.entries,[],'planning saves no learning');assert(planner.db.state.pendingLearning?.some(entry=>entry.agentId==='a1'&&entry.outcome==='failure'),'the planning failure waits for agent assignment');
-  const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await runAcceptedMission(specialist,randomUUID(),'bad-arguments',input)).status,'blocked');assert.equal(specialist.calls,0);assert(specialist.db.learning.entries.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));
+  const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await runAcceptedMission(specialist,randomUUID(),'bad-arguments',input)).status,'blocked');assert.equal(specialist.calls,0);assert(specialist.db.state.pendingLearning?.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));assert.deepEqual(specialist.db.learning.entries,[]);
 });
 
 test('a timed-out generation is indeterminate and never restarted by submit or polling',async()=>{
@@ -326,7 +327,7 @@ test('a failed collector whose other tools are all planned retries on a tool the
   const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id==='alternate-14')throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
   env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));
   assert.deepEqual(calls.slice(0,16),[first.id,...Array.from({length:14},(_,index)=>`alternate-${String(index+1).padStart(2,'0')}`),'alternate-15'],'the plan runs 15 tools, and the retry takes the one tool it had not planned');
-  assert.equal(view.recoveryActions[0].nextAction,'Run the same collector again with a different reviewed tool.');
+  assert.equal(view.recoveryActions[0].nextAction,'Run the same collector again with a different reviewed source route.');
 });
 
 test('unknown-effect tasks pause with exact arguments and require bound approval before collection',async()=>{
@@ -373,7 +374,7 @@ test('failed QA and empty provider metadata never produce a completed standalone
   const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'blocked');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
 });
 
-test('a repaired AxiomForge endpoint permits a new definition only for known availability failures',async()=>{
+test('historical definition failures and retired endpoint checks do not veto deferred preparation',async()=>{
  for(const scenario of ['ready','unavailable','unknown-failure']){
   const env=environment();env.clients.preflight=async()=>[];
   const failure={key:'17d6e0b8acec923719f7c39a82097adf21b3397f4523b1af1b3bf63d05538ec8',agentId:'a6',sourceAgentId:'a6',outcome:'failure' as const,method:{family:'conductor:specify',approach:'Historical definition',steps:[],validation:[],contract:{phase:'specify',version:4},configurationDigest:'historical',parameterShape:{},revisionReason:'',addressesFailures:[]},runId:'historical',taskId:'historical',missionId:'historical',recordedAt:'2026-09-23T20:41:45.100Z',result:scenario==='unknown-failure'?'Unknown generation outcome':'AxiomForge’s agent API is not available. Restore its standalone app and authenticated agent route before generating specifications.',lesson:'Check the standalone API.',status:'failed'};
@@ -382,10 +383,10 @@ test('a repaired AxiomForge endpoint permits a new definition only for known ava
   assert.equal((await service.view(localCaller,id)).execution,'plan-review');
   if(scenario==='unavailable')env.clients.preflight=async()=>['The standalone API is unavailable'];
   const result=await driveLocal(env,id);
-  assert.equal(result.run.status,scenario==='ready'?'completed':'blocked');
-  assert.equal(env.generations.filter(item=>item.agentId==='a6'&&item.phase==='specify').length,scenario==='ready'?1:0);
+  assert.equal(result.run.status,'completed');
+  assert.equal(env.generations.filter(item=>item.agentId==='a6'&&item.phase==='specify').length,1);
   assert.deepEqual(env.learning.entries.find(item=>item.key===failure.key),failure);
-  if(scenario!=='ready')assert.equal(env.calls,0);
+  assert.equal(env.calls,1);
  }
 });
 
@@ -626,7 +627,7 @@ test('accepted definition recovery preserves acceptance and completed cognition 
   env.clients.preflight=async()=>[];
   const resumed=await env.service.resumeDefinitions(localCaller,env.id,command,revision,administrator);assert.equal(resumed.execution,'ready');assert.deepEqual(resumed.planReview,accepted);assert.equal(env.generations.length,generations);assert.deepEqual(env.db.state.cognitiveRuns,receipts);assert.equal(env.db.state.workspace.activeMissionId,env.id);
   const version=env.db.rows.length;await env.service.resumeDefinitions(localCaller,env.id,command,revision,administrator);assert.equal(env.db.rows.length,version);
-  await env.service.advance(localCaller,env.id,randomUUID());assert.equal(env.generations.length,generations+1);assert.equal(env.generations.at(-1)?.agentId,'a6');assert.equal(env.calls,0);assert.deepEqual(env.db.state.conductorRuns![0].workflow!.review,accepted);
+  await env.service.advance(localCaller,env.id,randomUUID());assert.equal(env.generations.length,generations+1);assert.equal(env.generations.at(-1)?.agentId,'agent-1');assert.equal(env.calls,0);assert.deepEqual(env.db.state.conductorRuns![0].workflow!.review,accepted);
  }
 });
 

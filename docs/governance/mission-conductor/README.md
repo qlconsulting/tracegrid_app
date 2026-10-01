@@ -2,6 +2,8 @@
 
 **2026-09-30 owner amendment:** [Per-mission Axiom Forge specifications](../mission-specification-lock.md) adds an explicit standard/manual choice before new mission preparation. Standard retains the foundation described here. The manual path applies the owner's accepted mission-specific outputs and copies the owner's selections to specialists, with only Primary Objective, Deliverable Specifics and Capabilities tailored. This is an authorized per-mission exception to automatic foundation application; the permanent packages, administrator controls, verified methodology and execution safeguards remain unchanged. The original archive below is historical source material and is not rewritten by this amendment.
 
+**2026-09-30 continuity amendment:** the same [owner-approved boundary](../mission-specification-lock.md) now covers concise conceptual plans, the selected collector/monitor/discovery group starting before downstream preparation, and approved mission steps scheduled independently of the mission page. The host background function and production schedule use the existing durable reservations and original owner/workspace. A read-only Mission Conductor conversation explains saved scope and progress. This changes execution scheduling and presentation, not the archived foundation documents.
+
 Reviewed in full and imported on 2026-09-23 at the user's request. All five uploaded Markdown documents are preserved byte-for-byte under `v1/`. Their combined original size is 143,083 bytes. No source wording has been rewritten or summarized in place.
 
 | Original attachment | Stored identifier | Role |
@@ -49,7 +51,7 @@ Rollback selects an earlier retained release for new executions. In-flight missi
 
 The foundation and its administrator inspection are implemented here. The reference's broader requirements remain subject to separate implementation and verification, particularly:
 
-- A durable background scheduler with asynchronous submissions, long-running tasks, dependencies, suspension, rework and controlled continuation. Current native missions advance bounded steps while the page is open or on explicit Continue; signed submissions remain bounded.
+- Approved native missions now have saved server-driven continuation, background execution and a production recovery schedule. Deployment and live long-running mission verification remain separate from local verification. Broader dependency orchestration, automatic recovery of confirmed failures and advanced suspension/rework still require their own implementation and authorization; unknown external outcomes are never replayed.
 - Incremental validated promotion across evidence, entities, relationships, reports and every related view, with prior values, provenance, report versions and synchronized confidence updates.
 - Separately structured, provenance-preserving RAG packages for each sub-agent and complete mission-specific artifact/handoff contracts beyond the existing system/doctrine/spec fields.
 - Explicit calibrated confidence/release states, including the distinction between preliminary, conditional and final outcomes, without invented numerical scores.

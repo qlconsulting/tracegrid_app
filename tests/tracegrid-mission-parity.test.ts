@@ -28,14 +28,15 @@ test('review preparation retains every user message and appending the assistant 
  const answered={...prepared,intake:{...prepared.intake!,messages:[...prepared.intake!.messages!,{role:'assistant' as const,content:'The current request is grounded.'}]}};
  assert.equal(intakeFingerprint(prepared),intakeFingerprint(answered));assert.equal(missionDraftSchema.safeParse(answered).success,true);
 });
-test('specific local times and legacy whole days preserve timezone boundaries while suggestions stay inactive',()=>{
+test('specific local times and legacy whole days preserve timezone boundaries while unpaired suggestions stay inactive',()=>{
  assert.equal(missionDateBoundary('2026-09-24','America/Los_Angeles',false,'09:30'),'2026-09-24T16:30:00.000Z');
  assert.equal(missionDateBoundary('2026-09-24','America/Los_Angeles',true,'17:45'),'2026-09-25T00:45:00.000Z');
  assert.equal(missionDateBoundary('2026-09-24','America/Los_Angeles',true),'2026-09-25T06:59:59.999Z');
  assert.throws(()=>missionDateBoundary('2026-03-08','America/Los_Angeles',false,'02:30'));
- const draft=missionDraftSchema.parse({...mission(),startDate:'2026-09-24',endDate:'2026-09-25',intake:{axiomEnabled:false,autoFields:['startDate','endDate']}});
+ const draft=missionDraftSchema.parse({...mission(),startDate:'2026-09-24',endDate:'',intake:{axiomEnabled:false,autoFields:['startDate','endDate']}});
  assert.deepEqual(missionWindow(draft),{start:'',end:'',timeZone:'America/Los_Angeles'});
- const adopted={...draft,intake:{...draft.intake!,humanFields:['startDate' as const,'endDate' as const],windowTimes:{start:'09:30',end:'17:45'}}};
+ const paired={...draft,endDate:'2026-09-25'};assert.deepEqual(missionWindow(paired),{start:'2026-09-24T07:00:00.000Z',end:'2026-09-26T06:59:59.999Z',timeZone:'America/Los_Angeles'});
+ const adopted={...paired,features:{evidence:true},sourceScope:{mode:'selected' as const,sources:['us-government' as const],explicit:true},intake:{...draft.intake!,humanFields:['startDate' as const,'endDate' as const],windowTimes:{start:'09:30',end:'17:45'}}};
  assert.deepEqual(localMissionInput(adopted).missionRequest.searchScope?.start,'2026-09-24T16:30:00.000Z');
  assert.equal(localMissionInput(adopted).missionRequest.axiomEnabled,false);
 });

@@ -228,5 +228,5 @@ test('end to end with GRIDLOCK routing: 17 required registry servers put the age
   assert.deepEqual(run.blockers, []);
   assert.deepEqual([agent.splitOps?.first.length, agent.splitOps?.second.length, agent.status], [15, 4, `Assigned after plan acceptance · ${SPLIT_OPS_NAME}`]);
   assert.deepEqual([...agent.toolIds].sort(), [...tools].sort());
-  assert.match(agent.task, /Mission Commander directive: Entity and record research runs in TraceGrid split ops\. Replicas 1 to 16 use 15 tools and replicas 17 to 32 use the other 4\./);
+  assert.match(env.state.conductorRuns![0].run.agents.find(item=>item.id==='a7')!.task, /Mission Commander directive: Entity and record research runs in TraceGrid split ops\. Replicas 1 to 16 use 15 tools and replicas 17 to 32 use the other 4\./);
 });

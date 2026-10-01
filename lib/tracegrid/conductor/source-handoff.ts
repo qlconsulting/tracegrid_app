@@ -8,8 +8,8 @@ const privateChannels = new Set<string>(unauthorizedSources);
 /** Browser Collector, Signal Monitor, Entity Discovery, and Entity Research. Support agents start when these collectors report. */
 export const EXTERNAL_COLLECTOR_IDS = ['a3', 'a4', 'a5', 'a7'] as const;
 
-/** Planning overhead, plus two steps for up to 512 sources on each external collector. */
-export const MISSION_STEP_LIMIT = 512 + EXTERNAL_COLLECTOR_IDS.length * 1024;
+/** Planning overhead plus collection preparation/dispatch, validation, extraction and QA checkpoints per source. */
+export const MISSION_STEP_LIMIT = 512 + EXTERNAL_COLLECTOR_IDS.length * 512 * 5;
 
 export function isExternalCollector(agentId: string) {
   return (EXTERNAL_COLLECTOR_IDS as readonly string[]).includes(agentId);

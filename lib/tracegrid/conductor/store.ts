@@ -1,3 +1,4 @@
+import { createMissionQuestionStore } from './question-store';
 import { providerAccountTool } from '../provider-account-tools';
 import { createSpecificationStore } from './specification-store';
 import { acceptedConductorSpecification, assertAgentSpecificationIntegrity, newConductorSetup } from './specification-policy';
@@ -49,7 +50,7 @@ function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun[
 }
 export function projectedRun(record:StoredRun):ConductorRun {
   if(record.workflow?.step==='plan-review'&&!record.lifecycle?.ended)return {...structuredClone(record.run),status:'planning',blockers:[],stages:record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:record.workflow.review&&pendingPlanDiscussion(record.workflow.review)?'Waiting to resolve the owner’s requested plan change in chat.':'Waiting for explicit owner plan acceptance on Collection.'}:stage)};
-  if(!terminal(record.run.status)&&(!record.workflow||record.workflow.activeCommand)&&Date.now()>=Date.parse(record.deadline))return {...record.run,status:'indeterminate',updatedAt:record.deadline,blockers:[...record.run.blockers,'Submission execution was interrupted or exceeded its bound. No durable mission worker is configured. Reconcile existing calls before any new mission.'],stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,status:'blocked',detail:'Execution lease expired; outcome requires reconciliation.'}:stage)};
+  if(!terminal(record.run.status)&&(!record.workflow||record.workflow.activeCommand)&&Date.now()>=Date.parse(record.deadline))return {...record.run,status:'indeterminate',updatedAt:record.deadline,blockers:[...record.run.blockers,'Submission execution was interrupted or exceeded its bound. The saved operation must be reconciled before any new execution; background checks cannot replay it.'],stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,status:'blocked',detail:'Execution lease expired; outcome requires reconciliation.'}:stage)};
   return structuredClone(record.run);
 }
 export function runConfiguration(state:RuntimeState,agentId:string,missionId:string):Record<string,unknown> {
@@ -129,6 +130,7 @@ export function canReplan(state:RuntimeState,record:StoredRun) {
 export function createConductorStore(journal:Journal,atomic:AtomicStore) {
   return {
     ...createHumanPlanStore(atomic),
+    ...createMissionQuestionStore(atomic),
     ...createSpecificationStore(atomic),
     async conductorSnapshot(caller:Caller) {assertCaller(caller);return (await journal.head()).state;},
     async conductorRead(caller:Caller,id:string) {return projectedRun(ownedRun((await journal.head()).state,caller,id));},
@@ -282,7 +284,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         const connection=state.connections.find(item=>item.id===task.connectionId);const tool=state.tools.find(item=>item.id===task.toolId);
         if(!connection||!tool||!validGrant(state,task.agentId,tool.id,id)||taskApprovalDigest(task,connection,tool)!==expectedDigest)throw new RuntimeFailure('permission_denied','The exact task, tool or connection changed. Approval was not applied.',409);
         const mission=state.missions.find(item=>item.id===id);if(mission)mission.state='active';record.lifecycle=undefined;
-        task.writeApproval={approvedBy:actor.email,taskDigest:expectedDigest};record.workflow.awaitingApproval=false;record.run.status='collecting';record.run.blockers=[];record.run.stages=record.run.stages.map(stage=>stage.id==='collecting'?{...stage,status:'pending',detail:'Exact task approved. Continue the mission to execute it.'}:stage);record.run.updatedAt=new Date().toISOString();
+        task.writeApproval={approvedBy:actor.email,taskDigest:expectedDigest};record.workflow.awaitingApproval=false;record.run.status='collecting';record.run.blockers=[];record.run.stages=record.run.stages.map(stage=>stage.id==='collecting'?{...stage,status:'pending',detail:'Exact task approved. Execution will continue from the saved step.'}:stage);record.run.updatedAt=new Date().toISOString();
         return {value:record};
       });
     },

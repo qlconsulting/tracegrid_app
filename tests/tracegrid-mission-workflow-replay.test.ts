@@ -82,6 +82,7 @@ test('the owner-reviewed mission workflow completes the configured replay count'
     const env = environment(mission);
     try {
       const {record}=await env.store.conductorBegin(caller,randomUUID(),`workflow-${index}`,mission,{name:'Controlled reviewed mission',description:mission.missionRequest.text,priority:'High',focus:[],startDate:'',endDate:'',confidence:85,features:mission.features});
+      await env.store.conductorConfigure(caller,record.run.id,randomUUID(),0,{action:'choose-conductor',mode:'standard'},administrator);
       let view=await env.service.view(caller,record.run.id);
       for(let step=0;step<60&&['ready','plan-review'].includes(view.execution);step++){
         if(view.execution==='plan-review'){
