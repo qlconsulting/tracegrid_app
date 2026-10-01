@@ -28,6 +28,8 @@ This written request authorizes the scoped implementation, tests and correspondi
 
 ## Approval ledger
 
+**2026-10-01 — Quintin, mission-specific agent details (request paraphrased):** make each agent in Agents clickable and show agent specification, behavioral doctrine, system prompt, RAG and current mission tasks; keep all headings with blank contents when no mission is active; update them accurately during a mission, reset afterward, and retain the appropriate saved configuration when reviewing past missions. The scoped implementation adds an owner-checked, read-only detail endpoint, RAG receipts captured with mission cognitive reservations, live panel refresh, explicit historical selection and blank/unassigned/error states. Legacy missions without a RAG receipt report its absence instead of substituting mutable defaults. Standard Conductor foundation bodies remain private; its pinned RAG version is represented by a public reference. Browsing does not choose configuration, advance work, invoke providers, change assignments or reset saved missions. This request covers the corresponding tests, CODEOWNERS, CI and shared fingerprints; foundation documents, manual inheritance, learning timing and execution authorization remain unchanged.
+
 **2026-10-01 — Quintin, intake reliability and the seven intake delays:** “Also, fix all 7 of the changes you listed previosuly to potentialy fix this and otehr issues. You have my approval to do what is necessary.” For this lock, `scripts/build-mission-worker.mjs` also builds the signed `intake-step-background` function from `workers/intake-step.ts`, and `netlify.toml` gives that function the mission worker's bundler and included files. The mission worker, its signature context, the scheduler and every specification, plan and execution rule are unchanged. The intake wiring and its behavior are recorded in `docs/governance/intake-ingestion-lock.md`.
 
 **2026-09-30 — Quintin, learning moves after mission completion:** “Now, refine the code to make all learning take place post mission completion to further speed up the process and remove inhibitors to mission execution. Each mission run will end with learning for all agents.” and “Ensure any governing logic surrounding this is edited to reflect also”. Manual specification, specialist tailoring, assignment, tool execution and every later stage use the deferred receipt; no stage pauses for learning. After the mission ends, its pending outcomes are saved and learning runs for all agents. Missions finished by the signed background runner learn inside the runner after their final saved step, so no mission stage, page visit or status refresh waits on it. For Cancel, Conclude and Reconcile the review is claimed before the reply and does its work after the reply is sent, so learning never delays those buttons. The runner also advances missions that still carry the earlier learning pause, so their next step releases it. The Mission Console keeps refreshing while learning runs, says when it has finished, and offers Retry learning when it has not. This entry records the fingerprint of that combined wiring.
@@ -51,6 +53,11 @@ This written request authorizes the scoped implementation, tests and correspondi
 - `components/tracegrid/ConductorConfiguration.tsx`
 - `components/tracegrid/SpecificationOutputs.tsx`
 - `components/tracegrid/AgentSpecificationPanel.tsx`
+- `components/tracegrid/runtime-state.tsx`
+- `lib/tracegrid/agent-mission-details.ts`
+- `lib/tracegrid/agent-mission-details.types.ts`
+- `lib/tracegrid/mission-agent-knowledge.ts`
+- `app/api/agent-mission-details/route.ts`
 - `components/tracegrid/MissionConsole.tsx`
 - `components/tracegrid/pages/AgentOpsCenter.jsx`
 - `lib/tracegrid/conductor/collection-pipeline.ts`

@@ -25,6 +25,8 @@ jobs:
       - run: pnpm test:plan-review
       - name: Verify human-selected mission specifications and exact inheritance
         run: pnpm test:manual-conductor
+      - name: Verify mission agent details, historical RAG and read-only isolation
+        run: node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-agent-mission-details.test.ts
       - name: Verify approved mission continuity and first-group scheduling
         run: pnpm test:mission-continuity
       - name: Build the signed background worker

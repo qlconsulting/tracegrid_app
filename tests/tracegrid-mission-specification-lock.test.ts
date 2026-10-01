@@ -5,13 +5,13 @@ import {test} from 'node:test';
 const policy='docs/governance/mission-specification-lock.md';
 const source=(path:string)=>readFileSync(path,'utf8');
 const paths=[...source(policy).matchAll(/^- `([^`]+)`/gm)].map(match=>match[1]);
-const approvalFingerprint='731fedf818546e085d08d085402ee45ac725fd06df73b8c76552c32d39f93b7f';
+const approvalFingerprint='6f56dd85120c79dc082953c52cff1619d2d710587095b55e317f2ca34097cc6c';
 test('the owner-approved per-mission specification boundary retains its exact implementation fingerprint',()=>{
  const hash=createHash('sha256');for(const path of [...paths,policy])hash.update(path+'\0').update(readFileSync(path)).update('\0');
- assert.equal(hash.digest('hex'),approvalFingerprint,'Changes require the repository owner’s explicit amendment and matching governance record.');assert.equal(paths.length,34);
+ assert.equal(hash.digest('hex'),approvalFingerprint,'Changes require the repository owner’s explicit amendment and matching governance record.');assert.equal(paths.length,39);
 });
 test('owner review and CI cover the new configuration gate and inheritance boundary',()=>{
  const owners=source('.github/CODEOWNERS'),workflow=source('.github/workflows/governance-locks.yml');for(const path of paths)assert(owners.includes(`/${path} @qlconsulting`),path);
- assert(workflow.includes('pnpm test:mission-continuity'));assert(workflow.includes('pnpm build:mission-worker'));assert(JSON.parse(source('package.json')).scripts.build.includes('scripts/build-mission-worker.mjs'));
+ assert(workflow.includes('tests/tracegrid-agent-mission-details.test.ts'));assert(workflow.includes('pnpm test:mission-continuity'));assert(workflow.includes('pnpm build:mission-worker'));assert(JSON.parse(source('package.json')).scripts.build.includes('scripts/build-mission-worker.mjs'));
  assert(workflow.includes('pnpm test:manual-conductor'));assert(source('package.json').includes('tests/tracegrid-manual-conductor.test.ts'));assert(source(policy).includes('Primary Objective'));assert(source(policy).includes('Start over'));
 });
