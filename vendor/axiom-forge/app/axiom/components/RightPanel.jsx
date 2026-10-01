@@ -15,7 +15,7 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
   }, [mode]);
 
   if (isGenerating) {
-    return <ForgeLoader status={isAgentMode ? "Teable AI Forging Agent Architecture" : "Teable AI Synthesizing Prompt Structure"} intensity="high" />;
+    return <ForgeLoader status={isAgentMode ? "Axiom Forge Forging Agent Architecture" : "Axiom Forge Synthesizing Prompt Structure"} intensity="high" />;
   }
 
   if (!isGenerated) {
@@ -39,7 +39,7 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
                   {[1, 2, 3].map(i => <div key={i} className="w-1 h-1 rounded-full bg-axiom-gold/40 animate-bounce" style={{ animationDelay: `${i * 0.2}s` }}></div>)}
                 </div>
                 <span className="text-[9px] text-slate-500 font-mono uppercase tracking-widest italic">
-                  Teable AI Monitoring Framework Inputs...
+                  Axiom Forge Monitoring Framework Inputs...
                 </span>
               </div>
             </div>

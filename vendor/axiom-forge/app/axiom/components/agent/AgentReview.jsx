@@ -127,7 +127,7 @@ export const AgentReview = ({ data, onGenerate }) => {
           className="btn-forge-active w-full flex justify-center items-center gap-8 py-6 group bg-gold-gradient relative overflow-hidden shadow-[0_0_40px_rgba(212,175,55,0.2)]" 
         >
           <span className="relative z-10 flex items-center gap-6 font-black tracking-[0.4em] text-axiom-obsidian"> 
-            Forge with Teable AI
+            Forge with Axiom Forge
             <FiZap className="w-5 h-5 group-hover:scale-125 group-hover:rotate-12 transition-all duration-500" /> 
           </span>
           <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-700"></div>

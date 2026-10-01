@@ -1,7 +1,7 @@
 'use client';
 
-// The complete upstream application is rendered unchanged. Its styles live in
-// this same-origin frame so neither app's stylesheet changes the other's pages.
+// The upstream workflow is preserved with owner-requested wording and logo
+// substitutions. Styles stay isolated from the other application pages.
 import AxiomForgeApp from '@/vendor/axiom-forge/app/axiom/App';
 
 export default function AxiomForgeStudio() {

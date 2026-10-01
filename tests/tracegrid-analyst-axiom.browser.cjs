@@ -78,7 +78,7 @@ const live = process.env.AXIOM_LIVE_AI === '1';
     await frame.getByPlaceholder('Generate strategic recommendations for Q4 planning...').fill('Summarize three supplied public maritime reports without inventing facts.');
     await frame.getByPlaceholder('Executive briefing memo, action plan, analysis report...').fill('A concise sourced research memo with uncertainties.');
     await next('Execution Persona');
-    if (live) await ai('Auto-Generate with Teable AI', 'section', ['perspective']);
+    if (live) await ai('Auto-Generate with Axiom Forge', 'section', ['perspective']);
     else {
       await selectFields(3);
       await frame.getByPlaceholder('Senior Policy Analyst, Product Strategist, Legal Advisor...').fill('Public research analyst');
@@ -90,7 +90,7 @@ const live = process.env.AXIOM_LIVE_AI === '1';
     await selectFields(1);
     for (const title of ['Knowledge Base', 'Research Layer', 'Style & Constraints', 'Output Contract', 'Review Assembly']) await next(title);
     if (live) {
-      const outputs = await ai('Synthesize with Teable AI', 'prompt-final', ['master', 'task', 'rubric']);
+      const outputs = await ai('Synthesize with Axiom Forge', 'prompt-final', ['master', 'task', 'rubric']);
       for (const [label, key] of [['Master Prompt', 'master'], ['Task Prompt', 'task'], ['QC Rubric', 'rubric']]) {
         await frame.getByRole('button', { name: label, exact: true }).click();
         assert((await frame.locator('.whitespace-pre-wrap').last().innerText()).includes(outputs[key]));
@@ -115,7 +115,7 @@ const live = process.env.AXIOM_LIVE_AI === '1';
     for (const title of ['Reasoning Engine', 'Collaboration Model', 'Operational Doctrine', 'Review Assembly']) await next(title);
     assert.equal(await frame.locator('[data-step-status="completed"]').count(), 6);
     if (live) {
-      const outputs = await ai('Forge with Teable AI', 'agent-final', ['system', 'doctrine', 'spec']);
+      const outputs = await ai('Forge with Axiom Forge', 'agent-final', ['system', 'doctrine', 'spec']);
       for (const [label, key] of [['Agent System Prompt', 'system'], ['Behavioral Doctrine', 'doctrine'], ['Agent Specification', 'spec']]) {
         await frame.getByRole('button', { name: label, exact: true }).click();
         assert((await frame.locator('.whitespace-pre-wrap').last().innerText()).includes(outputs[key]));
@@ -130,14 +130,14 @@ const live = process.env.AXIOM_LIVE_AI === '1';
     await frame.getByRole('heading', { name: 'Prompt Diagnostics', exact: true }).waitFor();
     await frame.getByPlaceholder('Paste your prompt draft here for framework assessment...').fill('Act as a public research analyst. Summarize only the supplied reports into a 200-word memo for an analyst. Cite each claim, flag uncertain statements, and do not invent evidence.');
     if (live) {
-      await ai('Analyze with Teable AI', 'analysis', ['report', 'totalScore', 'gaps', 'rebuild']);
+      await ai('Analyze with Axiom Forge', 'analysis', ['report', 'totalScore', 'gaps', 'rebuild']);
       await frame.getByText('Framework Layer Diagnostics', { exact: true }).waitFor();
     }
     await frame.getByRole('button', { name: 'Reverse Eng.', exact: true }).click();
     await frame.getByRole('heading', { name: 'Prompt Reverse Engineering', exact: true }).waitFor();
     await frame.getByPlaceholder('Paste raw prompt text here to extract its structural DNA...').fill('Act as a senior maritime research analyst. Compare three supplied public reports for a civilian analyst. Produce a sourced memo with findings and uncertainty. Use only supplied evidence.');
     if (live) {
-      await ai('Infer with Teable AI', 'reverse', ['profile', 'breakdown', 'reconstruction', 'rebuilt']);
+      await ai('Infer with Axiom Forge', 'reverse', ['profile', 'breakdown', 'reconstruction', 'rebuilt']);
       await frame.getByRole('button', { name: 'Send to Generator', exact: true }).click();
       await phase('Foundational Intent');
       assert((await frame.getByPlaceholder('Generate strategic recommendations for Q4 planning...').inputValue()).length > 0);

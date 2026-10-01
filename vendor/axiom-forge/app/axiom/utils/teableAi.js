@@ -8,7 +8,7 @@ export async function callTeableAi(payload) {
   const result = await response.json();
 
   if (!response.ok || !result.data) {
-    throw new Error(result.error || 'Teable AI request failed');
+    throw new Error(result.error || 'Axiom Forge request failed');
   }
 
   return result.data;

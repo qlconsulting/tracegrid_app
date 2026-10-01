@@ -47,7 +47,7 @@ import { autoGenerateSection } from './utils/autoGenerate';
 import { generatePrompts } from './utils/engine';
 import { callTeableAi } from './utils/teableAi';
 
-const logoUrl = '/axiomforge-report-logo.jpg';
+const logoUrl = '/axiomforge-logo-purple.png';
 
 const promptStepsConfig = [
   { id: 1, title: 'Foundational Intent', component: PromptStep1_Intent },
@@ -160,8 +160,8 @@ function App() {
         state: formData
       });
     } catch (error) {
-      console.error('Teable AI section generation failed:', error);
-      toast.warning('Teable AI is temporarily unavailable. A local fallback was used.');
+      console.error('Axiom Forge section generation failed:', error);
+      toast.warning('Axiom Forge is temporarily unavailable. A local fallback was used.');
       generatedContent = autoGenerateSection(section, formData, generatorMode);
     }
 
@@ -220,8 +220,8 @@ function App() {
       });
       setGeneratedOutputs(outputs);
     } catch (error) {
-      console.error('Teable AI synthesis failed:', error);
-      toast.warning('Teable AI is temporarily unavailable. A local fallback was used.');
+      console.error('Axiom Forge synthesis failed:', error);
+      toast.warning('Axiom Forge is temporarily unavailable. A local fallback was used.');
       setGeneratedOutputs(generatePrompts(formData, generatorMode));
     } finally {
       setIsGenerating(false);

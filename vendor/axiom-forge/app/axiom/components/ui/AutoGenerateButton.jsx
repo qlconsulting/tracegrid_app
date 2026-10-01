@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiZap, FiCheck, FiAlertCircle } from 'react-icons/fi';
 
-export const AutoGenerateButton = ({ onClick, label = "Auto-Generate with Teable AI", disabled = false }) => {
+export const AutoGenerateButton = ({ onClick, label = "Auto-Generate with Axiom Forge", disabled = false }) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [showWarning, setShowWarning] = useState(false);

@@ -12,13 +12,34 @@ const POST = createAnalystAxiomHandler({ authenticate: request => platformIdenti
 const read = (path: string) => readFileSync(path, 'utf8');
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
-test('all original app files and the displayed logo remain byte-identical to the recorded export', () => {
+const brandingFiles = new Set([
+  'app/axiom/App.jsx',
+  'app/axiom/components/RightPanel.jsx',
+  'app/axiom/components/PromptAnalysis.jsx',
+  'app/axiom/components/PromptReverseEngineering.jsx',
+  'app/axiom/components/agent/AgentReview.jsx',
+  'app/axiom/components/prompt/PromptReview.jsx',
+  'app/axiom/components/ui/AutoGenerateButton.jsx',
+  'app/axiom/components/ui/ReportLogo.jsx',
+  'app/axiom/utils/teableAi.js',
+]);
+
+test('the original app remains byte-identical after reversing only the approved wording and logo URL substitutions', () => {
   const manifest = JSON.parse(read('vendor/axiom-forge-source.json'));
   assert.equal(manifest.appId, 'appShWQa1KB8GTxHpE1');
   assert.equal(Object.keys(manifest.files).length, manifest.fileCount);
   assert.equal(manifest.fileCount, 153);
   for (const [path, digest] of Object.entries(manifest.files)) {
-    assert.equal(sha(`vendor/axiom-forge/${path}`), digest, `Original Axiom Forge source changed: ${path}`);
+    const file = `vendor/axiom-forge/${path}`;
+    if (brandingFiles.has(path)) {
+      const source = read(file);
+      assert.doesNotMatch(source, /Teable AI/);
+      const original = source.replaceAll('Axiom Forge', 'Teable AI')
+        .replaceAll('/axiomforge-logo-purple.png', '/axiomforge-report-logo.jpg');
+      assert.equal(createHash('sha256').update(original).digest('hex'), digest, `A change beyond branding was made: ${path}`);
+    } else {
+      assert.equal(sha(file), digest, `Original Axiom Forge source changed: ${path}`);
+    }
   }
   assert.equal(sha('public/axiomforge-report-logo.jpg'), manifest.files['public/axiomforge-report-logo.jpg']);
 });

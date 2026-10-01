@@ -32,7 +32,7 @@ export function TraceGridAIStatus() {
         <span className={`rounded-sm border bg-slate-900 px-2 py-1 text-sm ${available ? 'border-green-500/30 text-green-400' : 'border-amber-500/30 text-amber-400'}`}>
           {available ? "Operational" : status ? "Unavailable" : "Checking"}
         </span>
-        <button aria-label="Refresh Teable AI status" onClick={() => { setStatus(null); setAttempt(value => value + 1); }} className="text-slate-500 hover:text-white"><RefreshCw size={16} className={!status ? "animate-spin" : ""} /></button>
+        <button aria-label="Refresh TraceGrid intelligence status" onClick={() => { setStatus(null); setAttempt(value => value + 1); }} className="text-slate-500 hover:text-white"><RefreshCw size={16} className={!status ? "animate-spin" : ""} /></button>
       </div>
     </div>
   );

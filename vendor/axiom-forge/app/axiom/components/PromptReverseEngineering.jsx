@@ -44,8 +44,8 @@ export const PromptReverseEngineering = ({ onSendToGenerator }) => {
       });
       setResult(data);
     } catch (error) {
-      console.error('Teable AI reverse engineering failed:', error);
-      toast.warning('Teable AI is temporarily unavailable. A local fallback was used.');
+      console.error('Axiom Forge reverse engineering failed:', error);
+      toast.warning('Axiom Forge is temporarily unavailable. A local fallback was used.');
       setResult(reverseEngineerPrompt(promptText, settings));
     } finally {
       setIsProcessing(false);
@@ -96,7 +96,7 @@ export const PromptReverseEngineering = ({ onSendToGenerator }) => {
             disabled={!promptText || isProcessing}
             className="btn-forge-active w-full flex justify-center items-center gap-6 disabled:opacity-20"
           >
-            {isProcessing ? 'Teable AI Deconstructing...' : 'Infer with Teable AI'}
+            {isProcessing ? 'Axiom Forge Deconstructing...' : 'Infer with Axiom Forge'}
             <FiLayers className={isProcessing ? 'animate-spin' : ''} />
           </button>
         </div>
@@ -113,7 +113,7 @@ export const PromptReverseEngineering = ({ onSendToGenerator }) => {
                 <FiSearch className="absolute inset-0 m-auto text-axiom-gold w-8 h-8 animate-pulse" />
               </div>
               <h3 className="text-axiom-gold text-xs font-black uppercase tracking-[0.4em]">Extracting Logic Gates</h3>
-              <p className="mt-4 text-[10px] font-mono text-slate-500 uppercase tracking-widest italic">Teable AI mapping tokens to framework specifications...</p>
+              <p className="mt-4 text-[10px] font-mono text-slate-500 uppercase tracking-widest italic">Axiom Forge mapping tokens to framework specifications...</p>
             </motion.div>
           ) : result ? (
             <motion.div key="result" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-16 pb-20">

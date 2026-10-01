@@ -98,7 +98,7 @@ export const PromptReview = ({ data, onGenerate }) => {
           className="btn-forge-active w-full flex justify-center items-center gap-8 py-6 group bg-gold-gradient relative overflow-hidden"
         >
           <span className="relative z-10 flex items-center gap-6 font-black tracking-[0.4em]">
-            Synthesize with Teable AI
+            Synthesize with Axiom Forge
             <FiZap className="w-5 h-5 group-hover:scale-125 group-hover:rotate-12 transition-all duration-500" />
           </span>
           <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-700"></div>

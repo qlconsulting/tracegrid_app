@@ -58,8 +58,8 @@ export const PromptAnalysis = () => {
       });
       setReport(results);
     } catch (error) {
-      console.error('Teable AI analysis failed:', error);
-      toast.warning('Teable AI is temporarily unavailable. A local fallback was used.');
+      console.error('Axiom Forge analysis failed:', error);
+      toast.warning('Axiom Forge is temporarily unavailable. A local fallback was used.');
       setReport(analyzePrompt(promptText, settings));
     } finally {
       setIsAnalyzing(false);
@@ -124,7 +124,7 @@ export const PromptAnalysis = () => {
             disabled={!promptText || isAnalyzing}
             className="btn-forge-active w-full flex justify-center items-center gap-6 disabled:opacity-20 disabled:grayscale"
           >
-            {isAnalyzing ? 'Teable AI Analyzing...' : 'Analyze with Teable AI'}
+            {isAnalyzing ? 'Axiom Forge Analyzing...' : 'Analyze with Axiom Forge'}
             <FiActivity className={isAnalyzing ? 'animate-spin' : ''} />
           </button>
         </div>
@@ -145,7 +145,7 @@ export const PromptAnalysis = () => {
                 <FiSearch className="absolute inset-0 m-auto text-axiom-gold w-8 h-8 animate-pulse" />
               </div>
               <h3 className="text-axiom-gold text-xs font-black uppercase tracking-[0.4em]">Scanning Structural Layers</h3>
-              <p className="mt-4 text-[10px] font-mono text-slate-500 uppercase tracking-widest">Teable AI applying AxiomForge Framework v1.02</p>
+              <p className="mt-4 text-[10px] font-mono text-slate-500 uppercase tracking-widest">Axiom Forge applying AxiomForge Framework v1.02</p>
             </motion.div>
           ) : report ? (
             <motion.div 

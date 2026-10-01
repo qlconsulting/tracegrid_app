@@ -35,7 +35,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ...OAUTH_ERROR_MESSAGES,
   access_denied: "You don't have permission to access this app.",
   google_failed: "Google sign-in failed. Please try again.",
-  teable_failed: "Teable sign-in failed. Please try again.",
+  teable_failed: "Account sign-in failed. Please try again.",
 };
 
 export default function LoginPage() {
@@ -289,7 +289,7 @@ export default function LoginPage() {
                       ) : (
                         <img src="/icons/teable.svg" alt="" className="size-4" aria-hidden="true" />
                       )}
-                      Sign in with Teable
+                      Sign in with your account
                     </Button>
                   )}
 

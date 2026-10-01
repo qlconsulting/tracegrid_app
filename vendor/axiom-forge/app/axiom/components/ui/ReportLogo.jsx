@@ -3,7 +3,7 @@ import Image from 'next/image';
 export const ReportLogo = () => (
   <div className="relative mb-6 flex justify-end">
     <Image
-      src="/axiomforge-report-logo.jpg"
+      src="/axiomforge-logo-purple.png"
       alt="AxiomForge logo"
       width={80}
       height={80}
