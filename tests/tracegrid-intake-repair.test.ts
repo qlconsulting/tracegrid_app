@@ -51,12 +51,20 @@ test('advisory intake learning requires owner, matching inputs, phase and runnin
  assert(reservedIntakePreparation(db.state,{...input,missionId:`intake:${sourceId}`,family:'intake:source-review',scope:source}));
 });
 
-test('unknown intake outcomes are not replayed under the same or a new request ID',async()=>{
+test('unknown intake outcomes are never replayed; an explicit new attempt gets its own identity',async()=>{
  const db=nativeIntakeFixture();let calls=0;
  const service=createIntakeService(db.store,{review:async()=>{calls++;throw new RuntimeFailure('timeout','Controlled uncertain request',504);},prompt:async()=>prompt});
  const id=randomUUID(),first=await service.prepare(administrator,id,'review',draft());assert.equal(first.status,'indeterminate');
- assert.equal((await service.prepare(administrator,id,'review',draft())).id,id);
- assert.equal((await service.prepare(administrator,randomUUID(),'review',draft())).id,id);assert.equal(calls,1);
+ assert.equal((await service.prepare(administrator,id,'review',draft())).id,id);assert.equal(calls,1);
+ const retry=randomUUID(),second=await service.prepare(administrator,retry,'review',draft());assert.equal(second.id,retry);assert.equal(calls,2);
+ assert.equal(db.state.intakeOperations!.find(item=>item.id===id)!.status,'indeterminate');assert.equal(db.state.intakeOperations!.find(item=>item.id===id)!.error,'Controlled uncertain request');
+});
+test('a failure before any generation is retryable and a completed result is reused',async()=>{
+ const db=nativeIntakeFixture();let calls=0;
+ const service=createIntakeService(db.store,{review:async(m)=>{calls++;if(calls===1)throw new RuntimeFailure('not_configured','TraceGrid intelligence is starting up. Please try again shortly.',503);return qualification(m);},prompt:async()=>prompt});
+ const first=await service.prepare(administrator,randomUUID(),'review',draft());assert.equal(first.status,'blocked');
+ const second=await service.prepare(administrator,randomUUID(),'review',draft());assert.equal(second.status,'completed');assert.equal(calls,2);
+ assert.equal((await service.prepare(administrator,randomUUID(),'review',draft())).id,second.id);assert.equal(calls,2);
 });
 
 test('mission execution and unreserved cognitive calls still enforce failed procedures',async()=>{
