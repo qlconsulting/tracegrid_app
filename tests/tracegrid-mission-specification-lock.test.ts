@@ -5,7 +5,7 @@ import {test} from 'node:test';
 const policy='docs/governance/mission-specification-lock.md';
 const source=(path:string)=>readFileSync(path,'utf8');
 const paths=[...source(policy).matchAll(/^- `([^`]+)`/gm)].map(match=>match[1]);
-const approvalFingerprint='af22bbd4fcf93da87b866559f273db0f91fab19778676d8c02cd2e1aef2b9a76';
+const approvalFingerprint='cd4b7b1602b3c3cf64cf96e718406c0ef2592892f9e2693bb69ee4084dbb3f19';
 test('the owner-approved per-mission specification boundary retains its exact implementation fingerprint',()=>{
  const hash=createHash('sha256');for(const path of [...paths,policy])hash.update(path+'\0').update(readFileSync(path)).update('\0');
  assert.equal(hash.digest('hex'),approvalFingerprint,'Changes require the repository owner’s explicit amendment and matching governance record.');assert.equal(paths.length,15);

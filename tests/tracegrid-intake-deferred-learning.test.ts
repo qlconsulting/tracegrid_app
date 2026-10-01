@@ -11,6 +11,7 @@ import { generateIntakeReview } from '../lib/tracegrid/ai';
 import { emptyMission } from '../lib/tracegrid/intelligence-types';
 import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { withConductorScope } from '../lib/tracegrid/conductor/scope';
+import type { BroadLearningReview } from '../lib/tracegrid/conductor/learning-review';
 import { appendLearningEntry } from '../lib/tracegrid/runtime/learning-io';
 import tables from '../lib/tracegrid/runtime/learning-tables.json';
 import { administrator } from './runtime-fixtures';
@@ -50,23 +51,38 @@ test('intake generation neither reads nor publishes learning, and repeated metho
   assert.equal(db.state.pendingLearning?.length, 2, 'a different intake method keeps its own record');
 });
 
-test('a stage of the same user\'s mission saves the intake outcome, then runs the full review that includes it', async () => {
+const endedMission = (id: string, caller: ReturnType<typeof traceGridCaller>, ended = true) => ({ caller, run: { id, agents: [], status: ended ? 'cancelled' : 'planning' }, workflow: { learningPolicy: 'post-mission/1', step: ended ? 'done' : 'plan', index: 0, commands: [] }, taskIds: [], ...(ended ? { lifecycle: { ended: true } } : {}) }) as unknown as NonNullable<RuntimeState['conductorRuns']>[number];
+function seedRuns(db: ReturnType<typeof database>, runs: NonNullable<RuntimeState['conductorRuns']>) {
+  const head = structuredClone(db.rows.at(-1)!);
+  db.rows.push({ ...head, version: head.version + 1, commitId: randomUUID(), state: { ...head.state, conductorRuns: runs } });
+}
+
+test('the user\'s ended mission saves the intake outcome, then runs learning for all agents that includes it', async () => {
   const db = database();
   await db.store.runCognitive('a1', `intake:${randomUUID()}`, method(), administrator, async () => ({ ok: true }));
   await db.store.learningTables('a1', administrator);
   await withConductorScope(traceGridCaller(administrator), () => db.store.learningTables('a1', administrator));
-  assert.equal(db.learning.entries.length, 0, 'flushes outside a mission stage, including tool and source-retrieval flushes, leave intake outcomes waiting');
+  assert.equal(db.learning.entries.length, 0, 'flushes outside post-mission learning, including tool and source-retrieval flushes, leave intake outcomes waiting');
 
-  let reviewed = 0;const before = db.learning.reads.length;
-  await db.store.runCognitive('a1', `mission-${randomUUID()}`, { ...method('conductor:plan'), family: 'conductor:plan' }, administrator, async review => { reviewed = review.successCount; return { ok: true }; });
+  const caller = traceGridCaller(administrator), running = `mission-${randomUUID()}`, ended = `mission-${randomUUID()}`;
+  seedRuns(db, [endedMission(running, caller, false), endedMission(ended, caller)]);
+  await assert.rejects(withConductorScope(caller, () => db.store.conductorReviewLearning(caller, running)), /after the mission ends/, 'a mission still under way does not learn');
+  await assert.rejects(withConductorScope(caller, () => db.store.conductorSaveLearning(caller, running)), /after the mission ends/);
+  assert.equal(db.learning.entries.length, 0);
+
+  const before = db.learning.reads.length;
+  const review = await withConductorScope<BroadLearningReview>(caller, () => db.store.conductorReviewLearning(caller, ended));
+  assert.equal(review.status, 'completed');
+  assert.equal(review.afterMission, true);
   assert.equal(db.state.pendingLearning?.length ?? 0, 0);
-  assert(db.learning.entries.some(entry => entry.method.family === 'intake:review'), 'intake outcome saved before the mission-stage review');
-  const stageReads = db.learning.reads.slice(before);
-  assert(stageReads.includes('a1:success') && stageReads.includes('a1:failure'), 'the mission stage still performs the complete review');
-  assert.equal(reviewed, 1, 'the mission-stage review includes the saved intake outcome');
+  assert(db.learning.entries.some(entry => entry.method.family === 'intake:review'), 'intake outcome saved before learning for all agents');
+  const reads = db.learning.reads.slice(before);
+  for (const agentId of db.learning.agentIds) assert(reads.includes(`${agentId}:success`) && reads.includes(`${agentId}:failure`), `learning reads every agent's tables: ${agentId}`);
+  assert.equal(review.successCount, 1, 'learning for all agents includes the saved intake outcome');
+  assert.equal((await withConductorScope<BroadLearningReview>(caller, () => db.store.conductorReviewLearning(caller, ended))).id, review.id, 'a completed post-mission review is not repeated');
 });
 
-test('an intake outcome belongs to its own user and is published only once that user\'s mission is under way', () => {
+test('an intake outcome belongs to its own user and is published only after that user\'s mission has ended', () => {
   const state = seedCommit().state;
   state.cognitiveRuns = [intakeRun('mine', 'owner', 'intake:1'), intakeRun('theirs', 'someone-else', 'intake:2')];
   assert.equal(deferredIntakeEntry(state.cognitiveRuns, intakeEntry('mine', 'intake:1'), 'owner'), true);
@@ -74,22 +90,25 @@ test('an intake outcome belongs to its own user and is published only once that 
   assert.equal(deferredIntakeEntry(state.cognitiveRuns, intakeEntry('mine', 'intake:other'), 'owner'), false);
   assert.equal(deferredIntakeEntry(state.cognitiveRuns, intakeEntry('mine', 'mission-1'), 'owner'), false);
 
-  assert.equal(machinePublication(state, intakeEntry('mine', 'intake:1'), 'owner'), false, 'no mission has started');
-  state.conductorRuns = [missionRun('mission-1', 'owner', true)];
-  assert.equal(machinePublication(state, intakeEntry('mine', 'intake:1'), 'owner'), false, 'an ended mission cannot publish intake outcomes');
-  state.conductorRuns.push(missionRun('mission-2', 'owner'));
+  assert.equal(machinePublication(state, intakeEntry('mine', 'intake:1'), 'owner'), false, 'no mission has run');
+  state.conductorRuns = [missionRun('mission-1', 'owner')];
+  assert.equal(machinePublication(state, intakeEntry('mine', 'intake:1'), 'owner'), false, 'a mission still under way cannot publish intake outcomes');
+  state.conductorRuns.push(missionRun('mission-2', 'owner', true));
   assert.equal(machinePublication(state, intakeEntry('mine', 'intake:1'), 'owner'), true);
   assert.equal(machinePublication(state, intakeEntry('theirs', 'intake:2'), 'owner'), false, 'another user\'s intake outcome');
   assert.equal(deferredIntakeEntry(state.cognitiveRuns, intakeEntry('mine', 'intake:1'), 'tracegrid-user:owner'), true, 'a mission handler acts as its account\'s caller subject');
-  state.conductorRuns = [missionRun('mission-3', 'tracegrid-user:owner')];
+  state.conductorRuns = [missionRun('mission-3', 'tracegrid-user:owner', true)];
   assert.equal(machinePublication(state, intakeEntry('mine', 'intake:1'), 'tracegrid-user:owner'), true);
   assert.equal(machinePublication(state, intakeEntry('theirs', 'intake:2'), 'tracegrid-user:owner'), false);
   state.conductorRuns.push(missionRun('mission-2', 'owner'));
   assert.equal(machinePublication(state, learningEntry({ agentId: 'a1', method: full('conductor:plan'), runId: 'r', taskId: 'r', missionId: 'mission-2', status: 'succeeded', result: 'Controlled' }), 'owner'), true, 'the mission\'s own outcome');
   assert.equal(machinePublication(state, learningEntry({ agentId: 'a1', method: full('conductor:plan'), runId: 'r', taskId: 'r', missionId: 'mission-2', status: 'succeeded', result: 'Controlled' }), 'someone-else'), false);
+  state.conductorRuns.push({ ...missionRun('mission-4', 'owner', true), run: { id: 'mission-4', agents: [] } } as unknown as NonNullable<RuntimeState['conductorRuns']>[number]);
+  assert.equal(machinePublication(state, learningEntry({ agentId: 'a1', method: full('conductor:plan'), runId: 'r4', taskId: 'r4', missionId: 'mission-4', status: 'failed', result: 'Controlled' }), 'owner'), true, 'the Conductor\'s outcome for a mission that ended before its roster was set');
+  assert.equal(machinePublication(state, learningEntry({ agentId: 'agent-1', method: full('tool:x'), runId: 'r5', taskId: 'r5', missionId: 'mission-4', status: 'failed', result: 'Controlled' }), 'owner'), false, 'an unassigned specialist');
 });
 
-test('the learning storage boundary lets a mission handler save its user\'s intake outcome only while that user\'s mission is under way', async () => {
+test('the learning storage boundary lets a mission handler save its user\'s intake outcome only after that user\'s mission has ended', async () => {
   const caller = traceGridCaller(administrator);
   const state = seedCommit().state;
   const entry = intakeEntry('mine', 'intake:boundary');
@@ -111,6 +130,8 @@ test('the learning storage boundary lets a mission handler save its user\'s inta
     const save = () => withConductorScope(caller, () => appendLearningEntry(entry));
     await assert.rejects(save, /limited to this caller/, 'intake alone cannot publish');
     state.conductorRuns = [missionRun('mission-boundary', caller.subject)];
+    await assert.rejects(save, /limited to this caller/, 'a mission still under way cannot publish intake outcomes');
+    state.conductorRuns = [missionRun('mission-boundary', caller.subject, true)];
     await save();
     assert.deepEqual(posts.map(href => href.split('/table/')[1]), [`${tables.a1.success.id}/record`]);
     state.cognitiveRuns = [intakeRun('mine', 'someone-else', 'intake:boundary')];
@@ -122,14 +143,14 @@ test('the learning storage boundary lets a mission handler save its user\'s inta
   }
 });
 
-test('only intake, planning and plan review may run on a deferred receipt, and none of them carries learning into a prompt', async () => {
+test('every stage accepts the deferred receipt, and none of them carries learning into a prompt', async () => {
   const deferred = deferredLearningReview('a1', full());
-  await assert.rejects(generateIntakeReview(structuredClone(emptyMission), { review: deferred, configuration: {}, agents: [], evidence: [] }), /Mandatory learning review is missing/);
-  const stage = (phase: 'plan' | 'validate') => conductorClients.generate(phase, {}, { review: deferred, configuration: {} } as unknown as Parameters<typeof conductorClients.generate>[2]);
-  await assert.rejects(stage('validate'), /mandatory learning review/, 'execution phases require a completed review');
-  await assert.rejects(stage('plan'), (error: Error) => !/learning/i.test(error.message), 'planning accepts the deferred receipt');
+  const notLearning = (error: Error) => !/learning/i.test(error.message);
+  await generateIntakeReview(structuredClone(emptyMission), { review: deferred, configuration: {}, agents: [], evidence: [] }).then(() => undefined, (error: Error) => assert.ok(notLearning(error), `generation does not require a learning review: ${error.message}`));
+  const stage = (phase: 'plan' | 'validate' | 'qa') => conductorClients.generate(phase, {}, { review: deferred, configuration: {} } as unknown as Parameters<typeof conductorClients.generate>[2]);
+  for (const phase of ['plan', 'validate', 'qa'] as const) await assert.rejects(stage(phase), notLearning, `${phase} accepts the deferred receipt`);
   const ai = readFileSync('lib/tracegrid/ai.ts', 'utf8'), clients = readFileSync('lib/tracegrid/conductor/clients.ts', 'utf8');
-  assert.match(ai, /\$\{learningDeferred \? '' : `MANDATORY LEARNING REVIEW:/, 'intake prompts carry no learning text');
+  assert.match(ai, /\$\{learningDeferred \? '' : `MANDATORY LEARNING REVIEW:/, 'deferred prompts carry no learning text');
   assert.match(clients, /\.\.\.\(learningDeferred\?\{\}:\{mandatoryLearning:context\.review\}\)/);
   assert.match(clients, /\.\.\.\(context\.review\.deferred===LEARNING_DEFERRAL\?\{\}:\{reasoning:\{learning:context\.review\}\}\)/);
   assert.doesNotMatch(readFileSync('lib/tracegrid/intake/axiom.ts', 'utf8'), /learning:context\.review/);

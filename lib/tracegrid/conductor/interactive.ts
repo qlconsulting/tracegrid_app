@@ -2,7 +2,7 @@ import { inheritSpecification, tailoringSchema } from './specification-contract'
 import { acceptedConductorSpecification, agentSpecificationDigest, missionAgentSpecifications, specificationSetupView } from './specification-policy';
 import { configureMissionConductor } from './specification-service';
 import type { SpecificationCommand } from './specification-store';
-import { broadLearningStatus } from './learning-review';
+import { broadLearningStatus, learnAfterMission } from './learning-review';
 import { randomUUID } from 'node:crypto';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
 import { reviewedDefinitionRevision } from './definition-method';
@@ -70,7 +70,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
   return {
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:'TraceGrid',
     specificationSetup:specificationSetupView(record),agentSpecifications:missionAgentSpecifications(record),
-    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:record.conductorSpecification&&!record.lifecycle?.ended&&!terminal(run.status)&&record.conductorSpecification.status!=='accepted'?(flow?.activeCommand?'running' as const:'conductor-configuration' as const):flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingLearning?'learning-review' as const:flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:record.conductorSpecification&&!record.lifecycle?.ended&&!terminal(run.status)&&record.conductorSpecification.status!=='accepted'?(flow?.activeCommand?'running' as const:'conductor-configuration' as const):flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
     planReview:reviewForRecord(record,state)??null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
     canResumeDefinitions:!record.cancellation&&recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
@@ -111,8 +111,8 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
     async function cognitive<T>(agentId:string,phase:string,execute:(context:CognitiveContext)=>Promise<T>) {
       activeAgent=agentId;run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:phase==='specify'?'Generating AxiomForge specification':`Working: ${phase}`} : agent);await save();
       const agent=run.agents.find(item=>item.id===agentId)!;
-      // Learning stays off until the post-execution review for this plan is complete.
-      const learning=record.workflow?.learningPolicy!=='post-plan/1'||record.learningReview?.status==='completed'&&record.learningReview.planDigest===record.workflow?.review?.digest;
+      // Learning stays off for every stage until the mission ends.
+      const learning=!record.workflow?.learningPolicy;
       const state=await store.conductorSnapshot(caller);let revision=learning?state.agents.find(item=>item.id===agentId)?.configuration.learningMethod as MethodRevision|undefined:undefined;
       const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:${agentId}`};
       if(learning&&phase==='specify'&&clients.preflight&&!revision) {
@@ -357,10 +357,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         }
         if(flow.index<flow.plan!.tasks.length)flow.step='prepare-task';
         else {
-          await store.conductorSaveLearning(caller,id);
-          const learned=await store.conductorReviewLearning(caller,id);
-          if(learned.status!=='completed'){flow.awaitingLearning=true;run.status='validating';run.blockers=['The Conductor system learning review needs attention. Retry its saved review to continue; completed agent execution is retained.'];flow.step=collection.length?'validate':'done';}
-          else if(!collection.length){run.status='escalated';run.blockers.push('Assigned collection tasks produced no usable evidence. Their failures and available recovery limits are recorded; additional work needs a revised authorized mission.');flow.step='done';}
+          if(!collection.length){run.status='escalated';run.blockers.push('Assigned collection tasks produced no usable evidence. Their failures and available recovery limits are recorded; additional work needs a revised authorized mission.');flow.step='done';}
           else {finish('collecting',`${collection.length} actual provider evidence records collected. ${flow.recoveryActions?.length??0} collection gaps require review.`);flow.step='validate';}
         }
       } else if(flow.step==='validate') {
@@ -457,8 +454,12 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       run.agents=run.agents.map(agent=>agent.id===activeAgent?{...agent,status:run.status}:agent);
       run.stages=run.stages.map(stage=>stage.id===activeStage||stage.status==='running'?{...stage,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:stage);
     }
-    run=(await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection})).run;
-    if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,record.input,collection.map(item=>({id:item.id,text:typeof item.data==='string'?item.data:JSON.stringify(item.data??'')}))));}catch{/* A missed repository write does not erase the saved mission. */}}
+    try {
+      run=(await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection})).run;
+      if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,record.input,collection.map(item=>({id:item.id,text:typeof item.data==='string'?item.data:JSON.stringify(item.data??'')}))));}catch{/* A missed repository write does not erase the saved mission. */}}
+    } finally {
+      await learnAfterMission(store,caller,id);
+    }
     return view(caller,id);
   }
   async function discuss(caller:Caller,id:string,commandId:string,revision:number,expectedDigest:string,message:string,actor:Identity) {
@@ -469,7 +470,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       const state=await store.conductorSnapshot(caller),catalog=planningCatalog(state,8,await missionToolMap(state,missionIntake(record),workspaceHistory(state,record)));
       const agent=record.run.agents.find(item=>item.id==='a1')!;
       const worker:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:a1`};
-      const result:{message:string;plan?:MissionPlan;resolution:PlanDiscussionResolution}=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Apply owner direction to the current mission requirements and proposal',steps:['Require structured completion; continue a completed text-only reply once using only the output tool','Apply clear owner changes or ask a specific contextual clarification','Save requirements, specialist selection and proposal together, then return to owner review'],validation:['Authority is user, then Conductor, then other agents','Quote owner direction for requirements changes and retain unrelated requirements','Block acceptance until pending requests are resolved','Never interpret chat as plan acceptance or invent unavailable collection'],contract:{protocol:PROTOCOL,phase:'plan-review',version:2},parameterShape:{message:'owner-request',plan:'current-proposal',requirements:'owner-revisable'},revisionReason:'Owner-directed plan discussion replaces immutable scope refusal and recovers completed text-only replies with one output-only continuation. Learning stays off until after agent execution, so the discussion consults no recorded failures.',addressesFailures:[]},worker,async(learning,configuration)=>{
+      const result:{message:string;plan?:MissionPlan;resolution:PlanDiscussionResolution}=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Apply owner direction to the current mission requirements and proposal',steps:['Require structured completion; continue a completed text-only reply once using only the output tool','Apply clear owner changes or ask a specific contextual clarification','Save requirements, specialist selection and proposal together, then return to owner review'],validation:['Authority is user, then Conductor, then other agents','Quote owner direction for requirements changes and retain unrelated requirements','Block acceptance until pending requests are resolved','Never interpret chat as plan acceptance or invent unavailable collection'],contract:{protocol:PROTOCOL,phase:'plan-review',version:2},parameterShape:{message:'owner-request',plan:'current-proposal',requirements:'owner-revisable'},revisionReason:'Owner-directed plan discussion replaces immutable scope refusal and recovers completed text-only replies with one output-only continuation. Learning stays off until the mission ends, so the discussion consults no recorded failures.',addressesFailures:[]},worker,async(learning,configuration)=>{
         const response=planDiscussionSchema.parse(await clients.generate('plan-review',{...catalog,currentPlan:proposalOnly(review.plan),analyticAssignment:review.analyticAssignment,discussion:review.messages,pendingRequest:pendingPlanDiscussion(review)??null,message,currentRequirements:{...record.input.missionRequest,features:record.input.features,focus:record.mission?.focus,priority:record.mission?.priority,confidence:record.mission?.confidence},authority:OWNER_PLAN_AUTHORITY}, {agent,input:record.input,mission:record.mission,review:learning,configuration,delegationCatalog:catalog,signal:AbortSignal.timeout(60000)}));
         const clarify=(text:string)=>({message:text.includes('?')?text:`${text} How would you like to resolve this for the revised plan?`,resolution:{action:'clarify' as const}});
         if(response.action==='clarify'||response.action==='decline')return clarify(response.message);
@@ -491,6 +492,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
     } catch {
       await store.conductorFinishPlanDiscussion(caller,id,record.token,commandId,'I could not finish saving a revised proposal. Your request is still pending, and acceptance is paused so the old plan cannot proceed. Retry your request, or continue here with a clarification.',undefined,{action:'failed'});
     }
+    await learnAfterMission(store,caller,id);
     return view(caller,id);
   }
   async function resumeDefinitions(caller:Caller,id:string,commandId:string,revision:number,actor:Identity) {

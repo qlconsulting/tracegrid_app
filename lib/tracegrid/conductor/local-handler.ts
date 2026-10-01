@@ -19,6 +19,7 @@ import { terminal } from './contracts';
 import { repositoryFromRun } from '../mission-repository';
 import { publishMissionRepository } from '../mission-repository-table';
 import type { createInteractiveConductor } from './interactive';
+import { learnAfterMission } from './learning-review';
 
 const runId=z.string().min(1).max(160);
 const command=z.discriminatedUnion('action',[
@@ -110,9 +111,9 @@ export function createMissionHandlers({authenticate,store,service}:{authenticate
         return inMissionWorkspace(caller,action.runId,async()=>{
         if(action.action==='configure-conductor')return reply(await service.configure(caller,action.runId,action.commandId,action.revision,action.command,actor));
         if(action.action==='review-learning'){await store.conductorReviewLearning(caller,action.runId,true);return reply(await service.view(caller,action.runId));}
-        if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
-        if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
-        if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);return reply(await service.view(caller,action.runId));}
+        if(action.action==='reconcile'){await store.conductorReconcile(caller,action.runId,action.reason,actor);await remember(caller,action.runId);await learnAfterMission(store,caller,action.runId);return reply(await service.view(caller,action.runId));}
+        if(action.action==='cancel'){await store.conductorCancel(caller,action.runId,actor);await remember(caller,action.runId);await learnAfterMission(store,caller,action.runId);return reply(await service.view(caller,action.runId));}
+        if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);await learnAfterMission(store,caller,action.runId);return reply(await service.view(caller,action.runId));}
         if(action.action==='accept-plan'){await store.conductorAcceptPlan(caller,action.runId,action.commandId,action.revision,action.digest,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='discuss-plan')return reply(await service.discuss(caller,action.runId,action.commandId,action.revision,action.digest,action.message,actor));
         if(action.action==='resume-definitions')return reply(await service.resumeDefinitions(caller,action.runId,action.commandId,action.revision,actor));
