@@ -1,3 +1,4 @@
+import { captureMissionAgentKnowledge } from '../mission-agent-knowledge';
 import { providerAccountTool } from '../provider-account-tools';
 import { createConductorLearningStore } from '../conductor/learning-review';
 import { reservedIntakePreparation } from '../intake/learning-scope';
@@ -305,6 +306,7 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       const initialIntake=intakePreparation(initial);
       const method={...procedure,configurationDigest:configurationDigest(effective)};const review=learningDeferred?deferredLearningReview(agentId,method):await withAgentLearningScope(agentId,()=>reviewMethod(learningStorage(),agentId,method,learningScope,ownerDiscussion(initial)?'owner-discussion':'enforce'));
       const run:CognitiveRun={id:randomUUID(),subject:actor.subject,agentId,missionId,method,review:reviewReceipt(review),status:'running',startedAt:new Date().toISOString()};
+      if(initial.conductorRuns?.some(record=>record.run.id===missionId&&record.caller.subject===actor.subject&&record.run.agents.some(item=>item.id===agentId)))run.knowledge=captureMissionAgentKnowledge(agentId,effective,run.startedAt);
       const intakeGeneration=Boolean(intakeGenerationId(run));if(intakeGeneration)run.leaseExpiresAt=new Date(Date.parse(run.startedAt)+INTAKE_GENERATION_MS).toISOString();
       await atomic('reserve-cognitive-run',state=>{if(initialIntake&&!intakePreparation(state))throw new RuntimeFailure('permission_denied','The intake preparation changed before generation.',409);const pending=state.cognitiveRuns?.find(item=>item.agentId===agentId&&item.status==='running'&&cognitiveLane(item)===cognitiveLane(run));if(pending)throw new RuntimeFailure('task_busy',intakeRecoveryCandidate(pending,state.intakeOperations??[])?INTAKE_RECOVERY_NOTICE:'This agent has an unfinished generation. Wait or reconcile that run first.',409);(state.cognitiveRuns??=[]).push(run);return {value:undefined};});
       let result:T;let failure:unknown;

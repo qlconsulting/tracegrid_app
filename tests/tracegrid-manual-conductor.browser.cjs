@@ -2,7 +2,8 @@ require('tsx/cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const esbuild=require(require.resolve('esbuild',{paths:[require.resolve('tsx')]}));
 const {chromium}=require('/usr/local/lib/node_modules/playwright');
-const {planEnvironment,ownerCaller,reviewMission}=require('./plan-review-fixtures.ts');
+const {createAgentMissionDetailsHandler}=require('../lib/tracegrid/agent-mission-details.ts');
+const {planEnvironment,owner,ownerCaller,reviewMission}=require('./plan-review-fixtures.ts');
 const {localMissionInput}=require('../lib/tracegrid/conductor/local-input.ts');
 const {specificationSteps,fieldOptions,inheritedSelections}=require('../lib/tracegrid/conductor/specification-contract.ts');
 const {randomUUID}=require('node:crypto');
@@ -16,7 +17,7 @@ const {randomUUID}=require('node:crypto');
   env.clients.manualArtifacts=async()=>{generated++;const now=new Date().toISOString();return {system:'Controlled owner-selected system prompt.',doctrine:'Controlled owner-selected doctrine.',spec:'Controlled immutable Mission Conductor specification.',model:'controlled',generatedAt:now,appliedAt:now};};
   const id=(await env.store.conductorBegin(ownerCaller,randomUUID(),randomUUID(),localMissionInput(reviewMission),reviewMission)).record.run.id;
   const context=await browser.newContext({viewport:{width,height:950}}),page=await context.newPage(),errors=[],commands=[];page.on('pageerror',error=>errors.push(error.message));
-  await context.route('https://manual-conductor.test/**',async route=>{const req=route.request(),url=new URL(req.url());if(url.pathname==='/mission')return route.fulfill({contentType:'text/html',body:document});assert.equal(url.pathname,'/api/missions');if(req.method()==='GET')return route.fulfill({contentType:'application/json',body:JSON.stringify(await env.service.view(ownerCaller,id))});const body=req.postDataJSON();commands.push(body);const response=await env.handlers.POST(new Request(req.url(),{method:'POST',headers:{'content-type':'application/json','sec-fetch-site':'same-origin'},body:JSON.stringify(body)}));return route.fulfill({status:response.status,contentType:'application/json',body:await response.text()});});
+  await context.route('https://manual-conductor.test/**',async route=>{const req=route.request(),url=new URL(req.url());if(url.pathname==='/mission')return route.fulfill({contentType:'text/html',body:document});if(url.pathname==='/api/agent-mission-details'){const response=await createAgentMissionDetailsHandler({authenticate:async()=>owner,store:env.store})(new Request(req.url()));return route.fulfill({status:response.status,contentType:'application/json',body:await response.text()});}assert.equal(url.pathname,'/api/missions');if(req.method()==='GET')return route.fulfill({contentType:'application/json',body:JSON.stringify(await env.service.view(ownerCaller,id))});const body=req.postDataJSON();commands.push(body);const response=await env.handlers.POST(new Request(req.url(),{method:'POST',headers:{'content-type':'application/json','sec-fetch-site':'same-origin'},body:JSON.stringify(body)}));return route.fulfill({status:response.status,contentType:'application/json',body:await response.text()});});
   const open=async()=>{await page.goto(`https://manual-conductor.test/mission?run=${id}`);await page.addScriptTag({content:build.outputFiles[0].text});};
   try{
    await open();await page.getByRole('heading',{name:'How would you like to configure this mission?'}).waitFor();assert.equal(await page.getByRole('radio').first().isChecked(),true);assert.equal(env.generations.length,0);assert.equal(commands.length,0);

@@ -1,3 +1,4 @@
+import type { MissionAgentKnowledge } from '../mission-agent-knowledge';
 import { digest } from './validation';
 import { RuntimeFailure, type TaskContext } from './contracts';
 import { sanitize } from './sanitize';
@@ -9,7 +10,7 @@ export type Methodology = MethodRevision & { family: string; contract: unknown; 
 export type LearningEntry = { key: string; agentId: string; sourceAgentId: string; outcome: 'success' | 'failure'; method: Methodology; runId: string; taskId: string; missionId: string; recordedAt: string; result: string; lesson: string; status: string };
 export type LearningFailurePolicy = 'enforce' | 'owner-discussion' | 'intake-preparation';
 export type LearningReview = { failurePolicy?:Exclude<LearningFailurePolicy,'enforce'>;deferred?:typeof LEARNING_DEFERRAL;scope?:'agent'|'all-agents';conductorReview?:{id:string;reviewedAt:string;repositoryDigest:string};agentId: string; reviewedAt: string; successCount: number; failureCount: number; repositoryDigest: string; methodKey: string; reusedSuccessKey: string | null; matchedFailureKeys: string[]; relevantSuccesses: LearningEntry[]; relevantFailures: LearningEntry[] };
-export type CognitiveRun = { id: string; subject: string; agentId: string; missionId: string; status: 'running' | 'succeeded' | 'failed' | 'indeterminate'; startedAt: string; leaseExpiresAt?: string; recovery?: { at: string; administrator: string; reason: string }; finishedAt?: string; method: Methodology; review: LearningReview; error?: string };
+export type CognitiveRun = { knowledge?: MissionAgentKnowledge; id: string; subject: string; agentId: string; missionId: string; status: 'running' | 'succeeded' | 'failed' | 'indeterminate'; startedAt: string; leaseExpiresAt?: string; recovery?: { at: string; administrator: string; reason: string }; finishedAt?: string; method: Methodology; review: LearningReview; error?: string };
 export interface LearningRepository { agentIds: readonly string[]; read(agentId: string, outcome: 'success' | 'failure', signal?:AbortSignal): Promise<LearningEntry[]>; append(entry: LearningEntry): Promise<void> }
 export function methodKey(method: Methodology) {
   const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,canonical(item)])) : value;

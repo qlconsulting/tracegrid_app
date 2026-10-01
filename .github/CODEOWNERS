@@ -92,6 +92,13 @@
 /components/tracegrid/ConductorConfiguration.tsx @qlconsulting
 /components/tracegrid/SpecificationOutputs.tsx @qlconsulting
 /components/tracegrid/AgentSpecificationPanel.tsx @qlconsulting
+/components/tracegrid/runtime-state.tsx @qlconsulting
+/lib/tracegrid/agent-mission-details.ts @qlconsulting
+/lib/tracegrid/agent-mission-details.types.ts @qlconsulting
+/lib/tracegrid/mission-agent-knowledge.ts @qlconsulting
+/app/api/agent-mission-details/route.ts @qlconsulting
+/tests/tracegrid-agent-mission-details.test.ts @qlconsulting
+/tests/tracegrid-agent-mission-details.browser.cjs @qlconsulting
 /components/tracegrid/MissionConsole.tsx @qlconsulting
 /components/tracegrid/pages/AgentOpsCenter.jsx @qlconsulting
 /tests/tracegrid-manual-conductor.test.ts @qlconsulting

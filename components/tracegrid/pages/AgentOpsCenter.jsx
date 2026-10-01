@@ -17,9 +17,16 @@ import { motion } from 'framer-motion';
 const AgentOpsCenter = () => {
   const runtime = useRuntimeRegistry();
   const [openHistory, setOpenHistory] = useState([]);
-  const [selectedAgent,setSelectedAgent]=useState(null);
+  const [selectedAgentId,setSelectedAgentId]=useState(null);
+  const [historyMissionId,setHistoryMissionId]=useState('');
   const agents = runtime.registry.agents;
-  const routed = routeRegistry(runtime.registry);
+  const selectedAgent = agents.find(agent => agent.id === selectedAgentId) ?? null;
+  const allHistory = runtime.viewScope === 'history';
+  const historical = Boolean(runtime.viewScope && runtime.viewScope !== 'active');
+  const missionId = allHistory ? runtime.registry.missions.find(mission => mission.id === historyMissionId)?.id ?? null : runtime.registry.activeMissionId ?? null;
+  const matchesMission = item => item.missionId === missionId;
+  const registry = { ...runtime.registry, activeMissionId: missionId, missions: runtime.registry.missions.filter(item => item.id === missionId), tasks: runtime.registry.tasks.filter(matchesMission), invocations: runtime.registry.invocations.filter(matchesMission), evidence: runtime.registry.evidence.filter(matchesMission), handoffs: runtime.registry.handoffs.filter(matchesMission), cognitiveRuns: runtime.registry.cognitiveRuns?.filter(matchesMission), conductorRuns: runtime.registry.conductorRuns?.filter(item => item.id === missionId) };
+  const routed = routeRegistry(registry);
 
   const toggleRunHistory = (agentId) => {
     setOpenHistory((current) =>
@@ -42,16 +49,17 @@ const AgentOpsCenter = () => {
       </header>
 
       <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
-      <AgentPerformanceAnalytics invocations={runtime.registry.invocations} agents={agents} available={runtime.readiness?.ready} recovery={AUTO_RECOVERY} />
+      {allHistory && <GlassPanel className="p-4"><label className="block text-xs text-slate-400">Agent mission history<select value={missionId ?? ''} onChange={event => setHistoryMissionId(event.target.value)} className="mt-2 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"><option value="">Choose a saved mission</option>{runtime.registry.missions.map(mission => <option key={mission.id} value={mission.id}>{mission.name}</option>)}</select></label></GlassPanel>}
+      <AgentPerformanceAnalytics invocations={registry.invocations} agents={agents} available={runtime.readiness?.ready} recovery={AUTO_RECOVERY} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {agents.map((agent, i) => {
           const posture = agentPosture(routed, agent.id);
-          const task = runtime.registry.tasks.find(item => item.agentId === agent.id && item.status !== 'finished');
-          const runs = runtime.registry.invocations.filter(item => item.agentId === agent.id);
+          const task = registry.tasks.find(item => item.agentId === agent.id && !['finished','cancelled'].includes(item.status));
+          const runs = registry.invocations.filter(item => item.agentId === agent.id);
           const latest = runs[0];
           const isHistoryOpen = openHistory.includes(agent.id);
-          const displayedStatus = !runtime.readiness?.ready ? 'Blocked' : posture.status || task?.status || latest?.status || 'Not configured';
+          const displayedStatus = !runtime.readiness?.ready ? 'Blocked' : !missionId ? 'Idle' : posture.status || task?.status || latest?.status || 'Not assigned';
           const taskLabel = posture.task || task?.id || 'No assigned task';
 
           return (
@@ -68,7 +76,7 @@ const AgentOpsCenter = () => {
                       <SafeIcon name={agent.role === 'Orchestration' ? 'Cpu' : agent.role === 'Collection' ? 'Globe' : 'Activity'} size={20} />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-white"><button type="button" onClick={()=>setSelectedAgent(agent)} className="text-left hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-violet-400" aria-label={`View ${agent.name} specification`}>{agent.name}</button></h3>
+                      <h3 className="font-semibold text-white"><button type="button" onClick={()=>setSelectedAgentId(agent.id)} className="text-left hover:text-violet-300 focus-visible:outline-2 focus-visible:outline-violet-400" aria-label={`View ${agent.name} details`}>{agent.name}</button></h3>
                       <p className="text-xs text-slate-400">{agent.role}</p>
                     </div>
                   </div>
@@ -87,7 +95,7 @@ const AgentOpsCenter = () => {
                   </div>
                 </div>
 
-                <p className="mb-4 border-t border-slate-800/50 pt-3 text-xs text-slate-500">Assignments follow the accepted mission plan.</p>
+                <button type="button" onClick={()=>setSelectedAgentId(agent.id)} aria-label={`Open ${agent.name} mission details`} className="mb-4 flex w-full items-center justify-between gap-2 border-t border-slate-800/50 pt-3 text-left text-xs text-violet-300 hover:text-violet-200"><span>Configuration & mission tasks</span><SafeIcon name="ChevronRight" size={14} /></button>
 
                 <div className="grid grid-cols-3 gap-2 pt-4 border-t border-slate-800/50">
                   <div className="text-center">
@@ -130,8 +138,8 @@ const AgentOpsCenter = () => {
         })}
       </div>
 
-      <AgentSpecificationPanel missionId={runtime.registry.activeMissionId??null} agent={selectedAgent} onClose={()=>setSelectedAgent(null)}/>
-      <AgentFailureAlerts invocations={runtime.registry.invocations} available={runtime.readiness?.ready} />
+      <AgentSpecificationPanel key={`${missionId??'empty'}:${selectedAgentId??''}:${historical}`} missionId={missionId} historical={historical} agent={selectedAgent} onClose={()=>setSelectedAgentId(null)}/>
+      <AgentFailureAlerts invocations={registry.invocations} available={runtime.readiness?.ready} />
     </div>
   );
 };
