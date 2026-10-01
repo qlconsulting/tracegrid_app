@@ -16,6 +16,7 @@ import type { createDurableStore } from '../runtime/durable-store';
 import type { createSourceRetrievalService } from '../source-retrieval/service';
 import type { createIntakeService } from './service';
 import { extractDirectText, extractReferenceFile, FILE_LIMIT } from './source-extraction';
+import { IntakeDispatchError, type IntakeJob } from './runner';
 const command=z.discriminatedUnion('operation',[
  z.object({operation:z.literal('accept-refinement'),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
  z.object({operation:z.enum(['qualify','review','prompt','source-review','cues','optimize']),requestId:z.string().uuid(),mission:missionDraftSchema}).strict(),
@@ -23,7 +24,8 @@ const command=z.discriminatedUnion('operation',[
  z.object({operation:z.literal('source-url'),requestId:z.string().uuid(),url:z.string().min(1).max(2048)}).strict(),
 ]);
 const rawReply=(data:unknown,status=200)=>Response.json(sanitize(data),{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie, Authorization'}});
-export function createIntakeHandler({authenticate,store,service,retrieval}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createIntakeService>;retrieval:Pick<ReturnType<typeof createSourceRetrievalService>,'retrievePublic'>}){
+/** `dispatch` hands a reserved preparation to background work so no generation depends on the request staying open. */
+export function createIntakeHandler({authenticate,store,service,retrieval,dispatch}:{authenticate:(request?:Request)=>Promise<Identity|null>;store:ReturnType<typeof createDurableStore>;service:ReturnType<typeof createIntakeService>;retrieval:Pick<ReturnType<typeof createSourceRetrievalService>,'retrievePublic'>;dispatch?:(job:IntakeJob)=>Promise<void>}){
  return async(request:Request)=>{
   try{
    const actor=await authenticate(request);if(!actor)throw new RuntimeFailure('authentication_required','Sign in to prepare a TraceGrid mission.',401);requireAccount(actor);
@@ -38,7 +40,16 @@ export function createIntakeHandler({authenticate,store,service,retrieval}:{auth
    const raw=await readConductorBody(request,INTAKE_BODY_LIMIT);const input=command.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw)));
    if(input.operation==='source-text')return reply({source:extractDirectText(input.text)});
    if(input.operation==='accept-refinement')return reply(await store.intakeAcceptRefinement(actor,input.requestId,input.mission));
-   if(input.operation==='qualify'||input.operation==='review'||input.operation==='prompt'||input.operation==='source-review'||input.operation==='cues'||input.operation==='optimize'){const result=await service.prepare(actor,input.requestId,input.operation,input.mission);return reply(result);}
+   if(input.operation==='qualify')return reply(await service.prepare(actor,input.requestId,input.operation,input.mission));
+   if(input.operation==='review'||input.operation==='prompt'||input.operation==='source-review'||input.operation==='cues'||input.operation==='optimize'){
+    const reservation=await service.begin(actor,input.requestId,input.operation,input.mission);if(!reservation.acquired)return reply(reservation.record);
+    if(dispatch){
+     try{await dispatch({action:'intake',actor:{subject:actor.subject,email:actor.email,role:actor.role==='administrator'?'administrator':'user'},requestId:reservation.record.id,operation:input.operation,mission:input.mission});return reply(reservation.record,202);}
+     // Work that may have started is never started again; the browser follows the saved record instead.
+     catch(error){if(error instanceof IntakeDispatchError&&error.mayHaveStarted)return reply(reservation.record,202);}
+    }
+    return reply(await service.run(actor,reservation.record,input.operation,input.mission));
+   }
    const caller=traceGridCaller(actor);
    return await withConductorScope(caller,async()=>{
     const sourceInput=input as {operation:'source-url';requestId:string;url:string};

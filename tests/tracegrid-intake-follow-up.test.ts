@@ -89,10 +89,11 @@ test('completed old incomplete prompts can be requalified while original IDs, va
  env.state.intakeOperations!.find(record=>record.id===result.id)!.readinessMethod='grounded-intake/2';assert.equal((await service.prepare(administrator,randomUUID(),'prompt',input)).id,result.id);assert.equal(calls,1);assert.equal((await env.store.intakeRead(administrator,oldId)).qualification?.ready,false);
 });
 
-test('prompt uncertainty keeps the original operation and cannot automatically regenerate',async()=>{
+test('prompt uncertainty keeps the original operation; only an explicit new attempt regenerates',async()=>{
  const env=nativeIntakeFixture();let calls=0;const service=createIntakeService(env.store,{review:async()=>{throw Error('No redundant review');},prompt:async()=>{calls++;throw Error('Controlled connection loss');}});
  const id=randomUUID(),input=mission(),first=await service.prepare(administrator,id,'prompt',input);assert.equal(first.status,'indeterminate');assert.equal(first.prompt,undefined);const history=structuredClone(env.learning.entries);
- const again=await service.prepare(administrator,id,'prompt',input);assert.equal(again.id,id);assert.equal(again.status,'indeterminate');assert.equal((await service.prepare(administrator,randomUUID(),'prompt',input)).id,id);assert.equal(calls,1);assert.deepEqual(env.learning.entries,history);assert.equal(env.state.invocations.length,0);
+ const again=await service.prepare(administrator,id,'prompt',input);assert.equal(again.id,id);assert.equal(again.status,'indeterminate');assert.equal(calls,1);assert.deepEqual(env.learning.entries,history);assert.equal(env.state.invocations.length,0);
+ const retry=randomUUID();assert.equal((await service.prepare(administrator,retry,'prompt',input)).id,retry);assert.equal(calls,2);assert.equal(env.state.intakeOperations!.find(item=>item.id===id)!.status,'indeterminate');assert.equal(env.state.invocations.length,0);
 });
 test('unreadable learning no longer blocks intake preparation; it is read at mission planning',async()=>{
  const env=nativeIntakeFixture();let calls=0;env.learning.read=async()=>{throw Error('Controlled unavailable learning');};

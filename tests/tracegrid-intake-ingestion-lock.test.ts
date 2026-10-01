@@ -5,12 +5,12 @@ import { test } from 'node:test';
 const source = (path: string) => readFileSync(path, 'utf8');
 const policy = 'docs/governance/intake-ingestion-lock.md';
 const paths = [...source(policy).matchAll(/^- `([^`]+)`/gm)].map(match => match[1]);
-const approvalFingerprint = '8a2a0ee44c16f30356fe5ff87d65d858cfb45d72f2c58f00564647c922646993';
+const approvalFingerprint = 'f6473b9acdfc0a79ad729cae3147956175e309fc7a504964c44833db2b49ff7e';
 test('native intake, generation recovery and their wiring require the approved administrator fingerprint', () => {
   const hash = createHash('sha256');
   for (const path of [...paths, policy]) hash.update(path + '\0').update(readFileSync(path)).update('\0');
   assert.equal(hash.digest('hex'), approvalFingerprint, "Intake ingestion requires Quintin's exact written approval and a matching ledger/fingerprint update.");
-  assert.equal(paths.length, 23);
+  assert.equal(paths.length, 26);
   assert.match(source(policy), /2026-09-28/);
   assert.match(source(policy), /MCPs should not be needed until a mission is executed/);
 });

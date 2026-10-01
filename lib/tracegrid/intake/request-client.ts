@@ -39,11 +39,13 @@ export function createIntakePreparer(dependencies: {
     return record;
   };
   return {
-    outcome(key: string) { const entry = entries.get(key); return entry?.confirmedMissing ? 'missing' : entry?.result?.status ?? (entry ? 'indeterminate' : undefined); },
+    /** `unconfirmed` means no saved result has been received yet, so the saved request should be checked before anything else. */
+    outcome(key: string) { const entry = entries.get(key); return entry?.confirmedMissing ? 'missing' : entry?.result?.status ?? (entry ? 'unconfirmed' : undefined); },
     async prepare(key: string, operation: StoredIntakeOperation['operation'], mission: Mission, newAttempt = false): Promise<StoredIntakeOperation> {
       let entry = entries.get(key);
       let shouldSubmit = !entry;
-      if (entry?.result?.status === 'blocked' && newAttempt) { entry = undefined; shouldSubmit = true; }
+      // A new attempt gets a new identity. The server still returns a live reservation for identical inputs instead of starting a second one.
+      if (entry?.result && entry.result.status !== 'completed' && newAttempt) { entry = undefined; shouldSubmit = true; }
       if (!entry) { entry = { id: (dependencies.uuid ?? (() => crypto.randomUUID()))() }; entries.set(key, entry); }
       else if (entry.confirmedMissing && newAttempt) shouldSubmit = true;
       if (!shouldSubmit && ['completed', 'blocked'].includes(entry.result?.status ?? '')) return entry.result!;
@@ -55,9 +57,10 @@ export function createIntakePreparer(dependencies: {
         entry.result = validate(initial, candidateId, operation);
         entry.id = entry.result.id;
         entry.confirmedMissing = false;
-        const pollingDeadline = Date.now() + 60000;
-        for (let count = 0; entry.result.status === 'running' && count < (dependencies.polls ?? 30) && Date.now() < pollingDeadline; count++) {
-          await (dependencies.wait ?? (() => new Promise(resolve => setTimeout(resolve, 2000))))();
+        // Preparation runs in the background, bounded per generation on the server; follow it for that long.
+        const pollingDeadline = Date.now() + (operation === 'prompt' || operation === 'optimize' ? 400000 : 215000);
+        for (let count = 0; entry.result.status === 'running' && count < (dependencies.polls ?? Infinity) && Date.now() < pollingDeadline; count++) {
+          await (dependencies.wait ?? (() => new Promise(resolve => setTimeout(resolve, count < 15 ? 1000 : 2000))))();
           entry.result = validate(await read(entry.id), entry.id, operation);
         }
         return entry.result;

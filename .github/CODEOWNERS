@@ -57,6 +57,12 @@
 /lib/tracegrid/source-retrieval/store.ts @qlconsulting
 /lib/tracegrid/runtime/durable-store.ts @qlconsulting
 /app/api/intake/route.ts @qlconsulting
+/lib/tracegrid/intake/runner.ts @qlconsulting
+/lib/tracegrid/intake/runner-runtime.ts @qlconsulting
+/workers/intake-step.ts @qlconsulting
+/lib/tracegrid/intake/intake-configuration.ts @qlconsulting
+/lib/tracegrid/runtime/history-retention.ts @qlconsulting
+/tests/tracegrid-intake-background.test.ts @qlconsulting
 /app/api/intake-recovery/route.ts @qlconsulting
 /components/tracegrid/intake/SourceInput.tsx @qlconsulting
 /components/tracegrid/pages/MissionIntake.jsx @qlconsulting

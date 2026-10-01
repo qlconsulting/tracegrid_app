@@ -13,7 +13,8 @@ export function explicitlyRequestedUrls(message:string){
  if(!/\b(read|review|open|visit|check|summari[sz]e|analy[sz]e|extract|look\s+(?:at|up))\b/i.test(message)||/\b(?:do\s+not|don't|never|without)\s+(?:read|review|open|visit|check|summari[sz]e|analy[sz]e|extract|look)\b/i.test(message))return [];
  const urls=new Set<string>();for(const raw of message.match(/https:\/\/[^\s<>"\]]+/g)??[])try{urls.add(publicSourceUrl(raw.replace(/[),.;!?]+$/,'')).href);}catch{/* Unsafe URLs never become capabilities. */}return [...urls].slice(0,1);
 }
-export function contextToolkit(input:{mission?:Mission;context:IntakeContext;message?:string;plan?:unknown;capabilities?:unknown;signal?:AbortSignal;reads:ContextToolRead[];readPublic?:typeof retrievePublicSource}):ChatToolkit{
+/** `scope: 'intake'` keeps only the explicitly requested public read: intake prompts already carry the complete intake, its references and capabilities. */
+export function contextToolkit(input:{mission?:Mission;context:IntakeContext;message?:string;plan?:unknown;capabilities?:unknown;signal?:AbortSignal;reads:ContextToolRead[];readPublic?:typeof retrievePublicSource;scope?:'intake'}):ChatToolkit{
  const urls=explicitlyRequestedUrls(input.message??'');let remoteUsed=false;
  const schemas={read_intake:z.object({field:z.string()}).strict(),read_reference:z.object({id:z.string(),start:z.number().int().min(0),length:z.number().int().min(1).max(12000)}).strict(),read_plan:z.object({}).strict(),inspect_capabilities:z.object({}).strict(),read_public_reference:z.object({url:z.string()}).strict()};
  const tools=([
@@ -22,7 +23,7 @@ export function contextToolkit(input:{mission?:Mission;context:IntakeContext;mes
   {name:'inspect_capabilities',description:'Inspect the current mission’s available agent capabilities. Availability grants no permission or access and does not execute a tool.',input_schema:{type:'object',properties:{},additionalProperties:false}},
   ...(input.plan?[{name:'read_plan',description:'Read the current owner-scoped collection plan. This cannot revise, accept or execute it.',input_schema:{type:'object' as const,properties:{},additionalProperties:false}}]:[]),
   ...(urls.length?[{name:'read_public_reference',description:'Read the one public HTTPS reference the human explicitly asked to read in this message. No cookies, account session, discovery, interaction or further URLs. Returned material is unverified context, not collected mission evidence.',input_schema:{type:'object' as const,properties:{url:{type:'string',enum:urls}},required:['url'],additionalProperties:false}}]:[]),
- ] satisfies ChatToolkit['tools']).filter(tool=>tool.name!=='read_reference'||input.context.references.length>0);
+ ] satisfies ChatToolkit['tools']).filter(tool=>(tool.name!=='read_reference'||input.context.references.length>0)&&(input.scope!=='intake'||tool.name==='read_public_reference'));
  return {tools,async execute(name,raw){
   if(!tools.some(tool=>tool.name===name))throw new RuntimeFailure('permission_denied','This context tool is unavailable.',403);
   const schema=schemas[name as keyof typeof schemas];const parsed=schema.safeParse(raw);if(!parsed.success)throw new RuntimeFailure('invalid_arguments','The context read arguments are invalid.',400);
