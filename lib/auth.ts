@@ -152,15 +152,17 @@ export async function setSessionFromToken(token: string, embedded = false): Prom
 }
 
 async function listedSession(token: string, reported?: { id: string; email: string }): Promise<AuthUser | null> {
+  // Teable's session check is authoritative. The local signature is only a conflict check:
+  // a Google subject uses a different id from the Users record, and some session tokens omit the email claim.
   const payload = await verifyJWT(token);
-  const email = typeof payload?.email === "string" ? payload.email : "";
-  const id = typeof payload?.sub === "string" ? payload.sub : "";
-  if (!email || !id) return null;
-  if (reported && (reported.id !== id || reported.email.trim().toLowerCase() !== email.trim().toLowerCase())) return null;
   let validated: { user: AuthUser | null };
   try { validated = await validateSessionToken(token); } catch { return null; }
   const user = validated.user;
-  if (!user || user.id !== id || user.email.trim().toLowerCase() !== email.trim().toLowerCase()) return null;
+  if (!user?.email || !user.id) return null;
+  const sessionEmail = user.email.trim().toLowerCase();
+  const signedEmail = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
+  if (signedEmail && signedEmail !== sessionEmail) return null;
+  if (reported && reported.id !== user.id && reported.email.trim().toLowerCase() !== sessionEmail) return null;
   const listed = await findEnabledListedUser(user.email);
   if (!sessionMatchesListedUser(user.id, user.email, listed)) return null;
   return { id: listed.id, email: listed.email, profile: user.profile };
