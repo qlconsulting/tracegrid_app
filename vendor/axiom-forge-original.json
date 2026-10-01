@@ -1,0 +1,231 @@
+{
+  "name": "Axiom-Forge-MVP-clone--NGIC--740",
+  "archive": "axiom-forge-mvp-clone--ngic--740-clone-335.zip",
+  "receivedAt": "2026-10-01",
+  "target": "vendor/axiom-forge/app/axiom",
+  "sourceRoot": "src",
+  "files": {
+    "App.css": {
+      "sha256": "186419c47e46d1688974fe6d1d4688d7234f1790113a0c1e933526b522c9a04c"
+    },
+    "App.jsx": {
+      "sha256": "cc6028760eebc9a30391dc1e057b2f7ab6a904b7b0d84deb641b876f60f3ab58",
+      "comparisonSha256": "7d0f81031210aa5e11c1a5566cb4eb70e6b26aad2c500c9a9efed3d7d5f30fcb"
+    },
+    "common/SafeIcon.jsx": {
+      "sha256": "9a54b26e6cb855cd1f651b7e1de172adf82ce01639f759e11a28dc914dfb06ba"
+    },
+    "components/FrameworkReference.jsx": {
+      "sha256": "182bc2ca5ac5220fca53e15ac51f4d29fa8b9acd7b6df87bb7827edb608367c3"
+    },
+    "components/GeneratorModeSelector.jsx": {
+      "sha256": "05bdfd9e9a7bfafba3dcb436d60c2232cd913890f92519c4524bfabc06ca28fc"
+    },
+    "components/PromptAnalysis.jsx": {
+      "sha256": "6320113fda87a9ad19be0c5eddb021c3f5babc06e709573f475febb3d1b3c4c0"
+    },
+    "components/PromptReverseEngineering.jsx": {
+      "sha256": "b03d43e819bb3294bff7aec21d2024ade66ad7df2d976db9b9b12f5995e83575"
+    },
+    "components/ReviewPanel.jsx": {
+      "sha256": "4764de19070198ca739641fa57959f9c76215096a928e1b9e8cb536578fe076d"
+    },
+    "components/RightPanel.jsx": {
+      "sha256": "763a32eb44057aeb44b00c0a9e7715b551a101d59525f5a19d0bac930ccbdf39"
+    },
+    "components/WizardSteps.jsx": {
+      "sha256": "6068a60ae9ca48c3a17ebcb5384d9aeb5d826990c30caaf726564ea706dd6a28"
+    },
+    "components/agent/AgentReview.jsx": {
+      "sha256": "3d6bbae94385c442cccf5f73d6349411e89adb0fb5d040f75c4dd365a474bd10"
+    },
+    "components/agent/AgentStep1_Identity.jsx": {
+      "sha256": "dba362c4cc96d022ac1c1f55bf9359974680543c97a0de2b097283c5fd59b32c"
+    },
+    "components/agent/AgentStep2_Mission.jsx": {
+      "sha256": "582ddfe4350b3e894da18661f3405b7dfb641201c7cfe85cf3507411ae0752fa"
+    },
+    "components/agent/AgentStep3_Capabilities.jsx": {
+      "sha256": "6ded707276aa542d6244cfc82410e3dcba57bc3b29a97809c4955f917df1e976"
+    },
+    "components/agent/AgentStep4_Reasoning.jsx": {
+      "sha256": "0cbe166c709b7c4e23f9de0d3e0f737f974e4d3214710d2735f46c760feddeee"
+    },
+    "components/agent/AgentStep5_Collaboration.jsx": {
+      "sha256": "daf3c2938e187dd8ed53ce89aab9621a30f68327b723444e1d701f95dc15c485"
+    },
+    "components/agent/AgentStep6_Doctrine.jsx": {
+      "sha256": "a4c4e2e10972d33dfe61ada64471a04b31dbd0344a43fefffd6bee1d45ca67cb"
+    },
+    "components/prompt/PromptReview.jsx": {
+      "sha256": "0577339bd1ab251313bd8b07a79028b4beecaedbd116f6b934966e9c948b84d7"
+    },
+    "components/prompt/PromptStep1_Intent.jsx": {
+      "sha256": "952469ac0b801ac550a0b44c643b0a0350c8aa25562f8c57c0270142b289abf4"
+    },
+    "components/prompt/PromptStep2_Persona.jsx": {
+      "sha256": "e05a0dc42b1f7c7352caf4cb1b616ef563debb1aef25263bdd8bf7a1e6f46ab3"
+    },
+    "components/prompt/PromptStep3_Scope.jsx": {
+      "sha256": "4805929ca198f9cf96c843aacd188321725c9d6b2ec9ae7c6658bff2ede62688"
+    },
+    "components/prompt/PromptStep4_Recipient.jsx": {
+      "sha256": "cffe8a172dbe76778d20dfe4453f3af39e711ad09c2d623d266580a138c667ec"
+    },
+    "components/prompt/PromptStep5_Sources.jsx": {
+      "sha256": "73d6318181ff7d8bb00f997f932269b0eb372235b128e4029ce8f356c478bd8a"
+    },
+    "components/prompt/PromptStep6_Research.jsx": {
+      "sha256": "6f89a4bc170995093c250539aea1e65515a16ceaa2f1f6b6ad4b77fe36660b75"
+    },
+    "components/prompt/PromptStep7_Style.jsx": {
+      "sha256": "ad395edc9994a49710831a9ac35cf0a8b3ba5f9503e648f0dca82499b10cdcd8"
+    },
+    "components/prompt/PromptStep8_Output.jsx": {
+      "sha256": "2f61b2f7563f581f1a863a831f03489b79de5979af3a37a3cf41593a8f66cb2e"
+    },
+    "components/ui/AutoGenerateButton.jsx": {
+      "sha256": "175f85047bf9a3a978e429fe975d0e3519e5260acd9bd6bb1531a564a6469a2b"
+    },
+    "components/ui/ForgeLoader.jsx": {
+      "sha256": "bf4534ee57a2812777d74a9e7121b29b374d7be625a82e8ee671eceeb68d384d"
+    },
+    "components/ui/Forms.jsx": {
+      "sha256": "ffb6ebf4a5748c8c7ddadad59c4e4623c859a5727c4228cdf7816d5e6c0508ba"
+    },
+    "components/ui/PurgeConfirmModal.jsx": {
+      "sha256": "ac0ba185b0a7273fdca29e20c5a740be4313a4b36b7723ab27498659c407c169"
+    },
+    "components/ui/SafetyWarning.jsx": {
+      "sha256": "0cce0bdd8e9791b3b2a7eb02e491baad715562b837f2b25b36c67d35e129981a"
+    },
+    "index.css": {
+      "sha256": "c420ce32e20ef2da1c0b5deb11fb6bb70aebe05b950c08cb986ee6d7cc9f0c00"
+    },
+    "main.jsx": {
+      "sha256": "62f8de9d03090288e63f9efc386b9c5fe167641ca1b41867f3ac12fb580de93a"
+    },
+    "store/agentState.js": {
+      "sha256": "7a817fa4df0e23e186a4f8d5c7acc39b0dfd36427a6f4ea5f7a9b3895bd71efa"
+    },
+    "store/initialState.js": {
+      "sha256": "dcac8bc54306fd838ded632d91520088a88678ee6036dd9df69172461b95ef53"
+    },
+    "store/promptState.js": {
+      "sha256": "34f5fbaece7b075547b318d10aae1fe9bcb5a0684fc3a399eb41f1f50ddd2b2f"
+    },
+    "utils/analyzer.js": {
+      "sha256": "026f97ed86cf0b6d8fb91faaf88f6b993c46fa86f07d9021c0924f47e20096e7"
+    },
+    "utils/autoGenerate.js": {
+      "sha256": "05825dc8f90381cb45c3e19f88a7350a34cd724b89164946db9b837059c7d04a"
+    },
+    "utils/engine.js": {
+      "sha256": "8961643db88d8eeb942ca19df86da65209dac081fa755d22f9951206c13b282b"
+    },
+    "utils/promptEngine.js": {
+      "sha256": "520b9957436146326450cbdf612aee77bd378933b089e854d2c8ccf82f9bdca0"
+    },
+    "utils/reverseEngine.js": {
+      "sha256": "7330f29e9403abe39e49d486eec23e912a157125a809f359d7fc26feb7a46306"
+    },
+    "utils/validation.js": {
+      "sha256": "d33cfa83dcda2fef0e83fb8294979600941d4279e33f05bf25402156c52f01f9"
+    }
+  },
+  "project": {
+    ".gitignore": "bd31cfa9547fe0c82dc00289a6be3cb17a7dbfde2024e7391e013c9ffdc41875",
+    "README.md": "4210acf25db8a805aec644c35fb6220b1c5a5ec0dd0824c56de50044faa0ec0c",
+    "eslint.config.js": "a219b95056565b5b107ad918c8be29f60eb5bf4ee2541221f5122073891df94b",
+    "index.html": "123681ab9fa9b20ce4e5d3468d99b27657f775f4ce4f6542fb8ac31af12dde18",
+    "package.json": "3353825c166e4d1242ba769930b5d70fd4a33b28a32d00290b6adbbc3ebf3ff4",
+    "postcss.config.js": "010e8774c76996e28b1f2290d690b3b64f56f2fbe26c747b4419ee0110d0a002",
+    "tailwind.config.js": "f45195da4003edac3b11e18d2d52d7a5a976ebb73979fd2afbe182cfb64f0d26",
+    "vite.config.js": "099a75278057639b5d1cf934591d92ae02d1c5f9d90cb0240b466a89b3fcad24"
+  },
+  "additions": [
+    "components/ui/ReportLogo.jsx"
+  ],
+  "presentation": {
+    "App.jsx": [
+      {
+        "pattern": "const logoUrl =\\n  'https://[^']+';",
+        "to": "const logoUrl = '/axiomforge-logo-purple.png';"
+      },
+      {
+        "from": "    <div className=\"relative group\">\n      <div className=\"absolute inset-0 bg-axiom-gold/30 blur-2xl group-hover:bg-axiom-gold/50 transition-all duration-1000\" />\n\n      {logoFailed ? (",
+        "to": "    <div className=\"relative h-14 w-14 shrink-0\">\n      {logoFailed ? ("
+      },
+      {
+        "from": "tracking-[-0.12em] text-axiom-obsidian shadow-[0_0_40px_rgba(212,175,55,0.4)]\"",
+        "to": "tracking-[-0.12em] text-axiom-obsidian\""
+      },
+      {
+        "from": "          alt=\"AxiomForge\"\n          onError={() => setLogoFailed(true)}\n          className=\"relative h-14 w-14 rounded object-cover bg-gold-gradient shadow-[0_0_40px_rgba(212,175,55,0.4)]\"",
+        "to": "          alt=\"AxiomForge\"\n          width={56}\n          height={56}\n          onError={() => setLogoFailed(true)}\n          className=\"block h-14 w-14 rounded object-contain\""
+      },
+      {
+        "from": "      <header className=\"z-20 flex h-24 items-center justify-between border-b border-axiom-gold/5 bg-axiom-obsidian/90 px-14 backdrop-blur-2xl\">\n        <div className=\"flex items-center gap-8\">",
+        "to": "      <header className=\"z-20 flex min-h-24 flex-wrap items-center justify-between gap-4 border-b border-axiom-gold/5 bg-axiom-obsidian/90 px-4 py-4 backdrop-blur-2xl md:h-24 md:flex-nowrap md:gap-10 md:px-14 md:py-0\">\n        <div className=\"flex shrink-0 items-center gap-8\">"
+      },
+      {
+        "from": "        <div className=\"flex items-center gap-10\">\n          <nav className=\"flex items-center rounded-full border border-white/5 bg-axiom-charcoal/50 p-1\">",
+        "to": "        <div className=\"flex w-full min-w-0 items-center justify-between gap-4 md:w-auto md:justify-end md:gap-10\">\n          <nav className=\"flex min-w-0 flex-1 items-center overflow-x-auto rounded-full border border-white/5 bg-axiom-charcoal/50 p-1 [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-axiom-obsidian [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-axiom-gold/50 [&::-webkit-scrollbar-thumb:hover]:bg-axiom-gold [&::-webkit-scrollbar-button]:hidden [@supports_not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin] [@supports_not_selector(::-webkit-scrollbar)]:[scrollbar-color:var(--color-axiom-gold)_var(--color-axiom-obsidian)]\">"
+      }
+    ],
+    "components/GeneratorModeSelector.jsx": [
+      {
+        "from": "<div className=\"w-full max-w-6xl mx-auto px-14 py-20\">",
+        "to": "<div className=\"w-full max-w-6xl mx-auto px-6 py-12 sm:px-14 sm:py-20\">"
+      },
+      {
+        "from": "<div className=\"grid grid-cols-2 gap-10\">",
+        "to": "<div className=\"grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-10\">"
+      },
+      {
+        "from": "className=\"relative p-12 rounded-3xl border-2 border-white/5 bg-axiom-charcoal/30 hover:border-axiom-gold/30 transition-all duration-700 group overflow-hidden\"",
+        "to": "className=\"relative rounded-3xl border-2 border-white/5 bg-axiom-charcoal/30 p-7 transition-all duration-700 group overflow-hidden sm:p-12\"",
+        "count": 2
+      }
+    ],
+    "components/RightPanel.jsx": [
+      {
+        "from": "import { ForgeLoader } from './ui/ForgeLoader';\n",
+        "to": "import { ForgeLoader } from './ui/ForgeLoader';\nimport { ReportLogo } from './ui/ReportLogo';\n"
+      },
+      {
+        "from": "        <div className=\"text-slate-300 whitespace-pre-wrap relative z-10\">",
+        "to": "        <ReportLogo />\n        <div className=\"text-slate-300 whitespace-pre-wrap relative z-10\">"
+      }
+    ],
+    "components/PromptAnalysis.jsx": [
+      {
+        "from": "import { SafetyWarning } from './ui/SafetyWarning';\n",
+        "to": "import { SafetyWarning } from './ui/SafetyWarning';\nimport { ReportLogo } from './ui/ReportLogo';\n"
+      },
+      {
+        "from": "              {/* Summary Header */}",
+        "to": "              <ReportLogo />\n              {/* Summary Header */}"
+      }
+    ],
+    "components/PromptReverseEngineering.jsx": [
+      {
+        "from": "import { SafetyWarning } from './ui/SafetyWarning';\n",
+        "to": "import { SafetyWarning } from './ui/SafetyWarning';\nimport { ReportLogo } from './ui/ReportLogo';\n"
+      },
+      {
+        "from": "              {/* Profile Overview */}",
+        "to": "              <ReportLogo />\n              {/* Profile Overview */}"
+      }
+    ]
+  },
+  "repairs": {
+    "App.jsx": [
+      {
+        "reason": "Reverse Engineering → Send to Generator threw \"Cannot read properties of undefined (reading 'tone')\" because the original reverse engine returns plain text where the handoff read nested objects.",
+        "from": "  const handleReconstructionLoad = (reconstructionData) => {\n    setPromptData((previous) => ({\n      ...previous,\n      intent: {\n        ...previous.intent,\n        objective: reconstructionData.intent.task,\n        deliverable: reconstructionData.intent.deliverable\n      },\n      persona: {\n        ...previous.persona,\n        perspective: reconstructionData.persona.role,\n        expertise: reconstructionData.persona.seniority,\n        domain: reconstructionData.persona.domain\n      },\n      recipient: reconstructionData.recipient,\n      style: {\n        ...previous.style,\n        tone: reconstructionData.style.tone\n      }\n    }));",
+        "to": "  const handleReconstructionLoad = (reconstructionData) => {\n    const intent = typeof reconstructionData.intent === 'object'\n      ? reconstructionData.intent\n      : { task: reconstructionData.intent, deliverable: reconstructionData.deliverable };\n    const persona = typeof reconstructionData.persona === 'object'\n      ? reconstructionData.persona\n      : {\n          role: reconstructionData.persona,\n          seniority: reconstructionData.seniority,\n          domain: reconstructionData.domain\n        };\n    const recipient = typeof reconstructionData.recipient === 'object'\n      ? reconstructionData.recipient\n      : { type: 'Human', audience: reconstructionData.recipient };\n    const style = typeof reconstructionData.style === 'object'\n      ? reconstructionData.style\n      : { tone: reconstructionData.tone };\n\n    setPromptData((previous) => ({\n      ...previous,\n      intent: {\n        ...previous.intent,\n        objective: intent?.task || previous.intent.objective,\n        deliverable: intent?.deliverable || previous.intent.deliverable\n      },\n      persona: {\n        ...previous.persona,\n        perspective: persona?.role || previous.persona.perspective,\n        expertise: persona?.seniority || previous.persona.expertise,\n        domain: persona?.domain || previous.persona.domain\n      },\n      recipient: {\n        ...previous.recipient,\n        ...recipient\n      },\n      style: {\n        ...previous.style,\n        tone: style?.tone || previous.style.tone\n      }\n    }));"
+      }
+    ]
+  }
+}

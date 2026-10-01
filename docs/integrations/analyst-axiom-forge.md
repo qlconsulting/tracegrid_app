@@ -2,13 +2,37 @@
 
 Owner request, 2026-10-01: add Axiom Forge under Analyst Workspace with the entire original application's functionality, logo, sequence, UX and content; change only its colors and styling to match TraceGrid. This authorizes the standalone analyst surface, independently of mission execution.
 
-`vendor/axiom-forge/` contains the complete 153-file export of AxiomForge (`appShWQa1KB8GTxHpE1`), with the owner-approved presentation substitutions below. Its recorded upstream revision description is `59b37e9 Allow regional and global agent expertise without requiring a country`. `vendor/axiom-forge-source.json` retains the original source hashes. On 2026-10-01, the owner explicitly requested replacing visible Teable wording with Axiom Forge and making its logo transparent purple. The parity test reverses only those wording and logo-URL substitutions before checking every original hash; it still rejects functional changes. The existing `axiom-forge/` mission copy and its execution permissions remain unchanged.
+## Source of truth
 
-- `/axiom-forge` supplies the existing TraceGrid sidebar and an authenticated, same-origin studio frame. It does not mount mission workspace state, poll missions, or dispatch work.
-- `/axiom-forge/studio` renders the original `app/axiom/App.jsx` directly. The frame confines its stylesheet, overlays, viewport sizing, and transient state to Axiom Forge.
-- `/api/ai` authenticates the existing TraceGrid account and delegates to the original Axiom Forge handler. Its `section`, `final`, `analysis` and `reverse` actions use the existing app-credit AI configuration and original request/response contracts. Generators prepare artifacts, not mission runs.
-- `public/axiomforge-report-logo.jpg` retains the original asset. The header and reports display `public/axiomforge-logo-purple.png`: the same geometry and 1024 × 1024 canvas, recolored to TraceGrid purple `#8b5cf6` with a transparent background.
-- `scripts/prepare-analyst-axiom-theme.mjs` derives `tracegrid-theme.css` from the original stylesheet and `tracegrid-adjustments.css`. Only palette, typography, borders, responsive spacing and scrolling change. Run this script after changing the styling adjustments.
-- TypeScript excludes the unused vendored app scaffold from root discovery; imported generation modules and the adapter are still checked. The original package manifest, configs, API routes, assets, and scripts remain in the snapshot for parity. TraceGrid continues to supply its own root app shell and authentication. The original separate machine-to-machine agent endpoint and beacon are not newly exposed.
+The original application is `Axiom-Forge-MVP-clone--NGIC--740` (received as `axiom-forge-mvp-clone--ngic--740-clone-335.zip`, 2026-10-01). Its `src/` folder is mirrored into `vendor/axiom-forge/app/axiom/` by `scripts/restore-analyst-axiom.mjs`. `vendor/axiom-forge-original.json` records the SHA-256 of every original file, the presentation substitutions, and the repairs.
 
-State, validation, AI prompts, fallbacks, generation phases, completion tracking, optional country scope, tabs, clipboard behavior, framework content, reverse-to-generator handoff and purge are all provided by the unchanged original application. Its transient state resets on reload, as upstream does. Upstream behavior should be repaired upstream and imported by an explicitly authorized refresh, not silently rewritten in the adapter.
+Every generator runs on the original's local engines, exactly as the original does:
+
+- Auto-Generate uses `utils/autoGenerate.js` to fill each section from the foundational inputs, including the governing framework (for example, `per U.S. Federal Policy Standards`).
+- Synthesis renders `utils/engine.js` templates: `[SYSTEM MANDATE]` master, task and QC rubric prompts; `[AGENT SYSTEM ARCHITECTURE]`, `[AGENT BEHAVIORAL DOCTRINE]` and `[AGENT SPECIFICATION SUMMARY]`.
+- Analysis and Reverse Eng. use `utils/analyzer.js` and `utils/reverseEngine.js`.
+- Country is required on the agent identity page, as in the original.
+
+No generator sends an AI request, and the studio has no API route.
+
+## Allowed differences
+
+Presentation only, listed in the manifest and reversed by `tests/tracegrid-analyst-axiom.test.ts` before every original hash is checked:
+
+- The header logo is `public/axiomforge-logo-purple.png` (transparent, TraceGrid purple); the report panels show the same logo through `components/ui/ReportLogo.jsx`.
+- Responsive header, navigation scrolling and generator-card spacing.
+
+One repair: the original's Reverse Eng. → Send to Generator threw `Cannot read properties of undefined (reading 'tone')` because its reverse engine returns plain text where the handoff read nested objects. The handoff now accepts both shapes. Generated content is unchanged.
+
+The Teable port that was imported first had replaced the local generators with AI calls (keeping the original only as a fallback), made country optional, added geographic-scope lines to the outputs, added step-completion tracking and reworded several buttons. Those changes are removed.
+
+## Presentation and access
+
+- `/axiom-forge` supplies the existing TraceGrid sidebar and an authenticated, same-origin studio frame. It does not mount mission workspace state, poll missions or dispatch work.
+- `/axiom-forge/studio` renders `vendor/axiom-forge/app/axiom/App.jsx` client-side. Its transient state resets on reload, as in the original.
+- `scripts/prepare-analyst-axiom-theme.mjs` derives `tracegrid-theme.css` from the port's stylesheet (`vendor/axiom-forge/app/globals.css`) and `tracegrid-adjustments.css`. Only palette, typography, borders, responsive spacing and scrolling change. The remaining port scaffold is retained; `vendor/axiom-forge-source.json` records its hashes and its one local deviation (`docs/agent-api.md` line 3, owner instruction 2026-09-27, matching the mission copy).
+- TraceGrid's lint rules do not apply to `vendor/`; the original is kept byte-for-byte.
+
+## Refreshing from a new original
+
+Unpack the original application and run `node scripts/restore-analyst-axiom.mjs <unpacked-folder>`. The script fails if a presentation anchor or repair no longer matches, so a changed original cannot be merged silently. Then run `npm run test:analyst-axiom`.

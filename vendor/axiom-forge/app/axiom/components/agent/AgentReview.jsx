@@ -1,7 +1,6 @@
 import React from 'react';
 import { FiCpu, FiTarget, FiLayers, FiUsers, FiShield, FiZap } from 'react-icons/fi';
 import { motion } from 'framer-motion';
-import { describeAgentGeography } from '../../utils/geography';
 
 const SummarySection = ({ icon: Icon, title, children }) => (
   <motion.section
@@ -55,7 +54,6 @@ export const AgentReview = ({ data, onGenerate }) => {
             <SummaryItem label="Seniority Level" value={data.identity?.seniority} />
           </div>
           <SummaryItem label="Domain / Field" value={data.identity?.domain} />
-          <SummaryItem label="Geographic Expertise" value={describeAgentGeography(data.identity)} />
           <div className="grid grid-cols-3 gap-6">
             <SummaryItem label="Archetype" value={data.identity?.archetype} />
             <SummaryItem label="Authority Level" value={data.identity?.authorityLevel} />
@@ -127,7 +125,7 @@ export const AgentReview = ({ data, onGenerate }) => {
           className="btn-forge-active w-full flex justify-center items-center gap-8 py-6 group bg-gold-gradient relative overflow-hidden shadow-[0_0_40px_rgba(212,175,55,0.2)]" 
         >
           <span className="relative z-10 flex items-center gap-6 font-black tracking-[0.4em] text-axiom-obsidian"> 
-            Forge with Axiom Forge
+            Initiate Intelligence Forge
             <FiZap className="w-5 h-5 group-hover:scale-125 group-hover:rotate-12 transition-all duration-500" /> 
           </span>
           <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-700"></div>

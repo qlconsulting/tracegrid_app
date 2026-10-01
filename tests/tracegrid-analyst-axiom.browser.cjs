@@ -1,14 +1,15 @@
-// Preview verification with real app-credit AI, explicitly opt in with AXIOM_LIVE_AI=1.
-// Uses an isolated browser session; never creates a mission or edits saved mission data.
+// Exercises the standalone Analyst Workspace Axiom Forge studio in an isolated browser session.
+// Every generator runs on the original local engines: no AI request, mission or saved workspace change is allowed.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('/usr/local/lib/node_modules/playwright');
 const origin = process.env.PREVIEW_URL || 'http://127.0.0.1:3000';
-const live = process.env.AXIOM_LIVE_AI === '1';
+const outputs = process.env.AXIOM_OUTPUT_DIR || '/tmp/axiom-standalone';
 
 (async () => {
+  fs.mkdirSync(outputs, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/local/bin/chromium' });
-  const errors = [], missionRequests = [], aiCalls = [];
+  const errors = [], missionRequests = [], aiRequests = [];
   try {
     const context = await browser.newContext({ viewport: { width: 1600, height: 1100 }, permissions: ['clipboard-read', 'clipboard-write'] });
     const page = await context.newPage();
@@ -18,11 +19,8 @@ const live = process.env.AXIOM_LIVE_AI === '1';
     await page.waitForURL(url => !url.pathname.startsWith('/login'));
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
-      if (/^\/api\/(missions|runtime|workspace|intelligence|conductor|agent-configuration)(\/|$)/.test(path)) {
-        missionRequests.push(path);
-        return route.abort();
-      }
-      if (path === '/api/ai' && !live) return route.abort();
+      if (path === '/api/ai' || path.startsWith('/api/ai/')) { aiRequests.push(path); return route.abort(); }
+      if (/^\/api\/(missions|runtime|workspace|intelligence|conductor|agent-configuration)(\/|$)/.test(path)) { missionRequests.push(path); return route.abort(); }
       return route.continue();
     });
     await page.goto(origin + '/axiom-forge');
@@ -35,25 +33,30 @@ const live = process.env.AXIOM_LIVE_AI === '1';
       await frame.getByRole('button', { name: 'Next Phase', exact: true }).click();
       await phase(title);
     };
-    const selectFields = async count => {
-      for (let i = 0; i < count; i++) {
-        const select = frame.locator('select').nth(i);
-        if (await select.isDisabled()) continue;
-        const value = await select.locator('option').evaluateAll(options => options.find(option => option.value && !option.disabled)?.value);
-        assert(value);
-        await select.selectOption(value);
-      }
+    const autoGenerate = async () => {
+      const button = frame.getByRole('button', { name: /Auto-Generate This Section/ });
+      await button.click();
+      await frame.getByText(/Section Generated|Generated/).first().waitFor({ timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(1700);
     };
-    const ai = async (button, action, keys) => {
-      const waiting = page.waitForResponse(response => new URL(response.url()).pathname === '/api/ai', { timeout: 180000 });
-      await frame.getByRole('button', { name: button, exact: true }).click();
-      const response = await waiting;
-      assert.equal(response.status(), 200, `Axiom Forge ${action} must use working AI, not fallback`);
-      const result = await response.json();
-      for (const key of keys) assert(result.data?.[key] !== undefined, `${action} includes ${key}`);
-      aiCalls.push({ action, model: result.model, status: response.status(), fields: Object.keys(result.data) });
-      console.log('PASS live AI:', action, response.status());
-      return result.data;
+    const select = async (index, label) => {
+      const field = frame.locator('select').nth(index);
+      if (label) return field.selectOption({ label });
+      const value = await field.locator('option').evaluateAll(options => options.find(option => option.value && !option.disabled)?.value);
+      assert(value, `select ${index} has a value`);
+      await field.selectOption(value);
+    };
+    const output = () => frame.locator('.whitespace-pre-wrap').last().innerText();
+    // The original copy handler does not await the clipboard write.
+    const copied = async () => {
+      const before = await page.evaluate(() => navigator.clipboard.readText());
+      await frame.getByRole('button', { name: 'Copy Output', exact: true }).click();
+      for (let wait = 0; wait < 30; wait++) {
+        const text = await page.evaluate(() => navigator.clipboard.readText());
+        if (text !== before) return text;
+        await page.waitForTimeout(100);
+      }
+      return page.evaluate(() => navigator.clipboard.readText());
     };
     const purge = async () => {
       await frame.getByRole('button', { name: 'Purge', exact: true }).click();
@@ -65,87 +68,84 @@ const live = process.env.AXIOM_LIVE_AI === '1';
     assert.equal(await nav.getByRole('group', { name: 'Analyst Workspace' }).getByRole('link', { name: 'Axiom Forge' }).getAttribute('aria-current'), 'page');
     await frame.getByRole('heading', { name: 'Select Generation Mode' }).waitFor();
     assert(await frame.getByRole('img', { name: 'AxiomForge', exact: true }).evaluate(img => img.complete && img.naturalWidth === 1024));
-    assert.equal(await frame.getByRole('button', { name: 'Generator', exact: true }).evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(139, 92, 246, 0.16)');
-    await page.screenshot({ path: '/home/agent/workspace/outputs/axiom-standalone-desktop.png', animations: 'disabled' });
 
     await frame.getByRole('button', { name: /^Prompt Generator/ }).click();
     await phase('Foundational Intent');
     await next('Foundational Intent');
     await frame.getByText('Please complete all required fields before proceeding:').waitFor();
-    assert.equal(await frame.getByRole('button', { name: /Auto.Generate/ }).count(), 0);
+    assert.equal(await frame.getByRole('button', { name: /Auto-Generate/ }).count(), 0);
     await frame.getByPlaceholder('Analyze quarterly sales data and identify growth opportunities...').fill('Create an independent analyst prompt for reviewing public maritime reporting.');
-    await selectFields(2);
+    await select(0); await select(1);
     await frame.getByPlaceholder('Generate strategic recommendations for Q4 planning...').fill('Summarize three supplied public maritime reports without inventing facts.');
     await frame.getByPlaceholder('Executive briefing memo, action plan, analysis report...').fill('A concise sourced research memo with uncertainties.');
     await next('Execution Persona');
-    if (live) await ai('Auto-Generate with Axiom Forge', 'section', ['perspective']);
-    else {
-      await selectFields(3);
-      await frame.getByPlaceholder('Senior Policy Analyst, Product Strategist, Legal Advisor...').fill('Public research analyst');
-      await frame.getByPlaceholder('Strategic Planning, Legal Compliance, Technical Architecture...').fill('Maritime research');
+    await autoGenerate();
+    assert((await frame.getByPlaceholder('Senior Policy Analyst, Product Strategist, Legal Advisor...').inputValue()).length > 0, 'persona is filled locally');
+    for (const [title, generate] of [['Context & Scope', true], ['Recipient Logic', true], ['Knowledge Base', true], ['Research Layer', false], ['Style & Constraints', true], ['Output Contract', true]]) {
+      await next(title);
+      if (generate) await autoGenerate();
     }
-    await next('Context & Scope');
-    await frame.getByPlaceholder('This analysis supports Q4 strategic planning for a mid-market SaaS company...').fill('Independent analyst research using only supplied public reports. No mission execution.');
-    await next('Recipient Logic');
-    await selectFields(1);
-    for (const title of ['Knowledge Base', 'Research Layer', 'Style & Constraints', 'Output Contract', 'Review Assembly']) await next(title);
-    if (live) {
-      const outputs = await ai('Synthesize with Axiom Forge', 'prompt-final', ['master', 'task', 'rubric']);
-      for (const [label, key] of [['Master Prompt', 'master'], ['Task Prompt', 'task'], ['QC Rubric', 'rubric']]) {
-        await frame.getByRole('button', { name: label, exact: true }).click();
-        assert((await frame.locator('.whitespace-pre-wrap').last().innerText()).includes(outputs[key]));
-      }
-      await frame.getByRole('button', { name: 'Copy Output', exact: true }).click();
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), outputs.rubric);
+    await next('Review Assembly');
+    await frame.getByRole('button', { name: 'Synthesize Prompt', exact: true }).click();
+    await frame.getByRole('button', { name: 'Master Prompt', exact: true }).waitFor({ timeout: 15000 });
+    assert.match(await output(), /^\[SYSTEM MANDATE\]/);
+    for (const label of ['Task Prompt', 'QC Rubric']) {
+      await frame.getByRole('button', { name: label, exact: true }).click();
+      assert((await output()).length > 200, `${label} is generated`);
     }
+    assert.equal(await copied(), await output());
+    await page.screenshot({ path: `${outputs}/axiom-prompt-output.png`, animations: 'disabled' });
     await purge();
-    console.log('PASS prompt: nine phases, required foundation, outputs, and purge');
+    console.log('PASS prompt: local section auto-generation and the original master, task and rubric templates');
 
     await frame.getByRole('button', { name: /^Agent Generator/ }).click();
     await phase('Agent Identity');
-    await selectFields(6);
-    await frame.locator('select').nth(6).selectOption('Europe');
-    assert.equal(await frame.locator('select').nth(7).inputValue(), '');
+    await select(0, 'Policy Advisor'); await select(1, 'Entry Level'); await select(2, 'Strategic Planning & Operations');
+    for (const index of [3, 4, 5]) await select(index);
+    await select(6, 'North America');
+    await next('Agent Identity');
+    await frame.getByText('Please complete all required fields before proceeding:').waitFor();
+    await select(7, 'United States');
     await next('Mission Directive');
-    await selectFields(5);
-    await frame.getByPlaceholder('Define the outcome this agent must help achieve...').fill('Review public reporting across Europe for an independent analyst.');
-    await frame.getByPlaceholder('Core mission objective...').fill('Produce concise sourced research summaries and identify uncertainty.');
-    await next('Capability Stack');
-    await frame.getByRole('button', { name: 'Strategic Analysis', exact: true }).click();
-    for (const title of ['Reasoning Engine', 'Collaboration Model', 'Operational Doctrine', 'Review Assembly']) await next(title);
-    assert.equal(await frame.locator('[data-step-status="completed"]').count(), 6);
-    if (live) {
-      const outputs = await ai('Forge with Axiom Forge', 'agent-final', ['system', 'doctrine', 'spec']);
-      for (const [label, key] of [['Agent System Prompt', 'system'], ['Behavioral Doctrine', 'doctrine'], ['Agent Specification', 'spec']]) {
-        await frame.getByRole('button', { name: label, exact: true }).click();
-        assert((await frame.locator('.whitespace-pre-wrap').last().innerText()).includes(outputs[key]));
-      }
-      await frame.getByRole('button', { name: 'Copy Output', exact: true }).click();
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), outputs.spec);
-      await page.screenshot({ path: '/home/agent/workspace/outputs/axiom-agent-output-desktop.png', animations: 'disabled' });
+    for (const title of ['Capability Stack', 'Reasoning Engine', 'Collaboration Model', 'Operational Doctrine']) {
+      await autoGenerate();
+      await next(title);
     }
-    console.log('PASS agent: seven phases, optional country, complete artifact tabs, and copy');
+    await autoGenerate();
+    await next('Review Assembly');
+    const review = await frame.locator('main').innerText();
+    for (const value of ['Flag explicitly, request clarification, document assumptions with source grounding per U.S. Federal Policy Standards', 'Very Low', 'Immediate escalation for sensitive issues per U.S. Federal Policy Standards; notify and recommend for standard issues', 'State explicitly with source grounding']) {
+      assert(review.includes(value), `review shows ${value}`);
+    }
+    await page.screenshot({ path: `${outputs}/axiom-agent-review.png`, animations: 'disabled' });
+    await frame.getByRole('button', { name: 'Initiate Intelligence Forge', exact: true }).click();
+    await frame.getByRole('button', { name: 'Agent System Prompt', exact: true }).waitFor({ timeout: 15000 });
+    assert.match(await output(), /^\[AGENT SYSTEM ARCHITECTURE\]\n\n\[LAYER 1: CORE IDENTITY\]\nAgent Role: Policy Advisor\nExpertise Level: Entry Level\n/);
+    await page.screenshot({ path: `${outputs}/axiom-agent-system-prompt.png`, animations: 'disabled' });
+    await frame.getByRole('button', { name: 'Behavioral Doctrine', exact: true }).click();
+    assert.match(await output(), /^\[AGENT BEHAVIORAL DOCTRINE\]\n\n\[SECTION 1: IDENTITY ANCHORING\]/);
+    await page.screenshot({ path: `${outputs}/axiom-agent-doctrine.png`, animations: 'disabled' });
+    await frame.getByRole('button', { name: 'Agent Specification', exact: true }).click();
+    assert.match(await output(), /^\[AGENT SPECIFICATION SUMMARY\]\n\n\[PROFILE\]\nAgent Type: Policy Advisor\n/);
+    await page.screenshot({ path: `${outputs}/axiom-agent-specification.png`, animations: 'disabled' });
+    assert.match(await copied(), /^\[AGENT SPECIFICATION SUMMARY\]/);
+    console.log('PASS agent: complete local downfill, original doctrine values and the three structured templates');
 
     await frame.getByRole('button', { name: 'Analysis', exact: true }).click();
     await frame.getByRole('heading', { name: 'Prompt Diagnostics', exact: true }).waitFor();
     await frame.getByPlaceholder('Paste your prompt draft here for framework assessment...').fill('Act as a public research analyst. Summarize only the supplied reports into a 200-word memo for an analyst. Cite each claim, flag uncertain statements, and do not invent evidence.');
-    if (live) {
-      await ai('Analyze with Axiom Forge', 'analysis', ['report', 'totalScore', 'gaps', 'rebuild']);
-      await frame.getByText('Framework Layer Diagnostics', { exact: true }).waitFor();
-    }
+    await frame.getByRole('button', { name: 'Initiate Analysis', exact: true }).click();
+    await frame.getByText('Framework Layer Diagnostics', { exact: true }).waitFor({ timeout: 15000 });
     await frame.getByRole('button', { name: 'Reverse Eng.', exact: true }).click();
     await frame.getByRole('heading', { name: 'Prompt Reverse Engineering', exact: true }).waitFor();
     await frame.getByPlaceholder('Paste raw prompt text here to extract its structural DNA...').fill('Act as a senior maritime research analyst. Compare three supplied public reports for a civilian analyst. Produce a sourced memo with findings and uncertainty. Use only supplied evidence.');
-    if (live) {
-      await ai('Infer with Axiom Forge', 'reverse', ['profile', 'breakdown', 'reconstruction', 'rebuilt']);
-      await frame.getByRole('button', { name: 'Send to Generator', exact: true }).click();
-      await phase('Foundational Intent');
-      assert((await frame.getByPlaceholder('Generate strategic recommendations for Q4 planning...').inputValue()).length > 0);
-    }
+    await frame.getByRole('button', { name: 'Infer Prompt Structure', exact: true }).click();
+    await frame.getByRole('button', { name: 'Send to Generator', exact: true }).click({ timeout: 15000 });
+    await phase('Foundational Intent');
+    assert((await frame.getByPlaceholder('Generate strategic recommendations for Q4 planning...').inputValue()).length > 0);
     await frame.getByRole('button', { name: 'Framework', exact: true }).click();
     assert((await frame.locator('main').innerText()).length > 1000);
-    await page.screenshot({ path: '/home/agent/workspace/outputs/axiom-framework-desktop.png', animations: 'disabled' });
-    console.log('PASS analysis, reverse engineering, reconstruction handoff, and framework');
+    console.log('PASS local analysis, reverse engineering, reconstruction handoff and framework');
 
     await frame.getByRole('button', { name: 'Generator', exact: true }).click();
     await purge();
@@ -153,17 +153,12 @@ const live = process.env.AXIOM_LIVE_AI === '1';
     await frame.getByRole('button', { name: /^Agent Generator/ }).scrollIntoViewIfNeeded();
     await frame.getByRole('button', { name: /^Agent Generator/ }).click();
     await phase('Agent Identity');
-    await selectFields(6);
-    await frame.locator('select').nth(6).selectOption('Global/Multi-Regional');
-    await next('Mission Directive');
-    await page.screenshot({ path: '/home/agent/workspace/outputs/axiom-agent-mobile.png', animations: 'disabled' });
     assert(await frame.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth + 1));
     await purge();
-    await page.screenshot({ path: '/home/agent/workspace/outputs/axiom-standalone-mobile.png', animations: 'disabled' });
     assert.deepEqual(errors, []);
     assert.deepEqual(missionRequests, []);
-    assert.equal(aiCalls.length, live ? 5 : 0);
-    fs.writeFileSync('/home/agent/workspace/outputs/axiom-standalone-browser-result.json', JSON.stringify({ live, aiCalls, errors, missionRequests, status: 'passed' }, null, 2));
-    console.log('PASS mobile navigation, original logo, no mission requests, no runtime errors');
+    assert.deepEqual(aiRequests, []);
+    fs.writeFileSync(`${outputs}/axiom-standalone-browser-result.json`, JSON.stringify({ aiRequests, errors, missionRequests, status: 'passed' }, null, 2));
+    console.log('PASS mobile layout, no AI requests, no mission requests, no runtime errors');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

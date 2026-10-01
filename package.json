@@ -69,7 +69,8 @@
     "test:plan-review-ui": "node --conditions=react-server tests/tracegrid-plan-revisions.browser.cjs",
     "test:mission-chat-ui": "node --conditions=react-server tests/tracegrid-mission-chat.browser.cjs",
     "test:storage-live": "node --conditions=react-server --import tsx tests/tracegrid-storage-live.ts",
-    "secrets:sync-netlify": "node scripts/sync-secrets-to-netlify.mjs"
+    "secrets:sync-netlify": "node scripts/sync-secrets-to-netlify.mjs",
+    "test:analyst-axiom": "node --conditions=react-server --import tsx --test tests/tracegrid-analyst-axiom.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",

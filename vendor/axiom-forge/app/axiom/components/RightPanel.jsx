@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { generatePrompts } from '../utils/engine';
 import { FiCpu, FiTarget, FiBox, FiUsers, FiSearch, FiZap, FiCopy, FiCheck, FiGlobe, FiFileText, FiShield, FiBookOpen, FiLayers } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ForgeLoader } from './ui/ForgeLoader';
 import { ReportLogo } from './ui/ReportLogo';
 
-export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOutputs, agentStepStatuses = [] }) => {
+export const RightPanel = ({ state, isGenerated, isGenerating, mode }) => {
   const [activeTab, setActiveTab] = useState('master');
   const [copied, setCopied] = useState(false);
 
@@ -15,7 +16,7 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
   }, [mode]);
 
   if (isGenerating) {
-    return <ForgeLoader status={isAgentMode ? "Axiom Forge Forging Agent Architecture" : "Axiom Forge Synthesizing Prompt Structure"} intensity="high" />;
+    return <ForgeLoader status={isAgentMode ? "Forging Agent Architecture" : "Synthesizing Prompt Structure"} intensity="high" />;
   }
 
   if (!isGenerated) {
@@ -39,7 +40,7 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
                   {[1, 2, 3].map(i => <div key={i} className="w-1 h-1 rounded-full bg-axiom-gold/40 animate-bounce" style={{ animationDelay: `${i * 0.2}s` }}></div>)}
                 </div>
                 <span className="text-[9px] text-slate-500 font-mono uppercase tracking-widest italic">
-                  Axiom Forge Monitoring Framework Inputs...
+                  Monitoring Framework Inputs...
                 </span>
               </div>
             </div>
@@ -51,7 +52,7 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
           <div className="space-y-16">
             {isAgentMode ? (
               <>
-                <AssemblyNode icon={<FiCpu />} title="Agent Identity Core" status={agentStepStatuses[0]}>
+                <AssemblyNode icon={<FiCpu />} title="Agent Identity Core" active={!!state.identity?.role}>
                   {state.identity?.role ? (
                     <div className="text-sm font-mono text-slate-300 shimmer-text">
                       {state.identity.seniority} {state.identity.role}
@@ -59,7 +60,7 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
                   ) : <PlaceholderText text="Awaiting identity definition..." />}
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiTarget />} title="Mission Directive" status={agentStepStatuses[1]}>
+                <AssemblyNode icon={<FiTarget />} title="Mission Directive" active={!!state.mission?.purpose}>
                   {state.mission?.purpose ? (
                     <div className="text-sm font-mono text-slate-300 shimmer-text">
                       {state.mission.purpose.substring(0, 60)}...
@@ -67,33 +68,27 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
                   ) : <PlaceholderText text="Awaiting mission calibration..." />}
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiLayers />} title="Capability Stack" status={agentStepStatuses[2]}>
+                <AssemblyNode icon={<FiLayers />} title="Capability Stack" active={state.capabilities?.core?.length > 0}>
                   <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
                     {state.capabilities?.core?.length > 0 ? `${state.capabilities.core.length} core capabilities defined` : 'Awaiting capability injection'}
                   </div>
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiCpu />} title="Reasoning Engine" status={agentStepStatuses[3]}>
+                <AssemblyNode icon={<FiCpu />} title="Reasoning Engine" active={!!state.reasoning?.style}>
                   <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
                     {state.reasoning?.style ? `Style: ${state.reasoning.style}` : 'Awaiting reasoning configuration'}
                   </div>
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiUsers />} title="Collaboration Model" status={agentStepStatuses[4]}>
+                <AssemblyNode icon={<FiUsers />} title="Collaboration Model" active={!!state.collaboration?.workingMode}>
                   <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
                     {state.collaboration?.workingMode ? `Mode: ${state.collaboration.workingMode}` : 'Awaiting collaboration protocol'}
                   </div>
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiShield />} title="Operational Doctrine" status={agentStepStatuses[5]}>
+                <AssemblyNode icon={<FiShield />} title="Operational Doctrine" active={!!state.doctrine?.executionStyle}>
                   <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
                     {state.doctrine?.executionStyle ? `Execution: ${state.doctrine.executionStyle}` : 'Awaiting doctrine parameters'}
-                  </div>
-                </AssemblyNode>
-
-                <AssemblyNode icon={<FiCheck />} title="Review Assembly" status={agentStepStatuses[6]}>
-                  <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
-                    {agentStepStatuses[6] === 'current' ? 'Review your architecture before generation' : 'Awaiting completed architecture'}
                   </div>
                 </AssemblyNode>
               </>
@@ -152,14 +147,16 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
     );
   }
 
+  // Generate outputs based on mode using centralized engine
   let outputs = {};
   let tabs = [];
 
   if (isAgentMode) {
+    const agentOutputs = generatePrompts(state, 'agent');
     outputs = {
-      system: generatedOutputs?.system || 'Agent system prompt generation failed.',
-      doctrine: generatedOutputs?.doctrine || 'Agent doctrine generation failed.',
-      spec: generatedOutputs?.spec || 'Agent specification generation failed.'
+      system: agentOutputs.system || 'Agent system prompt generation failed.',
+      doctrine: agentOutputs.doctrine || 'Agent doctrine generation failed.',
+      spec: agentOutputs.spec || 'Agent specification generation failed.'
     };
     tabs = [
       { id: 'system', label: 'Agent System Prompt', icon: <FiCpu /> },
@@ -167,10 +164,11 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
       { id: 'spec', label: 'Agent Specification', icon: <FiFileText /> }
     ];
   } else {
+    const promptOutputs = generatePrompts(state, 'prompt');
     outputs = {
-      master: generatedOutputs?.master || 'Master prompt generation failed.',
-      task: generatedOutputs?.task || 'Task prompt generation failed.',
-      qc: generatedOutputs?.rubric || 'QC rubric generation failed.'
+      master: promptOutputs.master || 'Master prompt generation failed.',
+      task: promptOutputs.task || 'Task prompt generation failed.',
+      qc: promptOutputs.rubric || 'QC rubric generation failed.'
     };
     tabs = [
       { id: 'master', label: 'Master Prompt', icon: <FiCpu /> },
@@ -221,33 +219,21 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, generatedOu
   );
 };
 
-const AssemblyNode = ({ icon, title, active, status, children }) => {
-  const isCurrent = status === 'current';
-  const isCompleted = status === 'completed';
-  const highlighted = status ? isCurrent || isCompleted : active;
-  const glowing = status ? isCurrent : active;
-
-  return (
-  <div className="relative pl-24 group" aria-current={isCurrent ? 'step' : undefined} data-step-status={status}>
-    <div className={`absolute left-[41px] top-3 w-3 h-3 rounded-full border-2 transition-all duration-700 z-20 ${glowing ? 'bg-axiom-gold border-axiom-gold shadow-[0_0_15px_rgba(212,175,55,0.8)]' : isCompleted ? 'bg-axiom-gold/30 border-axiom-gold/50' : 'bg-slate-900 border-slate-800'}`}></div>
-    <div className={`absolute left-0 top-0 w-14 h-14 rounded-xl border flex items-center justify-center transition-all duration-700 z-10 ${glowing ? 'bg-axiom-obsidian border-axiom-gold/30 text-axiom-gold shadow-[0_0_25px_rgba(212,175,55,0.15)]' : isCompleted ? 'bg-axiom-obsidian border-axiom-gold/30 text-axiom-gold' : 'bg-slate-900/50 border-slate-800/60 text-slate-700'}`}>
-      <span className="w-6 h-6">{isCompleted ? <FiCheck /> : icon}</span>
+const AssemblyNode = ({ icon, title, active, children }) => (
+  <div className="relative pl-24 group">
+    <div className={`absolute left-[41px] top-3 w-3 h-3 rounded-full border-2 transition-all duration-700 z-20 ${active ? 'bg-axiom-gold border-axiom-gold shadow-[0_0_15px_rgba(212,175,55,0.8)]' : 'bg-slate-900 border-slate-800'}`}></div>
+    <div className={`absolute left-0 top-0 w-14 h-14 rounded-xl border flex items-center justify-center transition-all duration-700 z-10 ${active ? 'bg-axiom-obsidian border-axiom-gold/30 text-axiom-gold shadow-[0_0_25px_rgba(212,175,55,0.15)]' : 'bg-slate-900/50 border-slate-800/60 text-slate-700'}`}>
+      <span className="w-6 h-6">{icon}</span>
     </div>
     <div className="pt-1.5">
-      <h4 className={`text-[10px] font-black uppercase tracking-[0.3em] mb-2 transition-colors duration-700 ${highlighted ? 'text-axiom-gold' : 'text-slate-700'}`}>
+      <h4 className={`text-[10px] font-black uppercase tracking-[0.3em] mb-2 transition-colors duration-700 ${active ? 'text-axiom-gold' : 'text-slate-700'}`}>
         {title}
       </h4>
-      {status && (
-        <span className={`mb-2 block text-[9px] font-mono uppercase tracking-widest ${highlighted ? 'text-axiom-gold/70' : 'text-slate-600'}`}>
-          {isCurrent ? 'Current step' : isCompleted ? 'Completed' : 'Upcoming'}
-        </span>
-      )}
       <div className="min-h-[24px]">
         {children}
       </div>
     </div>
   </div>
-  );
-};
+);
 
 const PlaceholderText = ({ text }) => <span className="text-slate-800 italic text-[10px] font-mono tracking-widest">{text || "Awaiting Parameter Injection..."}</span>;

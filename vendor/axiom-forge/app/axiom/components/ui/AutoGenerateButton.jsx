@@ -2,21 +2,24 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FiZap, FiCheck, FiAlertCircle } from 'react-icons/fi';
 
-export const AutoGenerateButton = ({ onClick, label = "Auto-Generate with Axiom Forge", disabled = false }) => {
+export const AutoGenerateButton = ({ onClick, label = "Auto-Generate This Section", disabled = false }) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
 
   const handleClick = async () => {
     setIsGenerating(true);
-
-    try {
-      await onClick?.();
-      setIsComplete(true);
-      setTimeout(() => setIsComplete(false), 2000);
-    } finally {
+    
+    // Simulate generation with processing time
+    setTimeout(() => {
       setIsGenerating(false);
-    }
+      setIsComplete(true);
+      onClick?.();
+      
+      setTimeout(() => {
+        setIsComplete(false);
+      }, 2000);
+    }, 1500);
   };
 
   if (disabled) {

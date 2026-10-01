@@ -245,6 +245,10 @@ const results = await Promise.allSettled([...]);
 
 Keep `<ErrorReporter />` in `app/layout.tsx`.
 
+## Analyst Workspace
+
+- Axiom Forge (`/axiom-forge`) is the original Axiom Forge application, mirrored byte-for-byte in `vendor/axiom-forge/app/axiom/`. Only the presentation substitutions and the one repair recorded in `vendor/axiom-forge-original.json` differ. Do not edit those files, add AI calls, or change generated content. To refresh from a new original, run `node scripts/restore-analyst-axiom.mjs <unpacked-original>` and `npm run test:analyst-axiom`. See `docs/integrations/analyst-axiom-forge.md`.
+
 ## Teable Resources Context
 
 ### Current Teable Project
