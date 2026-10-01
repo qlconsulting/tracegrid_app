@@ -5,7 +5,7 @@ import { publicUrl } from "./lib/public-url";
 import { mcpOAuthSignInReturn } from './lib/tracegrid/mcp-oauth-providers';
 import { SESSION_REQUIRED_MESSAGE } from './lib/tracegrid/api-response';
 import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSessionToken } from "./lib/tracegrid/preview-session";
-import { findEnabledListedUser } from "./lib/tracegrid/runtime/listed-user";
+import { findEnabledListedUser, sessionMatchesListedUser } from "./lib/tracegrid/runtime/listed-user";
 
 const SESSION_COOKIE = "app_session";
 
@@ -71,7 +71,7 @@ export async function proxy(request: NextRequest) {
   if (!email || !id) return redirectToLogin(request);
   try {
     const listed = await findEnabledListedUser(email);
-    if (!listed || listed.id !== id) return redirectToLogin(request);
+    if (!sessionMatchesListedUser(id, email, listed)) return redirectToLogin(request);
   } catch {
     return redirectToLogin(request);
   }

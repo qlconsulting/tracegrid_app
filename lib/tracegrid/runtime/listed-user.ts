@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { chosenAdministratorEmail, TRACEGRID_BASE_ID } from "../access-policy";
+import { AUTHORIZED_EMAIL, chosenAdministratorEmail, ownerLoginEmail, TRACEGRID_BASE_ID } from "../access-policy";
 import { queryRuntimeRows } from "./native-data";
 
 export const DIRECTORY_ACCESS_DENIED = "This account is not authorized for TraceGrid.";
@@ -30,10 +30,19 @@ export function listedAccount(rows: readonly Record<string, unknown>[], email: s
   return { id, email: stored, role };
 }
 
+/** The owner's Google accounts sign in as the one administrator record, even when the provider subject differs. */
+export function sessionMatchesListedUser(sessionId: string, sessionEmail: string, listed: ListedUser | null): listed is ListedUser {
+  if (!listed) return false;
+  if (listed.id === sessionId) return true;
+  const email = normalizeLoginEmail(sessionEmail);
+  return Boolean(email && ownerLoginEmail(email) && listed.email === AUTHORIZED_EMAIL && listed.role === "Administrator");
+}
+
 export const findEnabledListedUser = cache(async (email: string): Promise<ListedUser | null> => {
   const normalized = normalizeLoginEmail(email);
   if (!normalized) return null;
-  const quoted = normalized.replace(/'/g, "''");
+  const lookup = ownerLoginEmail(normalized) ? AUTHORIZED_EMAIL : normalized;
+  const quoted = lookup.replace(/'/g, "''");
   const { rows } = await queryRuntimeRows(`SELECT "__id", "Email", "Role", "Enabled" FROM "${TRACEGRID_BASE_ID}"."${USERS_TABLE}" WHERE LOWER("Email") = '${quoted}' LIMIT 2`);
-  return listedAccount(rows, normalized);
+  return listedAccount(rows, lookup);
 });

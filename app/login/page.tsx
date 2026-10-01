@@ -311,7 +311,7 @@ export default function LoginPage() {
                   )}
 
                   {HAS_GOOGLE && (
-                    <p className="text-center text-xs leading-relaxed text-muted-foreground">Choose {email} on Google’s account screen. If this address is an email alias, use a verification code instead.</p>
+                    <p className="text-center text-xs leading-relaxed text-muted-foreground">On Google’s account screen, choose {email}, quintin@leveragelab.ai, or quintin@qlconsulting.com.</p>
                   )}
 
                   {relaySession && (

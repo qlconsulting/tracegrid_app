@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getConfig, request } from "./request";
 import { createPreviewSessionToken, findPreviewAdministrator, readPreviewSessionToken, PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, PREVIEW_SESSION_MAX_AGE } from "./tracegrid/preview-session";
-import { DIRECTORY_ACCESS_DENIED, findEnabledListedUser } from "./tracegrid/runtime/listed-user";
+import { DIRECTORY_ACCESS_DENIED, findEnabledListedUser, sessionMatchesListedUser } from "./tracegrid/runtime/listed-user";
 
 import { WORKSPACE_SESSION_COOKIE, WORKSPACE_SESSION_EMBEDDED_COOKIE, newWorkspaceSessionNonce, workspaceSessionKey } from './tracegrid/workspace-session';
 
@@ -162,7 +162,7 @@ async function listedSession(token: string, reported?: { id: string; email: stri
   const user = validated.user;
   if (!user || user.id !== id || user.email.trim().toLowerCase() !== email.trim().toLowerCase()) return null;
   const listed = await findEnabledListedUser(user.email);
-  if (!listed || listed.id !== user.id) return null;
+  if (!sessionMatchesListedUser(user.id, user.email, listed)) return null;
   return { id: listed.id, email: listed.email, profile: user.profile };
 }
 
