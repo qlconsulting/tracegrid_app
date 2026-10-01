@@ -16,14 +16,14 @@ import { stripSuggestionLabels } from './suggestion-labels';
  * Owner-locked Axiom Forge optimize formula. See docs/governance/axiom-forge-optimize-lock.md.
  * Only repository owner Quintin may approve a change to this file.
  */
-export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/4';
+export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/5';
 /** Same fourteen steps as the locked agentic loop. Kept here so the intake page does not load the execution package. */
 export const OPTIMIZATION_LOOP = [
-  'Read the assigned mission task', 'Load governing context', 'Review prior performance',
+  'Read the assigned mission task', 'Load governing context', 'Review mission feedback',
   'Define the task boundary', 'Form an execution plan', 'Select tools and conduits',
   'Execute the assigned task', 'Evaluate the result', 'Check gaps and contradictions',
   'Recover or extend only within authorization', 'Determine task status',
-  'Perform the AxiomForge self-check', 'Complete the structured handoff', 'Record learning and remain available',
+  'Perform the AxiomForge self-check', 'Complete the structured handoff', 'Queue post-mission learning and remain available',
 ] as const;
 export const OPTIMIZATION_DIRECTIVE = 'missionConstraints.intake.optimization is the owner-locked Axiom Forge optimization for this run. TraceGrid regenerated it on the server from the current mission with the approved formula. The Planning Agent and Mission Conductor plan with its endstate, lanes, tools, sources and loop bindings, and Axiom Forge curates each assigned agent with its lane line. It restates the mission inside the existing scope. It adds no source, tool grant or scope, it does not replace the locked foundation, and it is not evidence.';
 const BRIEF_LIMIT = 4000;
@@ -405,7 +405,7 @@ export function optimizationFingerprint(): string {
 }
 
 /** Changing the formula changes this fingerprint. Updating it requires the owner's written approval. */
-export const OPTIMIZATION_FINGERPRINT = '3e3963cbb094c6b0003a7dc6740ee6dd747478208e3a80934e1c1ac878d46a9d';
+export const OPTIMIZATION_FINGERPRINT = 'a922c65dc360b19d856422b83c4caa79c73c817297086ce0f8435be76abf680e';
 let verified: boolean | null = null;
 
 export function verifyOptimizationFormula() {
