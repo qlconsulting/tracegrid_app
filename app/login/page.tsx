@@ -310,10 +310,6 @@ export default function LoginPage() {
                     </Button>
                   )}
 
-                  {HAS_GOOGLE && (
-                    <p className="text-center text-xs leading-relaxed text-muted-foreground">On Google’s account screen, choose {email}, quintin@leveragelab.ai, or quintin@qlconsulting.com.</p>
-                  )}
-
                   {relaySession && (
                     <div className="text-center">
                       <button

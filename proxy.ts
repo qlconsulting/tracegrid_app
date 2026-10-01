@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { verifyJWT } from "./lib/auth";
+import { validateSessionToken, verifyJWT } from "./lib/auth";
 import { publicUrl } from "./lib/public-url";
 import { mcpOAuthSignInReturn } from './lib/tracegrid/mcp-oauth-providers';
 import { SESSION_REQUIRED_MESSAGE } from './lib/tracegrid/api-response';
@@ -66,8 +66,17 @@ export async function proxy(request: NextRequest) {
   }
 
   const payload = await verifyJWT(sessionCookie.value);
-  const email = typeof payload?.email === "string" ? payload.email : "";
-  const id = typeof payload?.sub === "string" ? payload.sub : "";
+  let email = typeof payload?.email === "string" ? payload.email : "";
+  let id = typeof payload?.sub === "string" ? payload.sub : "";
+  if (!email || !id) {
+    try {
+      const validated = await validateSessionToken(sessionCookie.value);
+      email = validated.user?.email ?? "";
+      id = validated.user?.id ?? "";
+    } catch {
+      return redirectToLogin(request);
+    }
+  }
   if (!email || !id) return redirectToLogin(request);
   try {
     const listed = await findEnabledListedUser(email);
