@@ -86,7 +86,7 @@ function qualification(mission,low=false){const authored=missionRequestText(miss
    }else if(mode==='low'){
     await card.getByRole('alert').filter({hasText:'Prompt not generated.'}).waitFor();assert.equal(prompts,0);assert.match(await card.innerText(),/grounded|missing/i);
    }else if(mode==='pending'){
-    await card.getByRole('status').filter({hasText:'This preparation is still pending'}).waitFor();await button.click();await page.waitForFunction(()=>document.querySelector('[aria-label="AxiomForge prompt generator"] [role="status"]')?.textContent.includes('still pending'));assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);assert.equal(prompts,0);
+    await card.getByRole('alert').filter({hasText:'Prompt preparation ended without a confirmed result'}).waitFor();await button.click();for(let i=0;i<200&&requests.length<2;i++)await page.waitForTimeout(25);await card.getByRole('alert').filter({hasText:'Prompt preparation ended without a confirmed result'}).waitFor();assert.equal(requests.length,2);assert.notEqual(requests[1].requestId,requests[0].requestId);assert.deepEqual({...requests[1],requestId:undefined},{...requests[0],requestId:undefined});assert.equal(prompts,0);
    }else if(mode==='failure'){
     await card.getByRole('alert').filter({hasText:'Prompt preparation could not be confirmed'}).waitFor();assert(!await page.getByText(/debug-provider-marker/).count());assert.equal(requests.length,1);
    }else{

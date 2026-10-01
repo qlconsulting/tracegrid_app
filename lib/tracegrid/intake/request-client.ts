@@ -39,7 +39,8 @@ export function createIntakePreparer(dependencies: {
     return record;
   };
   return {
-    outcome(key: string) { const entry = entries.get(key); return entry?.confirmedMissing ? 'missing' : entry?.result?.status ?? (entry ? 'indeterminate' : undefined); },
+    /** `unconfirmed` means no saved result has been received yet, so the saved request should be checked before anything else. */
+    outcome(key: string) { const entry = entries.get(key); return entry?.confirmedMissing ? 'missing' : entry?.result?.status ?? (entry ? 'unconfirmed' : undefined); },
     async prepare(key: string, operation: StoredIntakeOperation['operation'], mission: Mission, newAttempt = false): Promise<StoredIntakeOperation> {
       let entry = entries.get(key);
       let shouldSubmit = !entry;

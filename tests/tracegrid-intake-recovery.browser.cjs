@@ -29,10 +29,10 @@ const requestText='Assess ferry maintenance for Seattle Transit in Seattle to pl
   try{
    await page.goto(origin+'/login');await page.getByRole('button',{name:'Developer bypass',exact:true}).click();await page.waitForURL(url=>url.pathname==='/',{timeout:60000});await page.goto(origin+'/mission');
    await page.getByLabel('Your mission request').fill(requestText);
-   const retry=page.getByRole('button',{name:mode==='blocked'?'Retry intake preparation':'Check saved intake preparation',exact:true});await retry.waitFor({timeout:15000});
+   const retry=page.getByRole('button',{name:'Retry intake preparation',exact:true});await retry.waitFor({timeout:15000});
    assert.doesNotMatch(await page.getByRole('region',{name:'Ground the request'}).innerText(),/Internal Teable schema diagnostic/);
    await retry.click();await page.waitForFunction(()=>document.querySelector('#mission-name')?.value==='Seattle ferry assessment');
-   assert.equal(requests.length,2);if(mode==='blocked')assert.notEqual(requests[0].requestId,requests[1].requestId);else assert.equal(requests[0].requestId,requests[1].requestId);
+   assert.equal(requests.length,2);assert.notEqual(requests[0].requestId,requests[1].requestId);
    await page.getByLabel('Mission Name',{exact:true}).fill('Keep my title');
    await page.getByLabel('Your mission request').fill(requestText+' Include alternate service recommendations.');
    await page.waitForFunction(()=>!document.body.innerText.includes('Updating mission intake from your current inputs…'));await page.waitForTimeout(2200);

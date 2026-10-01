@@ -111,7 +111,7 @@ test('a completed text-only chat reply gets one output-only formatting continuat
 test('uncertain browser responses reconcile by GET before a second submission',async()=>{
  let posts=0,gets=0;const id=randomUUID(),mission=draft();
  const client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{posts++;throw new Error('Connection lost');},read:async requested=>{gets++;assert.equal(requested,id);return failureResult(id,'completed');}});
- await assert.rejects(()=>client.prepare('review-key','review',mission,true),/Connection lost/);assert.equal(client.outcome('review-key'),'indeterminate');
+ await assert.rejects(()=>client.prepare('review-key','review',mission,true),/Connection lost/);assert.equal(client.outcome('review-key'),'unconfirmed');
  assert.equal((await client.prepare('review-key','review',mission,true)).status,'completed');assert.equal(posts,1);assert.equal(gets,1);
 });
 
@@ -124,7 +124,7 @@ test('a blocked review can be retried explicitly without duplicating the origina
 test('malformed success and mismatched saved responses retain the original request without reposting',async()=>{
  for(const mutation of [(r:StoredIntakeOperation)=>({...r,qualification:undefined}),(r:StoredIntakeOperation)=>({...r,id:'not-a-request'}),(r:StoredIntakeOperation)=>({...r,operation:'prompt'})]){
   const id=randomUUID();let posts=0;const client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{posts++;return mutation(failureResult(id,'completed'));},read:async requested=>{assert.equal(requested,id);return failureResult(id,'completed');}});
-  await assert.rejects(()=>client.prepare('key','review',draft()),/did not confirm/);assert.equal(client.outcome('key'),'indeterminate');
+  await assert.rejects(()=>client.prepare('key','review',draft()),/did not confirm/);assert.equal(client.outcome('key'),'unconfirmed');
   assert.equal((await client.prepare('key','review',draft(),true)).id,id);assert.equal(posts,1);
  }
  const id=randomUUID(),client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{throw Error('Lost response');},read:async()=>failureResult(randomUUID(),'completed')});

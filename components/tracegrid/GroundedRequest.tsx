@@ -146,7 +146,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    if(operation==='prompt'&&result.qualification.ready&&!result.prompt)throw new Error('AxiomForge did not return a prompt artifact. Your request and edits are retained.');
    if(operation==='prompt')setPromptNotice({kind:'success',message:'Prompt ready. Mission Description now contains the editable master prompt. View the task and quality rubric below. No mission has been started.'});
    return next;
-  }catch(error){if(operation==='prompt')setPromptNotice(promptOutcome??{kind:'error',message:promptFailure(error)});else {setRequestError(errorMessage(error));if(lastRequest.current){const outcome=preparer.current.outcome(lastRequest.current.key);setRequestRecovery(outcome==='completed'?null:outcome==='running'?'check':'retry');}}throw error;}finally{sending.current=false;setBusy('');}
+  }catch(error){if(operation==='prompt')setPromptNotice(promptOutcome??{kind:'error',message:promptFailure(error)});else {setRequestError(errorMessage(error));if(lastRequest.current){const outcome=preparer.current.outcome(lastRequest.current.key);setRequestRecovery(outcome==='completed'?null:outcome==='running'||outcome==='unconfirmed'?'check':'retry');}}throw error;}finally{sending.current=false;setBusy('');}
  }
  async function propose(){
   if(sending.current||!ready||disabled)throw new Error('Wait for the current request preparation.');
