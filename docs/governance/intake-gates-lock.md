@@ -117,6 +117,14 @@ The same approval covers server-recomputed prompt readiness before an otherwise 
 
 Quintin's screenshot request explicitly directs repairing source analysis, grounded intake filling, source/goal conversation and mission launch when the three-of-five threshold is met. The concrete diagnosis and bounded changes are recorded in `docs/proposals/2026-09-29-intake-reliability.md`. Shared `human-intent.ts` recognizes explicit information requests such as “I want updates …”; literal request cues restore topic, known-country location and relative timing without inventing Who/Why/dates. Conversation normalization can derive supported omitted fields from the actual request, but generated/source intent still requires adoption. `grounded-intake/4` and intake-review contract 9 invalidate obsolete completed interpretations for new attempts while retaining original IDs. News-focus and explicit feature synonyms retain grounding. Human edits, clears, scope, coherent intent, exact quotes and the three-cue rule remain unchanged. Corresponding helper ownership, test inclusion and hashes are updated in this commit.
 
+## Owner-requested chat during ingestion — 2026-10-01
+
+Quintin asked that a person be able to "chat with the mission conductor about what they want to accomplish with the mission with the ingestion analysis continuing and filling in relevant intake input as it is analyzed", then approved the change and edits to "any other areas that could potentially impeded the flow and accuracy of the intake."
+
+This approves two governed changes. `chat-prefill.ts` adds `applyChatReply`. A reply that arrives after source analysis or new typing is checked against the request it actually answered, then fills only fields the current draft still lets the Conductor fill. `applyChatPrefill` is unchanged in behavior. `progressive.ts` no longer lets literal preview suggestions replace fields filled by the Conductor's reply once the latest message has been answered and nothing new is typed. Previews resume when the person types again.
+
+Exact quotations, coherent intent, the three-of-five rule, human locks and deliberate blanks are unchanged. Source suggestions still fill only empty fields, never fields set by chat or by the person. Both hashes are updated in the lock test.
+
 ## Non-goals
 
 The lock does not:

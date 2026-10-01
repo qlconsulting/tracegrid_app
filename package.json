@@ -24,6 +24,7 @@
     "test:manual-conductor": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-manual-conductor.test.ts tests/tracegrid-mission-specification-lock.test.ts",
     "test:intake-repair": "node --conditions=react-server --import tsx --test tests/tracegrid-intake-repair.test.ts",
     "test:intake-editing-ui": "node --conditions=react-server tests/tracegrid-intake-editing.browser.cjs",
+    "test:intake-concurrency-ui": "node --conditions=react-server tests/tracegrid-intake-concurrency.browser.cjs",
     "test:newzai": "node --conditions=react-server --import tsx --test tests/tracegrid-newzai.test.ts",
     "test:equibles": "node --conditions=react-server --import tsx --test tests/tracegrid-equibles.test.ts",
     "test:worldmonitor": "node --conditions=react-server --import tsx --test tests/tracegrid-worldmonitor.test.ts",

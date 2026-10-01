@@ -14,7 +14,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/human-intent.ts':'d6cfebddb47721b1c9b301654a9aae6e781db2a92bf23bd209df462df4814ee1',
   'lib/tracegrid/intake/question-cues.ts':'ebbf7b60354fa3f5c2d65c4293cbc1022ce5d7e57c335c47c8d1b95da082e76e',
   'lib/tracegrid/intake/readiness.ts':'329ab58b33524ba16ebdd097e9e3f7a24f9b8a71bdcd045596a8fa446557bc2f',
-  'lib/tracegrid/intake/progressive.ts':'4140e7790a2cab6dd04d9dbef6536868ba7bbb4f49daa6e435e1b99c9b124a49',
+  'lib/tracegrid/intake/progressive.ts':'87afc5ca12d2c15c31d1ba23c363f4c64902e440149901a9086fc044c9abc600',
   'lib/tracegrid/intake/suggestion-labels.ts':'2c32d6a76576bf87e80b3756ed76a90ffd34e0c24cda731152de4c32e9eaef51',
   'lib/tracegrid/intake/contracts.ts':'413ae27d986f2a5e70b948798dae029f6b706435ec2596147a36b4b0ea62050c',
   'lib/tracegrid/intake/coherence.ts':
@@ -34,7 +34,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/prefill.ts':
     'd9110d0539f62475fe59be31ef61f7b10c4541f37dad1eb80a03e59d7408f7e5',
   'lib/tracegrid/intake/chat-prefill.ts':
-    '20c157db548aca8d6dbe89b84480914bb60af62709f623497f4123cfcf184481',
+    '604b3e3230331845bc475a576ca12ec82c23d16695dd7105a4d4e8b471cb2138',
   'lib/tracegrid/intake/suggestion-completion.ts':
     'e41471111c919c0f510ef3a0fa4885a997f06b3d4d303d717203449bb466d5a3',
   'lib/tracegrid/intake/prefill-contracts.ts':

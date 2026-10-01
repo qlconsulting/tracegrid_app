@@ -57,8 +57,11 @@ function canUpdate(mission:Mission,field:PrefillField){
  return isChatField(mission,field)||isAutoField(mission,field)||emptyPrefillField(mission,field);
 }
 /** Server and browser use the same deterministic merge, preserving manual fields and deliberate blanks. */
-export function applyChatPrefill(mission:Mission,raw:unknown):Mission{
- const updates=groundChatUpdates(raw,mission);if(!updates)return mission;
+export function applyChatPrefill(mission:Mission,raw:unknown):Mission{return applyGroundedUpdates(mission,groundChatUpdates(raw,mission));}
+/** A reply can arrive after source analysis or the person changed the intake. Its quotes are checked against the request it answered, then it fills only fields the current draft still lets the Conductor fill. */
+export function applyChatReply(current:Mission,answered:Mission,raw:unknown):Mission{return applyGroundedUpdates(current,groundChatUpdates(raw,answered));}
+function applyGroundedUpdates(mission:Mission,updates:ChatUpdates|undefined):Mission{
+ if(!updates)return mission;
  const next=structuredClone(mission),changed=new Set<PrefillField>();
  for(const field of prefillFields){const item=updates.suggestions[field];if(!item||!canUpdate(mission,field))continue;(next as Record<string,unknown>)[field]=structuredClone(item.value);changed.add(field);}
  for(const {field} of updates.clearFields??[]){if(!canUpdate(mission,field))continue;if(field==='sourceScope')next.sourceScope={mode:'selected',sources:[],explicit:true};else if(field==='features')next.features={};else clearPrefillField(next,field);changed.add(field);}
