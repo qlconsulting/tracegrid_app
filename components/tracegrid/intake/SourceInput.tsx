@@ -58,8 +58,8 @@ export function SourceInput({disabled,onBusyChange,reviewProgress}:{disabled:boo
  useEffect(()=>{pollCount.current=0;},[input.url]);
  useEffect(()=>{
   if(locked||busy||input.tab!=='url'||retrieval?.native?.status!=='pending')return;
-  if(pollCount.current>=20){setError('Source processing continues. Check the saved retrieval when ready.');return;}
-  const timer=setTimeout(()=>{pollCount.current++;setRetry(value=>value+1);},5000);return()=>clearTimeout(timer);
+  if(pollCount.current>=34){setError('Source processing continues. Check the saved retrieval when ready.');return;}
+  const timer=setTimeout(()=>{pollCount.current++;setRetry(value=>value+1);},3000);return()=>clearTimeout(timer);
  },[locked,busy,input.tab,retrieval]);
  useEffect(()=>{
   if(locked||input.tab!=='url'||!input.url)return;
@@ -68,7 +68,7 @@ export function SourceInput({disabled,onBusyChange,reviewProgress}:{disabled:boo
   const timer=setTimeout(()=>{setBusy(true);setError('');setRetrieval({status:'checking'});const current=latest.current;const requestId=requestIds.current.get(input.url)??(current.intake?.sourceRequest?.url===input.url?current.intake.sourceRequest.requestId:crypto.randomUUID());requestIds.current.set(input.url,requestId);
    if(current.intake?.sourceRequest?.url!==input.url||current.intake.sourceRequest.requestId!==requestId)updateDraft(value=>({...value,intake:{...value.intake,axiomEnabled:value.intake?.axiomEnabled??false,sourceRequest:{url:input.url,requestId}}}),'system');
    void intakeRequest({operation:'source-url',requestId,url:input.url}).then(data=>{if(cancelled||ticket!==sequence.current)return;cache.current.set(input.url,data.source);setRetrieval(data.recovery??{status:'retrieved',attempts:data.source.browserRetrieval?.participants??data.source.browserRetrieval?.attempts??[]});updateDraft(value=>({...value,contentSource:data.source,supportingMaterial:data.source.text}));}).catch(failure=>{if(cancelled||ticket!==sequence.current)return;setError(failure.recovery?.native?.status==='pending'?'':failure.recovery?publicRetrievalNotice(failure.recovery):publicIntakeError(failure));setRetrieval(failure.recovery??{status:'indeterminate',attempts:[]});}).finally(()=>{if(!cancelled&&ticket===sequence.current)setBusy(false);});
-  },1100);
+  },600);
   return()=>{cancelled=true;clearTimeout(timer);};
   // Source identity, not resulting extraction metadata, controls retrieval.
   // eslint-disable-next-line react-hooks/exhaustive-deps

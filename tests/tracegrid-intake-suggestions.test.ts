@@ -139,14 +139,14 @@ test('a revised intake method retains historical outcomes and deduplicates curre
   const service = createIntakeService(db.store, { review: async value => { calls++; return groundQualification(model(), value); }, prompt: async () => { throw Error('Unexpected prompt'); } });
   assert.deepEqual(await service.prepare(administrator, oldId, 'cues', mission), legacy);
   assert.equal(calls, 0);
-  const uncertain = await service.prepare(administrator, randomUUID(), 'cues', mission);
-  assert.deepEqual(uncertain, legacy);
-  assert.equal(calls, 0, 'A version change cannot replay an unknown external outcome');
+  const retried = await service.prepare(administrator, randomUUID(), 'cues', mission);
+  assert.notEqual(retried.id, oldId); assert.equal(retried.status, 'completed', retried.error); assert.equal(retried.intakeReviewContractVersion, INTAKE_REVIEW_CONTRACT_VERSION);
+  assert.equal(calls, 1, 'An explicit new attempt is a new preparation; the unknown outcome itself is never replayed');
   const changed = {...mission, name: 'Harbor Transit service assessment in Vancouver'};
   const revised = await service.prepare(administrator, randomUUID(), 'cues', changed);
   assert.equal(revised.status, 'completed', revised.error);
   assert.equal(revised.intakeReviewContractVersion, INTAKE_REVIEW_CONTRACT_VERSION);
   assert.equal((await service.prepare(administrator, randomUUID(), 'cues', changed)).id, revised.id);
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.deepEqual(await db.store.intakeRead(administrator, oldId), legacy);
 });

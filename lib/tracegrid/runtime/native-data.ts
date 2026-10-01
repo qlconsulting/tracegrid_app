@@ -8,7 +8,7 @@ import { RuntimeFailure } from "./contracts";
 // scoped adapter uses the same app credentials and requests plain JSON instead.
 let nextStorageRequestAt = 0;
 async function nativeRequest<T>(path: string, body?: unknown, method: "POST" | "DELETE" = "POST"): Promise<T> {
-  const slot = Math.max(Date.now(), nextStorageRequestAt); nextStorageRequestAt = slot + 150;
+  const slot = Math.max(Date.now(), nextStorageRequestAt); nextStorageRequestAt = slot + 75;
   if (slot > Date.now()) await new Promise(resolve => setTimeout(resolve, slot - Date.now()));
   const { baseUrl, token } = await getConfig();
   const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api${path}`, {

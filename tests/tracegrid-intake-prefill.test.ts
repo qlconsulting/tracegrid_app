@@ -102,9 +102,10 @@ test('cue previews cannot authorize a mission and stale human input cannot reuse
  await assert.rejects(()=>db.store.intakeReady(administrator,{...qualified,intake:{...qualified.intake,draft:'Actually, focus on Portland.'}}),{status:400});
  await assert.rejects(()=>db.store.intakeReady(administrator,{...qualified,intake:{...qualified.intake,humanFields:['description']}}),{status:400});
 });
-test('an uncertain source review cannot be dispatched again by a fresh request ID',async()=>{
+test('an uncertain source review is never dispatched again under its identity; an explicit new attempt is its own review',async()=>{
  const db=database();let calls=0;const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async()=>{calls++;throw Error('Connection interrupted after acceptance');}});
- const first=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(first.status,'indeterminate');const second=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(second.id,first.id);assert.equal(calls,1);assert.equal(db.rows.at(-1)!.state.pendingLearning![0].outcome,'failure');
+ const first=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.equal(first.status,'indeterminate');assert.equal((await service.prepare(administrator,first.id,'source-review',sourceMission())).id,first.id);assert.equal(calls,1);assert.equal(db.rows.at(-1)!.state.pendingLearning![0].outcome,'failure');
+ const second=await service.prepare(administrator,randomUUID(),'source-review',sourceMission());assert.notEqual(second.id,first.id);assert.equal(calls,2);assert.equal(db.rows.at(-1)!.state.intakeOperations!.find(item=>item.id===first.id)!.status,'indeterminate');
 });
 test('unavailable learning storage does not hold up automatic source review at intake',async()=>{
  const db=database();db.learning.fail();let calls=0;const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected review');},prompt:async()=>{throw Error('Unexpected prompt');},sourceReview:async mission=>{calls++;return groundSourceReview(modelReview(),mission);}});
@@ -134,11 +135,12 @@ test('revised source-review identity preserves legacy IDs and separates only the
  await assert.rejects(()=>service.prepare(administrator,oldId,'source-review',{...mission,supportingMaterial:text+' Changed.'}),{status:409});
  assert.deepEqual(preparationSnapshot('review',mission),intakeSnapshot(mission));assert.deepEqual(preparationSnapshot('prompt',mission),intakeSnapshot(mission));
 });
-test('unknown source-review results never replay and version injection cannot alter reservation identity',async()=>{
+test('unknown source-review results never replay under their identity and version injection cannot alter reservation identity',async()=>{
  const db=database(),mission=sourceMission();let calls=0;const service=createIntakeService(db.store,{review:async()=>{throw Error('Unexpected');},prompt:async()=>{throw Error('Unexpected');},sourceReview:async()=>{calls++;throw Error('Unknown outcome');}});
  const first=await service.prepare(administrator,randomUUID(),'source-review',mission);assert.equal(first.status,'indeterminate');assert.equal(first.sourceReviewContractVersion,SOURCE_REVIEW_CONTRACT_VERSION);
- for(const id of [first.id,randomUUID(),randomUUID()])assert.equal((await service.prepare(administrator,id,'source-review',{...mission,sourceReviewContractVersion:999} as Mission)).id,first.id);
- assert.equal(calls,1);
+ const injected={...mission,sourceReviewContractVersion:999} as Mission;
+ assert.equal((await service.prepare(administrator,first.id,'source-review',injected)).id,first.id);assert.equal(calls,1);
+ const retry=await service.prepare(administrator,randomUUID(),'source-review',injected);assert.notEqual(retry.id,first.id);assert.equal(retry.sourceReviewContractVersion,SOURCE_REVIEW_CONTRACT_VERSION);assert.equal(retry.digest,first.digest);assert.equal(calls,2);
 });
 
 test('saved intake status enforces caller ownership and performs no review or source retrieval',async()=>{

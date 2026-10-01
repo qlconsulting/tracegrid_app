@@ -1,4 +1,4 @@
-import { INTAKE_RECOVERY_NOTICE } from './generation-lifecycle';
+import { INTAKE_RECOVERY_NOTICE, INTAKE_RELEASED_NOTICE } from './generation-lifecycle';
 import { ApiResponseError, SESSION_REQUIRED_MESSAGE } from '../api-response';
 /** Never display upstream provider errors or response bodies in intake. */
 export function publicIntakeError(error:unknown,fallback='TraceGrid could not complete source preparation. Your input is retained. Check the saved result before retrying.'):string{
@@ -6,12 +6,14 @@ export function publicIntakeError(error:unknown,fallback='TraceGrid could not co
  const text=error instanceof Error?error.message:typeof error==='string'?error:'';
  if(text===SESSION_REQUIRED_MESSAGE)return text;
  if(text===INTAKE_RECOVERY_NOTICE)return INTAKE_RECOVERY_NOTICE;
+ if(text===INTAKE_RELEASED_NOTICE)return 'The earlier review did not finish in time and was released. Your input is retained. Retry to start a new review.';
+ if(/intelligence is starting up|intelligence models are currently unavailable|No TraceGrid intelligence model|intelligence is not configured/.test(text))return 'TraceGrid intelligence is unavailable right now. Your input is retained and no generation was started. Retry in a moment.';
  if(/Review related failures and save a substantive revision|This method has a documented failure/.test(text))return 'Intake preparation is blocked by an earlier recorded failure. Your input is retained. An administrator must review this preparation; repeated submissions will not resolve it.';
  if(text==='No saved review was found for this request. Your text is retained; retry the request to submit it.')return text;
  if(/did not confirm (?:this saved request|the requested operation)/.test(text))return 'The response could not be confirmed. Your request is retained; check the original saved review before retrying.';
  if(/invalid response schema|did not return one bounded response/.test(text))return 'The Conductor returned an incomplete or invalid review. Your input and edits are retained. Retry this request when ready; no mission was started.';
  if(/timed out|timeout|deadline elapsed/i.test(text)||error instanceof Error&&error.name==='TimeoutError')return 'The review did not finish within its time limit. Your input is retained. Check the saved result before retrying.';
- if(/This agent has an unfinished generation/.test(text))return 'An earlier review is still running or awaiting recovery. Your source and edits are retained. If this persists, an administrator can check intake recovery.';
+ if(/This agent has an unfinished generation/.test(text))return 'Another review for this intake is still finishing. Your source and edits are retained. Retry in a moment.';
  if(text==='Your inputs changed before review began. Send the current request when you are ready.'||text==='Your inputs changed during review. Your edits were kept; send the updated request to confirm it.')return text;
  if(text==='The generated mission prompt must fit the 6,000-character description. Your current intake is retained.'||text.startsWith('Prompt not generated. Confirm a clear objective and at least 3 of Who, What, When, Where and Why'))return text;
  if(/10 MB/i.test(text))return 'This file exceeds the 10 MB upload limit. Upload a smaller file or paste the relevant source text.';

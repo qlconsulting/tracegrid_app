@@ -51,12 +51,20 @@ test('advisory intake learning requires owner, matching inputs, phase and runnin
  assert(reservedIntakePreparation(db.state,{...input,missionId:`intake:${sourceId}`,family:'intake:source-review',scope:source}));
 });
 
-test('unknown intake outcomes are not replayed under the same or a new request ID',async()=>{
+test('unknown intake outcomes are never replayed; an explicit new attempt gets its own identity',async()=>{
  const db=nativeIntakeFixture();let calls=0;
  const service=createIntakeService(db.store,{review:async()=>{calls++;throw new RuntimeFailure('timeout','Controlled uncertain request',504);},prompt:async()=>prompt});
  const id=randomUUID(),first=await service.prepare(administrator,id,'review',draft());assert.equal(first.status,'indeterminate');
- assert.equal((await service.prepare(administrator,id,'review',draft())).id,id);
- assert.equal((await service.prepare(administrator,randomUUID(),'review',draft())).id,id);assert.equal(calls,1);
+ assert.equal((await service.prepare(administrator,id,'review',draft())).id,id);assert.equal(calls,1);
+ const retry=randomUUID(),second=await service.prepare(administrator,retry,'review',draft());assert.equal(second.id,retry);assert.equal(calls,2);
+ assert.equal(db.state.intakeOperations!.find(item=>item.id===id)!.status,'indeterminate');assert.equal(db.state.intakeOperations!.find(item=>item.id===id)!.error,'Controlled uncertain request');
+});
+test('a failure before any generation is retryable and a completed result is reused',async()=>{
+ const db=nativeIntakeFixture();let calls=0;
+ const service=createIntakeService(db.store,{review:async(m)=>{calls++;if(calls===1)throw new RuntimeFailure('not_configured','TraceGrid intelligence is starting up. Please try again shortly.',503);return qualification(m);},prompt:async()=>prompt});
+ const first=await service.prepare(administrator,randomUUID(),'review',draft());assert.equal(first.status,'blocked');
+ const second=await service.prepare(administrator,randomUUID(),'review',draft());assert.equal(second.status,'completed');assert.equal(calls,2);
+ assert.equal((await service.prepare(administrator,randomUUID(),'review',draft())).id,second.id);assert.equal(calls,2);
 });
 
 test('mission execution and unreserved cognitive calls still enforce failed procedures',async()=>{
@@ -103,7 +111,7 @@ test('a completed text-only chat reply gets one output-only formatting continuat
 test('uncertain browser responses reconcile by GET before a second submission',async()=>{
  let posts=0,gets=0;const id=randomUUID(),mission=draft();
  const client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{posts++;throw new Error('Connection lost');},read:async requested=>{gets++;assert.equal(requested,id);return failureResult(id,'completed');}});
- await assert.rejects(()=>client.prepare('review-key','review',mission,true),/Connection lost/);assert.equal(client.outcome('review-key'),'indeterminate');
+ await assert.rejects(()=>client.prepare('review-key','review',mission,true),/Connection lost/);assert.equal(client.outcome('review-key'),'unconfirmed');
  assert.equal((await client.prepare('review-key','review',mission,true)).status,'completed');assert.equal(posts,1);assert.equal(gets,1);
 });
 
@@ -116,7 +124,7 @@ test('a blocked review can be retried explicitly without duplicating the origina
 test('malformed success and mismatched saved responses retain the original request without reposting',async()=>{
  for(const mutation of [(r:StoredIntakeOperation)=>({...r,qualification:undefined}),(r:StoredIntakeOperation)=>({...r,id:'not-a-request'}),(r:StoredIntakeOperation)=>({...r,operation:'prompt'})]){
   const id=randomUUID();let posts=0;const client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{posts++;return mutation(failureResult(id,'completed'));},read:async requested=>{assert.equal(requested,id);return failureResult(id,'completed');}});
-  await assert.rejects(()=>client.prepare('key','review',draft()),/did not confirm/);assert.equal(client.outcome('key'),'indeterminate');
+  await assert.rejects(()=>client.prepare('key','review',draft()),/did not confirm/);assert.equal(client.outcome('key'),'unconfirmed');
   assert.equal((await client.prepare('key','review',draft(),true)).id,id);assert.equal(posts,1);
  }
  const id=randomUUID(),client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{throw Error('Lost response');},read:async()=>failureResult(randomUUID(),'completed')});

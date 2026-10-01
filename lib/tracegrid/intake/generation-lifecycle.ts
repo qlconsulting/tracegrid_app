@@ -6,7 +6,25 @@ import type { StoredIntakeOperation } from './contracts';
 // releases only an expired reservation; its unknown outcome is never replayed.
 export const INTAKE_GENERATION_MS = 180_000;
 export const INTAKE_RECOVERY_GRACE_MS = 120_000;
+export const INTAKE_RELEASE_GRACE_MS = 30_000;
 export const INTAKE_RECOVERY_NOTICE = 'The earlier intake review needs administrator recovery. Your source and edits are retained.';
+export const INTAKE_RELEASED_NOTICE = 'This intake generation passed its deadline without a confirmed result. It was released automatically so new preparation can start; it was not replayed.';
+export function intakeLeaseExpiry(run: Pick<CognitiveRun, 'leaseExpiresAt' | 'startedAt'>) {
+  return run.leaseExpiresAt ? Date.parse(run.leaseExpiresAt) : Date.parse(run.startedAt) + INTAKE_GENERATION_MS;
+}
+/** A generation that outlived its lease by the grace period has no live owner left to save its outcome. */
+export function releasableIntakeRun(run: CognitiveRun, now = Date.now()) {
+  if (run.status !== 'running' || !intakeGenerationId(run)) return false;
+  const expires = intakeLeaseExpiry(run);
+  return Number.isFinite(expires) && now >= expires + INTAKE_RELEASE_GRACE_MS;
+}
+/** A running preparation is stale once it is past its generation window and none of its generations is still live. */
+export function staleIntakeOperation(record: StoredIntakeOperation, runs: CognitiveRun[] = [], now = Date.now()) {
+  if (record.status !== 'running') return false;
+  const created = Date.parse(record.createdAt);
+  if (!Number.isFinite(created) || now < created + INTAKE_GENERATION_MS + INTAKE_RELEASE_GRACE_MS) return false;
+  return !runs.some(run => run.subject === record.subject && intakeGenerationId(run) === record.id && run.status === 'running' && !releasableIntakeRun(run, now));
+}
 export function intakeGenerationId(run: Pick<CognitiveRun, 'missionId' | 'method'>): string | null {
   const id = /^intake:([a-f0-9-]{36})$/i.exec(run.missionId)?.[1];
   return id && ['intake:source-review', 'intake:cues', 'intake:review', 'intake:prompt'].includes(run.method.family) ? id : null;

@@ -38,6 +38,7 @@ __pycache__/
 
 # Built from the same server implementation before deployment.
 /netlify/functions/mission-step-background.cjs
+/netlify/functions/intake-step-background.cjs
 
 # Restored byte-for-byte from the tracked research archives during installation.
 /data/fakenewscorpus/news_sample.csv
