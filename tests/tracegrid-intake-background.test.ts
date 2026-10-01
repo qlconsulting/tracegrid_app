@@ -6,7 +6,7 @@ import { nativeIntakeFixture } from './native-intake-fixtures';
 import { administrator } from './runtime-fixtures';
 import { createIntakeService } from '../lib/tracegrid/intake/service';
 import { createIntakeHandler } from '../lib/tracegrid/intake/handler';
-import { IntakeDispatchError, intakeRunnerSignature, verifiedIntakeRequest, type IntakeJob } from '../lib/tracegrid/intake/runner';
+import { IntakeDispatchError, decodeIntakeJob, encodeIntakeJob, intakeJobSchema, intakeRunnerSignature, verifiedIntakeRequest, type IntakeJob } from '../lib/tracegrid/intake/runner';
 import { runnerSignature } from '../lib/tracegrid/conductor/runner-auth';
 import { retainHistory } from '../lib/tracegrid/runtime/history-retention';
 import { intakeConfiguration } from '../lib/tracegrid/intake/intake-configuration';
@@ -54,6 +54,16 @@ test('a hand-off that never reached the background runs inline; one that may hav
   const uncertain = environment(async () => { throw new IntakeDispatchError('Background preparation was not acknowledged.', true); });
   const followed = await uncertain.handler(post({ operation: 'review', requestId: randomUUID(), mission: draft() }));
   assert.equal(followed.status, 202); assert.equal((await followed.json()).status, 'running'); assert.equal(uncertain.calls, 0);
+});
+test('a long source travels to background work compressed and unchanged', () => {
+  let seed = 7; const word = () => { seed = (seed * 48271) % 2147483647; return ['ferry', 'harbor', 'maintenance', 'schedule', 'Vancouver', 'transit', 'vessel', 'route', 'crew', 'inspection', 'delay', 'terminal'][seed % 12] + (seed % 97); };
+  const text = Array.from({ length: 22000 }, word).join(' ').slice(0, 150000);
+  const job: IntakeJob = { action: 'intake', actor: { subject: administrator.subject, email: administrator.email, role: 'administrator' }, requestId: randomUUID(), operation: 'source-review', mission: { ...draft(), supportingMaterial: text } };
+  const body = encodeIntakeJob(job);
+  assert(Buffer.byteLength(body) < 200000, `${Buffer.byteLength(body)} bytes`); assert(Buffer.byteLength(body) < JSON.stringify(job).length / 2);
+  assert.deepEqual(decodeIntakeJob(body), intakeJobSchema.parse(job));
+  const wire = JSON.parse(body); assert.throws(() => decodeIntakeJob(JSON.stringify({ ...wire, mission: Buffer.from('not compressed').toString('base64') })));
+  assert.throws(() => decodeIntakeJob(JSON.stringify({ ...wire, extra: true })));
 });
 test('background jobs accept only fresh intake-runner signatures', () => {
   const body = JSON.stringify({ action: 'intake', requestId: randomUUID() }), secret = 'controlled-runner-secret', now = Date.now(), timestamp = String(now);
