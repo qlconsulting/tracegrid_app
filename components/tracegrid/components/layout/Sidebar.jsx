@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { path: '/planner', label: 'Collection', icon: 'Map' },
   { path: '/agents', label: 'Agents', icon: 'Cpu' },
   { path: '/feed', label: 'Live Feed', icon: 'Activity' },
+  { path: '/grid', label: 'The Grid', icon: 'Grid' },
   { path: '/validation', label: 'Validation', icon: 'Shield' },
   { path: '/evidence', label: 'Evidence', icon: 'Database' },
   { path: '/graph', label: 'Entities', icon: 'Share2' },
@@ -38,10 +39,10 @@ const Sidebar = ({ userMenu, accountRole = 'user' }) => {
             href={item.path}
             title={item.label}
             aria-label={item.label}
-            aria-current={pathname === item.path ? 'page' : undefined}
+            aria-current={pathname === item.path || item.path === '/grid' && pathname.startsWith('/grid/') ? 'page' : undefined}
             className={`
               flex items-center justify-center md:justify-start gap-[10px] px-1 md:px-[10px] py-[9px] rounded-lg border text-[13px] transition-colors duration-200
-              ${pathname === item.path
+              ${pathname === item.path || item.path === '/grid' && pathname.startsWith('/grid/')
                 ? 'text-[#e7e7ef] border-[rgba(139,92,246,0.35)] bg-[rgba(139,92,246,0.12)]'
                 : 'text-[#8d8d9b] border-transparent hover:text-[#e7e7ef] hover:border-[rgba(139,92,246,0.35)] hover:bg-[rgba(139,92,246,0.12)]'}
             `}
