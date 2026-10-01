@@ -13,6 +13,8 @@ const tabs=[['permissions','Mission Activity'],['skills','Agent Skills'],['rag',
 export default function IntegrationAccessManager(){
  const {registry,readiness}=useRuntimeRegistry();
  const [agentId,setAgentId]=useState('');const [tab,setTab]=useState('permissions');
+ const [alignmentConnectionId,setAlignmentConnectionId]=useState('');
+ const [alignmentToolId,setAlignmentToolId]=useState('');
  const agent=registry.agents.find(item=>item.id===agentId)??registry.agents[0];
  if(!readiness?.canConfigure)return null;
  const references=registry.tools.flatMap(tool=>{
@@ -20,10 +22,20 @@ export default function IntegrationAccessManager(){
   if(!connection||!tool.available)return [];
   return [{tool,connection,agents:(providerDefinition(connection.providerId)?.agentIds??[]).map(id=>registry.agents.find(item=>item.id===id)?.name??id)}];
  });
+ const alignmentConnections=registry.connections.filter(connection=>references.some(item=>item.connection.id===connection.id));
+ const alignmentConnection=alignmentConnections.find(item=>item.id===alignmentConnectionId)??alignmentConnections[0];
+ const alignmentTools=references.filter(item=>item.connection.id===alignmentConnection?.id);
+ const alignment=alignmentTools.find(item=>item.tool.id===alignmentToolId)??alignmentTools[0];
  return <div className="space-y-6">
   <ConductorFoundation/><ProviderIntegrations/><ConnectionManager/>
-  <GlassPanel className="overflow-hidden p-5"><h2 className="text-lg font-semibold text-white">Natural tool alignment</h2><p className="mt-2 text-xs leading-5 text-slate-400">Quick reference for discovered capabilities and their natural agent roles. The router allocates tools during a mission. This table does not connect services or change permissions.</p>
-   <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-slate-400"><tr><th className="p-2">Connection</th><th className="p-2">Capability</th><th className="p-2">Natural agent alignment</th></tr></thead><tbody>{references.map(({tool,connection,agents})=><tr key={tool.id} className="border-t border-slate-800 text-slate-300"><td className="p-2">{connection.name}</td><td className="p-2">{tool.title}</td><td className="p-2">{agents.join(', ')||'Determined from mission requirements'}</td></tr>)}</tbody></table></div>
+  <GlassPanel className="overflow-hidden p-5"><h2 className="text-lg font-semibold text-white">Natural tool alignment</h2><p className="mt-2 text-xs leading-5 text-slate-400">Choose a connection and exposed tool to review its natural agent roles. The router allocates tools during a mission. These selections do not connect services or change permissions.</p>
+   {alignment&&<>
+    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+     <label className="min-w-0 text-xs text-slate-400">Alignment connection<select value={alignmentConnection.id} onChange={event=>{setAlignmentConnectionId(event.target.value);setAlignmentToolId('');}} className="mt-1.5 w-full min-w-0 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200">{alignmentConnections.map(connection=><option key={connection.id} value={connection.id}>{connection.name}</option>)}</select></label>
+     <label className="min-w-0 text-xs text-slate-400">Alignment exposed tool<select value={alignment.tool.id} onChange={event=>setAlignmentToolId(event.target.value)} className="mt-1.5 w-full min-w-0 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200">{alignmentTools.map(({tool})=><option key={tool.id} value={tool.id}>{tool.title}</option>)}</select></label>
+    </div>
+    <div className="mt-4 rounded-lg border border-slate-800 p-4" aria-label="Selected tool alignment"><h3 className="break-words text-sm font-medium text-slate-200">{alignment.tool.title}</h3><p className="mt-1 text-xs text-slate-500">{alignment.connection.name} · {alignmentTools.length} exposed {alignmentTools.length===1?'tool':'tools'}</p><p className="mt-3 text-xs font-medium text-slate-400">Natural agent alignment</p><p className="mt-1 text-sm text-slate-300">{alignment.agents.join(', ')||'Determined from mission requirements'}</p></div>
+   </>}
    {!references.length&&<p className="mt-3 text-xs text-slate-500">Capabilities appear after an administrator adds and checks a connection.</p>}
   </GlassPanel>
   <div><h2 className="text-lg font-semibold text-white">Agent configuration</h2><p className="mt-1 text-sm text-slate-400">Review agent activity, knowledge, instructions and continuous learning. Tool allocation is handled by the mission workflow.</p></div>

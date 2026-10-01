@@ -19,6 +19,7 @@ const ConnectionManager = () => {
   const { registry, readiness } = runtime;
   const connections = registry.connections;
   const [selectedId, setSelectedId] = useState('');
+  const [selectedToolId, setSelectedToolId] = useState('');
   const [isConfigured, setIsConfigured] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [toolContract, setToolContract] = useState('');
@@ -28,6 +29,7 @@ const ConnectionManager = () => {
   const persisted = registry.connections.find(connection => connection.id === selected.id);
   const directAuth = persisted?.credential.kind === 'oauth' && persisted.credential.hasAccessToken ? undefined : directProviderAuth(persisted?.providerId ?? '');
   const tools = registry.tools.filter(tool => tool.connectionId === selected.id);
+  const selectedTool = tools.find(tool => tool.id === selectedToolId) ?? tools[0];
   const pendingFunction = tools.some(tool => tool.source === 'declared-mcp-function' && !tool.available);
   const canConfigure = readiness?.canConfigure === true;
   const canKeepToken = persisted?.kind === 'mcp' && persisted.credential.kind === 'oauth' && persisted.credential.hasAccessToken && persisted.endpoint === draft.endpoint.trim();
@@ -81,19 +83,19 @@ const ConnectionManager = () => {
     <div className="space-y-5">
       <RuntimeDependencyNotice readiness={readiness} error={runtime.error} />
       {message && <div role="status" className="rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-300">{message}</div>}
-      <div className="grid grid-cols-1 xl:grid-cols-[280px_1fr] gap-5">
+      <div className="space-y-5">
         <GlassPanel className="overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-800">
-            <div className="flex justify-between gap-3"><h2 className="font-semibold text-white">Connections</h2><button disabled={busy || !canConfigure} onClick={() => { setSelectedId('__new__'); setDraft(emptyDraft()); setIsConfigured(true); }} className="text-xs text-cyan-300">Add connection</button></div>
+            <div className="flex justify-between gap-3"><h2 className="font-semibold text-white">Connections</h2><button disabled={busy || !canConfigure} onClick={() => { setSelectedId('__new__'); setSelectedToolId(''); setDraft(emptyDraft()); setIsConfigured(true); }} className="text-xs text-cyan-300">Add connection</button></div>
             <p className="text-xs text-slate-500 mt-1">Manage shared connections. Mission tooling is allocated automatically.</p>
           </div>
-          <div className="p-2 space-y-1">
-            {!connections.length && <p className="p-3 text-xs text-slate-500">No MCP or API connections configured.</p>}
-            {connections.map(item => <button key={item.id} type="button" disabled={busy} onClick={() => { setSelectedId(item.id); setIsConfigured(false); setDraft(emptyDraft()); setMessage(''); }} className={`w-full text-left p-3 rounded-lg transition-colors ${item.id === selected.id ? 'bg-cyan-500/10 border border-cyan-500/30' : 'border border-transparent hover:bg-slate-800/50'}`}>
-              <div className="flex items-center justify-between gap-3"><span className="text-sm font-medium text-slate-100">{item.name}</span><Badge variant={item.health === 'Connected' ? 'green' : 'warning'}>{item.kind === 'mcp' ? 'MCP' : 'API'}</Badge></div>
-              <div className="text-xs text-slate-500 mt-1">{item.health}</div>
-              <div className="text-[10px] text-slate-500 mt-1">{item.lastCheckedAt ? `Checked ${new Date(item.lastCheckedAt).toLocaleString()}` : 'Never checked'}</div>
-            </button>)}
+          <div className="p-5">
+            {!connections.length && <p className="text-xs text-slate-500">No MCP or API connections configured.</p>}
+            {connections.length > 0 && <label className="block text-xs text-slate-400">MCP or API connection<select value={selected.id || '__new__'} disabled={busy} onChange={event => { setSelectedId(event.target.value); setSelectedToolId(''); setIsConfigured(false); setDraft(emptyDraft()); setMessage(''); }} className={inputClass}>
+              {!selected.id && <option value="__new__" disabled>New connection</option>}
+              {connections.map(item => <option key={item.id} value={item.id}>{item.name} · {item.health}</option>)}
+            </select></label>}
+            {persisted && <p className="mt-2 text-xs text-slate-500">{selected.lastCheckedAt ? `Checked ${new Date(selected.lastCheckedAt).toLocaleString()}` : 'Never checked'} · {tools.length} exposed {tools.length === 1 ? 'tool' : 'tools'}</p>}
           </div>
         </GlassPanel>
         <GlassPanel className="overflow-hidden">
@@ -130,9 +132,17 @@ const ConnectionManager = () => {
             </fieldset>
           </form>}
           {persisted && <div className="border-b border-slate-800 p-4"><button disabled={busy || !canConfigure} onClick={() => { if (window.confirm('Delete this connection and revoke its tool permissions? Execution history and learning records will remain.')) run({ action: 'delete-connection', connectionId: selected.id }); }} className="text-xs text-red-300 disabled:opacity-50">Delete connection</button></div>}
-            {tools.length > 0 && <div className="space-y-2 border-t border-slate-800 p-5"><h3 className="text-sm text-white">Tool contracts</h3>{tools.map(tool => <details key={tool.id} className="rounded-md border border-slate-800 p-3"><summary className="cursor-pointer text-xs text-slate-300">{tool.title} · {tool.effect} · {providerAccountTool(tool) ? 'Administrators only · ' : ''}{tool.available ? 'Available contract' : tool.source === 'declared-mcp-function' ? 'Pending function verification' : 'Unavailable until its result can be rendered here'}</summary><p className="my-2 break-all text-xs text-slate-500">{tool.remoteName} · {tool.id}</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all text-xs text-slate-400">{JSON.stringify(tool.inputSchema, null, 2)}</pre></details>)}</div>}
+            {selectedTool ? <div className="space-y-4 border-t border-slate-800 p-5">
+              <label className="block text-xs text-slate-400">Exposed tool<select value={selectedTool.id} disabled={busy} onChange={event => setSelectedToolId(event.target.value)} className={inputClass}>{tools.map(tool => <option key={tool.id} value={tool.id}>{tool.title}</option>)}</select></label>
+              <div aria-label="Selected tool contract" className="min-w-0 rounded-md border border-slate-800 p-3">
+                <h3 className="break-words text-sm font-medium text-slate-200">{selectedTool.title}</h3>
+                <p className="mt-1 text-xs text-slate-400">{selectedTool.effect} · {providerAccountTool(selectedTool) ? 'Administrators only · ' : ''}{selectedTool.available ? 'Available contract' : selectedTool.source === 'declared-mcp-function' ? 'Pending function verification' : 'Unavailable until its result can be rendered here'}</p>
+                <p className="my-2 break-all text-xs text-slate-500">{selectedTool.remoteName} · {selectedTool.id}</p>
+                <details key={selectedTool.id}><summary className="cursor-pointer text-xs text-slate-300">Input contract</summary><pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all text-xs text-slate-400">{JSON.stringify(selectedTool.inputSchema, null, 2)}</pre></details>
+              </div>
+              {selected.kind === 'mcp' && <div className="space-y-3"><p className="text-xs text-slate-400">Review the selected tool. Account, credit, usage and billing tools remain administrator-only, regardless of read-only or harmless-test settings.</p><div className="flex flex-wrap items-center gap-3 text-xs"><select aria-label={`Reviewed effect for ${selectedTool.title}`} disabled={!canConfigure || !selectedTool.available || busy} value={selectedTool.effect} onChange={event => run({ action: 'review-mcp-tool', toolId: selectedTool.id, effect: event.target.value, approvedForHarmlessTest: false })} className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-300"><option value="unknown">Unknown effect</option><option value="read">Reviewed read-only</option><option value="write">Mutates external data</option></select><label className="flex items-center gap-2 text-slate-400"><input type="checkbox" disabled={!canConfigure || !selectedTool.available || selectedTool.effect !== 'read' || busy} checked={selectedTool.approvedForHarmlessTest} onChange={event => run({ action: 'review-mcp-tool', toolId: selectedTool.id, effect: selectedTool.effect, approvedForHarmlessTest: event.target.checked })} /> Approved harmless test</label></div></div>}
+            </div> : persisted && <p className="border-t border-slate-800 p-5 text-xs text-slate-500">No exposed tools are available for this connection. Run a connection test to check its capabilities.</p>}
             {selected.kind === 'api' && persisted?.credential.kind !== 'worker' && <fieldset disabled={!canConfigure || !persisted || busy} className="border-t border-slate-800 p-5"><label className="text-xs text-slate-400">Register real API tool and input contract (JSON)<textarea rows={6} value={toolContract} onChange={event => setToolContract(event.target.value)} className={inputClass} /></label><button onClick={registerTool} className="mt-3 rounded-md border border-cyan-500/30 px-3 py-2 text-xs text-cyan-300 disabled:opacity-50">Register tool</button></fieldset>}
-            {selected.kind === 'mcp' && tools.length > 0 && <div className="space-y-3 border-t border-slate-800 p-5"><p className="text-xs text-slate-400">Review each discovered tool. Account, credit, usage and billing tools remain administrator-only, regardless of read-only or harmless-test settings.</p>{tools.map(tool => <div key={tool.id} className="flex flex-wrap items-center justify-between gap-3 text-xs"><span className="text-slate-300">{tool.title}</span><select aria-label={`Reviewed effect for ${tool.title}`} disabled={!canConfigure || !tool.available || busy} value={tool.effect} onChange={event => run({ action: 'review-mcp-tool', toolId: tool.id, effect: event.target.value, approvedForHarmlessTest: false })} className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-300"><option value="unknown">Unknown effect</option><option value="read">Reviewed read-only</option><option value="write">Mutates external data</option></select><label className="flex items-center gap-2 text-slate-400"><input type="checkbox" disabled={!canConfigure || !tool.available || tool.effect !== 'read' || busy} checked={tool.approvedForHarmlessTest} onChange={event => run({ action: 'review-mcp-tool', toolId: tool.id, effect: tool.effect, approvedForHarmlessTest: event.target.checked })} /> Approved harmless test</label></div>)}</div>}
         </GlassPanel>
       </div>
     </div>
