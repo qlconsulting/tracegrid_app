@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "node scripts/restore-research-data.mjs && node scripts/build-mission-worker.mjs && next build",
+    "build": ". ./scripts/netlify-build-env.sh && node scripts/restore-research-data.mjs && node scripts/build-mission-worker.mjs && next build",
     "build:mission-worker": "node scripts/build-mission-worker.mjs",
     "postinstall": "node scripts/restore-research-data.mjs",
     "data:restore": "node scripts/restore-research-data.mjs",
