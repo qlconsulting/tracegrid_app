@@ -6,23 +6,31 @@ import { usePathname } from 'next/navigation';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import { TraceGridLogo, TraceGridMark } from '@/components/tracegrid/brand';
 
-const NAV_ITEMS = [
-  { path: '/', label: 'Dashboard', icon: 'PieChart' },
-  { path: '/mission', label: 'Missions', icon: 'Target' },
-  { path: '/planner', label: 'Collection', icon: 'Map' },
-  { path: '/agents', label: 'Agents', icon: 'Cpu' },
-  { path: '/feed', label: 'Live Feed', icon: 'Activity' },
-  { path: '/grid', label: 'The Grid', icon: 'Grid' },
-  { path: '/validation', label: 'Validation', icon: 'Shield' },
-  { path: '/evidence', label: 'Evidence', icon: 'Database' },
-  { path: '/graph', label: 'Entities', icon: 'Share2' },
-  { path: '/briefing', label: 'Reports', icon: 'FileText' },
-  { path: '/admin', label: 'Admin', icon: 'Settings' },
+const NAV_SECTIONS = [
+  {
+    label: 'Mission Workspace',
+    items: [
+      { path: '/', label: 'Dashboard', icon: 'PieChart' },
+      { path: '/mission', label: 'Missions', icon: 'Target' },
+      { path: '/planner', label: 'Collection', icon: 'Map' },
+      { path: '/agents', label: 'Agents', icon: 'Cpu' },
+      { path: '/feed', label: 'Live Feed', icon: 'Activity' },
+      { path: '/validation', label: 'Validation', icon: 'Shield' },
+      { path: '/evidence', label: 'Evidence', icon: 'Database' },
+      { path: '/graph', label: 'Entities', icon: 'Share2' },
+      { path: '/briefing', label: 'Reports', icon: 'FileText' },
+    ],
+  },
+  { label: 'Analyst Workspace', items: [{ path: '/grid', label: 'The Grid', icon: 'Grid' }] },
+  { label: 'Settings', items: [{ path: '/admin', label: 'Admin', icon: 'Settings' }] },
 ];
 
 const Sidebar = ({ userMenu, accountRole = 'user' }) => {
   const pathname = usePathname();
-  const items = NAV_ITEMS.filter(item => item.path !== '/admin' || accountRole === 'administrator');
+  const sections = NAV_SECTIONS.map(section => ({
+    ...section,
+    items: section.items.filter(item => item.path !== '/admin' || accountRole === 'administrator'),
+  })).filter(section => section.items.length);
 
   return (
     <div className="w-16 md:w-[220px] h-full flex-shrink-0 flex flex-col z-10 relative border-r border-[#252530] bg-[rgba(10,10,15,0.92)] backdrop-blur-[18px]">
@@ -31,9 +39,12 @@ const Sidebar = ({ userMenu, accountRole = 'user' }) => {
         <TraceGridLogo priority className="mx-auto hidden w-full max-w-[180px] md:block" />
       </div>
 
-      <nav aria-label="TraceGrid" className="flex-1 overflow-y-auto py-[14px] px-[10px] flex flex-col gap-1">
-        <p className="hidden md:block mx-2 mt-1 mb-2.5 font-mono text-[8px] tracking-[0.16em] text-[#626272]">WORKSPACE</p>
-        {items.map((item) => (
+      <nav aria-label="TraceGrid" className="flex-1 overflow-y-auto py-[14px] px-[10px] flex flex-col gap-4">
+        {sections.map((section, index) => (
+          <div key={section.label} role="group" aria-label={section.label} className={index ? 'border-t border-[#252530] pt-4' : ''}>
+            <h2 className="sr-only md:not-sr-only md:mx-2 md:mt-1 md:mb-2.5 font-mono text-[8px] uppercase tracking-[0.16em] text-[#626272]">{section.label}</h2>
+            <div className="flex flex-col gap-1">
+              {section.items.map((item) => (
           <Link
             key={item.path}
             href={item.path}
@@ -50,6 +61,9 @@ const Sidebar = ({ userMenu, accountRole = 'user' }) => {
             <SafeIcon name={item.icon} size={16} />
             <span className="hidden md:inline">{item.label}</span>
           </Link>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 
