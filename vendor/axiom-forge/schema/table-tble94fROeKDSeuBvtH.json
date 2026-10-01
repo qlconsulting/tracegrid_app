@@ -1,0 +1,104 @@
+{
+  "id": "tble94fROeKDSeuBvtH",
+  "name": "Agent Contracts",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tble94fROeKDSeuBvtH\"",
+  "fields": [
+    {
+      "id": "fldvaV2MjgfB3E81ilA",
+      "name": "Agent ID",
+      "dbFieldName": "Agent_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldd2Oc8dl3i6onhuLP",
+      "name": "Lane",
+      "dbFieldName": "Lane",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldg8QYijTUw6yV7Jb9",
+      "name": "Searches",
+      "dbFieldName": "Searches",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTtgm8MkVgUq9990p",
+      "name": "Returns",
+      "dbFieldName": "Returns",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtAlTNWL2lwVd0KwH",
+      "name": "Focus",
+      "dbFieldName": "Focus",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldG5UBYEdNHbgBEuFt",
+      "name": "Capabilities",
+      "dbFieldName": "Capabilities",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldnAU9wpGB1wJtQUW0",
+      "name": "Suggested Tools",
+      "dbFieldName": "Suggested_Tools",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcPnsAMwwJxHTMfz4",
+      "name": "Handoff",
+      "dbFieldName": "Handoff",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

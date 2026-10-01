@@ -1,0 +1,140 @@
+{
+  "id": "tblxJ17aow4CuFJ7xCT",
+  "name": "Command Source Reference",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblxJ17aow4CuFJ7xCT\"",
+  "fields": [
+    {
+      "id": "fld9tTX6hJThcC4BWpA",
+      "name": "Source Key",
+      "dbFieldName": "Source_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTNuOdbRn2NjDLNl7",
+      "name": "Command",
+      "dbFieldName": "Command",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldI10Y07cuwtTcf1uf",
+      "name": "Country",
+      "dbFieldName": "Country",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2M8MVVsBOOPt0hOg",
+      "name": "Category",
+      "dbFieldName": "Category",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld85V8KF8tcKLvmUxv",
+      "name": "Side",
+      "dbFieldName": "Side",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0D4WvhirbDwXrtGH",
+      "name": "Name",
+      "dbFieldName": "Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldB5jikVGqtPQRy3Gg",
+      "name": "URL",
+      "dbFieldName": "URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5x7NbmdsFJIpbUuS",
+      "name": "Note",
+      "dbFieldName": "Note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsC3fh4kWyRSVtowd",
+      "name": "Last Scrub",
+      "dbFieldName": "Last_Scrub",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldOPEDN1enc25qEtjy",
+      "name": "Scrub Status",
+      "dbFieldName": "Scrub_Status",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmKfuVzK8ZjjfwZlz",
+      "name": "Origin",
+      "dbFieldName": "Origin",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

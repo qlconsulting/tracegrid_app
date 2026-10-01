@@ -1,0 +1,128 @@
+{
+  "id": "tblcrgK1sk5tjJEqxLN",
+  "name": "Combatant Media",
+  "description": "Activation authorized: 77 active Rival Ads Google monitors and 77 saved outlet assignments. Initial eight-row homepage/ad review completed. Rejected CU/RU/IR/KP slots advance to the next supported priority country. Daily 09:00 America/Los_Angeles workflow wflybxTsaURIh58b0cY is active with its own RIVAL_ADDS_API_KEY grant; it checks the eight oldest rows and never changes monitors. See docs/verification/rival-ads-activation.md and docs/combatant-media-standing-instructions.md. Daily maintenance runs independently; saved media information is referenced only during relevant mission tasks and remains context, not verified evidence.",
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblcrgK1sk5tjJEqxLN\"",
+  "fields": [
+    {
+      "id": "fldjBVBWrBafhd2J8VN",
+      "name": "Source Key",
+      "dbFieldName": "Source_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZE2SeYWj89xAm8fl",
+      "name": "Command",
+      "dbFieldName": "Command",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldSNEGKsSmUQmBQi6v",
+      "name": "Country",
+      "dbFieldName": "Country",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1u95wvhBOIRXbQ9R",
+      "name": "Outlet",
+      "dbFieldName": "Outlet",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3EtcY40oPS0TSIgc",
+      "name": "Domain",
+      "dbFieldName": "Domain",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldylQK0y2uvtDo9xr2",
+      "name": "Region",
+      "dbFieldName": "Region",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZBLfFestNw3lnRxb",
+      "name": "Homepage",
+      "dbFieldName": "Homepage",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFgBn8UjkYEwfs2VM",
+      "name": "Monitor ID",
+      "dbFieldName": "Monitor_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBaCBg67O3yrrNXmJ",
+      "name": "Page Check",
+      "dbFieldName": "Page_Check",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldida98DyHfXkc8uBf",
+      "name": "Ad Activity",
+      "dbFieldName": "Ad_Activity",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

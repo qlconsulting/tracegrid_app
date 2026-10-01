@@ -21,7 +21,13 @@ const NAV_SECTIONS = [
       { path: '/briefing', label: 'Reports', icon: 'FileText' },
     ],
   },
-  { label: 'Analyst Workspace', items: [{ path: '/grid', label: 'The Grid', icon: 'Grid' }] },
+  {
+    label: 'Analyst Workspace',
+    items: [
+      { path: '/grid', label: 'The Grid', icon: 'Grid' },
+      { path: '/axiom-forge', label: 'Axiom Forge', icon: 'Zap' },
+    ],
+  },
   { label: 'Settings', items: [{ path: '/admin', label: 'Admin', icon: 'Settings' }] },
 ];
 

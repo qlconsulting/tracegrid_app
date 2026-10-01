@@ -1,0 +1,92 @@
+{
+  "id": "tblxoLPeQMQt0CYUwoF",
+  "name": "TraceGrid Runtime",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblxoLPeQMQt0CYUwoF\"",
+  "fields": [
+    {
+      "id": "fldR06bQwcmpKsAWp2U",
+      "name": "Commit Key",
+      "dbFieldName": "Commit_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgU81lthIYD45TRip",
+      "name": "Revision",
+      "dbFieldName": "Revision",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBDmtSn3BTuxeClDo",
+      "name": "Operation",
+      "dbFieldName": "Operation",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiMXv67sddpp3YOEO",
+      "name": "State",
+      "dbFieldName": "State",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld92fULfyr3xTb1foJ",
+      "name": "Committed At",
+      "dbFieldName": "Committed_At",
+      "type": "createdTime",
+      "description": null,
+      "options": {
+        "expression": "CREATED_TIME()",
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3ova2zOAhtRcJ4kH",
+      "name": "Entity Key",
+      "dbFieldName": "Entity_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}
