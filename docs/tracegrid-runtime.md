@@ -66,6 +66,8 @@ Specifications and saved skills do not themselves grant access, dispatch collect
 
 Key-backed providers read TraceGrid secrets granted to this app in Teable. Grant each secret under the alias listed in [supplied provider integrations](supplied-provider-integrations.md); a newly granted secret may require a managed Preview restart before its server environment receives it. Admin → Integrations → **Sync granted connections** reads only the names of the granted secrets and adds the supplied connections that use them. It never reads or returns a value. Testing a connection confirms the grant and the provider's own authentication.
 
+tracegrid.ai runs on Netlify, which does not receive Teable's injected secrets. `node scripts/sync-secrets-to-netlify.mjs --apply --redeploy`, run in the app's Teable Preview sandbox, copies granted secret values to Netlify as secrets for the running app and its functions. They are not injected into the build. The script prints names only. `--overwrite` replaces values already stored, which is how a rotated key or a scope change is applied. Rerun it after granting or rotating a secret.
+
 ## Execution behavior
 
 The execution action accepts a stored task ID. Identity, mission, agent, connection, tool, schema, and arguments come from the verified server context and repository. Client argument changes for an existing task are rejected.
