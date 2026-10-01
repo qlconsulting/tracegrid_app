@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
-import { TraceGridMark } from '@/components/tracegrid/brand';
+import { TraceGridLogo, TraceGridMark } from '@/components/tracegrid/brand';
 
 const NAV_ITEMS = [
   { path: '/', label: 'Dashboard', icon: 'PieChart' },
@@ -25,9 +25,9 @@ const Sidebar = ({ userMenu, accountRole = 'user' }) => {
 
   return (
     <div className="w-16 md:w-[220px] h-full flex-shrink-0 flex flex-col z-10 relative border-r border-[#252530] bg-[rgba(10,10,15,0.92)] backdrop-blur-[18px]">
-      <div className="h-16 px-3 md:px-[18px] flex items-center gap-[11px] border-b border-[#252530]">
-        <TraceGridMark size="md" priority />
-        <h1 className="hidden md:block text-[15px] font-bold tracking-[0.08em] text-white">TRACE<span className="text-[#8b5cf6]">GRID</span></h1>
+      <div className="h-16 shrink-0 px-3 flex items-center border-b border-[#252530] md:h-auto md:px-[19px] md:pt-[18px] md:pb-5">
+        <TraceGridMark size="md" priority className="md:hidden" />
+        <TraceGridLogo priority className="mx-auto hidden aspect-square w-full max-w-[180px] select-none mix-blend-screen drop-shadow-[0_0_18px_rgba(139,92,246,0.25)] md:block" />
       </div>
 
       <nav aria-label="TraceGrid" className="flex-1 overflow-y-auto py-[14px] px-[10px] flex flex-col gap-1">
