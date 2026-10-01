@@ -75,6 +75,7 @@
     "@anthropic-ai/sdk": "^0.128.0",
     "@hookform/resolvers": "3.10.0",
     "@huggingface/tokenizers": "0.2.0",
+    "@huggingface/transformers": "3.8.1",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@mozilla/readability": "^0.6.0",
     "@noble/hashes": "^2.4.0",
