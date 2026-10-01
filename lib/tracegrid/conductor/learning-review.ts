@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { after } from 'next/server';
 import type { Journal } from '../runtime/persistence-types';
 import type { AtomicStore } from '../runtime/durable-store';
 import { POST_MISSION_LEARNING, readLearningScope, type LearningEntry, type LearningRepository } from '../runtime/learning';
@@ -13,27 +14,35 @@ export function broadLearningStatus(record:StoredRun){
  const review=record.learningReview;if(!review&&!record.workflow?.learningPolicy)return {status:'legacy' as const};if(!review||!review.afterMission&&record.workflow?.learningPolicy)return {status:record.lifecycle?.ended?'pending' as const:'deferred' as const};
  const {outcomes:_outcomes,previous:_history,...status}=review;return {...status,status:review.status==='running'&&Date.now()>=Date.parse(review.expiresAt)?'indeterminate' as const:review.status};
 }
-type LearningRunner={conductorRecord(caller:Caller,id:string):Promise<StoredRun>;conductorReviewLearning(caller:Caller,id:string):Promise<BroadLearningReview>};
-/** Every mission run ends with learning for all agents. The mission result is already saved, so a learning failure stays on its review for an explicit retry. */
+type Defer=(work:()=>Promise<unknown>)=>Promise<void>;
+type LearningRunner={conductorRecord(caller:Caller,id:string):Promise<StoredRun>;conductorReviewLearning(caller:Caller,id:string,retry?:boolean,defer?:Defer):Promise<BroadLearningReview>};
+/** Where the request can keep work alive after replying, the work runs once the reply is sent. Elsewhere, such as tests and scripts, it runs before returning. */
+async function afterReply(work:()=>Promise<unknown>){try{after(work);}catch{await work();}}
+/** Every mission run ends with learning for all agents. Its review is claimed before the reply and runs after it, so learning never delays the mission's last step or the Cancel button.
+ * The mission result is already saved, so a learning failure stays on its review for an explicit retry. */
 export async function learnAfterMission(store:LearningRunner,caller:Caller,id:string){
- try{if((await store.conductorRecord(caller,id)).lifecycle?.ended)await store.conductorReviewLearning(caller,id);}catch{/* The saved mission is unchanged; Retry learning runs it again. */}
+ try{if((await store.conductorRecord(caller,id)).lifecycle?.ended)await store.conductorReviewLearning(caller,id,false,afterReply);}catch{/* The saved mission is unchanged; Retry learning runs it again. */}
 }
 /** Learning for all agents after the mission ends: the mission's pending outcomes are saved, then every agent's tables are read once.
  * A failed save or read is recorded for an explicit retry. It never changes the saved mission result, dispatches work or retries automatically. */
 export function createConductorLearningStore(journal:Journal,atomic:AtomicStore,repository:()=>LearningRepository,saveOutcomes:(subject:string,missionId:string)=>Promise<void>){return {
- async conductorReviewLearning(caller:Caller,missionId:string,retry=false){
+ async conductorReviewLearning(caller:Caller,missionId:string,retry=false,defer?:Defer){
   const claim=await atomic<{acquired:boolean;review:BroadLearningReview}>('conductor-learning-reserved',state=>{
    const record=ownedRun(state,caller,missionId);if(!record.lifecycle?.ended)throw new RuntimeFailure('approval_required',POST_MISSION_LEARNING,409);
    const previous=record.learningReview,expired=previous?.status==='running'&&Date.now()>=Date.parse(previous.expiresAt);
    if(previous?.afterMission&&(previous.status==='completed'||previous.status==='running'&&!expired||!retry))return {changed:false,value:{acquired:false,review:previous}};
    const startedAt=new Date().toISOString(),review:BroadLearningReview={id:randomUUID(),planDigest:record.workflow?.review?.digest??'',scope:'all-agents',afterMission:true,status:'running',startedAt,expiresAt:new Date(Date.now()+90000).toISOString(),...(previous?{previous:[...(previous.previous??[]),{id:previous.id,planDigest:previous.planDigest,status:expired?'indeterminate':previous.status,startedAt:previous.startedAt,finishedAt:previous.finishedAt,error:previous.error}]}:{})};record.learningReview=review;return {value:{acquired:true,review}};
   });if(!claim.acquired)return claim.review;
-  let outcomes:BroadLearningReview['outcomes'],error:string|undefined;
-  try{await saveOutcomes(caller.subject,missionId);outcomes=await withAgentLearningScope('a1',()=>readLearningScope(repository(),'a1','all-agents',AbortSignal.timeout(75000)));}catch(failure){error=safeFailure(failure).message;}
-  return atomic('conductor-learning-finished',state=>{
-   const record=ownedRun(state,caller,missionId),review=record.learningReview;if(!review||review.id!==claim.review.id||review.status!=='running')return {changed:false,value:review??claim.review};review.finishedAt=new Date().toISOString();
-   if(error||!outcomes||Date.now()>=Date.parse(review.expiresAt)){review.status='failed';review.error=error??'Learning for all agents did not finish in time.';}
-   else{review.status='completed';review.outcomes=outcomes;review.successCount=outcomes.success.length;review.failureCount=outcomes.failure.length;review.repositoryDigest=digest(outcomes);}return {value:review};
-  });
+  const finish=async()=>{
+   let outcomes:BroadLearningReview['outcomes'],error:string|undefined;
+   try{await saveOutcomes(caller.subject,missionId);outcomes=await withAgentLearningScope('a1',()=>readLearningScope(repository(),'a1','all-agents',AbortSignal.timeout(75000)));}catch(failure){error=safeFailure(failure).message;}
+   return atomic('conductor-learning-finished',state=>{
+    const record=ownedRun(state,caller,missionId),review=record.learningReview;if(!review||review.id!==claim.review.id||review.status!=='running')return {changed:false,value:review??claim.review};review.finishedAt=new Date().toISOString();
+    if(error||!outcomes||Date.now()>=Date.parse(review.expiresAt)){review.status='failed';review.error=error??'Learning for all agents did not finish in time.';}
+    else{review.status='completed';review.outcomes=outcomes;review.successCount=outcomes.success.length;review.failureCount=outcomes.failure.length;review.repositoryDigest=digest(outcomes);}return {value:review};
+   });
+  };
+  if(!defer)return finish();
+  const done:{review?:BroadLearningReview}={};await defer(async()=>{done.review=await finish();});return done.review??claim.review;
  },async conductorLearningStatus(caller:Caller,missionId:string){return broadLearningStatus(ownedRun((await journal.head()).state,caller,missionId));}
 };}

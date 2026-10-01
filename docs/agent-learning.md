@@ -12,6 +12,8 @@ Their outcomes are still recorded in the journal as pending learning, including 
 
 A mission ends when it completes, fails, is cancelled, or is concluded or reconciled by its owner. Right after that final save, TraceGrid saves the mission's pending outcomes, that user's pending intake and source-recovery outcomes, and any outcomes still waiting from that user's earlier ended missions. It then reads every agent's Success and Failure tables in full and records the review with the mission. Outcomes of missions still under way wait for their own end.
 
+The review is claimed before TraceGrid replies to the step that ended the mission, and the saving and reading run after that reply is sent. Learning therefore never delays the mission's last step or the Cancel button, and the Mission Console keeps refreshing until learning finishes. Where the host cannot keep work running after a reply, as in tests and scripts, learning runs before the reply instead.
+
 The learning storage accepts intake outcomes from a mission handler only after one of that user's missions has ended. If saving or reading fails, the review is recorded as failed and the Mission Console offers Retry learning. The mission result, evidence and workspace reset are already saved and do not change.
 
 ## Storage and methodology identity

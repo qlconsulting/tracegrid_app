@@ -36,7 +36,7 @@ export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Missio
   },[runId,refresh,accept]);
   useEffect(()=>{
     alive.current=true;let stopped=false;let timer:ReturnType<typeof setTimeout>|undefined;
-    const poll=async()=>{let again=true;try{const next=await refresh();again=next.execution==='running'||next.execution==='cancelling'&&!next.canReconcile&&next.run.status!=='indeterminate'||running.current;}catch(failure){if(!stopped)setError(failure instanceof Error?failure.message:'Live updates are temporarily unavailable.');}finally{if(!stopped&&again)timer=setTimeout(poll,3000);}};
+    const poll=async()=>{let again=true;try{const next=await refresh();again=next.execution==='running'||next.execution==='cancelling'&&!next.canReconcile&&next.run.status!=='indeterminate'||next.learning?.status==='running'||running.current;}catch(failure){if(!stopped)setError(failure instanceof Error?failure.message:'Live updates are temporarily unavailable.');}finally{if(!stopped&&again)timer=setTimeout(poll,3000);}};
     const changed=()=>{void refresh().catch(failure=>setError(failure.message));};window.addEventListener('tracegrid-mission-updated',changed);
     void poll();return()=>{stopped=true;alive.current=false;clearTimeout(timer);window.removeEventListener('tracegrid-mission-updated',changed);};
   },[refresh,driving,view?.execution]);

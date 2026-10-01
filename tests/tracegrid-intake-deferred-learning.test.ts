@@ -82,6 +82,25 @@ test('the user\'s ended mission saves the intake outcome, then runs learning for
   assert.equal((await withConductorScope<BroadLearningReview>(caller, () => db.store.conductorReviewLearning(caller, ended))).id, review.id, 'a completed post-mission review is not repeated');
 });
 
+test('post-mission learning is claimed before the reply and does its work after the reply', async () => {
+  const db = database();
+  await db.store.runCognitive('a1', `intake:${randomUUID()}`, method(), administrator, async () => ({ ok: true }));
+  const caller = traceGridCaller(administrator), ended = `mission-${randomUUID()}`;
+  seedRuns(db, [endedMission(ended, caller)]);
+  let afterReply: (() => Promise<unknown>) | undefined;
+  const reply = await withConductorScope<BroadLearningReview>(caller, () => db.store.conductorReviewLearning(caller, ended, false, async (work: () => Promise<unknown>) => { afterReply = work; }));
+  assert.equal(reply.status, 'running', 'the reply shows learning running');
+  assert.deepEqual(db.learning.reads, [], 'no learning table is read before the reply');
+  assert.equal(db.learning.entries.length, 0, 'no outcome is saved before the reply');
+  assert.equal((await withConductorScope<BroadLearningReview>(caller, () => db.store.conductorReviewLearning(caller, ended))).id, reply.id, 'the claimed review is not started twice');
+
+  await withConductorScope(caller, () => afterReply!());
+  const saved = db.state.conductorRuns?.find(record => record.run.id === ended)?.learningReview;
+  assert.equal(saved?.status, 'completed');
+  assert.equal(saved?.id, reply.id);
+  assert(db.learning.entries.some(entry => entry.method.family === 'intake:review'), 'outcomes are saved after the reply');
+});
+
 test('an intake outcome belongs to its own user and is published only after that user\'s mission has ended', () => {
   const state = seedCommit().state;
   state.cognitiveRuns = [intakeRun('mine', 'owner', 'intake:1'), intakeRun('theirs', 'someone-else', 'intake:2')];
