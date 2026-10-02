@@ -1,0 +1,7 @@
+[functions."mission-step-background"]
+  node_bundler = "esbuild"
+  included_files = ["data/**", "lib/tracegrid/governance/packages/**", "lib/tracegrid/governance/execution-v1.json", "docs/governance/**", "lib/tracegrid/vader/*.txt"]
+
+[functions."intake-step-background"]
+  node_bundler = "esbuild"
+  included_files = ["data/**", "lib/tracegrid/governance/packages/**", "lib/tracegrid/governance/execution-v1.json", "docs/governance/**", "lib/tracegrid/vader/*.txt"]

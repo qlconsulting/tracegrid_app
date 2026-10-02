@@ -1,5 +1,3 @@
-import { takeTeableSlot } from '@/lib/tracegrid/runtime/teable-budget';
-
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
@@ -18,8 +16,6 @@ export function getConfig() {
 
 export async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
   const { baseUrl, token } = getConfig();
-  // Same 8/sec bucket as the native storage reader. A mission must not burst past it.
-  await takeTeableSlot();
   const { method = 'GET', body, params } = options;
 
   let url = `${baseUrl}/api${endpoint}`;

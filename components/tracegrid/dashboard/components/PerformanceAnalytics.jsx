@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React from 'react';
 import ReactECharts from 'echarts-for-react';
 import * as FiIcons from '../common/icons';
 import SafeIcon from '../common/SafeIcon';
@@ -82,44 +82,38 @@ const option = {
     }
   }]
 };
-const chartStyle = {
-  height: 190,
-  width: '100%'
-};
 function PerformanceAnalytics({
   series = [], total=0, sourceCount=0, sourceCategories=0,
   connection = 'disconnected'
 }) {
   const isLoading = connection === 'connecting';
   const hasData = connection === 'connected' && series.some(point=>point.value>0);
-  const chartOption = useMemo(() => {
-    const chartData = hasData ? series : [{
-      time: '--',
-      value: 0
-    }];
-    return {
-      ...option,
-      xAxis: {
-        ...option.xAxis,
-        data: chartData.map(point => point.time)
-      },
-      yAxis: {
-        ...option.yAxis,
-        min: 0
-      },
-      series: [{
-        ...option.series[0],
-        data: chartData.map(point => point.value)
-      }]
-    };
-  }, [hasData, series]);
+  const chartData = hasData ? series : [{
+    time: '--',
+    value: 0
+  }];
+  const chartOption = {
+    ...option,
+    xAxis: {
+      ...option.xAxis,
+      data: chartData.map(point => point.time)
+    },
+    yAxis: {
+      ...option.yAxis,
+      min: 0
+    },
+    series: [{
+      ...option.series[0],
+      data: chartData.map(point => point.value)
+    }]
+  };
   return <Panel title="Total Performance" eyebrow="EVIDENCE COLLECTED · 24 UTC HOURS" className="performance-panel">
       <div className="total-row">
         <div><strong>{isLoading ? '--' : total.toLocaleString()}</strong><span>evidence records collected</span></div>
         <span className="up">{isLoading ? 'RESOLVING' : '--'}</span>
       </div>
       <div className="chart-zero-state">
-        <ReactECharts option={chartOption} style={chartStyle} className="!h-[190px]" />
+        <ReactECharts option={chartOption} className="!h-[190px]" />
         {!hasData && <span>{isLoading ? 'Connecting telemetry...' : 'Waiting for data...'}</span>}
       </div>
       <div className="diversity">
@@ -131,4 +125,4 @@ function PerformanceAnalytics({
       </div>
     </Panel>;
 }
-export default memo(PerformanceAnalytics);
+export default PerformanceAnalytics;

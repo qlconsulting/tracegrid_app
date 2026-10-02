@@ -8,7 +8,7 @@ const hashes={
  'lib/tracegrid/chat/credit-response.ts':'b13e71c0cf1ae74691e689556b84e0359719a87bc9c237b9b546cbdf10112105',
  'lib/tracegrid/intake/accounting-guide.ts':'2c4889c7094416b32ba551479483bfc7c0b37539e297006a66dc97ccbe501cc0',
  'lib/tracegrid/chat/context-tools.ts':'99ef66568c90e393ad843fb3e0bff51e0125406e87912db40202d37cd34938c5',
- 'docs/governance/intake-context-lock.md':'6900d35b8ad17a1c2287e624a86cd3c3e8c098e81ea20579007eae11859d473f',
+ 'docs/governance/intake-context-lock.md':'f84cb1859989febf73736b9d593dc438bc2b8e0efd28ace95641afe3f7c56d2e',
 };
 const source=(path:string)=>readFileSync(path,'utf8');
 test('complete intake, inactive defaults and bounded chat tools remain owner-hash-locked',()=>{
@@ -17,7 +17,7 @@ test('complete intake, inactive defaults and bounded chat tools remain owner-has
 });
 test('every generation boundary and both chats keep complete context accounting and credit model selection',()=>{
  const ai=source('lib/tracegrid/ai.ts'),clients=source('lib/tracegrid/conductor/clients.ts');
- assert.match(ai,/models\.filter\(model => model\.isInstance\)/);assert.match(ai,/await getCreditModel\(context\.preview \? 'sm' : undefined\)/);assert.match(ai,/qolabaIntakeResponse/);assert.match(ai,/intakeChannel==='source'\?intakeSourcePage/);assert.match(ai,/scope:'intake'/);assert.match(source('lib/tracegrid/intake/service.ts'),/preview:phase==='cues'/);assert.match(ai,/creditResponse\([\s\S]*context:reviewContext/);assert.match(ai,/COMPLETE PROVIDED INTAKE[\s\S]*contextJson\(mission\)/);assert.match(ai,/context\.chat\?contextToolkit/);
+ assert.match(ai,/models\.filter\(model => model\.isInstance\)/);assert.match(ai,/await getCreditModel\(context\.preview \? 'sm' : undefined\)/);assert.match(ai,/scope:'intake'/);assert.match(source('lib/tracegrid/intake/service.ts'),/preview:phase==='cues'/);assert.match(ai,/creditResponse\([\s\S]*context:reviewContext/);assert.match(ai,/COMPLETE PROVIDED INTAKE[\s\S]*contextJson\(mission\)/);assert.match(ai,/context\.chat\?contextToolkit/);
  assert.match(clients,/await getCreditModel\(\)/);assert.match(clients,/intakeContext:intakeContextIndex\(intakeContext\(context\.mission/);assert.match(clients,/creditResponse\([\s\S]*context:accounting/);assert.match(clients,/contextJson\(\{agent:context\.agent[\s\S]*missionConstraints:context\.mission/);assert.match(clients,/phase==='plan-review'/);assert.match(clients,/contextToolkit/);
  assert.match(source('lib/tracegrid/intelligence-types.ts'),/emptyMission:Mission = emptyIntake\(\)/);
  assert.match(source('lib/tracegrid/intake/service.ts'),/chat:operation==='review'&&phase==='review'/);

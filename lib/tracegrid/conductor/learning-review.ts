@@ -5,14 +5,13 @@ import { POST_MISSION_LEARNING, readLearningScope, type LearningEntry, type Lear
 import { digest } from '../runtime/validation';
 import { RuntimeFailure } from '../runtime/contracts';
 import { safeFailure } from '../runtime/sanitize';
-import { contradictionMethodNoteForMission } from '../intelligence/contradiction-learning';
 import { ownedRun } from './store';
 import { withAgentLearningScope } from './scope';
 import type { Caller, StoredRun } from './contracts';
-export type BroadLearningReview={id:string;planDigest:string;scope:'all-agents';afterMission?:true;status:'running'|'completed'|'failed'|'cancelled';startedAt:string;expiresAt:string;finishedAt?:string;successCount?:number;failureCount?:number;repositoryDigest?:string;contradictionNote?:string;outcomes?:{success:LearningEntry[];failure:LearningEntry[]};error?:string;previous?:{id:string;planDigest:string;status:string;startedAt:string;finishedAt?:string;error?:string}[]};
+export type BroadLearningReview={id:string;planDigest:string;scope:'all-agents';afterMission?:true;status:'running'|'completed'|'failed'|'cancelled';startedAt:string;expiresAt:string;finishedAt?:string;successCount?:number;failureCount?:number;repositoryDigest?:string;outcomes?:{success:LearningEntry[];failure:LearningEntry[]};error?:string;previous?:{id:string;planDigest:string;status:string;startedAt:string;finishedAt?:string;error?:string}[]};
 export function broadLearningStatus(record:StoredRun){
  const review=record.learningReview;if(!review&&!record.workflow?.learningPolicy)return {status:'legacy' as const};if(!review||!review.afterMission&&record.workflow?.learningPolicy)return {status:record.lifecycle?.ended?'pending' as const:'deferred' as const};
- const {outcomes:_outcomes,previous:_history,contradictionNote:_note,...status}=review;return {...status,status:review.status==='running'&&Date.now()>=Date.parse(review.expiresAt)?'indeterminate' as const:review.status};
+ const {outcomes:_outcomes,previous:_history,...status}=review;return {...status,status:review.status==='running'&&Date.now()>=Date.parse(review.expiresAt)?'indeterminate' as const:review.status};
 }
 export type Defer=(work:()=>Promise<unknown>)=>Promise<void>;
 type LearningRunner={conductorRecord(caller:Caller,id:string):Promise<StoredRun>;conductorReviewLearning(caller:Caller,id:string,retry?:boolean,defer?:Defer):Promise<BroadLearningReview>};
@@ -32,17 +31,10 @@ export function createConductorLearningStore(journal:Journal,atomic:AtomicStore,
    const startedAt=new Date().toISOString(),review:BroadLearningReview={id:randomUUID(),planDigest:record.workflow?.review?.digest??'',scope:'all-agents',afterMission:true,status:'running',startedAt,expiresAt:new Date(Date.now()+90000).toISOString(),...(previous?{previous:[...(previous.previous??[]),{id:previous.id,planDigest:previous.planDigest,status:expired?'indeterminate':previous.status,startedAt:previous.startedAt,finishedAt:previous.finishedAt,error:previous.error}]}:{})};record.learningReview=review;return {value:{acquired:true,review}};
   });if(!claim.acquired)return claim.review;
   const finish=async()=>{
-   let outcomes:BroadLearningReview['outcomes'],error:string|undefined,contradictionNote:string|undefined;
-   try{contradictionNote=await contradictionMethodNoteForMission(missionId);}catch{contradictionNote=undefined;}
-   try{
-    await saveOutcomes(caller.subject,missionId);
-    const repo=repository();
-    // Teable publication and the table read wait for the minute drain. In-memory reviews used by tests still read immediately.
-    outcomes=repo.deferredPublication?{success:[],failure:[]}:await withAgentLearningScope('a1',()=>readLearningScope(repo,'a1','all-agents',AbortSignal.timeout(75000)));
-   }catch(failure){error=safeFailure(failure).message;}
+   let outcomes:BroadLearningReview['outcomes'],error:string|undefined;
+   try{await saveOutcomes(caller.subject,missionId);outcomes=await withAgentLearningScope('a1',()=>readLearningScope(repository(),'a1','all-agents',AbortSignal.timeout(75000)));}catch(failure){error=safeFailure(failure).message;}
    return atomic('conductor-learning-finished',state=>{
     const record=ownedRun(state,caller,missionId),review=record.learningReview;if(!review||review.id!==claim.review.id||review.status!=='running')return {changed:false,value:review??claim.review};review.finishedAt=new Date().toISOString();
-    if(contradictionNote)review.contradictionNote=contradictionNote;
     if(error||!outcomes||Date.now()>=Date.parse(review.expiresAt)){review.status='failed';review.error=error??'Learning for all agents did not finish in time.';}
     else{review.status='completed';review.outcomes=outcomes;review.successCount=outcomes.success.length;review.failureCount=outcomes.failure.length;review.repositoryDigest=digest(outcomes);}return {value:review};
    });

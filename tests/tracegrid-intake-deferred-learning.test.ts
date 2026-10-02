@@ -98,8 +98,6 @@ test('post-mission learning is claimed before the reply and does its work after 
   const saved = db.state.conductorRuns?.find(record => record.run.id === ended)?.learningReview;
   assert.equal(saved?.status, 'completed');
   assert.equal(saved?.id, reply.id);
-  assert.match(saved?.contradictionNote ?? '', /pending baseline contradictions/);
-  assert.match(saved?.contradictionNote ?? '', /doctrinal directory were not changed/);
   assert(db.learning.entries.some(entry => entry.method.family === 'intake:review'), 'outcomes are saved after the reply');
 });
 
@@ -153,12 +151,8 @@ test('the learning storage boundary lets a mission handler save its user\'s inta
     state.conductorRuns = [missionRun('mission-boundary', caller.subject)];
     await assert.rejects(save, /limited to this caller/, 'a mission still under way cannot publish intake outcomes');
     state.conductorRuns = [missionRun('mission-boundary', caller.subject, true)];
-    const { resetDeferredTeableForTests } = await import('../lib/tracegrid/intelligence/deferred-teable');
-    resetDeferredTeableForTests();
     await save();
-    const { drainDeferredTeable } = await import('../lib/tracegrid/intelligence/deferred-teable');
-    await drainDeferredTeable();
-    assert.deepEqual(posts.filter(href => href.includes('/table/')).map(href => href.split('/table/')[1]), [`${tables.a1.success.id}/record`]);
+    assert.deepEqual(posts.map(href => href.split('/table/')[1]), [`${tables.a1.success.id}/record`]);
     state.cognitiveRuns = [intakeRun('mine', 'someone-else', 'intake:boundary')];
     await assert.rejects(save, /limited to this caller/, 'another user\'s intake outcome');
     assert.equal(posts.length, 1);
@@ -171,9 +165,7 @@ test('the learning storage boundary lets a mission handler save its user\'s inta
 test('every stage accepts the deferred receipt, and none of them carries learning into a prompt', async () => {
   const deferred = deferredLearningReview('a1', full());
   const notLearning = (error: Error) => !/learning/i.test(error.message);
-  const previousQolaba = process.env.QOLABA_API_KEY; delete process.env.QOLABA_API_KEY;
-  try { await generateIntakeReview(structuredClone(emptyMission), { review: deferred, configuration: {}, agents: [], evidence: [] }).then(() => undefined, (error: Error) => assert.ok(notLearning(error), `generation does not require a learning review: ${error.message}`)); }
-  finally { if (previousQolaba === undefined) delete process.env.QOLABA_API_KEY; else process.env.QOLABA_API_KEY = previousQolaba; }
+  await generateIntakeReview(structuredClone(emptyMission), { review: deferred, configuration: {}, agents: [], evidence: [] }).then(() => undefined, (error: Error) => assert.ok(notLearning(error), `generation does not require a learning review: ${error.message}`));
   const stage = (phase: 'plan' | 'validate' | 'qa') => conductorClients.generate(phase, {}, { review: deferred, configuration: {} } as unknown as Parameters<typeof conductorClients.generate>[2]);
   for (const phase of ['plan', 'validate', 'qa'] as const) await assert.rejects(stage(phase), notLearning, `${phase} accepts the deferred receipt`);
   const ai = readFileSync('lib/tracegrid/ai.ts', 'utf8'), clients = readFileSync('lib/tracegrid/conductor/clients.ts', 'utf8');

@@ -5,10 +5,8 @@ export function publicIntakeError(error:unknown,fallback='TraceGrid could not co
  if(error instanceof ApiResponseError&&error.status===401)return SESSION_REQUIRED_MESSAGE;
  const text=error instanceof Error?error.message:typeof error==='string'?error:'';
  if(text===SESSION_REQUIRED_MESSAGE)return text;
- if(text.startsWith('TraceGrid intelligence is unavailable right now. Your input is retained')||text.startsWith('TraceGrid intelligence rejected its credential. Your input is retained')||text.startsWith('TraceGrid could not complete source preparation.'))return text;
  if(text===INTAKE_RECOVERY_NOTICE)return INTAKE_RECOVERY_NOTICE;
  if(text===INTAKE_RELEASED_NOTICE)return 'The earlier review did not finish in time and was released. Your input is retained. Retry to start a new review.';
- if(/intelligence rejected its credential|model authorization failed \(HTTP (?:401|403)\)|Unable to load Teable AI models \((?:401|403)\)/.test(text))return 'TraceGrid intelligence rejected its credential. Your input is retained and no generation was started. An administrator must restore the intelligence credential before a model review can run.';
  if(/intelligence is starting up|intelligence models are currently unavailable|No TraceGrid intelligence model|intelligence is not configured/.test(text))return 'TraceGrid intelligence is unavailable right now. Your input is retained and no generation was started. Retry in a moment.';
  if(/Review related failures and save a substantive revision|This method has a documented failure/.test(text))return 'Intake preparation is blocked by an earlier recorded failure. Your input is retained. An administrator must review this preparation; repeated submissions will not resolve it.';
  if(text==='No saved review was found for this request. Your text is retained; retry the request to submit it.')return text;

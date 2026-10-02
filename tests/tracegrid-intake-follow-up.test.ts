@@ -4,8 +4,7 @@ import {randomUUID} from 'node:crypto';
 import Ajv from 'ajv';
 import {emptyMission,type Mission} from '../lib/tracegrid/intelligence-types';
 import {deterministicReadiness,READINESS_METHOD} from '../lib/tracegrid/intake/readiness';
-import {groundQualification,intakeInputDescriptors} from '../lib/tracegrid/intake/qualification';
-import {applyChatPrefill} from '../lib/tracegrid/intake/chat-prefill';
+import {intakeInputDescriptors} from '../lib/tracegrid/intake/qualification';
 import {progressiveIntake} from '../lib/tracegrid/intake/progressive';
 import {humanDraftEdit,groundSourceReview} from '../lib/tracegrid/intake/prefill';
 import {prefillFields} from '../lib/tracegrid/intake/prefill-contracts';
@@ -36,31 +35,6 @@ test('same-day timing and the Iran subject are inferred across authored descript
    assert.equal(result.descriptors.where?.value,'Iran / Global');assert.equal(result.descriptors.where?.quote,'Iran');assert.equal(result.descriptors.when?.quote,time);assert.equal(result.descriptors.why,null);
    assert.equal(input.startDate,'');assert.equal(input.endDate,'');
   }
- }
-});
-test('a time phrase before the topic stays timing, and paired media wording selects both public groups',()=>{
- const cases=[
-  ['I want to know any new updates as of today on the war in Iran from all social and traditional media outlets.','Iran','war in Iran','today',true],
-  ['What are the latest updates as of today on the war in Iran?','Iran','war in Iran','today',false],
-  ['I need news of this week about the conflict in Ukraine.','Ukraine','conflict in Ukraine','this week',false],
-  ['Please show me any new reports during this month regarding the war in France.','France','war in France','this month',false],
-  ['We would like to hear updates as of yesterday surrounding the conflict in Canada from social and traditional media outlets.','Canada','conflict in Canada','yesterday',true],
- ] as const;
- for(const [description,who,what,when,media] of cases){
-  const input:Mission={...structuredClone(emptyMission),intake:{axiomEnabled:false,draft:description}};
-  const result=deterministicReadiness(input);
-  assert.equal(result.ready,true,description+JSON.stringify(result.descriptors));
-  assert.equal(result.descriptors.who?.value,who,description);
-  assert.equal(result.descriptors.what?.value,what,description);
-  assert.equal(result.descriptors.where?.value,`${who} / Global`,description);
-  assert.equal(result.descriptors.when?.value,when,description);
-  assert.equal(result.descriptors.why,null,description);
-  if(!media)continue;
-  const filled=applyChatPrefill(input,groundQualification({descriptors:{who:null,what:null,when:null,where:null,why:null},objective:description,objectiveQuote:description,answer:'',chatUpdates:{suggestions:{}}},input).chatUpdates);
-  const sources=filled.sourceScope?.sources??[];
-  for(const id of ['facebook','x','tiktok','us-media','foreign-media','media-journals'])assert.ok(sources.includes(id),`${description} ${id}`);
-  for(const id of ['whatsapp','signal','discord','telegram','wechat'])assert.equal(sources.includes(id),false,`${description} ${id}`);
-  assert.ok(filled.focus?.includes('News')&&filled.focus?.includes('Social Media'),description);
  }
 });
 test('country subjects remain requested context and human cue clears remain final',()=>{

@@ -1,7 +1,15 @@
+import { updateRecords } from '@/lib/teable';
 import { countriesInReference } from './command-source-reference';
-import { stageOperationalContradiction } from './intelligence/contradictions';
-import { COUNTRY_PMESII, COUNTRY_PMESII_TABLE, type CountryPmesii } from './country-pmesii';
+import { COUNTRY_PMESII, COUNTRY_PMESII_TABLE, readCountryPmesii, type CountryPmesii } from './country-pmesii';
 import { WEG_REGISTRY_PATH, wegSystemsNamedIn, type WegSystem } from './weg-baseline';
+
+const fields = {
+  assessment: 'fld5whfbz8bswQZbF8e',
+  previous: 'fldpkWQEU6X0e52Y7l4',
+  reviewed: 'fldPaOAqc7PMymAhKh4',
+  status: 'fldXHaV3ag3M2Bg3gfp',
+  origin: 'fldPnUigtv3AX4sChz3',
+} as const;
 
 export type WegPmesiiCitation = { registry: typeof WEG_REGISTRY_PATH; key: string; page: number; publishedRange: string | null };
 
@@ -92,19 +100,24 @@ export function wegMilitaryCrosswalk(text: string, rows: readonly CountryPmesii[
   };
 }
 
-/** A cited WEG patch is staged for review. The cached Military assessment stays the mission baseline. */
+/** Writes the Military Capabilities assessment when a cited patch exists. Tests never touch the live table. */
 export async function applyWegPmesiiPatch(text: string, now = new Date()): Promise<{ updated: number; country: string }> {
-  const patch = wegPmesiiPatch(text);
+  if (process.env.NODE_TEST_CONTEXT) return { updated: 0, country: '' };
+  const saved = await readCountryPmesii();
+  const patch = wegPmesiiPatch(text, saved);
   if (!patch) return { updated: 0, country: '' };
-  const row = COUNTRY_PMESII.find(item => item.key === patch.military.key);
-  stageOperationalContradiction({
-    targetTable: 'Country PMESII-PT',
-    fieldKey: patch.military.key,
-    existingBaseline: row?.assessment ?? '',
-    proposedValue: patch.military.assessment,
-    sourceAgent: 'a9',
-    taskId: 'weg-baseline',
-    observedAt: now.toISOString(),
-  });
-  return { updated: 0, country: '' };
+  const row = saved.find(item => item.key === patch.military.key && item.id);
+  if (!row?.id) return { updated: 0, country: patch.country };
+  const current = row.assessment.trim();
+  await updateRecords(COUNTRY_PMESII_TABLE, [{
+    id: row.id,
+    fields: {
+      [fields.assessment]: patch.military.assessment,
+      [fields.previous]: current && current !== patch.military.assessment ? current.slice(0, 700) : row.previous,
+      [fields.reviewed]: `${now.toISOString()} current`,
+      [fields.status]: 'current',
+      [fields.origin]: 'mission',
+    },
+  }]);
+  return { updated: 1, country: patch.country };
 }

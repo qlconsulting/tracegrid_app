@@ -1,8 +1,5 @@
 import { READINESS_METHOD } from './readiness';
-import { OFFLINE_INTAKE_METHOD, intelligenceUnavailable } from './offline-intake';
 import { latestChatText } from './chat-prefill';
-import { currentSourcePreview, progressiveIntake } from './progressive';
-import { groundSourceReview } from './prefill';
 import { IntakeContextError, INTAKE_REFERENCE_RESPONSE_CONTRACT } from '../governance/intake-context';
 import { missionWithGeneratedPrompt,acceptedRefinementDraft,refinementDigest } from './refinement';
 import 'server-only';
@@ -18,17 +15,12 @@ import type { PromptArtifact, Qualification, StoredIntakeOperation } from './con
 import { executionRequestText,groundQualification,missionRequestText, sourceText } from './qualification';
 import { applyChatPrefill,requestSuggestionText } from './chat-prefill';
 import { preparedIntakeDigest } from './receipt';
-import { prefillFields, SOURCE_REVIEW_CONTRACT_VERSION, INTAKE_REVIEW_CONTRACT_VERSION, type SourceReview } from './prefill-contracts';
+import { SOURCE_REVIEW_CONTRACT_VERSION, INTAKE_REVIEW_CONTRACT_VERSION, type SourceReview } from './prefill-contracts';
 import { INTAKE_GENERATION_ADAPTER, INTAKE_REPAIRED_FAILURES } from './generation-response';
 import { currentSearchHintsSchema } from '../search-hints';
 import { digest } from '../runtime/validation';
 import { preparationSnapshot } from './store';
 const LANE_BUSY=/^This agent has an unfinished generation/,LANE_POLL_MS=2000;
-const OFFLINE_ANSWER='TraceGrid intelligence did not run. This reading uses your words and quoted source text only. No evidence was collected.';
-const emptyCues=()=>({who:null,what:null,when:null,where:null,why:null});
-function intelligenceDown(error:unknown){const failure=safeFailure(error);return failure.code==='not_configured'&&intelligenceUnavailable(failure.message);}
-function offlineQualification(mission:Mission,cues:boolean){const grounded=groundQualification({descriptors:emptyCues(),objective:null,objectiveQuote:null,answer:OFFLINE_ANSWER,chatUpdates:{suggestions:{}}},mission);return cues?{...grounded,ready:false}:grounded;}
-function offlineSourceReview(mission:Mission){const preview=currentSourcePreview(progressiveIntake(mission));return groundSourceReview({summary:'Quoted local reading only. TraceGrid intelligence did not run, so this is not a model review and it does not validate the source.',descriptors:preview?.descriptors??emptyCues(),suggestions:preview?.suggestions??Object.fromEntries(prefillFields.map(field=>[field,null]))},mission);}
 export function createIntakeService(store:ReturnType<typeof createDurableStore>,clients:{review:(mission:Mission,context:GenerationContext)=>Promise<Qualification>;prompt:(mission:Mission,qualification:Qualification,context:GenerationContext)=>Promise<PromptArtifact>;sourceReview?:(mission:Mission,context:GenerationContext)=>Promise<SourceReview>}={review:generateIntakeReview,prompt:generateAxiomPrompt,sourceReview:generateSourceReview}){
  async function begin(actor:Identity,id:string,operation:StoredIntakeOperation['operation'],mission:Mission){
   const hints=currentSearchHintsSchema.safeParse(mission);if(!hints.success)throw new RuntimeFailure('invalid_arguments',hints.error.issues[0].message,400);
@@ -53,7 +45,7 @@ export function createIntakeService(store:ReturnType<typeof createDurableStore>,
     // A busy lane is refused before any run is recorded, so waiting and reserving again never repeats a generation.
     for(const deadline=Date.now()+(options.laneWaitMs??0);;){try{return await reserve();}catch(error){if(!(error instanceof RuntimeFailure&&error.code==='task_busy'&&LANE_BUSY.test(error.message))||Date.now()+LANE_POLL_MS>deadline)throw error;await new Promise(resolve=>setTimeout(resolve,LANE_POLL_MS));}}
    };
-   if(operation==='source-review'){try{record.sourceReview=await cognitive('source-review',context=>(clients.sourceReview??generateSourceReview)(mission,context));}catch(error){if(!intelligenceDown(error))throw error;record.sourceReview=offlineSourceReview(mission);record.readinessMethod=OFFLINE_INTAKE_METHOD;}}
+   if(operation==='source-review')record.sourceReview=await cognitive('source-review',context=>(clients.sourceReview??generateSourceReview)(mission,context));
    else {
     // A pending chat turn may revise or clear existing suggestions; interpret it before qualifying a prompt.
     const pendingConversation=Boolean(mission.intake?.draft?.trim())||mission.intake?.messages?.at(-1)?.role==='user';
@@ -61,7 +53,7 @@ export function createIntakeService(store:ReturnType<typeof createDurableStore>,
     const deterministic=grounded?setup.readiness:undefined;
     if(grounded)record.readinessMethod=READINESS_METHOD;
     if(deterministic?.ready)record.qualification=deterministic;
-    else try{record.qualification=setup.review??await cognitive(operation==='cues'?'cues':'review',context=>clients.review(mission,context));}catch(error){if(operation!=='review'&&operation!=='cues'||!intelligenceDown(error))throw error;record.qualification=offlineQualification(mission,operation==='cues');record.readinessMethod=OFFLINE_INTAKE_METHOD;}
+    else record.qualification=setup.review??await cognitive(operation==='cues'?'cues':'review',context=>clients.review(mission,context));
     let prepared=applyChatPrefill(mission,record.qualification.chatUpdates);
     if(prepared!==mission){
      const {descriptors,objective,objectiveQuote,answer,chatUpdates}=record.qualification;

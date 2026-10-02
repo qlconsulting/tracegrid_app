@@ -133,12 +133,6 @@ The live request "I want an update on the current War in Iran as of today from t
 
 This approval restores Who as the named country, What as the war or conflict topic after the media clause is removed, and Where as that country plus Global when the topic is a war or conflict. The quote remains the country words in the request. Why stays empty. No unnamed party is added. A named platform selects only that platform. Otherwise "social media" selects every public social platform, and traditional, mainstream, or news reporting selects the news-media categories. Private channels stay unselected. Collection focus receives News and Social Media from the same wording. Human clears still win. The question-cue, coherence, qualification, and suggestion-completion hashes are updated with this request.
 
-## Owner-requested intelligence outage and media wording — 2026-10-02
-
-Quintin showed the live request “I want to know any new updates as of today on the war in Iran from all social and traditional media outlets.” Source review and request review both stopped. He directed a general repair, with permission to alter governed logic, so this wording and the same class of failure do not recur.
-
-The intelligence credential was rejected by the model catalog. A rejected credential on the later completion call is the same failure. That rejection is stable, so intake now keeps a quoted local reading and tries the model again on the next attempt. The model catalog is not cached after a rejection. The governed cue change is the request shape: “I want to know any new updates … on …” is the same information request as “I want updates on …”. The same shape is recognized as human intent, including “any new reports” and “would like to hear updates”. A time phrase between that request and the topic, such as “as of today on”, “of this week about”, or “during this month regarding”, stays When. It does not become What. “social and traditional media” selects both public social platforms and traditional news categories. Private channels stay unselected. Who, What, Where and When stay literal quotations. Why stays empty. No model output becomes evidence.
-
 ## Non-goals
 
 The lock does not:

@@ -6,6 +6,7 @@ const previewBuild = process.env.TEABLE_PREVIEW === '1' && existsSync('./.teable
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  experimental: { serverActions: { bodySizeLimit: '24mb' } },
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -16,10 +17,6 @@ const nextConfig = {
   allowedDevOrigins: ['**.*'],
   logging: {
     browserToTerminal: 'error',
-  },
-  experimental: {
-    serverActions: { bodySizeLimit: '24mb' },
-    optimizePackageImports: ['echarts', 'echarts-for-react', 'framer-motion', 'react-globe.gl', 'three'],
   },
   env: {
     NEXT_PUBLIC_TEABLE_PREVIEW: previewBuild ? '1' : '0',

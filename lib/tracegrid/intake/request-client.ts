@@ -1,4 +1,3 @@
-import { OFFLINE_INTAKE_METHOD } from './offline-intake';
 import type { Mission } from '../intelligence-types';
 import { qualificationSchema, promptArtifactSchema, type StoredIntakeOperation } from './contracts';
 import { sourceReviewSchema } from './prefill-contracts';
@@ -46,7 +45,7 @@ export function createIntakePreparer(dependencies: {
       let entry = entries.get(key);
       let shouldSubmit = !entry;
       // A new attempt gets a new identity. The server still returns a live reservation for identical inputs instead of starting a second one.
-      if (entry?.result && newAttempt && (entry.result.status !== 'completed' || entry.result.readinessMethod === OFFLINE_INTAKE_METHOD)) { entry = undefined; shouldSubmit = true; }
+      if (entry?.result && entry.result.status !== 'completed' && newAttempt) { entry = undefined; shouldSubmit = true; }
       if (!entry) { entry = { id: (dependencies.uuid ?? (() => crypto.randomUUID()))() }; entries.set(key, entry); }
       else if (entry.confirmedMissing && newAttempt) shouldSubmit = true;
       if (!shouldSubmit && ['completed', 'blocked'].includes(entry.result?.status ?? '')) return entry.result!;

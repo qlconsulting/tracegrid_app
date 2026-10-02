@@ -14,7 +14,7 @@ test('the build hides provider secrets and keeps the TraceGrid connection settin
 });
 
 test('sourcing the build setup removes a provider secret from the same shell and still runs the worker build', () => {
-  const build = JSON.parse(readFileSync('package.json', 'utf8')).scripts['build:next'] as string;
+  const build = JSON.parse(readFileSync('package.json', 'utf8')).scripts.build as string;
   assert.match(build, /scripts\/build-mission-worker\.mjs/);
   const output = execFileSync('sh', ['-c', '. ./scripts/netlify-build-env.sh; printf "secret:%s token:%s\\n" "${RTRVR_API_KEY-gone}" "${TEABLE_APP_TOKEN-gone}"'], {
     env: { ...process.env, RTRVR_API_KEY: 'should-not-remain', TEABLE_APP_TOKEN: 'kept-token' },

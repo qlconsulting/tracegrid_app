@@ -16,7 +16,6 @@ import { ApiResponseError } from '../lib/tracegrid/api-response';
 import { RecoverableSourceError } from '../lib/tracegrid/source-retrieval/direct';
 import { createNativeSourceRetrievalService } from '../lib/tracegrid/source-retrieval/native-service';
 import { publicRetrievalNotice } from '../lib/tracegrid/intake/public-status';
-import { OFFLINE_INTAKE_METHOD } from '../lib/tracegrid/intake/offline-intake';
 import { intakeContext, assertContextReview } from '../lib/tracegrid/governance/intake-context';
 import { intakeAccountingGuide } from '../lib/tracegrid/intake/accounting-guide';
 import { creditResponse } from '../lib/tracegrid/chat/credit-response';
@@ -60,19 +59,12 @@ test('unknown intake outcomes are never replayed; an explicit new attempt gets i
  const retry=randomUUID(),second=await service.prepare(administrator,retry,'review',draft());assert.equal(second.id,retry);assert.equal(calls,2);
  assert.equal(db.state.intakeOperations!.find(item=>item.id===id)!.status,'indeterminate');assert.equal(db.state.intakeOperations!.find(item=>item.id===id)!.error,'Controlled uncertain request');
 });
-test('a failure before any generation still grounds the request, and a later attempt can use the model',async()=>{
+test('a failure before any generation is retryable and a completed result is reused',async()=>{
  const db=nativeIntakeFixture();let calls=0;
- const request='I want to know any new updates as of today on the war in Iran from all social and traditional media outlets.';
- const mission=():Mission=>({...structuredClone(emptyMission),intake:{axiomEnabled:false,draft:request}});
- const service=createIntakeService(db.store,{review:async(m)=>{calls++;if(calls===1)throw new RuntimeFailure('not_configured','TraceGrid intelligence rejected its credential. No generation was started.',401);return qualification(m);},prompt:async()=>{throw new RuntimeFailure('not_configured','TraceGrid intelligence rejected its credential. No generation was started.',401);},sourceReview:async()=>{calls++;throw new RuntimeFailure('not_configured','TraceGrid intelligence is starting up. Please try again shortly.',503);}});
- const first=await service.prepare(administrator,randomUUID(),'review',mission());assert.equal(first.status,'completed',first.error);assert.equal(first.readinessMethod,OFFLINE_INTAKE_METHOD);assert.equal(first.qualification?.ready,true);assert.equal(first.qualification?.descriptors.what?.value,'war in Iran');assert.equal(first.qualification?.descriptors.when?.value,'today');assert.equal(first.qualification?.descriptors.why,null);assert.equal(calls,1);
- const second=await service.prepare(administrator,randomUUID(),'review',mission());assert.equal(second.status,'completed',second.error);assert.notEqual(second.id,first.id);assert.equal(second.readinessMethod,undefined);assert.equal(calls,2);
- assert.equal((await service.prepare(administrator,randomUUID(),'review',mission())).id,second.id);assert.equal(calls,2);
- const source={...structuredClone(emptyMission),supportingMaterial:'Reuters reports additional US deployments toward the Middle East as oil prices rise.'};
- const reviewed=await service.prepare(administrator,randomUUID(),'source-review',source);assert.equal(reviewed.status,'completed',reviewed.error);assert.equal(reviewed.readinessMethod,OFFLINE_INTAKE_METHOD);assert.match(reviewed.sourceReview?.summary??'',/did not run/);assert.equal(calls,3);
- const again=await service.prepare(administrator,randomUUID(),'source-review',source);assert.notEqual(again.id,reviewed.id);assert.equal(again.readinessMethod,OFFLINE_INTAKE_METHOD);assert.equal(calls,4);
- const prompted={...mission(),intake:{axiomEnabled:true,draft:request}};
- const promptResult=await service.prepare(administrator,randomUUID(),'prompt',prompted);assert.equal(promptResult.status,'blocked');assert.match(promptResult.error??'',/rejected its credential/);
+ const service=createIntakeService(db.store,{review:async(m)=>{calls++;if(calls===1)throw new RuntimeFailure('not_configured','TraceGrid intelligence is starting up. Please try again shortly.',503);return qualification(m);},prompt:async()=>prompt});
+ const first=await service.prepare(administrator,randomUUID(),'review',draft());assert.equal(first.status,'blocked');
+ const second=await service.prepare(administrator,randomUUID(),'review',draft());assert.equal(second.status,'completed');assert.equal(calls,2);
+ assert.equal((await service.prepare(administrator,randomUUID(),'review',draft())).id,second.id);assert.equal(calls,2);
 });
 
 test('mission execution and unreserved cognitive calls still enforce failed procedures',async()=>{
@@ -121,15 +113,6 @@ test('uncertain browser responses reconcile by GET before a second submission',a
  const client=createIntakePreparer({uuid:()=>id,polls:0,submit:async()=>{posts++;throw new Error('Connection lost');},read:async requested=>{gets++;assert.equal(requested,id);return failureResult(id,'completed');}});
  await assert.rejects(()=>client.prepare('review-key','review',mission,true),/Connection lost/);assert.equal(client.outcome('review-key'),'unconfirmed');
  assert.equal((await client.prepare('review-key','review',mission,true)).status,'completed');assert.equal(posts,1);assert.equal(gets,1);
-});
-
-test('an offline reading is sent again when the person retries, while a model review stays saved',async()=>{
- const ids=[randomUUID(),randomUUID()];let posts=0;
- const offline={...failureResult(ids[0],'completed'),readinessMethod:OFFLINE_INTAKE_METHOD};
- const client=createIntakePreparer({uuid:()=>ids[posts],polls:0,submit:async()=>{const record=posts===0?offline:failureResult(ids[1],'completed');posts++;return record;},read:async()=>{throw Error('No pending lookup');}});
- assert.equal((await client.prepare('key','review',draft(),true)).readinessMethod,OFFLINE_INTAKE_METHOD);
- assert.equal((await client.prepare('key','review',draft(),true)).id,ids[1]);assert.equal(posts,2);
- assert.equal((await client.prepare('key','review',draft(),true)).id,ids[1]);assert.equal(posts,2);
 });
 
 test('a blocked review can be retried explicitly without duplicating the original ID or chat text',async()=>{

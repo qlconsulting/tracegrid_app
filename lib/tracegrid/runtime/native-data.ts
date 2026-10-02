@@ -2,14 +2,15 @@ import "server-only";
 import { getConfig } from "@/lib/request";
 import { TRACEGRID_BASE_ID } from "../access-policy";
 import { RuntimeFailure } from "./contracts";
-import { noteTeableRejection, resetTeableBudgetForTests, takeTeableSlot } from "./teable-budget";
 
 // The shipped request helper has no custom-header option. Its normal compressed
 // responses can lose encoding metadata in the managed transport. This narrowly
 // scoped adapter uses the same app credentials and requests plain JSON instead.
-// Both clients share an 8-call-per-second bucket. A rejected read waits and
-// tries again. A write is not sent again, because a repeated insert could
-// duplicate a commit. Live journal rows are refused below.
+// Teable allows 10 requests per second for this token, shared by every server
+// instance. The dashboard reads the workspace and the registry together, so one
+// instance stays near 5 per second. A rejected read waits and tries again. A
+// write is not sent again, because a repeated insert could duplicate a commit.
+const STORAGE_SPACING_MS = 200;
 const STORAGE_ATTEMPT_LIMIT = 4;
 const STORAGE_RETRY_BUDGET_MS = 12_000;
 const STORAGE_RETRY_CAP_MS = 4_000;
@@ -32,14 +33,13 @@ export function resetNativeStorageForTests() {
   nextStorageRequestAt = 0;
   storageCooldownUntil = 0;
   inflightReads.clear();
-  resetTeableBudgetForTests();
 }
 
 async function pace() {
-  const delay = Math.max(0, storageCooldownUntil - Date.now(), nextStorageRequestAt - Date.now());
+  const slot = Math.max(Date.now(), nextStorageRequestAt, storageCooldownUntil);
+  nextStorageRequestAt = slot + STORAGE_SPACING_MS;
+  const delay = slot - Date.now();
   if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
-  await takeTeableSlot();
-  nextStorageRequestAt = Date.now();
 }
 
 async function nativeRequest<T>(path: string, body?: unknown, method: "POST" | "DELETE" = "POST", retry = false): Promise<T> {
@@ -57,7 +57,6 @@ async function nativeRequest<T>(path: string, body?: unknown, method: "POST" | "
     if (response.status === 429) {
       const wait = storageRetryWait(response.headers.get("retry-after"), attempt);
       storageCooldownUntil = Math.max(storageCooldownUntil, Date.now() + wait);
-      noteTeableRejection(wait);
       if (retry && attempt + 1 < STORAGE_ATTEMPT_LIMIT && Date.now() - started < STORAGE_RETRY_BUDGET_MS) continue;
     }
     throw new RuntimeFailure("storage_unavailable", `Teable storage rejected the request (HTTP ${response.status}).`, 503);
@@ -82,10 +81,7 @@ export async function createLearningRecord(tableId: string, fields: Record<strin
   if (!/^tbl[a-zA-Z0-9]+$/.test(tableId)) throw new Error('Invalid learning table');
   return nativeRequest(`/table/${tableId}/record`, { fieldKeyType: 'id', records: [{ fields }] });
 }
-/** Live task telemetry belongs in the NoCodeBackend journal. This write remains only for isolated verification rows. */
 export async function createRuntimeRecord(fields: Record<string, unknown>) {
-  const key = String(fields.fldR06bQwcmpKsAWp2U ?? fields.Commit_Key ?? '');
-  if (!key.startsWith('verification-')) throw new RuntimeFailure('permission_denied', 'Live telemetry stays in the NoCodeBackend journal. Teable does not accept runtime records.', 403);
   return nativeRequest(`/table/tblxoLPeQMQt0CYUwoF/record`, { fieldKeyType: "id", records: [{ fields }] });
 }
 // Used only to remove isolated verification records; production commits are append-only.

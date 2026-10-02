@@ -1,7 +1,5 @@
 import 'server-only';
 import { TRACEGRID_BASE_ID } from '../access-policy';
-import { bindTelemetryReplay, stageTelemetryDeadLetter } from '../intelligence/dead-letter';
-import { TRACEGRID_TENANT_ID } from '../intelligence/tenant';
 import { RuntimeFailure } from './contracts';
 import { journalFields } from './journal-records';
 import type { NocodebackendClient, NocodebackendRow } from './nocodebackend';
@@ -52,10 +50,6 @@ type Opened = { key: string; revision: number; state: string; operation: string;
  * The journal still sees one State cell; this adapter splits and reassembles it.
  */
 export function createNocodebackendJournal(client: NocodebackendClient) {
-  bindTelemetryReplay(async record => {
-    const written = await client.insert(JOURNAL_TABLE, record);
-    return written.ok || written.reason === 'conflict';
-  });
   async function read(filters: Record<string, string>, options: { limit: number; page?: number; sort?: string; order?: 'asc' | 'desc' }) {
     const result = await client.readRows(JOURNAL_TABLE, filters, { ...options, fresh: true });
     if (!result.ok) fail(result.error);
@@ -197,7 +191,6 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
       for (const record of [...records.slice(1), records[0]]) {
         const written = await client.insert(JOURNAL_TABLE, record);
         if (written.ok || written.reason === 'conflict') continue;
-        if (written.reason === 'unavailable') stageTelemetryDeadLetter({ recordKey: record.record_key, tenantId: TRACEGRID_TENANT_ID, operation, record });
         const probe = await client.readRows(JOURNAL_TABLE, { record_key: record.record_key }, { fresh: true, limit: 1 });
         if (!probe.ok) fail(probe.error);
         throw new RuntimeFailure('storage_unavailable', 'NoCodeBackend journal storage rejected the request.', 503);

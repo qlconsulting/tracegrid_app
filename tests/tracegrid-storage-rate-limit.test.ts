@@ -85,7 +85,7 @@ test('storage reads wait out HTTP 429 and writes are not repeated', async () => 
     const started = Date.now();
     await queryRuntimeRows('SELECT 2');
     assert.equal(calls.length, before + 1);
-    assert.ok(Date.now() - started >= 90, 'the next read waited for the shared spacing');
+    assert.ok(Date.now() - started >= 180, 'the next read waited for the shared spacing');
 
     mode = 'reject';
     const failed = calls.length;
@@ -94,9 +94,7 @@ test('storage reads wait out HTTP 429 and writes are not repeated', async () => 
 
     mode = 'write';
     const writes = calls.length;
-    await assert.rejects(() => createRuntimeRecord({ a: 1 }), { code: 'permission_denied' });
-    assert.equal(calls.length, writes, 'a live journal row is not sent to Teable');
-    await assert.rejects(() => createRuntimeRecord({ fldR06bQwcmpKsAWp2U: 'verification-rate' }), { code: 'storage_unavailable', message: 'Teable storage rejected the request (HTTP 429).' });
+    await assert.rejects(() => createRuntimeRecord({ a: 1 }), { code: 'storage_unavailable', message: 'Teable storage rejected the request (HTTP 429).' });
     assert.equal(calls.length, writes + 1);
     assert.equal(calls.at(-1)?.method, 'POST');
     assert.match(calls.at(-1)?.url ?? '', /\/record$/);
