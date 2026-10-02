@@ -44,6 +44,7 @@ export async function runOrganicAxiom(action: string, mode: string, state: unkno
   try {
     generated = await generateAi({ action: 'final', mode, state }, budget);
   } catch (error) {
+    if (error instanceof Error && /intelligence rejected its credential/.test(error.message)) throw new RuntimeFailure('not_configured', 'TraceGrid intelligence rejected its credential. No generation was started.', 401);
     if (budget.signal?.aborted || error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)) throw new RuntimeFailure('timeout', 'Agent preparation exceeded its deadline or was interrupted. Its outcome is unconfirmed; no automatic retry was made.', 504);
     if (error instanceof Error && error.message === 'AI_OUTPUT_INCOMPLETE') throw new RuntimeFailure('provider_error', 'Agent preparation returned an incomplete result. No automatic retry was made.', 502);
     throw new RuntimeFailure('provider_error', 'Organic Axiom Forge generation failed. No remote Axiom Forge request was made.', 502);

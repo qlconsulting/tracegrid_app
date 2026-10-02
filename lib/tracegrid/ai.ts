@@ -48,12 +48,16 @@ function configuration() {
 /** `size` selects another of the project's configured defaults, such as the small model for automatic previews. */
 export async function getCreditModel(size?: 'sm' | 'md' | 'lg') {
   const { baseURL, apiKey } = configuration();
-  const response = await withApiCoordination('tracegrid-intelligence', 'list-models', () => fetch(`${baseURL}/models`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-    next: { revalidate: 300 },
-    signal: AbortSignal.timeout(15000),
-  }));
-  if (!response.ok) throw new IntelligenceError("TraceGrid intelligence models are currently unavailable. Please try again shortly.");
+  const response = await withApiCoordination('tracegrid-intelligence', 'list-models', async () => {
+    const response = await fetch(`${baseURL}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
+    });
+    // A rejected credential is stable. Caching it, or describing it as a brief outage, makes every later review fail the same way.
+    if (!response.ok) throw new IntelligenceError(response.status === 401 || response.status === 403 ? 'TraceGrid intelligence rejected its credential. No generation was started.' : 'TraceGrid intelligence models are currently unavailable. Please try again shortly.', response.status);
+    return response;
+  });
   const { models, defaults } = modelListSchema.parse(await response.json());
   // Use only the app's configured TraceGrid intelligence model. Never silently fall back.
   const systemModels = models.filter(model => model.isInstance);
@@ -127,7 +131,7 @@ SOURCE DATA: Read contentSource/supportingMaterial and source metadata in COMPLE
  } catch(error) {
   // Persist only allowlisted diagnostics, never provider bodies, headers or generated values.
   if(error instanceof z.ZodError)throw new RuntimeFailure('provider_error',`Source review returned an invalid response schema (${generationSchemaDiagnostic(error)}). No retry was made.`,502);
-  if(error instanceof Anthropic.APIError){const status=error.status??502;const category=/schema|tool_choice|tools\b|input_schema/i.test(error.message)?'output-tool contract':status===401||status===403?'model authorization':status===429?'model capacity':'model request';throw new RuntimeFailure('provider_error',`Source review ${category} failed (HTTP ${status}). No retry was made.`,502);}
+  if(error instanceof Anthropic.APIError){const status=error.status??502;if(status===401||status===403)throw new RuntimeFailure('not_configured','TraceGrid intelligence rejected its credential. No generation was started.',status);const category=/schema|tool_choice|tools\b|input_schema/i.test(error.message)?'output-tool contract':status===429?'model capacity':'model request';throw new RuntimeFailure('provider_error',`Source review ${category} failed (HTTP ${status}). No retry was made.`,502);}
   if(error instanceof IntelligenceError)throw new RuntimeFailure('not_configured',error.message,error.status);
   throw error;
  }
@@ -142,7 +146,7 @@ export async function generateIntakeReview(mission:Mission,context:GenerationCon
  } catch(error) {
   if(error instanceof z.ZodError)throw new RuntimeFailure('provider_error',`Intake review returned an invalid response schema (${generationSchemaDiagnostic(error)}). No retry was made.`,502);
   if(error instanceof Anthropic.APIConnectionTimeoutError)throw new RuntimeFailure('timeout','The intake generation timed out. Check the saved preparation before requesting another generation.',504);
-  if(error instanceof Anthropic.APIError){const status=error.status??502;const category=/schema|tool_choice|tools\b|input_schema/i.test(error.message)?'output-tool contract':status===401||status===403?'model authorization':status===429?'model capacity':'model request';throw new RuntimeFailure('provider_error',`Intake review ${category} failed (HTTP ${status}). No retry was made.`,502);}
+  if(error instanceof Anthropic.APIError){const status=error.status??502;if(status===401||status===403)throw new RuntimeFailure('not_configured','TraceGrid intelligence rejected its credential. No generation was started.',status);const category=/schema|tool_choice|tools\b|input_schema/i.test(error.message)?'output-tool contract':status===429?'model capacity':'model request';throw new RuntimeFailure('provider_error',`Intake review ${category} failed (HTTP ${status}). No retry was made.`,502);}
   if(error instanceof IntelligenceError)throw new RuntimeFailure('not_configured',error.message,error.status);
   throw error;
  }

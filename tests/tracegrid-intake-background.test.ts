@@ -84,6 +84,11 @@ test('the browser follows background preparation, re-checks without resubmitting
 });
 test('unavailable intelligence and released reservations explain the retry instead of a generic failure', () => {
   assert.match(publicIntakeError('TraceGrid intelligence is starting up. Please try again shortly.'), /unavailable right now[\s\S]*no generation was started/);
+  assert.match(publicIntakeError('TraceGrid intelligence rejected its credential. No generation was started.'), /restore the intelligence credential/);
+  assert.match(publicIntakeError('Intake review model authorization failed (HTTP 401). No retry was made.'), /restore the intelligence credential/);
+  assert.match(publicIntakeError('Unable to load Teable AI models (403)'), /restore the intelligence credential/);
+  const publicMessage=publicIntakeError('TraceGrid intelligence is starting up. Please try again shortly.');
+  assert.equal(publicIntakeError(publicMessage), publicMessage);
   assert.match(publicIntakeError('This intake generation passed its deadline without a confirmed result. It was released automatically so new preparation can start; it was not replayed.'), /Retry to start a new review/);
 });
 test('finished intake history is trimmed while running, referenced and learning-bound records stay', () => {

@@ -1,3 +1,4 @@
+import { OFFLINE_INTAKE_METHOD } from './offline-intake';
 import { deterministicReadiness, READINESS_METHOD } from './readiness';
 import { refinementDigest } from './refinement';
 import 'server-only';
@@ -14,7 +15,7 @@ import { sourceSnapshot } from './prefill';
 import { matchesIntakeDigest, preparedIntakeDigest } from './receipt';
 import { INTAKE_RELEASED_NOTICE, staleIntakeOperation } from './generation-lifecycle';
 export function serverReadiness(records:StoredIntakeOperation[],actor:Identity,mission:Mission){const source=records.find(record=>record.id===mission.intake?.sourceReviewId&&record.subject===actor.subject&&record.operation==='source-review'&&record.status==='completed'&&record.sourceReviewContractVersion===SOURCE_REVIEW_CONTRACT_VERSION);return deterministicReadiness(mission,source?.sourceReview);}
-export function savedIntakeReview(records:StoredIntakeOperation[],actor:Identity,mission:Mission){const hashes=new Set([digest(intakeSnapshot(mission)),preparedIntakeDigest(mission)]);return records.find(item=>item.subject===actor.subject&&hashes.has(item.preparedDigest??item.digest)&&item.status==='completed'&&item.intakeReviewContractVersion===INTAKE_REVIEW_CONTRACT_VERSION&&['review','prompt'].includes(item.operation)&&item.qualification)?.qualification;}
+export function savedIntakeReview(records:StoredIntakeOperation[],actor:Identity,mission:Mission){const hashes=new Set([digest(intakeSnapshot(mission)),preparedIntakeDigest(mission)]);return records.find(item=>item.subject===actor.subject&&hashes.has(item.preparedDigest??item.digest)&&item.status==='completed'&&item.readinessMethod!==OFFLINE_INTAKE_METHOD&&item.intakeReviewContractVersion===INTAKE_REVIEW_CONTRACT_VERSION&&['review','prompt'].includes(item.operation)&&item.qualification)?.qualification;}
 function assertRefinement(records:StoredIntakeOperation[],actor:Identity,mission:Mission){const receipt=mission.intake?.refinementAcceptance,record=records.find(item=>item.id===receipt?.operationId&&item.subject===actor.subject);if(!receipt||!record||record.operation!=='optimize'||record.status!=='completed'||!record.acceptedAt||record.acceptedAt!==receipt.acceptedAt||record.refinedDigest!==receipt.digest||receipt.digest!==refinementDigest(mission))throw new RuntimeFailure('invalid_arguments','Review and accept an optimization proposal for the current intake before execution.',400);}
 export function preparationSnapshot(operation:StoredIntakeOperation['operation'],mission:Mission,sourceReviewContractVersion=SOURCE_REVIEW_CONTRACT_VERSION){return operation==='source-review'?{source:sourceSnapshot(mission),sourceReviewContractVersion}:intakeSnapshot(mission);}
 export function createIntakeStore(journal:Journal,atomic:AtomicStore){return {
@@ -26,7 +27,7 @@ export function createIntakeStore(journal:Journal,atomic:AtomicStore){return {
   const now=Date.now(),abandoned=(state.intakeOperations??[]).filter(item=>matches(item)&&staleIntakeOperation(item,state.cognitiveRuns,now));
   for(const item of abandoned){item.status='indeterminate';item.error=INTAKE_RELEASED_NOTICE;}
   // Completed results and live reservations are reused. Blocked, unknown and abandoned attempts are kept as they are; a new attempt gets its own identity.
-  const existing=state.intakeOperations?.findLast(item=>matches(item)&&(item.status==='completed'||item.status==='running'));if(existing)return {changed:abandoned.length>0,value:{acquired:false,record:existing}};
+  const existing=state.intakeOperations?.findLast(item=>matches(item)&&(item.status==='running'||item.status==='completed'&&item.readinessMethod!==OFFLINE_INTAKE_METHOD));if(existing)return {changed:abandoned.length>0,value:{acquired:false,record:existing}};
   const record:StoredIntakeOperation={id,subject:actor.subject,digest:hash,...(operation==='source-review'?{sourceReviewContractVersion:SOURCE_REVIEW_CONTRACT_VERSION}:{intakeReviewContractVersion:INTAKE_REVIEW_CONTRACT_VERSION}),operation,...(operation==='qualify'?{readinessMethod:READINESS_METHOD}:{}),createdAt:new Date().toISOString(),status:'running'};(state.intakeOperations??=[]).push(record);return {value:{acquired:true,record}};
  });},
  async intakeRead(actor:Identity,id:string){requireAccount(actor);const record=(await journal.head()).state.intakeOperations?.find(item=>item.id===id&&item.subject===actor.subject);if(!record)throw new RuntimeFailure('permission_denied','This intake operation is not available to this user.',404);return structuredClone(record);},

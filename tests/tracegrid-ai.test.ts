@@ -77,6 +77,14 @@ test("chooses a credit-powered model even when the default is BYOK", async () =>
   assert.deepEqual(await getCreditModel(), systemModel);
 });
 
+test("a rejected intelligence credential is not described as a brief outage and is not cached", async () => {
+  let calls = 0;
+  globalThis.fetch = async (_input, init) => { calls++; assert.equal(init?.cache, 'no-store'); return new Response('unauthorized', { status: 401 }); };
+  await assert.rejects(getCreditModel, /rejected its credential/);
+  await assert.rejects(getCreditModel, /rejected its credential/);
+  assert.equal(calls, 2);
+});
+
 test("refuses to use a BYOK model when no system model is available", async () => {
   globalThis.fetch = async () => Response.json({ defaults: { lg: byokModel.model }, models: [byokModel] });
   await assert.rejects(getCreditModel, /No TraceGrid intelligence model/);
