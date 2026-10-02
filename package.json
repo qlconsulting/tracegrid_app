@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "opennextjs-cloudflare build",
+    "build": "opennextjs-cloudflare build && node scripts/publish-cloudflare-pages.mjs",
     "build:next": ". ./scripts/netlify-build-env.sh && node scripts/restore-research-data.mjs && node scripts/build-mission-worker.mjs && next build && node scripts/absolutize-next-externals.mjs",
     "build:mission-worker": "node scripts/build-mission-worker.mjs",
     "postinstall": "node scripts/restore-research-data.mjs",

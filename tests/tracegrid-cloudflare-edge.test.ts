@@ -35,4 +35,8 @@ test('wrangler.toml publishes only non-secret worker variables', () => {
     assert.equal(file.includes(secret), false, secret);
   }
   assert.equal(existsSync('netlify.toml'), false);
+  assert.equal(file.includes('pages_build_output_dir'), false);
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  assert.match(pkg.scripts.build, /publish-cloudflare-pages\.mjs$/);
+  assert.equal(existsSync('scripts/publish-cloudflare-pages.mjs'), true);
 });
