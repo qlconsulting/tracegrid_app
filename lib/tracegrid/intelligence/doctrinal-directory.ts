@@ -17,6 +17,41 @@ export type DoctrinalPromotion = { countryCode: string; link: string; title: str
 
 const httpsLink = (value: string) => value.match(/https:\/\/[^\s]+/)?.[0] ?? '';
 
+/** Approved column names, then the names on the live Teable export of the same table. */
+export const doctrinalFieldNames = {
+  countryCode: ['Country_Code', 'Country Code'],
+  countryName: ['Country_Name'],
+  title: ['Document_Title', 'Document Title'],
+  link: ['Document_Link', 'Reference URL / Source Link'],
+  authority: ['Issuing_Authority'],
+  publishedOn: ['Published_On', 'Publication Date'],
+} as const;
+
+function fieldText(fields: Record<string, unknown>, names: readonly string[]) {
+  for (const name of names) {
+    const value = fields[name];
+    if (value == null) continue;
+    const text = String(value).trim();
+    if (text) return text;
+  }
+  return '';
+}
+
+/** Reads one directory row. Accepts the approved names and the live Teable column names. */
+export function doctrinalEntryFromFields(fields: Record<string, unknown>): DoctrinalDirectoryEntry | null {
+  const countryCode = fieldText(fields, doctrinalFieldNames.countryCode).toUpperCase();
+  const link = httpsLink(fieldText(fields, doctrinalFieldNames.link));
+  if (!/^[A-Z]{2}$/.test(countryCode) || !link) return null;
+  return {
+    countryCode,
+    countryName: fieldText(fields, doctrinalFieldNames.countryName),
+    title: fieldText(fields, doctrinalFieldNames.title),
+    link,
+    authority: fieldText(fields, doctrinalFieldNames.authority),
+    publishedOn: fieldText(fields, doctrinalFieldNames.publishedOn),
+  };
+}
+
 /**
  * A newer official document is staged for review. The directory itself is not written,
  * and the caller keeps the document already in the session cache.
@@ -100,12 +135,15 @@ export async function promoteApprovedDoctrinalReferences(): Promise<{ promoted: 
 }
 
 function directoryFields(fields: Record<string, string>, item: DoctrinalPromotion) {
-  const named: Record<string, string> = {
-    Country_Code: item.countryCode,
-    Document_Title: item.title,
-    Document_Link: item.link,
-  };
-  return Object.fromEntries(Object.entries(named).flatMap(([name, value]) => fields[name] && value ? [[fields[name], value]] : []));
+  const named = {
+    countryCode: item.countryCode,
+    title: item.title,
+    link: item.link,
+  } as const;
+  return Object.fromEntries((Object.entries(named) as [keyof typeof doctrinalFieldNames, string][]).flatMap(([key, value]) => {
+    const name = doctrinalFieldNames[key].find(candidate => fields[candidate]);
+    return name && value ? [[fields[name], value]] : [];
+  }));
 }
 
 async function ensureDoctrinalDirectory(baseId: string, tables: { id: string; name: string }[]): Promise<{ id: string; fields: Record<string, string> } | null> {

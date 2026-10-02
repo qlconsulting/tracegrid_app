@@ -1,7 +1,7 @@
 import { COUNTRY_PMESII } from '../country-pmesii';
 import { TRACEGRID_BASE_ID } from '../access-policy';
 import { TOOL_MAP_TABLE } from '../tool-map';
-import { DOCTRINAL_DIRECTORY_TABLE } from './doctrinal-directory';
+import { DOCTRINAL_DIRECTORY_TABLE, doctrinalEntryFromFields } from './doctrinal-directory';
 import type { IntelligenceCountry, IntelligenceDictionary, IntelligenceDoctrine } from './dictionary-types';
 import { publicToolRef } from './invert';
 import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from './tenant';
@@ -62,17 +62,8 @@ async function loadDoctrinalDirectory(): Promise<IntelligenceDoctrine[]> {
     if (!table) return [];
     const page = await request<{ records?: { fields: Record<string, unknown> }[] }>(`/table/${table.id}/record`, { params: { fieldKeyType: 'name', take: 200 } });
     return (page.records ?? []).flatMap(record => {
-      const countryCode = String(record.fields.Country_Code ?? '').trim().toUpperCase();
-      const link = String(record.fields.Document_Link ?? '');
-      if (!/^[A-Z]{2}$/.test(countryCode) || !link.startsWith('https://')) return [];
-      return [{
-        countryCode,
-        countryName: String(record.fields.Country_Name ?? ''),
-        title: String(record.fields.Document_Title ?? ''),
-        link,
-        authority: String(record.fields.Issuing_Authority ?? ''),
-        publishedOn: String(record.fields.Published_On ?? ''),
-      }];
+      const entry = doctrinalEntryFromFields(record.fields);
+      return entry ? [entry] : [];
     });
   } catch {
     return [];

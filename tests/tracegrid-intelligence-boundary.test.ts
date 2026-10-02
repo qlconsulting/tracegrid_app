@@ -3,7 +3,7 @@ import test from 'node:test';
 import { applyCountryPmesii } from '../lib/tracegrid/country-pmesii';
 import { contradictionCriteriaLabel, contradictionCriterion, contradictionRecencyView, contradictionReviewChoices, contradictionTenantHash, pendingContradictions, resetContradictionsForTests, stageOperationalContradiction } from '../lib/tracegrid/intelligence/contradictions';
 import { contradictionMethodNote } from '../lib/tracegrid/intelligence/contradiction-learning';
-import { OFFICIAL_DOCUMENTATION_CRITERIA, planDoctrinalPromotions, stageNewerOfficialDocument } from '../lib/tracegrid/intelligence/doctrinal-directory';
+import { OFFICIAL_DOCUMENTATION_CRITERIA, doctrinalEntryFromFields, planDoctrinalPromotions, stageNewerOfficialDocument } from '../lib/tracegrid/intelligence/doctrinal-directory';
 import { claimContradictionRetries, pendingDeadLetters, resetDeadLettersForTests, retainFailedContradictionBatch, stageTelemetryDeadLetter } from '../lib/tracegrid/intelligence/dead-letter';
 import { intelligenceHashMaps, invertSnapshot, resetInversionForTests } from '../lib/tracegrid/intelligence/invert';
 import type { IntelligenceDictionary } from '../lib/tracegrid/intelligence/dictionary-types';
@@ -130,4 +130,22 @@ test('a newer official document is staged and the cached doctrinal map stays the
   assert.match(contradictionMethodNote(pendingContradictions(), 'run-9', 'other-tenant'), /recorded 0 pending baseline contradictions/);
   assert.match(contradictionMethodNote(pendingContradictions(), 'other-mission', 'tracegrid'), /recorded 0 pending baseline contradictions/);
   resetContradictionsForTests();
+});
+
+test('the doctrinal directory read accepts the live Teable column names', () => {
+  const entry = doctrinalEntryFromFields({
+    'Country Code': 'af',
+    'Document Title': '2024 law',
+    'Reference URL / Source Link': 'See https://law.example/af',
+    'Publication Date': '2024-06-01',
+  });
+  assert.deepEqual(entry, {
+    countryCode: 'AF',
+    countryName: '',
+    title: '2024 law',
+    link: 'https://law.example/af',
+    authority: '',
+    publishedOn: '2024-06-01',
+  });
+  assert.equal(doctrinalEntryFromFields({ Country_Code: 'US', Document_Link: 'http://insecure.example' }), null);
 });

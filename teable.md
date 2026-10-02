@@ -284,6 +284,8 @@ Available tables (id → name → schema file):
 - `tblZUaIAgQCGrwhPNw8` → QA/QC Agent — Failure → `schema/table-tblZUaIAgQCGrwhPNw8.json` (SQL: `"bsefETWqluitbiLBUXL"."tblZUaIAgQCGrwhPNw8"`)
 - `tblnTP47x70Ck5NxOi4` → Sentiment Analysis Agent — Success → `schema/table-tblnTP47x70Ck5NxOi4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblnTP47x70Ck5NxOi4"`)
 - `tblfi4HjzZPtyegFzH4` → Sentiment Analysis Agent — Failure → `schema/table-tblfi4HjzZPtyegFzH4.json` (SQL: `"bsefETWqluitbiLBUXL"."tblfi4HjzZPtyegFzH4"`)
+- `tblenkirEYdUtfnfnvx` → Operational Contradictions → `schema/table-tblenkirEYdUtfnfnvx.json` (SQL: `"bsefETWqluitbiLBUXL"."tblenkirEYdUtfnfnvx"`)
+- `tblcZ5JjMcMn2H2aXBS` → Doctrinal Reference Directory → `schema/table-tblcZ5JjMcMn2H2aXBS.json` (SQL: `"bsefETWqluitbiLBUXL"."tblcZ5JjMcMn2H2aXBS"`)
 - `tblxJ17aow4CuFJ7xCT` → Command Source Reference → `schema/table-tblxJ17aow4CuFJ7xCT.json` (SQL: `"bsefETWqluitbiLBUXL"."tblxJ17aow4CuFJ7xCT"`)
 - `tblJuD9N3rLLnbtoGW6` → Mission Conductor — Failure → `schema/table-tblJuD9N3rLLnbtoGW6.json` (SQL: `"bsefETWqluitbiLBUXL"."tblJuD9N3rLLnbtoGW6"`)
 - `tblXUbv1nuRZxla9LFy` → Country PMESII → `schema/table-tblXUbv1nuRZxla9LFy.json` (SQL: `"bsefETWqluitbiLBUXL"."tblXUbv1nuRZxla9LFy"`)
@@ -300,7 +302,7 @@ Available tables (id → name → schema file):
 
 This table is the cached official-document baseline, one row per country. It is separate from `Operational Contradictions` and from the GRIDLOCK publication table `Doctrinal References`. The session dictionary reads it once. A mission does not write it. Post-mission learning records a method note and does not copy a new document into this table.
 
-The table id is assigned when the drain creates the table. Until then there is no `schema/table-*.json` file. Field layout:
+The live table is `tblcZ5JjMcMn2H2aXBS` (`schema/table-tblcZ5JjMcMn2H2aXBS.json`). Its export uses spaced column names such as `Country Code` and `Reference URL / Source Link`. The session read also accepts the approved names below. Field layout:
 
 | Field | Type | Role |
 | --- | --- | --- |
