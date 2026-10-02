@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {dashboardSnapshot,currentDashboardRun} from '../lib/tracegrid/dashboard/projection';
 import {createDashboardHandler} from '../lib/tracegrid/dashboard/handler';
-import {dashboardPollDelay} from '../lib/tracegrid/dashboard/poll';
+import {dashboardPollArrival,dashboardPollDelay,dashboardPollResume} from '../lib/tracegrid/dashboard/poll';
 import type {Identity} from '../lib/tracegrid/runtime/contracts';
 import type {RuntimeState} from '../lib/tracegrid/runtime/persistence-types';
 import {dashboardFixture as fixture,dashboardNow as now} from './dashboard-fixtures';
@@ -54,6 +54,18 @@ test('completion history waits until the current run has collection tasks',async
  assert.equal(body.mission.id,'run-current');assert.equal(body.mission.metrics[3].value,'0');assert.equal(body.mission.metrics[1].value,'0');assert.equal(reads,0);
 });
 test('dashboard polling follows mission activity without stacking storage failures',()=>{
- assert.equal(dashboardPollDelay('collecting',false),2000);assert.equal(dashboardPollDelay('planning',false),5000);
+ for(const status of ['collecting','validating','consolidating','specifying'])assert.equal(dashboardPollDelay(status,false),2000);
+ for(const status of ['accepted','planning','completed','blocked','failed',undefined])assert.equal(dashboardPollDelay(status,false),5000);
  assert.equal(dashboardPollDelay('collecting',true),15000);assert.equal(dashboardPollDelay('collecting',false,503),15000);assert.equal(dashboardPollDelay('collecting',false,429),15000);
+ assert.deepEqual(dashboardPollArrival(false,false),{action:'check'});
+ assert.deepEqual(dashboardPollArrival(true,false),{action:'wait',delay:15000});
+ assert.deepEqual(dashboardPollArrival(false,true),{action:'queue'});
+ assert.deepEqual(dashboardPollArrival(true,true),{action:'queue'});
+ assert.equal(dashboardPollResume('collecting',false,0,false),2000);
+ assert.equal(dashboardPollResume('planning',false,0,false),5000);
+ assert.equal(dashboardPollResume('collecting',false,304,false),2000);
+ assert.equal(dashboardPollResume('collecting',true,0,true),15000);
+ assert.equal(dashboardPollResume('collecting',false,503,true),15000);
+ assert.equal(dashboardPollResume('collecting',false,429,true),15000);
+ assert.equal(dashboardPollResume('collecting',false,0,true),0);
 });

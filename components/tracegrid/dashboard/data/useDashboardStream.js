@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
-import { dashboardPollDelay } from '@/lib/tracegrid/dashboard/poll';
+import { dashboardPollArrival, dashboardPollResume } from '@/lib/tracegrid/dashboard/poll';
 const empty={mission:null,observedAt:null,performanceSeries:[],collected24h:0,sourceCount:0,sourceCategories:0,agentRows:[],feedEvents:[],mapSignals:[],mapArcs:[],chatLogs:[],timelineEvents:[],alerts:{gaps:0,failures:0,executions:0,pendingValidation:0,unmappedEvidence:0}};
 const shown=new Map();
 function remember(key,data){
@@ -19,15 +19,16 @@ export function useDashboardStream(){
   const controller=new AbortController();
   async function load(){
    if(disposed||controller.signal.aborted)return;
-   const hidden=document.visibilityState==='hidden';
-   if(hidden){clearTimeout(timer);timer=setTimeout(load,dashboardPollDelay('',true));return;}
-   if(running){queued=true;return;}
+   const arrival=dashboardPollArrival(document.visibilityState==='hidden',running);
+   if(arrival.action==='queue'){queued=true;return;}
+   clearTimeout(timer);
+   if(arrival.action==='wait'){timer=setTimeout(load,arrival.delay);return;}
    running=true;
-   let delay=5000,httpStatus=0;
+   let httpStatus=0;
    try{
     const response=await fetch('/api/dashboard',{cache:'no-store',headers:etag?{'If-None-Match':etag}:{},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
     httpStatus=response.status;
-    if(response.status===304){if(!disposed)setState(current=>({...current,error:'',loading:false,checkedAt:new Date().toISOString()}));return;}
+    if(response.status===304){if(!disposed)setState(current=>({...current,data:current.data,error:'',loading:false,checkedAt:new Date().toISOString()}));return;}
     const data=await response.json();
     if(!response.ok)throw Error('Unavailable');
     const nextTag=response.headers.get('ETag');
@@ -37,10 +38,9 @@ export function useDashboardStream(){
    finally{
     running=false;
     if(disposed)return;
-    delay=dashboardPollDelay(shown.get(key)?.mission?.status,false,httpStatus);
-    clearTimeout(timer);
-    const wait=queued?0:delay;
+    const wait=dashboardPollResume(shown.get(key)?.mission?.status,document.visibilityState==='hidden',httpStatus,queued);
     queued=false;
+    clearTimeout(timer);
     timer=setTimeout(load,wait);
    }
   }

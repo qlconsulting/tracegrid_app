@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import ProgressFill from '../common/ProgressFill';
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import GlobeViewport from './GlobeViewport';
 import dynamic from 'next/dynamic';
 const Globe = dynamic(() => import('./GlobeCanvas'), {
@@ -16,6 +16,8 @@ const {
   FiMaximize2,
   FiX
 } = FiIcons;
+const emptyPoints = [];
+const emptyArcs = [];
 const colors = {
   intercept: '#47f28f',
   web: '#a573ff',
@@ -103,12 +105,12 @@ function IntelligenceMap({
     return controls;
   }, []);
   const isLoading = connection === 'connecting';
-  const activeSignals = connection === 'connected' ? liveSignals : [];
-  const activeArcs = connection === 'connected' ? liveArcs : [];
+  const activeSignals = connection === 'connected' ? liveSignals : emptyPoints;
+  const activeArcs = connection === 'connected' ? liveArcs : emptyArcs;
   const displayedRegion = connection === 'connected' ? region || '—' : '—';
-  const filteredSignals = selectedGroups.length ? activeSignals.filter(signal => selectedGroups.includes(getSourceGroup(signal))) : activeSignals;
-  const filteredArcs = selectedGroups.length ? activeArcs.filter(arc => selectedGroups.includes(arc.sourceGroup || 'other')) : activeArcs;
-  const hotZones = buildHotZones(filteredSignals);
+  const filteredSignals = useMemo(() => selectedGroups.length ? activeSignals.filter(signal => selectedGroups.includes(getSourceGroup(signal))) : activeSignals, [activeSignals, selectedGroups]);
+  const filteredArcs = useMemo(() => selectedGroups.length ? activeArcs.filter(arc => selectedGroups.includes(arc.sourceGroup || 'other')) : activeArcs, [activeArcs, selectedGroups]);
+  const hotZones = useMemo(() => buildHotZones(filteredSignals), [filteredSignals]);
   const toggleSourceGroup = group => {
     setSelectedGroups(current => current.includes(group) ? current.filter(item => item !== group) : [...current, group]);
     setSelectedZone(null);
@@ -123,15 +125,21 @@ function IntelligenceMap({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
+    const apply = (width, height) => {
+      const nextWidth = Math.round(width);
+      const nextHeight = Math.round(height);
+      setSize(current => current.width === nextWidth && current.height === nextHeight ? current : {
+        width: nextWidth,
+        height: nextHeight
+      });
+    };
+    apply(container.clientWidth, container.clientHeight);
     const observer = new ResizeObserver(([entry]) => {
       const {
         width,
         height
       } = entry.contentRect;
-      setSize({
-        width: Math.round(width),
-        height: Math.round(height)
-      });
+      apply(width, height);
     });
     observer.observe(container);
     return () => observer.disconnect();
