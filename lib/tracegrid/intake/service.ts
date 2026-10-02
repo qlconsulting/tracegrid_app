@@ -49,8 +49,9 @@ export function createIntakeService(store:ReturnType<typeof createDurableStore>,
    else {
     // A pending chat turn may revise or clear existing suggestions; interpret it before qualifying a prompt.
     const pendingConversation=Boolean(mission.intake?.draft?.trim())||mission.intake?.messages?.at(-1)?.role==='user';
-    const deterministic=operation==='prompt'&&!pendingConversation?setup.readiness:undefined;
-    if(operation==='prompt')record.readinessMethod=READINESS_METHOD;
+    const grounded=(operation==='prompt'||operation==='optimize')&&!pendingConversation;
+    const deterministic=grounded?setup.readiness:undefined;
+    if(grounded)record.readinessMethod=READINESS_METHOD;
     if(deterministic?.ready)record.qualification=deterministic;
     else record.qualification=setup.review??await cognitive(operation==='cues'?'cues':'review',context=>clients.review(mission,context));
     let prepared=applyChatPrefill(mission,record.qualification.chatUpdates);

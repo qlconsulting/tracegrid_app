@@ -40,11 +40,16 @@ test('a recorded model failure waits for mission planning instead of blocking in
  const ready=await service.prepare(owner,randomUUID(),'qualify',mission());assert.equal(ready.qualification?.ready,true);assert.deepEqual(pendingFailures(),failures);
  const retried=await service.prepare(owner,randomUUID(),'review',{...mission(),name:'Changed request'});assert.equal(retried.status,'blocked');assert.match(retried.error!,/invalid response schema/);assert.equal(calls,2);assert.equal(env.calls,0);assert.equal(pendingFailures().length,1);
 });
+test('a grounded optimize skips the intake review and an ungrounded one still reviews',async()=>{
+ const env=planEnvironment();let reviews=0;const service=createIntakeService(env.store,{review:async value=>{reviews++;return deterministicReadiness(value);},prompt:async()=>prompt});
+ const ready=await service.prepare(owner,randomUUID(),'optimize',mission());assert.equal(ready.status,'completed',ready.error);assert.equal(reviews,0);assert.equal(ready.readinessMethod,READINESS_METHOD);assert.ok(ready.prompt);
+ const unready=await service.prepare(owner,randomUUID(),'optimize',{...mission(),description:'A research report on ferry maintenance in Seattle.'});assert.equal(reviews,1);assert.equal(unready.qualification?.ready,false);assert.equal(unready.prompt,undefined);
+});
 test('accepted optimization reuses its exact saved readiness and rejects prompt changes, foreign ownership and stale contracts',async()=>{
  const env=planEnvironment();let reviews=0;const service=createIntakeService(env.store,{review:async value=>{reviews++;return deterministicReadiness(value);},prompt:async()=>prompt});const input=mission();const proposal=await service.prepare(owner,randomUUID(),'optimize',input);assert.equal(proposal.status,'completed',proposal.error);
  const candidate=acceptedRefinementDraft(input,proposedRefinement(input,proposal)),receipt=await env.store.intakeAcceptRefinement(owner,proposal.id,candidate);const accepted=optimizeMission({...candidate,intake:{...candidate.intake!,refinementAcceptance:receipt}});assert.equal((await env.store.intakeReady(owner,accepted)).id,proposal.id);
  await assert.rejects(()=>env.store.intakeReady({...owner,subject:'foreign'},accepted));await assert.rejects(()=>env.store.intakeReady(owner,{...accepted,intake:{...accepted.intake!,prompt:{...prompt,master:prompt.master+' Changed.'}}}));
- const response=await env.handlers.POST(browserCommand({action:'start',requestId:randomUUID(),mission:accepted}));assert.equal(response.status,200,await response.clone().text());const started=await response.json();assert.equal((await toReview(env,started.run.id)).execution,'plan-review');assert.equal(reviews,1);assert.equal(env.calls,0);
+ const response=await env.handlers.POST(browserCommand({action:'start',requestId:randomUUID(),mission:accepted}));assert.equal(response.status,200,await response.clone().text());const started=await response.json();assert.equal((await toReview(env,started.run.id)).execution,'plan-review');assert.equal(reviews,0);assert.equal(env.calls,0);
  env.state.intakeOperations!.find(item=>item.id===proposal.id)!.intakeReviewContractVersion=INTAKE_REVIEW_CONTRACT_VERSION-1;await assert.rejects(()=>env.store.intakeReady(owner,accepted));
 });
 test('progressive source suggestions fill early without invented reviews and preserve late human edits and clears',()=>{
