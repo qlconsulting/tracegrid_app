@@ -165,7 +165,9 @@ test('the learning storage boundary lets a mission handler save its user\'s inta
 test('every stage accepts the deferred receipt, and none of them carries learning into a prompt', async () => {
   const deferred = deferredLearningReview('a1', full());
   const notLearning = (error: Error) => !/learning/i.test(error.message);
-  await generateIntakeReview(structuredClone(emptyMission), { review: deferred, configuration: {}, agents: [], evidence: [] }).then(() => undefined, (error: Error) => assert.ok(notLearning(error), `generation does not require a learning review: ${error.message}`));
+  const previousQolaba = process.env.QOLABA_API_KEY; delete process.env.QOLABA_API_KEY;
+  try { await generateIntakeReview(structuredClone(emptyMission), { review: deferred, configuration: {}, agents: [], evidence: [] }).then(() => undefined, (error: Error) => assert.ok(notLearning(error), `generation does not require a learning review: ${error.message}`)); }
+  finally { if (previousQolaba === undefined) delete process.env.QOLABA_API_KEY; else process.env.QOLABA_API_KEY = previousQolaba; }
   const stage = (phase: 'plan' | 'validate' | 'qa') => conductorClients.generate(phase, {}, { review: deferred, configuration: {} } as unknown as Parameters<typeof conductorClients.generate>[2]);
   for (const phase of ['plan', 'validate', 'qa'] as const) await assert.rejects(stage(phase), notLearning, `${phase} accepts the deferred receipt`);
   const ai = readFileSync('lib/tracegrid/ai.ts', 'utf8'), clients = readFileSync('lib/tracegrid/conductor/clients.ts', 'utf8');

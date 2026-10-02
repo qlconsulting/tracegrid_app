@@ -65,11 +65,14 @@ async function getDefaultModel(base: string, apiKey: string, signal: AbortSignal
   if (!pending) {
     pending = fetch(`${base}/models`, {
       headers: { Authorization: `Bearer ${apiKey}` },
-      cache: "force-cache",
+      cache: "no-store",
       signal,
     })
       .then(async (response) => {
         if (!response.ok) {
+          if (response.status === 401 || response.status === 403) {
+            throw new Error("TraceGrid intelligence rejected its credential. No generation was started.")
+          }
           throw new Error(`Unable to load Teable AI models (${response.status})`)
         }
 
@@ -265,9 +268,12 @@ export async function generateAi(body: AiRequest, budget: GenerationBudget = {})
   })
 
   if (!response.ok) {
-    if (response.status === 404) {
+    if (response.status === 404 || response.status === 401 || response.status === 403) {
       selectedModels.delete(base)
       catalogRequests.delete(base)
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("TraceGrid intelligence rejected its credential. No generation was started.")
     }
     const detail = await response.text()
     throw new Error(`Teable AI request failed (${response.status}): ${detail.slice(0, 300)}`)

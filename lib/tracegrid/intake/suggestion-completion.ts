@@ -42,7 +42,7 @@ const sourcePhrases: { id: SourceId; pattern: RegExp }[] = [
 
 const publicSocialIds = sourceScopeGroups.flatMap(group => group.id === 'social' ? group.items.map(([id]) => id) : []).filter(id => !(unauthorizedSources as readonly string[]).includes(id));
 const traditionalNewsIds = ['us-media', 'foreign-media', 'us-local', 'foreign-local', 'media-journals'] as const satisfies readonly SourceId[];
-const genericSocial = /\bsocial[\s-]*media\b/i;
+const genericSocial = /\bsocial(?:[\s-]*media|\s+(?:and|or)\s+traditional(?:\s+\w+){0,6}\s+media)\b/i;
 const traditionalNews = /\b(?:traditional(?:\s+\w+){0,8}\s+(?:news|media|reporting|sources?)|mainstream[ -]media|news\s+(?:reports?|articles?|coverage|media|reporting))\b/i;
 const focusCues: [RegExp, 'News' | 'Social Media' | 'Government' | 'Corporate' | 'Academic' | 'Documents' | 'Images'][] = [
   [genericSocial, 'Social Media'],

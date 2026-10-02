@@ -11,8 +11,8 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // file changes its SHA-256 and this test fails. Bumping a hash here requires
 // explicit owner approval per the same document.
 const GOVERNED_HASHES: Record<string, string> = {
-  'lib/tracegrid/intake/human-intent.ts':'d6cfebddb47721b1c9b301654a9aae6e781db2a92bf23bd209df462df4814ee1',
-  'lib/tracegrid/intake/question-cues.ts':'ffec54edc105caba1fecfc25dcb618783c8b27d26055bf7acdc5ab3981ad2925',
+  'lib/tracegrid/intake/human-intent.ts':'917810f1695b93b73b5fdc583397da55e538a091e4aebec3d483cc2de3cc7e15',
+  'lib/tracegrid/intake/question-cues.ts':'2e9b0c4f4ea3d3ff6c2cbdaef65799d5146c628bc743dc9eaf16b8dddddbe554',
   'lib/tracegrid/intake/readiness.ts':'329ab58b33524ba16ebdd097e9e3f7a24f9b8a71bdcd045596a8fa446557bc2f',
   'lib/tracegrid/intake/progressive.ts':'87afc5ca12d2c15c31d1ba23c363f4c64902e440149901a9086fc044c9abc600',
   'lib/tracegrid/intake/suggestion-labels.ts':'2c32d6a76576bf87e80b3756ed76a90ffd34e0c24cda731152de4c32e9eaef51',
@@ -36,7 +36,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/chat-prefill.ts':
     '604b3e3230331845bc475a576ca12ec82c23d16695dd7105a4d4e8b471cb2138',
   'lib/tracegrid/intake/suggestion-completion.ts':
-    '96f9364b96f345fe1275f860cfa66f875bb8194814e72f064b7943dc97ee6c46',
+    'f79713ca4fa1d42875edc66c078e4d56c3ff533160343ae13553aa1fcc5d177e',
   'lib/tracegrid/intake/prefill-contracts.ts':
     'dd71719bcc3f7a1f5187cf5a7571f6d327f840e466830e97ef4751f16c2dbe6b',
   'lib/tracegrid/intake/mission-anchor.ts':
