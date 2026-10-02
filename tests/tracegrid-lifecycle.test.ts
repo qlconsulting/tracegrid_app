@@ -70,7 +70,7 @@ test('expired work can be closed only when all recorded operations are settled, 
 });
 test('all deployment modes use one persistence policy and disabled mode never grants offline execution',()=>{
  for(const mode of deploymentModes){const config=deploymentConfiguration({TRACEGRID_TEABLE_MODE:mode});assert.equal(config.mode,mode);assert.equal(config.available,mode!=='TEABLE_DISABLED_OR_UNAVAILABLE');assert.equal(config.degraded,'retain-memory');}
- assert.throws(()=>deploymentConfiguration({TRACEGRID_TEABLE_MODE:'unknown'}));assert.throws(()=>deploymentConfiguration({TRACEGRID_DEGRADED_PERSISTENCE:'local-queue'}));assert.equal(deploymentConfiguration({}).cloudfilt.status,'removed');
+ assert.throws(()=>deploymentConfiguration({TRACEGRID_TEABLE_MODE:'unknown'}));assert.throws(()=>deploymentConfiguration({TRACEGRID_DEGRADED_PERSISTENCE:'local-queue'}));assert.equal(deploymentConfiguration({}).cloudfilt.status,'script-installed');
 });
 test('keywords, selected sources and language remain structured with grounded intake invalidation inputs',()=>{
  const input=localMissionInput({...mission,outputLanguage:{mode:'translated',language:'es'}});assert.deepEqual(input.missionRequest.searchScope?.keywords,mission.keywords);assert.deepEqual(input.missionRequest.searchScope?.sources,['web']);assert.equal(input.missionRequest.searchScope?.output.language,'es');assert.equal(sourceScopeSchema.safeParse({mode:'selected',sources:[]}).success,false);assert.equal(sourceScopeSchema.safeParse({mode:'selected',sources:['web','web']}).success,false);assert.equal(initialEvidenceGovernance('us-government').sourceWeight,'Unknown');

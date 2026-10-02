@@ -55,9 +55,9 @@ test('baseline conflicts are staged for review and do not rewrite Teable', async
   resetContradictionsForTests();
 });
 
-test('learning records keep the method and drop user-supplied results', async () => {
+test('learning records keep the method and drop user-supplied results', () => {
   const entry = learningEntry({ agentId: 'a3', method: toolMethod(taskContext()), runId: 'run', taskId: 'task', missionId: 'mission', status: 'succeeded', result: 'The owner asked for a private name and a quote.' });
-  const stored = await userAgnosticLearningRecord(entry);
+  const stored = userAgnosticLearningRecord(entry);
   assert.equal(stored.key, entry.key);
   assert.equal(stored.result, 'success');
   assert.equal(stored.lesson.includes('private name'), false);

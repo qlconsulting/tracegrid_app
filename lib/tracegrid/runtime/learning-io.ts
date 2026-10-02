@@ -10,7 +10,7 @@ import { digest } from './validation';
 import { allowMachineLearningRead, machineCaller } from '../conductor/scope';
 type Table=(typeof tables)['a1']['success'];
 /** Learning stores the method outcome only. Mission text and user-supplied results stay out of Teable. */
-export async function userAgnosticLearningRecord(entry:LearningEntry):Promise<LearningEntry> {
+export function userAgnosticLearningRecord(entry:LearningEntry):LearningEntry {
  return {...entry,result:entry.outcome,lesson:entry.outcome==='success'?'This procedure completed under the recorded contract and configuration.':'Address the recorded failure condition before another attempt.'};
 }
 function tableFor(agentId:string,outcome:string):Table {const pair=(tables as Record<string,{success:Table;failure:Table}>)[agentId];if(!pair||!['success','failure'].includes(outcome))throw new RuntimeFailure('learning_unavailable','Agent learning tables are not provisioned.',503);return pair[outcome as 'success'|'failure'];}
@@ -25,7 +25,7 @@ export async function appendLearningEntry(entry:LearningEntry){
  if(caller){if(!machinePublication(parseCommit(await readHeadRow()).state,entry,caller.subject))throw new RuntimeFailure('permission_denied','Learning publication is limited to this caller’s assigned mission agents.',403);}else await authorize();
  const table=tableFor(entry.agentId,entry.outcome);if(!/^[a-f0-9]{64}$/.test(entry.key)||methodKey(entry.method)!==entry.key)throw new RuntimeFailure('invalid_arguments','Invalid method key.',400);
  const head=parseCommit(await readHeadRow());if(!head.state.pendingLearning?.some(item=>digest(item)===digest(entry)))throw new RuntimeFailure('permission_denied','Only committed execution outcomes may enter learning.',403);
- const stored=await userAgnosticLearningRecord(entry);
+ const stored=userAgnosticLearningRecord(entry);
  const values:Record<string,unknown>={'Method Key':stored.key,Methodology:`${stored.method.approach}\nSteps:\n${stored.method.steps.join('\n')}\nValidation:\n${stored.method.validation.join('\n')}\nRevision: ${stored.method.revisionReason||'Initial methodology'}`,Outcome:stored.outcome,'Run ID':stored.runId,'Task ID':stored.taskId,'Mission ID':stored.missionId,'Source Agent':stored.sourceAgentId,'Recorded At':stored.recordedAt,Record:JSON.stringify(stored)};
  const fields=Object.fromEntries(Object.entries(values).map(([name,value])=>[table.fields[name as keyof typeof table.fields].id,value]));
  // The mission step only queues the row. The minute drain writes Teable under the shared budget.
