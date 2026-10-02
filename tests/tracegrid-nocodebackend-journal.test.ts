@@ -117,8 +117,10 @@ test('a missing journal table fails closed and a different stored cell is not tr
 test('an ignored page does not invent a complete journal cell', async () => {
   const database = journalDatabase();
   const { journal } = opened(database);
-  const state = 'z'.repeat(101 * 240);
+  const state = 'z'.repeat(501 * 240);
   await journal.create({ [journalFields.key]: 'runtime:8', [journalFields.revision]: 8, [journalFields.operation]: 'initialize', [journalFields.state]: state, [journalFields.entity]: 'runtime:8' });
+  const { rows } = await journal.query(`SELECT "State", "Revision" FROM ${tableSql} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`);
+  assert.equal(rows[0]?.State, state);
   database.setIgnorePage(true);
   await assert.rejects(journal.query(`SELECT "State", "Revision" FROM ${tableSql} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`), /missing or duplicate parts/);
   assert.equal(splitJournalCell('a'.repeat(239) + '🙂' + 'b'.repeat(10)).some(piece => /[\uD800-\uDBFF]$/.test(piece)), false);
