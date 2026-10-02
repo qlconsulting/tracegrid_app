@@ -6,6 +6,7 @@ const TAGLINE = "Built by Analysts for Analysts";
 
 export function AuthorizationTagline() {
   const [visibleCharacters, setVisibleCharacters] = useState(0);
+  const [cursorVisible, setCursorVisible] = useState(true);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -15,7 +16,11 @@ export function AuthorizationTagline() {
       setVisibleCharacters(count);
       if (count === TAGLINE.length) window.clearInterval(timer);
     }, 60);
-    return () => window.clearInterval(timer);
+    const cursorTimer = window.setInterval(() => setCursorVisible(visible => !visible), 550);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(cursorTimer);
+    };
   }, []);
 
   return (
@@ -26,7 +31,7 @@ export function AuthorizationTagline() {
         <span className="invisible">{TAGLINE}</span>
         <span className="absolute inset-0 text-left">
           {TAGLINE.slice(0, visibleCharacters)}
-          <span className={`ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.12em] bg-current transition-opacity duration-500 ${visibleCharacters === TAGLINE.length ? "opacity-0" : "animate-pulse"}`} />
+          <span className={`ml-0.5 inline-block h-[1em] w-[2px] translate-y-[0.12em] bg-current ${cursorVisible ? "opacity-100" : "opacity-0"}`} />
         </span>
       </span>
     </p>
