@@ -22,7 +22,7 @@ const none={who:null,what:null,when:null,where:null,why:null};
 test('the country in a conflict request supplies a quoted subject and location without inventing combatants, motives or dates',()=>{
  const input=mission(),result=deterministicReadiness(input);
  assert.equal(result.ready,true);assert.equal(result.count,4);assert.equal(result.objective,question);
- assert.deepEqual(result.descriptors,{who:{value:'ukraine',quote:'ukraine',origin:'request'},what:{value:'war in ukraine',quote:'war in ukraine',origin:'request'},where:{value:'ukraine',quote:'ukraine',origin:'request'},when:{value:'today',quote:'today',origin:'request'},why:null});
+ assert.deepEqual(result.descriptors,{who:{value:'ukraine',quote:'ukraine',origin:'request'},what:{value:'war in ukraine',quote:'war in ukraine',origin:'request'},where:{value:'ukraine / Global',quote:'ukraine',origin:'request'},when:{value:'today',quote:'today',origin:'request'},why:null});
  assert.deepEqual(intakeInputDescriptors(input),result.descriptors);assert.equal(input.startDate,'');assert.equal(input.endDate,'');
  assert.equal(READINESS_METHOD,'grounded-intake/5');
 });
@@ -32,7 +32,7 @@ test('same-day timing and the Iran subject are inferred across authored descript
   for(const input of [{...mission(),description},{...mission(),description:'',intake:{axiomEnabled:false,messages:[{role:'user' as const,content:description}]}}]){
    const result=deterministicReadiness(input);assert.equal(result.ready,true,description);assert.equal(result.count,4);
    assert.deepEqual(result.descriptors.who,{value:'Iran',quote:'Iran',origin:'request'});
-   assert.equal(result.descriptors.where?.value,'Iran');assert.equal(result.descriptors.when?.quote,time);assert.equal(result.descriptors.why,null);
+   assert.equal(result.descriptors.where?.value,'Iran / Global');assert.equal(result.descriptors.where?.quote,'Iran');assert.equal(result.descriptors.when?.quote,time);assert.equal(result.descriptors.why,null);
    assert.equal(input.startDate,'');assert.equal(input.endDate,'');
   }
  }
