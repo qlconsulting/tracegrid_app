@@ -49,6 +49,8 @@ The lock also checks the native Conductor entry point, app-credit model selectio
 
 ## Approval ledger
 
+**2026-10-02 — Quintin, intelligence credential and quoted intake:** the request is recorded in `docs/governance/intake-gates-lock.md`. When the intelligence credential is rejected or the model catalog cannot start, source review, request review and cue preview finish from quoted local text and are not reused, so the next attempt calls the model again. Prompt and optimize stay blocked. Native scraping, human-edit precedence, generation recovery and deferred learning are unchanged. This records the shared-file fingerprint.
+
 **2026-10-02 — Quintin, faster optimize and prompt:** “So what should we adjust per your recommendation?” A grounded optimize now uses the same server-computed readiness as prompt generation and skips the extra intake model review. An optimize whose objective or three cues are not grounded, and any request with an unanswered chat turn, still runs that review. The prompt generator’s output budget, compact request JSON, and credit-model cache live outside this lock. Native intake, human-edit precedence, generation recovery, and deferred learning are unchanged.
 
 **2026-10-02 — Quintin, tool exhaustion:** the request is recorded in `docs/governance/mission-specification-lock.md`. The shared conductor continues a mission when a selected tool cannot be called, excludes a source that fails validation, and records review objections instead of stopping. Native intake, human-edit precedence, generation recovery and deferred learning are unchanged. This records the shared-file fingerprint.
