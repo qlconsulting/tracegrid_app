@@ -10,4 +10,5 @@ export const GET=withIdentityScope(createDashboardHandler({
  authenticate:request=>platformIdentity.authenticate(request),
  snapshot:actor=>durableStore.conductorSnapshot(traceGridCaller(actor)),
  completions:()=>teableJournal.completions(),
+ revision:async()=>(await teableJournal.head()).version,
 }));

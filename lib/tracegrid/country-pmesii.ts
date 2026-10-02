@@ -1,4 +1,5 @@
 import { sqlQuery, createRecords, updateRecords } from '@/lib/teable';
+import { stageOperationalContradiction } from './intelligence/contradictions';
 import { TRACEGRID_BASE_ID } from './access-policy';
 import { countryDirectoryRequested } from './automation-declaration';
 import { COMMAND_SOURCE_REFERENCE, referenceCountryCommand, type CommandName } from './command-source-catalog';
@@ -335,26 +336,20 @@ export async function syncCountryPmesii() {
   return { count: COUNTRY_PMESII.length, created: plan.create.length, guidelines: plan.guidelines.length, kept: existing.length };
 }
 
+/** A mission finding never overwrites Country PMESII-PT. Conflicts are staged and the cached baseline stays in force. */
 export async function applyCountryPmesii(text: string, findings: readonly PmesiiFinding[], now = new Date()) {
-  if (process.env.NODE_TEST_CONTEXT) return { updated: 0, country: '' };
-  const named = countriesInReference(text);
-  if (named.length !== 1) return { updated: 0, country: '' };
-  const saved = await readCountryPmesii();
-  const corrections = pmesiiCorrections(text, findings, saved, now);
-  const updates = corrections.flatMap(item => item.id ? [{
-    id: item.id,
-    fields: {
-      [fields.assessment]: item.assessment,
-      [fields.previous]: item.previous,
-      [fields.sourceUrl]: item.sourceUrl,
-      [fields.asOf]: item.asOf,
-      [fields.reviewed]: item.reviewed,
-      [fields.status]: item.status,
-      [fields.origin]: item.origin,
-    },
-  }] : []);
-  for (let index = 0; index < updates.length; index += 20) await updateRecords(COUNTRY_PMESII_TABLE, updates.slice(index, index + 20));
-  return { updated: updates.length, country: named[0] };
+  const corrections = pmesiiCorrections(text, findings, COUNTRY_PMESII, now);
+  for (const item of corrections) stageOperationalContradiction({
+    targetTable: 'Country PMESII-PT',
+    fieldKey: item.key,
+    existingBaseline: item.previous,
+    proposedValue: item.assessment,
+    sourceAgent: 'a6',
+    taskId: 'validation',
+    sourceUrl: item.sourceUrl,
+    observedAt: now.toISOString(),
+  });
+  return { updated: 0, country: '' };
 }
 
 export async function reviewCountryPmesii(now = new Date(), limit = 180) {

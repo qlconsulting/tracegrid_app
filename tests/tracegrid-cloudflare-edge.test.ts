@@ -4,16 +4,13 @@ import test from 'node:test';
 import { dashboardPollDelay, pollIntervals } from '../lib/tracegrid/dashboard/poll';
 
 test('dashboard poll uses 2s while collecting, 5s when steady, and 15s when hidden or limited', () => {
-  assert.equal(dashboardPollDelay({ ok: true, missionStatus: 'collecting', elapsedMs: 100 }), 2000);
-  assert.equal(dashboardPollDelay({ ok: true, missionStatus: 'validating' }), 2000);
-  assert.equal(dashboardPollDelay({ ok: true, missionStatus: 'specifying' }), 2000);
-  assert.equal(dashboardPollDelay({ ok: true, missionStatus: 'consolidating' }), 2000);
-  assert.equal(dashboardPollDelay({ ok: true, missionStatus: 'planning' }), 5000);
-  assert.equal(dashboardPollDelay({ ok: true, missionStatus: 'collecting', elapsedMs: 8000 }), 5000);
-  assert.equal(dashboardPollDelay({ hidden: true, ok: true, missionStatus: 'collecting' }), 15000);
-  assert.equal(dashboardPollDelay({ httpStatus: 429 }), 15000);
-  assert.equal(dashboardPollDelay({ httpStatus: 503 }), 15000);
-  assert.equal(dashboardPollDelay({ httpStatus: 500, ok: false, missionStatus: 'collecting' }), 5000);
+  for (const status of ['collecting', 'validating', 'specifying', 'consolidating']) assert.equal(dashboardPollDelay(status, false), 2000);
+  assert.equal(dashboardPollDelay('planning', false), 5000);
+  assert.equal(dashboardPollDelay('collecting', false, 0, 8000), 5000);
+  assert.equal(dashboardPollDelay('collecting', true), 15000);
+  assert.equal(dashboardPollDelay('collecting', false, 429), 15000);
+  assert.equal(dashboardPollDelay('collecting', false, 503), 15000);
+  assert.equal(dashboardPollDelay('collecting', false, 500), 2000);
 });
 
 test('worker poll variables override the cadence without accepting unsafe values', () => {
