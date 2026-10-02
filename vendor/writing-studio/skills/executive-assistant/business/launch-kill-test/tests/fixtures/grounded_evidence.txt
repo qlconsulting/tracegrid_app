@@ -1,0 +1,5 @@
+This fixture records evidence-grounded reactions from four fixed buyer personas. The
+reactions are intentionally synthetic and must never be presented as real customer
+quotes. The same proof-gap theme repeats through the final three reactions so the
+aggregation run can demonstrate saturation.
+

@@ -1,0 +1,40 @@
+Crowdflow CLI - install guide
+=============================
+
+One zip, any operating system (Windows, macOS, Linux). You need Python 3.9+
+installed; the zip installs the tool into that Python.
+
+Install
+-------
+On Windows, macOS or Linux, in a terminal:
+
+    pip install crowdflow-cli-<version>.zip
+
+(Alternatively extract the zip and run:  pip install . )
+
+Then store your API key:
+
+    crowdflow configure
+
+This prompts for your API key, base URL and model, tests the connection, and
+saves them in your user config.
+
+First run
+---------
+    crowdflow run "your one-sentence pitch"
+    crowdflow doctor
+
+Usage
+-----
+    crowdflow new / personas / simulate / report <run>    step by step
+    crowdflow run "sentence"                              whole pipeline
+    crowdflow serve <run>                                 open the HTML report
+    crowdflow chat <run>                                  ask questions about a run
+
+Notes
+-----
+- The zip contains only the product: the package, pyproject.toml, README,
+  LICENSE and this guide. No keys, no settings, no run data.
+- Your API key lives outside the tool, in your user config
+  (%APPDATA%\crowdflow\config on Windows).
+- Full documentation: README.md in the zip.

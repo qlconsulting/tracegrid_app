@@ -1,0 +1,15 @@
+{
+  "slug": "launch-kill-test",
+  "audience": "startup founders",
+  "channel": "landing page",
+  "goal": "validate interest before launch",
+  "pitch": "A quick way to test whether launch copy will be ignored, distrusted, or rejected.",
+  "evidence_status": "assumption-grounded",
+  "predicted_objections": [
+    "not enough proof",
+    "unclear audience fit"
+  ],
+  "known_objections": [
+    "price sensitivity"
+  ]
+}

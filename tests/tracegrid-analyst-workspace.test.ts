@@ -40,7 +40,8 @@ test('each analyst tool is siloed: only its own code, platform access and record
           assert(own.some(folder => target.startsWith(folder)), `${source} reaches outside ${tool}: ${specifier}`);
         } else if (specifier.startsWith('@/')) {
           const countryReferenceRead = source === 'lib/tracegrid/analyst/information-domain/pmesii-store.ts' && specifier === '@/lib/tracegrid/runtime/native-data';
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || tool === 'sentiment' && GRIDICON.includes(specifier);
+          const studioEntry = source === 'app/(analyst)/analyst/intelligence-report/page.tsx' && ['@/vendor/writing-studio/components/writing-studio-workspace', '@/vendor/writing-studio/studio-styles', '@/vendor/writing-studio/lib/workspace-actions'].includes(specifier);
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || studioEntry || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }

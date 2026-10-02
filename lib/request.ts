@@ -45,5 +45,7 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
   }
 
   if (response.status === 204) return undefined as T;
-  return response.json();
+  // Some successful Teable writes answer 200 with an empty body.
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }

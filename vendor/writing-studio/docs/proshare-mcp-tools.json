@@ -1,0 +1,2636 @@
+{
+  "discoveredOn": "2026-09-18",
+  "endpoint": "https://backend.proshare.in/mcp",
+  "tools": [
+    {
+      "name": "fetch_tiktok_profile",
+      "description": "Fetches public profile data for a TikTok user by their handle or user_id \u2014 useful for looking up a creator's identity, bio, and account stats. Returns a `user` object (display name, avatar URLs, bio/signature, verification status, bio link) and a `stats` object (followerCount, followingCount, heartCount/total likes, videoCount). This only returns profile metadata, not the user's actual videos or followers list.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "TikTok handle. You can pass handle or user_id."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "TikTok user id."
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_tiktok_profile_region",
+      "description": "Returns the TikTok region code for a public profile, like `US` for United States or `MX` for Mexico.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "TikTok handle"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_collection_videos",
+      "description": "Fetches the videos saved in a public TikTok collection, which TikTok also calls a playlist. Pass the collection URL. Returns `videos` using TikTok's native web video object format, including `id`, `desc`, `author`, `stats`, and `video`. To fetch the next page, pass the previous response's `max_cursor` as `cursor` when `has_more` is true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Public TikTok collection URL"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor to get more videos. Use max_cursor from the previous response."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_videos",
+      "description": "Fetches videos posted by a TikTok user, sortable by latest or most popular \u2014 use this to get a creator's video feed or TikToks. Returns `aweme_list`, an array of video objects each containing `aweme_id`, `desc` (caption), `statistics` (play_count, digg_count/likes, comment_count, share_count, collect_count/saves), and `video` (download URLs, duration, cover image). Paginate with `max_cursor` from the previous response. If a profile should have videos but returns none, try `region=US` or anoth...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "TikTok handle"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "TikTok user id. Use this for faster responses."
+          },
+          "sort_by": {
+            "type": "string",
+            "description": "What to sort by",
+            "enum": [
+              "latest",
+              "popular"
+            ]
+          },
+          "max_cursor": {
+            "type": "string",
+            "description": "Cursor to get more videos. Get 'max_cursor' from previous response."
+          },
+          "region": {
+            "type": "string",
+            "description": "Region (country) for the proxy. Defaults to GB. If a profile should have videos but returns none, try US or another relevant two-letter country code."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_video_info",
+      "description": "Fetches detailed data for a single TikTok video by URL, including its metadata, engagement stats, and optionally its transcript/captions. Returns `aweme_detail` with `desc` (caption), `statistics` (play_count, digg_count/likes, comment_count, share_count, collect_count), `video` URLs, `author` info, and `music` info; also returns `transcript` in WEBVTT format if `get_transcript=true`. For no-watermark video URLs, use `aweme_detail.video.download_no_watermark_addr.url_list[0]` when it exists. ...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "TikTok video URL"
+          },
+          "get_transcript": {
+            "type": "boolean",
+            "description": "Get transcript of the video"
+          },
+          "region": {
+            "type": "string",
+            "description": "Region of the proxy. Sometimes you'll need to specify the region if you're not getting a response. Commonly for videos from the Phillipines, in which case you'd use 'PH'. Use 2 letter country codes like US, GB, FR, etc"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          },
+          "download_media": {
+            "type": "boolean",
+            "description": "Set to true to download the video/images and get back permanent Supabase URLs. Costs 10 credits if media is found, 1 credit otherwise."
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_transcript",
+      "description": "Extracts existing transcripts, captions, or subtitles from a TikTok video by URL. Returns `id`, `url`, and `transcript` as a WEBVTT-formatted string with timestamped text segments. Existing transcripts work for videos of any length. Only the optional AI fallback is limited to videos up to 2 minutes and costs an additional 10 credits when `use_ai_as_fallback=true`.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "TikTok video URL"
+          },
+          "language": {
+            "type": "string",
+            "description": "Language of the transcript. 2 letter language code, ie 'en', 'es', 'fr', 'de', 'it', 'ja', 'ko', 'zh'"
+          },
+          "use_ai_as_fallback": {
+            "type": "string",
+            "description": "Set to 'true' to use AI when an existing transcript is not found. The AI fallback supports videos up to 2 minutes and costs 10 credits; existing transcripts have no length limit."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_user_live",
+      "description": "Checks if a TikTok user is currently live streaming and retrieves their live room details. Use the top-level `is_live` boolean instead of checking TikTok's numeric status values yourself. Also returns `liveRoomUserInfo` (nickname, avatar, followerCount, roomId) and `liveRoom` (title, startTime, status, `liveRoomStats` with enterCount and userCount, plus `streamData` with playback URLs in multiple qualities).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "TikTok handle"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_live_info",
+      "description": "Gets curated room-level info for a TikTok live using TokAPI's live info endpoint. Use `/v1/tiktok/user/live` first to find the `room_id`. If you only have a TikTok handle and need the user's numeric id, use `/v1/tiktok/profile` first to get `user.id`. This endpoint is separate from `/v1/tiktok/user/live` because it uses a different upstream call and returns a smaller response with the most relevant fields: `room_id`, `like_count`, `viewer_count`, `status`, `title`, `cover_url`, and `owner`.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "room_id": {
+            "type": "string",
+            "description": "TikTok live room id. Get this from `/v1/tiktok/user/live` in `liveRoomUserInfo.roomId` or `liveRoom.id` when the user is live."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "TikTok numeric user id for the live owner. Get this from `/v1/tiktok/profile` in `user.id`."
+          }
+        },
+        "required": [
+          "room_id",
+          "user_id"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_comments",
+      "description": "Fetches comments on a TikTok video by URL \u2014 useful for reading audience reactions, replies, and engagement. Returns `comments`, an array where each comment includes `text`, `digg_count` (likes), `reply_comment_total`, `create_time`, and a `user` object with the commenter's nickname and unique_id; also returns `total` comment count. Paginate with `cursor` from the previous response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "TikTok video URL"
+          },
+          "cursor": {
+            "type": "number",
+            "description": "Cursor to get more comments. Get 'cursor' from previous response."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_comment_replies",
+      "description": "Fetches replies to a specific TikTok comment by its ID. Returns `comments`, an array of comment objects each with `text`, `user` info, and `create_time`. Paginate with `cursor` from the previous response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comment_id": {
+            "type": "string",
+            "description": "TikTok comment ID. This is the cid from the comments endpoint."
+          },
+          "url": {
+            "type": "string",
+            "description": "TikTok video URL. This is the url from the comments endpoint."
+          },
+          "cursor": {
+            "type": "number",
+            "description": "Cursor to get more replies. Get 'cursor' from previous response."
+          }
+        },
+        "required": [
+          "comment_id",
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_user_following",
+      "description": "Retrieves the following list \u2014 accounts that a TikTok user follows \u2014 by their handle. Returns `followings`, an array of user objects each with `nickname`, `unique_id`, `uid`, `follower_count`, `following_count`, `signature`, and avatar URLs; also returns `total` count. Paginate with `min_time` from the previous response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "TikTok handle"
+          },
+          "min_time": {
+            "type": "number",
+            "description": "Used to paginate. Get 'min_time' from previous response."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_user_followers",
+      "description": "Retrieves the follower list of a TikTok account by handle or user_id \u2014 useful for seeing who follows a creator or getting subscriber data. Returns `followers`, an array of user objects each with `nickname`, `unique_id`, `uid`, `follower_count`, `following_count`, and avatar URLs; also returns `total` follower count. Paginate with `min_time` from the previous response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "TikTok handle"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "User id. Use this for faster response times."
+          },
+          "min_time": {
+            "type": "number",
+            "description": "Used to paginate. Get 'min_time' from previous response."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          }
+        }
+      }
+    },
+    {
+      "name": "search_tiktok_users",
+      "description": "Searches for TikTok users by keyword or name \u2014 useful for finding creators or accounts matching a query. Returns `users`, an array of objects each containing `user_info` (nickname, unique_id, signature/bio, follower_count, following_count, avatar) and associated `items`. Paginate with `cursor` from the previous response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query for users"
+          },
+          "cursor": {
+            "type": "number",
+            "description": "Cursor to get more users. Get 'cursor' from previous response."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_tiktok_suggestions",
+      "description": "Gets the autocomplete suggestions TikTok shows while someone is typing in search. Returns `suggestions`, a clean array of suggested search terms and the most useful metadata for each suggestion.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query to get suggestions for"
+          },
+          "region": {
+            "type": "string",
+            "description": "Region code for suggestions"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_tiktok_hashtag",
+      "description": "Searches for TikTok videos under a specific hashtag \u2014 useful for finding content by topic or trend. Returns `aweme_list`, an array of video objects each with `aweme_id`, `desc` (caption), `statistics` (play_count, digg_count/likes, comment_count, share_count), `video` info, and `author` details. Paginate with `cursor` from the previous response. TikTok may return duplicate results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hashtag": {
+            "type": "string",
+            "description": "Hashtag to search for (without #)"
+          },
+          "region": {
+            "type": "string",
+            "description": "Region the proxy will be set to. Note: this isn't going to grab you all tiktoks from this region, you're just setting the proxy there."
+          },
+          "cursor": {
+            "type": "number",
+            "description": "Cursor to get more videos. Get 'cursor' from previous response."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          }
+        },
+        "required": [
+          "hashtag"
+        ]
+      }
+    },
+    {
+      "name": "search_tiktok_keyword",
+      "description": "Searches for TikTok videos by keyword or phrase \u2014 the general video search across all of TikTok. Returns `search_item_list`, an array of objects each containing `aweme_info` with `aweme_id`, `desc` (caption), `statistics` (play_count, digg_count/likes, comment_count, share_count), `video` info, and `author` details. Paginate with `cursor`. TikTok may return duplicate results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keyword to search for"
+          },
+          "date_posted": {
+            "type": "string",
+            "description": "Time Frame",
+            "enum": [
+              "yesterday",
+              "this-week",
+              "this-month",
+              "last-3-months",
+              "last-6-months",
+              "all-time"
+            ]
+          },
+          "sort_by": {
+            "type": "string",
+            "description": "Sort by",
+            "enum": [
+              "relevance",
+              "most-liked",
+              "date-posted"
+            ]
+          },
+          "region": {
+            "type": "string",
+            "description": "Note, this doesn't filter the tiktoks only in a specfic region, it puts the proxy there. Use it in case you want to scrape posts only available for some country. Use 2 letter country codes like US, GB, FR, etc"
+          },
+          "cursor": {
+            "type": "number",
+            "description": "Cursor to get more videos. Get 'cursor' from previous response."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_tiktok_top",
+      "description": "Searches TikTok's 'Top' results by query \u2014 returns both videos and photo carousels, unlike keyword search which only returns videos. Returns `items`, an array of objects each with `id`, `desc` (caption), `content_type` (video or photo carousel), `statistics` (play_count, digg_count/likes, comment_count, share_count), `video` info, and `images` for carousels. Paginate with `cursor`. TikTok may return duplicate results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keyword to search for"
+          },
+          "publish_time": {
+            "type": "string",
+            "description": "Time Frame TikTok was posted",
+            "enum": [
+              "yesterday",
+              "this-week",
+              "this-month",
+              "last-3-months",
+              "last-6-months",
+              "all-time"
+            ]
+          },
+          "sort_by": {
+            "type": "string",
+            "description": "Sort by",
+            "enum": [
+              "relevance",
+              "most-liked",
+              "date-posted"
+            ]
+          },
+          "region": {
+            "type": "string",
+            "description": "Note, this doesn't filter the tiktoks only in a specfic region, it puts the proxy there. Use it in case you want to scrape posts only available for some country. Use 2 letter country codes like US, GB, FR, etc"
+          },
+          "cursor": {
+            "type": "number",
+            "description": "Cursor to get more videos. Get 'cursor' from previous response."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_popular_creators",
+      "description": "Discovers trending and popular TikTok creators, filterable by follower count range, creator country, and audience country. Returns `creator_list`, an array of creator objects each with `nickname`, `unique_id`, `follower_count`, `likes_count`, `video_views`, `engagement_rate`, and avatar URLs. Sortable by engagement, follower count, or average views.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "Page number"
+          },
+          "sortBy": {
+            "type": "string",
+            "description": "Sort creators by engagement, follower count, or average views",
+            "enum": [
+              "engagement",
+              "follower",
+              "avg_views"
+            ]
+          },
+          "followerCount": {
+            "type": "string",
+            "description": "Filter by follower count range",
+            "enum": [
+              "10K-100K",
+              "100K-1M",
+              "1M-10M",
+              "10M+"
+            ]
+          },
+          "creatorCountry": {
+            "type": "string",
+            "description": "Country code of the creator",
+            "enum": [
+              "AU",
+              "BR",
+              "CA",
+              "EG",
+              "FR",
+              "DE",
+              "ID",
+              "IL",
+              "IT",
+              "JP",
+              "MY",
+              "PH",
+              "RU",
+              "SA",
+              "SG",
+              "KR",
+              "ES",
+              "TW",
+              "TH",
+              "TR",
+              "AE",
+              "GB",
+              "US",
+              "VN"
+            ]
+          },
+          "audienceCountry": {
+            "type": "string",
+            "description": "Country code of the audience/follower",
+            "enum": [
+              "AU",
+              "BR",
+              "CA",
+              "EG",
+              "FR",
+              "DE",
+              "ID",
+              "IL",
+              "IT",
+              "JP",
+              "MY",
+              "PH",
+              "RU",
+              "SA",
+              "SG",
+              "KR",
+              "ES",
+              "TW",
+              "TH",
+              "TR",
+              "AE",
+              "GB",
+              "US",
+              "VN"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_tiktok_song_details",
+      "description": "Fetches detailed metadata for a specific TikTok sound or song by its clipId. Returns `music_info` with `title`, `author`, `album`, `duration`, `user_count` (number of videos using this sound), `play_url`, cover art, and artist details. Use the `clipId` from a sound URL or from the popular songs endpoint.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clipId": {
+            "type": "string",
+            "description": "This is a little confusing because this isn't songId like you'd think. It is the clipId. I guess because you can clip different portions of a song \ud83e\udd37\u200d\u2642\ufe0f"
+          }
+        },
+        "required": [
+          "clipId"
+        ]
+      }
+    },
+    {
+      "name": "fetch_tiktok_song_videos",
+      "description": "Fetches TikTok videos that use a specific sound or song, identified by its clipId. Returns `aweme_list`, an array of video objects each with `aweme_id`, `desc` (caption), `statistics` (play_count, digg_count/likes, comment_count, share_count), `video` info, and `author` details. Paginate with `cursor` from the previous response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clipId": {
+            "type": "string",
+            "description": "This is clipId. Can be found on a url like so: https://www.tiktok.com/music/That%27s-Who-I-Praise-7370375686554782506, where 7370375686554782506 is the clipId"
+          },
+          "cursor": {
+            "type": "number",
+            "description": "The cursor to get the next page of results."
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_tiktok_trending_feed",
+      "description": "Fetches TikTok's trending/For You feed for a given region \u2014 useful for discovering viral content and what's currently popular. Returns `aweme_list`, an array of video objects each with `aweme_id`, `desc` (caption), `statistics` (play_count, digg_count/likes, comment_count, share_count, collect_count), `video` (playback and download URLs, cover), `author` info, and `image_post_info` for photo carousels.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "Where you want the proxy to be. This doesn't mean that you will only see TikToks from this region, you will just see the content that isn't banned in that region."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response."
+          }
+        },
+        "required": [
+          "region"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_profile",
+      "description": "Retrieves comprehensive public Instagram profile information including biography, bio links, follower and following counts, verification status, and profile picture URLs. Also returns recent timeline posts with engagement metrics such as likes, comments, and video view counts, plus a list of related profiles. Useful for account overview, audience analysis, or discovering similar creators. Instagram may return media_count as null or return only the current post batch in edge_owner_to_timeline_...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Instagram handle"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_basic_profile",
+      "description": "Fetches a lightweight Instagram profile summary by user ID, returning username, full name, biography, profile picture URL, verification status, follower count, following count, media count, and account privacy and type. Ideal for quick lookups or enrichment when you already have the numeric user ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "Instagram user id"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_insta_posts",
+      "description": "Returns a paginated feed of a user's public Instagram posts, including reels, photos, videos, and carousels. Each item includes media type, shortcode, caption text, like count, comment count, play count, video URLs, image URLs, tagged users, and the published time in `items[].created_at` as an ISO 8601 UTC date. The original Unix timestamp remains available in `items[].taken_at`. Play counts reflect Instagram-only views and exclude cross-posted Facebook views. Supports cursor-based pagination...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Instagram handle"
+          },
+          "next_max_id": {
+            "type": "string",
+            "description": "Cursor to get next page of results."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_tagged_posts",
+      "description": "Returns up to 10 public posts per page from an Instagram user's Tagged tab. Each item is a flat post object with its shortcode, caption, media type, engagement counts, media URLs, and owner details. Keep passing the returned cursor to fetch additional pages until has_more is false.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "Numeric Instagram user ID."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor returned by the previous response."
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_reels",
+      "description": "Returns a paginated list of a user's public Instagram reels (short-form videos). Each reel includes its shortcode, play count, like count, comment count, video versions with download URLs, thumbnail image, owner info, and the published time in `items[].media.created_at` as an ISO 8601 UTC date. With `trim=true`, use `items[].created_at`. The original Unix timestamp remains available as `taken_at`. Note that reel captions are not returned by this endpoint. Play counts are Instagram-only views ...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "Instagram user id. Use this for faster response times."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Instagram handle. Use user_id for faster response times."
+          },
+          "max_id": {
+            "type": "string",
+            "description": "Max id to get more reels. Get 'max_id' from previous response."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_insta_post_info",
+      "description": "Fetches detailed metadata for a single Instagram post or reel by shortcode or URL. Returns caption text, like count, comment count, video URL, video play count, video duration, display images, owner info, tagged users, carousel sidecar children when applicable, and the published time in `data.xdt_shortcode_media.created_at` as an ISO 8601 UTC date. The original Unix timestamp remains available in `data.xdt_shortcode_media.taken_at_timestamp`. Play counts are Instagram-only views and exclude c...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Instagram post or reel URL"
+          },
+          "region": {
+            "type": "string",
+            "description": "2 letter country code to set the proxy in"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true to get a trimmed response"
+          },
+          "download_media": {
+            "type": "boolean",
+            "description": "Set to true to download the video/images and get back permanent Supabase URLs. Costs 10 credits if media is found, 1 credit otherwise."
+          },
+          "include_play_count": {
+            "type": "boolean",
+            "description": "Set to false to omit `video_play_count` and skip its additional fetch for a faster response. Defaults to true."
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_transcript",
+      "description": "Generates an AI-powered speech-to-text transcription for an Instagram video post or reel. The video must be under 2 minutes long. Returns a transcripts array with each item's shortcode and transcribed text; carousel posts produce one transcript per video slide. Expect 10-30 second response times, and null when no speech is detected.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Instagram post or reel URL"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "search_insta",
+      "description": "Use this for Instagram-native account, hashtag, or place lookup. It returns ranked users, hashtags, places, and keyword suggestions from Instagram itself. It is not Google-indexed, does not require an Instagram login, returns one page only, and does not return posts. For an Instagram-curated topic page with posts, use /v1/instagram/search/popular. For broader profile discovery from Google-indexed bios and captions, use /v1/instagram/search/profiles.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The username, hashtag, place, or keyword to search for."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_insta_popular",
+      "description": "Use this to explore an Instagram topic and the posts Instagram curates for it. It scrapes the public /popular/{query} page without requiring an Instagram login. The first page returns the topic title, numeric total media count, Instagram's generated description and sources, suggested terms, posts, and an opaque cursor. Pass that cursor with the same query to fetch more posts. Later pages return query, posts, cursor, and has_more only. For an exact hashtag through Google-indexed results, use /...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The Popular topic to search for."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "The opaque cursor returned by the previous response. Use it with the same query to fetch the next page of posts."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_insta_hashtag",
+      "description": "Use this when you know the exact hashtag and want Google-indexed public Instagram posts or reels, optional date filters, and pagination. It returns post details such as caption, engagement, owner, and post time. Results are best-effort and not a complete Instagram-native hashtag feed. For an Instagram-curated topic page with generated context and suggested terms, use /v1/instagram/search/popular. Pass media_type=reels to only return reels. Cursors are limited to pages 1 through 11; cursor 12 ...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hashtag": {
+            "type": "string",
+            "description": "The hashtag to search for. Include or omit the #."
+          },
+          "date_posted": {
+            "type": "string",
+            "description": "Only return Google-indexed posts found in this relative window.",
+            "enum": [
+              "last-hour",
+              "last-day",
+              "last-week",
+              "last-month",
+              "last-year"
+            ]
+          },
+          "media_type": {
+            "type": "string",
+            "description": "Use all to search public posts and reels, or reels to only return reels. Defaults to all.",
+            "enum": [
+              "all",
+              "reels"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "The cursor returned by the previous response. It is the next Google results page number and cannot exceed 11; cursor 12 or greater returns a 400 response."
+          }
+        },
+        "required": [
+          "hashtag"
+        ]
+      }
+    },
+    {
+      "name": "search_insta_profiles",
+      "description": "Use this for broad creator discovery from keywords found in Google-indexed Instagram profile pages, bios, and post captions. Profile-page matches are marked matched_from=profile; caption matches are enriched into the creator profile and marked matched_from=caption. This is best-effort and can paginate, but it is not Instagram-native or complete. For Instagram's own ranked account results, use /v1/instagram/search. Cursors are limited to pages 1 through 11; cursor 12 or greater returns a 400 r...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Bio or caption keyword/phrase to search for."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "The cursor returned by the previous response. It is the next Google results page number and cannot exceed 11; cursor 12 or greater returns a 400 response."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_insta_reels",
+      "description": "Use this when you only want Google-indexed Instagram reels matching a keyword or phrase, with optional date filters and pagination. It returns reel media, engagement, owner, location, and audio details. Results are best-effort rather than a complete Instagram-native search. For Instagram-curated topic posts, use /v1/instagram/search/popular. For an exact hashtag across posts and reels, use /v1/instagram/search/hashtag. Pages 1 through 11 are supported; page 12 or greater returns a 400 response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The keyword to search for"
+          },
+          "date_posted": {
+            "type": "string",
+            "description": "Google-indexed date window. Recent hour/day filters are not supported because Google does not index Instagram reels reliably enough in those windows.",
+            "enum": [
+              "last-week",
+              "last-month",
+              "last-year"
+            ]
+          },
+          "page": {
+            "type": "number",
+            "description": "The page number to return. Must be between 1 and 11; page 12 or greater returns a 400 response."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_audio_reels",
+      "description": "Fetches the reels Instagram exposes for an audio page like instagram.com/reels/audio/{audio_id}/. Pass the audio_id from that URL. Use cursor from the previous response to request the next page when Instagram returns one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "audio_id": {
+            "type": "string",
+            "description": "The audio id from the Instagram audio page URL."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Pagination cursor returned by Instagram from the previous response."
+          }
+        },
+        "required": [
+          "audio_id"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_trending_reels",
+      "description": "Fetches trending reels from Instagram's public instagram.com/reels page. Instagram only gives a small batch at a time and the results can overlap, so call this endpoint over and over when you want more. Each call should return new-ish results, but expect some duplicates because that is how Instagram's reels page behaves too. Returns `reels`, an array of reel objects with shortcode, URL, caption, media URLs, engagement counts when Instagram exposes them, and user info.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "fetch_insta_comments",
+      "description": "Retrieves comments on a public Instagram post or reel. Each comment includes the comment text, creation timestamp, reply count when Instagram provides it, and commenter details such as username, user ID, verification status, and profile picture URL. `child_comment_count` can be null when Instagram does not expose the count publicly. Set `include_replies=true` to fetch the first page of replies for every returned comment. This adds `replies`, `replies_cursor`, and `has_more_replies` to each co...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the post or reel to get comments from"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "The cursor to get more comments. Get 'cursor' from previous response."
+          },
+          "include_replies": {
+            "type": "boolean",
+            "description": "Set to true to include replies for every returned comment. This always costs 15 credits because each comment requires a separate Instagram replies request. You will still be charged 15 credits if no replies are returned. This is much slower and may time out at 29 seconds."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_comment_replies",
+      "description": "Retrieves the public replies to a specific Instagram comment. Pass the post or reel URL and the parent comment's `id` from the Comments endpoint. Returns reply text, timestamps, engagement counts, parent comment ID, and user details. Paginate with `cursor` when `has_more` is true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The Instagram post or reel URL"
+          },
+          "comment_id": {
+            "type": "string",
+            "description": "The parent comment ID from the Comments endpoint"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "The cursor to get more replies. Get `cursor` from the previous response."
+          }
+        },
+        "required": [
+          "url",
+          "comment_id"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_user_highlights",
+      "description": "Lists all story highlight albums for an Instagram user. Each highlight includes its ID, title, cover thumbnail URL, and owner info with username and profile picture. Accepts either a user_id or handle; providing user_id yields faster responses.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "Instagram user id. Use for faster response times."
+          },
+          "handle": {
+            "type": "string",
+            "description": "Instagram handle. Use user_id for faster response times."
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_insta_highlight_details",
+      "description": "Fetches the full contents of a specific Instagram story highlight album by its ID. Returns the highlight's cover image, title, user info, and an items array containing each story with its media type, image or video URLs, dimensions, timestamp, and sticker/interactive element data. Useful for archiving or analyzing individual highlight reels.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The ID of the highlight to get details for"
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_insta_post_count",
+      "description": "Returns the post count shown on a public Instagram profile. Use this endpoint when Profile returns media_count as null or edge_owner_to_timeline_media.count contains only the current batch size. This endpoint makes a separate Instagram profile-page request so it does not add latency to the main Profile endpoint. Full values such as 12,345 Posts return the exact integer with is_estimated set to false. For profiles with more than 10,000 posts, Instagram may expose only a compact value such as 1...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Instagram handle"
+          },
+          "allow_estimated": {
+            "type": "boolean",
+            "description": "Set to true to return scaled estimates when Instagram abbreviates counts for profiles with more than 10,000 posts. Defaults to false; false or omitted returns an uncharged 422 when only an estimate is available."
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_insta_user_embed",
+      "description": "Returns the raw HTML embed snippet for an Instagram user's profile widget. The response contains a single html string that can be inserted into a webpage to render an embeddable Instagram profile card. Requires the user's handle as input.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Instagram handle"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_youtube_channel",
+      "description": "Retrieves comprehensive YouTube channel profile data including name, avatar images, subscriber count (subscribers), total video and view counts, join date, tags, and linked social accounts like Twitter and Instagram. Accepts a channelId, handle, or full channel URL as input. Returns channel metadata such as country, email, and external store links when available. Contact fields come from the submitted public profile.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "description": "YouTube channel ID. Can pass a channelId, handle or url"
+          },
+          "handle": {
+            "type": "string",
+            "description": "YouTube channel handle. Can pass a channelId, handle or url"
+          },
+          "url": {
+            "type": "string",
+            "description": "YouTube channel URL. Can pass a channelId, handle or url"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_youtube_videos",
+      "description": "Fetches a paginated list of videos uploaded by a YouTube channel, including each video's title, URL, thumbnail, view count (views), publish date, duration, and description. Supports sorting by latest or popular, and use the continuationToken to page through all results. Optionally include extras like like count, comment count, and descriptions for each video.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "description": "YouTube channel ID"
+          },
+          "handle": {
+            "type": "string",
+            "description": "YouTube channel handle"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort by latest or popular",
+            "enum": [
+              "latest",
+              "popular"
+            ]
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token to get more videos. Get 'continuationToken' from previous response."
+          },
+          "is_paid_promotions": {
+            "type": "string",
+            "description": "Set to 'true' to search YouTube's public paid product placement / sponsorship / endorsement search surface. This returns normal YouTube videos where the creator declared paid promotion. Cannot be combined with filter, uploadDate, sortBy, type, duration, or includeExtras."
+          },
+          "includeExtras": {
+            "type": "string",
+            "description": "This will get you the like + comment count and the description. To get the full details of the video, use the /v1/youtube/video endpoint. Honestly, if you use this param, the error rate is higher. We might deprecate this param in the future."
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_youtube_channel_playlists",
+      "description": "Fetches playlists from a YouTube channel's Playlists tab, including playlist ID, title, thumbnail, video count, channel info, playlist URL, and a continuationToken when YouTube has more results. Pass a handle or channelId for the first page, then pass continuationToken to page through more playlists.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "description": "YouTube channel ID"
+          },
+          "handle": {
+            "type": "string",
+            "description": "YouTube channel handle"
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token to get more playlists. Get 'continuationToken' from previous response."
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_youtube_channel_lives",
+      "description": "Fetches live streams and past streams from a YouTube channel's Live tab, including title, URL, thumbnail, view count, publish time, duration, and a continuationToken when YouTube has more results. Pass a handle or channelId for the first page, then pass continuationToken to page through more lives.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "description": "YouTube channel ID"
+          },
+          "handle": {
+            "type": "string",
+            "description": "YouTube channel handle"
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token to get more lives. Get 'continuationToken' from previous response."
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_youtube_community_posts",
+      "description": "Fetches community posts from a YouTube channel's Posts tab, including post ID, URL, content, images, attached video, like count, publish time, channel info, and a continuationToken when YouTube has more results. Pass a handle or channelId for the first page, then pass continuationToken to page through more posts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "description": "YouTube channel ID"
+          },
+          "handle": {
+            "type": "string",
+            "description": "YouTube channel handle"
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token to get more community posts. Get 'continuationToken' from previous response."
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_youtube_shorts",
+      "description": "Retrieves a paginated list of short-form videos (Shorts) from a YouTube channel, including each short's title, URL, view count (views), likes, comments, and description. Supports sorting by newest or popular, and use the continuationToken to page through all results. Returns data in the shorts array.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Can pass channelId or handle"
+          },
+          "channelId": {
+            "type": "string",
+            "description": "Can pass channelId or handle"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort by newest or popular",
+            "enum": [
+              "newest",
+              "popular"
+            ]
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token to get more videos. Get 'continuationToken' from previous response."
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_youtube_video_info",
+      "description": "Fetches full details for a YouTube video or short, including title, description, thumbnail, view count (views), like count (likes), comment count, publish date, duration, genre, keywords, chapters, collaborators, and available caption tracks (subtitles/captions). isPaidPromotion is true when YouTube marks the video as including paid promotion and false when it does not. Also returns related recommended videos in watchNextVideos and channel info for the uploader. When YouTube exposes its publi...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "YouTube video or short URL"
+          },
+          "language": {
+            "type": "string",
+            "description": "Preferred response language (mapped to Accept-Language header; not guaranteed due to YouTube localization behavior). 2 letter language code, ie 'en', 'es', 'fr' etc."
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_youtube_transcript",
+      "description": "Retrieves publicly available captions, subtitles, or transcripts from a YouTube video or Short. Returns both a timestamped transcript array with start/end times and a plain-text version in transcript_only_text. Supports specifying a language code. Videos of any length are supported when YouTube exposes public captions. This endpoint does not use the two-minute AI transcription fallback. If no matching caption track is available, the transcript fields return null.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "YouTube video or short URL"
+          },
+          "language": {
+            "type": "string",
+            "description": "2 letter language code, ie 'en', 'es', 'fr' etc. If the transcript is not available in the language you specify, the transcript will be null."
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_youtube_video_sponsors",
+      "description": "Experimental endpoint. Checks a YouTube video for the paid-promotion disclosure and infers likely sponsors/promoted brands from the public description, description links, promo-code text, and transcript. YouTube tells us that a video contains paid promotion, but it does not always tell us the sponsor directly, so this endpoint returns suspected sponsors with confidence and evidence. This is inferred, not an official YouTube sponsor field. Feedback welcome: support@creatorinsights.in",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "YouTube video or short URL"
+          },
+          "language": {
+            "type": "string",
+            "description": "2 letter language code used for transcript lookup, ie 'en', 'es', 'fr' etc."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "search_youtube",
+      "description": "Searches YouTube by keyword query and returns matching videos, channels, playlists, shorts, shelves, and live streams. Each video result includes title, URL, thumbnail, view count (views), publish date, duration, channel info, and badges. Supports filtering by upload date, sorting by relevance or popularity, and paginating with continuationToken. Set is_paid_promotions=true to search YouTube videos with the paid product placement / sponsorship disclosure.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query. For stricter title matching, use YouTube's intitle: operator, for example intitle:\"Foursquare Swarm\". Quoted queries by themselves may still be broadened by YouTube when no fresh exact matches are available."
+          },
+          "uploadDate": {
+            "type": "string",
+            "description": "Upload date",
+            "enum": [
+              "today",
+              "this_week",
+              "this_month",
+              "this_year"
+            ]
+          },
+          "sortBy": {
+            "type": "string",
+            "description": "Sort by",
+            "enum": [
+              "relevance",
+              "popular"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "Type of content to search for",
+            "enum": [
+              "videos",
+              "shorts",
+              "channels",
+              "playlists"
+            ]
+          },
+          "duration": {
+            "type": "string",
+            "description": "Duration of the video. Only applies to videos (not shorts).",
+            "enum": [
+              "under_3_min",
+              "between_3_and_20_min",
+              "over_20_min"
+            ]
+          },
+          "region": {
+            "type": "string",
+            "description": "2 letter country code of the country to put the proxy in."
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token to get more videos. Get 'continuationToken' from previous response."
+          },
+          "includeExtras": {
+            "type": "string",
+            "description": "This will get you the like + comment count and the description. To get the full details of the video, use the /v1/youtube/video endpoint. *This will slow down the response slightly.*"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_youtube_typeahead",
+      "description": "Returns the live search suggestions YouTube displays while a user types. Each result includes the suggested text and whether it is a normal query or a channel. When YouTube returns a channel suggestion, the response also includes its public channel ID, handle, name, and thumbnail.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Partial or complete YouTube search query"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_youtube_hashtag",
+      "description": "Searches YouTube for content matching a specific hashtag and returns matching videos with title, URL, thumbnail, view count (views), publish date, duration, and channel info. Supports pagination via continuationToken and filtering to return all content types or only shorts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hashtag": {
+            "type": "string",
+            "description": "Hashtag to search for"
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token to get more videos. Get 'continuationToken' from previous response."
+          },
+          "type": {
+            "type": "string",
+            "description": "Search for all types of content or only shorts",
+            "enum": [
+              "all",
+              "shorts"
+            ]
+          }
+        },
+        "required": [
+          "hashtag"
+        ]
+      }
+    },
+    {
+      "name": "fetch_youtube_comments",
+      "description": "Fetches comments and replies from a YouTube video, including each comment's text content, author details, like count, reply count, and publish date. Supports ordering by top or newest, and paginating with continuationToken. Limited to approximately 1,000 top comments or 7,000 newest comments.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "YouTube video URL"
+          },
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token to get more comments. Get 'continuationToken' from previous response."
+          },
+          "order": {
+            "type": "string",
+            "description": "Order of comments",
+            "enum": [
+              "top",
+              "newest"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_youtube_comment_replies",
+      "description": "Fetches replies to a specific comment on a YouTube video, including each reply's text content, author details (name, channel ID, avatar, verified/creator status), like count, and publish date. Requires a continuationToken obtained from the 'repliesContinuationToken' field on comments returned by the Comments endpoint. Supports paginating through additional replies with the continuationToken returned in each response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "continuationToken": {
+            "type": "string",
+            "description": "Continuation token for the comment replies. Use 'repliesContinuationToken' from the Comments endpoint, or 'continuationToken' from a previous replies response to paginate."
+          }
+        },
+        "required": [
+          "continuationToken"
+        ]
+      }
+    },
+    {
+      "name": "fetch_youtube_trending_shorts",
+      "description": "Fetches approximately 48 currently trending YouTube Shorts (viral/popular short-form videos) per call, returning each short's title, URL, thumbnail, view count (views), like count (likes), comment count, publish date, channel info, keywords, and duration. Each subsequent call returns a fresh batch of different trending shorts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "fetch_youtube_playlist",
+      "description": "Retrieves all videos in a YouTube playlist, including the playlist title, owner info, total video count, and each video's title, URL, thumbnail, duration, and channel. Accepts the playlist ID found in the 'list' URL parameter.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "playlist_id": {
+            "type": "string",
+            "description": "The ID of the YouTube playlist. In the YouTube URL it will be the 'list' parameter."
+          }
+        },
+        "required": [
+          "playlist_id"
+        ]
+      }
+    },
+    {
+      "name": "fetch_youtube_community_post_details",
+      "description": "Retrieves the full details of a YouTube community post, including its text content, attached images, like count, publish date, and associated channel info. Also returns a linked video if the post includes one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the YouTube community post to get"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_linkedin_profile",
+      "description": "Retrieves a person's public LinkedIn profile data, including their name, photo, location, follower count (followers), about/bio summary, recent posts, work experience, education, articles, activity feed, publications, projects, recommendations, and similar profiles. Only returns publicly available information visible in an incognito browser.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the LinkedIn profile to get"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_linkedin_company",
+      "description": "Fetches a LinkedIn company page with details including name, description, logo, cover image, slogan, location, headquarters, employee count (headcount/staff size), website, industry, company type, founded year, specialties, funding rounds with investors, featured employees, recent posts, and similar company pages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the LinkedIn company page to get"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_linkedin_company_posts",
+      "description": "Retrieves paginated posts from a LinkedIn company page, including each post's URL, ID, publication date, and full text content. Supports page-based pagination up to a maximum of 7 pages due to a LinkedIn platform limitation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the LinkedIn company page to get"
+          },
+          "page": {
+            "type": "number",
+            "description": "The page number to get"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "search_linkedin_posts",
+      "description": "Finds public LinkedIn posts, feed updates, and Pulse articles by keyword using Google Search, then returns post details such as description, author, media, images, like count, comment count, and published date when LinkedIn exposes them publicly. Results depend on what Google has indexed, so this is best-effort and not a complete LinkedIn-native search. Use date_posted for recent posts and pass the returned cursor to fetch the next page. Cursors are limited to pages 1 through 11; cursor 12 or...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keyword or phrase to search for in public LinkedIn posts"
+          },
+          "date_posted": {
+            "type": "string",
+            "description": "Date posted filter based on Google-indexed results",
+            "enum": [
+              "last-hour",
+              "last-day",
+              "last-week",
+              "last-month",
+              "last-year"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "The cursor returned from the previous response. The maximum cursor is 11; cursor 12 or greater returns a 400 response."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "fetch_linkedin_post_info",
+      "description": "Fetches a single LinkedIn post or article, returning the title, headline, full description text, author info with follower count, publication date, like count (reactions), comment count, and individual comments. Also includes related articles from the same author in moreArticles.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the LinkedIn post to get"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_linkedin_post_transcript",
+      "description": "Fetches the transcript from a LinkedIn post video when LinkedIn exposes one publicly. Returns null with transcriptNotAvailable when the post has no transcript, and only deducts credits when a transcript is returned.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the LinkedIn post to get the transcript from"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_x_profile",
+      "description": "Retrieves a Twitter user's profile by handle, including account metadata and statistics. Returns name, screen_name, description, followers_count, friends_count, statuses_count, favourites_count, location, profile_image_url_https, and is_blue_verified. Also includes verification_info, tipjar_settings, highlights_info, and creator_subscriptions_count.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Twitter handle"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_x_tweets",
+      "description": "Fetches tweets from a Twitter user's profile by handle. Note: Twitter publicly returns only ~100 of the user's most popular tweets, not chronological or latest. Each tweet includes rest_id, full_text, views count, favorite_count, retweet_count, reply_count, bookmark_count, quote_count, created_at, media entities, and url. Supports a trim parameter for a lighter response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Twitter handle"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_x_post_info",
+      "description": "Retrieves detailed information about a specific tweet by URL, including the author's profile and engagement metrics. Returns rest_id, full_text, views count, favorite_count, retweet_count, reply_count, bookmark_count, quote_count, created_at, source, and media entities. Supports a trim parameter for a lighter response.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Tweet URL"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_x_transcript",
+      "description": "Extracts the transcript from a Twitter video tweet using AI-powered transcription. The video must be under 2 minutes long. Returns a success flag and the full transcript text. This endpoint is slower than others due to the AI processing step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Tweet URL"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_x_community",
+      "description": "Retrieves details about a Twitter/X Community by URL. Returns the community name, description, rest_id, join_policy, created_at, member_count, rules, and creator_results with the creator's profile. Also includes members_facepile_results with avatar images of recent members.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Community URL"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_x_community_tweets",
+      "description": "Fetches tweets posted within a Twitter/X Community by URL. Returns an array of tweets, each with id, full_text, view_count, favorite_count, retweet_count, reply_count, bookmark_count, quote_count, created_at, and source. Each tweet includes a user object with the author's name, screen_name, avatar, followers_count, and is_blue_verified status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Community URL"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_reddit_subreddit_info",
+      "description": "Retrieves metadata about a subreddit by name or URL. The subreddit name must be case-sensitive. Returns display_name, description, subscribers, weekly_active_users, weekly_contributions, rules, icon_img, header_img, advertiser_category, submit_text, and created_at.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subreddit": {
+            "type": "string",
+            "description": "Subreddit name. MUST be case sensitive. So 'AskReddit' not 'askreddit'."
+          },
+          "url": {
+            "type": "string",
+            "description": "Subreddit URL"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_reddit_subreddit_posts",
+      "description": "Fetches posts from a subreddit with sorting and filtering options. Each post includes title, author, link_flair_text when Reddit exposes it, selftext, score, ups, upvote_ratio, num_comments, created_utc, url, permalink, subreddit_subscribers, and is_video. Supports sort (best, hot, new, top, rising), timeframe filtering, pagination via the after token, and a trim parameter for lighter responses.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subreddit": {
+            "type": "string",
+            "description": "Subreddit name"
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "Timeframe to get posts from",
+            "enum": [
+              "all",
+              "day",
+              "week",
+              "month",
+              "year"
+            ]
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort order",
+            "enum": [
+              "best",
+              "hot",
+              "new",
+              "top",
+              "rising"
+            ]
+          },
+          "after": {
+            "type": "string",
+            "description": "After to get more posts. Get 'after' from previous response."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "subreddit"
+        ]
+      }
+    },
+    {
+      "name": "search_reddit_subreddit",
+      "description": "Searches within a specific subreddit for posts, comments, and media matching a query. Returns posts with title, votes, num_comments, url, and created_at; comments with author, body, votes, and parent post info; and media with title, media_type, image dimensions, and gallery_count. Supports sort, timeframe filtering, and cursor-based pagination.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subreddit": {
+            "type": "string",
+            "description": "Subreddit name (e.g. 'Fitness', not 'r/Fitness' or a full URL)"
+          },
+          "query": {
+            "type": "string",
+            "description": "Search query to find matching content"
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort order. For posts/media: relevance, hot, top, new, comments. For comments: relevance, top, new",
+            "enum": [
+              "relevance",
+              "hot",
+              "top",
+              "new",
+              "comments"
+            ]
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "Timeframe to filter results",
+            "enum": [
+              "all",
+              "year",
+              "month",
+              "week",
+              "day",
+              "hour"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor to get more results. Get 'cursor' from previous response."
+          }
+        },
+        "required": [
+          "subreddit"
+        ]
+      }
+    },
+    {
+      "name": "fetch_reddit_post_details",
+      "description": "Retrieves public Reddit post details by URL without fetching or returning comments. Returns the text post body in selftext when present, plus the title, author, subreddit, score, upvote ratio, comment count, timestamps, permalink, and post flags. Accepts canonical Reddit post URLs and Reddit mobile share URLs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Reddit post URL"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_reddit_comments",
+      "description": "Retrieves comments and post details from a Reddit post by URL. Returns the post with title, author, score, ups, upvote_ratio, num_comments, and created_utc, plus a comments array where each comment includes author, body, body_html, score, created_utc, parent_id, permalink, and nested replies. Both GET and POST are supported. Use GET for normal requests. Pass one opaque cursor exactly as returned by more.cursor or replies.more.cursor to load the next page. Cursor batching and comma-separated c...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Reddit post URL"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "One opaque cursor returned by the previous response to get more comments or replies. Do not combine multiple cursors."
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_reddit_post_transcript",
+      "description": "Gets the transcript from a Reddit video post or direct v.redd.it URL when Reddit exposes a VTT caption file. Returns the raw WebVTT in raw_vtt plus a parsed plain-text transcript. If Reddit does not expose captions for the video, transcript is null and transcriptNotAvailable is true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Reddit post URL or direct v.redd.it video URL"
+          },
+          "language": {
+            "type": "string",
+            "description": "2 letter language code. Defaults to en."
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "search_reddit",
+      "description": "Searches across all of Reddit for posts or comments matching a query. Set filter to posts (the default) or comments. Post results include title, author, selftext, subreddit, score, ups, upvote_ratio, num_comments, created_utc, url, permalink, and is_video. Comment results include the matching body, author, votes, timestamps, comment URL, parent relationship, and post/subreddit context. Comment searches support relevance, new, and top sorting. Timeframe filtering applies to post searches. Pagi...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query"
+          },
+          "filter": {
+            "type": "string",
+            "description": "Search posts or comments",
+            "enum": [
+              "posts",
+              "comments"
+            ]
+          },
+          "sort": {
+            "type": "string",
+            "description": "Sort by. Comment search supports relevance, new, and top; comment_count is for post search only.",
+            "enum": [
+              "relevance",
+              "new",
+              "top",
+              "comment_count"
+            ]
+          },
+          "timeframe": {
+            "type": "string",
+            "description": "Post search timeframe",
+            "enum": [
+              "all",
+              "day",
+              "week",
+              "month",
+              "year"
+            ]
+          },
+          "after": {
+            "type": "string",
+            "description": "Used to paginate to next page"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "fetch_facebook_ad_details",
+      "description": "Retrieves detailed information about a specific Facebook ad by its ID or URL. Returns adArchiveID, pageName, isActive, startDate, endDate, and a snapshot containing body, images, videos, display_format, link_url, and cta_text. Regulated ads may also include source-dependent aaa_info using the structure shown below. Political and social issue delivery data is normalized to location_audience and age_country_gender_reach_breakdown. Political location_audience rows include reach, and political de...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Facebook Ad Id"
+          },
+          "url": {
+            "type": "string",
+            "description": "Facebook Ad URL"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_facebook_ad_transcript",
+      "description": "Retrieves a transcript for a single Facebook Ad Library video ad by ID or URL. If Facebook exposes captions, those are used. Otherwise we try to transcribe the public video URL. Credits are only deducted when transcript is returned. If the ad has no video or no transcript is available, transcript will be null and no credit is charged.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Facebook Ad Id"
+          },
+          "url": {
+            "type": "string",
+            "description": "Facebook Ad URL"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "search_facebook_ads",
+      "description": "Searches the Meta Ad Library by keyword and returns matching ads. Supports filtering by language with a 2-letter code such as EN or ES. Each result includes ad_archive_id, page_name, is_active, publisher_platform, and a snapshot with body text, images, videos, and cta_text. Both GET and POST are supported. Use GET for normal requests. If the cursor becomes too large after extensive pagination, use POST and send the same parameters in the JSON body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keyword to search for"
+          },
+          "sort_by": {
+            "type": "string",
+            "description": "Sort by impressions (high to low), or Most Recent (relevancy_monthly_grouped). Defaults to impressions.",
+            "enum": [
+              "total_impressions",
+              "relevancy_monthly_grouped"
+            ]
+          },
+          "search_type": {
+            "type": "string",
+            "description": "If you want to search by exact phrase or not",
+            "enum": [
+              "keyword_unordered",
+              "keyword_exact_phrase"
+            ]
+          },
+          "ad_type": {
+            "type": "string",
+            "description": "Search for all ads or only political and issue ads",
+            "enum": [
+              "all",
+              "political_and_issue_ads"
+            ]
+          },
+          "country": {
+            "type": "string",
+            "description": "This can only be one country. It has to be the 2 letter code for the country. It defaults to ALL."
+          },
+          "language": {
+            "type": "string",
+            "description": "Language to filter ads on. Needs to be a 2 letter language code, such as EN, ES, or FR."
+          },
+          "status": {
+            "type": "string",
+            "description": "Status of the ad. Defaults to ACTIVE.",
+            "enum": [
+              "ALL",
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "media_type": {
+            "type": "string",
+            "description": "Media type of the ad. Defaults to ALL. Meme just means the ad has text and an image. No clue why they call it meme.",
+            "enum": [
+              "ALL",
+              "IMAGE",
+              "VIDEO",
+              "MEME",
+              "IMAGE_AND_MEME",
+              "NONE"
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Impressions start date. Needs to be in YYYY-MM-DD format."
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Impressions end date. Needs to be in YYYY-MM-DD format."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor to paginate through results"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "fetch_facebook_company_ads",
+      "description": "Fetches all ads currently running for a specific company from the Meta Ad Library. Each ad includes ad_archive_id, page_name, is_active, publisher_platform, and a snapshot with body, images, videos, and display_format. Supports filtering by country, media_type, date range, and language with cursor-based pagination. Both GET and POST are supported. If the cursor becomes too large after extensive pagination, use POST and send the same parameters in the JSON body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "The companies ad library page id. You can get this with my Search For Companies Endpoint. Can either use this or companyName"
+          },
+          "companyName": {
+            "type": "string",
+            "description": "The name of the company. Can either use this or pageId"
+          },
+          "country": {
+            "type": "string",
+            "description": "This can only be one country. It has to be the 2 letter code for the country. It defaults to ALL."
+          },
+          "status": {
+            "type": "string",
+            "description": "Status of the ad. Defaults to ACTIVE.",
+            "enum": [
+              "ALL",
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "media_type": {
+            "type": "string",
+            "description": "Media type of the ad. Defaults to ALL. Meme refers to ads with image and text. Not sure why they call it meme.",
+            "enum": [
+              "ALL",
+              "IMAGE",
+              "VIDEO",
+              "MEME",
+              "IMAGE_AND_MEME",
+              "NONE"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "description": "Language to filter ads on. Needs to be 2 letter language code, ie EN, ES, FR, etc"
+          },
+          "sort_by": {
+            "type": "string",
+            "description": "Sort by impressions (high to low), or Most Recent (relevancy_monthly_grouped). Defaults to impressions.",
+            "enum": [
+              "total_impressions",
+              "relevancy_monthly_grouped"
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Start date to search for. Format: YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date to search for. Format: YYYY-MM-DD"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor to paginate through results"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        }
+      }
+    },
+    {
+      "name": "search_facebook_ad_companies",
+      "description": "Searches for companies by name in the Meta Ad Library and returns their page IDs for use with other ad library endpoints. Each result includes page_id, name, category, likes, verification status, and Instagram details like ig_username and ig_followers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keyword to search for"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_tiktok_ads",
+      "description": "Searches TikTok's public Ads Library using either query for a general search or advertiser_name for advertiser-specific results. Advertiser-name searches resolve the name through TikTok's advertiser typeahead first, then search the selected advertiser entity and return adv_biz_ids on each ad. You can pass adv_biz_ids with advertiser_name to pin the exact advertiser shown in TikTok's See all ads link. TikTok requires the name with the ID and ignores an ID-only search, so provide exactly one of...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "General ad search. Provide either query or advertiser_name, not both."
+          },
+          "advertiser_name": {
+            "type": "string",
+            "description": "Advertiser name to resolve through TikTok's typeahead and search by advertiser entity. Falls back to TikTok's name search when no entity matches. Provide either advertiser_name or query, not both."
+          },
+          "adv_biz_ids": {
+            "type": "string",
+            "description": "TikTok advertiser business ID from a See all ads link. Use it with advertiser_name to pin the exact advertiser. Required companion: advertiser_name; ID-only searches return 400 because TikTok ignores the ID without the name."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque cursor returned from the previous response."
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_tiktok_ad_details",
+      "description": "Fetches one TikTok ad by ID or URL. It first checks Creative Center Top Ads (ads.tiktok.com), then TikTok's public transparency Ads Library (library.tiktok.com) when the ID is not a Top Ads material. Both sources return the same response shape. Fields TikTok does not expose for a public Ads Library ad are null, empty, or false as appropriate.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ad_id": {
+            "type": "string",
+            "description": "Creative Center Top Ads material ID or URL, or a public Ads Library ad ID or library.tiktok.com detail URL."
+          }
+        },
+        "required": [
+          "ad_id"
+        ]
+      }
+    },
+    {
+      "name": "fetch_google_company_ads",
+      "description": "Fetches public ads for a company from the Google Ad Transparency Library by domain or advertiser_id. Each ad includes advertiserId, creativeId, format, adUrl, advertiserName, domain, firstShown, and lastShown. Costs 25 credits per request when get_ad_details=true; without it, only advertiserId and creativeId are returned at 1 credit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "The domain of the company"
+          },
+          "advertiser_id": {
+            "type": "string",
+            "description": "The advertiser id of the company"
+          },
+          "topic": {
+            "type": "string",
+            "description": "The topic to search for. If you search for 'political', you will also need to pass a 'region', like 'US' or 'AU'",
+            "enum": [
+              "all",
+              "political"
+            ]
+          },
+          "region": {
+            "type": "string",
+            "description": "The region to search for. Defaults to anywhere"
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Start date to search for. Format: YYYY-MM-DD"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date to search for. Format: YYYY-MM-DD"
+          },
+          "platform": {
+            "type": "string",
+            "description": "Platform to search for.",
+            "enum": [
+              "google_maps",
+              "google_play",
+              "google_search",
+              "google_shopping",
+              "youtube"
+            ]
+          },
+          "format": {
+            "type": "string",
+            "description": "Ad format to search for.",
+            "enum": [
+              "text",
+              "image",
+              "video"
+            ]
+          },
+          "get_ad_details": {
+            "type": "string",
+            "description": "Set to true to get the ad details. Will cost 25 credits."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor to paginate through results"
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_google_ad_details",
+      "description": "Retrieves detailed information about a specific Google ad including advertiserId, creativeId, format, firstShown, lastShown, and overallImpressions. Returns creativeRegions, regionStats with per-region impression data, and variations with destinationUrl, headline, description, and imageUrl. Text extraction uses OCR, so accuracy may vary.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The url of the ad"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "search_google_advertisers",
+      "description": "Searches the Google Ad Transparency Library for advertisers by name. Returns a list of matching advertisers with their name, advertiser_id, and region, plus a list of associated website domains. Use the returned advertiser_id to look up a company's ads. Defaults to US when region is not passed, so pass a 2-letter country code like AU or CA when searching for advertisers in another region.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The query to search for"
+          },
+          "region": {
+            "type": "string",
+            "description": "2-letter country code to search in. Defaults to US when omitted."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_linkedin_ads",
+      "description": "Searches the LinkedIn Ad Library by company name, keyword, or companyId with optional country and date filters. Custom date filtering requires both startDate and endDate. LinkedIn accepts dates from the date one year ago through yesterday. Each ad includes id, description, headline, adType, advertiser, targeting details, image or video URLs, totalImpressions, and impressionsByCountry. Date and impression fields are nullable when LinkedIn does not expose them on the public ad page. Supports pa...",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string",
+            "description": "The company name to search for. 'Microsoft' for example"
+          },
+          "keyword": {
+            "type": "string",
+            "description": "The keyword to search for"
+          },
+          "companyId": {
+            "type": "string",
+            "description": "The company id to search for"
+          },
+          "countries": {
+            "type": "string",
+            "description": "Comma separated list of countries. Example: US,CA,MX"
+          },
+          "startDate": {
+            "type": "string",
+            "description": "Start date in YYYY-MM-DD format. Must be used with endDate and cannot be earlier than the date one year ago."
+          },
+          "endDate": {
+            "type": "string",
+            "description": "End date in YYYY-MM-DD format. Must be used with startDate and cannot be today or a future date."
+          },
+          "paginationToken": {
+            "type": "string",
+            "description": "Pagination token to paginate through results"
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_linkedin_ad_details",
+      "description": "Retrieves detailed information about a specific LinkedIn ad by URL. Returns id, description, headline, adType, advertiser, and targeting with language, location, and audience criteria. Also includes totalImpressions, impressionsByCountry, adDuration, startDate, and endDate. Date and impression fields are nullable when LinkedIn does not expose them on the public ad page.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The url of the ad"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "fetch_threads_profile",
+      "description": "Retrieves a Threads user's public profile including username, full_name, biography, profile_pic_url, follower_count, is_verified, bio_links, and hd_profile_pic_versions. Also indicates whether the account is a threads-only user via is_threads_only_user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Threads username"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_threads_posts",
+      "description": "Fetches the most recent posts from a Threads user, returning id, caption text, code, like_count, reshare_count, direct_reply_count, repost_count, image_versions2, video_versions, and taken_at. Only the last 20-30 posts are publicly visible. Supports a trim option for lighter responses.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Threads username"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_threads_post_details",
+      "description": "Fetches a single Threads post by URL, returning the post's caption, like_count, view_counts, reshare_count, direct_reply_count, image_versions2, and taken_at. Also includes comments and related_posts arrays. Supports a trim option for lighter responses.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The URL of the post to get"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          },
+          "cache_max_age": {
+            "type": "string",
+            "description": "If we have a response in the cache that is this many days old or newer, return the cached response (0 credits, with \"cached\": true and a \"cached_at\" timestamp). Otherwise, scrape a live result (1 credit)",
+            "enum": [
+              "1d",
+              "3d",
+              "7d",
+              "14d",
+              "30d"
+            ]
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "search_threads",
+      "description": "Searches Threads for posts matching a keyword, returning up to 10 results with caption text, like_count, reshare_count, direct_reply_count, user info, and image_versions2. Supports optional start_date and end_date filters plus a trim option. Only 10 results are returned per request due to public API limitations.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keyword to search for"
+          },
+          "start_date": {
+            "type": "string",
+            "description": "Start date to search for"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "End date to search for"
+          },
+          "trim": {
+            "type": "boolean",
+            "description": "Set to true for a trimmed down version of the response"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "search_threads_users",
+      "description": "Searches for Threads users by username, returning matching profiles with username, full_name, profile_pic_url, is_verified, and pk. Useful for finding user accounts before fetching their profile or posts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Username to search for"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "fetch_bluesky_profile",
+      "description": "Retrieves a Bluesky user's public profile including handle, displayName, avatar, description, followersCount, followsCount, postsCount, createdAt, and verification status. The associated field shows counts for lists, feed generators, and starter packs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Bluesky handle"
+          }
+        },
+        "required": [
+          "handle"
+        ]
+      }
+    },
+    {
+      "name": "fetch_bluesky_posts",
+      "description": "Fetches a paginated feed of posts from a Bluesky user, returning each post's uri, record text, author info, embed content, replyCount, repostCount, likeCount, quoteCount, and indexedAt. Supports pagination via cursor. Use user_id (the 'did') instead of handle for faster response times.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Bluesky handle"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "Bluesky 'did'. (For some reason Bluesky calls their user ids, 'did' for whatever reason)"
+          }
+        }
+      }
+    },
+    {
+      "name": "fetch_bluesky_post_details",
+      "description": "Fetches a single Bluesky post by URL, returning the post's record text, author info, embed content, replyCount, repostCount, likeCount, and quoteCount. Also includes a replies array with threaded reply posts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Bluesky post URL"
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ const previewBuild = process.env.TEABLE_PREVIEW === '1' && existsSync('./.teable
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  experimental: { serverActions: { bodySizeLimit: '24mb' } },
   typescript: {
     ignoreBuildErrors: true,
   },
