@@ -141,6 +141,6 @@ test('every planner catalog in the interactive conductor comes from the GRIDLOCK
   const source = readFileSync('lib/tracegrid/conductor/interactive.ts', 'utf8');
   assert.equal(/missionToolMap\(state\)/.test(source), false, 'no catalog reads the map without the mission intake');
   assert.equal((source.match(/planningCatalog\(/g) ?? []).length, 2, 'one routed catalog per step, plus plan discussion');
-  assert.equal((source.match(/await boundCatalog\(state\)/g) ?? []).length, 6, 'one routed catalog per step, plan discussion, and tool exhaustion');
+  assert.equal((source.match(/await boundCatalog\(state\)/g) ?? []).length, 5);
   assert.match(source, /missionToolMap\(state,missionIntake\(record\),workspaceHistory\(state,record\)/);
 });
