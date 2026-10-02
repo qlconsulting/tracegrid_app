@@ -11,6 +11,7 @@ import { assertSameOriginBrowserRequest } from '@/lib/tracegrid/runtime/request-
 import { safeFailure } from '@/lib/tracegrid/runtime/sanitize';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
+export const maxDuration=60;
 const headers={'Cache-Control':'private, no-store'};
 const updateSchema=z.object({patch:workspacePatchSchema,revision:z.number().int().nonnegative()}).strict();
 const resetSchema=z.object({action:z.literal('reset'),revision:z.number().int().nonnegative()}).strict();

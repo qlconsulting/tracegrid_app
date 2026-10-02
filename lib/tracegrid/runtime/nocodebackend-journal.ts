@@ -7,7 +7,8 @@ import type { NocodebackendClient, NocodebackendRow } from './nocodebackend';
 /** NoCodeBackend string columns are 255 characters. Pieces stay under that, including a multi-byte character. */
 const PART_CHARS = 240;
 const JOURNAL_TABLE = 'runtime_journal';
-const PAGE_SIZE = 100;
+/** The Data API returns at most 500 rows, even when a larger limit is requested. */
+const PAGE_SIZE = 500;
 export const NCB_JOURNAL_UNAVAILABLE = 'NoCodeBackend journal storage is not available. Previously saved data was not read or deleted.';
 
 const table = `"${TRACEGRID_BASE_ID}"."tblxoLPeQMQt0CYUwoF"`;
@@ -62,21 +63,17 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
     if (!key || !Number.isSafeInteger(revision) || !Number.isInteger(partCount) || partCount < 1) throw invalid();
     if (partCount === 1) return { key, revision, state: typeof row.state_part === 'string' ? row.state_part : '', operation: String(row.operation ?? ''), entity: String(row.entity_key ?? '') };
     const pieces = new Map<number, string>();
-    let page = 1;
-    let firstId: number | undefined;
     const groupKey = String(row.group_key ?? key);
-    const maxPages = Math.ceil(partCount / PAGE_SIZE) + 1;
-    while (pieces.size < partCount && page <= maxPages) {
-      const rows = await read({ group_key: groupKey }, { limit: PAGE_SIZE, page, sort: 'part_index', order: 'asc' });
+    const pageCount = Math.ceil(partCount / PAGE_SIZE);
+    const batches = await Promise.all(Array.from({ length: pageCount }, (_, index) => read({ group_key: groupKey }, { limit: PAGE_SIZE, page: index + 1, sort: 'part_index', order: 'asc' })));
+    const firstId = batches[0]?.[0]?.id;
+    for (const [index, rows] of batches.entries()) {
       if (!rows.length) break;
-      if (firstId !== undefined && rows[0].id === firstId) break;
-      if (page === 1) firstId = rows[0].id;
+      if (index > 0 && rows[0]?.id === firstId) break;
       for (const item of rows) {
-        const index = Number(item.part_index);
-        if (Number.isInteger(index) && typeof item.state_part === 'string') pieces.set(index, item.state_part);
+        const partIndex = Number(item.part_index);
+        if (Number.isInteger(partIndex) && typeof item.state_part === 'string') pieces.set(partIndex, item.state_part);
       }
-      if (rows.length < PAGE_SIZE) break;
-      page += 1;
     }
     if (pieces.size !== partCount) throw missingParts();
     let state = '';
@@ -117,25 +114,23 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
         if (revision?.op === '>=') filters['revision[gt]'] = String(revision.value - 1);
         if (revision?.op === '<') filters['revision[lt]'] = String(revision.value);
         const selected = runtimeRows(await read(filters, { limit: 25, sort: 'revision', order: 'desc' }), revision, 25);
-        const rows = [];
-        for (const row of selected) {
+        const rows = await Promise.all(selected.map(async row => {
           const item = await assembled(row);
-          rows.push({ State: item.state, Revision: item.revision });
-        }
+          return { State: item.state, Revision: item.revision };
+        }));
         return { rows };
       }
       const parts = partsSql.exec(sql);
       if (parts) {
         const keys = [...parts[1].matchAll(/'([^']*)'/g)].map(match => match[1]);
         if (!keys.length || keys.length > 81 || keys.some(key => !/^[A-Za-z0-9_.:-]{1,220}$/.test(key))) throw unsupported();
-        const rows = [];
-        for (const key of keys) {
+        const loaded = await Promise.all(keys.map(async key => {
           const row = await byKey(key);
-          if (!row) continue;
+          if (!row) return;
           const item = await assembled(row);
-          rows.push({ Commit_Key: item.key, State: item.state });
-        }
-        return { rows };
+          return { Commit_Key: item.key, State: item.state };
+        }));
+        return { rows: loaded.filter((row): row is { Commit_Key: string; State: string } => row !== undefined) };
       }
       const marker = markerSql.exec(sql);
       if (marker) {
@@ -162,11 +157,10 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
           }
         }
         collected.sort((left, right) => Number(right.revision) - Number(left.revision));
-        const rows = [];
-        for (const row of collected.slice(0, limit)) {
+        const rows = await Promise.all(collected.slice(0, limit).map(async row => {
           const item = await assembled(row);
-          rows.push({ State: item.state, Revision: item.revision });
-        }
+          return { State: item.state, Revision: item.revision };
+        }));
         return { rows };
       }
       throw unsupported();
