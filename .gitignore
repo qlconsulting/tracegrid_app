@@ -5,6 +5,9 @@ node_modules
 .agents
 .pi
 .vercel
+.open-next
+.wrangler
+.dev.vars
 .turbo
 __MACOSX
 out
