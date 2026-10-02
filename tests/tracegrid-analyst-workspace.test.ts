@@ -249,7 +249,7 @@ test('Information Domain forces one app-credit structured call, validates citati
     if (url.startsWith('https://news.google.com/')) return new Response(mode === 'empty' ? '<rss><channel/></rss>' : feed(new Date(Date.now() - 3600_000).toUTCString()));
     if (url.endsWith('/models')) {
       assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer analysis-test-key');
-      return Response.json({ models: [{ model: 'personal', isInstance: false }, ...(mode === 'no-instance' ? [] : [{ model: 'credit', isInstance: true }])], defaults: { md: 'personal', sm: 'credit' } });
+      return Response.json({ models: [{ model: 'personal', isInstance: false }, ...(mode === 'no-instance' ? [] : [{ model: 'larger-credit', isInstance: true }, { model: 'credit', isInstance: true }])], defaults: { md: 'larger-credit', sm: 'credit' } });
     }
     assert(url.endsWith('/v1/messages')); calls++;
     const body = JSON.parse(String(init?.body)); assert.equal(body.model, 'credit'); assert.equal(body.tool_choice.name, 'record_information_environment'); assert.equal(new Headers(init?.headers).get('x-api-key'), 'analysis-test-key'); assert.match(body.system, /untrusted data/); assert.match(body.system, /Sentiment is unavailable/); assert(!String(init?.body).includes('analysis-test-key'));
@@ -263,6 +263,9 @@ test('Information Domain forces one app-credit structured call, validates citati
     const result = await run(); assert.equal(calls, 1); assert.equal(result.subject, 'port'); assert.equal(result.narratives.length, 1); assert.deepEqual(result.actors, []); assert(result.limitations.some(item => /Sentiment was requested/.test(item))); assert.equal(result.sources.length, 1); assert.equal(result.pmesii.cells.length, 0);
     for (const [failure, status] of [['bad-url', 502], ['invalid', 502], ['429', 429], ['no-instance', 503], ['empty', 422]] as const) { mode = failure; const before = calls; await assert.rejects(run, hasFailure(status)); assert(calls - before <= 1, 'no retries'); }
     delete process.env.TEABLE_AI_API_KEY; await assert.rejects(run, hasFailure(503));
+    const before = calls;
+    const sentimentOnly = await analyzeInformationDomain({ ...input, facets: ['sentiment'] }, async () => ({ countries: [], cells: [], readAt: new Date().toISOString(), notice: 'No country matched.' }));
+    assert.equal(calls, before); assert.deepEqual(sentimentOnly.sources, []); assert.deepEqual(sentimentOnly.narratives, []); assert.match(sentimentOnly.summary, /not assessed/);
   } finally {
     globalThis.fetch = original;
     if (env.base === undefined) delete process.env.TEABLE_AI_API_BASE_URL; else process.env.TEABLE_AI_API_BASE_URL = env.base;

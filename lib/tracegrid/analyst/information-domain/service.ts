@@ -24,6 +24,10 @@ const SYSTEM = [
 export async function analyzeInformationDomain(input: InformationDomainRequest, readPmesii = countryPmesiiContext): Promise<InformationDomainResult> {
   const request = informationDomainRequestSchema.parse(input), started = Date.now(), signal = AbortSignal.timeout(45_000);
   const selected = new Set(request.facets);
+  if (selected.size === 1 && selected.has('sentiment')) {
+    const pmesii = await readPmesii(request);
+    return { subject: request.subject, summary: 'Sentiment is not assessed by this tool.', narratives: [], actors: [], channels: [], audiences: [], indicators: [], sources: [], pmesii, collectedAt: new Date().toISOString(), limitations: ['Sentiment was requested but is not assessed in this workspace.', 'No news collection or synthesis was requested for other facets.', pmesii.notice] };
+  }
   const baseURL = process.env.TEABLE_AI_API_BASE_URL?.trim().replace(/\/$/, ''), apiKey = process.env.TEABLE_AI_API_KEY?.trim();
   if (!baseURL || !apiKey) throw new RuntimeFailure('not_configured', 'The analysis assistant is not configured for this deployment. Ask an administrator to enable app intelligence.', 503);
   try {
@@ -66,7 +70,7 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
       `Coverage: ${sources.length} dated headlines from an English-language public news index. Full article text, private content and social platforms were not searched; publication dates are supplied by the index.`,
       'Analysis is a reading aid. Headline claims, audience reach, coordination and information integrity have not been independently verified.',
       pmesii.notice,
-      ...(selected.has('sentiment') ? ['Sentiment was requested but is not assessed in this tool. A new GRIDICON caller requires separate owner approval.'] : []),
+      ...(selected.has('sentiment') ? ['Sentiment was requested but is not assessed in this workspace.'] : []),
       ...result.limitations,
     ])];
     return { ...result, sources, pmesii, collectedAt: new Date().toISOString() };
