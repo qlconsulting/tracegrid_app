@@ -5,6 +5,7 @@ import { projectedRun } from '../conductor/store';
 import { reviewedEvidence } from '../runtime/evidence-governance';
 import { customerText } from '../runtime/customer-view';
 import { clusterGlobePoints } from './globe-plot';
+import { publicToolRef } from '../intelligence/invert';
 const text=(value:unknown)=>typeof value==='string'?customerText(value):'';
 const date=(value:string|null|undefined)=>value&&Number.isFinite(Date.parse(value))?value:null;
 const label=(value:string)=>value.replaceAll('-',' ').replaceAll('_',' ');
@@ -33,6 +34,7 @@ export function emptyDashboard(){return {
  chatLogs:[] as {id:string;role:string;text:string}[],
  timelineEvents:[] as {id:string;phase:string;title:string;description:string;time:string;status:string;details:string[];progress:number|null}[],
  alerts:{gaps:0,failures:0,executions:0,pendingValidation:0,unmappedEvidence:0},
+ refs:[] as {toolId:string;country:string;alert:string}[],
 };}
 export type DashboardSnapshot=ReturnType<typeof emptyDashboard>;
 /** A read-only, allowlisted projection. No inferred measurements or execution. */
@@ -73,5 +75,9 @@ export function dashboardSnapshot(state:RuntimeState,actor:Identity,completions:
  output.timelineEvents=run.stages.map((stage,index)=>({id:stage.id,phase:`Phase ${String(index+1).padStart(2,'0')}`,title:stage.id==='collecting'?'Source collection':text(stage.label),description:text(stage.detail)||label(stage.status),time:'—',status:stage.status==='completed'?'complete':stage.status==='running'?'active':stage.status,details:[`Recorded status: ${label(stage.status)}`,...(stage.detail?[text(stage.detail)]:[])],progress:stage.status==='completed'?100:stage.status==='pending'?0:null}));
  output.chatLogs=(record.workflow?.review?.messages??[]).map(message=>({id:message.commandId+':'+message.role,role:message.role==='user'?'operator':'conductor',text:text(message.text)}));
  output.alerts={gaps:record.workflow?.plan?.gaps.length??record.workflow?.review?.plan.gaps.length??run.result?.gaps.length??0,failures:invocations.filter(item=>['failed','blocked','indeterminate'].includes(item.status)).length,executions:invocations.length,pendingValidation:evidence.filter(item=>!item.governance?.reviewedAt).length,unmappedEvidence:evidence.length-output.mapSignals.length};
+ const country=output.mission?.region&&output.mission.region!=='—'?output.mission.region:'';
+ const toolIds:string[]=[];
+ for(const toolId of [...tasks.map(task=>task.toolId),...invocations.filter(item=>['failed','blocked','indeterminate'].includes(item.status)).map(item=>item.toolId)]){if(!toolId||toolIds.includes(toolId)||toolIds.length>=32)continue;toolIds.push(toolId);}
+ output.refs=toolIds.map(toolId=>({toolId:publicToolRef(toolId),country,alert:invocations.find(item=>item.toolId===toolId&&['failed','blocked','indeterminate'].includes(item.status))?.status??''}));
  return output;
 }

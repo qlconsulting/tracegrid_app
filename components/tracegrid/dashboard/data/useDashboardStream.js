@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { dashboardPollArrival, dashboardPollResume } from '@/lib/tracegrid/dashboard/poll';
+import { invertSnapshot } from '@/lib/tracegrid/intelligence/invert';
+import { useIntelligenceDictionary } from '@/components/tracegrid/intelligence-dictionary';
 const empty={mission:null,observedAt:null,revision:null,performanceSeries:[],collected24h:0,sourceCount:0,sourceCategories:0,agentRows:[],feedEvents:[],mapSignals:[],mapZones:[],mapArcs:[],chatLogs:[],timelineEvents:[],alerts:{gaps:0,failures:0,executions:0,pendingValidation:0,unmappedEvidence:0}};
 const shown=new Map();
 function remember(key,data){
@@ -10,6 +12,7 @@ function remember(key,data){
 /** Poll saved results only; never start/advance a mission or read history. Unchanged revisions keep the rendered snapshot. */
 export function useDashboardStream(){
  const {workspace,ready,sessionId}=useWorkspace(),missionId=workspace.activeMissionId;
+ const dictionary=useIntelligenceDictionary();
  const key=ready&&missionId?`${sessionId}\0${missionId}`:'';
  const [state,setState]=useState({data:null,error:'',loading:true,checkedAt:null});
  const loadRef=useRef(()=>{});
@@ -59,7 +62,8 @@ export function useDashboardStream(){
   document.addEventListener('visibilitychange',onRefresh);
   return()=>{window.removeEventListener('tracegrid-runtime-updated',onRefresh);window.removeEventListener('focus',onRefresh);document.removeEventListener('visibilitychange',onRefresh);};
  },[]);
- const data=ready&&missionId&&state.data?.mission?.id===missionId?state.data:empty;
+ const saved=ready&&missionId&&state.data?.mission?.id===missionId?state.data:empty;
+ const data=invertSnapshot(saved,dictionary);
  const checkedAt=data.mission?state.checkedAt??data.observedAt:null;
  return {...data,observedAt:checkedAt,revision:typeof data.revision==='number'?data.revision:null,refresh,error:missionId?state.error:'',connection:!ready||missionId&&state.loading&&!data.mission?'connecting':data.mission?'connected':missionId&&state.error?'error':'idle'};
 }

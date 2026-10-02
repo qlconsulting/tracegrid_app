@@ -445,20 +445,14 @@ const categoryRow = (row: ToolMapRow): CategoryToolRow => ({
 });
 
 /**
- * The planner's tools for a mission, found through GRIDLOCK. The Teable map is refreshed first and read by
- * Abstract_MCP_Category; until the migration adds that field, or when Teable cannot be read, the same rows the sync writes
- * are read by category in memory. Controlled runs without provider connections have no map.
+ * The planner's tools for a mission, found through GRIDLOCK. A mission reads the saved map and never rewrites it.
+ * When Teable cannot be read, the same rows are taken from the current connections in memory.
  */
-export async function missionToolMap(state: RuntimeState, intake: IntakeState, history: readonly WorkspaceMission[] = [], options: { refresh?: boolean } = {}): Promise<MissionRouting | undefined> {
+export async function missionToolMap(state: RuntimeState, intake: IntakeState, history: readonly WorkspaceMission[] = [], _options: { refresh?: boolean } = {}): Promise<MissionRouting | undefined> {
   if (!state.connections.some(connection => connection.id.startsWith('provider_'))) return undefined;
   try {
-    // After a sync the table holds exactly the synced rows, so GRIDLOCK reads them by category in memory instead of querying
-    // Teable once for every category group it binds. Without a sync, the table is read once.
-    const synced = options.refresh ?? true ? await syncMissionToolMap(state) : undefined;
-    if ((await categoryFieldState())?.present) {
-      const rows = synced ? synced.map(categoryRow) : await teableToolMapReader.rowsForCategories(abstractMcpCategories);
-      return await routeMission(intake, history, memoryToolMap(rows), 'Mission Tool Map');
-    }
+    const rows = await teableToolMapReader.rowsForCategories(abstractMcpCategories);
+    if (rows.length) return await routeMission(intake, history, memoryToolMap(rows), 'Mission Tool Map');
   } catch { /* The connections below hold the same rows. */ }
   return routeMission(intake, history, memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections');
 }

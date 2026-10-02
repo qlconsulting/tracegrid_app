@@ -75,7 +75,9 @@ Quintin's instruction of 2026-10-02 applies to every change. NoCodeBackend insta
 
 Workspace, registry and dashboard journal traffic belongs to NoCodeBackend `runtime_journal`. There is no Teable journal override or fallback, including on missing configuration, a missing table, or Teable HTTP 429. The one-time legacy journal copy is the only permitted Teable journal read path.
 
-Teable retains Users sign-in, Success/Failure learning only after mission completion, Country PMESII, command sources, combatant media, the tool map, doctrinal references, the mission repository and agent contracts. Keep Teable reads spaced for its 10-request-per-second hosted limit. A rejected Teable write must not be retried. The shared storage reader retains its pacing, and Country PMESII reads in Information Domain Analysis use that reader.
+Teable retains Users sign-in, Success/Failure learning only after mission completion, Country PMESII-PT, command sources, combatant media, the tool map, doctrinal references, and agent contracts. The mission repository is read from Teable and is not written from a finished run. Keep Teable reads spaced for its 10-request-per-second hosted limit. A rejected Teable write must not be retried. The shared storage reader retains its pacing, and Country PMESII reads in Information Domain Analysis use that reader.
+
+No signed-in action, form, or mission output writes a Teable baseline table. Agent findings that disagree with the cached Country PMESII-PT baseline, a general dictionary value, or a newer official document are appended to the Teable table `Operational Contradictions` with review status `Pending Review`. That write is asynchronous, capped, and silent. The live mission keeps using the cached baseline. Learning rows store the method outcome and omit the user-supplied result text. They do not update tool map, country, source, or media rows.
 
 Leave the Axiom Forge optimize formula, locked governance files and `lib/tracegrid/runtime/durable-store.ts` unchanged.
 

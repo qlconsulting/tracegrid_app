@@ -1,42 +1,13 @@
 import 'server-only';
-import { createRecords, sqlQuery, updateRecords } from '@/lib/teable';
+import { sqlQuery } from '@/lib/teable';
 import { TRACEGRID_BASE_ID } from './access-policy';
 import { type MissionRepositoryRecord } from './mission-repository';
 
 export const MISSION_REPOSITORY_TABLE = 'tblGypZCq1UmEppkb7m';
 
-const fields = {
-  missionId: 'fldMHQ0L296QlaCvdVb',
-  recordedAt: 'fldT5dBsQA7rEox0DBe',
-  status: 'flde1Ef3w24DsLQcNtE',
-  objective: 'fldeE5Le3QWJMEPcVIH',
-  sources: 'fldAZs20jak4c9Y6LNv',
-  features: 'flds6xPgSQ7v4Mo1gXf',
-  gathered: 'fld11bKFwEeXPeceYP2',
-  gaps: 'fldxFwBbmR0vGUCTfsq',
-  outcome: 'fldcHaMJiJpCWGifMou',
-} as const;
-
-function recordFields(row: MissionRepositoryRecord) {
-  return {
-    [fields.missionId]: row.missionId,
-    [fields.recordedAt]: row.recordedAt,
-    [fields.status]: row.status,
-    [fields.objective]: row.objective,
-    [fields.sources]: row.sources,
-    [fields.features]: row.features,
-    [fields.gathered]: row.gathered,
-    [fields.gaps]: row.gaps,
-    [fields.outcome]: row.outcome,
-  };
-}
-
-export async function publishMissionRepository(row: MissionRepositoryRecord) {
-  if (process.env.NODE_TEST_CONTEXT) return;
-  const existing = await sqlQuery(TRACEGRID_BASE_ID, `SELECT "__id", "Mission_ID" FROM "${TRACEGRID_BASE_ID}"."${MISSION_REPOSITORY_TABLE}" WHERE "Mission_ID" = '${row.missionId.replace(/'/g, "''")}' LIMIT 1`);
-  const id = existing.rows[0]?.__id ? String(existing.rows[0].__id) : '';
-  if (id) await updateRecords(MISSION_REPOSITORY_TABLE, [{ id, fields: recordFields(row) }]);
-  else await createRecords(MISSION_REPOSITORY_TABLE, [{ fields: recordFields(row) }]);
+/** Mission outcomes stay in the NoCodeBackend journal. A finished run does not write the Teable mission repository. */
+export async function publishMissionRepository(_row: MissionRepositoryRecord) {
+  return;
 }
 
 export async function readMissionRepository(): Promise<MissionRepositoryRecord[]> {

@@ -265,12 +265,15 @@ test('the sync adds the Source Scope fields, writes each row\'s inputs, keeps in
     await syncMissionToolMap(state, { requireCategory: false });
     assert.equal(writes(), written, 'an unchanged map needs no write call');
     const readBefore = reads();
+    const writesBeforeRoute = writes();
     const routing = await missionToolMap(state, { raw_text_prompt: 'Read the think tank reports on the export control rule.', ui_feature_scopes: [], ui_collection_focus: [], ui_source_scope: ['think-tanks'] });
     assert.equal(routing?.gridlock.source, 'Mission Tool Map');
+    assert.equal(writes(), writesBeforeRoute, 'a mission reads the saved map and does not write it');
     assert.equal(reads() - readBefore, 1, 'GRIDLOCK routes from the synced rows: one page read, not a query per category group');
     assert.ok(routing!.rows.some(row => row.toolId === 'provider_rtrvr-mcp:cloud_scrape' && row.reach === 'broad'));
-    teable.rows.push({ ...cloud, __id: 'rec9' });
+    await syncMissionToolMap(state);
     assert.equal((teable.fields.find(field => field.id === 'fldAbstrMcpCategory') as { notNull?: boolean }).notNull, true, 'a production sync makes the category mandatory once every row has one');
+    teable.rows.push({ ...cloud, __id: 'rec9' });
     const migrated = await migrateMissionToolMapCategories({ deferRequired: true });
     assert.deepEqual([migrated.duplicates, migrated.sources.filled, migrated.required], [1, 0, true]);
     const ready = await toolMapCategoryReadiness();
