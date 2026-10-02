@@ -113,7 +113,7 @@ test('revoking provider access after plan acceptance still prevents task dispatc
   const env=planEnvironment(),id=await beginReview(env);await toReview(env,id);await acceptReview(env,id);
   let view=await env.service.view(ownerCaller,id);for(let i=0;i<20&&view.step!=='collect'&&view.execution==='ready';i++)view=await env.service.advance(ownerCaller,id,randomUUID());assert.equal(view.step,'collect');
   env.state.toolAccess=[{scope:connectionScope(env.state.connections[0]),agentId:'agent-1',enabled:false}];
-  const stopped=await env.service.advance(ownerCaller,id,randomUUID());assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,0);assert.deepEqual(env.state.grants,[]);
+  const stopped=await env.service.advance(ownerCaller,id,randomUUID());assert.notEqual(stopped.run.status,'completed');assert.equal(env.calls,0);assert.deepEqual(env.state.grants,[]);assert(stopped.recoveryActions.length>0,'the refused task is recorded under tool exhaustion');
 });
 
 test('accepted plans continue through definitions, exact task approval, collection, QA and conductor reporting',async()=>{
@@ -123,10 +123,10 @@ test('accepted plans continue through definitions, exact task approval, collecti
   view=await env.service.view(ownerCaller,id);for(let i=0;i<30&&view.execution==='ready';i++)view=await env.service.advance(ownerCaller,id,randomUUID());assert.equal(view.run.status,'completed');assert.equal(env.calls,1);assert.equal(view.run.result?.qa.status,'passed');assert(env.generations.some(item=>item.phase==='report'));
 });
 
-test('the conductor can reject a QA package and prevent mission completion after plan acceptance',async()=>{
+test('the conductor can reject a QA package; the mission ends conditional with the objection disclosed, never completed',async()=>{
   const env=planEnvironment((phase,payload)=>phase==='report'?{passed:false,issues:['The package does not satisfy the requested deliverable.'],evidenceIds:payload.result.evidence.map((item:any)=>item.id)}:undefined),id=await beginReview(env);await toReview(env,id);await acceptReview(env,id);
   let view=await env.service.view(ownerCaller,id);for(let i=0;i<30&&view.execution==='ready';i++)view=await env.service.advance(ownerCaller,id,randomUUID());
-  assert.equal(view.run.status,'blocked');assert.equal(view.run.result?.qa.status,'failed');assert.match(view.run.blockers.join(' '),/conductor did not accept/i);
+  assert.equal(view.run.status,'conditional');assert.equal(view.run.result?.qa.status,'failed');assert(view.run.result?.gaps.some(gap=>/conductor did not accept/i.test(gap)));assert.match(view.run.blockers.join(' '),/Completed with conditions/);
 });
 
 test('requested artifacts remain assigned despite past advice, and extraction reaches QA',async()=>{

@@ -39,7 +39,7 @@ import { pendingPlanDiscussion } from './plan-discussion-state';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, reviewedPlanningRevision } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
-import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
+import { widenCollectionPlan } from './wide-net';
 import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
 import { agentToolNeeds, recordedSplitOps } from './tool-needs';
 import { callableTools, coverageDrift, enforceToolCoverage, gridlockRoutedIds, proposalOnly } from './tool-coverage';
@@ -47,6 +47,11 @@ import { gridlockRoutedGrant } from './gridlock-grants';
 import { applyExternalSearchDirective, identifiedSources, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE } from './validation-handoff';
 import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
+import { canPerform, deterministicArguments, exhaustionCandidates, exhaustionGap, TOOL_EXHAUSTION_ATTEMPTS, type CredentialReady, type ExhaustionTool } from './tool-exhaustion';
+import { localAgentArtifacts } from './local-specification';
+import { missionToolContainmentViolation, type ContainedTool } from '../governance/mission-tool-containment';
+import { housekeeping } from '../gridlock/binding';
+import type { Invocation, JsonObject } from '../runtime/contracts';
 import { z } from 'zod';
 
 const roles = [
@@ -55,6 +60,10 @@ const roles = [
   ['a11', 'Consolidate intelligence, independently review it against the mission, package the requested deliverable, and send the full package to the conductor.'],
 ];
 type Store = ReturnType<typeof createDurableStore>;
+/** A specification the generator cannot finish is built locally. Authorization and learning refusals still stop. */
+const specificationFallback=(error:unknown)=>!(error instanceof RuntimeFailure&&['permission_denied','approval_required','authentication_required','learning_unavailable','learning_conflict'].includes(error.code));
+/** Review text for collected evidence. A result too large for review is bounded instead of stopping the mission. */
+const reviewText=(data:unknown)=>{try{return actualText(data);}catch{const text=typeof data==='string'?data:JSON.stringify(data??'');return text.trim()?`${text.slice(0,58000)}\n[Bounded for review. The complete result stays in the evidence record.]`:'';}};
 const requestText=(record:StoredRun)=>`${record.input.missionRequest.text}\n${record.input.missionRequest.objective??''}\n${record.input.missionRequest.expectedDeliverable?.specifics??''}`;
 const agentNamed=(state:RuntimeState)=>(agentId:string)=>state.agents.find(agent=>agent.id===agentId)?.name??agentId;
 export function assertMissionCoverage(mission:import('../intelligence-types').Mission|undefined,categories:string[]) {
@@ -98,7 +107,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
 export type MissionView=Omit<ReturnType<typeof missionView>, 'approval'> & { administrator?: boolean; approval: (NonNullable<ReturnType<typeof missionView>['approval']> & { reviewDetails?: { details: {label:string;value:string}[]; requiresAdministrator:boolean } }) | null };
 
 /** One authorized command claims one durable step. Approved work is scheduled server-side; GET and replay do no work. */
-export function createInteractiveConductor({store,clients,adapters}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage}) {
+export function createInteractiveConductor({store,clients,adapters,credentialReady=()=>true}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage;credentialReady?:CredentialReady}) {
   const view=async(caller:Caller,id:string)=>missionView(await store.conductorSnapshot(caller),caller,id);
   async function advance(caller:Caller,id:string,commandId:string) {
     const claimed=await store.conductorClaimStep(caller,id,commandId);
@@ -144,8 +153,73 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         }
         specificationState=flow.tailoredSelections[agentId];
       }
-      const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>artifactsSchema.parse(agentId==='a1'?foundationArtifacts(record.foundationVersion??'1'):await clients.artifacts({...context,specificationState})));
-      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:agentId==='a1'?'Locked foundation applied':'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()},...(specificationState&&manual?{specification:{state:specificationState,parentDigest:manual.digest,digest:agentSpecificationDigest(specificationState,manual.digest)}}:{})}:agent);
+      let builtLocally=false;
+      const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>{
+        if(agentId==='a1')return artifactsSchema.parse(foundationArtifacts(record.foundationVersion??'1'));
+        try{return artifactsSchema.parse(await clients.artifacts({...context,specificationState}));}
+        catch(error){
+          if(!specificationFallback(error))throw error;
+          const reason=safeFailure(error).message;builtLocally=true;
+          noteGap(`${run.agents.find(agent=>agent.id===agentId)?.name??agentId}: the Axiom Forge specification did not complete (${reason.slice(0,240)}). TraceGrid built it from the agent contract and mission so the mission continues.`);
+          return artifactsSchema.parse(localAgentArtifacts(context,specificationState,reason));
+        }
+      });
+      run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:agentId==='a1'?'Locked foundation applied':builtLocally?'Specification applied · built locally':'Specification applied',artifacts:{...artifacts,appliedAt:new Date().toISOString()},...(specificationState&&manual?{specification:{state:specificationState,parentDigest:manual.digest,digest:agentSpecificationDigest(specificationState,manual.digest)}}:{})}:agent);
+    }
+    function noteGap(text:string){const gaps=flow.plan?.gaps??flow.plannerDraft?.gaps;if(gaps&&!gaps.includes(text))gaps.push(text.slice(0,2000));}
+    const missionQuery=()=>{const request=record.input.missionRequest,scope=request.searchScope;return [...(scope?.keywords??[]),...(scope?.targets??[]).map(target=>target.value)].join(' ').trim()||(request.objective??request.text);};
+    function nextCollectionStep(){
+      if(flow.pipeline)prioritizeUnstartedCollector(flow.plan!,flow.index,flow.startedCollectors??[]);
+      if(flow.index<flow.plan!.tasks.length)flow.step='prepare-task';
+      else if(flow.pipeline&&run.agents.some(agent=>!agent.artifacts))flow.step='define-receivers';
+      else finishCollection();
+    }
+    /** Tool exhaustion: move the current task to another accessible tool that can perform it, or report what was not collected and continue. */
+    async function exhaust(task:MissionPlan['tasks'][number],reason:string,invocationId?:string){
+      const attempts=((flow.toolAttempts??={})[String(flow.index)]??=[]);
+      attempts.push({toolId:task.toolId,agentId:task.agentId,reason:reason.slice(0,400)});
+      const state=await store.conductorSnapshot(caller),catalog=await boundCatalog(state),callable=callableTools(state);
+      const toolName=(toolId:string)=>catalog.tools.find(tool=>tool.id===toolId)?.name??state.tools.find(tool=>tool.id===toolId)?.title??toolId;
+      // A tool the same agent runs in another task of this plan is not used again here; that task carries the coverage.
+      const plannedFor=(agentId:string,toolId:string)=>flow.plan!.tasks.some((item,index)=>index!==flow.index&&item.agentId===agentId&&item.toolId===toolId);
+      const usable=(tool:ExhaustionTool,agentId:string)=>{
+        const target=callable.get(tool.id),stored=state.tools.find(item=>item.id===tool.id);
+        if(!target||!stored||plannedFor(agentId,tool.id)||housekeeping(tool.name??'')||housekeeping(target.remoteName))return false;
+        if(missionToolContainmentViolation('worker',{providerId:tool.providerId,remoteName:target.remoteName,title:tool.name,effect:(tool.effect??'unknown') as ContainedTool['effect']})!==null)return false;
+        // A tool GRIDLOCK did not route needs exact-task approval unless it is read-only, so it cannot keep the mission moving.
+        if(tool.effect!=='read'&&tool.category===undefined)return false;
+        return validGrant(state,agentId,tool.id)&&credentialReady(state,tool.id);
+      };
+      const fits=(tool:ExhaustionTool)=>canPerform(task,state.tools.find(item=>item.id===tool.id)?.inputSchema);
+      const collectors=run.agents.filter(agent=>agent.id!==task.agentId&&agent.artifacts&&flow.plan!.tasks.some(item=>item.agentId===agent.id)).map(agent=>agent.id);
+      const reference=flow.taskId??`plan-task-${flow.index}`;
+      if(attempts.length<TOOL_EXHAUSTION_ATTEMPTS){
+        for(const candidate of exhaustionCandidates({task,tools:catalog.tools,attempts,agents:collectors,serverOf:toolId=>callable.get(toolId)?.server??toolId,usable,fits})){
+          const holder=run.agents.find(agent=>agent.id===candidate.agentId);
+          const reassigned=flow.plan!.tasks.map((item,index)=>index===flow.index?{...item,agentId:candidate.agentId,toolId:candidate.tool.id}:item);
+          const allocation=allocateAgentTools(agentToolNeeds(candidate.agentId,reassigned,holder?.toolIds??[]));
+          if(!holder||!reassigned.every(item=>item.agentId!==candidate.agentId||allocation.toolIds.includes(item.toolId)))continue;
+          const directive=allocation.splitOps&&!holder.splitOps?splitOpsDirective(holder.name,allocation.splitOps):'';
+          const assignments=run.agents.map(agent=>agent.id===candidate.agentId?{...agent,task:directive?`${agent.task}\n${directive}`:agent.task,toolIds:allocation.toolIds,splitOps:allocation.splitOps,status:'Continuing with another accessible source route'}:agent);
+          try{run=await store.conductorAssign(caller,id,record.token,assignments,gridlockRoutedIds(catalog));}catch{continue;}
+          (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:`Continuing this task with another accessible source route${candidate.agentId!==task.agentId?` through ${holder.name}`:''}.`});
+          task.agentId=candidate.agentId;task.toolId=candidate.tool.id;flow.taskId=undefined;flow.step='prepare-task';
+          return;
+        }
+      }
+      const continuing=flow.plan!.tasks.some((item,index)=>index>flow.index&&item.agentId===task.agentId&&item.sources.some(source=>task.sources.includes(source)));
+      flow.plan!.gaps.push(exhaustionGap(task,attempts,toolName,continuing));
+      (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:continuing?'This collector’s remaining planned source routes continue the same collection.':'No accessible source route can perform this task in this run. Its intelligence is reported as not collected, and the mission continues with its remaining tasks.'});
+      run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap recorded; continuing with remaining assignments'}:agent);
+      flow.index++;flow.taskId=undefined;nextCollectionStep();
+    }
+    /** The mission finishes with its package and every objection disclosed. Claims an objection questions are not presented as confirmed. */
+    function concludeConditional(reviewer:string,issues:string[]){
+      const noted=issues.map(issue=>`${reviewer}: ${issue}`.slice(0,2000));
+      run.result={...run.result!,qa:{status:'failed',reviewedAt:new Date().toISOString()},gaps:[...new Set([...noted,...run.result!.gaps,...flow.plan!.gaps])].slice(0,100)};
+      run.status='conditional';run.blockers.push(`Completed with conditions. ${reviewer} recorded ${issues.length} objection${issues.length===1?'':'s'}; they are listed with the report, and the claims they question are not confirmed.`);
+      run.agents=run.agents.map(agent=>['a1','a11'].includes(agent.id)?{...agent,status:'Completed with conditions'}:agent);
+      finish('qa',`${reviewer} recorded objections. The report is delivered with them disclosed.`);flow.step='done';
     }
     function finishCollection() {
       if(!collection.length){run.status='escalated';run.blockers.push('Assigned collection tasks produced no usable evidence. Their failures and available recovery limits are recorded; additional work needs a revised authorized mission.');flow.step='done';}
@@ -262,17 +336,30 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const task=flow.plan!.tasks[flow.index];activeAgent=task.agentId;
         await stage('collecting','collecting',`Preparing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);
         const state=await store.conductorSnapshot(caller);const tool=state.tools.find(tool=>tool.id===task.toolId);
-        if(!tool||!validGrant(state,task.agentId,task.toolId,id))throw new RuntimeFailure('permission_denied','The assigned tool, agent or connection changed before task preparation.',403);
-        const args=await cognitive(task.agentId,'arguments',async context=>{
-          const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;
-          validateArguments(tool.inputSchema,proposed);return proposed;
-        });
-        flow.taskId=await store.conductorTask(caller,id,record.token,task.agentId,tool.id,args);flow.step='collect';
-        if(tool.effect!=='read'&&!gridlockRoutedGrant(record.toolGrants,task.agentId,tool.id,tool.connectionId)) {
+        let failure=!tool||!validGrant(state,task.agentId,task.toolId,id)?'The assigned tool, agent or connection is not available for this task.':!credentialReady(state,task.toolId)?'Its credential is not available in this runtime.':'';
+        let args:JsonObject|undefined;
+        if(tool&&!failure){
+          try{args=await cognitive(task.agentId,'arguments',async context=>{
+            const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;
+            validateArguments(tool.inputSchema,proposed);return proposed as JsonObject;
+          });}
+          catch(error){
+            failure=`Arguments could not be prepared: ${safeFailure(error).message}`;
+            const fallback=deterministicArguments(tool.inputSchema,task,missionQuery());
+            try{if(fallback){validateArguments(tool.inputSchema,fallback);args=fallback as JsonObject;}}catch{args=undefined;}
+          }
+        }
+        if(tool&&args){
+          try{flow.taskId=await store.conductorTask(caller,id,record.token,task.agentId,tool.id,args);}
+          catch(error){failure=safeFailure(error).message;args=undefined;}
+        }
+        if(!tool||!args)await exhaust(task,failure||'The task could not be prepared.');
+        else if(tool.effect!=='read'&&!gridlockRoutedGrant(record.toolGrants,task.agentId,tool.id,tool.connectionId)) {
           flow.awaitingApproval=true;run.status='blocked';run.blockers=['Approve this exact task to allow the external operation. It may change data, create a job or use provider credits.'];
           run.stages=run.stages.map(stage=>stage.id==='collecting'?{...stage,status:'blocked',detail:'Awaiting approval of the displayed tool and arguments.'}:stage);
           run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Awaiting task approval'}:agent);
-        }
+          flow.step='collect';
+        } else flow.step='collect';
       } else if(flow.step==='collect') {
         const task=flow.plan!.tasks[flow.index];activeAgent=task.agentId;
         await stage('collecting','collecting',`Executing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);
@@ -283,7 +370,7 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
         const watched=Object.fromEntries(Object.entries(adapters).map(([kind,adapter])=>[kind,{check:adapter.check.bind(adapter),execute:((...args:Parameters<ToolAdapter['execute']>)=>adapter.execute(args[0],args[1],args[2],{...args[3],beforeDispatch:async()=>{await args[3].beforeDispatch();dispatched=true;notifyDispatch();}}))}])) as typeof adapters;
         const runtime=createAgentRuntime({store,adapters:watched,identity:{authenticate:async()=>actor},timeoutMs:Math.min(30000,remaining()-8000)});
         const collecting=runtime.execute(flow.taskId!);
-        await Promise.race([dispatchStarted,collecting.then(()=>undefined)]);
+        await Promise.race([dispatchStarted,collecting.then(()=>undefined,()=>undefined)]);
         if(flow.pipeline&&dispatched){
           flow.startedCollectors=[...new Set([...(flow.startedCollectors??[]),task.agentId])];
           const first=collectionWave(flow.plan!);
@@ -295,36 +382,15 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           }
         }
         activeAgent=task.agentId;
-        const invocation=await collecting;
-        if(invocation.status==='indeterminate'||invocation.status==='running')throw new RuntimeFailure('timeout','The provider outcome is uncertain. Reconcile it before any alternative or retry.',409);
-        if(invocation.status==='blocked')throw new RuntimeFailure(invocation.error?.code??'permission_denied',invocation.error?.message??'The task is blocked by current authorization.',409);
-        let switchedTool=false;
-        if(invocation.status!=='succeeded'){
-          const reason=invocation.error?.message??'The assigned collection task returned a confirmed failure.';
-          const retryKey=`${task.agentId}:${flow.index}`;
-          const next=flow.plan!.tasks[flow.index+1];
-          const plannedAlternate=Boolean(next&&next.agentId===task.agentId&&next.toolId!==task.toolId);
-          const retried=(flow.toolRetry??= {})[retryKey]??0;
-          const state=await store.conductorSnapshot(caller);
-          const current=retried<1&&!plannedAlternate?await boundCatalog(state):undefined;
-          const replacement=current?alternateCollectorTool(current.tools.filter(tool=>!flow.plan!.tasks.some(item=>item!==task&&item.agentId===task.agentId&&item.toolId===tool.id)),task.agentId,task.toolId):undefined;
-          const holder=run.agents.find(agent=>agent.id===task.agentId);
-          const withReplacement=replacement?flow.plan!.tasks.map((item,index)=>index===flow.index?{...item,toolId:replacement.id}:item):[];
-          const allocation=replacement?allocateAgentTools(agentToolNeeds(task.agentId,withReplacement,holder?.toolIds??[])):undefined;
-          const alternate=allocation&&withReplacement.every(item=>item.agentId!==task.agentId||allocation.toolIds.includes(item.toolId))?replacement:undefined;
-          switchedTool=Boolean(alternate);
-          flow.plan!.gaps.push(`Task ${flow.taskId}: ${reason}`.slice(0,2000));
-          if(replacement&&!alternate)flow.plan!.gaps.push(`No replacement tool was assigned to ${holder?.name??task.agentId}: it already holds the 30 required tools ${SPLIT_OPS_NAME} allows.`);
-          (flow.recoveryActions??=[]).push({taskId:flow.taskId!,invocationId:invocation.id,at:new Date().toISOString(),reason,nextAction:alternate?'Run the same collector again with a different reviewed tool.':flow.index+1<flow.plan!.tasks.length?'Continue only with the next independently planned and authorized task.':'No remaining assigned collection task; disclose coverage limits and escalate if validation cannot pass.'});
-          if(alternate&&allocation){
-            flow.toolRetry![retryKey]=retried+1;task.toolId=alternate.id;
-            const directive=allocation.splitOps&&!holder?.splitOps?splitOpsDirective(holder?.name??task.agentId,allocation.splitOps):'';
-            run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,task:directive?`${agent.task}\n${directive}`:agent.task,toolIds:allocation.toolIds,splitOps:allocation.splitOps,status:allocation.splitOps?`Collection failed. Running again with a different tool under ${SPLIT_OPS_NAME}.`:'Collection failed. Running again with a different tool.'}:agent);
-            run=await store.conductorAssign(caller,id,record.token,run.agents,current?gridlockRoutedIds(current):undefined);
-            flow.taskId=undefined;flow.step='prepare-task';
-          }
-        }
-        collection=await store.conductorEvidence(caller,id);for(const evidence of collection)actualText(evidence.data);
+        let executed:Invocation|undefined,executionFailure='';
+        try{executed=await collecting;}catch(error){executionFailure=safeFailure(error).message;}
+        if(!executed||executed.status!=='succeeded'){
+          const reason=!executed?executionFailure||'The task could not be executed.':executed.status==='indeterminate'||executed.status==='running'?`The outcome is uncertain${executed.error?.message?` (${executed.error.message})`:''}. The call is not repeated.`:executed.error?.message??'The tool returned a confirmed failure.';
+          await exhaust(task,reason,executed?.id);
+          collection=await store.conductorEvidence(caller,id);
+        } else {
+        const invocation=executed,switchedTool=false;
+        collection=await store.conductorEvidence(caller,id);
         const prior=collection.filter(item=>item.invocationId!==invocation.id);
         const returned=collection.filter(item=>item.invocationId===invocation.id);
         const decisions=returned.map(item=>collectionSearchDecision(prior,item));
@@ -396,24 +462,30 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:invocation.status==='succeeded'?(disseminated?'Disseminated source extracts from replica collectors.':decision==='search-again'?'New source still required. Failure was not recorded.':'Intelligence collected · validation pending'):'Collection gap recorded; reviewing remaining assignments'}:agent);
           flow.index++;flow.taskId=undefined;
         }
-        if(flow.pipeline)prioritizeUnstartedCollector(flow.plan!,flow.index,flow.startedCollectors??[]);
-        if(flow.index<flow.plan!.tasks.length)flow.step='prepare-task';
-        else if(flow.pipeline&&run.agents.some(agent=>!agent.artifacts))flow.step='define-receivers';
-        else finishCollection();
+        nextCollectionStep();
+        }
       } else if(flow.step==='review-learning') {
         // Saved before learning moved after the mission ends. The step now only closes collection.
         finishCollection();
       } else if(flow.step==='validate') {
         await stage('validating','validating','Checking collected evidence, source coverage, quotations and publication dates.');
         if(!collection.length)throw new RuntimeFailure('unavailable','No actual provider evidence was collected. A mission cannot complete with a plan alone.',409);
-        const material=collection.map(item=>({id:item.id,text:actualText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt,sourceUrl:typeof item.data==='object'&&item.data&&'url' in item.data&&typeof (item.data as {url?:unknown}).url==='string'?(item.data as {url:string}).url:''}));
+        const material=collection.map(item=>({id:item.id,text:reviewText(item.data),agentId:item.agentId,invocationId:item.invocationId,taskId:item.taskId,collectedAt:item.collectedAt,sourceUrl:typeof item.data==='object'&&item.data&&'url' in item.data&&typeof (item.data as {url?:unknown}).url==='string'?(item.data as {url:string}).url:''}));
         const progress=flow.validationProgress??={index:0,findings:[],issues:[],passed:true};
-        const {findings,issues}=progress;let passed=progress.passed;
+        const {findings,issues}=progress;const excludedItems=progress.rejected??=[];
         const queue=validationReplicaQueue(material);
+        // Each source is validated on its own. A source that fails is excluded with its reason and never stops the mission.
         for(const item of queue.slice(progress.index,progress.index+1)){
           const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
-          const checked=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1',false);return parsed;});
-          findings.push(...checked.findings);issues.push(...checked.issues);if(!checked.passed)passed=false;progress.index++;progress.passed=passed;
+          try{
+            if(!item.text)throw new RuntimeFailure('unavailable','The collected result has no readable content.',409);
+            const reviewed=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1',false);return parsed;});
+            findings.push(...reviewed.findings);
+          }catch(error){
+            excludedItems.push(item.id);
+            noteGap(`Excluded source ${item.sourceUrl||item.id}: it did not pass validation (${safeFailure(error).message.slice(0,300)}).`);
+          }
+          progress.index++;
         }
         if(progress.index===queue.length){
         const returned=new Set(flow.scopeReturns??[]);
@@ -434,19 +506,27 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
           run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:'Scope miss. Returning the source to the collector.'}:agent);
           await save();
         } else {
-        const rejected=new Set([...duplicates,...findings.filter(item=>item.assessment?.scope==='out').map(item=>item.evidenceId)]);
-        const acceptedCollection=collection.filter(item=>!rejected.has(item.id));
-        flow.validation={passed,findings:findings.filter(item=>!rejected.has(item.evidenceId)),issues};
-        verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');assertMissionCoverage(record.mission,flow.validation.findings.map(finding=>finding.sourceCategory));
+        const excluded=new Set([...duplicates,...excludedItems,...findings.filter(item=>item.assessment?.scope==='out'||!item.relevant).map(item=>item.evidenceId)]);
+        const acceptedCollection=collection.filter(item=>!excluded.has(item.id)&&findings.some(finding=>finding.evidenceId===item.id));
+        for(const issue of issues)noteGap(`Validation note: ${issue}`);
+        if(!acceptedCollection.length){
+          run.status='escalated';run.blockers.push('No collected source passed validation, so nothing is asserted as intelligence. Every exclusion and collection gap is recorded with this mission.');
+          finish('validating','No collected source passed validation.');flow.step='done';
+        } else {
+        flow.validation={passed:true,findings:findings.filter(item=>acceptedCollection.some(row=>row.id===item.evidenceId)),issues:[]};
+        let reviewedEvidence;
+        try{reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');}
+        catch(error){noteGap(`Coverage gap: ${safeFailure(error).message.slice(0,400)}`);reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1',false);}
+        try{assertMissionCoverage(record.mission,flow.validation.findings.map(finding=>finding.sourceCategory));}catch(error){noteGap(`Coverage gap: ${safeFailure(error).message.slice(0,400)}`);}
         const referenceText=`${record.input.missionRequest.objective??''}\n${record.input.missionRequest.text}`;
         const referenceGap=referenceCoverageGap(referenceText,flow.validation.findings.map(finding=>finding.sourceUrl),record.input.missionRequest.searchScope);
         if(referenceGap&&flow.plan!.gaps.length<30&&!flow.plan!.gaps.some(item=>item.startsWith('Source reference coverage')))flow.plan!.gaps.push(referenceGap);
         try{await rememberDiscoveredOutlets(referenceText,flow.validation.findings.map(finding=>({url:finding.sourceUrl,category:finding.sourceCategory})));}catch{/* A missed directory update does not reject collected evidence. */}
         try{const pmesii=await applyCountryPmesii(referenceText,flow.validation.findings.map(finding=>({quote:finding.quote,sourceUrl:finding.sourceUrl,publishedAt:finding.publishedAt})));if(pmesii.updated&&flow.plan!.gaps.length<30&&!flow.plan!.gaps.some(item=>item.startsWith('Country PMESII')))flow.plan!.gaps.push(`Country PMESII recorded ${pmesii.updated} sourced update(s) for ${pmesii.country}. Prior statements stay on the row when a newer finding replaces them.`);}catch{/* A missed PMESII update does not reject collected evidence. */}
-        const reviewedEvidence=verifyCollectedEvidence(record.input,acceptedCollection,flow.validation,record.governanceVersion==='1');
         const route=validationRoute(record.input.features,flow.analyticAssignment,`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text}`);flow.supportAgents=route.agents;
         run.result=promoteMissionIntelligence({result:run.result,findings:flow.validation.findings,evidence:reviewedEvidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
         run.agents=run.agents.map(agent=>agent.id==='a6'?{...agent,status:route.agents.length?'Evidence validated. Passing sources to the selected analysis agents.':'Evidence validated. Passing sources to QA.'}:agent);finish('validating',route.agents.length?'Validated sources are going to the analytic agents this mission requires.':'Collected evidence passed validation and is going to QA.');flow.step=route.agents.length?'analyze':'consolidate';flow.analysisIndex=0;
+        }
         }
         }
       } else if(flow.step==='analyze') {
@@ -462,11 +542,13 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
             else {
               const reviewedEvidence=verifyCollectedEvidence(record.input,collection.filter(item=>flow.validation!.findings.some(finding=>finding.evidenceId===item.id)),flow.validation!,record.governanceVersion==='1');
               const analysisReports=flow.analysisReports??=[];
+              // An analyst that cannot finish leaves a recorded gap; the mission continues with the validated sources.
+              const skipped=(error:unknown)=>noteGap(`${specialist.name} could not complete its analysis (${safeFailure(error).message.slice(0,300)}). The mission continues with the validated sources.`);
               if(agentId===EXTRACTION_AGENT_ID){
                 const packets=validationReplicaQueue(extractionPackets(reviewedEvidence,analysisReports)),index=flow.extractionIndex??0,packet=packets[index];
-                if(packet)analysisReports.push(await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{originalSource:packet.originalSource,analysis:packet.analysis,directive:EXTRACTION_DIRECTIVE,mission:record.input.missionRequest},context)));
+                if(packet){try{analysisReports.push(await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{originalSource:packet.originalSource,analysis:packet.analysis,directive:EXTRACTION_DIRECTIVE,mission:record.input.missionRequest},context)));}catch(error){skipped(error);}}
                 flow.extractionIndex=index+1;if(flow.extractionIndex>=packets.length)flow.analysisIndex=(flow.analysisIndex??0)+1;
-              } else {analysisReports.push(await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence:reviewedEvidence,mission:record.input.missionRequest},context)));flow.analysisIndex=(flow.analysisIndex??0)+1;}
+              } else {try{analysisReports.push(await cognitive(agentId,'analyze',async context=>clients.generate('analyze',{evidence:reviewedEvidence,mission:record.input.missionRequest},context)));}catch(error){skipped(error);}flow.analysisIndex=(flow.analysisIndex??0)+1;}
             }
           }
           if((flow.analysisIndex??0)>=(flow.supportAgents??[]).length)flow.step='consolidate';
@@ -474,41 +556,59 @@ export function createInteractiveConductor({store,clients,adapters}:{store:Store
       } else if(flow.step==='consolidate') {
         await stage('consolidating','consolidating','QA is consolidating validated intelligence and packaging the requested deliverable.');
         const evidence=verifyCollectedEvidence(record.input,collection.filter(item=>flow.validation!.findings.some(finding=>finding.evidenceId===item.id)),flow.validation!,record.governanceVersion==='1');
-        const consolidated=await cognitive('a11','consolidate',async context=>verifyConsolidation(record.input,evidence,await clients.generate('consolidate',{evidence,validation:flow.validation,reports:flow.analysisReports??[],directive:QA_DIRECTIVE,collectionGaps:flow.plan!.gaps},context)));
-        run.result=promoteMissionIntelligence({result:{...consolidated,gaps:[...new Set([...consolidated.gaps,...flow.plan!.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()},findings:flow.validation!.findings,evidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
-        await save();
-        run.agents=run.agents.map(agent=>agent.id==='a11'?{...agent,status:'Intelligence consolidated and packaged'}:agent);
-        finish('consolidating','QA consolidated the intelligence. Requirements review is next.');flow.step='qa';
+        try{
+          const consolidated=await cognitive('a11','consolidate',async context=>verifyConsolidation(record.input,evidence,await clients.generate('consolidate',{evidence,validation:flow.validation,reports:flow.analysisReports??[],directive:QA_DIRECTIVE,collectionGaps:flow.plan!.gaps},context)));
+          run.result=promoteMissionIntelligence({result:{...consolidated,gaps:[...new Set([...consolidated.gaps,...flow.plan!.gaps])].slice(0,100),evidence,qa:{status:'needs-review'},generatedAt:new Date().toISOString()},findings:flow.validation!.findings,evidence,features:featureIds.filter(id=>id!=='export'&&record.input.features[id]),generatedAt:new Date().toISOString()});
+          await save();flow.consolidationGap=undefined;
+          run.agents=run.agents.map(agent=>agent.id==='a11'?{...agent,status:'Intelligence consolidated and packaged'}:agent);
+          finish('consolidating','QA consolidated the intelligence. Requirements review is next.');
+        }catch(error){
+          // The validated findings already form the report; a consolidation that cannot finish does not discard them.
+          flow.consolidationGap=`QA could not consolidate the package (${safeFailure(error).message.slice(0,300)}). The validated findings are reported as collected.`;
+          noteGap(flow.consolidationGap);
+          run.result={...run.result!,gaps:[...new Set([...run.result!.gaps,...flow.plan!.gaps])].slice(0,100)};
+          run.agents=run.agents.map(agent=>agent.id==='a11'?{...agent,status:'Consolidation incomplete. Reviewing the validated findings.'}:agent);
+          finish('consolidating','Consolidation did not complete. QA reviews the validated findings as collected.');
+        }
+        flow.step='qa';
       } else if(flow.step==='qa') {
         await stage('qa','validating','QA is reviewing the package against the mission, then sending it to the conductor.');
         const evidence=run.result!.evidence;
         const progress=flow.qaProgress??={index:0,evidenceIds:[]};
         const queue=qaReplicaQueue(evidence);
         for(const source of queue.slice(progress.index,progress.index+1)){
-          const checked=await cognitive('a11','qa',async context=>{
-            const parsed=qaSchema.parse(await clients.generate('qa',{result:run.result,source,validation:flow.validation,directive:QA_DIRECTIVE},context));
-            if(!parsed.passed||parsed.issues.length){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not pass. '+parsed.issues.join(' ').slice(0,2500),409);}
-            return parsed;
-          });
-          progress.index++;progress.evidenceIds=[...new Set([...progress.evidenceIds,...checked.evidenceIds])];
+          try{
+            const reviewed=await cognitive('a11','qa',async context=>{
+              const parsed=qaSchema.parse(await clients.generate('qa',{result:run.result,source,validation:flow.validation,directive:QA_DIRECTIVE},context));
+              if(!parsed.passed||parsed.issues.length)throw new RuntimeFailure('unavailable','QA did not pass. '+parsed.issues.join(' ').slice(0,2500),409);
+              return parsed;
+            });
+            progress.evidenceIds=[...new Set([...progress.evidenceIds,...reviewed.evidenceIds])];
+          }catch(error){(progress.issues??=[]).push(safeFailure(error).message.slice(0,1500));}
+          progress.index++;
         }
         if(progress.index===queue.length){
           const cited=reportCitationIds({sections:run.result!.sections.map(section=>({evidenceIds:section.evidenceIds??[]})),formattedReport:run.result!.formattedReport});
-          if(progress.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!progress.evidenceIds.includes(id))||evidence.some(item=>!progress.evidenceIds.includes(item.id))) {
-            run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','QA did not cover every cited and collected source.',409);
-          }
-          flow.step='report';
+          if(progress.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!progress.evidenceIds.includes(id))||evidence.some(item=>!progress.evidenceIds.includes(item.id)))(progress.issues??=[]).push('QA did not cover every cited and collected source.');
+          if(progress.issues?.length)concludeConditional('QA',progress.issues);
+          else flow.step='report';
         }
       } else if(flow.step==='report') {
         await stage('qa','validating','The Mission Conductor is reviewing the saved quality checks and final deliverable.');
         const evidence=run.result!.evidence;
         const packaged=conductorPackage({intelligence:run.result,sources:evidence,artifacts:flow.analysisReports??[],reports:flow.analysisReports??[],deliverable:record.input.missionRequest.expectedDeliverable});
-        await cognitive('a1','report',async context=>{
-          const review:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('report',packaged,context));
-          if(!review.passed||review.issues.length||review.evidenceIds.some(evidenceId=>!evidence.some(item=>item.id===evidenceId))){run.result!.qa={status:'failed',reviewedAt:new Date().toISOString()};throw new RuntimeFailure('unavailable','The conductor did not accept the QA package. '+(review.issues.length?review.issues.join(' '):review.passed?'The report review cites evidence outside this package.':'The package was rejected.').slice(0,2500),409);}
-          return review;
-        });
-        run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','QA sent the package to the conductor, and the conductor accepted it for reporting.');flow.step='done';
+        let objections:string[]=[];
+        try{
+          await cognitive('a1','report',async context=>{
+            const review:z.infer<typeof qaSchema>=qaSchema.parse(await clients.generate('report',packaged,context));
+            if(!review.passed||review.issues.length||review.evidenceIds.some(evidenceId=>!evidence.some(item=>item.id===evidenceId)))throw new RuntimeFailure('unavailable','The conductor did not accept the QA package. '+(review.issues.length?review.issues.join(' '):review.passed?'The report review cites evidence outside this package.':'The package was rejected.').slice(0,2500),409);
+            return review;
+          });
+        }catch(error){objections=[safeFailure(error).message.slice(0,1500)];}
+        if(objections.length)concludeConditional('The Mission Conductor',objections);
+        // Completion requires QA's consolidated package; findings reported as collected are delivered with that condition.
+        else if(flow.consolidationGap)concludeConditional('QA',[flow.consolidationGap]);
+        else {run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','QA sent the package to the conductor, and the conductor accepted it for reporting.');flow.step='done';}
       }
     } catch(error) {
       const failure=safeFailure(error);run.status=['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)?'indeterminate':failure.code==='provider_error'?'failed':'blocked';

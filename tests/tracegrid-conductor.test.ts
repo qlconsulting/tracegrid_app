@@ -138,9 +138,10 @@ test('unknown effects require exact-task approval and never dispatch through exi
   const run=await runAcceptedMission(env,randomUUID(),'approved-transport-not-approved-task',input);assert.equal(run.status,'blocked');assert.match(run.blockers.join(' '),/Approve this exact task/);assert.equal(env.calls,0);assert.equal(env.db.state.tasks.at(-1)!.writeApproval,null);
 });
 
-test('revoked grants immediately before dispatch block the request and preserve diagnostics',async()=>{
+test('a grant revoked immediately before dispatch is never called; tool exhaustion records the gap and the mission ends without stopping on it',async()=>{
   let env:ReturnType<typeof environment>;env=environment({dispatch:async()=>{env.db.state.grants[0].enabled=false;}});
-  const run=await runAcceptedMission(env,randomUUID(),'revoked-grant',input);assert.equal(run.status,'blocked');assert.equal(env.calls,0);assert(run.blockers.some(message=>/grant|permissions/.test(message)));
+  const run=await runAcceptedMission(env,randomUUID(),'revoked-grant',input);assert.equal(run.status,'escalated');assert.equal(env.calls,0);
+  const flow=env.db.state.conductorRuns!.find(record=>record.run.id===run.id)!.workflow!;assert(flow.recoveryActions?.some(item=>/grant|permissions/.test(item.reason)));assert(flow.plan!.gaps.some(gap=>gap.startsWith('Not collected:')));
 });
 
 test('unavailable learning storage never holds up a mission; the ended mission records its learning failure',async()=>{
@@ -161,7 +162,8 @@ test('a planner can report missing collection tools without inventing a task',as
 test('an invented assignment is kept for agent assignment and malformed tool arguments enter the responsible agent’s Failure learning after the mission ends',async()=>{
   const planner=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'invented-agent',toolId:'invented-tool',task:'Collect the requested scoped records.',sources:['web']}],gaps:[],blockers:[]}:undefined});const blocked=await planner.service.submit(caller,randomUUID(),'bad-assignment',input);assert.equal(blocked.status,'blocked');assert.equal(planner.calls,0);
   assert(planner.db.state.conductorRuns?.find(record=>record.run.id===blocked.id)?.lifecycle?.ended,'the blocked mission ended');assert(planner.db.learning.entries.some(entry=>entry.agentId==='a1'&&entry.outcome==='failure'),'its planning failure is saved after the mission ends');assert(!planner.db.state.pendingLearning?.some(entry=>entry.missionId===blocked.id));
-  const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await runAcceptedMission(specialist,randomUUID(),'bad-arguments',input)).status,'blocked');assert.equal(specialist.calls,0);assert(specialist.db.learning.entries.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));
+  const specialist=environment({phase:phase=>phase==='arguments'?{arguments:{unexpected:true}}:undefined});assert.equal((await runAcceptedMission(specialist,randomUUID(),'bad-arguments',input)).status,'completed','arguments built from the mission keep the task moving');assert.equal(specialist.calls,1);assert(specialist.db.learning.entries.some(entry=>entry.agentId==='agent-1'&&entry.outcome==='failure'));
+  assert(specialist.db.state.tasks.every(task=>typeof task.arguments.query==='string'&&!('unexpected' in task.arguments)));
 });
 
 test('a timed-out generation is indeterminate and never restarted by submit or polling',async()=>{
@@ -169,13 +171,14 @@ test('a timed-out generation is indeterminate and never restarted by submit or p
 });
 
 test('input source text and successful account metadata cannot substitute for actual collected evidence',async()=>{
-  const env=environment({output:{credits:100,status:'connected'}});const run=await runAcceptedMission(env,randomUUID(),'not-evidence',input);assert.equal(run.status,'blocked');assert.equal(run.result,undefined);assert.equal(env.calls,1);assert(env.db.learning.entries.some(entry=>entry.agentId==='a6'&&entry.outcome==='failure'));
+  const env=environment({output:{credits:100,status:'connected'}});const run=await runAcceptedMission(env,randomUUID(),'not-evidence',input);assert.equal(run.status,'escalated');assert.equal(run.result,undefined);assert.equal(env.calls,1);assert.match(run.blockers.join(' '),/nothing is asserted/);assert(env.db.learning.entries.some(entry=>entry.agentId==='a6'&&entry.outcome==='failure'));
 });
 
-test('requested publication dates, selected features and QA failures block completion',async()=>{
-  const dateEnv=environment();const dated={...input,missionRequest:{...input.missionRequest,searchScope:{...input.missionRequest.searchScope!,start:'2026-09-22T00:00:00Z'}}};assert.equal((await runAcceptedMission(dateEnv,randomUUID(),'old-publication',dated)).status,'blocked');
-  const featureEnv=environment({phase:(phase,payload:any)=>phase==='consolidate'?{summary:'Incorrect scope',sections:[{feature:'risk',title:'Risk',content:source.text,evidenceIds:payload.evidence.map((item:any)=>item.id)}],gaps:[]}:undefined});assert.equal((await runAcceptedMission(featureEnv,randomUUID(),'disabled-feature',input)).status,'blocked');
-  const qaEnv=environment({phase:(phase,payload:any)=>phase==='qa'?{passed:false,issues:['The result needs substantive revision.'],evidenceIds:payload.result.evidence.map((item:any)=>item.id)}:undefined});const run=await runAcceptedMission(qaEnv,randomUUID(),'qa-failure',input);assert.equal(run.status,'blocked');assert.equal(run.result?.qa.status,'failed');assert(qaEnv.db.learning.entries.some(entry=>entry.agentId==='a11'&&entry.outcome==='failure'));assert(!runSchema.safeParse({...run,status:'completed'}).success);
+test('requested publication dates and selected features are enforced, and QA failures prevent a completed mission',async()=>{
+  const dateEnv=environment();const dated={...input,missionRequest:{...input.missionRequest,searchScope:{...input.missionRequest.searchScope!,start:'2026-09-22T00:00:00Z'}}};const old=await runAcceptedMission(dateEnv,randomUUID(),'old-publication',dated);assert.equal(old.status,'escalated');assert.equal(old.result,undefined);
+  const featureEnv=environment({phase:(phase,payload:any)=>phase==='consolidate'?{summary:'Incorrect scope',sections:[{feature:'risk',title:'Risk',content:source.text,evidenceIds:payload.evidence.map((item:any)=>item.id)}],gaps:[]}:undefined});const featured=await runAcceptedMission(featureEnv,randomUUID(),'disabled-feature',input);
+  assert(!featured.result?.sections.some(section=>section.feature==='risk'),'an unrequested feature never enters the report');assert(featured.result?.gaps.some(gap=>gap.startsWith('QA could not consolidate the package')));
+  const qaEnv=environment({phase:(phase,payload:any)=>phase==='qa'?{passed:false,issues:['The result needs substantive revision.'],evidenceIds:payload.result.evidence.map((item:any)=>item.id)}:undefined});const run=await runAcceptedMission(qaEnv,randomUUID(),'qa-failure',input);assert.equal(run.status,'conditional');assert(run.result?.gaps.some(gap=>gap.includes('The result needs substantive revision.')));assert.equal(run.result?.qa.status,'failed');assert(qaEnv.db.learning.entries.some(entry=>entry.agentId==='a11'&&entry.outcome==='failure'));assert(!runSchema.safeParse({...run,status:'completed'}).success);
 });
 
 test('per-run definitions affect task fingerprints without overwriting saved skills and defaults',async()=>{
@@ -319,7 +322,7 @@ test('a failed collector runs once more with a different tool',async()=>{
   const env=environment();
   const first=env.db.state.tools[0];env.db.state.tools.push({...first,id:'alternate-tool',remoteName:'alternate_lookup',title:'Alternate public lookup'});const calls:string[]=[];
   const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id===first.id)throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
-  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert.equal(view.recoveryActions[0].nextAction,'Continue only with the next independently planned and authorized task.','GRIDLOCK tool coverage already planned the alternate tool for this collector');assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));
+  env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));assert.equal(view.run.status,'completed');assert.deepEqual(calls,[first.id,'alternate-tool']);assert.equal(view.recoveryActions.length,1);assert.equal(view.recoveryActions[0].nextAction,'This collector’s remaining planned source routes continue the same collection.','GRIDLOCK tool coverage already planned the alternate tool for this collector');assert(view.run.result?.gaps.some(gap=>gap.includes('Confirmed unavailable')));
 });
 test('a failed collector whose other tools are all planned retries on a tool the plan did not already run',async()=>{
   const env=environment();
@@ -327,7 +330,7 @@ test('a failed collector whose other tools are all planned retries on a tool the
   const adapter:ToolAdapter={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);if(tool.id==='alternate-14')throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);return {data:source};}};
   env.adapters.mcp=adapter;const view=await driveLocal(env,await beginLocal(env));
   assert.deepEqual(calls.slice(0,16),[first.id,...Array.from({length:14},(_,index)=>`alternate-${String(index+1).padStart(2,'0')}`),'alternate-15'],'the plan runs 15 tools, and the retry takes the one tool it had not planned');
-  assert.equal(view.recoveryActions[0].nextAction,'Run the same collector again with a different reviewed source route.');
+  assert.equal(view.recoveryActions[0].nextAction,'Continuing this task with another accessible source route.');
 });
 
 test('unknown-effect tasks pause with exact arguments and require bound approval before collection',async()=>{
@@ -344,7 +347,7 @@ test('changed task arguments invalidate prior approval in the standalone workflo
   const env=environment();env.db.state.tools[0].effect='unknown';const id=await beginLocal(env);const waiting=await driveLocal(env,id);
   await env.db.store.conductorApprove(localCaller,id,waiting.approval!.taskId,waiting.approval!.digest,administrator);
   env.db.state.tasks.find(task=>task.id===waiting.approval!.taskId)!.arguments={query:'Changed after approval'};
-  const stopped=await driveLocal(env,id);assert.equal(stopped.run.status,'blocked');assert.equal(env.calls,0);assert.match(stopped.run.blockers.join(' '),/approval/);
+  const stopped=await driveLocal(env,id);assert.notEqual(stopped.run.status,'completed');assert.equal(env.calls,0);assert(stopped.recoveryActions.some(item=>/approv/i.test(item.reason)),'the changed task is refused, never dispatched');
 });
 
 test('concurrent execution commands cannot duplicate a generation and status observes the running agent',async()=>{
@@ -370,8 +373,8 @@ test('expired active steps are indeterminate while idle checkpoints resume only 
 
 test('failed QA and empty provider metadata never produce a completed standalone mission',async()=>{
   const qa=environment({phase:(phase,payload:any)=>phase==='qa'?{passed:false,issues:['Unsubstantiated finding'],evidenceIds:payload.result.evidence.map((item:any)=>item.id)}:undefined});
-  const reviewed=await driveLocal(qa,await beginLocal(qa));assert.equal(reviewed.run.status,'blocked');assert.equal(reviewed.run.result?.qa.status,'failed');assert(!hasReviewedMissionResult(reviewed.run));
-  const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'blocked');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
+  const reviewed=await driveLocal(qa,await beginLocal(qa));assert.equal(reviewed.run.status,'conditional');assert.equal(reviewed.run.result?.qa.status,'failed');assert(!hasReviewedMissionResult(reviewed.run));
+  const empty=environment({output:{credits:100}});const failed=await driveLocal(empty,await beginLocal(empty));assert.equal(failed.run.status,'escalated');assert.equal(failed.run.result,undefined);assert(!hasReviewedMissionResult(failed.run));
 });
 
 test('historical definition failures and retired endpoint checks never block a new definition during a mission',async()=>{

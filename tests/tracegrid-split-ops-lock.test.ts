@@ -67,7 +67,7 @@ test('every run tool path stays wired to the governed rule', () => {
   assert.match(source('lib/tracegrid/conductor/store.ts'), /const violation=toolAssignmentViolation\(assignment\.toolIds,recordedSplitOps\(assignment\.splitOps\)\);if\(violation\)throw new RuntimeFailure\('permission_denied',violation,403\);/);
   const interactive = source('lib/tracegrid/conductor/interactive.ts');
   assert.match(interactive, /const allocation=allocateAgentTools\(agentToolNeeds\(agentId,planned\.tasks\)\);/);
-  assert.match(interactive, /const allocation=replacement\?allocateAgentTools\(agentToolNeeds\(task\.agentId,withReplacement,holder\?\.toolIds\?\?\[\]\)\):undefined;/);
+  assert.match(interactive, /const allocation=allocateAgentTools\(agentToolNeeds\(candidate\.agentId,reassigned,holder\?\.toolIds\?\?\[\]\)\);/);
   assert.match(interactive, /splitOpsDirective\(agent\.name,allocation\.splitOps\)/);
   assert.match(interactive, /queueSourceReplicas\([^\n]*recordedSplitOps\(run\.agents\.find\(agent=>agent\.id===task\.agentId\)\?\.splitOps\)\)/);
   assert.match(interactive, /queuePageLinks\([^\n]*recordedSplitOps\(run\.agents\.find\(agent=>agent\.id===task\.agentId\)\?\.splitOps\)\)/);
