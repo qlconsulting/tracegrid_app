@@ -151,8 +151,12 @@ test('the learning storage boundary lets a mission handler save its user\'s inta
     state.conductorRuns = [missionRun('mission-boundary', caller.subject)];
     await assert.rejects(save, /limited to this caller/, 'a mission still under way cannot publish intake outcomes');
     state.conductorRuns = [missionRun('mission-boundary', caller.subject, true)];
+    const { resetDeferredTeableForTests } = await import('../lib/tracegrid/intelligence/deferred-teable');
+    resetDeferredTeableForTests();
     await save();
-    assert.deepEqual(posts.map(href => href.split('/table/')[1]), [`${tables.a1.success.id}/record`]);
+    const { drainDeferredTeable } = await import('../lib/tracegrid/intelligence/deferred-teable');
+    await drainDeferredTeable();
+    assert.deepEqual(posts.filter(href => href.includes('/table/')).map(href => href.split('/table/')[1]), [`${tables.a1.success.id}/record`]);
     state.cognitiveRuns = [intakeRun('mine', 'someone-else', 'intake:boundary')];
     await assert.rejects(save, /limited to this caller/, 'another user\'s intake outcome');
     assert.equal(posts.length, 1);

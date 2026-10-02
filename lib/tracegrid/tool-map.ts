@@ -267,7 +267,7 @@ const unchanged = (saved: Record<string, unknown>, next: Record<string, unknown>
 /**
  * Brings the map in line with the current connections and returns its rows. A category or Source Scope set in the table wins
  * over the computed one, so an administrator can move a tool without a code change. Only rows whose values changed are
- * written: the sync runs on most mission steps, and Teable limits API calls per second. `requireCategory: false` leaves
+ * written. A mission does not call this; the minute drain does, under the shared 8-call budget. `requireCategory: false` leaves
  * Abstract_MCP_Category optional while an older deployment still creates rows without it.
  */
 export async function syncMissionToolMap(state: RuntimeState, options: { requireCategory?: boolean } = {}): Promise<ToolMapRow[]> {
@@ -446,10 +446,12 @@ const categoryRow = (row: ToolMapRow): CategoryToolRow => ({
 
 /**
  * The planner's tools for a mission, found through GRIDLOCK. A mission reads the saved map and never rewrites it.
- * When Teable cannot be read, the same rows are taken from the current connections in memory.
+ * A sync, when one is needed, is queued for the minute drain. When Teable cannot be read, the same rows
+ * are taken from the current connections in memory.
  */
 export async function missionToolMap(state: RuntimeState, intake: IntakeState, history: readonly WorkspaceMission[] = [], _options: { refresh?: boolean } = {}): Promise<MissionRouting | undefined> {
   if (!state.connections.some(connection => connection.id.startsWith('provider_'))) return undefined;
+  void import('./intelligence/deferred-teable').then(queue => queue.scheduleToolMapSync()).catch(() => undefined);
   try {
     const rows = await teableToolMapReader.rowsForCategories(abstractMcpCategories);
     if (rows.length) return await routeMission(intake, history, memoryToolMap(rows), 'Mission Tool Map');
