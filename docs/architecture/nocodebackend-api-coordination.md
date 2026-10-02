@@ -22,7 +22,7 @@ NoCodeBackend turned the two `job_id` columns into integer foreign keys to `api_
 
 ## How TraceGrid uses it
 
-`lib/tracegrid/runtime/dispatch-coordination.ts` wraps the shared runtime adapters in `lib/tracegrid/runtime/bootstrap.ts`, so mission agents (through the Mission Conductor) and the runtime service's direct executions and administrator tests are all covered without changing a locked file. Intake source retrieval uses the native scraper and makes no provider call. The wrapper acts inside `beforeDispatch`, after every existing permission, containment and approval check has passed.
+`lib/tracegrid/runtime/dispatch-coordination.ts` wraps the shared runtime adapters in `lib/tracegrid/runtime/bootstrap.ts`, so mission agents (through the Mission Conductor) and the runtime service's direct executions and administrator tests are covered. The conductor model client and the mission-question client also record their calls before sending them; that wiring is the 2026-10-02 entry in `docs/governance/mission-specification-lock.md`. Intake source retrieval uses the native scraper and makes no provider call. The wrapper acts inside `beforeDispatch`, after every existing permission, containment and approval check has passed.
 
 1. The engine passes each invocation's mission, task, agent and owner with its deadline (`ExecutionPermit.dispatch`).
 2. At dispatch, TraceGrid records an `api_jobs` row keyed by the invocation.
