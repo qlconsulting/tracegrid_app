@@ -14,8 +14,8 @@ binding = "ASSETS"
 binding = "WORKER_SELF_REFERENCE"
 service = "tracegrid"
 
+# NODE_ENV is intentionally absent. Pages injects these variables before npm install.
 [vars]
-NODE_ENV = "production"
 URL = "https://tracegrid.ai"
 TRACEGRID_POLL_ACTIVE_MS = "2000"
 TRACEGRID_POLL_IDLE_MS = "5000"
