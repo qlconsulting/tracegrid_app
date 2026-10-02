@@ -12,19 +12,19 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // explicit owner approval per the same document.
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/human-intent.ts':'d6cfebddb47721b1c9b301654a9aae6e781db2a92bf23bd209df462df4814ee1',
-  'lib/tracegrid/intake/question-cues.ts':'ebbf7b60354fa3f5c2d65c4293cbc1022ce5d7e57c335c47c8d1b95da082e76e',
+  'lib/tracegrid/intake/question-cues.ts':'ffec54edc105caba1fecfc25dcb618783c8b27d26055bf7acdc5ab3981ad2925',
   'lib/tracegrid/intake/readiness.ts':'329ab58b33524ba16ebdd097e9e3f7a24f9b8a71bdcd045596a8fa446557bc2f',
   'lib/tracegrid/intake/progressive.ts':'87afc5ca12d2c15c31d1ba23c363f4c64902e440149901a9086fc044c9abc600',
   'lib/tracegrid/intake/suggestion-labels.ts':'2c32d6a76576bf87e80b3756ed76a90ffd34e0c24cda731152de4c32e9eaef51',
   'lib/tracegrid/intake/contracts.ts':'413ae27d986f2a5e70b948798dae029f6b706435ec2596147a36b4b0ea62050c',
   'lib/tracegrid/intake/coherence.ts':
-    '5ceb2a9b0b20d343e9f2aaebc5f5a4748119c9a3c5788408054c35303213ee8e',
+    'daeffab4fa373cdc7fc7f0d468543d7115a18d0f05472077b6e701d6f783d8d2',
   'lib/tracegrid/intake/unsupported-claims.ts':
     '6b59c5c8da87329e47968e0bf9932b3b1ae8c088582752c8a30213373da68c82',
   'lib/tracegrid/intake/intake-gates.ts':
     '7e8e3c203d4c7b2fba693c022db54f4ec0c37b4679e5c4ce362230b9feea328f',
   'lib/tracegrid/intake/qualification.ts':
-    'df002199c21252b9f05f1b52d37f1244be14e5552ac6fa5b404e57852ede53de',
+    'c3ed4f398f4310afb5b3229027a331dfff30c19e2f5a7f36f5d0d397ab5c7e6d',
   'lib/tracegrid/intake/description.ts':
     'b2be6dcb34f81f2db86fde250fcdc09a2e0f18119406bc791587d352e71df6ef',
   'lib/tracegrid/intake/ingestion-analysis.ts':
@@ -36,7 +36,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/chat-prefill.ts':
     '604b3e3230331845bc475a576ca12ec82c23d16695dd7105a4d4e8b471cb2138',
   'lib/tracegrid/intake/suggestion-completion.ts':
-    'e41471111c919c0f510ef3a0fa4885a997f06b3d4d303d717203449bb466d5a3',
+    '96f9364b96f345fe1275f860cfa66f875bb8194814e72f064b7943dc97ee6c46',
   'lib/tracegrid/intake/prefill-contracts.ts':
     'dd71719bcc3f7a1f5187cf5a7571f6d327f840e466830e97ef4751f16c2dbe6b',
   'lib/tracegrid/intake/mission-anchor.ts':

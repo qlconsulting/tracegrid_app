@@ -125,6 +125,14 @@ This approves two governed changes. `chat-prefill.ts` adds `applyChatReply`. A r
 
 Exact quotations, coherent intent, the three-of-five rule, human locks and deliberate blanks are unchanged. Source suggestions still fill only empty fields, never fields set by chat or by the person. Both hashes are updated in the lock test.
 
+## Owner-requested war cues and media scope — 2026-10-02
+
+Quintin wrote: "As you can see, even though there is clearly more information than just the when (as the what is the \"War\" who is Iran (US implied\", where is Iran/Global given the war spills over outside soverign lines and the why is not present thus it should not be populated but the others should. Determine why they arent and fix it. Also, no source scopes are lit even though I explicitly state social and traditional media. Though they are listed under collection focus. They should be populated in both with all social media accounts being highlighted unless I specify otherwise."
+
+The live request "I want an update on the current War in Iran as of today from traditional and social media sources." kept only When. The topic still contained "traditional", which is not a recognized word, so What was rejected. "involving Iran" was not treated as a location. A generic social or traditional media request checked collection focus when the model said so, and did not select source-scope platforms.
+
+This approval restores Who as the named country, What as the war or conflict topic after the media clause is removed, and Where as that country plus Global when the topic is a war or conflict. The quote remains the country words in the request. Why stays empty. No unnamed party is added. A named platform selects only that platform. Otherwise "social media" selects every public social platform, and traditional, mainstream, or news reporting selects the news-media categories. Private channels stay unselected. Collection focus receives News and Social Media from the same wording. Human clears still win. The question-cue, coherence, qualification, and suggestion-completion hashes are updated with this request.
+
 ## Non-goals
 
 The lock does not:

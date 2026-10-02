@@ -63,7 +63,7 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  const suggestionSource=requestSuggestionText(mission);
  const canSuggest=coherentSpan(suggestionSource);
  const suggestions=canSuggest?groundChatUpdates(parsed.chatUpdates,mission)??{suggestions:{}}:{suggestions:{}};
- if(canSuggest){const suggestionCues=structuredClone(descriptors);absorbReportedSubject(suggestionSource,suggestionCues,'request');completeCoreSuggestions(suggestionSource,suggestions.suggestions,suggestionCues,'request');completeSupportedIntake(suggestionSource,suggestions.suggestions,suggestionCues,'request');for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&suggestionCues[key])descriptors[key]=suggestionCues[key];}}
+ if(canSuggest){const suggestionCues=structuredClone(descriptors);absorbReportedSubject(suggestionSource,suggestionCues,'request');completeCoreSuggestions(suggestionSource,suggestions.suggestions,suggestionCues,'request');completeSupportedIntake(suggestionSource,suggestions.suggestions,suggestionCues,'request');for(const key of descriptorKeys){if(explicit.has(key))continue;const suggested=suggestionCues[key];if(!suggested)continue;const current=descriptors[key];if(!current)descriptors[key]=suggested;else if(key==='where'&&current.value&&suggested.value===`${current.value} / Global`)descriptors[key]=suggested;}}
  const inputs=intakeInputDescriptors(mission);
  for(const key of descriptorKeys)if(!descriptors[key]&&!cueIsHumanLocked(mission,key))descriptors[key]=inputs[key];
  const intent=humanIntent(mission);

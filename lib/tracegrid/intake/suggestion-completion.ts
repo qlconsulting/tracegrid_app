@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { unauthorizedSources } from '../agent-contracts';
 import { deliverableFormats, deliverableLabel, type DeliverableFormat } from '../deliverables';
-import type { SourceId } from '../source-governance';
+import { sourceIds, sourceScopeGroups, type SourceId } from '../source-governance';
 import { coherentCue } from './coherence';
 import { quotedQuestionCues, isCountryName } from './question-cues';
 import type { sourceSuggestionsSchema } from './prefill-contracts';
@@ -40,12 +40,16 @@ const sourcePhrases: { id: SourceId; pattern: RegExp }[] = [
   { id: 'weibo', pattern: /\bweibo\b/i },
 ];
 
+const publicSocialIds = sourceScopeGroups.flatMap(group => group.id === 'social' ? group.items.map(([id]) => id) : []).filter(id => !(unauthorizedSources as readonly string[]).includes(id));
+const traditionalNewsIds = ['us-media', 'foreign-media', 'us-local', 'foreign-local', 'media-journals'] as const satisfies readonly SourceId[];
+const genericSocial = /\bsocial[\s-]*media\b/i;
+const traditionalNews = /\b(?:traditional(?:\s+\w+){0,8}\s+(?:news|media|reporting|sources?)|mainstream[ -]media|news\s+(?:reports?|articles?|coverage|media|reporting))\b/i;
 const focusCues: [RegExp, 'News' | 'Social Media' | 'Government' | 'Corporate' | 'Academic' | 'Documents' | 'Images'][] = [
-  [/\bsocial media\b/i, 'Social Media'],
+  [genericSocial, 'Social Media'],
   [/\bgovernment\b/i, 'Government'],
   [/\b(?:corporate|company)\s+(?:records?|filings?|reports?)\b/i, 'Corporate'],
   [/\bacademic\b/i, 'Academic'],
-  [/\b(?:news\s+(?:reports?|articles?|coverage|media)|mainstream[ -]media)\b/i, 'News'],
+  [traditionalNews, 'News'],
   [/\bdocuments?\s+(?:and\s+filings|filings?|records?|collection)\b/i, 'Documents'],
   [/\bimages?\b|\bphotographs?\b/i, 'Images'],
 ];
@@ -101,7 +105,8 @@ function usableCue(cue: Cue, origin: 'source' | 'request', corpus: string) {
   if (!cue || cue.origin !== origin || typeof cue.value !== 'string' || typeof cue.quote !== 'string') return;
   const value = clean(cue.value), quote = clean(cue.quote);
   const lower = clean(corpus).toLowerCase();
-  if (value.length < 3 || value.length > 120 || ambiguousActor(value) || !lower.includes(quote.toLowerCase()) || !quote.toLowerCase().includes(value.toLowerCase()) || !coherentCue(value)) return;
+  const theater = value.toLowerCase() === `${quote.toLowerCase()} / global`;
+  if (value.length < 3 || value.length > 120 || ambiguousActor(value) || !lower.includes(quote.toLowerCase()) || (!quote.toLowerCase().includes(value.toLowerCase()) && !theater) || !coherentCue(value)) return;
   return value;
 }
 
@@ -116,7 +121,11 @@ export function absorbReportedSubject(corpus: string, descriptors: DescriptorSet
   const text = clean(corpus);
   if(origin==='request'){
     const question=quotedQuestionCues(corpus);
-    for(const key of ['who','what','where','when'] as const)if(!usableCue(descriptors[key],origin,text)&&question[key])descriptors[key]=question[key];
+    for(const key of ['who','what','where','when'] as const){
+      const current=descriptors[key];
+      if(!usableCue(current,origin,text)&&question[key])descriptors[key]=question[key];
+      else if(key==='where'&&current?.value&&question.where?.value===`${current.value} / Global`)descriptors.where=question.where;
+    }
   }
   const reported = text.match(reportedSubject);
   const task = reported ? null : text.match(taskSubject);
@@ -171,8 +180,12 @@ export function completeSupportedIntake(corpus: string, suggestions: Suggestions
     if (focus.length) suggestions.focus = { value: focus, quote };
   }
   if (!suggestions.sourceScope) {
-    const sources = sourcePhrases.filter(item => item.pattern.test(text) && !(unauthorizedSources as readonly string[]).includes(item.id)).map(item => item.id);
-    const unique = [...new Set(sources)];
+    const named = sourcePhrases.filter(item => item.pattern.test(text) && !(unauthorizedSources as readonly string[]).includes(item.id)).map(item => item.id);
+    const namedSocial = named.filter(id => (publicSocialIds as readonly string[]).includes(id));
+    const sources = [...named];
+    if (genericSocial.test(text) && !namedSocial.length) sources.push(...publicSocialIds);
+    if (traditionalNews.test(text)) sources.push(...traditionalNewsIds);
+    const unique = sourceIds.filter(id => sources.includes(id) && !(unauthorizedSources as readonly string[]).includes(id));
     if (unique.length) suggestions.sourceScope = { value: { mode: 'selected', sources: unique, explicit: false }, quote };
   }
   if (!suggestions.features) {
@@ -189,7 +202,8 @@ export function completeSupportedIntake(corpus: string, suggestions: Suggestions
   }
   if (!suggestions.searchTargets) {
     const targets = ([['who', 'organization'], ['what', 'thing'], ['where', 'place']] as const).flatMap(([key, kind]) => {
-      const value = usableCue(cues[key], origin, text);
+      const spill = key === 'where' ? cues.where?.value?.match(/^(.+) \/ Global$/) : null;
+      const value = spill ? quotedCue(spill[1] ?? '', text) : usableCue(cues[key], origin, text);
       // A country may be the political subject without being an organization.
       if(key==='who'&&value&&isCountryName(value))return [];
       return value ? [{ kind, value }] : [];
