@@ -9,6 +9,7 @@ The Intelligence Information Report tab hosts the Writing Studio supplied by the
 - `vendor/writing-studio-original.tar.gz` preserves that extraction. Its SHA-256 is `6b670af8d4f1ac0fa984b6681cdf64840d568fcff94362c7de54ac2a539c4bec`.
 - `vendor/writing-studio-source.json` records source and final transplant hashes, source revision, destination ports, and integration exceptions.
 - `scripts/import-writing-studio.mjs` applies the name, color, URL, credential-alias and import substitutions to a verified extraction. It refuses to overwrite an existing transplant.
+- `vendor/writing-studio-presentation.json` records the owner's subsequent live-preview presentation changes, reapplied by `scripts/writing-studio-presentation.mjs`: graphite/violet gradient canvas and header, readable header text, and a transparent TraceGrid signature on the right above the date and divider. The header reserves space for the mark on desktop and mobile. Content panels, appearance controls, saved report values and export layout retain their original behavior.
 - `scripts/build-writing-studio-styles.mjs` scopes the supplied stylesheet to the studio and its dialog, avoiding changes to other TraceGrid screens.
 - Original skill files remain intact. The copied generation scripts verify the full assistant-skill and content-governance bundles; the studio retains the supplied 15-section writing prompt.
 

@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 
 import { resolve, relative, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { applyStudioPresentation } from './writing-studio-presentation.mjs';
 
 // The supplied source is preserved separately. Re-run only against a verified extraction.
 // Destination ports are deliberately maintained outside the vendored feature.
@@ -38,7 +39,7 @@ export function transplant(text, path, sourcePaths) {
   for (const [from,to] of Object.entries(aliases)) text=text.replaceAll(`process.env.${from}`,`process.env.${to}`);
   text=text.replaceAll('process.env.MCP_TOKEN_VAULT_KEY?.trim() || process.env.MCP_TOKEN_VAULT_KEY?.trim()', 'process.env.MCP_TOKEN_VAULT_KEY?.trim()');
   if (path.startsWith('lib/')&&/\bfetch\(/.test(text)) text='import { studioFetch as fetch } from "@/lib/tracegrid/writing-studio/transport";\n'+text;
-  return text;
+  return applyStudioPresentation(text, path);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2]) {
   const source=resolve(process.argv[2]);

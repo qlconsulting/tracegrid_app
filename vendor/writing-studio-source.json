@@ -77,7 +77,7 @@
       "path": "components/writing-report.tsx",
       "sourceSha256": "48e914f297ec7b775cf107d4b68c859af012e81fc47c9620b2f3ee9a73d8eb73",
       "target": "vendor/writing-studio/components/writing-report.tsx",
-      "transplantedSha256": "b4c6ec6304a5ec602d37f2eb9157765cafbe239269695d86df33f3c8a387d291"
+      "transplantedSha256": "4ebd4df09a94392ecd63425ca15eeae57bb50e096a64843435994759db6adfe7"
     },
     {
       "path": "components/writing-studio-workspace.tsx",
@@ -975,5 +975,6 @@
     "managed-ai.ts restricts default selection to app-credit instance models",
     "presentation-designs.ts and pixeldrive.ts require destination-approved branded template IDs",
     "skill files and their generated bundles preserve the complete supplied source"
-  ]
+  ],
+  "presentationChanges": "vendor/writing-studio-presentation.json"
 }
