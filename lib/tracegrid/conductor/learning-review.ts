@@ -32,7 +32,12 @@ export function createConductorLearningStore(journal:Journal,atomic:AtomicStore,
   });if(!claim.acquired)return claim.review;
   const finish=async()=>{
    let outcomes:BroadLearningReview['outcomes'],error:string|undefined;
-   try{await saveOutcomes(caller.subject,missionId);outcomes=await withAgentLearningScope('a1',()=>readLearningScope(repository(),'a1','all-agents',AbortSignal.timeout(75000)));}catch(failure){error=safeFailure(failure).message;}
+   try{
+    await saveOutcomes(caller.subject,missionId);
+    const repo=repository();
+    // Teable publication and the table read wait for the minute drain. In-memory reviews used by tests still read immediately.
+    outcomes=repo.deferredPublication?{success:[],failure:[]}:await withAgentLearningScope('a1',()=>readLearningScope(repo,'a1','all-agents',AbortSignal.timeout(75000)));
+   }catch(failure){error=safeFailure(failure).message;}
    return atomic('conductor-learning-finished',state=>{
     const record=ownedRun(state,caller,missionId),review=record.learningReview;if(!review||review.id!==claim.review.id||review.status!=='running')return {changed:false,value:review??claim.review};review.finishedAt=new Date().toISOString();
     if(error||!outcomes||Date.now()>=Date.parse(review.expiresAt)){review.status='failed';review.error=error??'Learning for all agents did not finish in time.';}
