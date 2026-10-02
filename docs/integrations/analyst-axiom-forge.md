@@ -11,7 +11,7 @@ Every generator runs on the original's local engines, exactly as the original do
 - Auto-Generate uses `utils/autoGenerate.js` to fill each section from the foundational inputs, including the governing framework (for example, `per U.S. Federal Policy Standards`).
 - Synthesis renders `utils/engine.js` templates: `[SYSTEM MANDATE]` master, task and QC rubric prompts; `[AGENT SYSTEM ARCHITECTURE]`, `[AGENT BEHAVIORAL DOCTRINE]` and `[AGENT SPECIFICATION SUMMARY]`.
 - Analysis and Reverse Eng. use `utils/analyzer.js` and `utils/reverseEngine.js`.
-- Country is required on the agent identity page, as in the original.
+- Region is required. Country is optional: global and regional scopes work without one, while a selected country narrows geographic expertise (owner-requested repair, 2026-10-02).
 
 No generator sends an AI request, and the studio has no API route.
 
@@ -22,12 +22,14 @@ Presentation only, listed in the manifest and reversed by `tests/tracegrid-analy
 - The header logo is `public/axiomforge-logo-purple.png` (transparent, TraceGrid purple); the report panels show the same logo through `components/ui/ReportLogo.jsx`.
 - Responsive header, navigation scrolling and generator-card spacing.
 
-Two repairs retain the original's generated content:
+Recorded repairs:
 
 - Reverse Eng. → Send to Generator accepts both text and nested-object shapes from the original reverse engine.
 - **Agent assembly progress (owner request, 2026-10-02):** sections light only after their phase passes the existing validation and the user selects Next Phase. Prefilled defaults and Auto-Generate alone do not mark completion. Back navigation preserves completed phases; editing a phase clears completion for it and subsequent phases until they are confirmed again. Purge/new generator selection resets progress. The assembly header and current-phase label identify the user's position separately from completed lights. Prompt generation, agent synthesis, validation and the optimize formula are unchanged. `scripts/analyst-axiom-assembly-repair.mjs` records the reversible UI substitutions and the restore script reapplies them.
 
-The Teable port that was imported first had replaced the local generators with AI calls (keeping the original only as a fallback), made country optional, added geographic-scope lines to the outputs and reworded several buttons. Those changes remain removed. Agent assembly completion tracking is now the separate, owner-requested UI repair described above.
+- **Country and phase position (owner request, 2026-10-02):** Country is optional in the identity form, phase validation and auto-generation prerequisites. Global's no-country option uses an empty value. The identity hint and a geographic-expertise line in each agent output distinguish global, regional and named-country scope; missing, unmatched or unspecified countries do not imply country expertise. All other template content and the optimize formula are preserved. Each new phase, including Back navigation, starts at the top of its form. `scripts/analyst-axiom-country-scroll-repair.mjs` records these targeted substitutions.
+
+The Teable port that was imported first had replaced the local generators with AI calls (keeping the original only as a fallback), made country optional, added geographic-scope lines to the outputs and reworded several buttons. The AI delegation and other port behavior remain removed. Optional country, geographic scope and completion tracking are now the separately authorized local repairs described above.
 
 ## Presentation and access
 

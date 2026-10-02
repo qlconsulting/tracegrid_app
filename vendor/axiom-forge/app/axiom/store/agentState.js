@@ -133,7 +133,7 @@ export const regions = [
   { value: 'Global/Multi-Regional', label: 'Global / Multi-Regional' }
 ];
 
-// Countries (REQUIRED FIELD - Cascaded from Region)
+// Countries (OPTIONAL FIELD - Cascaded from Region)
 export const countriesByRegion = {
   'North America': [
     { value: '', label: '-- Select Country --' },
@@ -189,7 +189,7 @@ export const countriesByRegion = {
     { value: 'Other Latin America', label: 'Other Latin American Country' }
   ],
   'Global/Multi-Regional': [
-    { value: 'Global', label: 'Global / No Specific Country' }
+    { value: '', label: 'Global / No Specific Country' }
   ]
 };
 

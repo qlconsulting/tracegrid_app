@@ -14,6 +14,7 @@ import {
   riskProfiles 
 } from '../../store/agentState';
 import { SafetyWarning } from '../ui/SafetyWarning';
+import { agentGeographicScope } from '../../utils/engine';
 
 export const AgentStep1_Identity = ({ data, update }) => {
   const [availableCountries, setAvailableCountries] = useState([]);
@@ -53,9 +54,9 @@ export const AgentStep1_Identity = ({ data, update }) => {
         <div>
           <p className="text-xs font-bold text-red-400 mb-1">STRICT STRUCTURED INTAKE REQUIRED</p>
           <p className="text-[11px] text-red-300 leading-relaxed">
-            Agent Generator uses strict structured intake. All fields on this page are REQUIRED and must be completed using selectable options only. 
-            Auto-generation is not available on this foundational page. The system will automatically infer language, cultural context, 
-            and regional communication norms based on your selections.
+            Agent Generator uses strict structured intake. Complete the fields marked Required using selectable options. Country is optional.
+            Auto-generation is not available on this foundational page. Your region establishes regional expertise; an optional country
+            narrows the agent's expertise to that country's context.
           </p>
         </div>
       </div>
@@ -145,11 +146,11 @@ export const AgentStep1_Identity = ({ data, update }) => {
             required
           />
           <Select
-            label="Country"
+            label="Country (Optional)"
+            aria-label="Country (Optional)"
             options={availableCountries}
             value={data.identity.country}
             onChange={e => update('identity', { country: e.target.value })}
-            required
             disabled={!data.identity.region}
           />
         </div>
@@ -157,9 +158,8 @@ export const AgentStep1_Identity = ({ data, update }) => {
         <div className="p-4 rounded-lg bg-axiom-gold/5 border border-axiom-gold/10 flex gap-3 items-start">
           <div className="text-axiom-gold text-xs">ℹ️</div>
           <p className="text-[10px] text-slate-500 font-mono leading-relaxed">
-            <strong className="text-axiom-gold">Automatic Inference:</strong> The system will automatically infer primary language, 
-            cultural communication norms, and regional context based on your region and country selections. You do not need to manually 
-            specify these attributes.
+            <strong className="text-axiom-gold">Geographic Expertise:</strong> {agentGeographicScope(data.identity) || 'Select a region to set the agent’s geographic expertise.'}
+            {' '}Leave Country blank for regional expertise, or choose a country for a more specific focus.
           </p>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync }
 import { dirname, join, relative } from 'node:path';
 import { applyPresentation, comparableOriginal, sha256 } from './analyst-axiom-presentation.mjs';
 import { AGENT_ASSEMBLY_REPAIRS } from './analyst-axiom-assembly-repair.mjs';
+import { COUNTRY_SCROLL_REPAIRS } from './analyst-axiom-country-scroll-repair.mjs';
 
 // Rebuilds the Analyst Workspace copy of Axiom Forge from the original application's source.
 // The original's behavior, content and sequence are copied unchanged. Only the presentation
@@ -148,8 +149,8 @@ const REPAIRS = {
   }],
 };
 
-for (const [path, entries] of Object.entries(AGENT_ASSEMBLY_REPAIRS)) {
-  REPAIRS[path] = [...(REPAIRS[path] ?? []), ...entries];
+for (const repairs of [AGENT_ASSEMBLY_REPAIRS, COUNTRY_SCROLL_REPAIRS]) {
+  for (const [path, entries] of Object.entries(repairs)) REPAIRS[path] = [...(REPAIRS[path] ?? []), ...entries];
 }
 
 const files = directory => readdirSync(directory).flatMap(name => {

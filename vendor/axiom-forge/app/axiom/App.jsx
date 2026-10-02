@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   FiActivity,
@@ -107,6 +107,7 @@ function App() {
   const [isCalibrating, setIsCalibrating] = useState(false);
   const [validationError, setValidationError] = useState(null);
   const [showPurgeModal, setShowPurgeModal] = useState(false);
+  const phaseScrollRef = useRef(null);
 
   const isAgentMode = generatorMode === 'agent';
   const stepsConfig = isAgentMode ? agentStepsConfig : promptStepsConfig;
@@ -115,6 +116,7 @@ function App() {
 
   useEffect(() => {
     if (generatorMode !== null) {
+      if (phaseScrollRef.current) phaseScrollRef.current.scrollTop = 0;
       setIsCalibrating(true);
       const timer = setTimeout(() => setIsCalibrating(false), 800);
 
@@ -421,7 +423,7 @@ function App() {
                       ))}
                     </div>
 
-                    <div className="flex-1 overflow-y-auto px-14 py-8 custom-scrollbar">
+                    <div ref={phaseScrollRef} data-axiom-phase-scroll className="flex-1 overflow-y-auto px-14 py-8 custom-scrollbar">
                       <AnimatePresence mode="wait">
                         <motion.div
                           key={`${generatorMode}-${currentStep}`}
