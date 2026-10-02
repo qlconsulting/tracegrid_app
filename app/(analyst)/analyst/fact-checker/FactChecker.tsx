@@ -39,7 +39,7 @@ export function FactChecker() {
       <header>
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Fact Checker</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-400">Search published fact checks for a claim and see who reviewed it and how they rated it. Results come from the Google Fact Check Tools claim search.</p>
+        <p className="mt-1 max-w-3xl text-sm text-slate-400">Use TraceGrid to find published fact checks for a claim, see who reviewed it, and compare their ratings.</p>
       </header>
 
       <form onSubmit={search} aria-label="Fact-check search" className="space-y-4 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">

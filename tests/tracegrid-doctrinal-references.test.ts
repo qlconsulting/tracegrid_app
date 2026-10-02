@@ -47,7 +47,7 @@ test('the conductor, planner, technical analyst, and QA agent consult the one Do
     assert.equal(executionGuidance(id).role.includes(DOCTRINAL_REFERENCES_DIRECTIVE), true, id);
   }
   assert.equal(agentCapabilities.a3.includes('## DOCTRINAL REFERENCES'), false);
-  assert.match(agentCapabilities.a10, /## BASELINE TECHNICAL ANALYSIS COGNITIVE MATRIX \(CIA WEG\)/);
+  assert.match(agentCapabilities.a10, /## BASELINE TECHNICAL ANALYSIS COGNITIVE MATRIX \(TraceGrid WEG\)/);
   const row = nativeDoctrineRows()[0];
   assert.deepEqual([row.key, row.name, row.abstractCategory, row.effect, row.agentIds, row.renderable], ['native:doctrinal_references_lookup', 'Doctrinal References Lookup', 'REFERENCE_HOLDINGS', 'read', ['a1', 'a2', 'a10', 'a11'], true]);
   assert.equal(row.capability, NATIVE_DOCTRINE_LOOKUP.capability);

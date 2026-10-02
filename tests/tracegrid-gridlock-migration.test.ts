@@ -70,8 +70,8 @@ test('the migration creates, fills and then requires Abstract_MCP_Category, keep
   assert.deepEqual([deferred.field.created, deferred.rows, deferred.filled, deferred.kept, deferred.required], [true, 4, 2, 2, false]);
   const native = table.rows.find(row => row.Tool_Key === 'native:google_fact_check')!;
   assert.deepEqual({ ...native, Capability: native.Capability.split(' Planned: ')[0] }, {
-    __id: 'rec4', Tool_Key: 'native:google_fact_check', Tool_Name: 'Google Fact Check API (Native)', Provider: 'native_platform', Remote_Name: 'fact_check:search_claims', Effect: 'read', Agent_IDs: 'a3,a8',
-    Capability: 'Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem.',
+    __id: 'rec4', Tool_Key: 'native:google_fact_check', Tool_Name: 'TraceGrid Fact Check', Provider: 'native_platform', Remote_Name: 'fact_check:search_claims', Effect: 'read', Agent_IDs: 'a3,a8',
+    Capability: 'Finds published fact checks and reported ratings, retaining each claim, publisher and source link for review.',
     Parameters: 'query, reviewPublisher, maxAgeDays, languageCode', Tool_ID: 'tool_native_gfactcheck_09282026_info_integrity', Connection_ID: '', Renderable: false, Abstract_MCP_Category: 'INFORMATION_INTEGRITY',
     Source_Scope: ['US national media', 'Foreign national media'], Source_Reach: 'Direct',
   }, 'the seed declares the native row; it stays planned until the app sees its connection check pass');
@@ -123,8 +123,8 @@ test('the sync keeps the native row current, and GRIDLOCK reads it from the tabl
   const read = await teableToolMapReader.rowsForCategories(['INFORMATION_INTEGRITY']);
   const native = read.find(row => row.key === 'native:google_fact_check')!, mcp = read.find(row => row.key === 'custom_news-fact-checker:verify_claim')!;
   assert.deepEqual(Object.keys(native).sort(), Object.keys(mcp).sort(), 'one row shape for both');
-  assert.deepEqual([native.renderable, native.toolId, native.name, native.provider, native.agentIds, native.capability], [true, 'tool_native_gfactcheck_09282026_info_integrity', 'Google Fact Check API (Native)', 'native_platform', ['a3', 'a8'],
-    'Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem.']);
+  assert.deepEqual([native.renderable, native.toolId, native.name, native.provider, native.agentIds, native.capability], [true, 'tool_native_gfactcheck_09282026_info_integrity', 'TraceGrid Fact Check', 'native_platform', ['a3', 'a8'],
+    'Finds published fact checks and reported ratings, retaining each claim, publisher and source link for review.']);
   assert.deepEqual([mcp.renderable, mcp.agentIds], [true, ['a6', 'a12', 'a1', 'a2']]);
   const intake = { categories: [{ category: 'INFORMATION_INTEGRITY', priority: 'primary', reasons: [] }] } as unknown as Parameters<typeof bindTools>[0];
   const binding = await bindTools(intake, teableToolMapReader);

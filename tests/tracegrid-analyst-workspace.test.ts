@@ -130,6 +130,8 @@ test('the IIR assistant uses the app credit model, sends only the analyst conver
     assert.equal(message?.body?.model, 'credit-model');
     assert.deepEqual(message?.body?.messages, [{ role: 'user', content: 'The port in Aqaba, Jordan closed for repairs.' }]);
     assert.match(message?.body?.system ?? '', /classification line is fixed at UNCLASSIFIED/);
+    assert.match(message?.body?.system ?? '', /TraceGrid report format/);
+    assert.doesNotMatch(message?.body?.system ?? '', /\b(?:CIA|Google)\b/);
     assert.match(message?.body?.system ?? '', /Never invent facts/);
     delete process.env.TEABLE_AI_API_KEY;
     await assert.rejects(() => draftIntelligenceReport({ messages: [{ role: 'user', content: 'Hello' }], draft: requestDraft() }), (error: { status?: number }) => error.status === 503);

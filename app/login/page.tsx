@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +34,7 @@ function getIsEmbedded(): boolean {
 const ERROR_MESSAGES: Record<string, string> = {
   ...OAUTH_ERROR_MESSAGES,
   access_denied: "You don't have permission to access this app.",
-  google_failed: "Google sign-in failed. Please try again.",
+  google_failed: "TraceGrid sign-in failed. Please try again.",
   teable_failed: "Account sign-in failed. Please try again.",
 };
 
@@ -54,7 +54,7 @@ export default function LoginPage() {
     const params = new URLSearchParams(window.location.search);
     const errorCode = params.get("error");
     if (errorCode) {
-      setError(params.get("message") || ERROR_MESSAGES[errorCode] || "Sign-in failed. Please try again.");
+      setError(ERROR_MESSAGES[errorCode] || "TraceGrid sign-in failed. Please try again.");
     }
   }, []);
 
@@ -304,9 +304,9 @@ export default function LoginPage() {
                       {oauthLoadingProvider === "google" ? (
                         <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                       ) : (
-                        <img src="/icons/google.svg" alt="" className="size-4" aria-hidden="true" />
+                        <ShieldCheck className="size-4 text-violet-400" aria-hidden="true" />
                       )}
-                      Continue with Google
+                      Continue with TraceGrid
                     </Button>
                   )}
 

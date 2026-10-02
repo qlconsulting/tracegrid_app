@@ -145,7 +145,7 @@ test('the simulation routes at least 15 messy intakes to a grounded doctrinal co
   assert.equal(map.some(row => CATALOG_KEYS.has(row.key) && row.renderable), false, 'nothing in the catalog is active until it is connected');
   assert.equal(map.some(row => row.key.startsWith('provider_fbi-cde-mcp:')), false, 'a catalog server adds rows only once it is connected');
   const planned = map.find(row => row.key === 'native:google_fact_check');
-  assert.deepEqual(planned && [planned.toolId, planned.name, planned.provider, planned.category, planned.renderable, planned.agentIds], ['tool_native_gfactcheck_09282026_info_integrity', 'Google Fact Check API (Native)', 'native_platform', 'INFORMATION_INTEGRITY', false, ['a3', 'a8']], 'the native row is always in the map, planned until connected');
+  assert.deepEqual(planned && [planned.toolId, planned.name, planned.provider, planned.category, planned.renderable, planned.agentIds], ['tool_native_gfactcheck_09282026_info_integrity', 'TraceGrid Fact Check', 'native_platform', 'INFORMATION_INTEGRITY', false, ['a3', 'a8']], 'the native row is always in the map, planned until connected');
   assert.equal(existsSync('lib/tracegrid/gridlock/simulation-proxies.json'), false, 'no proxy mock rows remain');
   // Connecting the FBI Crime Data Explorer adds its six reviewed tools; connecting the native claim search activates its row.
   const connected = snapshotToolMap({ connectCatalog: true });
