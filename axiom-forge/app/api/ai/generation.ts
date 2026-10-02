@@ -61,12 +61,12 @@ function getConfig() {
   return { base, apiKey }
 }
 
-async function getDefaultModel(base: string, apiKey: string) {
+async function getDefaultModel(base: string, apiKey: string, signal: AbortSignal) {
   if (!modelPromise) {
     modelPromise = fetch(`${base}/models`, {
       headers: { Authorization: `Bearer ${apiKey}` },
       cache: "force-cache",
-      signal: AbortSignal.timeout(10_000),
+      signal,
     })
       .then(async (response) => {
         if (!response.ok) {
@@ -218,15 +218,22 @@ Confidence values range from 0 to 1. Set reconstruction to null when includeStru
   }
 }
 
+/** Callers that omit a budget keep the historical 90-second cap. An explicit budget may use the intake generation window. */
+export const ORGANIC_GENERATION_TIMEOUT_CAP_MS = 170_000
+export const ORGANIC_GENERATION_TIMEOUT_DEFAULT_MS = 90_000
+export function organicGenerationDeadline(timeoutMs?: number) {
+  return Math.max(1, Math.min(ORGANIC_GENERATION_TIMEOUT_CAP_MS, timeoutMs ?? ORGANIC_GENERATION_TIMEOUT_DEFAULT_MS))
+}
+
 // Receives only generation inputs; caller headers and credentials never enter here.
 export async function generateAi(body: AiRequest, budget: GenerationBudget = {}) {
   const signal = AbortSignal.any([
-    AbortSignal.timeout(Math.max(1, Math.min(90_000, budget.timeoutMs ?? 90_000))),
+    AbortSignal.timeout(organicGenerationDeadline(budget.timeoutMs)),
     ...(budget.signal ? [budget.signal] : []),
   ])
   signal.throwIfAborted()
   const { base, apiKey } = getConfig()
-  const model = await withinSignal(getDefaultModel(base, apiKey), signal)
+  const model = await withinSignal(getDefaultModel(base, apiKey, signal), signal)
   const task = createTaskPrompt(body)
   signal.throwIfAborted()
 

@@ -8,7 +8,8 @@ import { conductorClients } from '../lib/tracegrid/conductor/clients';
 import { initialSpecification } from '../lib/tracegrid/conductor/specification-contract';
 import { localMissionInput } from '../lib/tracegrid/conductor/local-input';
 import type { CognitiveContext } from '../lib/tracegrid/conductor/service';
-import { generateAxiomPrompt } from '../lib/tracegrid/intake/axiom';
+import { AXIOM_PROMPT_TIMEOUT_MS, boundedPromptSource, generateAxiomPrompt } from '../lib/tracegrid/intake/axiom';
+import { organicGenerationDeadline } from '../axiom-forge/app/api/ai/generation';
 import type { Mission } from '../lib/tracegrid/intelligence-types';
 import type { Qualification } from '../lib/tracegrid/intake/contracts';
 import type { GenerationContext } from '../lib/tracegrid/ai';
@@ -30,6 +31,22 @@ function walk(dir: string): string[] {
 function read(path: string) {
   return readFileSync(path, 'utf8');
 }
+
+test('prompt preparation keeps a fixed model budget for any intake size', () => {
+  assert.equal(organicGenerationDeadline(undefined), 90_000);
+  assert.equal(organicGenerationDeadline(50_000), 50_000);
+  assert.equal(organicGenerationDeadline(AXIOM_PROMPT_TIMEOUT_MS), 170_000);
+  assert.equal(AXIOM_PROMPT_TIMEOUT_MS, 170_000);
+  const marker = 'OMITTED_SOURCE_PASSAGE';
+  const source = `${'begin '.repeat(800)}${marker}${' middle '.repeat(4000)}${' end '.repeat(800)}`;
+  const bounded = boundedPromptSource(source);
+  assert.ok(bounded.text.length <= 8_000);
+  assert.equal(bounded.text.includes(marker), false);
+  assert.match(bounded.text, /begin /);
+  assert.match(bounded.text, /end /);
+  assert.match(bounded.coverage, /Partial source coverage/);
+  assert.equal(boundedPromptSource('short source').text, 'short source');
+});
 
 test('only the prompt and agent generators are greenlit', () => {
   assert.deepEqual(Object.keys(ORGANIC_AXIOM_GREENLIGHT).sort(), ['agent', 'prompt']);
@@ -150,6 +167,31 @@ test('organic generators call Teable credit AI and not the Axiom Forge app', asy
       evidence: [],
     } as GenerationContext;
     const artifact = await generateAxiomPrompt(mission, qualification, context);
+    const foundation = `FOUNDATION_BODY_${'x'.repeat(40_000)}`;
+    const omitted = 'OMITTED_SOURCE_PASSAGE';
+    const longSource = `${'opening passage '.repeat(200)}${omitted}${'middle passage '.repeat(3000)}${' closing passage '.repeat(200)}`;
+    const heavy = {
+      ...mission,
+      supportingMaterial: longSource,
+      description: `${quote} Collect public reporting only.`,
+    } as Mission;
+    const heavyContext = {
+      ...context,
+      configuration: {
+        runArtifacts: { system: foundation, doctrine: foundation, spec: foundation },
+        lockedFoundation: { methodologyRag: foundation, documentDigests: { system: 'digest' } },
+        executionGovernance: { tools: foundation },
+      },
+    } as GenerationContext;
+    await generateAxiomPrompt(heavy, qualification, heavyContext);
+    const heavyPrompt = prompts.at(-1)!;
+    assert.ok(heavyPrompt.length < 80_000, `prompt request grew to ${heavyPrompt.length}`);
+    assert.equal(heavyPrompt.includes(foundation), false);
+    assert.equal(heavyPrompt.includes(omitted), false);
+    assert.match(heavyPrompt, /opening passage/);
+    assert.match(heavyPrompt, /closing passage/);
+    assert.match(heavyPrompt, /Examine coastal logistics/);
+    assert.match(heavyPrompt, /server-side/);
     assert.equal(artifact.model, 'credit-model');
     assert.match(artifact.master, /Organic master/);
     assert.match(artifact.task, /Organic execution/);
