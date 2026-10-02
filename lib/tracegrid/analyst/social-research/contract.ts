@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const SOCIAL_PLATFORMS = ['x', 'tiktok', 'instagram', 'youtube', 'reddit', 'telegram', 'facebook', 'linkedin'] as const;
 
-/** Planned service: the granted social providers, called through Analyst Workspace adapters, never the mission runtime. */
+/** Public ScrapeCreators search adapters, isolated from the mission runtime. */
 export const socialSearchSchema = z.object({
   query: z.string().trim().min(2, 'Enter a topic, account or keyword of at least 2 characters.').max(300),
   platforms: z.array(z.enum(SOCIAL_PLATFORMS)).min(1, 'Choose at least one platform.').max(SOCIAL_PLATFORMS.length),

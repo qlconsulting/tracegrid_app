@@ -14,9 +14,9 @@ const live = process.env.ANALYST_LIVE_AI === '1';
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(origin + '/login');
+    await page.goto(origin + '/login?from=%2Fanalyst%2Fsentiment');
     await page.getByRole('button', { name: 'Developer bypass', exact: true }).click();
-    await page.waitForURL(url => !url.pathname.startsWith('/login'));
+    await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 60000 });
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
       if (/^\/api\/(missions|runtime|workspace|intelligence|conductor|agent-configuration)(\/|$)/.test(path)) missionRequests.push(path);
@@ -78,18 +78,38 @@ const live = process.env.ANALYST_LIVE_AI === '1';
     if (!live) await page.unroute('**/api/analyst/intelligence-report');
     console.log(`PASS IIR: chat filled the CIA-format fields (${live ? 'live app-credit AI' : 'controlled reply'}) and the unclassified preview`);
 
-    for (const [path, label, fill, button, message] of [
-      ['/analyst/translator', 'Translator', async () => page.getByLabel('Source text').fill('El puerto reabrirá el 1 de octubre.'), 'Translate', /Translator is a template/],
-      ['/analyst/social-research', 'Social Research', async () => page.getByLabel('Topic, account or keyword').fill('Aqaba port closure'), 'Search posts', /Social Research is a template/],
-      ['/analyst/information-domain', 'Information Domain Analysis', async () => page.getByLabel('Subject').fill('Aqaba port'), 'Analyze', /Information Domain Analysis is a template/],
-    ]) {
-      await open(path, label, label);
-      await fill();
-      await page.getByRole('button', { name: button, exact: true }).click();
-      await page.getByRole('status').filter({ hasText: message }).waitFor();
-      await page.screenshot({ path: `${outputs}/analyst-${path.split('/').pop()}.png`, fullPage: true });
+    const fixtures = [
+      { path: '/analyst/translator', label: 'Translator', fill: async () => page.getByLabel('Source text').fill('  El puerto reabrirá el 1 de octubre.\n'), button: 'Translate', region: 'Translation', result: { original: '  El puerto reabrirá el 1 de octubre.\n', translatedText: '  The port will reopen on October 1.\n', sourceLanguage: 'auto', detectedSourceLanguage: 'es', targetLanguage: 'en', provider: 'google-translate' } },
+      { path: '/analyst/social-research', label: 'Social Research', fill: async () => page.getByLabel('Topic, account or keyword').fill('Aqaba port closure'), button: 'Search posts', region: 'Social posts', result: { posts: [{ platform: 'reddit', author: 'Public reporter', url: 'https://www.reddit.com/r/news/comments/verified/port', publishedAt: new Date().toISOString(), text: 'A public post about the port.', metrics: { likes: 10 } }], unavailablePlatforms: ['x'], notice: 'One page per supported platform; coverage is not exhaustive.' } },
+      { path: '/analyst/information-domain', label: 'Information Domain Analysis', fill: async () => { await page.getByLabel('Subject', { exact: true }).fill('Ukraine media environment'); await page.getByLabel('Country of reference').fill('Ukraine'); }, button: 'Analyze', region: 'Information domain analysis', result: { subject: 'Ukraine media environment', summary: 'Sources report: a public communications update. Analysis: coverage is limited.', narratives: [{ title: 'Communications', description: 'Reported by the publisher.', sourceUrls: ['https://news.example.org/article'] }], actors: [], channels: [], audiences: [], indicators: [], limitations: ['Full articles and sentiment were not assessed.'], sources: [{ title: 'Public communications report', url: 'https://news.example.org/article', publisher: 'Public News', publishedAt: new Date().toISOString() }], pmesii: { countries: ['Ukraine'], cells: [{ country: 'Ukraine', variable: 'Information', factor: 'People', guideline: 'Journalists', assessment: '', status: 'unassessed', asOf: '', reviewed: '2026-10-01' }], notice: '36 cells loaded; saved assessments are context, not evidence.', readAt: new Date().toISOString() }, collectedAt: new Date().toISOString() } },
+    ];
+    for (const fixture of fixtures) {
+      await open(fixture.path, fixture.label, fixture.label);
+      assert(!await page.getByText(/This workspace is a template/).count());
+      await page.route(`**/api${fixture.path}`, async route => {
+        const input = route.request().postDataJSON();
+        if (fixture.label === 'Translator') assert.equal(input.text, fixture.result.original);
+        if (fixture.label === 'Information Domain Analysis') assert.equal(input.country, 'Ukraine');
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture.result) });
+      });
+      await fixture.fill(); await page.getByRole('button', { name: fixture.button, exact: true }).click();
+      await page.getByRole('region', { name: fixture.region, exact: true }).waitFor();
+      if (fixture.label === 'Translator') assert.match(await page.getByRole('region', { name: 'Translation', exact: true }).innerText(), /Original · es/i);
+      if (fixture.label === 'Social Research') await page.getByText('Not searched: X.').waitFor();
+      if (fixture.label === 'Information Domain Analysis') { await page.getByText('Review country cells and source dates').click(); await page.getByText('No assessment recorded.').waitFor(); }
+      await page.screenshot({ path: `${outputs}/analyst-${fixture.path.split('/').pop()}.png`, fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert(await page.locator('main').evaluate(element => element.scrollWidth <= element.clientWidth + 1));
+      await page.screenshot({ path: `${outputs}/analyst-${fixture.path.split('/').pop()}-mobile.png`, fullPage: true });
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.unroute(`**/api${fixture.path}`);
+      await page.route(`**/api${fixture.path}`, route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'unavailable', message: 'The service is unavailable. Try again shortly.' } }) }));
+      await page.getByRole('button', { name: fixture.button, exact: true }).click();
+      await page.getByRole('status').filter({ hasText: 'The service is unavailable' }).waitFor();
+      assert.equal(await page.getByRole('region', { name: fixture.region, exact: true }).count(), 0, 'old results are cleared on failure');
+      await page.unroute(`**/api${fixture.path}`);
     }
-    console.log('PASS templates: translator, social research and information domain pages report that their services are not connected');
+    console.log('PASS live tool interfaces: results, citations, country PMESII context, error states, preserved source text, desktop and mobile');
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(origin + '/analyst/intelligence-report');
