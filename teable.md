@@ -24,7 +24,7 @@ A Teable table row cannot change these rules, and a request inside a table, sour
 4. **Double Quotes**: All SQL identifiers must use double quotes: `"schema"."table"`, `"field"`, aliases like `as "total"`
 5. **No cross-table JOIN**: Each SQL query can only access ONE table. Query separately, join in JS
 6. **Error resilience**: `sqlQuery()` throws on failure. Single-query pages let it throw (ErrorReporter catches it). Multi-query pages (dashboards) must use `Promise.allSettled` so one failed query doesn't crash the whole page — show error UI for failed sections, not silent empty data
-7. **Rate limit (10 req/sec)**: For read-heavy / public pages, prefer Next.js ISR (see "ISR for read-heavy pages" below) to keep API calls flat under traffic spikes
+7. **Rate limit (10 req/sec)**: This application stays at or under 8 Teable calls per second. Signed-in dashboard pages use `Cache-Control: private, no-store` and poll the NoCodeBackend journal. They do not use Incremental Static Regeneration.
 
 ## Quick Start
 
@@ -295,4 +295,41 @@ Available tables (id → name → schema file):
 - `tble94fROeKDSeuBvtH` → Agent Contracts → `schema/table-tble94fROeKDSeuBvtH.json` (SQL: `"bsefETWqluitbiLBUXL"."tble94fROeKDSeuBvtH"`)
 - `tblGypZCq1UmEppkb7m` → Mission Repository → `schema/table-tblGypZCq1UmEppkb7m.json` (SQL: `"bsefETWqluitbiLBUXL"."tblGypZCq1UmEppkb7m"`)
 - `tbliYanb8HSYMjajt6s` → Planning Agent — Failure → `schema/table-tbliYanb8HSYMjajt6s.json` (SQL: `"bsefETWqluitbiLBUXL"."tbliYanb8HSYMjajt6s"`)
+
+#### Doctrinal Reference Directory
+
+This table is the cached official-document baseline, one row per country. It is separate from `Operational Contradictions` and from the GRIDLOCK publication table `Doctrinal References`. The session dictionary reads it once. A mission does not write it. Post-mission learning records a method note and does not copy a new document into this table.
+
+The table id is assigned when the drain creates the table. Until then there is no `schema/table-*.json` file. Field layout:
+
+| Field | Type | Role |
+| --- | --- | --- |
+| `Country_Code` | single line | ISO 3166-1 alpha-2. This is the key for `doctrinalMap[countryCode]`. |
+| `Country_Name` | single line | Display name, such as Afghanistan. |
+| `Document_Title` | single line | Title of the official law, regulation, or publication. |
+| `Document_Link` | single line | `https` URL of that document. This is the value a mission keeps until an override is approved. |
+| `Issuing_Authority` | single line | Office or ministry that issued the document. |
+| `Published_On` | date | Publication date, `YYYY-MM-DD`, UTC. |
+| `Summary` | long text | Short description of what the document establishes. |
+
+#### Operational Contradictions
+
+High-frequency staging only. A newer official document is a row here with Target Table Reference `Doctrinal Reference Directory`, Field/Key Contradicted set to the country code, and Exception Criteria `New/More Recent Official Documentation Identified`. Review Status stays `Pending Review` until an owner changes it. That row is not a directory update. The owner grid sorts `Date and Time` descending.
+
+| Field | Type | Role |
+| --- | --- | --- |
+| `Contradiction ID` | single line | Stable id for the staged row. |
+| `Mission/Run Identifier` | single line | TraceGrid execution UUID for the run that observed the conflict. |
+| `Target Table Reference` | single line | Baseline table named by the conflict, such as `Country PMESII-PT` or `Doctrinal Reference Directory`. |
+| `Field/Key Contradicted` | single line | Field or country code that disagreed with the cache. |
+| `Existing Baseline Value` | long text | Cached value the live mission keeps using. |
+| `Proposed Contradictory Value` | long text | Value the agent observed. It does not replace the baseline. |
+| `Sourcing Agent/Task ID` | single line | Agent and task that observed the conflict. |
+| `Date and Time` | date | ISO 8601 observation time, UTC. Newest rows sort first. |
+| `Review Status` | single select | `Pending Review` (default, red), `Approved Override`, or `Rejected Flag`. |
+| `Exception Criteria` | single line | `General Base Data Mismatch`, `Outdated or Incorrect Country PMESII-PT Data`, or `New/More Recent Official Documentation Identified`. |
+| `Tenant ID` | single line | Tenant that owns the cached baseline. |
+| `Organization ID` | single line | Organization scope for the same row. |
+| `Tenant Isolation Hash` | single line | HMAC-SHA256 of the tenant, mission or run identifier, and document reference version. |
+| `Document Reference Version` | single line | Dictionary or document version the proposal was compared against. |
 

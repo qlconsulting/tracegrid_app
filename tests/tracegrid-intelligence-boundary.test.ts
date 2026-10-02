@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyCountryPmesii } from '../lib/tracegrid/country-pmesii';
-import { contradictionCriterion, contradictionRecencyView, contradictionReviewChoices, contradictionTenantHash, pendingContradictions, resetContradictionsForTests, stageOperationalContradiction } from '../lib/tracegrid/intelligence/contradictions';
+import { contradictionCriteriaLabel, contradictionCriterion, contradictionRecencyView, contradictionReviewChoices, contradictionTenantHash, pendingContradictions, resetContradictionsForTests, stageOperationalContradiction } from '../lib/tracegrid/intelligence/contradictions';
+import { contradictionMethodNote } from '../lib/tracegrid/intelligence/contradiction-learning';
+import { OFFICIAL_DOCUMENTATION_CRITERIA, planDoctrinalPromotions, stageNewerOfficialDocument } from '../lib/tracegrid/intelligence/doctrinal-directory';
 import { claimContradictionRetries, pendingDeadLetters, resetDeadLettersForTests, retainFailedContradictionBatch, stageTelemetryDeadLetter } from '../lib/tracegrid/intelligence/dead-letter';
 import { intelligenceHashMaps, invertSnapshot, resetInversionForTests } from '../lib/tracegrid/intelligence/invert';
 import type { IntelligenceDictionary } from '../lib/tracegrid/intelligence/dictionary-types';
@@ -70,10 +72,62 @@ test('the client joins journal references to the cached dictionary once', () => 
   assert.equal(maps.tools['tool-3'], 'Browser Collector');
   assert.equal(maps.countries.afghanistan, 'Afghanistan');
   assert.equal('find' in maps.tools, false);
+  assert.equal(maps.doctrinalMap.AF, undefined);
   const first = invertSnapshot(snapshot, dictionary);
   const second = invertSnapshot(snapshot, dictionary);
   assert.equal(first, second);
   assert.equal(first.intelligence?.references[0].toolName, 'Browser Collector');
   assert.equal(first.intelligence?.references[0].countryName, 'Afghanistan');
   assert.equal(invertSnapshot(snapshot, null), snapshot);
+  assert.equal(first.intelligence?.references[0].doctrine, null);
+});
+
+test('a newer official document is staged and the cached doctrinal map stays the baseline', () => {
+  process.env.NODE_TEST_CONTEXT = '1';
+  resetContradictionsForTests();
+  resetInversionForTests();
+  const doctrine = { countryCode: 'AF', countryName: 'Afghanistan', title: 'Cached law', link: 'https://old.example/law', authority: 'Ministry', publishedOn: '2020-01-01' };
+  const dictionary: IntelligenceDictionary = { revision: 'pmesii-pt-baseline', fetchedAt: '2026-10-02T00:00:00.000Z', tools: [], countries: [{ name: 'Afghanistan', variables: [] }], doctrine: [doctrine] };
+  const maps = intelligenceHashMaps(dictionary);
+  assert.equal(maps.doctrinalMap.AF, doctrine);
+  assert.equal(maps.doctrinalMap.AF.link, 'https://old.example/law');
+  const joined = invertSnapshot({ refs: [{ toolId: 'tool-3', country: 'Afghanistan', alert: '' }] }, dictionary);
+  assert.equal(joined.intelligence?.references[0].doctrine?.link, 'https://old.example/law');
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL | Request) => { calls.push(String(url)); return new Response('{}'); }) as typeof fetch;
+  try {
+    stageNewerOfficialDocument({ countryCode: 'af', existingLink: doctrine.link, proposedLink: 'https://new.example/law', title: '2026 statute', sourceAgent: 'a6', taskId: 'validation', missionId: 'run-9', observedAt: '2026-10-02T12:00:00.000Z' });
+    stageNewerOfficialDocument({ countryCode: 'AF', existingLink: doctrine.link, proposedLink: doctrine.link, title: 'same', sourceAgent: 'a6', taskId: 'validation', missionId: 'run-9' });
+    stageNewerOfficialDocument({ countryCode: 'AF', existingLink: doctrine.link, proposedLink: 'not-a-url', sourceAgent: 'a6', taskId: 'validation', missionId: 'run-9' });
+  } finally { globalThis.fetch = original; }
+  assert.deepEqual(calls, []);
+  const [row] = pendingContradictions();
+  assert.equal(pendingContradictions().length, 1);
+  assert.equal(row.targetTable, 'Doctrinal Reference Directory');
+  assert.equal(row.fieldKey, 'AF');
+  assert.equal(row.reviewStatus, 'Pending Review');
+  assert.equal(row.criterion, 'official-documentation');
+  assert.equal(row.criteriaLabel, OFFICIAL_DOCUMENTATION_CRITERIA);
+  assert.equal(contradictionCriteriaLabel('official-documentation'), OFFICIAL_DOCUMENTATION_CRITERIA);
+  assert.equal(row.existingBaseline, doctrine.link);
+  assert.match(row.proposedValue, /https:\/\/new\.example\/law/);
+  assert.match(row.proposedValue, /2026 statute/);
+  assert.equal(maps.doctrinalMap.AF.link, doctrine.link);
+  const plan = planDoctrinalPromotions([
+    row,
+    { targetTable: row.targetTable, fieldKey: 'AF', proposedValue: row.proposedValue, reviewStatus: 'Approved Override', observedAt: '2026-10-02T13:00:00.000Z' },
+    { targetTable: 'Country PMESII-PT', fieldKey: 'AF', proposedValue: 'https://other.example/law', reviewStatus: 'Approved Override', observedAt: '2026-10-02T14:00:00.000Z' },
+    { targetTable: row.targetTable, fieldKey: 'AF', proposedValue: 'https://older.example/law', reviewStatus: 'Approved Override', observedAt: '2026-10-02T11:00:00.000Z' },
+  ]);
+  assert.deepEqual(plan, [{ countryCode: 'AF', link: 'https://new.example/law', title: '2026 statute' }]);
+  const note = contradictionMethodNote(pendingContradictions(), 'run-9', 'tracegrid');
+  assert.match(note, /recorded 1 pending baseline contradictions/);
+  assert.match(note, /New\/More Recent Official Documentation Identified/);
+  assert.match(note, /doctrinal directory were not changed/);
+  assert.equal(note.includes('2026 statute'), false);
+  assert.equal(note.includes('https://new.example/law'), false);
+  assert.match(contradictionMethodNote(pendingContradictions(), 'run-9', 'other-tenant'), /recorded 0 pending baseline contradictions/);
+  assert.match(contradictionMethodNote(pendingContradictions(), 'other-mission', 'tracegrid'), /recorded 0 pending baseline contradictions/);
+  resetContradictionsForTests();
 });

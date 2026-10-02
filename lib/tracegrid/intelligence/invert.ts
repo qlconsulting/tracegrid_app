@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { IntelligenceDictionary } from './dictionary-types';
+import { countryCodeFor } from './country-codes';
+import type { IntelligenceDictionary, IntelligenceDoctrine } from './dictionary-types';
 
 /** A stable reference for the browser. The internal tool id stays on the server. */
 export function publicToolRef(toolId: string) {
@@ -7,10 +8,10 @@ export function publicToolRef(toolId: string) {
 }
 
 export type DashboardReference = { toolId: string; country: string; alert: string };
-export type ResolvedReference = DashboardReference & { toolName: string; countryName: string };
+export type ResolvedReference = DashboardReference & { toolName: string; countryName: string; doctrine: IntelligenceDoctrine | null };
 
 type Invertible = { refs?: DashboardReference[] };
-type HashMaps = { tools: Record<string, string>; countries: Record<string, string> };
+type HashMaps = { tools: Record<string, string>; countries: Record<string, string>; doctrinalMap: Record<string, IntelligenceDoctrine> };
 
 let cache: { snapshot: object; dictionary: IntelligenceDictionary; result: object } | undefined;
 const indexes = new WeakMap<IntelligenceDictionary, HashMaps>();
@@ -21,9 +22,11 @@ export function intelligenceHashMaps(dictionary: IntelligenceDictionary): HashMa
   if (existing) return existing;
   const tools: Record<string, string> = Object.create(null);
   const countries: Record<string, string> = Object.create(null);
+  const doctrinalMap: Record<string, IntelligenceDoctrine> = Object.create(null);
   for (const tool of dictionary.tools) tools[tool.toolId] = tool.name;
   for (const country of dictionary.countries) countries[country.name.toLowerCase()] = country.name;
-  const built = { tools, countries };
+  for (const document of dictionary.doctrine ?? []) doctrinalMap[document.countryCode.toUpperCase()] = document;
+  const built = { tools, countries, doctrinalMap };
   indexes.set(dictionary, built);
   return built;
 }
@@ -33,11 +36,15 @@ export function invertSnapshot<T extends Invertible>(snapshot: T, dictionary: In
   if (!dictionary || !snapshot.refs?.length) return snapshot;
   if (cache && cache.snapshot === snapshot && cache.dictionary === dictionary) return cache.result as T & { intelligence: { references: ResolvedReference[] } };
   const maps = intelligenceHashMaps(dictionary);
-  const references = snapshot.refs.map(reference => ({
-    ...reference,
-    toolName: maps.tools[reference.toolId] ?? reference.toolId,
-    countryName: maps.countries[reference.country.toLowerCase()] ?? reference.country,
-  }));
+  const references = snapshot.refs.map(reference => {
+    const code = countryCodeFor(reference.country);
+    return {
+      ...reference,
+      toolName: maps.tools[reference.toolId] ?? reference.toolId,
+      countryName: maps.countries[reference.country.toLowerCase()] ?? reference.country,
+      doctrine: code ? maps.doctrinalMap[code] ?? null : null,
+    };
+  });
   const result = { ...snapshot, intelligence: { references } };
   cache = { snapshot, dictionary, result };
   return result;

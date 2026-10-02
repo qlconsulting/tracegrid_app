@@ -98,6 +98,8 @@ test('post-mission learning is claimed before the reply and does its work after 
   const saved = db.state.conductorRuns?.find(record => record.run.id === ended)?.learningReview;
   assert.equal(saved?.status, 'completed');
   assert.equal(saved?.id, reply.id);
+  assert.match(saved?.contradictionNote ?? '', /pending baseline contradictions/);
+  assert.match(saved?.contradictionNote ?? '', /doctrinal directory were not changed/);
   assert(db.learning.entries.some(entry => entry.method.family === 'intake:review'), 'outcomes are saved after the reply');
 });
 

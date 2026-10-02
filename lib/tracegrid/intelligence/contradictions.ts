@@ -28,6 +28,7 @@ export type OperationalContradiction = {
   observedAt: string;
   reviewStatus: ContradictionReviewStatus;
   criterion: ContradictionCriterion;
+  criteriaLabel: string;
 };
 
 const QUEUE_LIMIT = 100;
@@ -54,10 +55,19 @@ export function pendingContradictions(): readonly OperationalContradiction[] {
   return [...queue].sort((left, right) => right.observedAt.localeCompare(left.observedAt) || right.id.localeCompare(left.id));
 }
 
+/** The phrase stored on a staged row. Official documentation never shares a label with a country-metric mismatch. */
+export function contradictionCriteriaLabel(criterion: ContradictionCriterion): string {
+  if (criterion === 'official-documentation') return 'New/More Recent Official Documentation Identified';
+  if (criterion === 'pmesii-pt') return 'Outdated or Incorrect Country PMESII-PT Data';
+  return 'General Base Data Mismatch';
+}
+
 /** Official documentation outranks a country-metric mismatch, which outranks any other baseline conflict. */
 export function contradictionCriterion(input: { targetTable: string; sourceUrl?: string }): ContradictionCriterion {
+  const official = Boolean(input.sourceUrl && /^https:\/\//.test(input.sourceUrl));
+  if (input.targetTable === 'Doctrinal Reference Directory') return official ? 'official-documentation' : 'base-mismatch';
   const countryMetric = /pmesii/i.test(input.targetTable);
-  if (countryMetric && input.sourceUrl && /^https:\/\//.test(input.sourceUrl)) return 'official-documentation';
+  if (countryMetric && official) return 'official-documentation';
   if (countryMetric) return 'pmesii-pt';
   return 'base-mismatch';
 }
@@ -133,6 +143,7 @@ function seal(input: {
     observedAt: input.observedAt,
     reviewStatus: input.reviewStatus,
     criterion: input.criterion,
+    criteriaLabel: contradictionCriteriaLabel(input.criterion),
   };
 }
 
@@ -227,6 +238,7 @@ function contradictionFields(fields: Record<string, string>, row: OperationalCon
     'Date and Time': row.observedAt,
     Timestamp: row.observedAt,
     'Review Status': row.reviewStatus,
+    'Exception Criteria': row.criteriaLabel || contradictionCriteriaLabel(row.criterion),
     'Tenant ID': row.tenantId,
     'Organization ID': row.organizationId,
     'Tenant Isolation Hash': row.tenantHash,
@@ -264,6 +276,7 @@ export function contradictionFieldSpecs(): FieldSpec[] {
     { type: 'singleLineText', name: 'Sourcing Agent/Task ID' },
     { type: 'date', name: 'Date and Time', options: date },
     { type: 'singleSelect', name: 'Review Status', options: { choices: contradictionReviewChoices().map(choice => ({ ...choice })), preventAutoNewOptions: true } },
+    { type: 'singleLineText', name: 'Exception Criteria' },
     { type: 'singleLineText', name: 'Tenant ID' },
     { type: 'singleLineText', name: 'Organization ID' },
     { type: 'singleLineText', name: 'Tenant Isolation Hash' },
