@@ -70,6 +70,12 @@ test('dashboard polling follows mission activity without stacking storage failur
  assert.equal(dashboardPollResume('collecting',false,503,true),15000);
  assert.equal(dashboardPollResume('collecting',false,429,true),15000);
  assert.equal(dashboardPollResume('collecting',false,0,true),0);
+ assert.equal(dashboardPollDelay('collecting',false,0,7999),2000);
+ assert.equal(dashboardPollDelay('collecting',false,0,8000),5000);
+ assert.equal(dashboardPollDelay('collecting',true,0,8000),15000);
+ assert.equal(dashboardPollDelay('planning',false,0,8000),5000);
+ assert.equal(dashboardPollResume('collecting',false,0,true,8000),5000);
+ assert.equal(dashboardPollResume('collecting',false,429,true,8000),15000);
 });
 test('the globe keeps one coordinate array until the server confirms a new revision',()=>{
  const first=[{id:'a',lat:1,lng:2,type:'web',sourceGroup:'media',volume:1}],zones=[{lat:1,lng:2,volume:1,count:1,type:'web',intensity:1}],arcs:{sourceGroup?:string}[]=[];

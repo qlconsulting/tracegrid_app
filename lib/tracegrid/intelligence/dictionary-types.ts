@@ -5,6 +5,8 @@ export type IntelligenceCountry = {
 export type IntelligenceDictionary = {
   revision: 'pmesii-pt-baseline';
   fetchedAt: string;
+  tenantId?: string;
+  organizationId?: string;
   tools: { toolId: string; name: string }[];
   countries: IntelligenceCountry[];
 };

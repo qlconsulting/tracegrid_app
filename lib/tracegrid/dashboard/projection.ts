@@ -6,6 +6,7 @@ import { reviewedEvidence } from '../runtime/evidence-governance';
 import { customerText } from '../runtime/customer-view';
 import { clusterGlobePoints } from './globe-plot';
 import { publicToolRef } from '../intelligence/invert';
+import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from '../intelligence/tenant';
 const text=(value:unknown)=>typeof value==='string'?customerText(value):'';
 const date=(value:string|null|undefined)=>value&&Number.isFinite(Date.parse(value))?value:null;
 const label=(value:string)=>value.replaceAll('-',' ').replaceAll('_',' ');
@@ -35,6 +36,7 @@ export function emptyDashboard(){return {
  timelineEvents:[] as {id:string;phase:string;title:string;description:string;time:string;status:string;details:string[];progress:number|null}[],
  alerts:{gaps:0,failures:0,executions:0,pendingValidation:0,unmappedEvidence:0},
  refs:[] as {toolId:string;country:string;alert:string}[],
+ tenantId:TRACEGRID_TENANT_ID,organizationId:TRACEGRID_ORGANIZATION_ID,
 };}
 export type DashboardSnapshot=ReturnType<typeof emptyDashboard>;
 /** A read-only, allowlisted projection. No inferred measurements or execution. */

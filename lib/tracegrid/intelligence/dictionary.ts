@@ -3,23 +3,25 @@ import { TRACEGRID_BASE_ID } from '../access-policy';
 import { TOOL_MAP_TABLE } from '../tool-map';
 import type { IntelligenceCountry, IntelligenceDictionary } from './dictionary-types';
 import { publicToolRef } from './invert';
+import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from './tenant';
 
 export type { IntelligenceCountry, IntelligenceDictionary };
 
 const DAY = 24 * 60 * 60 * 1000;
-let cached: { until: number; value: Promise<IntelligenceDictionary> } | undefined;
+const cached = new Map<string, { until: number; value: Promise<IntelligenceDictionary> }>();
 
-/** One shared dictionary per server process. Analyst mounts reuse it and do not each call Teable. */
-export function intelligenceDictionary(): Promise<IntelligenceDictionary> {
-  if (cached && Date.now() < cached.until) return cached.value;
-  const value = compileDictionary();
-  cached = { until: Date.now() + DAY, value };
-  value.catch(() => { if (cached?.value === value) cached = undefined; });
+/** One shared dictionary per tenant and server process. Analyst mounts reuse it and do not each call Teable. */
+export function intelligenceDictionary(tenantId = TRACEGRID_TENANT_ID): Promise<IntelligenceDictionary> {
+  const hit = cached.get(tenantId);
+  if (hit && Date.now() < hit.until) return hit.value;
+  const value = compileDictionary(tenantId);
+  cached.set(tenantId, { until: Date.now() + DAY, value });
+  value.catch(() => { if (cached.get(tenantId)?.value === value) cached.delete(tenantId); });
   return value;
 }
 
 export function resetIntelligenceDictionaryForTests() {
-  cached = undefined;
+  cached.clear();
 }
 
 function catalogCountries(): IntelligenceCountry[] {
@@ -32,7 +34,7 @@ function catalogCountries(): IntelligenceCountry[] {
   return [...grouped.values()];
 }
 
-async function compileDictionary(): Promise<IntelligenceDictionary> {
+async function compileDictionary(tenantId: string): Promise<IntelligenceDictionary> {
   const countries = catalogCountries();
   let tools: IntelligenceDictionary['tools'] = [];
   if (!process.env.NODE_TEST_CONTEXT && process.env.TEABLE_API_URL && process.env.TEABLE_APP_TOKEN) {
@@ -45,5 +47,5 @@ async function compileDictionary(): Promise<IntelligenceDictionary> {
       });
     } catch { tools = []; }
   }
-  return { revision: 'pmesii-pt-baseline', fetchedAt: new Date().toISOString(), tools, countries };
+  return { revision: 'pmesii-pt-baseline', fetchedAt: new Date().toISOString(), tenantId, organizationId: tenantId || TRACEGRID_ORGANIZATION_ID, tools, countries };
 }
