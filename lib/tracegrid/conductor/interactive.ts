@@ -39,7 +39,7 @@ import { pendingPlanDiscussion } from './plan-discussion-state';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, reviewedPlanningRevision } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
-import { alternateCollectorTool, widenCollectionPlan } from './wide-net';
+import { widenCollectionPlan } from './wide-net';
 import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
 import { agentToolNeeds, recordedSplitOps } from './tool-needs';
 import { callableTools, coverageDrift, enforceToolCoverage, gridlockRoutedIds, proposalOnly } from './tool-coverage';

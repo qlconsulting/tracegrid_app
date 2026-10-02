@@ -5,9 +5,10 @@ import { findEnabledListedUser } from '../runtime/listed-user';
 import { conductorClients } from './clients';
 import { createInteractiveConductor } from './interactive';
 import { createMissionRunner } from './background-runner';
+import { runtimeCredentialReady } from './tool-exhaustion';
 import { MISSION_RUNNER_PATH, missionRunnerOrigin, runnerSignature } from './runner-auth';
 
-export const missionRunner = createMissionRunner({ store: durableStore, service: createInteractiveConductor({ store: durableStore, clients: conductorClients, adapters: externalAdapters }), lookupOwner: findEnabledListedUser, ready:()=>conductorClients.blockers().length===0 });
+export const missionRunner = createMissionRunner({ store: durableStore, service: createInteractiveConductor({ store: durableStore, clients: conductorClients, adapters: externalAdapters, credentialReady: runtimeCredentialReady() }), lookupOwner: findEnabledListedUser, ready:()=>conductorClients.blockers().length===0 });
 export async function queueMissionStep(runId: string) {
   const secret = process.env.TEABLE_APP_TOKEN;
   if (!secret) throw new Error('Mission runner credential is unavailable.');

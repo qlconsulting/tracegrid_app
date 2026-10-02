@@ -1,4 +1,6 @@
-import { directProviderAuth, keylessProvider, providerSecretAliases } from '../provider-catalog';
+import { directProviderAuth, keylessProvider, providerDefinition, providerSecretAliases } from '../provider-catalog';
+import type { Credential } from '../runtime/contracts';
+import { directProviderConnection } from '../runtime/direct-provider-transport';
 import type { RuntimeState } from '../runtime/persistence-types';
 
 /**
@@ -15,20 +17,26 @@ export type ExhaustionTool = { id: string; agentIds: readonly string[]; provider
 export type ExhaustionAttempt = { toolId: string; agentId: string; reason: string };
 export type CredentialReady = (state: Pick<RuntimeState, 'tools' | 'connections'>, toolId: string) => boolean;
 
-/** Whether this runtime holds the credential a tool's connection needs. Unknown credential kinds are left to the provider. */
+/**
+ * Whether this runtime can resolve a tool's credential, mirroring TeableCredentialVault.resolve without its network
+ * grant check. Connection tokens and managed connections are resolved by their provider and are left to the call.
+ */
 export function runtimeCredentialReady(env: Readonly<Record<string, string | undefined>> = process.env): CredentialReady {
   const present = (name: string) => Boolean(env[name]?.trim());
   return (state, toolId) => {
     const tool = state.tools.find(item => item.id === toolId);
-    const credential = state.connections.find(item => item.id === tool?.connectionId)?.credential;
-    if (!credential) return true;
+    const connection = state.connections.find(item => item.id === tool?.connectionId);
+    if (!connection) return true;
+    let credential: Credential;
+    try { credential = directProviderConnection(connection).credential; } catch { return false; }
     if (credential.kind === 'worker') {
-      if (keylessProvider(credential.provider) || directProviderAuth(credential.provider)?.optional) return true;
-      const aliases = providerSecretAliases(credential.provider);
-      return !aliases.length || aliases.some(present);
+      if (keylessProvider(credential.provider)) return true;
+      const auth = directProviderAuth(credential.provider);
+      if (!auth || !providerDefinition(credential.provider)?.credentialKey) return false;
+      return Boolean(auth.optional) || providerSecretAliases(credential.provider).some(present);
     }
-    if (credential.kind === 'oauth') return present('MCP_TOKEN_VAULT_KEY');
-    if (credential.kind === 'secret' || credential.kind === 'token') return present(credential.alias);
+    if (credential.kind === 'oauth') return Boolean(credential.encryptedToken) && present('MCP_TOKEN_VAULT_KEY');
+    if (credential.kind === 'secret') return present(credential.alias);
     return true;
   };
 }

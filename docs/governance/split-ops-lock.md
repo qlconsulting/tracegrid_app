@@ -62,6 +62,7 @@ If a Teable automation attempts to write the governed file, the write must go th
 
 - 2026-09-27. Quintin: "Also, we need to hardcode that the max number of tools each agent can have per run is 15. This is governed logic that should be locked." and "This will be known as Trace Grid split ops and should only be used when over 15 MCP tools are deemed to be required for mission success. Again, this is hard logic that needs to be locked and only corrected with my permission." Governed file SHA-256 `c53a07f75a35607b5d4ae30a9a07ab3e95f4005a428d3f087ae91780ea70ca84`.
 - 2026-09-28. Quintin: "What safeguards do we have in place to ensure that all MCPs relevant to an agents tasks are exercised for every run up to the 15 limit and that given a task is to determine that more than 15 are needed that GRIDLOCK initiates split ops? Review the code to see if we have enforcers in place and if we dont, implement them" This adds GRIDLOCK tool coverage as a caller that keeps the rule. The governed file and its SHA-256 `c53a07f75a35607b5d4ae30a9a07ab3e95f4005a428d3f087ae91780ea70ca84` are unchanged.
+- 2026-10-02. Quintin: "You have my approval to refine governed logic if needed." and "we need to create a governed tool ehaustion rule". A failed task is moved to another accessible tool only after `allocateAgentTools` accepts that tool inside the same 15-tool and split-ops limits. The governed file and its SHA-256 `c53a07f75a35607b5d4ae30a9a07ab3e95f4005a428d3f087ae91780ea70ca84` are unchanged.
 
 ## How to request an approved change
 
