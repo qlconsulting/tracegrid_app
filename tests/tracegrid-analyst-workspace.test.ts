@@ -19,7 +19,7 @@ import { GRIDICON_BOUNDARY_NOTICE } from '../lib/tracegrid/vader/gridicon-handof
 
 const requestDraft = () => emptyIirDraft('2026-10-01') as IirChatRequest['draft'];
 const TOOLS = ['fact-checker', 'sentiment', 'intelligence-report', 'translator', 'social-research', 'information-domain'] as const;
-const PLATFORM = ['@/lib/tracegrid/runtime/contracts', '@/lib/tracegrid/runtime/engine', '@/lib/tracegrid/runtime/identity', '@/lib/tracegrid/runtime/identity-scope', '@/lib/tracegrid/runtime/request-policy'];
+const PLATFORM = ['@/lib/tracegrid/runtime/contracts', '@/lib/tracegrid/runtime/engine', '@/lib/tracegrid/runtime/identity', '@/lib/tracegrid/runtime/identity-scope', '@/lib/tracegrid/runtime/request-policy', '@/lib/tracegrid/runtime/api-call'];
 const GRIDICON = ['@/lib/tracegrid/vader/score', '@/lib/tracegrid/vader/gridicon-handoff', '@/lib/tracegrid/vader/gridicon-lexicon', '@/components/tracegrid/GridiconBadge'];
 const files = (folder: string): string[] => !existsSync(folder) ? [] : readdirSync(folder).flatMap(name => {
   const path = join(folder, name);
@@ -28,7 +28,7 @@ const files = (folder: string): string[] => !existsSync(folder) ? [] : readdirSy
 const folders = (tool: string) => [`lib/tracegrid/analyst/${tool}`, `app/api/analyst/${tool}`, `app/(analyst)/analyst/${tool}`];
 const imports = (path: string) => [...readFileSync(path, 'utf8').matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map(match => match[1]);
 
-test('each analyst tool is siloed: no other tool, no mission workspace, only platform sign-in and its own code', () => {
+test('each analyst tool is siloed: only its own code, platform access and recorded API calls', () => {
   for (const tool of TOOLS) {
     const own = folders(tool);
     const sources = own.flatMap(files);
@@ -39,7 +39,8 @@ test('each analyst tool is siloed: no other tool, no mission workspace, only pla
           const target = normalize(join(dirname(source), specifier));
           assert(own.some(folder => target.startsWith(folder)), `${source} reaches outside ${tool}: ${specifier}`);
         } else if (specifier.startsWith('@/')) {
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || tool === 'sentiment' && GRIDICON.includes(specifier);
+          const countryReferenceRead = source === 'lib/tracegrid/analyst/information-domain/pmesii-store.ts' && specifier === '@/lib/tracegrid/runtime/native-data';
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }

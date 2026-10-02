@@ -3,6 +3,7 @@
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { requireAccount } from '@/lib/tracegrid/runtime/engine';
 import { verifiedIdentity } from '@/lib/tracegrid/runtime/identity';
+import { queryRuntimeRows } from '@/lib/tracegrid/runtime/native-data';
 
 /** Tool-owned read-only SQL transport; no import from another analyst or mission service. */
 export async function loadCountryPmesiiRows(subject: string, country?: string): Promise<Record<string, unknown>[]> {
@@ -19,12 +20,6 @@ export async function loadCountryPmesiiRows(subject: string, country?: string): 
   // Only normalized letters, numbers and spaces reach SQL literals; no dynamic identifiers.
   const predicate = country?.trim() ? `lower("Country") = '${reference}'` : `position(' ' || lower("Country") || ' ' in ' ${reference} ') > 0`;
   const sql = `SELECT "Country", "Variable", "Factor", "Guideline", "Assessment", "Source_URL", "As_Of", "Reviewed", "Status" FROM "bsefETWqluitbiLBUXL"."tblXUbv1nuRZxla9LFy" WHERE ${predicate} ORDER BY "Country", "Variable", "Factor" LIMIT 108`;
-  const response = await fetch(`${baseURL}/api/base/bsefETWqluitbiLBUXL/sql-query`, {
-    method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }),
-    cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8_000),
-  });
-  if (!response.ok) throw new Error('Country reference unavailable');
-  const body = await response.json();
-  if (!Array.isArray(body.rows)) throw new Error('Country reference unreadable');
-  return body.rows;
+  const { rows } = await queryRuntimeRows(sql);
+  return rows;
 }

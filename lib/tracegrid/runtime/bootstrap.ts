@@ -1,7 +1,6 @@
 import "server-only";
-import { callConnection } from "@/lib/credentials";
 import { AUTHORIZED_EMAIL } from "../access-policy";
-import type { IdentitySource } from "./contracts";
+import { RuntimeFailure, type IdentitySource } from "./contracts";
 import { createAdapters, type VerifiedProviderTool } from "./adapters";
 import { TeableCredentialVault } from "./credentials";
 import { createRuntimeService } from "./service";
@@ -19,10 +18,10 @@ export const durableStore = createDurableStore(createSessionWorkspaceJournal(tea
 const verifiedProviderCatalog: readonly VerifiedProviderTool[] = [];
 const credentialVault = new TeableCredentialVault();
 export const grantedSecretAliases = () => credentialVault.grantedSecretAliases();
-export const externalAdapters = coordinateAdapters(createAdapters({ vault: credentialVault, allowedOrigins: durableStore.approvedOrigins, providerCatalog: verifiedProviderCatalog, managedCall: (alias, operation) => callConnection(alias, operation) }), configuredDispatchCoordinator());
+export const externalAdapters = coordinateAdapters(createAdapters({ vault: credentialVault, allowedOrigins: durableStore.approvedOrigins, providerCatalog: verifiedProviderCatalog, managedCall: async () => { throw new RuntimeFailure('tool_unavailable', 'Provider dispatch through the platform is disabled. Use a direct provider connection.', 503); } }), configuredDispatchCoordinator());
 export const runtimeService = createRuntimeService({ identity: platformIdentity, store: durableStore, adapters: externalAdapters, allowedOrigins: durableStore.approvedOrigins, approveOrigin: durableStore.approveOrigin, sealMcpToken: (token, id, endpoint) => credentialVault.sealMcpToken(token, id, endpoint) });
-const journalStore = dispatchCoordinationStatus().configured && process.env.TRACEGRID_JOURNAL_STORE !== 'teable' ? 'NoCodeBackend runtime journal' : 'Teable durable runtime journal';
-export const configuredReadiness = { ready: true, canConfigure: true, canExecute: true, authorizedEmail: AUTHORIZED_EMAIL, dependencies: [], storage: journalStore, transports: ["Remote MCP: Streamable HTTP", "HTTPS JSON API", "Teable managed provider tools"], providerSmokeTest: "Pending authorization and testing of a selected external provider.", dispatchCoordination: dispatchCoordinationStatus() };
+const journalStore = 'NoCodeBackend runtime journal';
+export const configuredReadiness = { ready: true, canConfigure: true, canExecute: true, authorizedEmail: AUTHORIZED_EMAIL, dependencies: [], storage: journalStore, transports: ["Remote MCP: Streamable HTTP", "HTTPS JSON API"], providerSmokeTest: "Pending authorization and testing of a selected external provider.", dispatchCoordination: dispatchCoordinationStatus() };
 export async function runtimeReadiness() {
   const identity = await verifiedIdentity();
   if (!identity) return { ...configuredReadiness, ready: false, canConfigure: false, canExecute: false, dependencies: [{ id: "identity", status: "Authentication required", message: "Sign in with the authorized TraceGrid account." }] };

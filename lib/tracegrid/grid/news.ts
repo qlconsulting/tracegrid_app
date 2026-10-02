@@ -1,4 +1,5 @@
 import 'server-only';
+import { coordinatedFetch } from '../runtime/api-call';
 import { XMLParser } from 'fast-xml-parser';
 import { GRID_COMMANDS, gridUrl, type GridArticle } from './contracts';
 
@@ -23,7 +24,7 @@ async function commandNews(command: typeof GRID_COMMANDS[number]): Promise<GridA
   const request = (async () => {
     const url = new URL('https://news.google.com/rss/search');
     url.search = new URLSearchParams({ q: `(${command.id} OR ${command.query}) when:7d`, hl: 'en-US', gl: 'US', ceid: 'US:en' }).toString();
-    const response = await fetch(url, { signal: AbortSignal.timeout(12000), redirect: 'error', cache: 'no-store' });
+    const response = await coordinatedFetch('public-news', 'grid-feed')(url, { signal: AbortSignal.timeout(12000), redirect: 'error', cache: 'no-store' });
     if (!response.ok) throw new Error('The news feed is temporarily unavailable.');
     const text = await response.text();
     const value = parseGridFeed(text, command.id);

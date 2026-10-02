@@ -22,7 +22,7 @@ NoCodeBackend turned the two `job_id` columns into integer foreign keys to `api_
 
 ## How TraceGrid uses it
 
-`lib/tracegrid/runtime/dispatch-coordination.ts` wraps the shared runtime adapters in `lib/tracegrid/runtime/bootstrap.ts`, so mission agents (through the Mission Conductor) and the runtime service's direct executions and administrator tests are covered. The conductor model client and the mission-question client also record their calls before sending them; that wiring is the 2026-10-02 entry in `docs/governance/mission-specification-lock.md`. Intake source retrieval uses the native scraper and makes no provider call. The wrapper acts inside `beforeDispatch`, after every existing permission, containment and approval check has passed.
+`lib/tracegrid/runtime/dispatch-coordination.ts` wraps the shared runtime adapters in `lib/tracegrid/runtime/bootstrap.ts`, so mission agents (through the Mission Conductor) and the runtime service's direct executions and administrator tests are covered. The conductor model client and the mission-question client also record their calls before sending them; that wiring is the 2026-10-02 entry in `docs/governance/mission-specification-lock.md`. Intake source retrieval uses the native scraper and makes no provider call. The wrapper acts inside `beforeDispatch`, after every existing permission, containment and approval check has passed. Shared HTTP transport also records each outbound request, including discovery and administrator checks; standalone analyst and Grid news reads use the same call gate. A missing coordinator refuses execution and connection tests. Platform-managed provider dispatch is disabled in the runtime.
 
 1. The engine passes each invocation's mission, task, agent and owner with its deadline (`ExecutionPermit.dispatch`).
 2. At dispatch, TraceGrid records an `api_jobs` row keyed by the invocation.
@@ -69,9 +69,21 @@ A database can reduce coordination contention and preserve queued work. It canno
 
 Earlier probes confirmed: duplicate idempotency keys, invalid states, unknown jobs and a second lease for the same job are refused; a second slot on the same connection is accepted, so the slot key is composite; requests without the key get 401.
 
+## Standing storage and API-call rule
+
+Quintin's instruction of 2026-10-02 applies to every change. NoCodeBackend instance `777726_tracegrid_1` at `https://data.tracegrid.ai` records every outbound provider, analyst, intelligence-model and credential API call in `api_jobs` before dispatch. A call that cannot be recorded is not sent. Do not dispatch those calls through Teable or log them in Teable tables.
+
+Workspace, registry and dashboard journal traffic belongs to NoCodeBackend `runtime_journal`. There is no Teable journal override or fallback, including on missing configuration, a missing table, or Teable HTTP 429. The one-time legacy journal copy is the only permitted Teable journal read path.
+
+Teable retains Users sign-in, Success/Failure learning only after mission completion, Country PMESII, command sources, combatant media, the tool map, doctrinal references, the mission repository and agent contracts. Keep Teable reads spaced for its 10-request-per-second hosted limit. A rejected Teable write must not be retried. The shared storage reader retains its pacing, and Country PMESII reads in Information Domain Analysis use that reader.
+
+Leave the Axiom Forge optimize formula, locked governance files and `lib/tracegrid/runtime/durable-store.ts` unchanged.
+
+**Existing protected conflict:** the intake-ingestion lock still requires Teable's native scraper. This standing instruction does not authorize editing that protected implementation. It was left unchanged; full compliance must not be claimed until the native-scraper conflict has a separately authorized resolution. Current learning already defers mission outcomes until the mission ends; that protected behavior is preserved.
+
 ## Runtime journal
 
-Quintin directed on 2026-10-02 that Teable remain the operational intelligence layer, that learning stay in Teable, and that the other runtime storage and API calls use NoCodeBackend. `lib/tracegrid/runtime/durable-store.ts` is unchanged. Sign-in still reads the Teable Users table. Country PMESII, command sources, combatant media, the tool map, and the other intelligence tables stay in Teable. `TRACEGRID_JOURNAL_STORE=teable` keeps the journal on Teable.
+`lib/tracegrid/runtime/durable-store.ts` is unchanged. Sign-in still reads the Teable Users table. The operational intelligence and learning stores listed above stay on Teable. `TRACEGRID_JOURNAL_STORE=teable` no longer selects a different journal backend.
 
 The Data API cannot create tables. Until `runtime_journal` exists in `777726_tracegrid_1`, workspace, registry, and dashboard journal requests fail closed with "NoCodeBackend journal storage is not available. Previously saved data was not read or deleted." They do not fall through into Teable.
 
@@ -89,7 +101,7 @@ Create `runtime_journal` in the NoCodeBackend UI with these columns. String colu
 | `state_part` | string | At most 240 characters of the stored cell. |
 | `record_kind` | string | `runtime` for `runtime:` keys, `record` for other part-0 keys, `part` for later pieces. |
 
-The first empty journal head copies intact Teable runtime rows once, including the parts of a chunked snapshot, and then workspace, registry, and dashboard journal traffic stays on NoCodeBackend.
+The first empty journal head copies intact Teable runtime rows once, including the verified parts of a chunked snapshot before publishing its head. Durable start/completion receipts in NoCodeBackend let an interrupted copy resume and prevent an empty completed copy from running again after a restart. Workspace, registry and dashboard journal traffic then stays on NoCodeBackend.
 
 Outbound provider, analyst, intelligence-model, and credential API calls are recorded in `api_jobs` before they are sent. A call that NoCodeBackend does not record is not sent.
 

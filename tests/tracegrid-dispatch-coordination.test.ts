@@ -93,6 +93,8 @@ test('configuration uses the Teable grant first and sends the secret only to the
   assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 'documented', NCB_DATA_API_URL: 'https://app.nocodebackend.com/api/data/' })?.dataUrl, 'https://app.nocodebackend.com/api/data');
   for (const dataUrl of ['https://evil.example.com', 'http://data.tracegrid.ai', 'https://data.tracegrid.ai:8443', 'https://data.tracegrid.ai?x=1', 'not a url']) assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 's', NCB_DATA_API_URL: dataUrl }), null, dataUrl);
   assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 's', NCB_INSTANCE: '../other' }), null);
+  assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 's', NCB_INSTANCE: '777726_tracegrid' }), null);
+  assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 's', NCB_INSTANCE: 'another_database' }), null);
   assert.equal(nocodebackendConfiguration({ NCB_SECRET_KEY: 'two words' }), null);
   assert.deepEqual(dispatchCoordinationStatus({ NOCODEBACKEND_API_KEY: 'granted' }), { store: 'NoCodeBackend', configured: true, instance: '777726_tracegrid_1', host: 'data.tracegrid.ai' });
   assert.deepEqual(dispatchCoordinationStatus({}), { store: 'NoCodeBackend', configured: false });
@@ -238,9 +240,36 @@ test('a direct API call is not sent when NoCodeBackend cannot record it', async 
   assert.equal(sent, false);
   database.setDown(false);
   const restored = createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch }));
-  assert.equal(await withApiCoordination('google-fact-check', 'claims-search', async () => 'sent', { coordinator: restored }), 'sent');
+  assert.equal(await withApiCoordination('google-fact-check', 'claims-search', async () => {
+    assert.equal(database.tables.api_jobs.length, 1, 'the job exists before the outbound callback starts');
+    assert.equal(database.tables.api_jobs[0].state, 'dispatched');
+    return 'sent';
+  }, { coordinator: restored }), 'sent');
+  await assert.rejects(withApiCoordination('google-fact-check', 'claims-search', async () => { sent = true; }, { coordinator: null }), /not configured.*nothing was sent/);
+  assert.equal(sent, false);
   assert.equal(database.tables.api_jobs.length, 1);
   assert.equal(database.tables.api_attempts[0].outcome, 'succeeded');
+});
+
+test('shared HTTP transport refuses dispatch when its job cannot be recorded', async () => {
+  const { createSafeTransport } = await import('../lib/tracegrid/runtime/network');
+  const original = globalThis.fetch;
+  const previous = { NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT, NOCODEBACKEND_API_KEY: process.env.NOCODEBACKEND_API_KEY, NCB_DATA_API_URL: process.env.NCB_DATA_API_URL, NCB_INSTANCE: process.env.NCB_INSTANCE };
+  const database = fakeDatabase(); database.setDown(true);
+  globalThis.fetch = database.fetch;
+  delete process.env.NODE_TEST_CONTEXT;
+  process.env.NOCODEBACKEND_API_KEY = SECRET;
+  process.env.NCB_DATA_API_URL = NOCODEBACKEND_DATA_URL;
+  process.env.NCB_INSTANCE = NOCODEBACKEND_INSTANCE;
+  const transport = createSafeTransport('https://example.org', ['https://example.org'], {});
+  try {
+    await assert.rejects(transport.fetch('https://example.org/public', { method: 'GET' }), /did not record this API call/);
+    assert(database.requests.length > 0, 'the transport attempted recording before any HTTP dispatch');
+    assert(database.requests.every(request => new URL(request.url).hostname === 'data.tracegrid.ai'));
+  } finally {
+    await transport.close(); globalThis.fetch = original;
+    for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+  }
 });
 
 test('existing dispatch checks run first; a refusal reaches no database and no provider', async () => {
@@ -252,7 +281,10 @@ test('existing dispatch checks run first; a refusal reaches no database and no p
   await assert.rejects(adapters.mcp.execute(connection(), tool, {}, permit(dispatch(), async () => { throw new RuntimeFailure('permission_denied', 'Grant revoked.', 403); })), { code: 'permission_denied' });
   assert.equal(sent, false);
   assert.equal(database.requests.length, 0);
-  assert.equal(coordinateAdapters({ mcp: provider, api: provider, managed: provider }, null).mcp, provider);
+  const unavailable = coordinateAdapters({ mcp: provider, api: provider, managed: provider }, null);
+  await assert.rejects(unavailable.mcp.execute(connection(), tool, {}, permit(dispatch())), /not configured.*nothing was sent/);
+  await assert.rejects(unavailable.mcp.check(connection(), []), /not configured.*nothing was sent/);
+  assert.equal(sent, false);
 });
 
 test('the runtime records each invocation against its mission and task without storing the account identity', async () => {

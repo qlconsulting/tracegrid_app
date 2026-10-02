@@ -1,4 +1,5 @@
 import 'server-only';
+import { coordinatedFetch } from '@/lib/tracegrid/runtime/api-call';
 import { XMLParser } from 'fast-xml-parser';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { publicHttps, type InformationDomainRequest, type InformationSource } from './contract';
@@ -9,7 +10,7 @@ export async function collectPublicSources(input: InformationDomainRequest, sign
   url.searchParams.set('q', `${input.subject}${input.country ? ` ${input.country}` : ''} when:${input.timeframeDays}d`);
   url.searchParams.set('hl', 'en-US'); url.searchParams.set('gl', 'US'); url.searchParams.set('ceid', 'US:en');
   try {
-    const response = await fetch(url, { headers: { Accept: 'application/rss+xml, application/xml' }, cache: 'no-store', redirect: 'error', signal });
+    const response = await coordinatedFetch('public-news', 'information-domain-feed')(url, { headers: { Accept: 'application/rss+xml, application/xml' }, cache: 'no-store', redirect: 'error', signal });
     if (!response.ok) throw new Error('Source unavailable');
     const reader = response.body?.getReader(); if (!reader) throw new Error('Missing feed');
     const chunks: Uint8Array[] = []; let length = 0;

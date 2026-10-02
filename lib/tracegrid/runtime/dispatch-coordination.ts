@@ -156,23 +156,24 @@ export function dispatchOutcome(error: unknown): { outcome: DispatchOutcome; fai
 
 /** Wraps every adapter so a provider call is coordinated at the moment it dispatches, after all existing checks pass. */
 export function coordinateAdapters<T extends Record<string, ToolAdapter>>(adapters: T, coordinator: DispatchCoordinator | null): T {
-  if (!coordinator) return adapters;
+  const unavailable = () => { throw new RuntimeFailure('unavailable', 'NoCodeBackend is not configured for API calls, so nothing was sent.', 503); };
   return Object.fromEntries(Object.entries(adapters).map(([kind, adapter]) => [kind, {
-    check: adapter.check,
+    check: coordinator ? adapter.check : async () => unavailable(),
     async execute(connection, tool, args, permit) {
       const dispatch = permit.dispatch ?? { invocationId: randomUUID(), missionId: 'direct-call', taskId: 'direct-call', agentId: 'direct-call', ownerId: 'direct-call', deadlineAt: Date.now() + 60_000 };
       let lease = null as DispatchLease | null;
       const beforeDispatch = async () => {
         await permit.beforeDispatch();
+        if (!coordinator) return unavailable();
         lease = await coordinator.acquire({ connection, tool, dispatch, signal: permit.signal });
         if (!lease) throw new RuntimeFailure('unavailable', 'NoCodeBackend did not record this API call, so nothing was sent.', 503);
       };
       try {
         const output = await adapter.execute(connection, tool, args, { ...permit, beforeDispatch });
-        if (lease) await coordinator.release(lease, { outcome: 'succeeded', providerRequestRef: output.externalRequestReference });
+        if (lease && coordinator) await coordinator.release(lease, { outcome: 'succeeded', providerRequestRef: output.externalRequestReference });
         return output;
       } catch (error) {
-        if (lease) await coordinator.release(lease, dispatchOutcome(error));
+        if (lease && coordinator) await coordinator.release(lease, dispatchOutcome(error));
         throw error;
       }
     },

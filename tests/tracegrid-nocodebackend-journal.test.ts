@@ -127,11 +127,12 @@ test('an ignored page does not invent a complete journal cell', async () => {
 test('the workspace journal uses NoCodeBackend and copies an empty head from Teable once', async () => {
   resetNativeStorageForTests();
   const database = journalDatabase();
-  const previous = { TEABLE_API_URL: process.env.TEABLE_API_URL, TEABLE_APP_TOKEN: process.env.TEABLE_APP_TOKEN, TRACEGRID_JOURNAL_STORE: process.env.TRACEGRID_JOURNAL_STORE, NOCODEBACKEND_API_KEY: process.env.NOCODEBACKEND_API_KEY };
+  const previous = { TEABLE_API_URL: process.env.TEABLE_API_URL, TEABLE_APP_TOKEN: process.env.TEABLE_APP_TOKEN, TRACEGRID_JOURNAL_STORE: process.env.TRACEGRID_JOURNAL_STORE, NOCODEBACKEND_API_KEY: process.env.NOCODEBACKEND_API_KEY, NCB_SECRET_KEY: process.env.NCB_SECRET_KEY };
   process.env.TEABLE_API_URL = 'https://teable.example.test';
   process.env.TEABLE_APP_TOKEN = 'controlled-test-token';
   process.env.NOCODEBACKEND_API_KEY = SECRET;
-  delete process.env.TRACEGRID_JOURNAL_STORE;
+  // The retired setting must never restore Teable journal traffic.
+  process.env.TRACEGRID_JOURNAL_STORE = 'teable';
   const original = globalThis.fetch;
   let teableHits = 0;
   let teableStatus = 500;
@@ -149,11 +150,18 @@ test('the workspace journal uses NoCodeBackend and copies an empty head from Tea
     return database.fetch(input, init);
   };
   try {
-    const { readHeadRow } = await import('../lib/tracegrid/runtime/teable-io');
+    const { readHeadRow, appendCommitRow } = await import('../lib/tracegrid/runtime/teable-io');
     const { parseCommit } = await import('../lib/tracegrid/runtime/journal-format');
     const { withConductorScope } = await import('../lib/tracegrid/conductor/scope');
     const { traceGridCaller } = await import('../lib/tracegrid/conductor/auth');
     const caller = traceGridCaller(administrator);
+    delete process.env.NOCODEBACKEND_API_KEY;
+    delete process.env.NCB_SECRET_KEY;
+    await assert.rejects(withConductorScope(caller, () => readHeadRow()), { message: NCB_JOURNAL_UNAVAILABLE });
+    await assert.rejects(withConductorScope(caller, () => appendCommitRow(1, 'initialize', JSON.stringify(intact), 'runtime:1')), { message: NCB_JOURNAL_UNAVAILABLE });
+    assert.equal(teableHits, 0);
+    assert.equal(database.requests.length, 0);
+    process.env.NOCODEBACKEND_API_KEY = SECRET;
     database.setMissing(true);
     await assert.rejects(withConductorScope(caller, () => readHeadRow()), { message: NCB_JOURNAL_UNAVAILABLE });
     assert.equal(teableHits, 0);
@@ -164,6 +172,9 @@ test('the workspace journal uses NoCodeBackend and copies an empty head from Tea
     const commit = parseCommit(await withConductorScope(caller, () => readHeadRow()));
     assert.equal(commit.state.workspace.draft.name, 'Intact workspace');
     assert.equal(commit.version, 4);
+    const restarted = createNocodebackendJournal(createNocodebackendClient(config, { fetch: database.fetch }));
+    const marker = await restarted.query(`SELECT "State" FROM ${tableSql} WHERE "Commit_Key" = 'journal-format:ncb-copy-complete' LIMIT 2`);
+    assert.deepEqual(marker.rows, [{ State: 'legacy-journal-copy-v1' }], 'the copy receipt survives a new journal client');
     const afterCopy = teableHits;
     await withConductorScope(caller, () => readHeadRow());
     assert.equal(teableHits, afterCopy);

@@ -23,7 +23,7 @@ export function nocodebackendConfiguration(env: Record<string, string | undefine
   let url: URL;
   try { url = new URL(dataUrl); } catch { return null; }
   if (url.protocol !== 'https:' || !DATA_HOSTS.has(url.hostname) || url.port || url.username || url.password || url.search || url.hash) return null;
-  if (!/^[A-Za-z0-9_]{1,64}$/.test(instance)) return null;
+  if (instance !== NOCODEBACKEND_INSTANCE) return null;
   return { instance, dataUrl, secret };
 }
 

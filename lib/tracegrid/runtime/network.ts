@@ -4,6 +4,7 @@ import { isIP } from "node:net";
 import ipaddr from "ipaddr.js";
 import { Agent, fetch as undiciFetch, setGlobalDispatcher } from "undici";
 import { RuntimeFailure } from "./contracts";
+import { withApiCoordination } from './api-call';
 
 // Loading undici v8 makes its HTTP/2 agent the dispatcher for Node's built-in fetch too, and those responses lose their
 // content-encoding, so compressed bodies (Teable grant checks, AI calls) arrive undecoded. Node's own default is HTTP/1.1.
@@ -63,7 +64,8 @@ export function createSafeTransport(endpoint: string, allowedOrigins: readonly s
       url.searchParams.set('api_key',options.springerApiKey);
     }
     const outgoingUrl = options.mcpQueryAuth ? authenticatedMcpUrl(url, (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase(), options.mcpQueryAuth) : url;
-    const response = await undiciFetch(outgoingUrl, { ...init, headers: outgoing, dispatcher, redirect: "manual", signal } as Parameters<typeof undiciFetch>[1]);
+    const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    const response = await withApiCoordination(destination.hostname, `https-${method.toLowerCase()}`, () => undiciFetch(outgoingUrl, { ...init, headers: outgoing, dispatcher, redirect: "manual", signal } as Parameters<typeof undiciFetch>[1]), { signal });
     if (response.status >= 300 && response.status < 400 && !options.inspectRedirects) {
       await response.body?.cancel();
       throw new RuntimeFailure("destination_blocked", "Redirects are not supported. Configure the server's final authorized URL.");
