@@ -19,8 +19,6 @@ export default async function RootLayout({
   return (
     <html lang="en" className="dark">
       <head>
-        {/* CloudFilt.com */}
-        <script async src="https://srv22166.cloudfilt.com/analyz.js?render=Wh9ILNMzGTu1Aptw5JMg" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font -- The dashboard styles name these families directly. */}
