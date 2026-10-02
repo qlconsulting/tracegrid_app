@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { cpSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -19,7 +20,12 @@ const bundled = spawnSync(process.execPath, [wrangler, 'deploy', '--config', 'wr
 if (bundled.status !== 0) process.exit(bundled.status ?? 1);
 
 cpSync(assets, dist, { recursive: true });
-cpSync(join(bundleDir, 'worker.js'), join(dist, '_worker.js'));
+const esbuild = createRequire(import.meta.resolve('wrangler/package.json')).resolve('esbuild/bin/esbuild');
+const minified = spawnSync(esbuild, [join(bundleDir, 'worker.js'), '--minify', `--outfile=${join(dist, '_worker.js')}`, '--legal-comments=none', '--allow-overwrite'], {
+  cwd: root,
+  stdio: 'inherit',
+});
+if (minified.status !== 0) process.exit(minified.status ?? 1);
 for (const name of readdirSync(bundleDir)) {
   if (name.endsWith('.wasm')) cpSync(join(bundleDir, name), join(dist, name));
 }

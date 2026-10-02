@@ -17,6 +17,9 @@ const nextConfig = {
   logging: {
     browserToTerminal: 'error',
   },
+  outputFileTracingExcludes: {
+    '*': ['./data/models/**', './node_modules/onnxruntime-web/**', './node_modules/@huggingface/**'],
+  },
   experimental: {
     serverActions: { bodySizeLimit: '24mb' },
     optimizePackageImports: ['echarts', 'echarts-for-react', 'framer-motion', 'react-globe.gl', 'three'],

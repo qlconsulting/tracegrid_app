@@ -45,9 +45,11 @@ export const semanticFailure = () => failure;
 
 async function verified(name: keyof typeof SEMANTIC_MODEL.files): Promise<Buffer> {
   const directory = modelDirectory();
-  const parts = name.endsWith('.onnx') ? (await readdir(directory)).filter(entry => entry.startsWith(`${name}.part-`) && !entry.endsWith('.br.base64'))
+  const parts = name.endsWith('.onnx') ? (await readdir(/*turbopackIgnore: true*/ directory)).filter(entry => entry.startsWith(`${name}.part-`) && !entry.endsWith('.br.base64'))
     .sort((left, right) => Number(left.split('-').pop()) - Number(right.split('-').pop())) : [];
-  const bytes = parts.length ? Buffer.concat(await Promise.all(parts.map(part => readFile(join(directory, part))))) : await readFile(join(directory, name));
+  const bytes = parts.length
+    ? Buffer.concat(await Promise.all(parts.map(part => readFile(/*turbopackIgnore: true*/ join(/*turbopackIgnore: true*/ directory, part)))))
+    : await readFile(/*turbopackIgnore: true*/ join(/*turbopackIgnore: true*/ directory, name));
   const expected = SEMANTIC_MODEL.files[name];
   if (expected && createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error(`${name} does not match the pinned ${SEMANTIC_MODEL.name} revision.`);
   return bytes;

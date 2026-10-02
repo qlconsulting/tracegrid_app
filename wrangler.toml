@@ -4,6 +4,7 @@ name = "tracegrid"
 compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "dist"
+minify = true
 
 # NODE_ENV is intentionally absent. Pages injects [vars] before npm install,
 # and NODE_ENV=production would omit the OpenNext adapter.
