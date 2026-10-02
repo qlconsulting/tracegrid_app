@@ -4,8 +4,8 @@ name = "tracegrid"
 compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "dist"
-# Pages recompiles this file without minification and then rejects the result for size.
-# The publish script already minifies _worker.js, so upload that file unchanged.
+# dist is static assets only. Pages recompiles a _worker.js without minification and
+# rejects the result above 25 MiB, so the publish script deploys the Worker itself.
 no_bundle = true
 
 # NODE_ENV is intentionally absent. Pages injects [vars] before npm install,

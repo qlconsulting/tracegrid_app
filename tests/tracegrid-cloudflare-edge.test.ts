@@ -28,6 +28,7 @@ test('wrangler.toml publishes only non-secret worker variables', () => {
   assert.match(pages, /no_bundle = true/);
   assert.equal(pages.includes('main = '), false);
   assert.match(worker, /main = "\.open-next\/worker\.js"/);
+  assert.match(worker, /minify = true/);
   assert.equal(worker.includes('pages_build_output_dir'), false);
   for (const file of [pages, worker]) {
     assert.match(file, /URL = "https:\/\/tracegrid\.ai"/);
@@ -41,6 +42,8 @@ test('wrangler.toml publishes only non-secret worker variables', () => {
   assert.equal(existsSync('netlify.toml'), false);
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
   assert.match(pkg.scripts.build, /publish-cloudflare-pages\.mjs$/);
-  assert.match(readFileSync('scripts/publish-cloudflare-pages.mjs', 'utf8'), /--config', 'wrangler\.worker\.toml'/);
+  const publish = readFileSync('scripts/publish-cloudflare-pages.mjs', 'utf8');
+  assert.match(publish, /--config', 'wrangler\.worker\.toml'/);
+  assert.equal(publish.includes('_worker.js'), false);
   assert.equal(existsSync('scripts/publish-cloudflare-pages.mjs'), true);
 });
