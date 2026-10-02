@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ForgeLoader } from './ui/ForgeLoader';
 import { ReportLogo } from './ui/ReportLogo';
 
-export const RightPanel = ({ state, isGenerated, isGenerating, mode }) => {
+export const RightPanel = ({ state, isGenerated, isGenerating, mode, currentStep = 1, currentPhase = 'Agent Identity', completedAgentStep = 0 }) => {
   const [activeTab, setActiveTab] = useState('master');
   const [copied, setCopied] = useState(false);
 
@@ -40,7 +40,7 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode }) => {
                   {[1, 2, 3].map(i => <div key={i} className="w-1 h-1 rounded-full bg-axiom-gold/40 animate-bounce" style={{ animationDelay: `${i * 0.2}s` }}></div>)}
                 </div>
                 <span className="text-[9px] text-slate-500 font-mono uppercase tracking-widest italic">
-                  Monitoring Framework Inputs...
+                  {isAgentMode ? `Phase ${String(currentStep).padStart(2, '0')} · ${currentPhase} · ${completedAgentStep}/6 complete` : 'Monitoring Framework Inputs...'}
                 </span>
               </div>
             </div>
@@ -49,10 +49,10 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode }) => {
 
         <div className="flex-1 overflow-y-auto p-10 relative z-10 custom-scrollbar">
           <div className="intelligence-conduit"></div>
-          <div className="space-y-16">
+          <div className="space-y-16" role={isAgentMode ? 'list' : undefined} aria-label={isAgentMode ? 'Agent assembly progress' : undefined}>
             {isAgentMode ? (
               <>
-                <AssemblyNode icon={<FiCpu />} title="Agent Identity Core" active={!!state.identity?.role}>
+                <AssemblyNode icon={<FiCpu />} title="Agent Identity Core" step={1} current={currentStep === 1} active={completedAgentStep >= 1}>
                   {state.identity?.role ? (
                     <div className="text-sm font-mono text-slate-300 shimmer-text">
                       {state.identity.seniority} {state.identity.role}
@@ -60,7 +60,7 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode }) => {
                   ) : <PlaceholderText text="Awaiting identity definition..." />}
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiTarget />} title="Mission Directive" active={!!state.mission?.purpose}>
+                <AssemblyNode icon={<FiTarget />} title="Mission Directive" step={2} current={currentStep === 2} active={completedAgentStep >= 2}>
                   {state.mission?.purpose ? (
                     <div className="text-sm font-mono text-slate-300 shimmer-text">
                       {state.mission.purpose.substring(0, 60)}...
@@ -68,25 +68,25 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode }) => {
                   ) : <PlaceholderText text="Awaiting mission calibration..." />}
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiLayers />} title="Capability Stack" active={state.capabilities?.core?.length > 0}>
+                <AssemblyNode icon={<FiLayers />} title="Capability Stack" step={3} current={currentStep === 3} active={completedAgentStep >= 3}>
                   <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
                     {state.capabilities?.core?.length > 0 ? `${state.capabilities.core.length} core capabilities defined` : 'Awaiting capability injection'}
                   </div>
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiCpu />} title="Reasoning Engine" active={!!state.reasoning?.style}>
+                <AssemblyNode icon={<FiCpu />} title="Reasoning Engine" step={4} current={currentStep === 4} active={completedAgentStep >= 4}>
                   <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
                     {state.reasoning?.style ? `Style: ${state.reasoning.style}` : 'Awaiting reasoning configuration'}
                   </div>
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiUsers />} title="Collaboration Model" active={!!state.collaboration?.workingMode}>
+                <AssemblyNode icon={<FiUsers />} title="Collaboration Model" step={5} current={currentStep === 5} active={completedAgentStep >= 5}>
                   <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
                     {state.collaboration?.workingMode ? `Mode: ${state.collaboration.workingMode}` : 'Awaiting collaboration protocol'}
                   </div>
                 </AssemblyNode>
 
-                <AssemblyNode icon={<FiShield />} title="Operational Doctrine" active={!!state.doctrine?.executionStyle}>
+                <AssemblyNode icon={<FiShield />} title="Operational Doctrine" step={6} current={currentStep === 6} active={completedAgentStep >= 6}>
                   <div className="text-[10px] text-slate-500 font-mono uppercase tracking-widest">
                     {state.doctrine?.executionStyle ? `Execution: ${state.doctrine.executionStyle}` : 'Awaiting doctrine parameters'}
                   </div>
@@ -219,8 +219,8 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode }) => {
   );
 };
 
-const AssemblyNode = ({ icon, title, active, children }) => (
-  <div className="relative pl-24 group">
+const AssemblyNode = ({ icon, title, active, step, current, children }) => (
+  <div className="relative pl-24 group" role={step ? 'listitem' : undefined} data-assembly-step={step} data-complete={step ? active : undefined} aria-current={current ? 'step' : undefined} aria-label={step ? `${title}: ${active ? 'Completed' : 'Not completed'}` : undefined}>
     <div className={`absolute left-[41px] top-3 w-3 h-3 rounded-full border-2 transition-all duration-700 z-20 ${active ? 'bg-axiom-gold border-axiom-gold shadow-[0_0_15px_rgba(212,175,55,0.8)]' : 'bg-slate-900 border-slate-800'}`}></div>
     <div className={`absolute left-0 top-0 w-14 h-14 rounded-xl border flex items-center justify-center transition-all duration-700 z-10 ${active ? 'bg-axiom-obsidian border-axiom-gold/30 text-axiom-gold shadow-[0_0_25px_rgba(212,175,55,0.15)]' : 'bg-slate-900/50 border-slate-800/60 text-slate-700'}`}>
       <span className="w-6 h-6">{icon}</span>
@@ -228,6 +228,7 @@ const AssemblyNode = ({ icon, title, active, children }) => (
     <div className="pt-1.5">
       <h4 className={`text-[10px] font-black uppercase tracking-[0.3em] mb-2 transition-colors duration-700 ${active ? 'text-axiom-gold' : 'text-slate-700'}`}>
         {title}
+        {current && <span className="ml-2 text-[9px] font-normal tracking-normal text-slate-400">Current phase</span>}
       </h4>
       <div className="min-h-[24px]">
         {children}

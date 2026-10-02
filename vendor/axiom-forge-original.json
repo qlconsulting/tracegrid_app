@@ -225,6 +225,93 @@
         "reason": "Reverse Engineering → Send to Generator threw \"Cannot read properties of undefined (reading 'tone')\" because the original reverse engine returns plain text where the handoff read nested objects.",
         "from": "  const handleReconstructionLoad = (reconstructionData) => {\n    setPromptData((previous) => ({\n      ...previous,\n      intent: {\n        ...previous.intent,\n        objective: reconstructionData.intent.task,\n        deliverable: reconstructionData.intent.deliverable\n      },\n      persona: {\n        ...previous.persona,\n        perspective: reconstructionData.persona.role,\n        expertise: reconstructionData.persona.seniority,\n        domain: reconstructionData.persona.domain\n      },\n      recipient: reconstructionData.recipient,\n      style: {\n        ...previous.style,\n        tone: reconstructionData.style.tone\n      }\n    }));",
         "to": "  const handleReconstructionLoad = (reconstructionData) => {\n    const intent = typeof reconstructionData.intent === 'object'\n      ? reconstructionData.intent\n      : { task: reconstructionData.intent, deliverable: reconstructionData.deliverable };\n    const persona = typeof reconstructionData.persona === 'object'\n      ? reconstructionData.persona\n      : {\n          role: reconstructionData.persona,\n          seniority: reconstructionData.seniority,\n          domain: reconstructionData.domain\n        };\n    const recipient = typeof reconstructionData.recipient === 'object'\n      ? reconstructionData.recipient\n      : { type: 'Human', audience: reconstructionData.recipient };\n    const style = typeof reconstructionData.style === 'object'\n      ? reconstructionData.style\n      : { tone: reconstructionData.tone };\n\n    setPromptData((previous) => ({\n      ...previous,\n      intent: {\n        ...previous.intent,\n        objective: intent?.task || previous.intent.objective,\n        deliverable: intent?.deliverable || previous.intent.deliverable\n      },\n      persona: {\n        ...previous.persona,\n        perspective: persona?.role || previous.persona.perspective,\n        expertise: persona?.seniority || previous.persona.expertise,\n        domain: persona?.domain || previous.persona.domain\n      },\n      recipient: {\n        ...previous.recipient,\n        ...recipient\n      },\n      style: {\n        ...previous.style,\n        tone: style?.tone || previous.style.tone\n      }\n    }));"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "  const [currentStep, setCurrentStep] = useState(1);",
+        "to": "  const [currentStep, setCurrentStep] = useState(1);\n  const [completedAgentStep, setCompletedAgentStep] = useState(0);"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "  const updateState = (section, payload) => {\n    setFormData",
+        "to": "  const updateState = (section, payload) => {\n    if (isAgentMode) setCompletedAgentStep(previous => Math.min(previous, currentStep - 1));\n    setFormData"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "  const handleGeneratorModeChange = (mode) => {\n    setGeneratorMode(mode);",
+        "to": "  const handleGeneratorModeChange = (mode) => {\n    setCompletedAgentStep(0);\n    setGeneratorMode(mode);"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "    if (currentStep < stepsConfig.length) {\n      setCurrentStep((step) => step + 1);",
+        "to": "    if (currentStep < stepsConfig.length) {\n      if (isAgentMode) setCompletedAgentStep(previous => Math.max(previous, currentStep));\n      setCurrentStep((step) => step + 1);"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "  const handlePurgeConfirm = () => {\n    setPromptData(promptInitialState);",
+        "to": "  const handlePurgeConfirm = () => {\n    setCompletedAgentStep(0);\n    setPromptData(promptInitialState);"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "                      mode={generatorMode}\n                    />",
+        "to": "                      mode={generatorMode}\n                      currentStep={currentStep}\n                      currentPhase={stepsConfig[currentStep - 1].title}\n                      completedAgentStep={completedAgentStep}\n                    />"
+      }
+    ],
+    "components/RightPanel.jsx": [
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "export const RightPanel = ({ state, isGenerated, isGenerating, mode }) => {",
+        "to": "export const RightPanel = ({ state, isGenerated, isGenerating, mode, currentStep = 1, currentPhase = 'Agent Identity', completedAgentStep = 0 }) => {"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "                  Monitoring Framework Inputs...",
+        "to": "                  {isAgentMode ? `Phase ${String(currentStep).padStart(2, '0')} · ${currentPhase} · ${completedAgentStep}/6 complete` : 'Monitoring Framework Inputs...'}"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "          <div className=\"space-y-16\">",
+        "to": "          <div className=\"space-y-16\" role={isAgentMode ? 'list' : undefined} aria-label={isAgentMode ? 'Agent assembly progress' : undefined}>"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "<AssemblyNode icon={<FiCpu />} title=\"Agent Identity Core\" active={!!state.identity?.role}>",
+        "to": "<AssemblyNode icon={<FiCpu />} title=\"Agent Identity Core\" step={1} current={currentStep === 1} active={completedAgentStep >= 1}>"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "<AssemblyNode icon={<FiTarget />} title=\"Mission Directive\" active={!!state.mission?.purpose}>",
+        "to": "<AssemblyNode icon={<FiTarget />} title=\"Mission Directive\" step={2} current={currentStep === 2} active={completedAgentStep >= 2}>"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "<AssemblyNode icon={<FiLayers />} title=\"Capability Stack\" active={state.capabilities?.core?.length > 0}>",
+        "to": "<AssemblyNode icon={<FiLayers />} title=\"Capability Stack\" step={3} current={currentStep === 3} active={completedAgentStep >= 3}>"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "<AssemblyNode icon={<FiCpu />} title=\"Reasoning Engine\" active={!!state.reasoning?.style}>",
+        "to": "<AssemblyNode icon={<FiCpu />} title=\"Reasoning Engine\" step={4} current={currentStep === 4} active={completedAgentStep >= 4}>"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "<AssemblyNode icon={<FiUsers />} title=\"Collaboration Model\" active={!!state.collaboration?.workingMode}>",
+        "to": "<AssemblyNode icon={<FiUsers />} title=\"Collaboration Model\" step={5} current={currentStep === 5} active={completedAgentStep >= 5}>"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "<AssemblyNode icon={<FiShield />} title=\"Operational Doctrine\" active={!!state.doctrine?.executionStyle}>",
+        "to": "<AssemblyNode icon={<FiShield />} title=\"Operational Doctrine\" step={6} current={currentStep === 6} active={completedAgentStep >= 6}>"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "const AssemblyNode = ({ icon, title, active, children }) => (\n  <div className=\"relative pl-24 group\">",
+        "to": "const AssemblyNode = ({ icon, title, active, step, current, children }) => (\n  <div className=\"relative pl-24 group\" role={step ? 'listitem' : undefined} data-assembly-step={step} data-complete={step ? active : undefined} aria-current={current ? 'step' : undefined} aria-label={step ? `${title}: ${active ? 'Completed' : 'Not completed'}` : undefined}>"
+      },
+      {
+        "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
+        "from": "        {title}\n      </h4>",
+        "to": "        {title}\n        {current && <span className=\"ml-2 text-[9px] font-normal tracking-normal text-slate-400\">Current phase</span>}\n      </h4>"
       }
     ]
   }

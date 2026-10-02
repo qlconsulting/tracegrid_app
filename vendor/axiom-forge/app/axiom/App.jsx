@@ -99,6 +99,7 @@ function App() {
   const [activeMode, setActiveMode] = useState('generator');
   const [generatorMode, setGeneratorMode] = useState(null);
   const [currentStep, setCurrentStep] = useState(1);
+  const [completedAgentStep, setCompletedAgentStep] = useState(0);
   const [promptData, setPromptData] = useState(promptInitialState);
   const [agentData, setAgentData] = useState(agentInitialState);
   const [isGenerated, setIsGenerated] = useState(false);
@@ -122,6 +123,7 @@ function App() {
   }, [currentStep, generatorMode]);
 
   const updateState = (section, payload) => {
+    if (isAgentMode) setCompletedAgentStep(previous => Math.min(previous, currentStep - 1));
     setFormData((previous) => ({
       ...previous,
       [section]: {
@@ -151,6 +153,7 @@ function App() {
   };
 
   const handleGeneratorModeChange = (mode) => {
+    setCompletedAgentStep(0);
     setGeneratorMode(mode);
     setCurrentStep(1);
     setIsGenerated(false);
@@ -172,6 +175,7 @@ function App() {
     setValidationError(null);
 
     if (currentStep < stepsConfig.length) {
+      if (isAgentMode) setCompletedAgentStep(previous => Math.max(previous, currentStep));
       setCurrentStep((step) => step + 1);
     }
   };
@@ -202,6 +206,7 @@ function App() {
   };
 
   const handlePurgeConfirm = () => {
+    setCompletedAgentStep(0);
     setPromptData(promptInitialState);
     setAgentData(agentInitialState);
     setCurrentStep(1);
@@ -504,6 +509,9 @@ function App() {
                       isGenerated={isGenerated}
                       isGenerating={isGenerating}
                       mode={generatorMode}
+                      currentStep={currentStep}
+                      currentPhase={stepsConfig[currentStep - 1].title}
+                      completedAgentStep={completedAgentStep}
                     />
                   </div>
                 </>

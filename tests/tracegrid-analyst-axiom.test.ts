@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { comparableCopy, sha256 } from '../scripts/analyst-axiom-presentation.mjs';
+import { AGENT_ASSEMBLY_REPAIRS } from '../scripts/analyst-axiom-assembly-repair.mjs';
 import { autoGenerateSection } from '../vendor/axiom-forge/app/axiom/utils/autoGenerate.js';
 import { generatePrompts } from '../vendor/axiom-forge/app/axiom/utils/engine.js';
 import { agentInitialState } from '../vendor/axiom-forge/app/axiom/store/agentState.js';
@@ -26,7 +27,7 @@ const appFiles = (directory: string): string[] => readdirSync(directory).flatMap
   return statSync(path).isDirectory() ? appFiles(path) : [path];
 });
 
-test('the studio app is the original Axiom Forge source with presentation-only substitutions', () => {
+test('the studio app preserves the original source with recorded presentation changes and authorized repairs', () => {
   assert.equal(original.name, 'Axiom-Forge-MVP-clone--NGIC--740');
   assert.equal(Object.keys(original.files).length, 42);
   const present = appFiles(original.target).map(path => relative(original.target, path)).sort();
@@ -36,8 +37,10 @@ test('the studio app is the original Axiom Forge source with presentation-only s
     const comparable = comparableCopy(read(join(original.target, path)), entries);
     assert.equal(sha256(comparable), digest.comparisonSha256 ?? digest.sha256, `A change beyond presentation was made: ${path}`);
   }
-  assert.deepEqual(Object.entries(original.repairs).map(([path, entries]) => [path, entries.length]), [['App.jsx', 1]]);
+  assert.deepEqual(Object.keys(original.repairs).sort(), ['App.jsx', 'components/RightPanel.jsx']);
   assert.match(original.repairs['App.jsx'][0].reason, /Send to Generator/);
+  assert.deepEqual(original.repairs['App.jsx'].slice(1), AGENT_ASSEMBLY_REPAIRS['App.jsx']);
+  assert.deepEqual(original.repairs['components/RightPanel.jsx'], AGENT_ASSEMBLY_REPAIRS['components/RightPanel.jsx']);
   for (const [path, entries] of Object.entries(original.presentation)) {
     for (const entry of entries) assert.doesNotMatch(entry.to, /callTeableAi|fetch\(|useEffect|setState|generate|validate/, `${path} presentation changes stay visual`);
   }

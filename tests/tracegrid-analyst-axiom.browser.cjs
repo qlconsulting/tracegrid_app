@@ -16,7 +16,7 @@ const outputs = process.env.AXIOM_OUTPUT_DIR || '/tmp/axiom-standalone';
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + '/login');
     await page.getByRole('button', { name: 'Developer bypass', exact: true }).click();
-    await page.waitForURL(url => !url.pathname.startsWith('/login'));
+    await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 60000 });
     await page.route('**/api/**', route => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/ai' || path.startsWith('/api/ai/')) { aiRequests.push(path); return route.abort(); }
@@ -28,6 +28,18 @@ const outputs = process.env.AXIOM_OUTPUT_DIR || '/tmp/axiom-standalone';
     const phase = async title => {
       await frame.getByRole('heading', { name: title, exact: true, level: 2 }).waitFor();
       await frame.locator('[class*="z-[100]"]').first().waitFor({ state: 'hidden' });
+    };
+    const progress = async (completed, current) => {
+      const assembly = frame.getByRole('list', { name: 'Agent assembly progress' });
+      const nodes = assembly.getByRole('listitem');
+      assert.equal(await nodes.count(), 6);
+      for (let index = 0; index < 6; index++) {
+        const node = nodes.nth(index), done = index < completed;
+        assert.equal(await node.getAttribute('data-complete'), String(done), `phase ${index + 1} completion`);
+        assert.equal(await node.getAttribute('aria-current'), current === index + 1 ? 'step' : null);
+        assert.equal(await node.locator('h4').evaluate(element => element.classList.contains('text-axiom-gold')), done, `only completed phase ${index + 1} lights up`);
+      }
+      await frame.getByText(new RegExp(`Phase ${String(current).padStart(2, '0')} · .* · ${completed}/6 complete`)).waitFor();
     };
     const next = async title => {
       await frame.getByRole('button', { name: 'Next Phase', exact: true }).click();
@@ -100,19 +112,53 @@ const outputs = process.env.AXIOM_OUTPUT_DIR || '/tmp/axiom-standalone';
 
     await frame.getByRole('button', { name: /^Agent Generator/ }).click();
     await phase('Agent Identity');
+    await progress(0, 1);
+    await page.screenshot({ path: `${outputs}/axiom-agent-assembly-start.png`, animations: 'disabled' });
     await select(0, 'Policy Advisor'); await select(1, 'Entry Level'); await select(2, 'Strategic Planning & Operations');
     for (const index of [3, 4, 5]) await select(index);
     await select(6, 'North America');
+    await progress(0, 1);
     await next('Agent Identity');
     await frame.getByText('Please complete all required fields before proceeding:').waitFor();
+    await progress(0, 1);
     await select(7, 'United States');
+    await progress(0, 1);
     await next('Mission Directive');
-    for (const title of ['Capability Stack', 'Reasoning Engine', 'Collaboration Model', 'Operational Doctrine']) {
+    await progress(1, 2);
+    await frame.getByRole('button', { name: 'Back', exact: true }).click();
+    await phase('Agent Identity');
+    await progress(1, 1);
+    await frame.locator('select').nth(0).selectOption('');
+    await progress(0, 1);
+    await next('Agent Identity');
+    await progress(0, 1);
+    await select(0, 'Policy Advisor');
+    await next('Mission Directive');
+    await progress(1, 2);
+    for (const [index, title] of ['Capability Stack', 'Reasoning Engine', 'Collaboration Model', 'Operational Doctrine'].entries()) {
       await autoGenerate();
+      await progress(index + 1, index + 2);
       await next(title);
+      await progress(index + 2, index + 3);
+      if (title === 'Reasoning Engine') {
+        await frame.getByRole('button', { name: 'Framework', exact: true }).click();
+        await frame.getByRole('button', { name: 'Generator', exact: true }).click();
+        await phase('Reasoning Engine');
+        await progress(3, 4);
+        await frame.getByRole('button', { name: 'Back', exact: true }).click();
+        await phase('Capability Stack'); await progress(3, 3);
+        await frame.getByRole('button', { name: 'Back', exact: true }).click();
+        await phase('Mission Directive'); await progress(3, 2);
+        await autoGenerate(); await progress(1, 2);
+        await page.screenshot({ path: `${outputs}/axiom-agent-assembly-edited.png`, animations: 'disabled' });
+        await next('Capability Stack'); await progress(2, 3);
+        await next('Reasoning Engine'); await progress(3, 4);
+      }
     }
     await autoGenerate();
+    await progress(5, 6);
     await next('Review Assembly');
+    await progress(6, 7);
     const review = await frame.locator('main').innerText();
     for (const value of ['Flag explicitly, request clarification, document assumptions with source grounding per U.S. Federal Policy Standards', 'Very Low', 'Immediate escalation for sensitive issues per U.S. Federal Policy Standards; notify and recommend for standard issues', 'State explicitly with source grounding']) {
       assert(review.includes(value), `review shows ${value}`);
@@ -129,7 +175,7 @@ const outputs = process.env.AXIOM_OUTPUT_DIR || '/tmp/axiom-standalone';
     assert.match(await output(), /^\[AGENT SPECIFICATION SUMMARY\]\n\n\[PROFILE\]\nAgent Type: Policy Advisor\n/);
     await page.screenshot({ path: `${outputs}/axiom-agent-specification.png`, animations: 'disabled' });
     assert.match(await copied(), /^\[AGENT SPECIFICATION SUMMARY\]/);
-    console.log('PASS agent: complete local downfill, original doctrine values and the three structured templates');
+    console.log('PASS agent: phase completion, current phase, edit invalidation, back/tab navigation and original generated outputs');
 
     await frame.getByRole('button', { name: 'Analysis', exact: true }).click();
     await frame.getByRole('heading', { name: 'Prompt Diagnostics', exact: true }).waitFor();
@@ -153,6 +199,7 @@ const outputs = process.env.AXIOM_OUTPUT_DIR || '/tmp/axiom-standalone';
     await frame.getByRole('button', { name: /^Agent Generator/ }).scrollIntoViewIfNeeded();
     await frame.getByRole('button', { name: /^Agent Generator/ }).click();
     await phase('Agent Identity');
+    await progress(0, 1);
     assert(await frame.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth + 1));
     await purge();
     assert.deepEqual(errors, []);
