@@ -6,6 +6,7 @@ import { TRACEGRID_APP_ID } from "../access-policy";
 import { RuntimeFailure, type Credential, type CredentialVault } from "./contracts";
 import { aliasSchema } from "./validation";
 import { deadline } from "./sanitize";
+import { withApiCoordination } from './api-call';
 import { createMcpTokenCipher, normalizeAccessToken } from "./mcp-token";
 import { providerDefinition, directProviderAuth, keylessProvider, providerSecretAlias } from '../provider-catalog';
 
@@ -19,9 +20,9 @@ export class TeableCredentialVault implements CredentialVault {
   private async grants() {
     const { baseUrl, token, appId } = getConfig();
     if (appId !== TRACEGRID_APP_ID) throw new RuntimeFailure("authentication_required", "Credential access is restricted to this TraceGrid app.", 401);
-    const response = await fetch(`${baseUrl}/api/credential/resource/app/${TRACEGRID_APP_ID}`, {
+    const response = await withApiCoordination('teable-credentials', 'list-grants', () => fetch(`${baseUrl}/api/credential/resource/app/${TRACEGRID_APP_ID}`, {
       headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(10000),
-    });
+    }));
     if (!response.ok) throw new RuntimeFailure("authentication_required", "The app could not verify its credential grant. Authorize this TraceGrid app through the secure Teable flow.", 401);
     const parsed = bindingsSchema.safeParse(await response.json());
     return parsed.success ? parsed.data.grants : null;
@@ -74,7 +75,7 @@ export class TeableCredentialVault implements CredentialVault {
       return { headers: { Authorization: `Bearer ${value}` }, secretValues: [value] };
     }
     try {
-      const { accessToken } = await deadline(getConnectionToken(credential.alias), 10000);
+      const { accessToken } = await deadline(withApiCoordination('teable-credentials', 'connection-token', () => getConnectionToken(credential.alias)), 10000);
       return { headers: { Authorization: `Bearer ${accessToken}` }, secretValues: [accessToken] };
     } catch { throw new RuntimeFailure("authentication_required", "The connection needs authorization or reconnection by its owner. Tokenless connections require the managed provider adapter.", 401); }
   }

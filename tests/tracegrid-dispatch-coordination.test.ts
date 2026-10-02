@@ -5,6 +5,7 @@ import { createAgentRuntime } from '../lib/tracegrid/runtime/engine';
 import { RuntimeFailure, type Connection, type DispatchContext, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { createNocodebackendClient, nocodebackendConfiguration, NOCODEBACKEND_DATA_URL, NOCODEBACKEND_INSTANCE, type NocodebackendRow } from '../lib/tracegrid/runtime/nocodebackend';
 import { coordinateAdapters, createDispatchCoordinator, dispatchCoordinationHealth, dispatchCoordinationStatus, dispatchOutcome } from '../lib/tracegrid/runtime/dispatch-coordination';
+import { withApiCoordination } from '../lib/tracegrid/runtime/api-call';
 import { administrator, controlledStore, taskContext } from './runtime-fixtures';
 
 const SECRET = 'controlled-database-secret';
@@ -213,19 +214,33 @@ test('a rate-limited call holds its slot through the configured cooldown and rec
   assert.deepEqual(dispatchOutcome(new RuntimeFailure('timeout', 'x', 504)), { outcome: 'uncertain', failureCode: 'timeout' });
 });
 
-test('when the database is unreachable the call proceeds as before and coordination pauses', async () => {
+test('when the database is unreachable the provider call is not sent', async () => {
   const database = fakeDatabase();
   database.setDown(true);
   const coordinator = createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch }), { outageMs: 60_000 });
   let calls = 0;
   const provider: ToolAdapter = { async check(_c, tools) { return { tools }; }, async execute(_c, _t, _a, grant) { await grant.beforeDispatch(); calls++; return { data: { ok: true } }; } };
   const adapters = coordinateAdapters({ mcp: provider, api: provider, managed: provider }, coordinator);
-  await adapters.mcp.execute(connection(), tool, {}, permit(dispatch()));
+  await assert.rejects(adapters.mcp.execute(connection(), tool, {}, permit(dispatch())), /NoCodeBackend did not record this API call/);
   const attempted = database.requests.length;
   assert(attempted >= 1);
-  await adapters.mcp.execute(connection(), tool, {}, permit(dispatch()));
-  assert.equal(calls, 2);
+  await assert.rejects(adapters.mcp.execute(connection(), tool, {}, permit(dispatch())), /NoCodeBackend did not record this API call/);
+  assert.equal(calls, 0);
   assert.equal(database.requests.length, attempted);
+});
+
+test('a direct API call is not sent when NoCodeBackend cannot record it', async () => {
+  const database = fakeDatabase();
+  database.setDown(true);
+  const coordinator = createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch }));
+  let sent = false;
+  await assert.rejects(withApiCoordination('google-fact-check', 'claims-search', async () => { sent = true; return 'sent'; }, { coordinator }), /did not record this API call/);
+  assert.equal(sent, false);
+  database.setDown(false);
+  const restored = createDispatchCoordinator(createNocodebackendClient(config, { fetch: database.fetch }));
+  assert.equal(await withApiCoordination('google-fact-check', 'claims-search', async () => 'sent', { coordinator: restored }), 'sent');
+  assert.equal(database.tables.api_jobs.length, 1);
+  assert.equal(database.tables.api_attempts[0].outcome, 'succeeded');
 });
 
 test('existing dispatch checks run first; a refusal reaches no database and no provider', async () => {

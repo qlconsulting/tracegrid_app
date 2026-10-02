@@ -2,13 +2,14 @@ import 'server-only';
 import { z } from 'zod';
 import { getConfig } from '@/lib/request';
 import { TRACEGRID_APP_ID } from '../access-policy';
+import { withApiCoordination } from './api-call';
 import { RuntimeFailure } from './contracts';
 
 /** Metadata only. Neither a grant nor a refresh creates or tests a connection. */
 export async function providerCredentialInventory(): Promise<{ grantedSecrets: string[]; availableSecrets: string[] }> {
   const { baseUrl, token, appId } = getConfig();
   if (appId !== TRACEGRID_APP_ID) throw new RuntimeFailure('permission_denied', 'Provider credentials belong to this app.', 403);
-  const response = await fetch(`${baseUrl}/api/credential/resource/app/${TRACEGRID_APP_ID}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const response = await withApiCoordination('teable-credentials', 'list-grants', () => fetch(`${baseUrl}/api/credential/resource/app/${TRACEGRID_APP_ID}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(10000) }));
   if (!response.ok) throw new RuntimeFailure('unavailable', 'Credential grant metadata is unavailable.', 503);
   const parsed = z.object({ grants: z.array(z.object({ alias: z.string(), credentialType: z.string(), credential: z.object({ missing: z.boolean().optional() }).nullable().optional() })) }).safeParse(await response.json());
   if (!parsed.success) throw new RuntimeFailure('unavailable', 'Credential grant metadata is unavailable.', 503);

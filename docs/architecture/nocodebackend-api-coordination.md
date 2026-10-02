@@ -22,7 +22,7 @@ NoCodeBackend turned the two `job_id` columns into integer foreign keys to `api_
 
 ## How TraceGrid uses it
 
-`lib/tracegrid/runtime/dispatch-coordination.ts` wraps the shared runtime adapters in `lib/tracegrid/runtime/bootstrap.ts`, so mission agents (through the Mission Conductor) and the runtime service's direct executions and administrator tests are all covered without changing a locked file. Intake source retrieval uses the native scraper and makes no provider call. The wrapper acts inside `beforeDispatch`, after every existing permission, containment and approval check has passed.
+`lib/tracegrid/runtime/dispatch-coordination.ts` wraps the shared runtime adapters in `lib/tracegrid/runtime/bootstrap.ts`, so mission agents (through the Mission Conductor) and the runtime service's direct executions and administrator tests are covered. The conductor model client and the mission-question client also record their calls before sending them; that wiring is the 2026-10-02 entry in `docs/governance/mission-specification-lock.md`. Intake source retrieval uses the native scraper and makes no provider call. The wrapper acts inside `beforeDispatch`, after every existing permission, containment and approval check has passed.
 
 1. The engine passes each invocation's mission, task, agent and owner with its deadline (`ExecutionPermit.dispatch`).
 2. At dispatch, TraceGrid records an `api_jobs` row keyed by the invocation.
@@ -31,7 +31,7 @@ NoCodeBackend turned the two `job_id` columns into integer foreign keys to `api_
 5. After an HTTP 429, the slot stays occupied until the connection's `cooldown_seconds` ends, and `retry_after_at` records when.
 6. Leases expire after 120 seconds. An expired lease is removed by its row ID, which can only ever match that one lease. Expiry frees the slot; it never re-dispatches the job, because TraceGrid's durable store remains authoritative for task reservation, approvals and results.
 
-If the database is unreachable or refuses the key, the call proceeds exactly as it did before coordination existed, and coordination pauses for 60 seconds on that server instance.
+If the database is unreachable or refuses the key, the provider request is not sent. Coordination pauses for 60 seconds on that server instance, and each later call is refused until the database records it.
 
 Administrators can confirm the mapping in the runtime readiness response (`GET /api/runtime`). `dispatchCoordination.reachable: true` means the granted key opened the database, and `enabledLimits` counts the enabled `provider_limits` rows.
 
@@ -69,10 +69,34 @@ A database can reduce coordination contention and preserve queued work. It canno
 
 Earlier probes confirmed: duplicate idempotency keys, invalid states, unknown jobs and a second lease for the same job are refused; a second slot on the same connection is accepted, so the slot key is composite; requests without the key get 401.
 
+## Runtime journal
+
+Quintin directed on 2026-10-02 that Teable remain the operational intelligence layer, that learning stay in Teable, and that the other runtime storage and API calls use NoCodeBackend. `lib/tracegrid/runtime/durable-store.ts` is unchanged. Sign-in still reads the Teable Users table. Country PMESII, command sources, combatant media, the tool map, and the other intelligence tables stay in Teable. `TRACEGRID_JOURNAL_STORE=teable` keeps the journal on Teable.
+
+The Data API cannot create tables. Until `runtime_journal` exists in `777726_tracegrid_1`, workspace, registry, and dashboard journal requests fail closed with "NoCodeBackend journal storage is not available. Previously saved data was not read or deleted." They do not fall through into Teable.
+
+Create `runtime_journal` in the NoCodeBackend UI with these columns. String columns are 255 characters. `record_key` is unique.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `record_key` | string | Part 0 uses the commit key. Later parts use `commitKey#index`. |
+| `group_key` | string | The commit key on every part. |
+| `revision` | integer | Journal revision. |
+| `operation` | string | Commit operation. |
+| `entity_key` | string | Entity or invocation key. |
+| `part_index` | integer | Zero-based piece index. |
+| `part_count` | integer | Number of pieces in the commit. |
+| `state_part` | string | At most 240 characters of the stored cell. |
+| `record_kind` | string | `runtime` for `runtime:` keys, `record` for other part-0 keys, `part` for later pieces. |
+
+The first empty journal head copies intact Teable runtime rows once, including the parts of a chunked snapshot, and then workspace, registry, and dashboard journal traffic stays on NoCodeBackend.
+
+Outbound provider, analyst, intelligence-model, and credential API calls are recorded in `api_jobs` before they are sent. A call that NoCodeBackend does not record is not sent.
+
 ## Open items
 
 - Populate `provider_limits` from verified account or provider contracts, connection by connection.
 - Retry-After values are not yet read from provider responses; the configured cooldown applies instead.
-- The runtime journal, which every mission step writes to Teable, stays in Teable. Moving it would change `lib/tracegrid/runtime/durable-store.ts`, which is under the intake-ingestion lock and needs Quintin's written approval.
+- Create `runtime_journal` in the NoCodeBackend UI. The live dashboard keeps the unavailable message until that table exists.
 
 References: `https://app.nocodebackend.com/help/en/mcp-api-token`, `https://docs.nocodebackend.com/`.

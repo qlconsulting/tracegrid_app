@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Tool } from '@anthropic-ai/sdk/resources/messages';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
+import { intelligenceClient, withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { informationDomainAnalysisSchema, informationDomainRequestSchema, type InformationDomainRequest, type InformationDomainResult } from './contract';
 import { collectPublicSources } from './sources';
@@ -35,7 +36,7 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
       collectPublicSources(request, AbortSignal.any([signal, AbortSignal.timeout(12_000)])), readPmesii(request),
     ]);
     if (!sources.length) throw new RuntimeFailure('unavailable', 'No dated public news sources matched this subject and time window. Try a broader subject or a longer window.', 422);
-    const response = await fetch(`${baseURL}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]) });
+    const response = await withApiCoordination('tracegrid-intelligence', 'list-models', () => fetch(`${baseURL}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]) }));
     if (!response.ok) throw new RuntimeFailure('provider_error', 'The analysis assistant could not load an available app model.', 502);
     const parsedModels = modelSchema.safeParse(await response.json());
     if (!parsedModels.success) throw new RuntimeFailure('provider_error', 'The analysis assistant received an invalid model list.', 502);
@@ -44,7 +45,7 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
     if (!model) throw new RuntimeFailure('unavailable', 'No app-credit analysis model is available. Ask an administrator to check app intelligence.', 503);
     const schema = zodToJsonSchema(informationDomainAnalysisSchema, { target: 'jsonSchema7', $refStrategy: 'none' });
     const tool: Tool = { name: TOOL, description: 'Record a sourced information environment analysis for selected facets only.', input_schema: schema as Tool['input_schema'] };
-    const client = new Anthropic({ baseURL, apiKey, maxRetries: 0, timeout: Math.max(1, 44_000 - (Date.now() - started)) });
+    const client = intelligenceClient(baseURL, apiKey, Math.max(1, 44_000 - (Date.now() - started)));
     const message = await client.messages.create({
       model: model.model, max_tokens: 3000, thinking: { type: 'disabled' }, system: SYSTEM,
       messages: [{ role: 'user', content: JSON.stringify({ request, newsSources: sources, countryPmesii: { countries: pmesii.countries, notice: pmesii.notice, cells: pmesii.cells.map(({ country, variable, factor, guideline, assessment, asOf, status }) => ({ country, variable, factor, guideline, assessment: assessment.slice(0, 500), asOf, status })) } }) }],

@@ -10,7 +10,7 @@ import { createNocodebackendClient, nocodebackendConfiguration, type Nocodebacke
  * dispatch and, for a connection whose `provider_limits` row is enabled, holds one of its `max_in_flight` slots for the
  * call. A slot is claimed by a single insert that the unique keys (connection, slot) and (job) arbitrate, so a stale
  * read can never admit two holders. Connections without an enabled limit are recorded but never held back. When the
- * database cannot be reached the call proceeds exactly as it did before coordination existed.
+ * database cannot record the call, the provider request is not sent.
  */
 export type DispatchOutcome = 'succeeded' | 'failed' | 'uncertain' | 'rate_limited';
 export type DispatchLease = { job: number; connectionId: string; startedAt: string; slot?: { leaseId: string; slot: number; cooldownSeconds: number } };
@@ -160,12 +160,12 @@ export function coordinateAdapters<T extends Record<string, ToolAdapter>>(adapte
   return Object.fromEntries(Object.entries(adapters).map(([kind, adapter]) => [kind, {
     check: adapter.check,
     async execute(connection, tool, args, permit) {
-      const dispatch = permit.dispatch;
-      if (!dispatch) return adapter.execute(connection, tool, args, permit);
+      const dispatch = permit.dispatch ?? { invocationId: randomUUID(), missionId: 'direct-call', taskId: 'direct-call', agentId: 'direct-call', ownerId: 'direct-call', deadlineAt: Date.now() + 60_000 };
       let lease = null as DispatchLease | null;
       const beforeDispatch = async () => {
         await permit.beforeDispatch();
         lease = await coordinator.acquire({ connection, tool, dispatch, signal: permit.signal });
+        if (!lease) throw new RuntimeFailure('unavailable', 'NoCodeBackend did not record this API call, so nothing was sent.', 503);
       };
       try {
         const output = await adapter.execute(connection, tool, args, { ...permit, beforeDispatch });
@@ -198,6 +198,6 @@ export async function dispatchCoordinationHealth(env: Record<string, string | un
   if (!configuration) return status;
   const limits = await createNocodebackendClient(configuration, { timeoutMs: 3000, fetch: send }).rows('provider_limits', {}, { fresh: true, limit: 100 });
   return limits === null
-    ? { ...status, reachable: false, message: 'The coordination database refused the key or could not be reached. Provider calls proceed without coordination.' }
+    ? { ...status, reachable: false, message: 'The coordination database refused the key or could not be reached. Provider calls are not sent until NoCodeBackend records them.' }
     : { ...status, reachable: true, enabledLimits: limits.filter(row => Number(row.enabled) === 1).length };
 }

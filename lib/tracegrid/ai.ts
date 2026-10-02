@@ -24,6 +24,7 @@ import { intakeAccountingGuide } from './intake/accounting-guide';
 import { normalizeIntakeReviewResponse } from './intake/generation-response';
 import { currentSearchHintsSchema, searchHintInstructions } from './search-hints';
 import { RuntimeFailure } from './runtime/contracts';
+import { intelligenceClient, withApiCoordination } from './runtime/api-call';
 import { reportInstructions, formattedReportToolSchema, validateFormattedReport } from './deliverables';
 import type { IntakeCapabilityReview } from './intake/capabilities';
 export type GenerationContext = { signal?:AbortSignal; chat?:boolean; preview?:boolean; contextReads?:ContextToolRead[]; intakeCapabilities?: IntakeCapabilityReview; review: LearningReview; configuration: Record<string, unknown>; agents: { id: string; name: string; role: string; skills?: { id: BuiltInSkillId; name: string; description: string }[] }[]; evidence: Evidence[] };
@@ -47,11 +48,11 @@ function configuration() {
 /** `size` selects another of the project's configured defaults, such as the small model for automatic previews. */
 export async function getCreditModel(size?: 'sm' | 'md' | 'lg') {
   const { baseURL, apiKey } = configuration();
-  const response = await fetch(`${baseURL}/models`, {
+  const response = await withApiCoordination('tracegrid-intelligence', 'list-models', () => fetch(`${baseURL}/models`, {
     headers: { Authorization: `Bearer ${apiKey}` },
     next: { revalidate: 300 },
     signal: AbortSignal.timeout(15000),
-  });
+  }));
   if (!response.ok) throw new IntelligenceError("TraceGrid intelligence models are currently unavailable. Please try again shortly.");
   const { models, defaults } = modelListSchema.parse(await response.json());
   // Use only the app's configured TraceGrid intelligence model. Never silently fall back.
@@ -105,7 +106,7 @@ async function generate(tool: Tool, prompt: string, context: GenerationContext, 
   if(context.intakeCapabilities)prompt+=`\nNATIVE INTAKE CAPABILITIES: ${JSON.stringify(context.intakeCapabilities)}\nIntake uses native source extraction and app-credit analysis only. MCP connections, grants and tools are not needed and must not be requested, tested or invoked during intake. They belong to approved mission execution. Identify gaps in supplied extraction, transcription or translation without inventing missing content or claiming an agent ran. Preserve source quotes and the intake output contract. In user-facing output use TraceGrid agent roles, never provider names, internal schemas, raw code or infrastructure.`;
   const model = await getCreditModel(context.preview ? 'sm' : undefined);
   const { baseURL, apiKey } = configuration();
-  const client = new Anthropic({ baseURL, apiKey, maxRetries: 0, timeout: 90000 });
+  const client = intelligenceClient(baseURL, apiKey, 90000);
   const reviewContext=intakeContext(mission,mission?missionRequestText(mission):'');
   prompt+=`\nCOMPLETE PROVIDED INTAKE: ${contextJson(mission)}\n${intakeAccountingGuide(reviewContext)}`;
   const signal=AbortSignal.any([AbortSignal.timeout(150000),...(context.signal?[context.signal]:[])]);

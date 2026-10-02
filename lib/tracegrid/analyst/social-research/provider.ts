@@ -1,4 +1,5 @@
 import 'server-only';
+import { withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import type { SocialPost, SocialSearch } from './contract';
 
@@ -84,7 +85,7 @@ export async function searchPlatform(platform: keyof typeof endpoints, input: So
     url.searchParams.set('date_posted', days <= 1 ? 'yesterday' : days <= 7 ? 'this-week' : days <= 30 ? 'this-month' : days <= 90 ? 'last-3-months' : days <= 180 ? 'last-6-months' : 'all-time');
   } else url.searchParams.set('date_posted', platform === 'linkedin' && days <= 1 ? 'last-day' : days <= 7 ? 'last-week' : days <= 30 ? 'last-month' : 'last-year');
   try {
-    const response = await fetch(url, { headers: { 'x-api-key': key, Accept: 'application/json' }, signal, cache: 'no-store', redirect: 'error' });
+    const response = await withApiCoordination('scrapecreators', platform, () => fetch(url, { headers: { 'x-api-key': key, Accept: 'application/json' }, signal, cache: 'no-store', redirect: 'error' }));
     if (response.status === 429) throw new RuntimeFailure('task_busy', 'The public-post search service is busy. Try again shortly.', 429);
     if (response.status === 401 || response.status === 403) throw new RuntimeFailure('provider_error', 'The public-post search service rejected TraceGrid’s access. An administrator must check the key and credits.', 502);
     if (!response.ok) throw new RuntimeFailure('provider_error', 'The public-post search service could not search this platform.', 502);

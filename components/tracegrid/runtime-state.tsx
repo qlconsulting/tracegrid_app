@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Registry } from "@/lib/tracegrid/runtime/contracts";
 import { activeConductorRun, conductorIsLive } from "@/lib/tracegrid/conductor-surface";
 import { TraceGridLogo } from "./brand";
-import { readApiJson } from '@/lib/tracegrid/api-response';
+import { isStorageRateLimitMessage, readApiJson } from '@/lib/tracegrid/api-response';
 type Readiness = { ready: boolean; canConfigure: boolean; canExecute: boolean; dependencies: { id: string; status: string; message: string }[]; providerSmokeTest?: string };
 const emptyRegistry: Registry = { connections: [], tools: [], grants: [], agents: [], missions: [], tasks: [], invocations: [], evidence: [], handoffs: [] };
 type State = { readiness: Readiness | null; registry: Registry; error: string; loading: boolean; refresh: () => Promise<void> };
@@ -17,6 +17,8 @@ export function RuntimeRegistryProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Omit<State, "refresh">>({ readiness: null, registry: emptyRegistry, error: "", loading: true });
   const [scope,setScope]=useState('active');
   const pending = useRef<Promise<void> | null>(null);
+  const refreshRef = useRef<() => Promise<void>>(async () => undefined);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const refresh = useCallback(() => {
     if (pending.current) return pending.current;
     pending.current = (async () => {
@@ -25,10 +27,17 @@ export function RuntimeRegistryProvider({ children }: { children: ReactNode }) {
         const response = await fetch("/api/runtime?view=registry", { cache: "no-store" });
         const result = await readApiJson(response, 'The durable runtime registry could not be loaded.');
         setState({ readiness: result.readiness, registry: result.registry, error: "", loading: false });
-      } catch (failure) { setState({ readiness: null, registry: emptyRegistry, error: failure instanceof Error ? failure.message : "The runtime is unavailable.", loading: false }); }
+      } catch (failure) {
+        const message = failure instanceof Error ? failure.message : "The runtime is unavailable.";
+        setState({ readiness: null, registry: emptyRegistry, error: message, loading: false });
+        // A tight reload keeps the storage limit closed. Wait, then read once.
+        if (isStorageRateLimitMessage(message)) { clearTimeout(retryTimer.current); retryTimer.current = setTimeout(() => { void refreshRef.current(); }, 8000); }
+      }
     })().finally(() => { pending.current = null; });
     return pending.current;
   }, []);
+  useEffect(() => { refreshRef.current = refresh; }, [refresh]);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
   useEffect(() => { void refresh(); const reload = () => { void refresh(); }; window.addEventListener("tracegrid-runtime-updated", reload); return () => window.removeEventListener("tracegrid-runtime-updated", reload); }, [refresh]);
   useEffect(() => { if (!conductorIsLive(activeConductorRun(state.registry))) return; const timer = setTimeout(() => { void refresh(); }, 3000); return () => clearTimeout(timer); }, [state.registry, refresh]);
   useEffect(()=>{setScope('active');},[state.registry.activeMissionId]);
