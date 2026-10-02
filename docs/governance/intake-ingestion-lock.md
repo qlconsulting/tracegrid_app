@@ -49,6 +49,8 @@ The lock also checks the native Conductor entry point, app-credit model selectio
 
 ## Approval ledger
 
+**2026-10-02 — Quintin, faster optimize and prompt:** “So what should we adjust per your recommendation?” A grounded optimize now uses the same server-computed readiness as prompt generation and skips the extra intake model review. An optimize whose objective or three cues are not grounded, and any request with an unanswered chat turn, still runs that review. The prompt generator’s output budget, compact request JSON, and credit-model cache live outside this lock. Native intake, human-edit precedence, generation recovery, and deferred learning are unchanged.
+
 **2026-10-02 — Quintin, tool exhaustion:** the request is recorded in `docs/governance/mission-specification-lock.md`. The shared conductor continues a mission when a selected tool cannot be called, excludes a source that fails validation, and records review objections instead of stopping. Native intake, human-edit precedence, generation recovery and deferred learning are unchanged. This records the shared-file fingerprint.
 
 **2026-10-01 — Quintin, mission-specific agent details:** the request is recorded in `docs/governance/mission-specification-lock.md`. The shared cognitive-run type and reservation now retain the mission agent's RAG snapshot for read-only current and historical inspection. Capture is limited to an assigned agent in the caller's saved mission; intake generations do not receive mission snapshots. This records the scoped shared-file fingerprint update. Native ingestion, human-edit precedence, recovery leases, deferred learning, execution permissions and all intake behavior remain unchanged.

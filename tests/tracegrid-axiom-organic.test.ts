@@ -8,7 +8,8 @@ import { conductorClients } from '../lib/tracegrid/conductor/clients';
 import { initialSpecification } from '../lib/tracegrid/conductor/specification-contract';
 import { localMissionInput } from '../lib/tracegrid/conductor/local-input';
 import type { CognitiveContext } from '../lib/tracegrid/conductor/service';
-import { generateAxiomPrompt } from '../lib/tracegrid/intake/axiom';
+import { AXIOM_PROMPT_TIMEOUT_MS, boundedPromptSource, generateAxiomPrompt } from '../lib/tracegrid/intake/axiom';
+import { ORGANIC_PROMPT_MAX_TOKENS, organicGenerationDeadline } from '../axiom-forge/app/api/ai/generation';
 import type { Mission } from '../lib/tracegrid/intelligence-types';
 import type { Qualification } from '../lib/tracegrid/intake/contracts';
 import type { GenerationContext } from '../lib/tracegrid/ai';
@@ -30,6 +31,23 @@ function walk(dir: string): string[] {
 function read(path: string) {
   return readFileSync(path, 'utf8');
 }
+
+test('prompt preparation keeps a fixed model budget for any intake size', () => {
+  assert.equal(organicGenerationDeadline(undefined), 90_000);
+  assert.equal(organicGenerationDeadline(50_000), 50_000);
+  assert.equal(organicGenerationDeadline(AXIOM_PROMPT_TIMEOUT_MS), 170_000);
+  assert.equal(ORGANIC_PROMPT_MAX_TOKENS, 4_500);
+  assert.equal(AXIOM_PROMPT_TIMEOUT_MS, 170_000);
+  const marker = 'OMITTED_SOURCE_PASSAGE';
+  const source = `${'begin '.repeat(800)}${marker}${' middle '.repeat(4000)}${' end '.repeat(800)}`;
+  const bounded = boundedPromptSource(source);
+  assert.ok(bounded.text.length <= 8_000);
+  assert.equal(bounded.text.includes(marker), false);
+  assert.match(bounded.text, /begin /);
+  assert.match(bounded.text, /end /);
+  assert.match(bounded.coverage, /Partial source coverage/);
+  assert.equal(boundedPromptSource('short source').text, 'short source');
+});
 
 test('only the prompt and agent generators are greenlit', () => {
   assert.deepEqual(Object.keys(ORGANIC_AXIOM_GREENLIGHT).sort(), ['agent', 'prompt']);
@@ -99,6 +117,7 @@ test('organic generators call Teable credit AI and not the Axiom Forge app', asy
     }
     const body = JSON.parse(String(init?.body));
     prompts.push(body.messages[0].content);
+    if (String(body.messages[0].content).includes('AxiomForge prompt architecture')) assert.equal(body.max_tokens, ORGANIC_PROMPT_MAX_TOKENS);
     const mode = String(body.messages[0].content).includes('AxiomForge agent architecture') ? 'agent' : 'prompt';
     const data = mode === 'agent'
       ? { system: 'Organic system for the assigned agent.', doctrine: 'Organic doctrine for this run only.', spec: 'Organic specification for this run only.' }
@@ -150,6 +169,31 @@ test('organic generators call Teable credit AI and not the Axiom Forge app', asy
       evidence: [],
     } as GenerationContext;
     const artifact = await generateAxiomPrompt(mission, qualification, context);
+    const foundation = `FOUNDATION_BODY_${'x'.repeat(40_000)}`;
+    const omitted = 'OMITTED_SOURCE_PASSAGE';
+    const longSource = `${'opening passage '.repeat(200)}${omitted}${'middle passage '.repeat(3000)}${' closing passage '.repeat(200)}`;
+    const heavy = {
+      ...mission,
+      supportingMaterial: longSource,
+      description: `${quote} Collect public reporting only.`,
+    } as Mission;
+    const heavyContext = {
+      ...context,
+      configuration: {
+        runArtifacts: { system: foundation, doctrine: foundation, spec: foundation },
+        lockedFoundation: { methodologyRag: foundation, documentDigests: { system: 'digest' } },
+        executionGovernance: { tools: foundation },
+      },
+    } as GenerationContext;
+    await generateAxiomPrompt(heavy, qualification, heavyContext);
+    const heavyPrompt = prompts.at(-1)!;
+    assert.ok(heavyPrompt.length < 80_000, `prompt request grew to ${heavyPrompt.length}`);
+    assert.equal(heavyPrompt.includes(foundation), false);
+    assert.equal(heavyPrompt.includes(omitted), false);
+    assert.match(heavyPrompt, /opening passage/);
+    assert.match(heavyPrompt, /closing passage/);
+    assert.match(heavyPrompt, /Examine coastal logistics/);
+    assert.match(heavyPrompt, /server-side/);
     assert.equal(artifact.model, 'credit-model');
     assert.match(artifact.master, /Organic master/);
     assert.match(artifact.task, /Organic execution/);
@@ -161,6 +205,7 @@ test('organic generators call Teable credit AI and not the Axiom Forge app', asy
     const selected=initialSpecification(quote);selected.identity.role='Human-selected Conductor';selected.reasoning.depth='Human-selected reasoning depth';
     const generated=await conductorClients.manualArtifacts!({phase:'define-conductor',signal:new AbortController().signal,runId:'manual-organic-test',mission,input:localMissionInput(mission),agent:{id:'a1',name:'Mission Conductor',role:'coordinator',task:'Lead the accepted mission'},agents:[],evidence:[],configuration:{privateFoundationBody:'PRIVATE_FOUNDATION_MUST_NOT_BE_COPIED'},review:context.review} as CognitiveContext,selected);
     assert.match(generated.system,/Organic system/);assert.equal(generated.model,'credit-model');const manualPrompt=prompts.at(-1)!;const manualState=JSON.parse(manualPrompt.split('STATE:\n')[1].split('\n\nReturn')[0]);for(const [key,value] of Object.entries(selected))assert.deepEqual(manualState[key],value);assert.equal(manualState.tracegridBinding.agentId,'a1');assert.equal(manualState.tracegridBinding.missionInput.missionRequest.text,mission.description);assert(manualState.tracegridBinding.intakeContextRule);assert.doesNotMatch(manualPrompt,/PRIVATE_FOUNDATION_MUST_NOT_BE_COPIED/);
+    assert.equal(urls.filter(url => url.endsWith('/models')).length, 1);
     for (const url of urls) {
       assert.equal(new URL(url).host, 'ai.example.test');
       assert.doesNotMatch(url, /teable\.app|sandbox\.teable|\/api\/beacon|\/api\/agents\/specifications|\/api\/ai$/);
