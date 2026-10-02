@@ -79,6 +79,27 @@ test('page isolation keeps the supplied address and removes every other address'
   assert.match(isolated, /\[link omitted\]/);
 });
 
+test('uploaded file ingestion uses Teable intelligence and does not call Qolaba', async () => {
+  process.env.TEABLE_AI_API_BASE_URL = 'https://teable-ai.test';
+  process.env.TEABLE_AI_API_KEY = 'teable-file-key';
+  process.env.QOLABA_API_KEY = 'controlled-key';
+  const urls: string[] = [];
+  globalThis.fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    urls.push(url);
+    if (url.endsWith('/models')) return Response.json({ models: [{ model: 'test-system-model', label: 'Teable system test model', isInstance: true }] });
+    assert.equal(url, 'https://teable-ai.test/v1/messages');
+    const body = JSON.parse(String(init?.body));
+    return Response.json({ id: 'test-message', type: 'message', role: 'assistant', model: 'test-system-model', content: [{ type: 'tool_use', id: 'test-tool', name: 'review_intake_source', input: accountedResult(body, review) }], stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+  };
+  const mission = { ...emptyMission, supportingMaterial: text, contentSource: { name: 'Apollo.pdf', text, kind: 'file' as const, mimeType: 'application/pdf', extractionMethod: 'document-text' as const, inputPurpose: 'source-material' as const } };
+  const result = await generateSourceReview(mission, context);
+  assert.equal(result.descriptors.what?.value, 'Apollo 11');
+  assert.equal(urls.some(url => url.includes('qolaba')), false);
+  assert.equal(urls.some(url => url === 'https://teable-ai.test/v1/messages'), true);
+  assert.doesNotMatch(JSON.stringify(result), /teable-file-key/);
+});
+
 test('mission planning still uses the Teable credit model', async () => {
   process.env.TEABLE_AI_API_BASE_URL = 'https://teable-ai.test';
   process.env.TEABLE_AI_API_KEY = 'teable-test-key';
