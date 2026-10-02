@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { translateRequestSchema, type TranslateRequest, type TranslateResult } from './contract';
 
@@ -13,11 +14,11 @@ export async function translateText(input: TranslateRequest, key = process.env.G
   if (!key?.trim()) throw new RuntimeFailure('not_configured', 'TraceGrid translation is not configured. Ask an administrator to enable it.', 503);
   const signal = AbortSignal.timeout(20_000);
   try {
-    const response = await fetch('https://translation.googleapis.com/language/translate/v2', {
+    const response = await withApiCoordination('google-translate', 'translate', () => fetch('https://translation.googleapis.com/language/translate/v2', {
       method: 'POST', headers: { 'X-Goog-Api-Key': key, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ q: request.text, target: request.targetLanguage, format: 'text', ...(request.sourceLanguage === 'auto' ? {} : { source: request.sourceLanguage }) }),
       cache: 'no-store', redirect: 'error', signal,
-    });
+    }));
     if (response.status === 429) throw new RuntimeFailure('task_busy', 'The translation service is busy. Try again shortly.', 429);
     if (response.status === 401 || response.status === 403) throw new RuntimeFailure('provider_error', 'The translation service rejected TraceGrid’s access. An administrator must check the translation key and billing.', 502);
     if (response.status === 400) throw new RuntimeFailure('invalid_arguments', 'The translation service could not use this language pair or text. Check your selection.', 400);

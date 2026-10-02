@@ -2,6 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Tool } from '@anthropic-ai/sdk/resources/messages';
 import { z } from 'zod';
+import { intelligenceClient, withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { iirAssistantReplySchema, type IirAssistantReply, type IirChatRequest } from './contract';
 import { IIR_CREDIBILITY, IIR_FIELDS, IIR_RELIABILITY } from './template';
@@ -45,7 +46,7 @@ const unavailable = () => new RuntimeFailure('unavailable', 'The report assistan
 
 /** The app's Teable-credit instance model; BYOK models are not used. */
 async function instanceModel(baseURL: string, apiKey: string) {
-  const response = await fetch(`${baseURL}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const response = await withApiCoordination('tracegrid-intelligence', 'list-models', () => fetch(`${baseURL}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', signal: AbortSignal.timeout(15000) })).catch(() => null);
   if (!response?.ok) throw unavailable();
   const parsed = modelList.safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw unavailable();
@@ -61,7 +62,7 @@ export async function draftIntelligenceReport(input: IirChatRequest): Promise<Ii
   const baseURL = process.env.TEABLE_AI_API_BASE_URL?.trim().replace(/\/$/, ''), apiKey = process.env.TEABLE_AI_API_KEY?.trim();
   if (!baseURL || !apiKey) throw unavailable();
   const model = await instanceModel(baseURL, apiKey);
-  const client = new Anthropic({ baseURL, apiKey, maxRetries: 0, timeout: 50000 });
+  const client = intelligenceClient(baseURL, apiKey, 50000);
   let message;
   try {
     message = await client.messages.create({

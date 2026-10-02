@@ -18,6 +18,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { getCreditModel } from '../ai';
+import { intelligenceClient } from '../runtime/api-call';
 import { RuntimeFailure } from '../runtime/contracts';
 import { LEARNING_DEFERRAL } from '../runtime/learning';
 import { sanitize } from '../runtime/sanitize';
@@ -104,7 +105,7 @@ export const conductorClients:ConductorClients={
     if(!context.review.reviewedAt&&!learningDeferred)throw new RuntimeFailure('learning_unavailable','The cognitive stage requires its mandatory learning review.',409);
     if(!context.configuration.runArtifacts)throw new RuntimeFailure('permission_denied','The selected agent has no applied per-run AxiomForge definition.',403);
     const model=await getCreditModel();context.signal.throwIfAborted();
-    const client=new Anthropic({baseURL:process.env.TEABLE_AI_API_BASE_URL,apiKey:process.env.TEABLE_AI_API_KEY,maxRetries:0,timeout:60000});
+    const client=intelligenceClient(process.env.TEABLE_AI_API_BASE_URL,process.env.TEABLE_AI_API_KEY,60000);
     const mediaContext=await missionMediaContext({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task,payload});
     const sourceReferenceContext=await missionSourceReference({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task,sourceScope:context.input.missionRequest.searchScope});
     const countryPmesiiContext=await missionCountryPmesii({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task});

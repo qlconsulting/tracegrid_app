@@ -11,12 +11,13 @@ export function useDashboardStream(){
   let disposed=false,timer;const controller=new AbortController();
   async function load(){
    if(document.visibilityState==='hidden'){timer=setTimeout(load,5000);return;}
+   let delay=5000;
    try{
     const response=await fetch('/api/dashboard',{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
-    const data=await response.json();if(!response.ok)throw Error('Unavailable');
+    const data=await response.json();if(!response.ok){if(response.status===429||response.status===503)delay=15000;throw Error('Unavailable');}
     if(!disposed)setState({data,error:'',loading:false});
    }catch{if(!disposed)setState({data:null,error:'Current mission data is unavailable. Values will return when the connection recovers.',loading:false});}
-   finally{if(!disposed)timer=setTimeout(load,5000);}
+   finally{if(!disposed)timer=setTimeout(load,delay);}
   }
   setState({data:null,error:'',loading:true});void load();
   return()=>{disposed=true;clearTimeout(timer);controller.abort();};

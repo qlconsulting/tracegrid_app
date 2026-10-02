@@ -1,5 +1,6 @@
 export const AUTHENTICATION_REQUIRED_EVENT = 'tracegrid-authentication-required';
 export const SESSION_REQUIRED_MESSAGE = 'Your sign-in has expired or is unavailable. Download your local draft before signing in again. A new sign-in opens a blank workspace.';
+export const isStorageRateLimitMessage = (message: string) => /HTTP 429/.test(message) || message.includes('NoCodeBackend journal storage is not available');
 
 type ErrorDetails = { code?: string; recovery?: unknown };
 export class ApiResponseError extends Error {

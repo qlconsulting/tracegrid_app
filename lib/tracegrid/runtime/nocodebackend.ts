@@ -55,6 +55,16 @@ export function createNocodebackendClient(config: NocodebackendConfiguration, op
     }
   }
   const unavailable = (status: number) => status === 0 || status === 401 || status === 403 || status >= 502;
+  async function readRows(table: string, filters: Record<string, string>, read: { fresh?: boolean; limit?: number; page?: number; sort?: string; order?: 'asc' | 'desc' } = {}): Promise<{ ok: true; rows: NocodebackendRow[] } | { ok: false; status: number; error: string }> {
+    const query: Record<string, string> = { ...filters, limit: String(read.limit ?? 100) };
+    if (read.page && read.page > 1) query.page = String(read.page);
+    if (read.sort) query.sort = read.sort;
+    if (read.order) query.order = read.order;
+    if (read.fresh) query['id[gt]'] = String(-1 - Math.floor(Math.random() * 2_000_000_000));
+    const { status, body } = await call('GET', `read/${table}`, undefined, query);
+    if (status === 200 && Array.isArray(body?.data)) return { ok: true, rows: (body.data as NocodebackendRow[]).filter(row => Number.isInteger(row?.id)) };
+    return { ok: false, status, error: typeof body?.error === 'string' ? body.error : '' };
+  }
   return {
     instance: config.instance,
     async create(table: string, record: Record<string, unknown>): Promise<NocodebackendWrite> {
@@ -74,12 +84,10 @@ export function createNocodebackendClient(config: NocodebackendConfiguration, op
       if (/foreign key constraint fails/i.test(error)) return { ok: false, reason: 'missing_parent' };
       return { ok: false, reason: unavailable(status) ? 'unavailable' : 'rejected' };
     },
-    async rows(table: string, filters: Record<string, string>, read: { fresh?: boolean; limit?: number } = {}): Promise<NocodebackendRow[] | null> {
-      const query: Record<string, string> = { ...filters, limit: String(read.limit ?? 100) };
-      if (read.fresh) query['id[gt]'] = String(-1 - Math.floor(Math.random() * 2_000_000_000));
-      const { status, body } = await call('GET', `read/${table}`, undefined, query);
-      if (status !== 200 || !Array.isArray(body?.data)) return null;
-      return (body.data as NocodebackendRow[]).filter(row => Number.isInteger(row?.id));
+    readRows,
+    async rows(table: string, filters: Record<string, string>, read: { fresh?: boolean; limit?: number; page?: number; sort?: string; order?: 'asc' | 'desc' } = {}): Promise<NocodebackendRow[] | null> {
+      const result = await readRows(table, filters, read);
+      return result.ok ? result.rows : null;
     },
     async update(table: string, id: number, patch: Record<string, unknown>): Promise<boolean> {
       return (await call('PUT', `update/${table}/${id}`, patch)).status === 200;
