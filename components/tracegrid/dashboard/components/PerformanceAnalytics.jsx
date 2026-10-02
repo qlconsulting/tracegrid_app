@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import ReactECharts from 'echarts-for-react';
 import * as FiIcons from '../common/icons';
 import SafeIcon from '../common/SafeIcon';
@@ -125,4 +125,4 @@ function PerformanceAnalytics({
       </div>
     </Panel>;
 }
-export default PerformanceAnalytics;
+export default memo(PerformanceAnalytics);

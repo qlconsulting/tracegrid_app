@@ -1,18 +1,20 @@
 'use client';
 import {useState} from 'react';
+import dynamic from 'next/dynamic';
 import { dashboardStyles } from './styles';
 import { useDashboardAnimations } from './useDashboardAnimations';
 import MissionProfile from './components/MissionProfile';
-import PerformanceAnalytics from './components/PerformanceAnalytics';
 import AgentGrid from './components/AgentGrid';
 import TaskFilters from './components/TaskFilters';
 import TelemetryAlertRules from './components/TelemetryAlertRules';
-import IntelligenceMap from './components/IntelligenceMap';
 import LiveFeed from './components/LiveFeed';
 import MissionTimeline from './components/MissionTimeline';
 import { useDashboardStream } from './data/useDashboardStream';
 import {RefreshCw,Radio} from 'lucide-react';
 import {TraceGridMark} from '@/components/tracegrid/brand';
+const panelFallback=className=>function DashboardPanelFallback(){return <div className={className} aria-hidden="true"/>;};
+const PerformanceAnalytics=dynamic(()=>import('./components/PerformanceAnalytics'),{ssr:false,loading:panelFallback('performance-panel')});
+const IntelligenceMap=dynamic(()=>import('./components/IntelligenceMap'),{ssr:false,loading:panelFallback('map-panel')});
 function App(){
  const dashboard=useDashboardStream(),animationRoot=useDashboardAnimations();
  const [filters,setFilters]=useState(['task','evidence','agent']);

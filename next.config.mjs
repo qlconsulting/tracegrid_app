@@ -28,6 +28,9 @@ const nextConfig = {
   logging: {
     browserToTerminal: 'error',
   },
+  experimental: {
+    optimizePackageImports: ['echarts', 'echarts-for-react', 'framer-motion', 'react-globe.gl', 'three'],
+  },
   env: {
     NEXT_PUBLIC_TEABLE_PREVIEW: previewBuild ? '1' : '0',
   },

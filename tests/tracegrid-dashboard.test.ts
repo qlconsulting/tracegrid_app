@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {dashboardSnapshot,currentDashboardRun} from '../lib/tracegrid/dashboard/projection';
 import {createDashboardHandler} from '../lib/tracegrid/dashboard/handler';
+import {dashboardPollDelay} from '../lib/tracegrid/dashboard/poll';
 import type {Identity} from '../lib/tracegrid/runtime/contracts';
 import type {RuntimeState} from '../lib/tracegrid/runtime/persistence-types';
 import {dashboardFixture as fixture,dashboardNow as now} from './dashboard-fixtures';
@@ -37,4 +38,22 @@ test('read-only endpoint authenticates, skips completion reads for blank session
  state.workspace.activeMissionId=null;response=await handler(request);assert.equal((await response.json()).mission,null);assert.equal(reads,1);
  deps.authenticate=async()=>null;assert.equal((await handler(request)).status,401);assert.equal(heads,2);
  deps.authenticate=async()=>actor;deps.snapshot=async()=>{throw Error('DO_NOT_EXPOSE');};response=await handler(request);assert.equal(response.status,503);assert(!JSON.stringify(await response.json()).includes('DO_NOT_EXPOSE'));
+});
+test('an unchanged journal revision does not reread the mission projection or its completion history',async()=>{
+ const {actor,state,completion}=fixture();let snapshots=0,reads=0,revisions=0;
+ const handler=createDashboardHandler({authenticate:async()=>actor,snapshot:async()=>{snapshots++;return state;},completions:async()=>{reads++;return [completion];},revision:async()=>{revisions++;return 4;}});
+ const same=await handler(new Request('https://tracegrid.test/api/dashboard',{headers:{'If-None-Match':'"4"'}}));
+ assert.equal(same.status,304);assert.equal(same.headers.get('etag'),'"4"');assert.equal(snapshots,0);assert.equal(reads,0);assert.equal(revisions,1);
+ const changed=await handler(new Request('https://tracegrid.test/api/dashboard',{headers:{'If-None-Match':'"3"'}}));
+ assert.equal(changed.status,200);assert.equal(changed.headers.get('etag'),'"4"');assert.equal((await changed.json()).mission.id,'run-current');assert.equal(snapshots,1);assert.equal(reads,1);assert.equal(revisions,2);
+});
+test('completion history waits until the current run has collection tasks',async()=>{
+ const {actor,state}=fixture();state.tasks[0].purpose='source-retrieval';let reads=0;
+ const handler=createDashboardHandler({authenticate:async()=>actor,snapshot:async()=>state,completions:async()=>{reads++;return [];}});
+ const body=await (await handler(new Request('https://tracegrid.test/api/dashboard'))).json();
+ assert.equal(body.mission.id,'run-current');assert.equal(body.mission.metrics[3].value,'0');assert.equal(body.mission.metrics[1].value,'0');assert.equal(reads,0);
+});
+test('dashboard polling follows mission activity without stacking storage failures',()=>{
+ assert.equal(dashboardPollDelay('collecting',false),2000);assert.equal(dashboardPollDelay('planning',false),5000);
+ assert.equal(dashboardPollDelay('collecting',true),15000);assert.equal(dashboardPollDelay('collecting',false,503),15000);assert.equal(dashboardPollDelay('collecting',false,429),15000);
 });

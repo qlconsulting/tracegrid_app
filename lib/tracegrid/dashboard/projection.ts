@@ -17,6 +17,11 @@ export function currentDashboardRun(state:RuntimeState,actor:Identity){
  const caller=traceGridCaller(actor);
  return state.conductorRuns?.find(record=>record.run.id===state.workspace.activeMissionId&&record.workspaceSessionId===actor.workspaceSessionId&&record.caller.subject===caller.subject&&record.caller.appId===caller.appId&&record.caller.baseId===caller.baseId&&!record.lifecycle?.ended)??null;
 }
+/** Completion history is joined only onto this run's collection tasks. Other phases do not need that scan. */
+export function dashboardNeedsCompletions(state:RuntimeState,actor:Identity){
+ const record=currentDashboardRun(state,actor);if(!record)return false;
+ return state.tasks.some(task=>task.missionId===record.run.id&&task.purpose==='collection'&&record.taskIds.includes(task.id));
+}
 export function emptyDashboard(){return {
  mission:null as null|{id:string;code:string;name:string;description:string;conductor:string;phase:string;status:string;timeRange:string;region:string;language:string;entityTypesAssessed:string;metrics:{label:string;value:string;suffix:string;trend:string}[]},
  observedAt:null as string|null,performanceSeries:[] as {time:string;value:number}[],collected24h:0,sourceCount:0,sourceCategories:0,

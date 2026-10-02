@@ -22,7 +22,7 @@ export function RuntimeRegistryProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => {
     if (pending.current) return pending.current;
     pending.current = (async () => {
-      setState(current => ({ ...current, loading: true }));
+      setState(current => current.readiness ? current : { ...current, loading: true });
       try {
         const response = await fetch("/api/runtime?view=registry", { cache: "no-store" });
         const result = await readApiJson(response, 'The durable runtime registry could not be loaded.');
