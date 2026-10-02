@@ -24,7 +24,7 @@ export function AuthorizationTagline() {
   }, []);
 
   return (
-    <p className="pointer-events-none absolute inset-x-0 top-full mt-6 text-center font-mono text-[11px] tracking-[0.04em] text-[#8b5cf6] drop-shadow-[0_0_10px_rgba(139,92,246,0.45)] sm:text-[13px]">
+    <p className="pointer-events-none absolute inset-x-0 top-[max(calc(100%+3rem),calc(50%+36svh+1.5rem))] text-center font-mono text-[11px] tracking-[0.04em] text-[#8b5cf6] drop-shadow-[0_0_10px_rgba(139,92,246,0.45)] sm:text-[13px] min-[900px]:top-[max(calc(100%+3rem),calc(50%+50svh+1.5rem))]">
       <span className="sr-only">{TAGLINE}</span>
       <span aria-hidden="true" className="hidden motion-reduce:inline">{TAGLINE}</span>
       <span aria-hidden="true" className="relative inline-block whitespace-nowrap motion-reduce:hidden">
