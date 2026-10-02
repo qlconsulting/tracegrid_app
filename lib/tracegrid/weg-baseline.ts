@@ -3,8 +3,8 @@ import registry from '../../data/reference/weg_baseline.json';
 /** Offline CIA handbook index. Foundational identification data, not the sole source of truth. */
 export const WEG_REGISTRY_PATH = 'data/reference/weg_baseline.json' as const;
 
-export const WEG_BASELINE_DIRECTIVE = `## BASELINE TECHNICAL ANALYSIS COGNITIVE MATRIX (CIA WEG)
-You are hardwired with the baseline CIA Weapons and Equipment Guide index. In preparation for all assigned mission tasks, intelligence briefs, or tool executions, you must consult this memory registry (\`data/reference/weg_baseline.json\`) to verify military system variants, calibers, operating ranges, and tracking profiles before generating an analytical output.
+export const WEG_BASELINE_DIRECTIVE = `## BASELINE TECHNICAL ANALYSIS COGNITIVE MATRIX (TraceGrid WEG)
+You are hardwired with the TraceGrid weapons and equipment reference index. In preparation for all assigned mission tasks, intelligence briefs, or tool executions, you must consult this memory registry (\`data/reference/weg_baseline.json\`) to verify military system variants, calibers, operating ranges, and tracking profiles before generating an analytical output.
 
 Do not invent a mechanical specification. Every weapon variant placed in a country PMESII Military or Infrastructure cell or in a mission log must cite the registry key and page in data/reference/weg_baseline.json. If the registry does not state a figure, say so. This index is foundational reference, not the sole source of truth.`;
 

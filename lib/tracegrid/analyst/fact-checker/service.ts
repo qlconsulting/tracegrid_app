@@ -23,7 +23,7 @@ const https = (value?: string) => { try { return value && new URL(value).protoco
 
 /** Google Fact Check Tools claim search. The key travels only in the X-Goog-Api-Key header. */
 export async function searchFactChecks(input: FactCheckSearch, key = process.env.GOOGLE_FACT_CHECK_TOOLS_KEY || process.env.GOOGLE_FACT_CHECK_API_KEY): Promise<FactCheckResult> {
-  if (!key) throw new RuntimeFailure('not_configured', 'The fact-check service is not configured for this deployment. An administrator must add GOOGLE_FACT_CHECK_TOOLS_KEY.', 503);
+  if (!key) throw new RuntimeFailure('not_configured', 'TraceGrid fact checking is not configured. Ask an administrator to enable it.', 503);
   const url = new URL(ENDPOINT);
   url.searchParams.set('query', input.query);
   url.searchParams.set('pageSize', '20');

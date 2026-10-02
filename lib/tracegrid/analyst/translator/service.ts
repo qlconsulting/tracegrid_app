@@ -10,7 +10,7 @@ const responseSchema = z.object({ data: z.object({ translations: z.array(z.objec
 /** One plain-text request; no retries, key in a header only, original preserved verbatim. */
 export async function translateText(input: TranslateRequest, key = process.env.GOOGLE_TRANSLATE_API_KEY): Promise<TranslateResult> {
   const request = translateRequestSchema.parse(input);
-  if (!key?.trim()) throw new RuntimeFailure('not_configured', 'An administrator must add GOOGLE_TRANSLATE_API_KEY.', 503);
+  if (!key?.trim()) throw new RuntimeFailure('not_configured', 'TraceGrid translation is not configured. Ask an administrator to enable it.', 503);
   const signal = AbortSignal.timeout(20_000);
   try {
     const response = await fetch('https://translation.googleapis.com/language/translate/v2', {

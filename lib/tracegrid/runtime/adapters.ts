@@ -257,10 +257,10 @@ export function createAdapters(options: {
       }
       if (connection.credential.kind === 'worker' && connection.credential.provider === NATIVE_FACT_CHECK.providerId) {
         const search = tools.find(tool => tool.connectionId === connection.id && tool.available && tool.remoteName === NATIVE_FACT_CHECK.remoteName);
-        if (!search) throw new RuntimeFailure('tool_unavailable', 'Register the reviewed Google Fact Check claim search before checking this connection.');
+        if (!search) throw new RuntimeFailure('tool_unavailable', 'Register the reviewed TraceGrid Fact Check search before checking this connection.');
         try { await apiCall(connection, search, { ...NATIVE_FACT_CHECK_PROBE }); } catch (error) {
           // The probe's arguments are fixed and valid, so Google's HTTP 400 here is its answer to an invalid key (API_KEY_INVALID).
-          if (error instanceof RuntimeFailure && error.code === 'provider_error' && /HTTP 400\.$/.test(error.message)) throw new RuntimeFailure('authentication_required', 'Google rejected the app-granted GOOGLE_FACT_CHECK_TOOLS_KEY as invalid. Replace the Teable secret.', 401, error.externalRequestReference);
+          if (error instanceof RuntimeFailure && error.code === 'provider_error' && /HTTP 400\.$/.test(error.message)) throw new RuntimeFailure('authentication_required', 'The TraceGrid fact-check connection rejected its configured credential. Ask an administrator to update it.', 401, error.externalRequestReference);
           throw error;
         }
         return { tools };

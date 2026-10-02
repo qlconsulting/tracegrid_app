@@ -62,8 +62,8 @@ const agents = (ids: string[], disabled: string[] = []) => ids.map(id => ({ id, 
 test('the native module declares the owner\'s Mission Tool Map entry and keeps its key-boundary policy at the head of the file', () => {
   assert.deepEqual({ ...NATIVE_FACT_CHECK }, {
     providerId: 'google-fact-check-api', key: 'native:google_fact_check', toolId: 'tool_native_gfactcheck_09282026_info_integrity', remoteName: 'fact_check:search_claims',
-    title: 'Google Fact Check API (Native)', provider: 'native_platform',
-    capability: 'Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem.',
+    title: 'TraceGrid Fact Check', provider: 'native_platform',
+    capability: 'Finds published fact checks and reported ratings, retaining each claim, publisher and source link for review.',
   });
   const source = readFileSync('lib/tracegrid/native-fact-check.ts', 'utf8');
   assert.ok(source.startsWith('/**\n * @file native-fact-check.ts\n'), 'the policy block opens the file');
@@ -78,11 +78,11 @@ test('the native module declares the owner\'s Mission Tool Map entry and keeps i
 
 test('the claim search is a reviewed read-only GET whose only inputs are the four search parameters', () => {
   const provider = providerDefinition('google-fact-check-api')!;
-  assert.deepEqual([provider.name, provider.kind, provider.endpoint, provider.credentialKey, provider.agentIds], ['Google Fact Check API (Native)', 'api', ENDPOINT, 'GOOGLE_FACT_CHECK_TOOLS_KEY', ['a3', 'a8']]);
+  assert.deepEqual([provider.name, provider.kind, provider.endpoint, provider.credentialKey, provider.agentIds], ['TraceGrid Fact Check', 'api', ENDPOINT, 'GOOGLE_FACT_CHECK_TOOLS_KEY', ['a3', 'a8']]);
   assert.deepEqual(directProviderAuth('google-fact-check-api'), { alias: 'GOOGLE_FACT_CHECK_TOOLS_KEY', header: 'X-Goog-Api-Key' });
   assert.deepEqual(classifyGrantedSecrets(['GOOGLE_FACT_CHECK_TOOLS_KEY']), { providerIds: ['google-fact-check-api'], unmapped: [] });
   assert.equal(providerApiTools('google-fact-check-api').length, 1);
-  assert.deepEqual([declared.id, declared.remoteName, declared.title, declared.effect, declared.approvedForHarmlessTest], ['tool_native_gfactcheck_09282026_info_integrity', 'fact_check:search_claims', 'Google Fact Check API (Native)', 'read', false]);
+  assert.deepEqual([declared.id, declared.remoteName, declared.title, declared.effect, declared.approvedForHarmlessTest], ['tool_native_gfactcheck_09282026_info_integrity', 'fact_check:search_claims', 'TraceGrid Fact Check', 'read', false]);
   assert.deepEqual(declared.api, { method: 'GET', path: '/v1alpha1/claims:search', queryKeys: ['query', 'reviewPublisher', 'maxAgeDays', 'languageCode'], queryNames: { reviewPublisher: 'reviewPublisherSiteFilter' }, sendJsonBody: false });
   assert.deepEqual(Object.keys(declared.inputSchema.properties as object), ['query', 'reviewPublisher', 'maxAgeDays', 'languageCode']);
   assert.equal(declared.inputSchema.additionalProperties, false);
@@ -138,7 +138,7 @@ test('the connection check is one free search with fixed arguments, and a refuse
   assert.deepEqual(calls.map(call => call.url), [`${SEARCH}?query=fact+check`]);
   assert.equal(sent(calls[0], 'X-Goog-Api-Key'), secret);
   const invalidKey = () => Response.json({ error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } }, { status: 400 });
-  await assert.rejects(() => adapters([], invalidKey).api.check(connection(), [tool]), (error: Error & { code?: string }) => error.code === 'authentication_required' && /GOOGLE_FACT_CHECK_TOOLS_KEY as invalid/.test(error.message) && !error.message.includes(secret));
+  await assert.rejects(() => adapters([], invalidKey).api.check(connection(), [tool]), (error: Error & { code?: string }) => error.code === 'authentication_required' && /TraceGrid fact-check connection rejected its configured credential/.test(error.message) && !error.message.includes(secret));
   await assert.rejects(() => adapters([], () => new Response(null, { status: 403 })).api.check(connection(), [tool]), { code: 'authentication_required' });
   await assert.rejects(() => adapters([], () => new Response(null, { status: 503 })).api.check(connection(), [tool]), { code: 'provider_error' });
   await assert.rejects(() => adapters([]).api.check(connection(), []), { code: 'tool_unavailable' });
@@ -185,11 +185,11 @@ test('the Mission Tool Map row carries the declared entry, planned until the con
   const state = (overrides: Partial<RuntimeState> = {}) => ({ agents: agents(['a1', 'a2', 'a3', 'a6', 'a8', 'a12']), connections: [connection(CHECKED)], tools: [tool], grants: [], ...overrides }) as unknown as RuntimeState;
   const [planned] = nativeMapRows(state({ connections: [], tools: [] }));
   assert.deepEqual({ ...planned, capability: planned.capability.split(' Planned: ')[0] }, {
-    key: 'native:google_fact_check', toolId: 'tool_native_gfactcheck_09282026_info_integrity', connectionId: '', name: 'Google Fact Check API (Native)', provider: 'native_platform', remoteName: 'fact_check:search_claims', effect: 'read',
+    key: 'native:google_fact_check', toolId: 'tool_native_gfactcheck_09282026_info_integrity', connectionId: '', name: 'TraceGrid Fact Check', provider: 'native_platform', remoteName: 'fact_check:search_claims', effect: 'read',
     agentIds: ['a3', 'a8'], capability: NATIVE_FACT_CHECK.capability, parameters: 'query, reviewPublisher, maxAgeDays, languageCode', renderable: false, abstractCategory: 'INFORMATION_INTEGRITY',
     sourceScope: ['us-media', 'foreign-media'], sourceReach: 'direct',
   });
-  assert.match(planned.capability, / Planned: an administrator adds Google Fact Check API \(Native\) under Integrations and tests the connection\./);
+  assert.match(planned.capability, / Planned: an administrator adds TraceGrid Fact Check under Integrations and tests the connection\./);
   const [live] = nativeMapRows(state());
   assert.deepEqual(live, { ...planned, connectionId: 'provider_google-fact-check-api', capability: NATIVE_FACT_CHECK.capability, renderable: true });
   assert.equal(nativeMapRows(state({ connections: [connection({ ...CHECKED, health: 'Authentication required' })] }))[0].renderable, false);

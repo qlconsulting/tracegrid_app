@@ -2,7 +2,7 @@ import { AUTHORIZED_EMAIL, chosenAdministratorEmail } from './access-policy';
 import type { Identity } from './runtime/contracts';
 
 export const OAUTH_ERROR_MESSAGES = {
-  oauth_account_mismatch: 'The selected Google account is not enabled for TraceGrid. Choose an enabled account, or use an email verification code if your listed address is a Google Workspace alias.',
+  oauth_account_mismatch: 'The selected account is not enabled for TraceGrid. Choose an enabled account, or use an email verification code if your listed address is an email alias.',
   oauth_access_denied: 'This account is not enabled for TraceGrid. Contact the app owner to review access.',
   oauth_session_invalid: 'Your sign-in could not be confirmed. Please try again, or use an email verification code.',
 } as const;

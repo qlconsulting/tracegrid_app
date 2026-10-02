@@ -25,6 +25,7 @@ const live = process.env.ANALYST_LIVE_AI === '1';
     const open = async (path, label, heading) => {
       await page.goto(origin + path);
       await page.getByRole('heading', { name: heading, level: 1 }).waitFor();
+      assert.doesNotMatch(await page.locator('main header').innerText(), /\b(?:CIA|Google)\b/i, 'analyst feature copy uses TraceGrid branding');
       const group = page.getByRole('navigation', { name: 'TraceGrid' }).getByRole('group', { name: 'Analyst Workspace' });
       assert.equal(await group.getByRole('link', { name: label, exact: true }).getAttribute('aria-current'), 'page', `${label} is current`);
     };
@@ -76,7 +77,7 @@ const live = process.env.ANALYST_LIVE_AI === '1';
     assert.match(preview, /TEXT:\n1\. /);
     await page.screenshot({ path: `${outputs}/analyst-intelligence-report.png`, fullPage: true });
     if (!live) await page.unroute('**/api/analyst/intelligence-report');
-    console.log(`PASS IIR: chat filled the CIA-format fields (${live ? 'live app-credit AI' : 'controlled reply'}) and the unclassified preview`);
+    console.log(`PASS IIR: chat filled the TraceGrid report fields (${live ? 'live app-credit AI' : 'controlled reply'}) and the unclassified preview`);
 
     const fixtures = [
       { path: '/analyst/translator', label: 'Translator', fill: async () => page.getByLabel('Source text').fill('  El puerto reabrirá el 1 de octubre.\n'), button: 'Translate', region: 'Translation', result: { original: '  El puerto reabrirá el 1 de octubre.\n', translatedText: '  The port will reopen on October 1.\n', sourceLanguage: 'auto', detectedSourceLanguage: 'es', targetLanguage: 'en', provider: 'google-translate' } },

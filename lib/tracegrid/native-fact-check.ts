@@ -42,9 +42,9 @@ export const NATIVE_FACT_CHECK = {
   key: 'native:google_fact_check',
   toolId: 'tool_native_gfactcheck_09282026_info_integrity',
   remoteName: 'fact_check:search_claims',
-  title: 'Google Fact Check API (Native)',
+  title: 'TraceGrid Fact Check',
   provider: 'native_platform',
-  capability: 'Programmatically queries global cross-referenced verification items and truth verdicts using the Google Fact Check Explorer ecosystem.',
+  capability: 'Finds published fact checks and reported ratings, retaining each claim, publisher and source link for review.',
 } as const;
 
 /** TraceGrid's native tools. Each keeps one static Mission Tool Map row under its `native:` key, connected or not. */

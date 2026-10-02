@@ -80,7 +80,7 @@ export function IntelligenceReport() {
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace</p>
           <h1 className="mt-2 text-2xl font-bold text-white">Intelligence Information Report</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-400">Draft an IIR in the CIA information report format by describing what you are reporting. Unclassified, open-source information only; the report is marked as unevaluated information.</p>
+          <p className="mt-1 max-w-3xl text-sm text-slate-400">Create a TraceGrid Intelligence Information Report by describing what you are reporting. Unclassified, open-source information only; the report is marked as unevaluated information.</p>
         </div>
         <button type="button" onClick={reset} className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:text-white"><RotateCcw className="h-4 w-4" />New report</button>
       </header>

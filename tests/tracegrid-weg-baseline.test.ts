@@ -28,7 +28,7 @@ test('the WEG index cites identification data and does not carry warhead-employm
 });
 
 test('the Technical Analysis agent is told to consult the WEG registry before it writes', () => {
-  assert.match(agentCapabilities.a10, /## BASELINE TECHNICAL ANALYSIS COGNITIVE MATRIX \(CIA WEG\)/);
+  assert.match(agentCapabilities.a10, /## BASELINE TECHNICAL ANALYSIS COGNITIVE MATRIX \(TraceGrid WEG\)/);
   assert.match(agentCapabilities.a10, /data\/reference\/weg_baseline\.json/);
   assert.equal(executionGuidance('a10').role.includes(WEG_BASELINE_DIRECTIVE), true);
   const row = nativeWegRows()[0];

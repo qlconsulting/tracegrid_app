@@ -1,5 +1,5 @@
 /**
- * Intelligence Information Report (IIR) in the CIA information report format:
+ * Intelligence Information Report (IIR) in the TraceGrid report format:
  * report heading, country, subject, date of information, place and date
  * acquired, source, summary, numbered text and field comment, carried under
  * an "unevaluated information" caveat. TraceGrid handles unclassified,
