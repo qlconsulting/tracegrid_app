@@ -4,7 +4,7 @@ Only the owner-chosen, enabled TraceGrid administrator may authorize changes to 
 
 ## Protected behavior
 
-- Intake uses Teable native scraping for supported single public pages, bounded built-in reading for uncovered pages, local readable-document extraction, and Teable system-model AI credits. No BYOK fallback.
+- Intake uses Teable native scraping for supported single public pages, bounded built-in reading for uncovered pages, and local readable-document extraction. Source review, request review, and cue preview use the intake Qolaba chat credential and do not call Teable intelligence. A source review of one public URL may open only that page. Quotes still have to appear in the extracted source text. Prompt generation and mission execution stay on Teable system-model credits. No other bring-your-own-key fallback.
 - Intake cannot depend on MCP health, catalog discovery, credentials, grants or tool dispatch. MCPs belong to approved mission execution. Historical MCP retrieval receipts remain readable without replay.
 - Native scraping accepts one exact public URL and at most one billed record. No discovery modes, follow-up pages, account sessions or caller-supplied headers. Address checks precede submission; unreadable, mismatched or metadata-only results are rejected.
 - A durable reservation precedes a native trigger. Save the returned snapshot ID and poll that snapshot only. Unknown submissions are never retriggered. Accept documented snapshot identifiers without inventing an `s_`-only format restriction.
@@ -48,6 +48,8 @@ The approval fingerprint in `tests/tracegrid-intake-ingestion-lock.test.ts` cove
 The lock also checks the native Conductor entry point, app-credit model selection, cancellation signal wiring, CI execution and CODEOWNERS. Changes to the lock test, governance rules and workflows also require owner approval. Required CODEOWNER reviews and required CI checks must be enabled on GitHub's default branch for merge enforcement; their current remote configuration has not been verified through the managed app link.
 
 ## Approval ledger
+
+**2026-10-02 — Quintin, Qolaba intake and URL page reading:** “Also, I approve teh Qolaba switch for intake,” with the URL Content note for ingestion analysis. Source review, request review, and cue preview call Qolaba chat completions instead of Teable intelligence. URL ingestion analysis of one supplied public page may use intake page reading on `google/gemini-2.5-flash`; every other intake reading disables provider page and web tools. Other addresses in that prompt are omitted so only the supplied page can be opened. Returned quotes still have to match the extracted source text. Prompt, optimize, and mission execution stay on Teable. Native scraping, human-edit precedence, generation recovery, and deferred learning are unchanged.
 
 **2026-10-02 — Quintin, intelligence credential and quoted intake:** the request is recorded in `docs/governance/intake-gates-lock.md`. When the intelligence credential is rejected or the model catalog cannot start, source review, request review and cue preview finish from quoted local text and are not reused, so the next attempt calls the model again. Prompt and optimize stay blocked. Native scraping, human-edit precedence, generation recovery and deferred learning are unchanged. This records the shared-file fingerprint.
 
