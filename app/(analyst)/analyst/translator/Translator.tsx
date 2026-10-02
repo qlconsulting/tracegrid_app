@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Globe, Info, Loader2 } from 'lucide-react';
+import { Globe, Loader2 } from 'lucide-react';
 import { TRANSLATOR_RULES, type TranslateResult } from '@/lib/tracegrid/analyst/translator/contract';
 
 const LANGUAGES = [['en', 'English'], ['ar', 'Arabic'], ['zh-CN', 'Chinese (Simplified)'], ['zh-TW', 'Chinese (Traditional)'], ['fr', 'French'], ['de', 'German'], ['es', 'Spanish'], ['pt', 'Portuguese'], ['ru', 'Russian'], ['uk', 'Ukrainian'], ['fa', 'Persian'], ['ps', 'Pashto'], ['ur', 'Urdu'], ['hi', 'Hindi'], ['tr', 'Turkish'], ['he', 'Hebrew'], ['ko', 'Korean'], ['ja', 'Japanese'], ['vi', 'Vietnamese'], ['id', 'Indonesian'], ['sw', 'Swahili'], ['so', 'Somali'], ['am', 'Amharic'], ['ha', 'Hausa']] as const;
@@ -19,7 +19,7 @@ export function Translator() {
     if (busy || !text.trim()) return;
     setBusy(true); setNotice(''); setResult(null);
     try {
-      const response = await fetch('/api/analyst/translator', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.trim(), sourceLanguage, targetLanguage }) });
+      const response = await fetch('/api/analyst/translator', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, sourceLanguage, targetLanguage }) });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error?.message ?? 'The translation could not be completed.');
       setResult(data as TranslateResult);
@@ -31,11 +31,10 @@ export function Translator() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace · Template</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Translator</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-400">Translate source text while keeping the original beside the translation.</p>
       </header>
-      <p className="flex items-start gap-3 rounded-xl border border-violet-400/20 bg-violet-500/5 p-4 text-xs leading-5 text-slate-300"><Info className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />This workspace is a template. The page and its request contract are ready; the translation service is not connected yet, so requests return a notice instead of a translation.</p>
 
       <form onSubmit={translate} aria-label="Translation input" className="space-y-4 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">
         <div className="grid gap-4 sm:grid-cols-2">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ExternalLink, Info, Loader2, Radio } from 'lucide-react';
+import { ExternalLink, Loader2, Radio } from 'lucide-react';
 import { INFORMATION_DOMAIN_RULES, INFORMATION_FACETS, type InformationDomainResult } from '@/lib/tracegrid/analyst/information-domain/contract';
 
 type Facet = typeof INFORMATION_FACETS[number];
@@ -11,6 +11,7 @@ const Sources = ({ urls }: { urls: string[] }) => urls.length ? <span className=
 
 export function InformationDomain() {
   const [subject, setSubject] = useState('');
+  const [country, setCountry] = useState('');
   const [facets, setFacets] = useState<Facet[]>(['narratives', 'actors', 'channels', 'audiences']);
   const [timeframeDays, setTimeframeDays] = useState(30);
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,7 @@ export function InformationDomain() {
     if (busy || subject.trim().length < 2 || !facets.length) return;
     setBusy(true); setNotice(''); setResult(null);
     try {
-      const response = await fetch('/api/analyst/information-domain', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: subject.trim(), facets, timeframeDays }) });
+      const response = await fetch('/api/analyst/information-domain', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: subject.trim(), country: country.trim() || undefined, facets, timeframeDays }) });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error?.message ?? 'The analysis could not be completed.');
       setResult(data as InformationDomainResult);
@@ -35,15 +36,18 @@ export function InformationDomain() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace · Template</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Information Domain Analysis</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-400">Map narratives, actors, channels and audiences in the information environment around a subject.</p>
       </header>
-      <p className="flex items-start gap-3 rounded-xl border border-violet-400/20 bg-violet-500/5 p-4 text-xs leading-5 text-slate-300"><Info className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />This workspace is a template. The page and its request contract are ready; its collection and analysis services are not connected yet, so requests return a notice instead of an analysis.</p>
 
       <form onSubmit={analyze} aria-label="Information domain request" className="space-y-4 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">
         <label className="block text-xs font-semibold text-slate-300">Subject
           <input value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder="A country, organization, event or topic" className="mt-2 w-full rounded-xl border border-slate-700/60 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-400/50" />
+        </label>
+        <label className="block text-xs font-semibold text-slate-300">Country of reference (optional)
+          <input value={country} onChange={event => setCountry(event.target.value)} maxLength={100} placeholder="e.g. Ukraine — uses its latest Country PMESII table" className="mt-2 w-full rounded-xl border border-slate-700/60 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-400/50" />
+          <span className="mt-2 block font-normal leading-5 text-slate-400">If left blank, covered country names in the subject are matched automatically. Saved PMESII context is read again for each analysis.</span>
         </label>
         <fieldset>
           <legend className="text-xs font-semibold text-slate-300">Facets</legend>
@@ -66,9 +70,16 @@ export function InformationDomain() {
           <p className="text-sm leading-6 text-slate-300">{result.summary}</p>
           {result.narratives.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Narratives</h3><ul className="mt-2 space-y-2">{result.narratives.map(item => <li key={item.title} className="text-sm leading-6 text-slate-300"><span className="font-semibold text-slate-100">{item.title}.</span> {item.description}<Sources urls={item.sourceUrls} /></li>)}</ul></div>}
           {result.actors.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Actors</h3><ul className="mt-2 space-y-1">{result.actors.map(item => <li key={item.name} className="text-sm text-slate-300"><span className="font-semibold text-slate-100">{item.name}</span> · {item.role}<Sources urls={item.sourceUrls} /></li>)}</ul></div>}
-          {result.channels.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Channels</h3><ul className="mt-2 space-y-1">{result.channels.map(item => <li key={`${item.platform}-${item.name}`} className="text-sm text-slate-300">{item.name} · {item.platform}{item.reach ? ` · ${item.reach}` : ''}</li>)}</ul></div>}
-          {result.audiences.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Audiences</h3><ul className="mt-2 space-y-1">{result.audiences.map(item => <li key={item.name} className="text-sm text-slate-300"><span className="font-semibold text-slate-100">{item.name}</span> · {item.description}</li>)}</ul></div>}
-          {result.indicators.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Indicators</h3><ul className="mt-2 space-y-1">{result.indicators.map(item => <li key={item.label} className="text-sm text-slate-300"><span className="font-semibold text-slate-100">{item.label}</span> · {item.detail}</li>)}</ul></div>}
+          {result.channels.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Channels</h3><ul className="mt-2 space-y-1">{result.channels.map(item => <li key={`${item.platform}-${item.name}`} className="text-sm text-slate-300">{item.name} · {item.platform}{item.reach ? ` · ${item.reach}` : ''}<Sources urls={item.sourceUrls} /></li>)}</ul></div>}
+          {result.audiences.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Audiences</h3><ul className="mt-2 space-y-1">{result.audiences.map(item => <li key={item.name} className="text-sm text-slate-300"><span className="font-semibold text-slate-100">{item.name}</span> · {item.description}<Sources urls={item.sourceUrls} /></li>)}</ul></div>}
+          {result.indicators.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Indicators</h3><ul className="mt-2 space-y-1">{result.indicators.map(item => <li key={item.label} className="text-sm text-slate-300"><span className="font-semibold text-slate-100">{item.label}</span> · {item.detail}<Sources urls={item.sourceUrls} /></li>)}</ul></div>}
+          <div className="rounded-xl border border-violet-400/20 bg-violet-500/5 p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Country PMESII running reference</h3>
+            <p className="mt-2 text-xs leading-5 text-slate-300">{result.pmesii.notice}</p>
+            <p className="mt-1 text-xs text-slate-500">Read {new Date(result.pmesii.readAt).toLocaleString()}</p>
+            {result.pmesii.cells.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-sm text-violet-200">Review country cells and source dates</summary><ul className="mt-3 max-h-96 space-y-3 overflow-auto">{result.pmesii.cells.map(cell => <li key={`${cell.country}-${cell.variable}-${cell.factor}`} className="rounded-lg border border-slate-700/50 p-3 text-xs leading-5 text-slate-300"><strong className="text-slate-100">{cell.country} · {cell.variable} / {cell.factor}</strong><span className="ml-2 text-amber-200">{cell.status}</span><p>{cell.assessment || 'No assessment recorded.'}</p><p className="text-slate-500">Guideline: {cell.guideline}</p><p className="text-slate-400">Source date: {cell.asOf || 'Not recorded'} · Reviewed: {cell.reviewed || 'Not recorded'}</p>{cell.sourceUrl && <a href={cell.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-violet-300 hover:underline">{cell.assessment ? 'Recorded source' : 'Starting reference (unassessed)'}</a>}</li>)}</ul></details>}
+          </div>
+          <div><h3 className="text-xs font-semibold uppercase tracking-wider text-violet-200">Collected public sources</h3><p className="mt-1 text-xs text-slate-500">Headlines only · collected {new Date(result.collectedAt).toLocaleString()}</p><ol className="mt-2 space-y-2">{result.sources.map(source => <li key={source.url} className="text-xs leading-5"><a href={source.url} target="_blank" rel="noopener noreferrer" className="text-violet-300 hover:underline">{source.title}</a><p className="text-slate-500">{source.publisher} · {new Date(source.publishedAt).toLocaleString()}</p></li>)}</ol></div>
           {result.limitations.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-amber-200">Limitations</h3><ul className="mt-2 space-y-1">{result.limitations.map(item => <li key={item} className="text-sm text-slate-400">• {item}</li>)}</ul></div>}
         </section>
       )}

@@ -2,9 +2,9 @@ import { z } from 'zod';
 
 const languageTag = z.string().trim().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, 'Use a language tag such as en, ar or zh-CN.');
 
-/** Planned service: Google Cloud Translation with the app's GOOGLE_TRANSLATE_API_KEY. */
+/** Google Cloud Translation; source text is retained exactly as submitted. */
 export const translateRequestSchema = z.object({
-  text: z.string().trim().min(1, 'Enter text to translate.').max(20000, 'Keep the text under 20,000 characters.'),
+  text: z.string().min(1, 'Enter text to translate.').max(20000, 'Keep the text under 20,000 characters.').refine(text => text.trim().length > 0, 'Enter text to translate.'),
   sourceLanguage: z.union([z.literal('auto'), languageTag]).default('auto'),
   targetLanguage: languageTag,
 }).strict();

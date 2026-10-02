@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ExternalLink, Info, Loader2, Users } from 'lucide-react';
+import { ExternalLink, Loader2, Users } from 'lucide-react';
 import { SOCIAL_PLATFORMS, SOCIAL_RULES, type SocialSearchResult } from '@/lib/tracegrid/analyst/social-research/contract';
 
 const PLATFORM_LABELS: Record<typeof SOCIAL_PLATFORMS[number], string> = { x: 'X', tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', reddit: 'Reddit', telegram: 'Telegram', facebook: 'Facebook', linkedin: 'LinkedIn' };
@@ -34,11 +34,10 @@ export function SocialResearch() {
   return (
     <div className="space-y-6">
       <header>
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace · Template</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Social Research</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-400">Search public social media posts by topic, platform and time window.</p>
       </header>
-      <p className="flex items-start gap-3 rounded-xl border border-violet-400/20 bg-violet-500/5 p-4 text-xs leading-5 text-slate-300"><Info className="mt-0.5 h-4 w-4 shrink-0 text-violet-300" />This workspace is a template. The page and its request contract are ready; the social media providers are not connected yet, so searches return a notice instead of posts.</p>
 
       <form onSubmit={search} aria-label="Social search" className="space-y-4 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">
         <label className="block text-xs font-semibold text-slate-300">Topic, account or keyword
@@ -66,7 +65,8 @@ export function SocialResearch() {
       {notice && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-amber-200">{notice}</p>}
       {result && (
         <section aria-label="Social posts" className="space-y-3">
-          {result.unavailablePlatforms.length > 0 && <p className="text-xs text-amber-200">Not searched: {result.unavailablePlatforms.join(', ')}.</p>}
+          {result.unavailablePlatforms.length > 0 && <p className="text-xs text-amber-200">Not searched: {result.unavailablePlatforms.map(platform => PLATFORM_LABELS[platform as keyof typeof PLATFORM_LABELS] ?? platform).join(', ')}.</p>}
+          {!result.posts.length && <p className="rounded-xl border border-slate-700 p-4 text-sm text-slate-300">No public posts with verifiable dates matched this search.</p>}
           {result.posts.map(post => (
             <article key={post.url} className="rounded-2xl border border-slate-700/50 bg-slate-950/40 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
