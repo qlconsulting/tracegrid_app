@@ -20,20 +20,26 @@ test('worker poll variables override the cadence without accepting unsafe values
 });
 
 test('wrangler.toml publishes only non-secret worker variables', () => {
-  const file = readFileSync('wrangler.toml', 'utf8');
-  assert.match(file, /name = "tracegrid"/);
-  assert.match(file, /main = "\.open-next\/worker\.js"/);
-  assert.match(file, /nodejs_compat/);
-  assert.match(file, /URL = "https:\/\/tracegrid\.ai"/);
-  assert.match(file, /TRACEGRID_POLL_ACTIVE_MS = "2000"/);
-  assert.match(file, /TRACEGRID_POLL_IDLE_MS = "5000"/);
-  assert.match(file, /TRACEGRID_POLL_BACKOFF_MS = "15000"/);
-  for (const secret of ['TEABLE_APP_TOKEN', 'TEABLE_API_KEY', 'NOCODEBACKEND_API_KEY', 'NCB_SECRET_KEY', 'TRACEGRID_NOCODEBACKEND_API_KEY', 'PUSHER', 'Bearer ', 'sk-', 'appbZgHbvZ5bQ0pmIeb']) {
-    assert.equal(file.includes(secret), false, secret);
+  const pages = readFileSync('wrangler.toml', 'utf8');
+  const worker = readFileSync('wrangler.worker.toml', 'utf8');
+  assert.match(pages, /name = "tracegrid"/);
+  assert.match(pages, /nodejs_compat/);
+  assert.match(pages, /pages_build_output_dir = "dist"/);
+  assert.equal(pages.includes('main = '), false);
+  assert.match(worker, /main = "\.open-next\/worker\.js"/);
+  assert.equal(worker.includes('pages_build_output_dir'), false);
+  for (const file of [pages, worker]) {
+    assert.match(file, /URL = "https:\/\/tracegrid\.ai"/);
+    assert.match(file, /TRACEGRID_POLL_ACTIVE_MS = "2000"/);
+    assert.match(file, /TRACEGRID_POLL_IDLE_MS = "5000"/);
+    assert.match(file, /TRACEGRID_POLL_BACKOFF_MS = "15000"/);
+    for (const secret of ['TEABLE_APP_TOKEN', 'TEABLE_API_KEY', 'NOCODEBACKEND_API_KEY', 'NCB_SECRET_KEY', 'TRACEGRID_NOCODEBACKEND_API_KEY', 'PUSHER', 'Bearer ', 'sk-', 'appbZgHbvZ5bQ0pmIeb']) {
+      assert.equal(file.includes(secret), false, secret);
+    }
   }
   assert.equal(existsSync('netlify.toml'), false);
-  assert.equal(file.includes('pages_build_output_dir'), false);
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
   assert.match(pkg.scripts.build, /publish-cloudflare-pages\.mjs$/);
+  assert.match(readFileSync('scripts/publish-cloudflare-pages.mjs', 'utf8'), /--config', 'wrangler\.worker\.toml'/);
   assert.equal(existsSync('scripts/publish-cloudflare-pages.mjs'), true);
 });

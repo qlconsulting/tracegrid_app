@@ -1,17 +1,9 @@
-# TraceGrid on Cloudflare Workers with static assets.
+# Cloudflare Pages reads this file. It must not also set `main`.
 # NoCodeBackend keys and Teable API tokens belong in the Cloudflare dashboard, not in this file.
 name = "tracegrid"
-main = ".open-next/worker.js"
 compatibility_date = "2026-10-01"
-compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public"]
-
-[assets]
-directory = ".open-next/assets"
-binding = "ASSETS"
-
-[[services]]
-binding = "WORKER_SELF_REFERENCE"
-service = "tracegrid"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "dist"
 
 [vars]
 NODE_ENV = "production"

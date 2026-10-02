@@ -1,0 +1,22 @@
+# Used by scripts/publish-cloudflare-pages.mjs to bundle the OpenNext worker.
+# Pages reads wrangler.toml instead. This file stays a Workers bundle config.
+# NoCodeBackend keys and Teable API tokens belong in the Cloudflare dashboard, not in this file.
+name = "tracegrid"
+main = ".open-next/worker.js"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "tracegrid"
+
+[vars]
+NODE_ENV = "production"
+URL = "https://tracegrid.ai"
+TRACEGRID_POLL_ACTIVE_MS = "2000"
+TRACEGRID_POLL_IDLE_MS = "5000"
+TRACEGRID_POLL_BACKOFF_MS = "15000"

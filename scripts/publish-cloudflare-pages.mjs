@@ -12,7 +12,7 @@ rmSync(bundleDir, { recursive: true, force: true });
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(bundleDir, { recursive: true });
 
-const bundled = spawnSync(process.execPath, [wrangler, 'deploy', '--dry-run', '--outdir', bundleDir], {
+const bundled = spawnSync(process.execPath, [wrangler, 'deploy', '--config', 'wrangler.worker.toml', '--dry-run', '--outdir', bundleDir], {
   cwd: root,
   stdio: 'inherit',
 });
