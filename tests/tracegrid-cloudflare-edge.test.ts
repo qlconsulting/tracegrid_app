@@ -25,6 +25,7 @@ test('wrangler.toml publishes only non-secret worker variables', () => {
   assert.match(pages, /name = "tracegrid"/);
   assert.match(pages, /nodejs_compat/);
   assert.match(pages, /pages_build_output_dir = "dist"/);
+  assert.match(pages, /no_bundle = true/);
   assert.equal(pages.includes('main = '), false);
   assert.match(worker, /main = "\.open-next\/worker\.js"/);
   assert.equal(worker.includes('pages_build_output_dir'), false);
