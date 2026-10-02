@@ -211,10 +211,14 @@ export const dashboardStyles = [
   "[&_.date-filter]:[height:38px] [&_.date-filter]:[margin:12px] [&_.date-filter]:[padding:0_9px] [&_.date-filter]:[display:grid] [&_.date-filter]:[grid-template-columns:18px_1fr_auto] [&_.date-filter]:[align-items:center] [&_.date-filter]:[gap:7px] [&_.date-filter]:[border:1px_solid_#292934] [&_.date-filter]:[border-radius:6px] [&_.date-filter]:[color:#797989] [&_.date-filter]:[background:#111118] [&_.date-filter]:[font-size:9px]",
   // .date-filter input
   "[&_.date-filter_input]:[color:#c6c6d0] [&_.date-filter_input]:[border:0] [&_.date-filter_input]:[outline:0] [&_.date-filter_input]:[background:transparent] [&_.date-filter_input]:[color-scheme:dark] [&_.date-filter_input]:[font:9px_'JetBrains_Mono',monospace]",
+  // .feed-table keeps column widths fixed while the 50 visible rows rotate.
+  "[&_.feed-table]:[table-layout:fixed] [&_.feed-table]:[width:100%] [&_.feed-table]:[border-collapse:collapse]",
+  "[&_.feed-col-task]:[width:27.5%] [&_.feed-col-time]:[width:22.5%] [&_.feed-col-result]:[width:25%] [&_.feed-col-action]:[width:25%]",
   // .feed-head
-  "[&_.feed-head]:[display:grid] [&_.feed-head]:[grid-template-columns:1.1fr_.9fr_1fr_1fr] [&_.feed-head]:[gap:7px] [&_.feed-head]:[align-items:center] [&_.feed-head]:[padding:8px_12px] [&_.feed-head]:[color:#555565] [&_.feed-head]:[background:#0b0b10] [&_.feed-head]:[font:7px_'JetBrains_Mono',monospace] [&_.feed-head]:[text-transform:uppercase]",
+  "[&_.feed-head]:[color:#555565] [&_.feed-head]:[background:#0b0b10] [&_.feed-head]:[font:7px_'JetBrains_Mono',monospace] [&_.feed-head]:[text-transform:uppercase]",
+  "[&_.feed-head_th]:[padding:8px_12px] [&_.feed-head_th]:[font-weight:500] [&_.feed-head_th]:[text-align:left]",
   // .feed-item
-  "[&_.feed-item]:[display:grid] [&_.feed-item]:[grid-template-columns:1.1fr_.9fr_1fr_1fr] [&_.feed-item]:[gap:7px] [&_.feed-item]:[align-items:center] [&_.feed-item]:[min-height:49px] [&_.feed-item]:[padding:7px_12px] [&_.feed-item]:[border-top:1px_solid_#1e1e27]",
+  "[&_.feed-item_td]:[padding:7px_12px] [&_.feed-item_td]:[border-top:1px_solid_#1e1e27] [&_.feed-item_td]:[vertical-align:middle] [&_.feed-item]:[min-height:49px]",
   // .feed-id i
   "[&_.feed-id_i]:[width:4px] [&_.feed-id_i]:[height:22px] [&_.feed-id_i]:[border-radius:4px] [&_.feed-id_i]:[background:#5c36aa]",
   // .feed-time b
@@ -310,7 +314,7 @@ export const dashboardStyles = [
   // (max-width: 480px) / .feed-head
   "[@container(max-width:_480px)]:[&_.feed-head]:[display:none]",
   // (max-width: 480px) / .feed-item
-  "[@container(max-width:_480px)]:[&_.feed-item]:[grid-template-columns:1fr_1fr] [@container(max-width:_480px)]:[&_.feed-item]:[row-gap:10px]",
+  "[@container(max-width:_480px)]:[&_.feed-table]:[table-layout:fixed]",
   // (max-width: 480px) / .report-link
   "[@container(max-width:_480px)]:[&_.report-link]:[justify-content:flex-start]",
   // (max-width: 480px) / .signal-alert
@@ -638,7 +642,7 @@ export const dashboardStyles = [
   // .alert-rule-list
   "[&_.alert-rule-list]:[padding:4px_0]",
   // .alert-rule
-  "[&_.alert-rule]:[border-bottom:1px_solid_#1b1b24]",
+  "[&_.alert-rule]:[border-bottom:1px_solid_#1b1b24] [&_.alert-rule]:[contain:layout]",
   // .alert-rule:last-child
   "[&_.alert-rule:last-child]:[border-bottom:0]",
   // .alert-rule-row
@@ -680,7 +684,7 @@ export const dashboardStyles = [
   // .agent-panel .table-wrap
   "[&_.agent-panel_.table-wrap]:[flex:1_1_auto] [&_.agent-panel_.table-wrap]:[min-height:0]",
   // .feed-panel .feed-list
-  "[&_.feed-panel_.feed-list]:[flex:1_1_auto] [&_.feed-panel_.feed-list]:[min-height:0] [&_.feed-panel_.feed-list]:[overflow-y:auto] [&_.feed-panel_.feed-list]:[scrollbar-color:#49356e_#111119]",
+  "[&_.feed-panel_.feed-list]:[flex:1_1_auto] [&_.feed-panel_.feed-list]:[min-height:0] [&_.feed-panel_.feed-list]:[overflow-y:auto] [&_.feed-panel_.feed-list]:[scrollbar-color:#49356e_#111119] [&_.feed-panel_.feed-list]:[contain:layout]",
   // .map-panel .globe-stage
   "[&_.map-panel_.globe-stage]:[flex:1_1_auto] [&_.map-panel_.globe-stage]:[min-height:632px] [&_.map-panel_.globe-stage]:[height:auto]",
   // .map-panel .conductor-chat

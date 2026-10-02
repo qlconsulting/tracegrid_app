@@ -34,7 +34,7 @@ function App(){
  <MissionProfile mission={dashboard.mission} connection={dashboard.connection}/>
  <PerformanceAnalytics series={dashboard.performanceSeries} total={dashboard.collected24h} sourceCount={dashboard.sourceCount} sourceCategories={dashboard.sourceCategories} connection={dashboard.connection}/>
  <div className="left-stack"><AgentGrid key={`agents:${dashboard.mission?.id??'empty'}`} agents={dashboard.agentRows} connection={dashboard.connection}/><TaskFilters value={filters} onChange={setFilters}/><TelemetryAlertRules key={`alerts:${dashboard.mission?.id??'empty'}`} connection={dashboard.connection} alerts={dashboard.alerts}/></div>
- <IntelligenceMap key={`map:${dashboard.mission?.id??'empty'}`} signals={dashboard.mapSignals} arcs={dashboard.mapArcs} chatLogs={dashboard.chatLogs} connection={dashboard.connection} region={dashboard.mission?.region} unmappedEvidence={dashboard.alerts.unmappedEvidence}/>
+ <IntelligenceMap key={`map:${dashboard.mission?.id??'empty'}`} signals={dashboard.mapSignals} arcs={dashboard.mapArcs} zones={dashboard.mapZones} revision={dashboard.revision} chatLogs={dashboard.chatLogs} connection={dashboard.connection} region={dashboard.mission?.region} unmappedEvidence={dashboard.alerts.unmappedEvidence}/>
  <LiveFeed key={`feed:${dashboard.mission?.id??'empty'}`} events={feedEvents} connection={dashboard.connection}/>
  <MissionTimeline key={`timeline:${dashboard.mission?.id??'empty'}`} events={dashboard.timelineEvents} connection={dashboard.connection}/>
  </main></div>;

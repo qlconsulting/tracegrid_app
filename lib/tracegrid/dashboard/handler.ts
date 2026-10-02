@@ -14,9 +14,11 @@ export function createDashboardHandler(dependencies:{authenticate:(request:Reque
    if(requested!==null&&revision===requested)return new Response(null,{status:304,headers:{...headers,ETag:`"${requested}"`}});
    const state=await dependencies.snapshot(actor);
    const responseHeaders=revision===undefined?headers:{...headers,ETag:`"${revision}"`};
-   if(!currentDashboardRun(state,actor))return Response.json(emptyDashboard(),{headers:responseHeaders});
+   // The browser paints this finished snapshot. Tool calls stay on the server.
+   const paint=(snapshot:ReturnType<typeof emptyDashboard>)=>revision===undefined?snapshot:{...snapshot,revision};
+   if(!currentDashboardRun(state,actor))return Response.json(paint(emptyDashboard()),{headers:responseHeaders});
    const completions=dashboardNeedsCompletions(state,actor)?await dependencies.completions():[];
-   return Response.json(dashboardSnapshot(state,actor,completions),{headers:responseHeaders});
+   return Response.json(paint(dashboardSnapshot(state,actor,completions)),{headers:responseHeaders});
   }catch{return Response.json({error:'Current mission data is unavailable. Refresh to check the saved state.'},{status:503,headers});}
  };
 }

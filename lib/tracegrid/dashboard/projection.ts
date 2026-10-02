@@ -4,6 +4,7 @@ import { traceGridCaller } from '../conductor/auth';
 import { projectedRun } from '../conductor/store';
 import { reviewedEvidence } from '../runtime/evidence-governance';
 import { customerText } from '../runtime/customer-view';
+import { clusterGlobePoints } from './globe-plot';
 const text=(value:unknown)=>typeof value==='string'?customerText(value):'';
 const date=(value:string|null|undefined)=>value&&Number.isFinite(Date.parse(value))?value:null;
 const label=(value:string)=>value.replaceAll('-',' ').replaceAll('_',' ');
@@ -27,7 +28,8 @@ export function emptyDashboard(){return {
  observedAt:null as string|null,performanceSeries:[] as {time:string;value:number}[],collected24h:0,sourceCount:0,sourceCategories:0,
  agentRows:[] as {id:string;name:string;jobs:number;status:string;task:string;mission:string;completed:number;total:number;started:string;active:boolean}[],
  feedEvents:[] as {id:string;label:string;kind:'task'|'evidence'|'agent';timestamp:string|null;time:string;date:string;status:string;action:string;href:string;agentId:string}[],
- mapSignals:[] as {id:string;lat:number;lng:number;type:string;sourceGroup:string;label:string;source:string;timestamp:string;volume:number}[],mapArcs:[],
+ mapSignals:[] as {id:string;lat:number;lng:number;type:string;sourceGroup:string;label:string;source:string;timestamp:string;volume:number}[],
+ mapZones:[] as {lat:number;lng:number;volume:number;count:number;type:string;intensity:number}[],mapArcs:[],
  chatLogs:[] as {id:string;role:string;text:string}[],
  timelineEvents:[] as {id:string;phase:string;title:string;description:string;time:string;status:string;details:string[];progress:number|null}[],
  alerts:{gaps:0,failures:0,executions:0,pendingValidation:0,unmappedEvidence:0},
@@ -67,6 +69,7 @@ export function dashboardSnapshot(state:RuntimeState,actor:Identity,completions:
  for(const item of evidence){const data=object(item.data),location=object(data.location??data.geo),lat=location.lat??location.latitude,lng=location.lng??location.longitude,url=sourceUrl(item);
  if(typeof lat!=='number'||typeof lng!=='number'||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180||!url)continue;
  const source=new URL(url).hostname;output.mapSignals.push({id:item.id,lat,lng,type:'web',sourceGroup:group(item.governance?.sourceCategory??''),label:`${source} · source-reported location`,source,timestamp:item.collectedAt,volume:1});}
+ output.mapZones=clusterGlobePoints(output.mapSignals);
  output.timelineEvents=run.stages.map((stage,index)=>({id:stage.id,phase:`Phase ${String(index+1).padStart(2,'0')}`,title:stage.id==='collecting'?'Source collection':text(stage.label),description:text(stage.detail)||label(stage.status),time:'—',status:stage.status==='completed'?'complete':stage.status==='running'?'active':stage.status,details:[`Recorded status: ${label(stage.status)}`,...(stage.detail?[text(stage.detail)]:[])],progress:stage.status==='completed'?100:stage.status==='pending'?0:null}));
  output.chatLogs=(record.workflow?.review?.messages??[]).map(message=>({id:message.commandId+':'+message.role,role:message.role==='user'?'operator':'conductor',text:text(message.text)}));
  output.alerts={gaps:record.workflow?.plan?.gaps.length??record.workflow?.review?.plan.gaps.length??run.result?.gaps.length??0,failures:invocations.filter(item=>['failed','blocked','indeterminate'].includes(item.status)).length,executions:invocations.length,pendingValidation:evidence.filter(item=>!item.governance?.reviewedAt).length,unmappedEvidence:evidence.length-output.mapSignals.length};

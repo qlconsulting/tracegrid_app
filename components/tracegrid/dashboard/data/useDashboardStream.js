@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { dashboardPollArrival, dashboardPollResume } from '@/lib/tracegrid/dashboard/poll';
-const empty={mission:null,observedAt:null,performanceSeries:[],collected24h:0,sourceCount:0,sourceCategories:0,agentRows:[],feedEvents:[],mapSignals:[],mapArcs:[],chatLogs:[],timelineEvents:[],alerts:{gaps:0,failures:0,executions:0,pendingValidation:0,unmappedEvidence:0}};
+const empty={mission:null,observedAt:null,revision:null,performanceSeries:[],collected24h:0,sourceCount:0,sourceCategories:0,agentRows:[],feedEvents:[],mapSignals:[],mapZones:[],mapArcs:[],chatLogs:[],timelineEvents:[],alerts:{gaps:0,failures:0,executions:0,pendingValidation:0,unmappedEvidence:0}};
 const shown=new Map();
 function remember(key,data){
  shown.set(key,data);
@@ -33,6 +33,7 @@ export function useDashboardStream(){
     if(!response.ok)throw Error('Unavailable');
     const nextTag=response.headers.get('ETag');
     if(nextTag)etag=nextTag;
+    if(typeof data.revision!=='number'&&nextTag){const parsed=/^"(\d{1,7})"$/.exec(nextTag);if(parsed)data.revision=Number(parsed[1]);}
     if(!disposed&&(!data?.mission||data.mission.id===missionId)){if(data?.mission)remember(key,data);setState({data,error:'',loading:false,checkedAt:data?.observedAt??new Date().toISOString()});}
    }catch{if(!disposed&&!controller.signal.aborted)setState(current=>({data:current.data?.mission?.id===missionId?current.data:null,error:'Current mission data is unavailable. Values will return when the connection recovers.',loading:false,checkedAt:current.checkedAt}));}
    finally{
@@ -60,5 +61,5 @@ export function useDashboardStream(){
  },[]);
  const data=ready&&missionId&&state.data?.mission?.id===missionId?state.data:empty;
  const checkedAt=data.mission?state.checkedAt??data.observedAt:null;
- return {...data,observedAt:checkedAt,refresh,error:missionId?state.error:'',connection:!ready||missionId&&state.loading&&!data.mission?'connecting':data.mission?'connected':missionId&&state.error?'error':'idle'};
+ return {...data,observedAt:checkedAt,revision:typeof data.revision==='number'?data.revision:null,refresh,error:missionId?state.error:'',connection:!ready||missionId&&state.loading&&!data.mission?'connecting':data.mission?'connected':missionId&&state.error?'error':'idle'};
 }
