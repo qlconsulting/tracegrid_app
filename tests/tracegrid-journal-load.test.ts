@@ -81,6 +81,38 @@ test('an interrupted save never lends its pieces to a later save of the same rev
   assert.equal((await journal.query(head)).rows[0]?.State, saved);
 });
 
+test('a commit writes its pieces at most six at a time and its head row only after every piece has landed', async () => {
+  const storage = uniqueRowStorage();
+  let active = 0, peak = 0;
+  const landed: unknown[] = [];
+  const timed = { ...storage, insert: async (table: string, record: Record<string, unknown>) => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    active -= 1;
+    if (record.part_index === 0) assert.equal(landed.length, 20, 'every piece lands before the head row');
+    else landed.push(record.record_key);
+    return storage.insert(table, record);
+  } } as unknown as NocodebackendClient;
+  const saved = 'c'.repeat(240 * 21);
+  await createNocodebackendJournal(timed).create({ [journalFields.key]: 'runtime:9', [journalFields.revision]: 9, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:9' });
+  assert.ok(peak > 1 && peak <= 6, `peak ${peak}`);
+  assert.equal((await createNocodebackendJournal(storage).query(head)).rows[0]?.State, saved);
+});
+
+test('a refused piece stops the commit before its head row is written', async () => {
+  const storage = uniqueRowStorage();
+  const headRows: unknown[] = [];
+  const refusing = { ...storage, insert: async (table: string, record: Record<string, unknown>) => {
+    if (record.part_index === 3) return { ok: false as const, reason: 'rejected' as const };
+    if (record.part_index === 0) headRows.push(record.record_key);
+    return storage.insert(table, record);
+  } } as unknown as NocodebackendClient;
+  await assert.rejects(createNocodebackendJournal(refusing).create({ [journalFields.key]: 'runtime:10', [journalFields.revision]: 10, [journalFields.operation]: 'save', [journalFields.state]: 'd'.repeat(240 * 8), [journalFields.entity]: 'runtime:10' }), /rejected the request/);
+  assert.deepEqual(headRows, []);
+  assert.deepEqual((await createNocodebackendJournal(storage).query(head)).rows, []);
+});
+
 test('an incomplete commit is never kept, so the next query checks it again', async () => {
   const storage = journalStorage(true);
   const journal = createNocodebackendJournal(storage.client);

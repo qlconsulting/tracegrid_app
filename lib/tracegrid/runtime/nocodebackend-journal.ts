@@ -5,14 +5,14 @@ import { bindTelemetryReplay, stageTelemetryDeadLetter } from '../intelligence/d
 import { TRACEGRID_TENANT_ID } from '../intelligence/tenant';
 import { RuntimeFailure } from './contracts';
 import { journalFields } from './journal-records';
-import type { NocodebackendClient, NocodebackendRow } from './nocodebackend';
+import type { NocodebackendClient, NocodebackendRow, NocodebackendWrite } from './nocodebackend';
 
 /** NoCodeBackend string columns are 255 characters. Pieces stay under that, including a multi-byte character. */
 const PART_CHARS = 240;
 const JOURNAL_TABLE = 'runtime_journal';
 /** The Data API returns at most 500 rows, even when a larger limit is requested. */
 const PAGE_SIZE = 500;
-/** The Data API slows past a handful of simultaneous reads, and a Cloudflare Worker keeps six connections open per request. */
+/** The Data API slows past a handful of simultaneous calls, and a Cloudflare Worker keeps six connections open per request. Piece writes share this bound. */
 const READS_AT_ONCE = 6;
 const STATE_CACHE_LIMIT = 64;
 export const NCB_JOURNAL_UNAVAILABLE = 'NoCodeBackend journal storage is not available. Previously saved data was not read or deleted.';
@@ -238,14 +238,22 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
         state_part: piece,
         record_kind: index === 0 ? visible : 'part',
       }));
-      for (const record of [...records.slice(1), records[0]]) {
-        const written = await client.insert(JOURNAL_TABLE, record);
-        if (written.ok || written.reason === 'conflict') continue;
+      const refused = async (record: (typeof records)[number], written: NocodebackendWrite): Promise<never> => {
         if (written.reason === 'unavailable') stageTelemetryDeadLetter({ recordKey: record.record_key, tenantId: TRACEGRID_TENANT_ID, operation, record });
         const probe = await client.readRows(JOURNAL_TABLE, { record_key: record.record_key }, { fresh: true, limit: 1 });
         if (!probe.ok) fail(probe.error);
         throw new RuntimeFailure('storage_unavailable', 'NoCodeBackend journal storage rejected the request.', 503);
-      }
+      };
+      // Pieces belong only to this attempt's group, so they can land in any order. The head row goes last; it alone makes the commit visible.
+      let refusal: { record: (typeof records)[number]; written: NocodebackendWrite } | undefined;
+      await inTurns(records.slice(1), async record => {
+        if (refusal) return;
+        const written = await client.insert(JOURNAL_TABLE, record);
+        if (!written.ok && written.reason !== 'conflict') refusal ??= { record, written };
+      });
+      if (refusal) await refused(refusal.record, refusal.written);
+      const headWritten = await client.insert(JOURNAL_TABLE, records[0]);
+      if (!headWritten.ok && headWritten.reason !== 'conflict') await refused(records[0], headWritten);
       const row = await byKey(key);
       if (!row) throw kept();
       if ((await assembled(row)).state !== state) throw kept();
