@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { RUN_PUBLICATION_HELD } from '../governance/run-publication';
 import { RuntimeFailure } from '../runtime/contracts';
 import { keepAlive } from '../runtime/keep-alive';
 import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from './tenant';
@@ -178,7 +179,7 @@ export function stageOperationalContradiction(input: {
     });
     if (queue.length >= QUEUE_LIMIT) queue.shift();
     queue.push(row);
-    if (!process.env.NODE_TEST_CONTEXT && process.env.TEABLE_API_URL && process.env.TEABLE_APP_TOKEN) keepAlive(enqueueContradiction(row));
+    if (!RUN_PUBLICATION_HELD && !process.env.NODE_TEST_CONTEXT && process.env.TEABLE_API_URL && process.env.TEABLE_APP_TOKEN) keepAlive(enqueueContradiction(row));
   } catch { /* Staging never changes the mission result. */ }
 }
 
@@ -196,8 +197,10 @@ async function enqueueContradiction(row: OperationalContradiction) {
 /**
  * The minute drain writes one staged row. A failure leaves it queued for the next minute.
  * A target the live select does not list could never be written, so that row is dropped rather than block the queue.
+ * While the owner's development hold is on, every row is dropped and the table is never created.
  */
 export async function writeStagedContradiction(row: OperationalContradiction) {
+  if (RUN_PUBLICATION_HELD) return;
   if (!(contradictionTargetTables as readonly string[]).includes(row.targetTable)) return;
   const table = await ensureOperationalContradictionsTable();
   if (!table) throw new Error('The Operational Contradictions table is unavailable.');

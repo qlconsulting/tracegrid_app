@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { contradictionMethodNote } from '../lib/tracegrid/intelligence/contradiction-learning';
-import { resetContradictionsForTests, type OperationalContradiction } from '../lib/tracegrid/intelligence/contradictions';
+import { contradictionFields, resetContradictionsForTests, type OperationalContradiction } from '../lib/tracegrid/intelligence/contradictions';
 import { bindTelemetryReplay, pendingDeadLetters, replayParkedTelemetry, resetDeadLettersForTests, stageTelemetryDeadLetter } from '../lib/tracegrid/intelligence/dead-letter';
 import { drainDeferredTeable, enqueueDeferredTeable, pendingDeferredTeable, resetDeferredTeableForTests } from '../lib/tracegrid/intelligence/deferred-teable';
 import { deploymentConfiguration } from '../lib/tracegrid/runtime/deployment';
@@ -60,32 +60,25 @@ function contradictionTable(created: unknown[], status = 200) {
   };
 }
 
-test('the minute drain writes a staged contradiction and drops one the live table cannot hold', async () => {
+test('while the development hold is on, the minute drain drops staged contradictions without touching Teable', async () => {
   process.env.NODE_TEST_CONTEXT = '1';
   resetDeferredTeableForTests();
   resetContradictionsForTests();
   await enqueueDeferredTeable({ id: 'contradiction:oc_1', kind: 'contradiction', payload: JSON.stringify(row) });
   await enqueueDeferredTeable({ id: 'contradiction:oc_2', kind: 'contradiction', payload: JSON.stringify({ ...row, id: 'oc_2', targetTable: 'Mission Tool Map' }) });
-  const created: { records: { fields: Record<string, string> }[] }[] = [];
-  await withTeable(contradictionTable(created), () => drainDeferredTeable());
-  assert.equal(created.length, 1);
-  assert.deepEqual(created[0].records[0].fields, {
-    fldMission: 'run-1', fldTarget: 'Country PMESII-PT', fldKey: 'Ukraine:Military:Capabilities', fldExisting: 'Cached figure',
-    fldProposed: 'https://www.state.gov/example Newer figure', fldAgent: 'a6 validation', fldDate: '2026-10-03T12:00:00.000Z', fldReview: 'Pending Review',
-  });
+  const calls: string[] = [];
+  const created: unknown[] = [];
+  const respond = contradictionTable(created);
+  await withTeable((method, url, body) => { calls.push(`${method} ${url.pathname}`); return respond(method, url, body); }, () => drainDeferredTeable());
+  assert.deepEqual(calls, []);
   assert.deepEqual(pendingDeferredTeable(), []);
 });
 
-test('a staged contradiction Teable rejects stays queued for the next minute', async () => {
-  process.env.NODE_TEST_CONTEXT = '1';
-  resetDeferredTeableForTests();
-  resetContradictionsForTests();
-  await enqueueDeferredTeable({ id: 'contradiction:oc_1', kind: 'contradiction', payload: JSON.stringify(row) });
-  const created: unknown[] = [];
-  await withTeable(contradictionTable(created, 500), () => drainDeferredTeable());
-  assert.equal(created.length, 1);
-  assert.deepEqual(pendingDeferredTeable().map(job => job.id), ['contradiction:oc_1']);
-  resetDeferredTeableForTests();
+test('a staged contradiction maps onto the live Operational Contradictions columns', () => {
+  assert.deepEqual(contradictionFields(Object.fromEntries(LIVE_FIELDS.map(field => [field.name, field.id])), row), {
+    fldMission: 'run-1', fldTarget: 'Country PMESII-PT', fldKey: 'Ukraine:Military:Capabilities', fldExisting: 'Cached figure',
+    fldProposed: 'https://www.state.gov/example Newer figure', fldAgent: 'a6 validation', fldDate: '2026-10-03T12:00:00.000Z', fldReview: 'Pending Review',
+  });
 });
 
 test('the post-mission note counts a contradiction once when memory and Teable both hold it', () => {
