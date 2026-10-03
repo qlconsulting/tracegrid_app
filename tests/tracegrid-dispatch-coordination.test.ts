@@ -46,7 +46,7 @@ function fakeDatabase(options: { staleMs?: number } = {}) {
     const authorization = new Headers(init?.headers).get('authorization');
     requests.push({ method, url: url.href, authorization, body });
     if (down) throw new TypeError('fetch failed');
-    assert.equal(init?.redirect, 'error');
+    assert.equal(init?.redirect, 'manual');
     if (authorization !== `Bearer ${SECRET}`) return Response.json({ status: 'failed', error: 'Invalid secret_key.' }, { status: 403 });
     const parts = url.pathname.split('/').filter(Boolean);
     const payload = body ? JSON.parse(body) : undefined;

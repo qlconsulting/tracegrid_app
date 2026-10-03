@@ -8,8 +8,8 @@ export const studioFetch: typeof fetch = async (input, init) => {
   const method = (init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
   return withApiCoordination(url.hostname, `report-studio:${method.toLowerCase()}`, () => fetch(input, {
     ...init,
-    // Automatic redirects would dispatch an unrecorded second request.
-    redirect: init?.redirect === 'manual' ? 'manual' : 'error',
+    // Automatic redirects would dispatch an unrecorded second request. Cloudflare Workers reject 'error', so a redirect comes back unfollowed.
+    redirect: 'manual',
     cache: 'no-store',
   }), { signal: init?.signal || (input instanceof Request ? input.signal : undefined) });
 };

@@ -39,7 +39,7 @@ export function curatedIntakeDataset(url: URL): string | null {
 export function createNativeScraper(fetcher: typeof fetch = fetch) {
   async function request(path: string, signal: AbortSignal, body?: unknown): Promise<unknown> {
     const { baseUrl, token, baseId } = getConfig();
-    const response = await fetcher(`${baseUrl}/api/base/${baseId}/scrape/${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
+    const response = await fetcher(`${baseUrl}/api/base/${baseId}/scrape/${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) });
     if (!response.ok) {
       const message = `Native source extraction is unavailable (HTTP ${response.status}).`;
       if (body && response.status >= 400 && response.status < 500) throw new NativeScrapeRejected('unavailable', message, 503);

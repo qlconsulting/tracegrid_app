@@ -43,7 +43,7 @@ export async function queueIntakeGeneration(job: IntakeJob, secret = process.env
   let response: Response;
   try {
     response = await fetch(`${missionRunnerOrigin()}${INTAKE_RUNNER_PATH}`, {
-      method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000), body,
+      method: 'POST', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(10000), body,
       headers: { 'content-type': 'application/json', 'x-tracegrid-time': timestamp, 'x-tracegrid-signature': intakeRunnerSignature(body, timestamp, secret) },
     });
   } catch (error) {

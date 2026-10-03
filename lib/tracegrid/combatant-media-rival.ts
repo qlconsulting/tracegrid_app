@@ -17,7 +17,7 @@ export function rivalAdsClient(env: Record<string, string | undefined> = process
   const call = async (path: string, init: RequestInit = {}) => {
     const transport = transportFactory(origin, [origin], { Authorization: `Bearer ${key}`, Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}) }, 15000);
     try {
-      const response = await withApiCoordination('rival-ads', path.slice(0, 64), () => transport.fetch(`${origin}${path}`, { ...init, redirect: 'error' }));
+      const response = await withApiCoordination('rival-ads', path.slice(0, 64), () => transport.fetch(`${origin}${path}`, { ...init, redirect: 'manual' }));
       if (!response.ok) { const body=await response.json().catch(()=>null) as {error?:{code?:string;message?:string}}|null; const detail=typeof body?.error?.message==='string'?String(sanitize(body.error.message,[key])).slice(0,350):'The provider rejected the operation.';throw new RuntimeFailure('provider_error', `Rival Ads returned HTTP ${response.status}: ${detail} No retry was made.`, response.status === 401 || response.status === 403 ? 403 : 502); }
       const text = await response.text();
       return text ? sanitize(JSON.parse(text), [key]) : {};

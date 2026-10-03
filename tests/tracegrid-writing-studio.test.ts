@@ -172,7 +172,7 @@ test('studio transport cannot send when call recording fails and redirects canno
   const moduleExports: Record<string,unknown> = {}, events:string[]=[];
   let recordingAvailable=false;
   const code=ts.transpileModule(readFileSync('lib/tracegrid/writing-studio/transport.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  runInNewContext(code, {exports:moduleExports,URL,Request,require:(name:string)=>name==='server-only'?{}:{withApiCoordination:async(_provider:string,_operation:string,send:()=>Promise<Response>)=>{events.push('record');if(!recordingAvailable)throw Error('No recorded call');return send();}},fetch:async(_input:unknown,init:RequestInit)=>{events.push('dispatch');assert.equal(init.redirect,'error');return new Response('ok');}});
+  runInNewContext(code, {exports:moduleExports,URL,Request,require:(name:string)=>name==='server-only'?{}:{withApiCoordination:async(_provider:string,_operation:string,send:()=>Promise<Response>)=>{events.push('record');if(!recordingAvailable)throw Error('No recorded call');return send();}},fetch:async(_input:unknown,init:RequestInit)=>{events.push('dispatch');assert.equal(init.redirect,'manual');return new Response('ok');}});
   const send=moduleExports.studioFetch as typeof fetch;
   await assert.rejects(send('https://provider.example/v1'),/No recorded call/);
   assert.equal(events.join(','),'record');

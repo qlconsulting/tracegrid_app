@@ -15,7 +15,7 @@ export async function queueMissionStep(runId: string) {
   const body = JSON.stringify({ action: 'step', runId, commandId: randomUUID() }), timestamp = String(Date.now());
   const path=process.env.NETLIFY==='true'||process.env.AWS_LAMBDA_FUNCTION_NAME?'/.netlify/functions/mission-step-background':MISSION_RUNNER_PATH;
   const response = await fetch(`${missionRunnerOrigin()}${path}`, {
-    method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000), body,
+    method: 'POST', cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(12000), body,
     headers: { 'content-type': 'application/json', 'x-tracegrid-time': timestamp, 'x-tracegrid-signature': runnerSignature(body, timestamp, secret) },
   });
   if (response.status !== 202) throw new Error('Mission continuation was not acknowledged.');

@@ -36,7 +36,7 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
       collectPublicSources(request, AbortSignal.any([signal, AbortSignal.timeout(12_000)])), readPmesii(request),
     ]);
     if (!sources.length) throw new RuntimeFailure('unavailable', 'No dated public news sources matched this subject and time window. Try a broader subject or a longer window.', 422);
-    const response = await withApiCoordination('tracegrid-intelligence', 'list-models', () => fetch(`${baseURL}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]) }));
+    const response = await withApiCoordination('tracegrid-intelligence', 'list-models', () => fetch(`${baseURL}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(6_000)]) }));
     if (!response.ok) throw new RuntimeFailure('provider_error', 'The analysis assistant could not load an available app model.', 502);
     const parsedModels = modelSchema.safeParse(await response.json());
     if (!parsedModels.success) throw new RuntimeFailure('provider_error', 'The analysis assistant received an invalid model list.', 502);

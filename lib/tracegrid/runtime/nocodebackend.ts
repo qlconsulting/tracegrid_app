@@ -42,7 +42,7 @@ export function createNocodebackendClient(config: NocodebackendConfiguration, op
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
     try {
       const response = await send(url, {
-        method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(options.timeoutMs ?? 5000),
+        method, redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(options.timeoutMs ?? 5000),
         headers: { Authorization: `Bearer ${config.secret}`, Accept: 'application/json', 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       });

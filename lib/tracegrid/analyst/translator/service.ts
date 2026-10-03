@@ -17,7 +17,7 @@ export async function translateText(input: TranslateRequest, key = process.env.G
     const response = await withApiCoordination('google-translate', 'translate', () => fetch('https://translation.googleapis.com/language/translate/v2', {
       method: 'POST', headers: { 'X-Goog-Api-Key': key, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ q: request.text, target: request.targetLanguage, format: 'text', ...(request.sourceLanguage === 'auto' ? {} : { source: request.sourceLanguage }) }),
-      cache: 'no-store', redirect: 'error', signal,
+      cache: 'no-store', redirect: 'manual', signal,
     }));
     if (response.status === 429) throw new RuntimeFailure('task_busy', 'The translation service is busy. Try again shortly.', 429);
     if (response.status === 401 || response.status === 403) throw new RuntimeFailure('provider_error', 'The translation service rejected TraceGrid’s access. An administrator must check the translation key and billing.', 502);

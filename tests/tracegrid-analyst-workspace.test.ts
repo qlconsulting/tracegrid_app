@@ -160,7 +160,7 @@ test('Translator preserves whitespace and plain text, detects language, keeps ke
     calls.push(String(input));
     assert.equal(String(input), 'https://translation.googleapis.com/language/translate/v2');
     assert.equal(new Headers(init?.headers).get('x-goog-api-key'), 'translation-test-key');
-    assert.equal(init?.redirect, 'error'); assert(init?.signal);
+    assert.equal(init?.redirect, 'manual'); assert(init?.signal);
     const body = JSON.parse(String(init?.body)); assert.equal(body.q, text); assert.equal(body.format, 'text'); assert(!body.key);
     if (mode === 'ok') { assert(!('source' in body)); return Response.json({ data: { translations: [{ translatedText: '  Hello <world> & everyone.\n', detectedSourceLanguage: 'es' }] } }); }
     if (mode === 'explicit') { assert.equal(body.source, 'es'); return Response.json({ data: { translations: [{ translatedText: 'Hello' }] } }); }
@@ -186,7 +186,7 @@ test('Social Research normalizes all five supported public searches, filters dat
   const reddit = { author: 'analyst', title: 'Public port report', created_at_iso: recent, url: 'https://www.reddit.com/r/news/comments/abc/report', ups: 5, num_comments: 0, subreddit_type: 'public' };
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input)); calls.push(url.pathname);
-    assert.equal(url.origin, 'https://api.scrapecreators.com'); assert.equal(new Headers(init?.headers).get('x-api-key'), 'social-test-key'); assert(!url.href.includes('social-test-key')); assert(init?.signal); assert.equal(init?.redirect, 'error');
+    assert.equal(url.origin, 'https://api.scrapecreators.com'); assert.equal(new Headers(init?.headers).get('x-api-key'), 'social-test-key'); assert(!url.href.includes('social-test-key')); assert(init?.signal); assert.equal(init?.redirect, 'manual');
     assert.equal(url.searchParams.get('query'), 'port');
     if (url.pathname.includes('reddit')) return Response.json({ success: true, posts: [reddit, reddit, { ...reddit, created_at_iso: old }, { ...reddit, created_at_iso: 'yesterday' }, { ...reddit, url: 'https://evil.example/post' }, { ...reddit, subreddit_type: 'private' }, { ...reddit, created_at_iso: new Date(now + 86400_000).toISOString() }] });
     if (url.pathname.includes('youtube')) return Response.json({ success: true, videos: [{ channel: { title: 'News' }, title: 'Port video', url: 'https://www.youtube.com/watch?v=abc', publishedTime: recent, viewCountInt: 10 }] });

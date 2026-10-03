@@ -33,7 +33,7 @@ export async function searchFactChecks(input: FactCheckSearch, key = process.env
   if (input.reviewPublisher) url.searchParams.set('reviewPublisherSiteFilter', input.reviewPublisher);
   let response: Response;
   try {
-    response = await withApiCoordination('google-fact-check', 'claims-search', () => fetch(url, { headers: { 'X-Goog-Api-Key': key, Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) }));
+    response = await withApiCoordination('google-fact-check', 'claims-search', () => fetch(url, { headers: { 'X-Goog-Api-Key': key, Accept: 'application/json' }, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(15000) }));
   } catch {
     throw new RuntimeFailure('timeout', 'The fact-check service did not answer. Try again shortly.', 504);
   }
