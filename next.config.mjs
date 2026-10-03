@@ -13,6 +13,9 @@ const nextConfig = {
     unoptimized: true,
   },
   devIndicators: false,
+  redirects() {
+    return [{ source: '/missions', destination: '/mission', permanent: false }]
+  },
   allowedDevOrigins: ['**.*'],
   logging: {
     browserToTerminal: 'error',
