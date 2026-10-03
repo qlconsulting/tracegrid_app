@@ -8,6 +8,7 @@ import { machinePublication,methodKey,type LearningEntry } from './learning';
 import { parseCommit } from './journal-format';
 import { digest } from './validation';
 import { allowMachineLearningRead, machineCaller } from '../conductor/scope';
+import { RUN_PUBLICATION_HELD } from '../governance/run-publication';
 type Table=(typeof tables)['a1']['success'];
 /** Learning stores the method outcome only. Mission text and user-supplied results stay out of Teable. */
 export async function userAgnosticLearningRecord(entry:LearningEntry):Promise<LearningEntry> {
@@ -28,6 +29,8 @@ export async function appendLearningEntry(entry:LearningEntry){
  const stored=await userAgnosticLearningRecord(entry);
  const values:Record<string,unknown>={'Method Key':stored.key,Methodology:`${stored.method.approach}\nSteps:\n${stored.method.steps.join('\n')}\nValidation:\n${stored.method.validation.join('\n')}\nRevision: ${stored.method.revisionReason||'Initial methodology'}`,Outcome:stored.outcome,'Run ID':stored.runId,'Task ID':stored.taskId,'Mission ID':stored.missionId,'Source Agent':stored.sourceAgentId,'Recorded At':stored.recordedAt,Record:JSON.stringify(stored)};
  const fields=Object.fromEntries(Object.entries(values).map(([name,value])=>[table.fields[name as keyof typeof table.fields].id,value]));
+ // The owner's development hold drops the outcome here: the store clears it from pending learning and Teable never receives it.
+ if(RUN_PUBLICATION_HELD)return;
  // The mission step only queues the row. The minute drain writes Teable under the shared budget.
  const { enqueueDeferredTeable } = await import('../intelligence/deferred-teable');
  await enqueueDeferredTeable({ id: `learning:${stored.key}`, kind: 'learning', payload: JSON.stringify({ tableId: table.id, fields }) });

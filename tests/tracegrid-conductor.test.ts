@@ -603,10 +603,10 @@ test('interactive Conductor uses a versioned foundation without generating it or
   assert(env.db.state.cognitiveRuns?.some(run=>run.agentId==='a1'&&run.method.family==='conductor:foundation'&&run.status==='succeeded'));
 });
 
-test('plan-only cognitive runs also load the Conductor foundation after mandatory learning review',async()=>{
+test('plan-only cognitive runs also load the Conductor foundation, on the deferred learning receipt',async()=>{
   const env=environment();let called=false;
   await env.store.runCognitive('a1','plan-only',{family:'foundation:plan-only',approach:'Verify scoped planning context',steps:['Review learning','Read foundation'],validation:['All four approved documents'],contract:{version:1},parameterShape:{},revisionReason:'',addressesFailures:[]},administrator,async(review,configuration)=>{
-    assert(review.reviewedAt);assert(configuration.lockedFoundation);assert.equal((configuration.runArtifacts as {system:string}).system,foundationPackage().documents[0].text);called=true;return {checked:true};
+    assert(review.deferred);assert.equal(review.reviewedAt,'');assert.equal(configuration.learningMethod,undefined);assert(configuration.lockedFoundation);assert.equal((configuration.runArtifacts as {system:string}).system,foundationPackage().documents[0].text);called=true;return {checked:true};
   },{skillAssignments:[]});assert(called);assert.equal(env.calls,0);
 });
 
