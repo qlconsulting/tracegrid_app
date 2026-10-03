@@ -1,7 +1,7 @@
 import { COUNTRY_PMESII } from '../country-pmesii';
 import { TRACEGRID_BASE_ID } from '../access-policy';
 import { TOOL_MAP_TABLE } from '../tool-map';
-import { DOCTRINAL_DIRECTORY_TABLE, doctrinalEntryFromFields } from './doctrinal-directory';
+import { DOCTRINAL_DIRECTORY_TABLE, activeDirectoryRows, doctrinalEntryFromFields } from './doctrinal-directory';
 import type { IntelligenceCountry, IntelligenceDictionary, IntelligenceDoctrine } from './dictionary-types';
 import { publicToolRef } from './invert';
 import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from './tenant';
@@ -53,15 +53,15 @@ async function compileDictionary(tenantId: string): Promise<IntelligenceDictiona
   return { revision: 'pmesii-pt-baseline', fetchedAt: new Date().toISOString(), tenantId, organizationId: tenantId || TRACEGRID_ORGANIZATION_ID, tools, countries, doctrine };
 }
 
-/** One read of the country document directory. A missing table leaves the session map empty. */
+/** One read of the country document directory. Only each country's active row loads; a missing table leaves the session map empty. */
 async function loadDoctrinalDirectory(): Promise<IntelligenceDoctrine[]> {
   try {
     const { request } = await import('@/lib/request');
     const tables = await request<{ id: string; name: string }[]>(`/base/${TRACEGRID_BASE_ID}/table`);
     const table = tables.find(item => item.name === DOCTRINAL_DIRECTORY_TABLE);
     if (!table) return [];
-    const page = await request<{ records?: { fields: Record<string, unknown> }[] }>(`/table/${table.id}/record`, { params: { fieldKeyType: 'name', take: 200 } });
-    return (page.records ?? []).flatMap(record => {
+    const page = await request<{ records?: { fields: Record<string, unknown> }[] }>(`/table/${table.id}/record`, { params: { fieldKeyType: 'name', take: 1000 } });
+    return [...activeDirectoryRows(page.records ?? []).values()].flatMap(record => {
       const entry = doctrinalEntryFromFields(record.fields);
       return entry ? [entry] : [];
     });

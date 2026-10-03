@@ -300,31 +300,31 @@ Available tables (id → name → schema file):
 
 #### Doctrinal Reference Directory
 
-This table is the cached official-document baseline, one row per country. It is separate from `Operational Contradictions` and from the GRIDLOCK publication table `Doctrinal References`. The session dictionary reads it once. A mission does not write it. Post-mission learning records a method note and does not copy a new document into this table.
+This table is the cached official-document baseline: one `Active Baseline` row per country, with earlier documents kept as `Superseded`. It is separate from `Operational Contradictions` and from the GRIDLOCK publication table `Doctrinal References`. The session dictionary reads it once and loads only `Active Baseline` rows; when a country has more than one, the higher `Document ID` wins. A mission does not write it. Post-mission learning records a method note and does not copy a new document into this table. The minute drain promotes owner-approved documents: it adds a new `Active Baseline` row and marks the row it replaces `Superseded`. A link already in the table, in any status, is not added again.
 
 The live table is `tblcZ5JjMcMn2H2aXBS` (`schema/table-tblcZ5JjMcMn2H2aXBS.json`). The owner grid sorts `Country Code` ascending, then `Publication Date` descending, and `Under Review` rows show an orange label. A session read also accepts the earlier names `Country_Code`, `Document_Title`, `Document_Link` and `Published_On`. Field layout:
 
 | Field | Type | Role |
 | --- | --- | --- |
 | `Document ID` | auto number (primary) | Row number Teable assigns. |
-| `Country Code` | single line | Two-letter ISO 3166-1 alpha-2 code. This is the key for `doctrinalMap[countryCode]`; the app ignores rows with other codes. |
+| `Country Code` | single line | GENC 3-letter code, the U.S. Government profile of ISO 3166 that NGA maintains, for example `USA`, `AFG`, `UKR` or `XKS` (Kosovo). The app also reads a GENC 2-letter code or a country name, and keys `doctrinalMap[countryCode]` by the 3-letter code. Rows with codes GENC excludes, such as `PSE`, are ignored; the name Palestine reads as the West Bank (`XWB`). `pnpm genc:codes` rebuilds the code table from the State Department's GENC list. |
 | `Document Title` | single line | Official title of the doctrine, law, regulation or directive. |
 | `Publication Date` | date | Publication date, `YYYY-MM-DD`, UTC. |
 | `Document Type/Category` | single select | `Regulatory`, `Military Doctrine`, `State Law`, `Physical Infrastructure Policy` or `Intelligence Directive`. |
 | `Reference URL / Source Link` | long text | `https` URL of the official source or archive. This is the value a mission keeps until an override is approved. |
 | `Document Hash/Version` | single line | SHA-256 digest or document-version identifier. |
-| `Operational Status` | single select | `Active Baseline`, `Superseded` or `Under Review` (orange). |
+| `Operational Status` | single select | `Active Baseline` (the row a session loads), `Superseded` or `Under Review` (orange, not loaded). |
 
 #### Operational Contradictions
 
-High-frequency staging only. A newer official document is a row here with Target Table Reference `Doctrinal Reference Directory`, Field/Key Contradicted set to the country code, and the document's `https` link at the start of Proposed Contradictory Value. Review Status stays `Pending Review` until an owner changes it. That row is not a directory update; only an `Approved Override` row may be promoted into the directory. The owner grid sorts `Date and Time` descending, and `Pending Review` shows a red label.
+High-frequency staging only. A newer official document is a row here with Target Table Reference `Doctrinal Reference Directory`, Field/Key Contradicted set to the country code, and the document's `https` link at the start of Proposed Contradictory Value. Review Status stays `Pending Review` until an owner changes it. That row is not a directory update; only an `Approved Override` row may be promoted into the directory, and the minute drain promotes the newest one for each country. The owner grid sorts `Date and Time` descending, and `Pending Review` shows a red label.
 
 | Field | Type | Role |
 | --- | --- | --- |
 | `Contradiction ID` | auto number (primary) | Row number Teable assigns. The app does not write it. |
 | `Mission/Run Identifier` | single line | TraceGrid execution UUID for the run that observed the conflict. |
 | `Target Table Reference` | single select | `Country PMESII-PT`, `Tool Mapping Matrix`, `Agent Contracts` or `Doctrinal Reference Directory`. |
-| `Field/Key Contradicted` | single line | Field, key or country code that disagreed with the cache. |
+| `Field/Key Contradicted` | single line | Field, key or country code (GENC 3-letter for the directory) that disagreed with the cache. |
 | `Existing Baseline Value` | long text | Cached value the live mission keeps using. |
 | `Proposed Contradictory Value` | long text | Value or source link the agent observed. It does not replace the baseline. |
 | `Sourcing Agent/Task ID` | single line | Agent and task that observed the conflict. |

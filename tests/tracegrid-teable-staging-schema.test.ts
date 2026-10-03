@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contradictionFieldSpecs, contradictionFields, type OperationalContradiction } from '../lib/tracegrid/intelligence/contradictions';
-import { directoryLink, directoryRowsByCountry } from '../lib/tracegrid/intelligence/doctrinal-directory';
+import { activeDirectoryRows, directoryLink } from '../lib/tracegrid/intelligence/doctrinal-directory';
 
 const LIVE_CONTRADICTION_COLUMNS = ['Contradiction ID', 'Mission/Run Identifier', 'Target Table Reference', 'Field/Key Contradicted', 'Existing Baseline Value', 'Proposed Contradictory Value', 'Sourcing Agent/Task ID', 'Date and Time', 'Review Status'];
 
 const row: OperationalContradiction = {
-  id: 'oc_test', tenantId: 'tracegrid', organizationId: 'tracegrid', missionId: 'run-1', documentVersion: 'doctrinal-directory:US', tenantHash: 'tenant-hash',
-  targetTable: 'Doctrinal Reference Directory', fieldKey: 'US', existingBaseline: 'https://old.example/us', proposedValue: 'https://new.example/us National strategy',
+  id: 'oc_test', tenantId: 'tracegrid', organizationId: 'tracegrid', missionId: 'run-1', documentVersion: 'doctrinal-directory:USA', tenantHash: 'tenant-hash',
+  targetTable: 'Doctrinal Reference Directory', fieldKey: 'USA', existingBaseline: 'https://old.example/us', proposedValue: 'https://new.example/us National strategy',
   sourceAgent: 'a7', taskId: 'task-1', observedAt: '2026-10-03T00:00:00.000Z', reviewStatus: 'Pending Review', criterion: 'official-documentation', criteriaLabel: 'New/More Recent Official Documentation Identified',
 };
 
@@ -25,11 +25,11 @@ test('a staged row writes eight live columns and never the auto-numbered ID or t
 });
 
 test('doctrinal promotion finds saved rows by the live column names and the earlier ones', () => {
-  const rows = directoryRowsByCountry([
-    { id: 'rec1', fields: { 'Country Code': 'us', 'Reference URL / Source Link': 'https://doc.example/us' } },
-    { id: 'rec2', fields: { Country_Code: 'GB', Document_Link: 'https://doc.example/gb' } },
+  const rows = activeDirectoryRows([
+    { id: 'rec1', fields: { 'Country Code': 'usa', 'Reference URL / Source Link': 'https://doc.example/us', 'Operational Status': 'Active Baseline' } },
+    { id: 'rec2', fields: { Country_Code: 'GB', Document_Link: 'https://doc.example/gb', Operational_Status: 'Active Baseline' } },
   ]);
-  assert.equal(rows.get('US')?.id, 'rec1');
-  assert.equal(rows.get('GB')?.id, 'rec2');
-  assert.equal(directoryLink(rows.get('US')!.fields), 'https://doc.example/us');
+  assert.equal(rows.get('USA')?.id, 'rec1');
+  assert.equal(rows.get('GBR')?.id, 'rec2');
+  assert.equal(directoryLink(rows.get('USA')!.fields), 'https://doc.example/us');
 });
