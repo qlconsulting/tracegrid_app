@@ -3,6 +3,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { initialWorkspace, workspaceSchema, type Journal, type RuntimeState, type Workspace } from './persistence-types';
 
 const scope = new AsyncLocalStorage<{ id: string | null }>();
+// Compared after parsing both sides; parsing fixes key order, so an untouched draft matches.
+const emptyDraft = JSON.stringify(workspaceSchema.parse(structuredClone(initialWorkspace)).draft);
 type ScopedState = RuntimeState & { workspaceScope?: { id: string; fallback: Workspace } };
 
 /** Used only after the mission's stored ownership has been checked. Referencing
@@ -50,7 +52,7 @@ export function savedSessionWorkspaces(state: RuntimeState): NonNullable<Runtime
   const entries = Object.entries(state.sessionWorkspaces ?? {}).filter(([id]) => id !== current);
   const legacy = (state as ScopedState).workspaceScope?.fallback;
   if (legacy) entries.push(['legacy', { workspace: legacy, updatedAt: legacy.activeMissionStartedAt ?? '' }]);
-  return entries.filter(([, { workspace }]) => workspace.activeMissionId || workspace.plan || workspace.briefing || JSON.stringify(workspace.draft) !== JSON.stringify(initialWorkspace.draft))
+  return entries.filter(([, { workspace }]) => workspace.activeMissionId || workspace.plan || workspace.briefing || JSON.stringify(workspaceSchema.parse(workspace).draft) !== emptyDraft)
     .map(([id, { workspace, updatedAt }]) => ({
       id: `session-${id}`, at: updatedAt, actor: 'TraceGrid', reason: 'Saved workspace from another sign-in session',
       ...(workspace.activeMissionId ? { missionId: workspace.activeMissionId } : {}), workspace: structuredClone(workspace),
