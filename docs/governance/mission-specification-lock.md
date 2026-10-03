@@ -28,6 +28,8 @@ This written request authorizes the scoped implementation, tests and correspondi
 
 ## Approval ledger
 
+**2026-10-03 — Quintin, Cloudflare minute scheduling:** “Approve A to G (Recommended)”, after the Netlify log check showed every recent mission-scheduler run failing and the Teable budget drain never deployed. The minute mission sweep and the Teable budget drain now run from a Cloudflare Cron Trigger in `workers/cloudflare-worker.ts`, which signs both hand-offs with the Worker's own `TEABLE_APP_TOKEN` through `lib/tracegrid/conductor/scheduled-handoffs.ts` and passes them to the app inside the Worker. `netlify/functions/mission-scheduler.mjs` is retired and replaced in this list by those two files. The runner signature and its context, the mission worker route, specification choice, manual inheritance, immutable outputs, collection-plan acceptance, the locked foundation and the optimizer formula are unchanged. This entry records the combined fingerprint.
+
 **2026-10-02 — Quintin, merge of the open pull requests and Cloudflare hosting:** “Commit, merge and push all open pull requests and fix any issues that manifest during this process.” Hosting left Netlify: root `netlify.toml` was deleted, and `scripts/build-mission-worker.mjs` now runs from `build:next` before the Next.js compile. `netlify.toml` is no longer a governed file. Specification choice, manual inheritance, immutable outputs, collection-plan acceptance, the locked foundation, and the optimizer formula are unchanged. This entry records the combined fingerprint.
 
 **2026-10-02 — Quintin, NoCodeBackend journal and API calls:** “Nocodebackend should be used not teable for those requests.” “Teable should only be the operational intelligence layer all storage, with the exception of learning, should take place in no code.” “All API calls should also go through nocodebackend.” “You have my approval to merge.” The shared conductor model client and mission-question client record each call in NoCodeBackend before it is sent, and the registry view waits eight seconds before rereading when journal storage is unavailable. Specification choice, manual inheritance, immutable outputs, collection-plan acceptance, the locked foundation and the optimizer formula are unchanged. This entry records the fingerprint of that wiring.
@@ -82,7 +84,8 @@ This written request authorizes the scoped implementation, tests and correspondi
 - `components/tracegrid/CollectionPlanReview.tsx`
 - `components/tracegrid/MissionQuestions.tsx`
 - `workers/mission-step.ts`
-- `netlify/functions/mission-scheduler.mjs`
+- `lib/tracegrid/conductor/scheduled-handoffs.ts`
+- `workers/cloudflare-worker.ts`
 - `scripts/build-mission-worker.mjs`
 
 The owner fingerprint test and behavioral suite protect this amendment. The separate native-intake fingerprint records the shared Conductor wiring change. All prior locks remain active.

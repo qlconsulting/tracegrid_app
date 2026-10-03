@@ -225,9 +225,9 @@ async function readActiveMissionId() {
   }
 }
 
-function contradictionFields(fields: Record<string, string>, row: OperationalContradiction) {
+/** Teable numbers each row itself. The criterion and tenant values stay on the in-memory record; the live table has no columns for them. */
+export function contradictionFields(fields: Record<string, string>, row: OperationalContradiction) {
   const named: Record<string, string> = {
-    'Contradiction ID': row.id,
     'Mission/Run Identifier': row.missionId,
     'Target Table Reference': row.targetTable,
     'Field/Key Contradicted': row.fieldKey,
@@ -238,11 +238,6 @@ function contradictionFields(fields: Record<string, string>, row: OperationalCon
     'Date and Time': row.observedAt,
     Timestamp: row.observedAt,
     'Review Status': row.reviewStatus,
-    'Exception Criteria': row.criteriaLabel || contradictionCriteriaLabel(row.criterion),
-    'Tenant ID': row.tenantId,
-    'Organization ID': row.organizationId,
-    'Tenant Isolation Hash': row.tenantHash,
-    'Document Reference Version': row.documentVersion,
   };
   return Object.fromEntries(Object.entries(named).flatMap(([name, value]) => fields[name] ? [[fields[name], value]] : []));
 }
@@ -264,23 +259,21 @@ export function ensureOperationalContradictionsTable() {
 type FieldSpec = { type: string; name: string; options?: Record<string, unknown> };
 type ListedField = { id: string; name: string; type?: string; options?: { choices?: { id?: string; name: string; color?: string }[] } };
 
+export const contradictionTargetTables = ['Country PMESII-PT', 'Tool Mapping Matrix', 'Agent Contracts', 'Doctrinal Reference Directory'] as const;
+
+/** The live table's nine columns, used only if the table has to be created. */
 export function contradictionFieldSpecs(): FieldSpec[] {
-  const date = { formatting: { date: 'YYYY-MM-DD', time: 'HH:mm:ss', timeZone: 'UTC' } };
+  const date = { formatting: { date: 'YYYY-MM-DD', time: 'HH:mm', timeZone: 'America/Los_Angeles' } };
   return [
-    { type: 'singleLineText', name: 'Contradiction ID' },
+    { type: 'autoNumber', name: 'Contradiction ID' },
     { type: 'singleLineText', name: 'Mission/Run Identifier' },
-    { type: 'singleLineText', name: 'Target Table Reference' },
+    { type: 'singleSelect', name: 'Target Table Reference', options: { choices: contradictionTargetTables.map(name => ({ name })), preventAutoNewOptions: true } },
     { type: 'singleLineText', name: 'Field/Key Contradicted' },
     { type: 'longText', name: 'Existing Baseline Value' },
     { type: 'longText', name: 'Proposed Contradictory Value' },
     { type: 'singleLineText', name: 'Sourcing Agent/Task ID' },
     { type: 'date', name: 'Date and Time', options: date },
-    { type: 'singleSelect', name: 'Review Status', options: { choices: contradictionReviewChoices().map(choice => ({ ...choice })), preventAutoNewOptions: true } },
-    { type: 'singleLineText', name: 'Exception Criteria' },
-    { type: 'singleLineText', name: 'Tenant ID' },
-    { type: 'singleLineText', name: 'Organization ID' },
-    { type: 'singleLineText', name: 'Tenant Isolation Hash' },
-    { type: 'singleLineText', name: 'Document Reference Version' },
+    { type: 'singleSelect', name: 'Review Status', options: { choices: contradictionReviewChoices().map(choice => ({ ...choice })), defaultValue: 'Pending Review', preventAutoNewOptions: true } },
   ];
 }
 

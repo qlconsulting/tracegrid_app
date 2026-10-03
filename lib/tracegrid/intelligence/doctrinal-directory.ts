@@ -17,14 +17,14 @@ export type DoctrinalPromotion = { countryCode: string; link: string; title: str
 
 const httpsLink = (value: string) => value.match(/https:\/\/[^\s]+/)?.[0] ?? '';
 
-/** Approved column names, then the names on the live Teable export of the same table. */
+/** The live Teable column names, then the earlier names a session read still accepts. */
 export const doctrinalFieldNames = {
-  countryCode: ['Country_Code', 'Country Code'],
+  countryCode: ['Country Code', 'Country_Code'],
   countryName: ['Country_Name'],
-  title: ['Document_Title', 'Document Title'],
-  link: ['Document_Link', 'Reference URL / Source Link'],
+  title: ['Document Title', 'Document_Title'],
+  link: ['Reference URL / Source Link', 'Document_Link'],
   authority: ['Issuing_Authority'],
-  publishedOn: ['Published_On', 'Publication Date'],
+  publishedOn: ['Publication Date', 'Published_On'],
 } as const;
 
 function fieldText(fields: Record<string, unknown>, names: readonly string[]) {
@@ -37,7 +37,16 @@ function fieldText(fields: Record<string, unknown>, names: readonly string[]) {
   return '';
 }
 
-/** Reads one directory row. Accepts the approved names and the live Teable column names. */
+/** Saved directory rows keyed by country code, whichever column names the table uses. */
+export function directoryRowsByCountry<T extends { fields: Record<string, unknown> }>(records: readonly T[]): Map<string, T> {
+  return new Map(records.map(record => [fieldText(record.fields, doctrinalFieldNames.countryCode).toUpperCase(), record]));
+}
+
+export function directoryLink(fields: Record<string, unknown>): string {
+  return httpsLink(fieldText(fields, doctrinalFieldNames.link));
+}
+
+/** Reads one directory row. Accepts the live Teable column names and the earlier names. */
 export function doctrinalEntryFromFields(fields: Record<string, unknown>): DoctrinalDirectoryEntry | null {
   const countryCode = fieldText(fields, doctrinalFieldNames.countryCode).toUpperCase();
   const link = httpsLink(fieldText(fields, doctrinalFieldNames.link));
@@ -121,11 +130,11 @@ export async function promoteApprovedDoctrinalReferences(): Promise<{ promoted: 
   const directory = await ensureDoctrinalDirectory(TRACEGRID_BASE_ID, tables);
   if (!directory) return { promoted: 0 };
   const current = await request<{ records?: { id: string; fields: Record<string, unknown> }[] }>(`/table/${directory.id}/record`, { params: { fieldKeyType: 'name', take: 200 } });
-  const byCode = new Map((current.records ?? []).map(record => [String(record.fields.Country_Code ?? '').toUpperCase(), record]));
+  const byCode = directoryRowsByCountry(current.records ?? []);
   let promoted = 0;
   for (const item of plan) {
     const saved = byCode.get(item.countryCode);
-    if (saved && String(saved.fields.Document_Link ?? '') === item.link) continue;
+    if (saved && directoryLink(saved.fields) === item.link) continue;
     const fields = directoryFields(directory.fields, item);
     if (saved) await updateRecords(directory.id, [{ id: saved.id, fields }]);
     else await createRecords(directory.id, [{ fields }]);
@@ -155,13 +164,14 @@ async function ensureDoctrinalDirectory(baseId: string, tables: { id: string; na
       body: {
         name: DOCTRINAL_DIRECTORY_TABLE,
         fields: [
-          { type: 'singleLineText', name: 'Country_Code' },
-          { type: 'singleLineText', name: 'Country_Name' },
-          { type: 'singleLineText', name: 'Document_Title' },
-          { type: 'singleLineText', name: 'Document_Link' },
-          { type: 'singleLineText', name: 'Issuing_Authority' },
-          { type: 'date', name: 'Published_On', options: { formatting: { date: 'YYYY-MM-DD', time: 'None', timeZone: 'UTC' } } },
-          { type: 'longText', name: 'Summary' },
+          { type: 'autoNumber', name: 'Document ID' },
+          { type: 'singleLineText', name: 'Country Code' },
+          { type: 'singleLineText', name: 'Document Title' },
+          { type: 'date', name: 'Publication Date', options: { formatting: { date: 'YYYY-MM-DD', time: 'None', timeZone: 'UTC' } } },
+          { type: 'singleSelect', name: 'Document Type/Category', options: { choices: ['Regulatory', 'Military Doctrine', 'State Law', 'Physical Infrastructure Policy', 'Intelligence Directive'].map(name => ({ name })) } },
+          { type: 'longText', name: 'Reference URL / Source Link' },
+          { type: 'singleLineText', name: 'Document Hash/Version' },
+          { type: 'singleSelect', name: 'Operational Status', options: { choices: [{ name: 'Active Baseline' }, { name: 'Superseded' }, { name: 'Under Review', color: 'orangeBright' }] } },
         ],
       },
     });

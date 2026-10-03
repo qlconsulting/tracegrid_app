@@ -302,36 +302,34 @@ Available tables (id → name → schema file):
 
 This table is the cached official-document baseline, one row per country. It is separate from `Operational Contradictions` and from the GRIDLOCK publication table `Doctrinal References`. The session dictionary reads it once. A mission does not write it. Post-mission learning records a method note and does not copy a new document into this table.
 
-The live table is `tblcZ5JjMcMn2H2aXBS` (`schema/table-tblcZ5JjMcMn2H2aXBS.json`). Its export uses spaced column names such as `Country Code` and `Reference URL / Source Link`. The session read also accepts the approved names below. Field layout:
+The live table is `tblcZ5JjMcMn2H2aXBS` (`schema/table-tblcZ5JjMcMn2H2aXBS.json`). The owner grid sorts `Country Code` ascending, then `Publication Date` descending, and `Under Review` rows show an orange label. A session read also accepts the earlier names `Country_Code`, `Document_Title`, `Document_Link` and `Published_On`. Field layout:
 
 | Field | Type | Role |
 | --- | --- | --- |
-| `Country_Code` | single line | ISO 3166-1 alpha-2. This is the key for `doctrinalMap[countryCode]`. |
-| `Country_Name` | single line | Display name, such as Afghanistan. |
-| `Document_Title` | single line | Title of the official law, regulation, or publication. |
-| `Document_Link` | single line | `https` URL of that document. This is the value a mission keeps until an override is approved. |
-| `Issuing_Authority` | single line | Office or ministry that issued the document. |
-| `Published_On` | date | Publication date, `YYYY-MM-DD`, UTC. |
-| `Summary` | long text | Short description of what the document establishes. |
+| `Document ID` | auto number (primary) | Row number Teable assigns. |
+| `Country Code` | single line | Two-letter ISO 3166-1 alpha-2 code. This is the key for `doctrinalMap[countryCode]`; the app ignores rows with other codes. |
+| `Document Title` | single line | Official title of the doctrine, law, regulation or directive. |
+| `Publication Date` | date | Publication date, `YYYY-MM-DD`, UTC. |
+| `Document Type/Category` | single select | `Regulatory`, `Military Doctrine`, `State Law`, `Physical Infrastructure Policy` or `Intelligence Directive`. |
+| `Reference URL / Source Link` | long text | `https` URL of the official source or archive. This is the value a mission keeps until an override is approved. |
+| `Document Hash/Version` | single line | SHA-256 digest or document-version identifier. |
+| `Operational Status` | single select | `Active Baseline`, `Superseded` or `Under Review` (orange). |
 
 #### Operational Contradictions
 
-High-frequency staging only. A newer official document is a row here with Target Table Reference `Doctrinal Reference Directory`, Field/Key Contradicted set to the country code, and Exception Criteria `New/More Recent Official Documentation Identified`. Review Status stays `Pending Review` until an owner changes it. That row is not a directory update. The owner grid sorts `Date and Time` descending.
+High-frequency staging only. A newer official document is a row here with Target Table Reference `Doctrinal Reference Directory`, Field/Key Contradicted set to the country code, and the document's `https` link at the start of Proposed Contradictory Value. Review Status stays `Pending Review` until an owner changes it. That row is not a directory update; only an `Approved Override` row may be promoted into the directory. The owner grid sorts `Date and Time` descending, and `Pending Review` shows a red label.
 
 | Field | Type | Role |
 | --- | --- | --- |
-| `Contradiction ID` | single line | Stable id for the staged row. |
+| `Contradiction ID` | auto number (primary) | Row number Teable assigns. The app does not write it. |
 | `Mission/Run Identifier` | single line | TraceGrid execution UUID for the run that observed the conflict. |
-| `Target Table Reference` | single line | Baseline table named by the conflict, such as `Country PMESII-PT` or `Doctrinal Reference Directory`. |
-| `Field/Key Contradicted` | single line | Field or country code that disagreed with the cache. |
+| `Target Table Reference` | single select | `Country PMESII-PT`, `Tool Mapping Matrix`, `Agent Contracts` or `Doctrinal Reference Directory`. |
+| `Field/Key Contradicted` | single line | Field, key or country code that disagreed with the cache. |
 | `Existing Baseline Value` | long text | Cached value the live mission keeps using. |
-| `Proposed Contradictory Value` | long text | Value the agent observed. It does not replace the baseline. |
+| `Proposed Contradictory Value` | long text | Value or source link the agent observed. It does not replace the baseline. |
 | `Sourcing Agent/Task ID` | single line | Agent and task that observed the conflict. |
-| `Date and Time` | date | ISO 8601 observation time, UTC. Newest rows sort first. |
-| `Review Status` | single select | `Pending Review` (default, red), `Approved Override`, or `Rejected Flag`. |
-| `Exception Criteria` | single line | `General Base Data Mismatch`, `Outdated or Incorrect Country PMESII-PT Data`, or `New/More Recent Official Documentation Identified`. |
-| `Tenant ID` | single line | Tenant that owns the cached baseline. |
-| `Organization ID` | single line | Organization scope for the same row. |
-| `Tenant Isolation Hash` | single line | HMAC-SHA256 of the tenant, mission or run identifier, and document reference version. |
-| `Document Reference Version` | single line | Dictionary or document version the proposal was compared against. |
+| `Date and Time` | date and time | ISO 8601 observation time, shown in America/Los_Angeles. Newest rows sort first. |
+| `Review Status` | single select | `Pending Review` (default, red), `Approved Override` or `Rejected Flag`. |
+
+The exception criterion, tenant, organization, tenant isolation hash and document reference version stay on the app's in-memory staging record. They are not Teable columns.
 
