@@ -63,7 +63,7 @@ test('resume preserves completed preparation, makes one planner definition and s
  assert.deepEqual(saved.run.agents.find(a=>a.id==='a1')!.artifacts,foundation);assert.deepEqual(saved.mission,draft);assert.equal(saved.planningRevisions?.length,1);
  assert.deepEqual(env.learning.entries.find(e=>e.key===failure.key),failure);
  const definition=env.state.cognitiveRuns!.find(r=>r.missionId===id&&r.agentId==='a2'&&r.method.family==='conductor:specify')!;
- assert.deepEqual(definition.method.addressesFailures,[failure.key]);assert.equal(definition.status,'succeeded');
+ assert.deepEqual(definition.method.addressesFailures,[],'resume reads no failure tables, so no revision is built from them');assert(definition.review.deferred);assert.deepEqual(env.learning.reads,[]);assert.equal(definition.status,'succeeded');
 });
 
 test('only proven untouched planner preparation receives the resume affordance',async()=>{
@@ -83,11 +83,11 @@ test('only proven untouched planner preparation receives the resume affordance',
  await assert.rejects(env.store.conductorReplan(ownerCaller,id,randomUUID(),owner),/Interrupted work must be reconciled/);assert.equal(env.generations.length,0);
 });
 
-test('after an explicit resume a new unreviewed failure on record no longer blocks the planner',async()=>{
+test('after an explicit resume the planner reads no learning tables, even with a new unreviewed failure on record',async()=>{
  const {env,id}=await blockedPreparation();env.learning.entries.push({...failure,key:'f'.repeat(64),result:'Unreviewed provider error'});env.clients.preflight=async()=>[];
  await env.store.conductorReplan(ownerCaller,id,randomUUID(),owner);const view=await toReview(env,id);
  assert.equal(view.execution,'plan-review');assert.equal(env.generations.filter(r=>r.agentId==='a2'&&r.phase==='specify').length,1);assert.equal(env.calls,0);
- const definition=env.state.cognitiveRuns!.find(r=>r.missionId===id&&r.agentId==='a2'&&r.method.family==='conductor:specify')!;assert(definition.review.deferred);
+ const definition=env.state.cognitiveRuns!.find(r=>r.missionId===id&&r.agentId==='a2'&&r.method.family==='conductor:specify')!;assert(definition.review.deferred);assert.deepEqual(env.learning.reads,[]);
  assert.equal(env.learning.entries.length,2,'recorded failures are left untouched');
 });
 

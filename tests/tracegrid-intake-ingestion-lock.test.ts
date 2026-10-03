@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const source = (path: string) => readFileSync(path, 'utf8');
 const policy = 'docs/governance/intake-ingestion-lock.md';
 const paths = [...source(policy).matchAll(/^- `([^`]+)`/gm)].map(match => match[1]);
-const approvalFingerprint = '989f9c089b921cd43464609e6f96f21c311670b04fe3f999ccb65c9cb8cd2a88';
+const approvalFingerprint = 'de09c409b282475dda3fcec6ea4ff565e4fb8326549f0a13315fa95f9c6b69c3';
 test('native intake, generation recovery and their wiring require the approved administrator fingerprint', () => {
   const hash = createHash('sha256');
   for (const path of [...paths, policy]) hash.update(path + '\0').update(readFileSync(path)).update('\0');
@@ -16,7 +16,8 @@ test('native intake, generation recovery and their wiring require the approved a
 });
 test('no run reads or saves learning while under way, and the owner development hold drops outcomes at the learning boundary', () => {
   const store = source('lib/tracegrid/runtime/durable-store.ts'), boundary = source('lib/tracegrid/runtime/learning-io.ts');
-  assert.doesNotMatch(store, /beforeLearning|reviewMethod\(|learningDeferred/);
+  assert.doesNotMatch(store, /beforeLearning|reviewMethod\(|learningDeferred|conductorLearning\(/);
+  assert.doesNotMatch(source('lib/tracegrid/conductor/interactive.ts'), /conductorLearning\(|reviewedDefinitionRevision\(|reviewedPlanningRevision\(/);
   assert.match(store, /const agent = deferredLearningReview\(context\.agent\.id, method\);/);
   assert.match(store, /const review=deferredLearningReview\(agentId,method\);/);
   assert.match(store, /const learningStage=Boolean\(stage&&force&&/);

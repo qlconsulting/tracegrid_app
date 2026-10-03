@@ -31,7 +31,7 @@ import { assertConductorCognitive, createConductorStore, projectedRun, runConfig
 import { terminal } from '../conductor/contracts';
 import { acceptedPlan, needsHumanPlan } from '../conductor/plan-review';
 import { gridlockRoutedGrant } from '../conductor/gridlock-grants';
-import { machineCaller, withAgentLearningScope } from '../conductor/scope';
+import { machineCaller } from '../conductor/scope';
 export type AtomicStore = <T>(operation:string, change:(state:RuntimeState)=>AtomicMutation<T>)=>Promise<T>;
 export type AtomicMutation<T> = { value: T; changed?: boolean; completion?: Completion; entityKey?: string; rejection?: Commit["rejection"] };
 function replace<T>(items: T[], value: T, matches: (item: T) => boolean) { const index = items.findIndex(matches); if (index < 0) items.push(value); else items[index] = value; }
@@ -266,10 +266,6 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
   };
   return Object.assign(store, {
     async learningTables(agentId:string,actor:Identity) { requireAdministrator(actor);await flushLearning();return readLearningScope(learningStorage(),agentId); },
-    async conductorLearning(agentId:string,missionId:string,actor:Identity) {
-      assertConductorCognitive((await journal.head()).state,agentId,missionId,actor);
-      return withAgentLearningScope(agentId,()=>readLearningScope(learningStorage(),agentId,'agent'));
-    },
     /** The mission has ended: its outcomes and the user's intake outcomes recorded before that point are saved ahead of learning for all agents. */
     async conductorSaveLearning(caller:{subject:string},missionId:string) {
       const record=(await journal.head()).state.conductorRuns?.find(item=>item.run.id===missionId&&item.caller.subject===caller.subject);

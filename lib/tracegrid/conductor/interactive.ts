@@ -7,7 +7,6 @@ import type { SpecificationCommand } from './specification-store';
 import { broadLearningStatus, learnAfterMission } from './learning-review';
 import { randomUUID } from 'node:crypto';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
-import { reviewedDefinitionRevision } from './definition-method';
 import { reportCitationIds } from '../deliverables';
 import { foundationArtifacts } from '../governance/foundation';
 import type { createDurableStore } from '../runtime/durable-store';
@@ -37,7 +36,7 @@ import { planDiscussionSchema, type PlanDiscussionResolution } from './contracts
 import { OWNER_PLAN_AUTHORITY, withOwnerRequirements } from './plan-requirements';
 import { pendingPlanDiscussion } from './plan-discussion-state';
 import { canReplan, ownedRun, projectedRun, validGrant } from './store';
-import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, reviewedPlanningRevision } from './planning-recovery';
+import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { widenCollectionPlan } from './wide-net';
 import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
@@ -131,15 +130,6 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
       const learning=!record.workflow?.learningPolicy;
       const state=await store.conductorSnapshot(caller);let revision=learning?state.agents.find(item=>item.id===agentId)?.configuration.learningMethod as MethodRevision|undefined:undefined;
       const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:${agentId}`};
-      if(learning&&phase==='specify'&&clients.preflight&&!revision) {
-        const failures=(await store.conductorLearning(agentId,id,actor)).failure.filter(entry=>entry.method.family==='conductor:specify');
-        const reviewed=reviewedDefinitionRevision(failures);
-        if(reviewed&&!(await clients.preflight()).length)revision=reviewed;
-      }
-      if(learning&&flow.step==='plan'&&phase==='plan'&&!revision) {
-        const failures=(await store.conductorLearning(agentId,id,actor)).failure.filter(entry=>entry.method.family==='conductor:plan');
-        revision=reviewedPlanningRevision(failures);
-      }
       return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:[...(learning?['Review the assigned Success and Failure tables']:[]),`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:flow.step==='plan'?6:4},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,async(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,delegationCatalog:agentId==='a1'?await boundCatalog(state):undefined,signal:signal()}));
     }
     async function define(agentId:string) {
