@@ -49,9 +49,9 @@ Qolaba returned HTTP 503 (maintenance, `Retry-After: 3600`). Request review, cue
 
 The lock wiring checks on `ai.ts` still match: `qolabaIntakeResponse`, `intakeChannel==='source'?intakeSourcePage`, `await getCreditModel(context.preview ? 'sm' : undefined)`, and `creditResponse(…context:reviewContext…)`.
 
-## Overlap with the Gemini interim package
+## Overlap with the interim intelligence chain package
 
-`docs/proposals/2026-10-03-gemini-interim-fallback.patch` touches the same hunks in:
+The hunks below were read from `docs/proposals/2026-10-03-gemini-interim-fallback.patch`. Commit `f746e24` replaced it with `docs/proposals/2026-10-03-interim-intelligence-chain.patch`, so recheck them against that file. The earlier patch touches the same hunks in:
 
 - `ai.ts`: its @@ -123 Teable `creditResponse` line in `generate()` is inside this patch's rewritten block, and its imports at @@ -27 sit near this patch's line 25.
 - `intake-context-lock.md`: @@ -18 (rule 5) and @@ -27 (ledger top).
