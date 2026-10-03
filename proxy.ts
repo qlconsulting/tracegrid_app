@@ -6,8 +6,13 @@ import { mcpOAuthSignInReturn } from './lib/tracegrid/mcp-oauth-providers';
 import { SESSION_REQUIRED_MESSAGE } from './lib/tracegrid/api-response';
 import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSessionToken } from "./lib/tracegrid/preview-session";
 import { findEnabledListedUser, sessionMatchesListedUser } from "./lib/tracegrid/runtime/listed-user";
+import { MISSION_RUNNER_PATH } from "./lib/tracegrid/conductor/runner-auth";
+import { TEABLE_BUDGET_PATH } from "./lib/tracegrid/intelligence/teable-budget-auth";
 
 const SESSION_COOKIE = "app_session";
+
+// Each route verifies its own body-bound signature, so no browser session applies.
+const SIGNED_MACHINE_PATHS = new Set([MISSION_RUNNER_PATH, TEABLE_BUDGET_PATH]);
 
 const PUBLIC_PATHS = [
   "/login",
@@ -47,10 +52,11 @@ export async function proxy(request: NextRequest) {
   }
 
   if (
+    SIGNED_MACHINE_PATHS.has(pathname) ||
     PUBLIC_PATHS.some((p) => pathname.startsWith(p)) ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
-    pathname.includes(".")
+    (pathname.includes(".") && !pathname.startsWith("/api/"))
   ) {
     return NextResponse.next();
   }

@@ -5,7 +5,7 @@ import { planningCatalog } from '../lib/tracegrid/conductor/service';
 import type { StoredRun } from '../lib/tracegrid/conductor/contracts';
 import { memoryToolMap, type CategoryToolRow } from '../lib/tracegrid/gridlock/binding';
 import { resolveIntake, resolveIntakeWithHistory, shorthandPrompt } from '../lib/tracegrid/gridlock/gateway';
-import { missionIntake, workspaceHistory } from '../lib/tracegrid/gridlock/mission';
+import { missionIntake } from '../lib/tracegrid/gridlock/mission';
 import { routeMission, routingGaps } from '../lib/tracegrid/gridlock/planner';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 import { missionToolMap } from '../lib/tracegrid/tool-map';
@@ -93,7 +93,7 @@ const stored = (id: string, createdAt: string, text: string, overrides: Partial<
   ...overrides,
 }) as unknown as StoredRun;
 
-test('the mission intake and the workspace history come from the stored missions', () => {
+test('the mission intake comes from the stored mission', () => {
   const current = stored('m4', '2026-09-28T04:00:00.000Z', 'Run it again.');
   assert.deepEqual(missionIntake(current), {
     raw_text_prompt: 'Objective text\nRun it again.\nfront company\nKeel Freight',
@@ -101,12 +101,6 @@ test('the mission intake and the workspace history come from the stored missions
     ui_collection_focus: ['Corporate', 'Social Media', 'News'],
     ui_source_scope: ['x', 'us-media', 'web'],
   });
-  const runs = [
-    stored('m1', '2026-09-28T01:00:00.000Z', 'first'), stored('m3', '2026-09-28T03:00:00.000Z', 'third'), stored('m2', '2026-09-28T02:00:00.000Z', 'second'),
-    stored('m0', '2026-09-28T00:00:00.000Z', 'zero'), stored('m5', '2026-09-28T05:00:00.000Z', 'later'),
-    stored('x1', '2026-09-28T03:30:00.000Z', 'someone else', { caller: { appId: 'app', baseId: 'base', subject: 'other' } }), current,
-  ];
-  assert.deepEqual(workspaceHistory({ conductorRuns: runs }, current).map(item => item.raw_text_prompt.split('\n')[1]), ['third', 'second', 'first']);
 });
 
 test('Layer 1: a shorthand prompt inherits the last three missions, a detailed one does not, and exclusions still apply', () => {
@@ -142,5 +136,8 @@ test('every planner catalog in the interactive conductor comes from the GRIDLOCK
   assert.equal(/missionToolMap\(state\)/.test(source), false, 'no catalog reads the map without the mission intake');
   assert.equal((source.match(/planningCatalog\(/g) ?? []).length, 2, 'one routed catalog per step, plus plan discussion');
   assert.equal((source.match(/await boundCatalog\(state\)/g) ?? []).length, 5);
-  assert.match(source, /missionToolMap\(state,missionIntake\(record\),workspaceHistory\(state,record\)/);
+  assert.match(source, /missionToolMap\(state,missionIntake\(record\)/);
+  assert.equal(/workspaceHistory\(|readMissionRepository\(/.test(source), false, 'only the mission at hand is contemplated; earlier missions are never read');
+  const toolMap = readFileSync('lib/tracegrid/tool-map.ts', 'utf8');
+  assert.equal((toolMap.match(/routeMission\(intake, \[\],/g) ?? []).length, 2, 'GRIDLOCK routes each mission on its own intake with no workspace history');
 });

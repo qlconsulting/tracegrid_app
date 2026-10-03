@@ -27,7 +27,7 @@ export function createMcpBrowserOAuth(deps:OAuthDependencies){
  const envelope={kind:'oauth' as const,alias:'tracegrid-browser-oauth-v1',audience:'https://tracegrid.invalid/mcp-oauth'};
  async function jsonRequest(url:string,init:RequestInit={}):Promise<Json>{
   const network=deps.fetch?null:createSafeTransport(url,[new URL(url).origin],{},15000);
-  try{const response=await(deps.fetch??network!.fetch)(url,{...init,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
+  try{const response=await(deps.fetch??network!.fetch)(url,{...init,redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
    if(!response.ok){const registration=url.endsWith('/register'),stage=registration?'client registration':url.endsWith('/token')?'token exchange':'metadata discovery';const problem=registration?await response.text().then(text=>{try{return JSON.parse(text);}catch{return {error_description:text.match(/<title>([^<]+)<\/title>/i)?.[1]??'Registration response was not JSON.'};}}).catch(()=>null):null;const detail=typeof problem?.error_description==='string'?` ${problem.error_description.slice(0,300).replace(/[\r\n]/g,' ')}`:'';throw bad(`The provider rejected OAuth ${stage} (HTTP ${response.status}).${detail} Return to Admin and reconnect.`,502);}
    const text=await response.text();if(text.length>64000)throw bad('The provider OAuth response exceeded its size limit.',502);
    let data:unknown;try{data=JSON.parse(text);}catch{throw bad('The provider did not return an OAuth response.',502);}

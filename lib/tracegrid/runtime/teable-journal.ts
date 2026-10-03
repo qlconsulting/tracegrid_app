@@ -10,7 +10,7 @@ const heads=createHeadCache<Commit>(2000);
 async function readHead(){assertPersistenceEnabled();return heads.read(async()=>parseCommit(await readHeadRow()));}
 const backend:Journal={
   head:()=>readHead(),
-  async append(commit,operation,entityKey=''){assertPersistenceEnabled();heads.clear();historyCache=undefined;await appendCommitRow(commit.version,operation,JSON.stringify(commit),entityKey);},
+  async append(commit,operation,entityKey=''){assertPersistenceEnabled();historyCache=undefined;try{await heads.write(()=>appendCommitRow(commit.version,operation,JSON.stringify(commit),entityKey));}finally{historyCache=undefined;}},
   async completions(invocationId){assertPersistenceEnabled();if(invocationId)return (await readCompletionRows(invocationId)).map(parseCompletion);const head=await readHead();if(historyCache?.revision===head.version&&historyCache.expires>Date.now())return structuredClone(historyCache.records);const records=(await readCompletionRows()).map(parseCompletion);historyCache={revision:head.version,expires:Date.now()+15000,records};return structuredClone(records);},
 };
 export const persistenceRecovery=createRecoverableJournal(backend);

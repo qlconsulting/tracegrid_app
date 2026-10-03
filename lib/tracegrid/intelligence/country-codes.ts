@@ -1,24 +1,30 @@
-/** ISO 3166-1 alpha-2 codes for the countries TraceGrid already names. The doctrinal map keys these codes. */
-const NAMES: Readonly<Record<string, string>> = {
-  afghanistan: 'AF', algeria: 'DZ', argentina: 'AR', armenia: 'AM', australia: 'AU', austria: 'AT', azerbaijan: 'AZ',
-  bahamas: 'BS', bangladesh: 'BD', belarus: 'BY', belgium: 'BE', bolivia: 'BO', brazil: 'BR', cambodia: 'KH',
-  cameroon: 'CM', canada: 'CA', chile: 'CL', china: 'CN', colombia: 'CO', cuba: 'CU', 'czech republic': 'CZ', czechia: 'CZ',
-  denmark: 'DK', ecuador: 'EC', egypt: 'EG', estonia: 'EE', ethiopia: 'ET', finland: 'FI', france: 'FR', germany: 'DE',
-  ghana: 'GH', greece: 'GR', greenland: 'GL', haiti: 'HT', hungary: 'HU', india: 'IN', indonesia: 'ID', iran: 'IR',
-  iraq: 'IQ', ireland: 'IE', israel: 'IL', italy: 'IT', japan: 'JP', kazakhstan: 'KZ', kenya: 'KE', lebanon: 'LB',
-  libya: 'LY', malaysia: 'MY', mali: 'ML', mexico: 'MX', morocco: 'MA', myanmar: 'MM', nepal: 'NP', netherlands: 'NL',
-  'new zealand': 'NZ', nigeria: 'NG', 'north korea': 'KP', norway: 'NO', pakistan: 'PK', panama: 'PA', peru: 'PE',
-  philippines: 'PH', poland: 'PL', portugal: 'PT', qatar: 'QA', romania: 'RO', russia: 'RU', 'saudi arabia': 'SA',
-  senegal: 'SN', serbia: 'RS', somalia: 'SO', 'south africa': 'ZA', 'south korea': 'KR', spain: 'ES', 'sri lanka': 'LK',
-  sudan: 'SD', sweden: 'SE', switzerland: 'CH', syria: 'SY', taiwan: 'TW', tanzania: 'TZ', thailand: 'TH', tunisia: 'TN',
-  turkey: 'TR', türkiye: 'TR', uganda: 'UG', ukraine: 'UA', 'united arab emirates': 'AE', uae: 'AE',
-  'united kingdom': 'GB', uk: 'GB', britain: 'GB', 'united states': 'US', usa: 'US', venezuela: 'VE', vietnam: 'VN',
-  yemen: 'YE', zimbabwe: 'ZW',
+import { GENC_CODES } from './genc-codes';
+
+/** Everyday names the U.S. short-form names leave out. GENC has no code for the State of Palestine, so that name reads as the West Bank; PS and PSE stay blank. */
+const ALIASES: Readonly<Record<string, string>> = {
+  britain: 'GBR', 'cape verde': 'CPV', 'congo-brazzaville': 'COG', 'congo-kinshasa': 'COD', 'czech republic': 'CZE', drc: 'COD',
+  'east timor': 'TLS', 'falkland islands': 'FLK', 'great britain': 'GBR', 'ivory coast': 'CIV', macao: 'MAC', macedonia: 'MKD',
+  micronesia: 'FSM', myanmar: 'MMR', palestine: 'XWB', 'russian federation': 'RUS', 'state of palestine': 'XWB', swaziland: 'SWZ',
+  turkiye: 'TUR', uae: 'ARE', uk: 'GBR', usa: 'USA', 'united states of america': 'USA', vatican: 'VAT', 'vatican city': 'VAT',
 };
 
-/** A two-letter code is kept. A known country name becomes its code. Anything else stays blank. */
+const nameKey = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[\u2018\u2019]/g, "'").replace(/^the\s+/, '').replace(/\s+/g, ' ').trim();
+
+const byCode = new Map<string, string>();
+const byName = new Map<string, string>(Object.entries(ALIASES));
+for (const [alpha3, alpha2, name] of GENC_CODES) {
+  byCode.set(alpha3, alpha3);
+  byCode.set(alpha2, alpha3);
+  byName.set(nameKey(name), alpha3);
+}
+
+/** A GENC 3- or 2-letter code, or a country name, becomes the GENC 3-letter code. Anything else stays blank, including codes GENC excludes such as PSE. */
 export function countryCodeFor(value: string): string {
   const text = value.trim();
-  if (/^[A-Za-z]{2}$/.test(text)) return text.toUpperCase();
-  return NAMES[text.toLowerCase()] ?? '';
+  if (/^[A-Za-z]{2,3}$/.test(text)) {
+    const code = byCode.get(text.toUpperCase());
+    if (code) return code;
+  }
+  return byName.get(nameKey(text)) ?? '';
 }

@@ -1,7 +1,10 @@
 import { pendingContradictions, type OperationalContradiction } from './contradictions';
 import { TRACEGRID_TENANT_ID } from './tenant';
 
-export type ContradictionLearningRow = Pick<OperationalContradiction, 'id' | 'missionId' | 'tenantId' | 'reviewStatus' | 'criteriaLabel'>;
+export type ContradictionLearningRow = Pick<OperationalContradiction, 'id' | 'missionId' | 'tenantId' | 'reviewStatus' | 'criteriaLabel' | 'fieldKey' | 'observedAt'>;
+
+/** A staged row stays in memory after the minute drain copies it to Teable, so both copies share this key. */
+const contradictionKey = (row: ContradictionLearningRow) => `${row.missionId}\0${row.fieldKey}\0${Date.parse(row.observedAt) || row.observedAt}`;
 
 /**
  * One method note for a finished mission. It counts pending contradictions and names their criteria.
@@ -11,7 +14,7 @@ export function contradictionMethodNote(rows: readonly ContradictionLearningRow[
   const matched = new Map<string, ContradictionLearningRow>();
   for (const row of rows) {
     if (row.missionId !== missionId || row.tenantId !== tenantId || row.reviewStatus !== 'Pending Review') continue;
-    matched.set(row.id, row);
+    if (!matched.has(contradictionKey(row))) matched.set(contradictionKey(row), row);
   }
   const criteria = [...new Set([...matched.values()].map(row => row.criteriaLabel))].sort();
   const listed = criteria.length ? criteria.join('; ') : 'none';
@@ -32,6 +35,8 @@ export async function contradictionMethodNoteForMission(missionId: string, tenan
     tenantId: row.tenantId,
     reviewStatus: row.reviewStatus,
     criteriaLabel: row.criteriaLabel,
+    fieldKey: row.fieldKey,
+    observedAt: row.observedAt,
   }));
   if (remoteReadsAllowed()) rows.push(...await readStagedContradictions());
   return contradictionMethodNote(rows, missionId, tenantId);
@@ -51,6 +56,8 @@ async function readStagedContradictions(): Promise<ContradictionLearningRow[]> {
       tenantId: String(record.fields['Tenant ID'] ?? TRACEGRID_TENANT_ID),
       reviewStatus: String(record.fields['Review Status'] ?? '') as OperationalContradiction['reviewStatus'],
       criteriaLabel: String(record.fields['Exception Criteria'] ?? ''),
+      fieldKey: String(record.fields['Field/Key Contradicted'] ?? ''),
+      observedAt: String(record.fields['Date and Time'] ?? ''),
     }));
   } catch {
     return [];

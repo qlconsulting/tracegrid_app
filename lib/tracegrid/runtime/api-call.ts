@@ -6,6 +6,8 @@ import { configuredDispatchCoordinator, dispatchOutcome, type DispatchCoordinato
 
 export const API_CALL_NOT_RECORDED = 'NoCodeBackend did not record this API call, so nothing was sent.';
 
+export { latestOpenAiGpt } from './teable-model';
+
 /**
  * Records one outbound API call in NoCodeBackend before it is sent.
  * Unit tests skip the live database unless they pass a coordinator.

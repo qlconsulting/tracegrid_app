@@ -12,7 +12,7 @@ import { agentMayUse, connectionScope } from './tool-access';
 import type { RuntimeState } from './runtime/persistence-types';
 import { memoryToolMap, type CategoryToolRow, type MissionToolMapReader } from './gridlock/binding';
 import { abstractMcpCategories, isAbstractMcpCategory, type AbstractMcpCategory } from './gridlock/categories';
-import type { IntakeState, WorkspaceMission } from './gridlock/gateway';
+import type { IntakeState } from './gridlock/gateway';
 import { ABSTRACT_CATEGORY_FIELD, alignAbstractCategoryChoices, ensureAbstractCategoryField, ensureSourceScopeFields, inspectAbstractCategoryField, inspectSourceScopeFields, requireAbstractCategory, type FieldDetails, type FieldState, type SourceFieldDetails } from './gridlock/migration';
 import { routeMission, type MissionRouting } from './gridlock/planner';
 import { parseSourceReach, parseSourceScope, sourceLabels, sourceScopeFor, SOURCE_REACH_FIELD, SOURCE_REACH_LABELS, SOURCE_SCOPE_FIELD, type SourceReach } from './gridlock/source-scope';
@@ -445,16 +445,16 @@ const categoryRow = (row: ToolMapRow): CategoryToolRow => ({
 });
 
 /**
- * The planner's tools for a mission, found through GRIDLOCK. A mission reads the saved map and never rewrites it.
- * A sync, when one is needed, is queued for the minute drain. When Teable cannot be read, the same rows
- * are taken from the current connections in memory.
+ * The planner's tools for a mission, found through GRIDLOCK from that mission's own intake; other missions are not
+ * consulted. A mission reads the saved map and never rewrites it. A sync, when one is needed, is queued for the minute
+ * drain. When Teable cannot be read, the same rows are taken from the current connections in memory.
  */
-export async function missionToolMap(state: RuntimeState, intake: IntakeState, history: readonly WorkspaceMission[] = [], _options: { refresh?: boolean } = {}): Promise<MissionRouting | undefined> {
+export async function missionToolMap(state: RuntimeState, intake: IntakeState, _options: { refresh?: boolean } = {}): Promise<MissionRouting | undefined> {
   if (!state.connections.some(connection => connection.id.startsWith('provider_'))) return undefined;
   void import('./intelligence/deferred-teable').then(queue => queue.scheduleToolMapSync()).catch(() => undefined);
   try {
     const rows = await teableToolMapReader.rowsForCategories(abstractMcpCategories);
-    if (rows.length) return await routeMission(intake, history, memoryToolMap(rows), 'Mission Tool Map');
+    if (rows.length) return await routeMission(intake, [], memoryToolMap(rows), 'Mission Tool Map');
   } catch { /* The connections below hold the same rows. */ }
-  return routeMission(intake, history, memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections');
+  return routeMission(intake, [], memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections');
 }

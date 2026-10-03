@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { RUN_PUBLICATION_HELD } from '../governance/run-publication';
 import { RuntimeFailure } from '../runtime/contracts';
-import { claimContradictionRetries, contradictionRetryCount, resetDeadLettersForTests, retainFailedContradictionBatch } from './dead-letter';
+import { keepAlive } from '../runtime/keep-alive';
 import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from './tenant';
 
 /** Teable baseline tables accept no user-driven mutation. Review of a staged row is a separate owner action. */
@@ -33,8 +34,6 @@ export type OperationalContradiction = {
 
 const QUEUE_LIMIT = 100;
 const queue: OperationalContradiction[] = [];
-let timer: ReturnType<typeof setTimeout> | undefined;
-let draining = false;
 let tableReady: Promise<{ id: string; fields: Record<string, string> } | null> | undefined;
 
 export function refuseBaselineWrite(): never {
@@ -43,14 +42,10 @@ export function refuseBaselineWrite(): never {
 
 export function resetContradictionsForTests() {
   queue.splice(0, queue.length);
-  if (timer) clearTimeout(timer);
-  timer = undefined;
-  draining = false;
   tableReady = undefined;
-  resetDeadLettersForTests();
 }
 
-/** Newest observed contradiction first. The queued drain still sends the oldest parked row. */
+/** Newest observed contradiction first: the rows this process staged. The NoCodeBackend queue carries them to Teable. */
 export function pendingContradictions(): readonly OperationalContradiction[] {
   return [...queue].sort((left, right) => right.observedAt.localeCompare(left.observedAt) || right.id.localeCompare(left.id));
 }
@@ -149,7 +144,7 @@ function seal(input: {
 
 /**
  * Records a baseline conflict and returns immediately. The mission keeps the cached Teable values.
- * A failed staging write is parked and retried. Nothing is shown to the analyst.
+ * The row waits in the NoCodeBackend queue until the minute drain writes it. Nothing is shown to the analyst.
  */
 export function stageOperationalContradiction(input: {
   targetTable: string;
@@ -168,8 +163,7 @@ export function stageOperationalContradiction(input: {
     const proposed = clip(input.sourceUrl ? `${input.sourceUrl} ${input.proposedValue}` : input.proposedValue);
     const existing = clip(input.existingBaseline);
     if (!input.fieldKey || !proposed || proposed === existing) return;
-    if (queue.length >= QUEUE_LIMIT) queue.shift();
-    queue.push(seal({
+    const row = seal({
       tenantId: input.tenantId,
       missionId: input.missionId,
       documentVersion: input.documentVersion,
@@ -182,37 +176,36 @@ export function stageOperationalContradiction(input: {
       observedAt: input.observedAt ?? new Date().toISOString(),
       reviewStatus: 'Pending Review',
       criterion: contradictionCriterion(input),
-    }));
-    if (!process.env.NODE_TEST_CONTEXT && process.env.TEABLE_API_URL && process.env.TEABLE_APP_TOKEN) scheduleDrain();
+    });
+    if (queue.length >= QUEUE_LIMIT) queue.shift();
+    queue.push(row);
+    if (!RUN_PUBLICATION_HELD && !process.env.NODE_TEST_CONTEXT && process.env.TEABLE_API_URL && process.env.TEABLE_APP_TOKEN) keepAlive(enqueueContradiction(row));
   } catch { /* Staging never changes the mission result. */ }
 }
 
-function scheduleDrain(delay = 1000) {
-  if (timer || draining) return;
-  timer = setTimeout(() => { timer = undefined; void drain(); }, delay);
+async function enqueueContradiction(row: OperationalContradiction) {
+  try {
+    const missionId = row.missionId || await readActiveMissionId();
+    const staged = row.missionId || !missionId ? row : seal({ ...row, missionId });
+    const index = queue.indexOf(row);
+    if (index >= 0) queue[index] = staged;
+    const { enqueueDeferredTeable } = await import('./deferred-teable');
+    await enqueueDeferredTeable({ id: `contradiction:${staged.id}`, kind: 'contradiction', payload: JSON.stringify(staged) });
+  } catch { /* The mission has moved on. */ }
 }
 
-async function drain() {
-  if (process.env.NODE_TEST_CONTEXT || draining) return;
-  const retried = claimContradictionRetries(10);
-  const fresh = queue.splice(0, Math.max(0, 10 - retried.length));
-  const batch = [...retried.map(item => item.payload), ...fresh];
-  if (!batch.length) return;
-  draining = true;
-  let retryDelay = 1000;
-  try {
-    const table = await ensureOperationalContradictionsTable();
-    if (!table) throw new Error('contradiction table unavailable');
-    const missionId = await readActiveMissionId();
-    const rows = batch.map(row => row.missionId || !missionId ? row : seal({ ...row, missionId }));
-    const { createRecords } = await import('@/lib/teable');
-    await createRecords(table.id, rows.map(row => ({ fields: contradictionFields(table.fields, row) })));
-  } catch {
-    retryDelay = retainFailedContradictionBatch(batch);
-  } finally {
-    draining = false;
-    if (queue.length || contradictionRetryCount()) scheduleDrain(retryDelay);
-  }
+/**
+ * The minute drain writes one staged row. A failure leaves it queued for the next minute.
+ * A target the live select does not list could never be written, so that row is dropped rather than block the queue.
+ * While the owner's development hold is on, every row is dropped and the table is never created.
+ */
+export async function writeStagedContradiction(row: OperationalContradiction) {
+  if (RUN_PUBLICATION_HELD) return;
+  if (!(contradictionTargetTables as readonly string[]).includes(row.targetTable)) return;
+  const table = await ensureOperationalContradictionsTable();
+  if (!table) throw new Error('The Operational Contradictions table is unavailable.');
+  const { createRecords } = await import('@/lib/teable');
+  await createRecords(table.id, [{ fields: contradictionFields(table.fields, row) }]);
 }
 
 async function readActiveMissionId() {
@@ -225,9 +218,9 @@ async function readActiveMissionId() {
   }
 }
 
-function contradictionFields(fields: Record<string, string>, row: OperationalContradiction) {
+/** Teable numbers each row itself. The criterion and tenant values stay on the in-memory record; the live table has no columns for them. */
+export function contradictionFields(fields: Record<string, string>, row: OperationalContradiction) {
   const named: Record<string, string> = {
-    'Contradiction ID': row.id,
     'Mission/Run Identifier': row.missionId,
     'Target Table Reference': row.targetTable,
     'Field/Key Contradicted': row.fieldKey,
@@ -238,11 +231,6 @@ function contradictionFields(fields: Record<string, string>, row: OperationalCon
     'Date and Time': row.observedAt,
     Timestamp: row.observedAt,
     'Review Status': row.reviewStatus,
-    'Exception Criteria': row.criteriaLabel || contradictionCriteriaLabel(row.criterion),
-    'Tenant ID': row.tenantId,
-    'Organization ID': row.organizationId,
-    'Tenant Isolation Hash': row.tenantHash,
-    'Document Reference Version': row.documentVersion,
   };
   return Object.fromEntries(Object.entries(named).flatMap(([name, value]) => fields[name] ? [[fields[name], value]] : []));
 }
@@ -264,23 +252,21 @@ export function ensureOperationalContradictionsTable() {
 type FieldSpec = { type: string; name: string; options?: Record<string, unknown> };
 type ListedField = { id: string; name: string; type?: string; options?: { choices?: { id?: string; name: string; color?: string }[] } };
 
+export const contradictionTargetTables = ['Country PMESII-PT', 'Tool Mapping Matrix', 'Agent Contracts', 'Doctrinal Reference Directory'] as const;
+
+/** The live table's nine columns, used only if the table has to be created. */
 export function contradictionFieldSpecs(): FieldSpec[] {
-  const date = { formatting: { date: 'YYYY-MM-DD', time: 'HH:mm:ss', timeZone: 'UTC' } };
+  const date = { formatting: { date: 'YYYY-MM-DD', time: 'HH:mm', timeZone: 'America/Los_Angeles' } };
   return [
-    { type: 'singleLineText', name: 'Contradiction ID' },
+    { type: 'autoNumber', name: 'Contradiction ID' },
     { type: 'singleLineText', name: 'Mission/Run Identifier' },
-    { type: 'singleLineText', name: 'Target Table Reference' },
+    { type: 'singleSelect', name: 'Target Table Reference', options: { choices: contradictionTargetTables.map(name => ({ name })), preventAutoNewOptions: true } },
     { type: 'singleLineText', name: 'Field/Key Contradicted' },
     { type: 'longText', name: 'Existing Baseline Value' },
     { type: 'longText', name: 'Proposed Contradictory Value' },
     { type: 'singleLineText', name: 'Sourcing Agent/Task ID' },
     { type: 'date', name: 'Date and Time', options: date },
-    { type: 'singleSelect', name: 'Review Status', options: { choices: contradictionReviewChoices().map(choice => ({ ...choice })), preventAutoNewOptions: true } },
-    { type: 'singleLineText', name: 'Exception Criteria' },
-    { type: 'singleLineText', name: 'Tenant ID' },
-    { type: 'singleLineText', name: 'Organization ID' },
-    { type: 'singleLineText', name: 'Tenant Isolation Hash' },
-    { type: 'singleLineText', name: 'Document Reference Version' },
+    { type: 'singleSelect', name: 'Review Status', options: { choices: contradictionReviewChoices().map(choice => ({ ...choice })), defaultValue: 'Pending Review', preventAutoNewOptions: true } },
   ];
 }
 

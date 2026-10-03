@@ -3,7 +3,7 @@
 # NoCodeBackend keys and Teable API tokens belong in the Cloudflare dashboard, not in this file.
 name = "tracegrid"
 account_id = "c7db2d5973bc1d91a709efef461c862b"
-main = ".open-next/worker.js"
+main = "workers/cloudflare-worker.ts"
 compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public"]
 minify = true
@@ -16,6 +16,10 @@ binding = "ASSETS"
 [[services]]
 binding = "WORKER_SELF_REFERENCE"
 service = "tracegrid"
+
+# The mission sweep and the Teable budget drain run each minute from workers/cloudflare-worker.ts.
+[triggers]
+crons = ["* * * * *"]
 
 # NODE_ENV is intentionally absent. Pages injects these variables before npm install.
 [vars]

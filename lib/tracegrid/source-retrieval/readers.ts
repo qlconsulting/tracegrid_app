@@ -52,10 +52,12 @@ export function selectPublicReader(state: RuntimeState, provider: SourceProvider
   return reason;
 }
 const interstitial = /(?:access denied|just a moment|attention required|verify (?:that )?you are human|checking your browser|captcha|sign in to (?:continue|view|access)|log in to (?:continue|view|access)|enable javascript and cookies|authentication required)/i;
+// Consent and subscription walls. Checked only on short pages so a long article that mentions cookies or subscriptions is still read.
+const wall = /(?:before you continue|we value your privacy|your privacy choices|accept all cookies|consent to (?:the use of )?cookies|manage (?:your )?(?:cookie|consent|privacy) (?:settings|preferences|choices)|subscribe to (?:continue|keep) reading|(?:continue|keep) reading with a subscription|already a subscriber\??\s*(?:sign|log) in|you(?:'|’)ve reached your (?:free )?(?:article )?limit|(?:only )?available (?:only )?to subscribers)/i;
 export function readablePageText(text: string, title = '') {
   if (text.length > 10 * 1024 * 1024) throw new UnreadablePage('The page exceeds the bounded extraction size. Supply a focused section.');
   const value = text.replace(/\u0000/g, '').trim();
-  if (value.length < 100 || interstitial.test(title) || interstitial.test(value.slice(0, 600))) throw new UnreadablePage('The provider returned insufficient page text or a login, CAPTCHA or access interstitial.');
+  if (value.length < 100 || interstitial.test(title) || interstitial.test(value.slice(0, 600)) || value.length < 2000 && (wall.test(title) || wall.test(value.slice(0, 600)))) throw new UnreadablePage('The provider returned insufficient page text or a login, CAPTCHA, consent or subscription interstitial.');
   return value;
 }
 export function extractPageHtml(html: string): { name: string; text: string; coverage?: SourceCoverage; pageType: 'article' | 'collection' | 'page'; publishedAt?: string } {

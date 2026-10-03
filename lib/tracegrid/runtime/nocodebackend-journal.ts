@@ -1,16 +1,20 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { TRACEGRID_BASE_ID } from '../access-policy';
 import { bindTelemetryReplay, stageTelemetryDeadLetter } from '../intelligence/dead-letter';
 import { TRACEGRID_TENANT_ID } from '../intelligence/tenant';
 import { RuntimeFailure } from './contracts';
 import { journalFields } from './journal-records';
-import type { NocodebackendClient, NocodebackendRow } from './nocodebackend';
+import type { NocodebackendClient, NocodebackendRow, NocodebackendWrite } from './nocodebackend';
 
 /** NoCodeBackend string columns are 255 characters. Pieces stay under that, including a multi-byte character. */
 const PART_CHARS = 240;
 const JOURNAL_TABLE = 'runtime_journal';
 /** The Data API returns at most 500 rows, even when a larger limit is requested. */
 const PAGE_SIZE = 500;
+/** The Data API slows past a handful of simultaneous calls, and a Cloudflare Worker keeps six connections open per request. Piece writes share this bound. */
+const READS_AT_ONCE = 6;
+const STATE_CACHE_LIMIT = 64;
 export const NCB_JOURNAL_UNAVAILABLE = 'NoCodeBackend journal storage is not available. Previously saved data was not read or deleted.';
 
 const table = `"${TRACEGRID_BASE_ID}"."tblxoLPeQMQt0CYUwoF"`;
@@ -47,6 +51,19 @@ export function splitJournalCell(value: string): string[] {
 
 type Opened = { key: string; revision: number; state: string; operation: string; entity: string };
 
+/** Runs `work` over every item with at most READS_AT_ONCE in flight, keeping the results in order. */
+async function inTurns<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await work(items[index]);
+    }
+  }));
+  return results;
+}
+
 /**
  * Translates the runtime journal's existing SQL into NoCodeBackend equality reads.
  * The journal still sees one State cell; this adapter splits and reassembles it.
@@ -62,14 +79,35 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
     return result.rows;
   }
 
-  async function assembled(row: NocodebackendRow): Promise<Opened> {
+  // Journal rows are only ever appended, so a commit's assembled state never changes. Only completed reads are kept, and
+  // in-flight reads are shared within one query, never across requests.
+  const states = new Map<string, string>();
+
+  async function assembled(row: NocodebackendRow, loading = new Map<string, Promise<string>>()): Promise<Opened> {
     const key = String(row.record_key ?? '');
     const revision = Number(row.revision);
     const partCount = Number(row.part_count);
     if (!key || !Number.isSafeInteger(revision) || !Number.isInteger(partCount) || partCount < 1) throw invalid();
     if (partCount === 1) return { key, revision, state: typeof row.state_part === 'string' ? row.state_part : '', operation: String(row.operation ?? ''), entity: String(row.entity_key ?? '') };
-    const pieces = new Map<number, string>();
     const groupKey = String(row.group_key ?? key);
+    const cacheKey = `${groupKey}\0${revision}\0${partCount}`;
+    let state = states.get(cacheKey);
+    if (state === undefined) {
+      let pending = loading.get(cacheKey);
+      if (!pending) {
+        pending = readState(groupKey, partCount);
+        loading.set(cacheKey, pending);
+      }
+      state = await pending;
+    }
+    states.delete(cacheKey);
+    states.set(cacheKey, state);
+    if (states.size > STATE_CACHE_LIMIT) states.delete(states.keys().next().value!);
+    return { key, revision, state, operation: String(row.operation ?? ''), entity: String(row.entity_key ?? '') };
+  }
+
+  async function readState(groupKey: string, partCount: number): Promise<string> {
+    const pieces = new Map<number, string>();
     const pageCount = Math.ceil(partCount / PAGE_SIZE);
     const batches = await Promise.all(Array.from({ length: pageCount }, (_, index) => read({ group_key: groupKey }, { limit: PAGE_SIZE, page: index + 1, sort: 'part_index', order: 'asc' })));
     const firstId = batches[0]?.[0]?.id;
@@ -88,7 +126,7 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
       if (piece === undefined) throw missingParts();
       state += piece;
     }
-    return { key, revision, state, operation: String(row.operation ?? ''), entity: String(row.entity_key ?? '') };
+    return state;
   }
 
   async function byKey(key: string) {
@@ -120,22 +158,24 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
         if (revision?.op === '>=') filters['revision[gt]'] = String(revision.value - 1);
         if (revision?.op === '<') filters['revision[lt]'] = String(revision.value);
         const selected = runtimeRows(await read(filters, { limit: 25, sort: 'revision', order: 'desc' }), revision, 25);
-        const rows = await Promise.all(selected.map(async row => {
-          const item = await assembled(row);
+        const loading = new Map<string, Promise<string>>();
+        const rows = await inTurns(selected, async row => {
+          const item = await assembled(row, loading);
           return { State: item.state, Revision: item.revision };
-        }));
+        });
         return { rows };
       }
       const parts = partsSql.exec(sql);
       if (parts) {
         const keys = [...parts[1].matchAll(/'([^']*)'/g)].map(match => match[1]);
         if (!keys.length || keys.length > 81 || keys.some(key => !/^[A-Za-z0-9_.:-]{1,220}$/.test(key))) throw unsupported();
-        const loaded = await Promise.all(keys.map(async key => {
+        const loading = new Map<string, Promise<string>>();
+        const loaded = await inTurns(keys, async key => {
           const row = await byKey(key);
           if (!row) return;
-          const item = await assembled(row);
+          const item = await assembled(row, loading);
           return { Commit_Key: item.key, State: item.state };
-        }));
+        });
         return { rows: loaded.filter((row): row is { Commit_Key: string; State: string } => row !== undefined) };
       }
       const marker = markerSql.exec(sql);
@@ -163,10 +203,11 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
           }
         }
         collected.sort((left, right) => Number(right.revision) - Number(left.revision));
-        const rows = await Promise.all(collected.slice(0, limit).map(async row => {
-          const item = await assembled(row);
+        const loading = new Map<string, Promise<string>>();
+        const rows = await inTurns(collected.slice(0, limit), async row => {
+          const item = await assembled(row, loading);
           return { State: item.state, Revision: item.revision };
-        }));
+        });
         return { rows };
       }
       throw unsupported();
@@ -183,9 +224,12 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
       if (key.length > 220 || operation.length > 200 || entity.length > 220) throw new RuntimeFailure('storage_unavailable', 'A journal record exceeds its text-cell bound.', 503);
       const pieces = splitJournalCell(state);
       const visible = key.startsWith('runtime:') ? 'runtime' : 'record';
+      // An interrupted save can leave pieces behind. Each attempt writes its pieces under its own group, named by the head row
+      // written last, so a later save of the same revision never assembles another attempt's pieces.
+      const group = pieces.length === 1 ? key : `${key}~${randomUUID().slice(0, 8)}`;
       const records = pieces.map((piece, index) => ({
-        record_key: index === 0 ? key : `${key}#${index}`,
-        group_key: key,
+        record_key: index === 0 ? key : `${group}#${index}`,
+        group_key: group,
         revision,
         operation,
         entity_key: entity,
@@ -194,14 +238,22 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
         state_part: piece,
         record_kind: index === 0 ? visible : 'part',
       }));
-      for (const record of [...records.slice(1), records[0]]) {
-        const written = await client.insert(JOURNAL_TABLE, record);
-        if (written.ok || written.reason === 'conflict') continue;
+      const refused = async (record: (typeof records)[number], written: NocodebackendWrite): Promise<never> => {
         if (written.reason === 'unavailable') stageTelemetryDeadLetter({ recordKey: record.record_key, tenantId: TRACEGRID_TENANT_ID, operation, record });
         const probe = await client.readRows(JOURNAL_TABLE, { record_key: record.record_key }, { fresh: true, limit: 1 });
         if (!probe.ok) fail(probe.error);
         throw new RuntimeFailure('storage_unavailable', 'NoCodeBackend journal storage rejected the request.', 503);
-      }
+      };
+      // Pieces belong only to this attempt's group, so they can land in any order. The head row goes last; it alone makes the commit visible.
+      let refusal: { record: (typeof records)[number]; written: NocodebackendWrite } | undefined;
+      await inTurns(records.slice(1), async record => {
+        if (refusal) return;
+        const written = await client.insert(JOURNAL_TABLE, record);
+        if (!written.ok && written.reason !== 'conflict') refusal ??= { record, written };
+      });
+      if (refusal) await refused(refusal.record, refusal.written);
+      const headWritten = await client.insert(JOURNAL_TABLE, records[0]);
+      if (!headWritten.ok && headWritten.reason !== 'conflict') await refused(records[0], headWritten);
       const row = await byKey(key);
       if (!row) throw kept();
       if ((await assembled(row)).state !== state) throw kept();

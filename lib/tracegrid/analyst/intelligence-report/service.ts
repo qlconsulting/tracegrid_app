@@ -2,7 +2,7 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Tool } from '@anthropic-ai/sdk/resources/messages';
 import { z } from 'zod';
-import { intelligenceClient, withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
+import { intelligenceClient, latestOpenAiGpt, withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { iirAssistantReplySchema, type IirAssistantReply, type IirChatRequest } from './contract';
 import { IIR_CREDIBILITY, IIR_FIELDS, IIR_RELIABILITY } from './template';
@@ -52,7 +52,7 @@ async function instanceModel(baseURL: string, apiKey: string) {
   if (!parsed.success) throw unavailable();
   const instances = parsed.data.models.filter(model => model.isInstance);
   const defaults = parsed.data.defaults;
-  const model = [defaults?.md, defaults?.sm, defaults?.lg].map(key => instances.find(item => item.model === key)).find(Boolean) ?? instances[0];
+  const model = latestOpenAiGpt(instances, defaults) ?? [defaults?.md, defaults?.sm, defaults?.lg].map(key => instances.find(item => item.model === key)).find(Boolean) ?? instances[0];
   if (!model) throw unavailable();
   return model.model;
 }

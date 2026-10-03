@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const source = (path: string) => readFileSync(path, 'utf8');
 const policy = 'docs/governance/intake-ingestion-lock.md';
 const paths = [...source(policy).matchAll(/^- `([^`]+)`/gm)].map(match => match[1]);
-const approvalFingerprint = 'e762f32cf6aa88f6ac20828d52b5fb647451fd16494a69f6069ef892b2556fb2';
+const approvalFingerprint = 'de09c409b282475dda3fcec6ea4ff565e4fb8326549f0a13315fa95f9c6b69c3';
 test('native intake, generation recovery and their wiring require the approved administrator fingerprint', () => {
   const hash = createHash('sha256');
   for (const path of [...paths, policy]) hash.update(path + '\0').update(readFileSync(path)).update('\0');
@@ -13,6 +13,17 @@ test('native intake, generation recovery and their wiring require the approved a
   assert.equal(paths.length, 26);
   assert.match(source(policy), /2026-09-28/);
   assert.match(source(policy), /MCPs should not be needed until a mission is executed/);
+});
+test('no run reads or saves learning while under way, and the owner development hold drops outcomes at the learning boundary', () => {
+  const store = source('lib/tracegrid/runtime/durable-store.ts'), boundary = source('lib/tracegrid/runtime/learning-io.ts');
+  assert.doesNotMatch(store, /beforeLearning|reviewMethod\(|learningDeferred|conductorLearning\(/);
+  assert.doesNotMatch(source('lib/tracegrid/conductor/interactive.ts'), /conductorLearning\(|reviewedDefinitionRevision\(|reviewedPlanningRevision\(/);
+  assert.match(store, /const agent = deferredLearningReview\(context\.agent\.id, method\);/);
+  assert.match(store, /const review=deferredLearningReview\(agentId,method\);/);
+  assert.match(store, /const learningStage=Boolean\(stage&&force&&/);
+  assert.match(boundary, /import \{ RUN_PUBLICATION_HELD \} from '\.\.\/governance\/run-publication';/);
+  assert.match(boundary, /if\(RUN_PUBLICATION_HELD\)return;\n[^\n]*\n const \{ enqueueDeferredTeable \}/);
+  assert.match(source('docs/governance/run-publication-hold.md'), /\*\*2026-10-03 — Quintin, development hold:\*\*/);
 });
 test('all intake source entry points use native services and app-credit models without MCP dispatch', () => {
   const route = source('app/api/intake/route.ts'), conductor = source('lib/tracegrid/conductor/service.ts'), native = source('lib/tracegrid/source-retrieval/native-service.ts'), ai = source('lib/tracegrid/ai.ts');

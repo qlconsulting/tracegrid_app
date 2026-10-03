@@ -71,9 +71,9 @@ negation ("do not", "skip", "no", "not") excludes what follows it in the same cl
 tags", "same again for Niger"): eight or fewer content words, or a reference back such as "it", "same" or "again". When such
 a prompt names no heavy doctrine, it inherits the categories of the last three workspace missions, weighted 0.5, 0.3 and
 0.2 by recency (a secondary category counts half). A category reaching 0.5 becomes a primary routing vector and one
-reaching 0.2 a secondary one; the prompt's own exclusions still apply, and a detailed prompt is never overridden. The
-interactive conductor passes the caller's last three missions in the workspace that were started before this one, so the
-history stays the same from planning to agent assignment.
+reaching 0.2 a secondary one; the prompt's own exclusions still apply, and a detailed prompt is never overridden. Missions
+pass no workspace history (owner instruction, 2026-10-03: only the mission at hand is contemplated during an execution), so a
+mission routes on its own intake; the layer remains for the routing benchmarks and simulation.
 
 ### Layer 2: hybrid score
 

@@ -72,7 +72,7 @@ test('native trigger uses the app credential, exactly one URL and one billed rec
     const client = createNativeScraper(async (input, init) => {
       assert.match(String(input), /\/api\/base\/bsefETWqluitbiLBUXL\/scrape\/trigger$/);
       assert.deepEqual(JSON.parse(String(init?.body)), { datasetId: 'reuter_news', inputs: [{ url }], limitPerInput: 1 });
-      assert.deepEqual(init?.headers, { Authorization: 'Bearer controlled-app-token', 'Content-Type': 'application/json' }); assert.equal(init?.redirect, 'error');
+      assert.deepEqual(init?.headers, { Authorization: 'Bearer controlled-app-token', 'Content-Type': 'application/json' }); assert.equal(init?.redirect, 'manual');
       return Response.json({ snapshotId: 'sd_controlled' });
     });
     assert.equal(await client.start('reuter_news', url, new AbortController().signal), 'sd_controlled');

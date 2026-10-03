@@ -127,7 +127,8 @@
 /components/tracegrid/CollectionPlanReview.tsx @qlconsulting
 /components/tracegrid/MissionQuestions.tsx @qlconsulting
 /workers/mission-step.ts @qlconsulting
-/netlify/functions/mission-scheduler.mjs @qlconsulting
+/lib/tracegrid/conductor/scheduled-handoffs.ts @qlconsulting
+/workers/cloudflare-worker.ts @qlconsulting
 /scripts/build-mission-worker.mjs @qlconsulting
 /netlify.toml @qlconsulting
 /tests/tracegrid-mission-continuity.test.ts @qlconsulting

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
-import { createSessionWorkspaceJournal, withWorkspaceSession } from '../lib/tracegrid/runtime/session-workspace';
-import { initialWorkspace, type Commit, type Journal } from '../lib/tracegrid/runtime/persistence-types';
+import { createSessionWorkspaceJournal, savedSessionWorkspaces, withWorkspaceSession } from '../lib/tracegrid/runtime/session-workspace';
+import { initialWorkspace, workspaceSchema, type Commit, type Journal, type RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 import { workspaceSessionKey, newWorkspaceSessionNonce } from '../lib/tracegrid/workspace-session';
 import { activeConductorRun } from '../lib/tracegrid/conductor-surface';
 import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
@@ -131,4 +131,11 @@ test('mission history GET uses the selected mission workspace without adopting i
   assert.equal(db.rows.length, count);
   const forbidden = createMissionHandlers({ authenticate: async () => ({ ...administrator, subject: 'recForeignOwner' }), store: b, service });
   assert.equal((await forbidden.GET(new Request(`https://app.test/api/missions?runId=${record.run.id}`))).status, 404);
+});
+
+test('saved session workspaces list only sessions with real work, regardless of stored key order', () => {
+  const blank = workspaceSchema.parse({ ...structuredClone(initialWorkspace), revision: 3 });
+  const edited = workspaceSchema.parse({ ...structuredClone(initialWorkspace), draft: { ...structuredClone(initialWorkspace.draft), name: 'Harbor watch' } });
+  const state = { sessionWorkspaces: { blank: { workspace: blank, updatedAt: '2026-10-03T19:13:02.540Z' }, edited: { workspace: edited, updatedAt: '2026-10-03T19:14:00.000Z' } } } as unknown as RuntimeState;
+  assert.deepEqual(savedSessionWorkspaces(state).map(record => record.id), ['session-edited']);
 });

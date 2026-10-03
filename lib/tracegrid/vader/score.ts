@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { EMOJI_LEXICON, VADER_LEXICON } from './lexicons';
 
 /**
  * Faithful port of SentimentIntensityAnalyzer from cjhutto/vaderSentiment (MIT).
@@ -59,11 +57,9 @@ const SPECIAL_CASES: Record<string, number> = {
 
 export type VaderPolarity = { neg: number; neu: number; pos: number; compound: number };
 
-const lexiconDir = dirname(fileURLToPath(import.meta.url));
-
-function table(name: string): Map<string, string> {
+function table(text: string): Map<string, string> {
   const rows = new Map<string, string>();
-  for (const line of readFileSync(join(lexiconDir, name), 'utf8').replace(/\n$/, '').split('\n')) {
+  for (const line of text.replace(/\n$/, '').split('\n')) {
     if (!line.trim()) continue;
     const [key, value] = line.trim().split('\t');
     if (key !== undefined && value !== undefined) rows.set(key, value);
@@ -72,8 +68,8 @@ function table(name: string): Map<string, string> {
 }
 
 const lexicon = new Map<string, number>();
-for (const [word, measure] of table('vader_lexicon.txt')) lexicon.set(word, Number(measure));
-const emojis = table('emoji_utf8_lexicon.txt');
+for (const [word, measure] of table(VADER_LEXICON)) lexicon.set(word, Number(measure));
+const emojis = table(EMOJI_LEXICON);
 
 /**
  * Merge additional tokens into the shared VADER lexicon.  Called at module

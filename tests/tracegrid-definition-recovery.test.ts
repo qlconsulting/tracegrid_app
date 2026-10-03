@@ -9,15 +9,19 @@ import { canReplan } from '../lib/tracegrid/conductor/store';
 import { missionStatusMessage } from '../lib/tracegrid/conductor/public-status';
 import { LEARNING_REVISION_REQUIRED, methodKey, reviewMethod, type LearningEntry } from '../lib/tracegrid/runtime/learning';
 import { controlledLearning } from './learning-fixtures';
+import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
 
 const failure:LearningEntry={
  key:REVIEWED_PLANNER_TIMEOUT,agentId:'a2',sourceAgentId:'a2',outcome:'failure',runId:'historical-definition',taskId:'historical-definition',missionId:'historical-uncertain-mission',recordedAt:'2026-09-26T03:58:34.000Z',status:'failed',result:'The external operation timed out. Its outcome may be unknown; it will not be automatically retried.',lesson:'Address the recorded failure before another attempt.',
  method:{family:'conductor:specify',approach:'Perform specify within the submitted source and feature scope',steps:['Review the assigned Success and Failure tables','Apply the agent definition and perform specify','Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:'tracegrid-conductor-v1',phase:'specify',version:6},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],configurationDigest:'f56c438765f3d21bf041aabd840098a4fdf1694481a7ae1a092cfde535f1c24e'},
 };
 
-// Missions created before the post-plan learning policy still review learning while the planner is prepared.
+// No run reviews learning any more. Earlier releases saved missions whose planner definition the learning review refused before
+// anything was reserved; this rebuilds that saved state so the resume path for such missions stays covered.
 async function blockedPreparation() {
  const env=planEnvironment();env.learning.entries.push(structuredClone(failure));
+ const runCognitive=env.store.runCognitive;let refused=false;
+ env.store.runCognitive=(async(agentId:string,missionId:string,procedure:{family:string},...rest:unknown[])=>{if(!refused&&agentId==='a2'&&procedure.family==='conductor:specify'){refused=true;throw new RuntimeFailure('learning_conflict',LEARNING_REVISION_REQUIRED,409);}return (runCognitive as (...args:unknown[])=>unknown)(agentId,missionId,procedure,...rest);}) as typeof runCognitive;
  const id=await beginReview(env);env.state.conductorRuns!.find(r=>r.run.id===id)!.workflow!.learningPolicy=undefined;const view=await toReview(env,id);
  assert.equal(view.run.status,'blocked');assert.deepEqual(view.run.blockers,[LEARNING_REVISION_REQUIRED]);
  assert.equal(env.generations.length,0);assert.equal(env.calls,0);
@@ -59,7 +63,7 @@ test('resume preserves completed preparation, makes one planner definition and s
  assert.deepEqual(saved.run.agents.find(a=>a.id==='a1')!.artifacts,foundation);assert.deepEqual(saved.mission,draft);assert.equal(saved.planningRevisions?.length,1);
  assert.deepEqual(env.learning.entries.find(e=>e.key===failure.key),failure);
  const definition=env.state.cognitiveRuns!.find(r=>r.missionId===id&&r.agentId==='a2'&&r.method.family==='conductor:specify')!;
- assert.deepEqual(definition.method.addressesFailures,[failure.key]);assert.equal(definition.status,'succeeded');
+ assert.deepEqual(definition.method.addressesFailures,[],'resume reads no failure tables, so no revision is built from them');assert(definition.review.deferred);assert.deepEqual(env.learning.reads,[]);assert.equal(definition.status,'succeeded');
 });
 
 test('only proven untouched planner preparation receives the resume affordance',async()=>{
@@ -79,10 +83,12 @@ test('only proven untouched planner preparation receives the resume affordance',
  await assert.rejects(env.store.conductorReplan(ownerCaller,id,randomUUID(),owner),/Interrupted work must be reconciled/);assert.equal(env.generations.length,0);
 });
 
-test('a new unknown failure still blocks generation after an explicit resume',async()=>{
+test('after an explicit resume the planner reads no learning tables, even with a new unreviewed failure on record',async()=>{
  const {env,id}=await blockedPreparation();env.learning.entries.push({...failure,key:'f'.repeat(64),result:'Unreviewed provider error'});env.clients.preflight=async()=>[];
  await env.store.conductorReplan(ownerCaller,id,randomUUID(),owner);const view=await toReview(env,id);
- assert.equal(view.run.status,'blocked');assert.equal(env.generations.length,0);assert.equal(env.calls,0);
+ assert.equal(view.execution,'plan-review');assert.equal(env.generations.filter(r=>r.agentId==='a2'&&r.phase==='specify').length,1);assert.equal(env.calls,0);
+ const definition=env.state.cognitiveRuns!.find(r=>r.missionId===id&&r.agentId==='a2'&&r.method.family==='conductor:specify')!;assert(definition.review.deferred);assert.deepEqual(env.learning.reads,[]);
+ assert.equal(env.learning.entries.length,2,'recorded failures are left untouched');
 });
 
 test('preparation status explains the learning stop without exposing method keys',()=>{

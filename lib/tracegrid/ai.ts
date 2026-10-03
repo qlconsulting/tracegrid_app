@@ -18,6 +18,7 @@ import { builtInSkillIds, type BuiltInSkillId } from './skills';
 import { groundQualification, missionRequestText, sourceText, scopeText } from './intake/qualification';
 import { groundSourceReview,sourceSnapshot } from './intake/prefill';
 import { governIngestion, ingestionDirective } from './intake/ingestion-analysis';
+import { latestOpenAiGpt } from './runtime/teable-model';
 
 import { chatText,latestChatText,requestSuggestionText } from './intake/chat-prefill';
 import { prefillFields,sourceReviewGenerationSchema } from './intake/prefill-contracts';
@@ -61,10 +62,10 @@ export async function getCreditModel(size?: 'sm' | 'md' | 'lg') {
     return response;
   });
   const { models, defaults } = modelListSchema.parse(await response.json());
-  // Use only the app's configured TraceGrid intelligence model. Never silently fall back.
+  // Use only Teable system models: the newest OpenAI GPT for every size, otherwise the project's defaults. Never silently fall back.
   const systemModels = models.filter(model => model.isInstance);
   const preferred = [size ? defaults?.[size] : undefined, defaults?.md, defaults?.sm, defaults?.lg];
-  const model = preferred.map(key => systemModels.find(item => item.model === key)).find(Boolean) ?? systemModels[0];
+  const model = latestOpenAiGpt(systemModels, defaults) ?? preferred.map(key => systemModels.find(item => item.model === key)).find(Boolean) ?? systemModels[0];
   if (!model) throw new IntelligenceError("No TraceGrid intelligence model is available for this project.");
   return model;
 }
