@@ -16,8 +16,8 @@ const GOVERNED_HASHES: Record<string, string> = {
   'tests/tracegrid-mission-optimize.test.ts': 'be2d760711f49874f4f711d11f88975176067f1aaf8a99c885103d5964d47477',
   'tests/tracegrid-mission-optimize-million.test.ts': 'aefba3cbc63a5ffaf8ae2b4d144d4afc0b61c9b4714a1adaa0f08e628516d1fa',
   'tests/tracegrid-mission-optimize-ab.test.ts': '9b4dfe7e6a8d5f8ee7c808a13000199d3c23d58b1302ed488c0aa197c2648888',
-  'docs/governance/axiom-forge-optimize-lock.md': '80e2ab4848103923c4669e73bf70c565a5c00df12e96361e23a365676dcb878f',
-  '.cursor/rules/owner-governance-locks.mdc': 'b8520d7038d471208f24372be2cdc6aba11c46d638f94d5ae10008f13233b72b',
+  'docs/governance/axiom-forge-optimize-lock.md': '64d9f1914854397c82521ffe1f54fe64de8ad450dbf4facfca5a351b8eb5b778',
+  '.cursor/rules/owner-governance-locks.mdc': '175f0917c246e86fbec0461fd840c0e42f7035507222de620465bd7471eba446',
   '.github/CODEOWNERS': '08e9518ce0d80926abfc1028b208a013bc4530b260df01943e1cc406908a8c7f',
   '.github/workflows/governance-locks.yml': '990aa23a3644d2295043186569a6d41085c932f5325dd6652786b7025719bf7b',
 };
