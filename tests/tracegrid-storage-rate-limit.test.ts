@@ -52,6 +52,27 @@ test('a recent journal head is shared until it expires or a save clears it', asy
   assert.notEqual(a, b);
 });
 
+test('a head read that overlaps a save is neither shared nor kept after the save', async () => {
+  const cache = createHeadCache<{ revision: number }>(2000);
+  let stored = 1;
+  assert.equal((await cache.read(async () => ({ revision: stored }))).revision, 1);
+  let land: () => void = () => undefined;
+  const saving = cache.write(() => new Promise<void>(resolve => { land = () => { stored = 2; resolve(); }; }));
+  // A status poll starts while the save is still writing, so storage still answers with the earlier head.
+  let answerPoll: () => void = () => undefined;
+  const poll = cache.read(() => new Promise(resolve => { answerPoll = () => resolve({ revision: 1 }); }));
+  land();
+  await saving;
+  // The step that saved reads next and must see its own commit.
+  const afterSave = cache.read(async () => ({ revision: stored }));
+  answerPoll();
+  assert.equal((await poll).revision, 1);
+  assert.equal((await afterSave).revision, 2);
+  assert.equal((await cache.read(async () => ({ revision: -1 }))).revision, 2, 'only the head read after the save is kept');
+  await assert.rejects(cache.write(async () => { stored = 3; throw new Error('uncertain'); }), /uncertain/);
+  assert.equal((await cache.read(async () => ({ revision: stored }))).revision, 3, 'a failed save still forces the next read to storage');
+});
+
 test('storage reads wait out HTTP 429 and writes are not repeated', async () => {
   const original = globalThis.fetch;
   const calls: { url: string; method: string; at: number; body: string }[] = [];
