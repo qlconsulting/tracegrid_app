@@ -95,3 +95,7 @@ This written request authorizes the scoped implementation, tests and correspondi
 - `scripts/build-mission-worker.mjs`
 
 The owner fingerprint test and behavioral suite protect this amendment. The separate native-intake fingerprint records the shared Conductor wiring change. All prior locks remain active.
+
+## Standing approval ledger
+
+**2026-10-03 — Standing approval (mission execution), Conductor model timeouts reported as timeouts:** A Conductor model call that hits its time limit, or never reaches the provider, has no HTTP status, and `lib/tracegrid/conductor/clients.ts` reported it as "HTTP 502" through `error.status ?? 502`. Run `conductor_b05b1fa7` failed its plan step after 61 seconds with "The plan model request failed (HTTP 502)", which pointed diagnosis at the provider instead of the 60-second limit. A timed-out or aborted call now reports "The <phase> model did not answer within N seconds. No retry was made.", and an unreachable provider reports "The <phase> model could not be reached. No retry was made." Failures that carry a status keep their existing messages. No governed decision changed: the failure code (`provider_error`) and status (502), every time limit and step deadline, the retry and replay rules, the model and provider choice, and all agent prompt text are unchanged; only the message text differs. Files touched: `lib/tracegrid/conductor/clients.ts`, the new `tests/tracegrid-conductor-model-timeout.test.ts`, this lock document and the fingerprint in `tests/tracegrid-mission-specification-lock.test.ts`.
