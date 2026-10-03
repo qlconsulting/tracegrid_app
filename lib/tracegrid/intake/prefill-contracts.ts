@@ -4,7 +4,7 @@ import { KEYWORD_LIMIT,searchTargetsSchema } from '../search-hints';
 import { featureIds } from '../conductor/contracts';
 import { expectedDeliverableSchema } from '../deliverables';
 import { ingestionAnalysisSchema, ingestionProposalSchema } from './ingestion-analysis';
-export const SOURCE_REVIEW_CONTRACT_VERSION=10;
+export const SOURCE_REVIEW_CONTRACT_VERSION=11;
 export const INTAKE_REVIEW_CONTRACT_VERSION=9;
 export const prefillFields=['name','description','startDate','endDate','focus','keywords','sourceScope','timeZone','features','expectedDeliverable','searchTargets','priority','confidence','outputLanguage'] as const;
 export type PrefillField=typeof prefillFields[number];

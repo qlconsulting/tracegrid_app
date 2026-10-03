@@ -9,6 +9,7 @@ import { prefillFields,sourceReviewInputSchema,type PrefillField,type SourceRevi
 import { governIngestion } from './ingestion-analysis';
 import { mayAugmentIntake } from './intake-gates';
 import { quoteStaysInScope } from './mission-anchor';
+import { quoteCarriesUnsupportedClaim, unsupportedClaims } from './unsupported-claims';
 import { absorbReportedSubject, completeCoreSuggestions, completeSupportedIntake } from './suggestion-completion';
 import { acceptedDeliverable, acceptedFeatures, acceptedFocus, acceptedScope, ambiguousActor, quotedDateAllowed } from './suggestion-grounding';
 
@@ -50,6 +51,10 @@ export function groundSourceReview(raw:unknown,mission:Mission):SourceReview {
  completeSupportedIntake(source,parsed.suggestions,parsed.descriptors,'source');}
  for(const key of descriptorKeys){const cue=parsed.descriptors[key];if(cue&&!quoteStaysInScope(cue.quote,source,request))parsed.descriptors[key]=null;}
  for(const field of prefillFields){const suggestion=parsed.suggestions[field];if(suggestion&&!quoteStaysInScope(suggestion.quote,source,request))parsed.suggestions[field]=null;}
+ // A single-source quantified or authorization claim never supports a cue or suggestion, even in a source that may otherwise fill intake.
+ const claims=unsupportedClaims(source);
+ for(const key of descriptorKeys){const cue=parsed.descriptors[key];if(cue&&quoteCarriesUnsupportedClaim(cue.quote,claims))parsed.descriptors[key]=null;}
+ for(const field of prefillFields){const suggestion=parsed.suggestions[field];if(suggestion&&quoteCarriesUnsupportedClaim(suggestion.quote,claims))parsed.suggestions[field]=null;}
  return {...parsed,analysis,count:descriptorKeys.filter(key=>parsed.descriptors[key]).length,sourceKey:sourceKey(mission),reviewedAt:new Date().toISOString()};
 }
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);

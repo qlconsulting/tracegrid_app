@@ -27,6 +27,8 @@ Repository owner Quintin (`quintin@tracegrid.ai`, GitHub `@qlconsulting`) is the
 
 ## Approval ledger
 
+- 2026-10-03. Quintin approved the exact patch `docs/proposals/2026-10-03-claim-gate-proportional.patch` for the proportional claim gate recorded in `docs/governance/intake-gates-lock.md`. He approved the exact patch by selecting "Approve this exact patch (Recommended)". `lib/tracegrid/governance/intake-context.ts` is unchanged, but its reference eligibility uses `mayAugmentIntake`, so a coherent source of at least 2,000 characters whose single-source claims are isolated, at most one sentence in ten, is now an eligible reference rather than validation-only. Its claim sentences still cannot support a quote, fill a field, establish facts or change scope. Short, claim-dense, incoherent and instruction-shaped material stays validation-only. Complete-context accounting, quotation scope, model selection and chat bounds are unchanged.
+
 - 2026-10-02. Quintin: “Retain the teable AI only for the file ingestion aspect of the intake.” Uploaded-file source review stays on the Teable credit client. Other intake readings stay on Qolaba. The file itself is not sent to Qolaba.
 
 - 2026-10-02. Quintin: “Also, I approve teh Qolaba switch for intake,” and supplied the URL Content contract for ingestion analysis. Intake source review, request review, and cue preview use Qolaba chat completions. URL ingestion analysis may read one supplied public page; other intake readings disable provider page and web tools. Collection-plan discussion, prompt generation, and mission execution remain on the Teable credit client. Complete-context accounting, quotation checks, bounded rounds, and the output-only continuation are unchanged.

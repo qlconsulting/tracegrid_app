@@ -22,7 +22,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/unsupported-claims.ts':
     '6b59c5c8da87329e47968e0bf9932b3b1ae8c088582752c8a30213373da68c82',
   'lib/tracegrid/intake/intake-gates.ts':
-    '7e8e3c203d4c7b2fba693c022db54f4ec0c37b4679e5c4ce362230b9feea328f',
+    'f4fb016829cdacba6b16a41b774ac7f9661aa8d5336956996d97e636bc3f471d',
   'lib/tracegrid/intake/qualification.ts':
     'c3ed4f398f4310afb5b3229027a331dfff30c19e2f5a7f36f5d0d397ab5c7e6d',
   'lib/tracegrid/intake/description.ts':
@@ -32,13 +32,13 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/suggestion-grounding.ts':
     '080c817dc0750c7e91d0cb86624a117d019547beca6be5e579ce601daa532491',
   'lib/tracegrid/intake/prefill.ts':
-    'd9110d0539f62475fe59be31ef61f7b10c4541f37dad1eb80a03e59d7408f7e5',
+    '695244b6aa9907f8b632409e1f2b2be02e9e53da422f39aeb56e7fd0e2a4ff4f',
   'lib/tracegrid/intake/chat-prefill.ts':
     '604b3e3230331845bc475a576ca12ec82c23d16695dd7105a4d4e8b471cb2138',
   'lib/tracegrid/intake/suggestion-completion.ts':
     'f79713ca4fa1d42875edc66c078e4d56c3ff533160343ae13553aa1fcc5d177e',
   'lib/tracegrid/intake/prefill-contracts.ts':
-    'dd71719bcc3f7a1f5187cf5a7571f6d327f840e466830e97ef4751f16c2dbe6b',
+    'f7c327568100488789f5cd15e3b2166d53e1e503ca96ba52589e3d963dcbbf3a',
   'lib/tracegrid/intake/mission-anchor.ts':
     '4522a9d9533edc523fb8a87f84071a90d176e472ea76aa0d415319a2b6d49579',
 };
