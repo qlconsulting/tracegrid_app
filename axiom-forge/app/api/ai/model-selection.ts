@@ -1,3 +1,5 @@
+import { latestOpenAiGpt } from "../../../../lib/tracegrid/runtime/teable-model"
+
 export type CatalogModel = {
   model?: string
   label?: string
@@ -26,6 +28,9 @@ export function selectTeableCreditModel(catalog: ModelCatalog) {
   if (eligibleModels.length === 0) {
     throw new Error(NO_ELIGIBLE_TEABLE_MODEL_ERROR)
   }
+
+  const latest = latestOpenAiGpt(eligibleModels, catalog.defaults)
+  if (latest) return latest.model
 
   const eligibleModelKeys = new Set(eligibleModels.map((entry) => entry.model))
   const preferredDefaults = [catalog.defaults?.lg, catalog.defaults?.md, catalog.defaults?.sm]

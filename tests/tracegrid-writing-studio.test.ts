@@ -15,6 +15,7 @@ import { documentAppearance } from '@/vendor/writing-studio/lib/document-appeara
 import { documentConversationReference, parseDocumentDraftResponse, storedEditableDocument } from '@/vendor/writing-studio/lib/assistant-document-draft';
 import { documentPictures, picturesAreLocked, preservePictureReferences } from '@/vendor/writing-studio/lib/document-pictures';
 import { comparableReportMetrics, parseGovernedReport } from '@/vendor/writing-studio/lib/writing-report';
+import * as teableModel from '@/lib/tracegrid/runtime/teable-model';
 import { transplant } from '../scripts/import-writing-studio.mjs';
 
 const reference = mkdtempSync(resolve(tmpdir(), 'tracegrid-studio-source-'));
@@ -160,12 +161,15 @@ test('invalid or partial drafts never pass as complete revisions', () => {
 test('managed model selection always uses app credits, including callers without an explicit selection', () => {
   const moduleExports: Record<string,unknown> = {};
   const code = ts.transpileModule(readFileSync('vendor/writing-studio/lib/managed-ai.ts','utf8')+'\nexports.selectForTest = selectModels;', { compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022} }).outputText;
-  runInNewContext(code, { exports:moduleExports, require:()=>({}), console });
+  runInNewContext(code, { exports:moduleExports, require:(name:string)=>name==='@/lib/tracegrid/runtime/teable-model'?teableModel:({}), console });
   const select=moduleExports.selectForTest as (catalog:unknown,selection?:unknown)=>string[];
   const catalog={defaults:{lg:'private-key-model',md:'credit-model'},models:[{model:'private-key-model',isInstance:false},{model:'credit-model',isInstance:true}]};
   assert.equal(select(catalog).join(','),'credit-model');
   assert.equal(select(catalog,{creditsOnly:true,tier:'lg',task:'reasoning'}).join(','),'credit-model');
   assert.throws(()=>select({...catalog,models:[catalog.models[0]]}),/unavailable/);
+  const gpt=(name:string,isInstance=true)=>({model:`aiGateway@openai/${name}@teable`,isInstance});
+  const gptCatalog={defaults:{sm:gpt('gpt-6-luna').model,md:gpt('gpt-5.6-terra').model,lg:gpt('gpt-6.1-sol').model},models:[gpt('gpt-5.6-terra'),gpt('gpt-6-astra'),gpt('gpt-7-sol',false),gpt('gpt-6-luna'),gpt('gpt-6.1-sol')]};
+  assert.equal(select(gptCatalog,{creditsOnly:true,tier:'sm',task:'conversation'}).join(','),`${gpt('gpt-6.1-sol').model},${gpt('gpt-6-luna').model}`);
 });
 
 test('studio transport cannot send when call recording fails and redirects cannot bypass recording', async () => {

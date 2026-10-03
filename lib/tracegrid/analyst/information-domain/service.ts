@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Tool } from '@anthropic-ai/sdk/resources/messages';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { intelligenceClient, withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
+import { intelligenceClient, latestOpenAiGpt, withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { informationDomainAnalysisSchema, informationDomainRequestSchema, type InformationDomainRequest, type InformationDomainResult } from './contract';
 import { collectPublicSources } from './sources';
@@ -41,7 +41,7 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
     const parsedModels = modelSchema.safeParse(await response.json());
     if (!parsedModels.success) throw new RuntimeFailure('provider_error', 'The analysis assistant received an invalid model list.', 502);
     const instances = parsedModels.data.models.filter(model => model.isInstance === true), defaults = parsedModels.data.defaults;
-    const model = [defaults?.sm, defaults?.md, defaults?.lg].map(name => instances.find(item => item.model === name)).find(Boolean) ?? instances[0];
+    const model = latestOpenAiGpt(instances, defaults) ?? [defaults?.sm, defaults?.md, defaults?.lg].map(name => instances.find(item => item.model === name)).find(Boolean) ?? instances[0];
     if (!model) throw new RuntimeFailure('unavailable', 'No app-credit analysis model is available. Ask an administrator to check app intelligence.', 503);
     const schema = zodToJsonSchema(informationDomainAnalysisSchema, { target: 'jsonSchema7', $refStrategy: 'none' });
     const tool: Tool = { name: TOOL, description: 'Record a sourced information environment analysis for selected facets only.', input_schema: schema as Tool['input_schema'] };

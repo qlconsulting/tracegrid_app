@@ -1,5 +1,6 @@
 import { studioFetch as fetch } from "@/lib/tracegrid/writing-studio/transport";
 import "server-only";
+import { latestOpenAiGpt } from "@/lib/tracegrid/runtime/teable-model";
 
 export type ManagedTask = "reasoning" | "writing" | "conversation";
 export type ManagedSelection = { creditsOnly: true; task: ManagedTask; tier: "sm" | "md" | "lg" };
@@ -53,9 +54,10 @@ function selectModels(catalog: ModelResponse, selection?: ManagedSelection): str
     const capability = selection.task === "reasoning" && model.tags?.includes("reasoning") ? 100 : 0;
     return capability + (tierIndex >= 0 ? 30 - tierIndex * 10 : 0);
   };
+  const latest = latestOpenAiGpt(models, catalog.defaults)?.model;
   const selected = models.sort((a, b) => score(b) - score(a)).map((model) => model.model);
   if (!selected.length) throw new Error("Managed intelligence is temporarily unavailable.");
-  return [...new Set(selected)].slice(0, 2);
+  return [...new Set([...(latest ? [latest] : []), ...selected])].slice(0, 2);
 }
 
 export async function requestManagedIntelligence(input: {
