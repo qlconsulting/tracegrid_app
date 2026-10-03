@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { RuntimeFailure } from '../runtime/contracts';
-import { claimContradictionRetries, contradictionRetryCount, resetDeadLettersForTests, retainFailedContradictionBatch } from './dead-letter';
+import { keepAlive } from '../runtime/keep-alive';
 import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from './tenant';
 
 /** Teable baseline tables accept no user-driven mutation. Review of a staged row is a separate owner action. */
@@ -33,8 +33,6 @@ export type OperationalContradiction = {
 
 const QUEUE_LIMIT = 100;
 const queue: OperationalContradiction[] = [];
-let timer: ReturnType<typeof setTimeout> | undefined;
-let draining = false;
 let tableReady: Promise<{ id: string; fields: Record<string, string> } | null> | undefined;
 
 export function refuseBaselineWrite(): never {
@@ -43,14 +41,10 @@ export function refuseBaselineWrite(): never {
 
 export function resetContradictionsForTests() {
   queue.splice(0, queue.length);
-  if (timer) clearTimeout(timer);
-  timer = undefined;
-  draining = false;
   tableReady = undefined;
-  resetDeadLettersForTests();
 }
 
-/** Newest observed contradiction first. The queued drain still sends the oldest parked row. */
+/** Newest observed contradiction first: the rows this process staged. The NoCodeBackend queue carries them to Teable. */
 export function pendingContradictions(): readonly OperationalContradiction[] {
   return [...queue].sort((left, right) => right.observedAt.localeCompare(left.observedAt) || right.id.localeCompare(left.id));
 }
@@ -149,7 +143,7 @@ function seal(input: {
 
 /**
  * Records a baseline conflict and returns immediately. The mission keeps the cached Teable values.
- * A failed staging write is parked and retried. Nothing is shown to the analyst.
+ * The row waits in the NoCodeBackend queue until the minute drain writes it. Nothing is shown to the analyst.
  */
 export function stageOperationalContradiction(input: {
   targetTable: string;
@@ -168,8 +162,7 @@ export function stageOperationalContradiction(input: {
     const proposed = clip(input.sourceUrl ? `${input.sourceUrl} ${input.proposedValue}` : input.proposedValue);
     const existing = clip(input.existingBaseline);
     if (!input.fieldKey || !proposed || proposed === existing) return;
-    if (queue.length >= QUEUE_LIMIT) queue.shift();
-    queue.push(seal({
+    const row = seal({
       tenantId: input.tenantId,
       missionId: input.missionId,
       documentVersion: input.documentVersion,
@@ -182,37 +175,34 @@ export function stageOperationalContradiction(input: {
       observedAt: input.observedAt ?? new Date().toISOString(),
       reviewStatus: 'Pending Review',
       criterion: contradictionCriterion(input),
-    }));
-    if (!process.env.NODE_TEST_CONTEXT && process.env.TEABLE_API_URL && process.env.TEABLE_APP_TOKEN) scheduleDrain();
+    });
+    if (queue.length >= QUEUE_LIMIT) queue.shift();
+    queue.push(row);
+    if (!process.env.NODE_TEST_CONTEXT && process.env.TEABLE_API_URL && process.env.TEABLE_APP_TOKEN) keepAlive(enqueueContradiction(row));
   } catch { /* Staging never changes the mission result. */ }
 }
 
-function scheduleDrain(delay = 1000) {
-  if (timer || draining) return;
-  timer = setTimeout(() => { timer = undefined; void drain(); }, delay);
+async function enqueueContradiction(row: OperationalContradiction) {
+  try {
+    const missionId = row.missionId || await readActiveMissionId();
+    const staged = row.missionId || !missionId ? row : seal({ ...row, missionId });
+    const index = queue.indexOf(row);
+    if (index >= 0) queue[index] = staged;
+    const { enqueueDeferredTeable } = await import('./deferred-teable');
+    await enqueueDeferredTeable({ id: `contradiction:${staged.id}`, kind: 'contradiction', payload: JSON.stringify(staged) });
+  } catch { /* The mission has moved on. */ }
 }
 
-async function drain() {
-  if (process.env.NODE_TEST_CONTEXT || draining) return;
-  const retried = claimContradictionRetries(10);
-  const fresh = queue.splice(0, Math.max(0, 10 - retried.length));
-  const batch = [...retried.map(item => item.payload), ...fresh];
-  if (!batch.length) return;
-  draining = true;
-  let retryDelay = 1000;
-  try {
-    const table = await ensureOperationalContradictionsTable();
-    if (!table) throw new Error('contradiction table unavailable');
-    const missionId = await readActiveMissionId();
-    const rows = batch.map(row => row.missionId || !missionId ? row : seal({ ...row, missionId }));
-    const { createRecords } = await import('@/lib/teable');
-    await createRecords(table.id, rows.map(row => ({ fields: contradictionFields(table.fields, row) })));
-  } catch {
-    retryDelay = retainFailedContradictionBatch(batch);
-  } finally {
-    draining = false;
-    if (queue.length || contradictionRetryCount()) scheduleDrain(retryDelay);
-  }
+/**
+ * The minute drain writes one staged row. A failure leaves it queued for the next minute.
+ * A target the live select does not list could never be written, so that row is dropped rather than block the queue.
+ */
+export async function writeStagedContradiction(row: OperationalContradiction) {
+  if (!(contradictionTargetTables as readonly string[]).includes(row.targetTable)) return;
+  const table = await ensureOperationalContradictionsTable();
+  if (!table) throw new Error('The Operational Contradictions table is unavailable.');
+  const { createRecords } = await import('@/lib/teable');
+  await createRecords(table.id, [{ fields: contradictionFields(table.fields, row) }]);
 }
 
 async function readActiveMissionId() {

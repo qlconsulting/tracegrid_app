@@ -3,7 +3,7 @@ import { createNocodebackendClient, nocodebackendConfiguration } from '../runtim
 import { TRACEGRID_TENANT_ID } from './tenant';
 
 /**
- * Work that used to call Teable at the end of a mission waits here.
+ * Work that used to call Teable at the end of a mission waits here, and so do staged contradictions.
  * The minute drain is the only writer. A mission keeps the cached baseline
  * and does not wait on this queue.
  */
@@ -13,7 +13,7 @@ const DRAIN_LIMIT = 20;
 const memory: DeferredJob[] = [];
 let repositorySnapshot: { at: number; rows: Record<string, string>[] } | undefined;
 
-export type DeferredKind = 'learning' | 'repository' | 'tool-map';
+export type DeferredKind = 'learning' | 'repository' | 'tool-map' | 'contradiction';
 export type DeferredJob = { id: string; kind: DeferredKind; payload: string; tenantId: string };
 
 export function resetDeferredTeableForTests() {
@@ -74,6 +74,11 @@ export async function drainDeferredTeable() {
 }
 
 async function applyDeferred(job: DeferredJob) {
+  if (job.kind === 'contradiction') {
+    const { writeStagedContradiction } = await import('./contradictions');
+    await writeStagedContradiction(JSON.parse(job.payload));
+    return;
+  }
   if (job.kind === 'learning') {
     const body = JSON.parse(job.payload) as { tableId: string; fields: Record<string, unknown> };
     const { createLearningRecord } = await import('../runtime/native-data');

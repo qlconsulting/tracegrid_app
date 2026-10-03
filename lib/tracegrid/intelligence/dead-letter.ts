@@ -1,67 +1,25 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { OperationalContradiction } from './contradictions';
+import { keepAlive } from '../runtime/keep-alive';
 
-export type DeadLetterKind = 'contradiction' | 'telemetry';
-type Parked<T> = { id: string; kind: DeadLetterKind; attempts: number; failedAt: string; payload: T };
-export type DeadLetter = Parked<unknown>;
+export type DeadLetter = { id: string; kind: 'telemetry'; attempts: number; failedAt: string; payload: Record<string, unknown> };
 
 const LIMIT = 100;
-const contradictions: Parked<OperationalContradiction>[] = [];
-const telemetry: Parked<Record<string, unknown>>[] = [];
-let hydrated = false;
-let flushing = false;
-let timer: ReturnType<typeof setTimeout> | undefined;
+/** How long a rejected journal write is retried after its response. Cloudflare keeps after() work for 30 seconds. */
+export const REPLAY_WINDOW_MS = 20_000;
+const telemetry: DeadLetter[] = [];
+let replaying: Promise<void> | undefined;
 let replay: ((record: Record<string, unknown>) => Promise<boolean>) | undefined;
 
-export function deadLetterPath() {
-  return join(tmpdir(), 'tracegrid-dead-letter.json');
-}
-
 export function resetDeadLettersForTests() {
-  contradictions.splice(0, contradictions.length);
   telemetry.splice(0, telemetry.length);
-  if (timer) clearTimeout(timer);
-  timer = undefined;
-  flushing = false;
-  hydrated = true;
+  replaying = undefined;
 }
 
 export function pendingDeadLetters(): readonly DeadLetter[] {
-  return [...contradictions, ...telemetry];
+  return [...telemetry];
 }
 
-/** Keeps a rejected contradiction until a later drain. The mission result is unchanged. */
-export function retainFailedContradictionBatch(rows: readonly OperationalContradiction[]) {
-  const now = new Date().toISOString();
-  for (const row of rows) {
-    const existing = contradictions.find(item => item.id === row.id);
-    if (existing) {
-      existing.payload = row;
-      existing.attempts += 1;
-      existing.failedAt = now;
-    } else {
-      if (contradictions.length >= LIMIT) contradictions.shift();
-      contradictions.push({ id: row.id, kind: 'contradiction', attempts: 1, failedAt: now, payload: row });
-    }
-  }
-  persist();
-  return retryDelay(contradictions[0]?.attempts ?? 1);
-}
-
-export function claimContradictionRetries(limit: number) {
-  hydrate();
-  return contradictions.splice(0, Math.max(0, limit));
-}
-
-export function contradictionRetryCount() {
-  return contradictions.length;
-}
-
-/** A journal insert that timed out waits here and is replayed with the same record key. */
+/** A journal insert NoCodeBackend rejected as unavailable is replayed with the same record key for a short window, then dropped. */
 export function stageTelemetryDeadLetter(input: { recordKey: string; tenantId: string; operation: string; record: object }) {
-  hydrate();
   const id = `telemetry\0${input.tenantId}\0${input.recordKey}`;
   const now = new Date().toISOString();
   const payload: Record<string, unknown> = { ...(input.record as Record<string, unknown>), tenant_id: input.tenantId, organization_id: input.tenantId };
@@ -74,8 +32,7 @@ export function stageTelemetryDeadLetter(input: { recordKey: string; tenantId: s
     if (telemetry.length >= LIMIT) telemetry.shift();
     telemetry.push({ id, kind: 'telemetry', attempts: 1, failedAt: now, payload });
   }
-  persist();
-  scheduleFlush();
+  if (!process.env.NODE_TEST_CONTEXT) keepAlive(replayParkedTelemetry());
 }
 
 /** The journal client registers the only replay path. A conflict means the row already landed. */
@@ -83,62 +40,29 @@ export function bindTelemetryReplay(fn: (record: Record<string, unknown>) => Pro
   replay = fn;
 }
 
-function retryDelay(attempts: number) {
-  return Math.min(60_000, 1000 * 2 ** Math.max(0, attempts - 1));
+/** One replay loop runs at a time. Writes still parked when the window closes are dropped. */
+export function replayParkedTelemetry(deadline = Date.now() + REPLAY_WINDOW_MS): Promise<void> {
+  replaying ??= replayUntil(deadline).catch(() => undefined).finally(() => { replaying = undefined; });
+  return replaying;
 }
 
-function scheduleFlush(delay = 1000) {
-  if (process.env.NODE_TEST_CONTEXT || timer || flushing || !replay || !telemetry.length) return;
-  timer = setTimeout(() => { timer = undefined; void flushTelemetry(); }, delay);
-}
-
-async function flushTelemetry() {
-  if (process.env.NODE_TEST_CONTEXT || flushing || !replay) return;
-  const batch = telemetry.splice(0, 10);
-  if (!batch.length) return;
-  flushing = true;
-  let delay = 1000;
-  try {
-    for (const entry of batch) {
-      const record = { ...entry.payload };
-      delete record.tenant_id;
-      delete record.organization_id;
-      const ok = await replay(record).catch(() => false);
-      if (!ok) {
-        entry.attempts += 1;
-        entry.failedAt = new Date().toISOString();
-        telemetry.push(entry);
-        delay = retryDelay(entry.attempts);
-      }
+async function replayUntil(deadline: number) {
+  while (telemetry.length && replay && Date.now() < deadline) {
+    const entry = telemetry[0];
+    const record = { ...entry.payload };
+    delete record.tenant_id;
+    delete record.organization_id;
+    if (await replay(record).catch(() => false)) {
+      telemetry.splice(telemetry.indexOf(entry), 1);
+      continue;
     }
-  } catch {
-    telemetry.push(...batch);
-    delay = 5000;
-  } finally {
-    flushing = false;
-    if (telemetry.length > LIMIT) telemetry.splice(0, telemetry.length - LIMIT);
-    persist();
-    if (telemetry.length) scheduleFlush(delay);
+    entry.attempts += 1;
+    entry.failedAt = new Date().toISOString();
+    const wait = Math.min(5_000, 1000 * 2 ** (entry.attempts - 2), Math.max(0, deadline - Date.now()));
+    await new Promise(resolve => setTimeout(resolve, wait));
   }
-}
-
-function hydrate() {
-  if (hydrated || process.env.NODE_TEST_CONTEXT) return;
-  hydrated = true;
-  try {
-    const parsed = JSON.parse(readFileSync(deadLetterPath(), 'utf8')) as { contradictions?: Parked<OperationalContradiction>[]; telemetry?: Parked<Record<string, unknown>>[] };
-    if (Array.isArray(parsed.contradictions)) contradictions.push(...parsed.contradictions.slice(-LIMIT));
-    if (Array.isArray(parsed.telemetry)) telemetry.push(...parsed.telemetry.slice(-LIMIT));
-  } catch { /* The buffer starts empty. */ }
-}
-
-function persist() {
-  if (process.env.NODE_TEST_CONTEXT) return;
-  try {
-    const path = deadLetterPath();
-    const temporary = `${path}.tmp`;
-    mkdirSync(tmpdir(), { recursive: true });
-    writeFileSync(temporary, JSON.stringify({ contradictions, telemetry }));
-    renameSync(temporary, path);
-  } catch { /* The in-memory buffer still retries for this process. */ }
+  if (telemetry.length && Date.now() >= deadline) {
+    console.error(`[TraceGrid journal] ${telemetry.length} rejected journal writes were dropped after the retry window.`);
+    telemetry.splice(0, telemetry.length);
+  }
 }

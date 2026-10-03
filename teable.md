@@ -317,7 +317,7 @@ The live table is `tblcZ5JjMcMn2H2aXBS` (`schema/table-tblcZ5JjMcMn2H2aXBS.json`
 
 #### Operational Contradictions
 
-High-frequency staging only. A newer official document is a row here with Target Table Reference `Doctrinal Reference Directory`, Field/Key Contradicted set to the country code, and the document's `https` link at the start of Proposed Contradictory Value. Review Status stays `Pending Review` until an owner changes it. That row is not a directory update; only an `Approved Override` row may be promoted into the directory, and the minute drain promotes the newest one for each country. The owner grid sorts `Date and Time` descending, and `Pending Review` shows a red label.
+High-frequency staging only. A staged row waits in the NoCodeBackend queue, and the minute drain appends it here, usually within a minute. A newer official document is a row here with Target Table Reference `Doctrinal Reference Directory`, Field/Key Contradicted set to the country code, and the document's `https` link at the start of Proposed Contradictory Value. Review Status stays `Pending Review` until an owner changes it. That row is not a directory update; only an `Approved Override` row may be promoted into the directory, and the minute drain promotes the newest one for each country. The owner grid sorts `Date and Time` descending, and `Pending Review` shows a red label.
 
 | Field | Type | Role |
 | --- | --- | --- |
