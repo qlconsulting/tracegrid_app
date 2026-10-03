@@ -24,6 +24,7 @@ import { localMissionInput, missionDateBoundary } from '../lib/tracegrid/conduct
 import { hasReviewedMissionResult } from '../lib/tracegrid/conductor/outcome';
 import type { Mission } from '../lib/tracegrid/intelligence-types';
 import { seedCommit } from './storage-fixtures';
+import { journalDatabase, NCB_TEST_SECRET, seedJournal } from './nocodebackend-fixtures';
 import { configuredAxiomEndpoint,AXIOMFORGE_PUBLISHED_ORIGIN } from '../lib/tracegrid/conductor/axiom-endpoint';
 import { recoverableDefinitions } from '../lib/tracegrid/conductor/definition-recovery';
 import { finalizeMission } from '../lib/tracegrid/runtime/lifecycle';
@@ -186,19 +187,23 @@ test('per-run definitions affect task fingerprints without overwriting saved ski
 });
 
 test('native storage accepts a verified conductor scope without a browser session and isolates learning reads',async()=>{
-  const originalFetch=globalThis.fetch;const previous={TEABLE_API_URL:process.env.TEABLE_API_URL,TEABLE_APP_TOKEN:process.env.TEABLE_APP_TOKEN};let reads=0;const env=environment();
-  Object.assign(process.env,{TEABLE_API_URL:'https://teable.example.invalid',TEABLE_APP_TOKEN:'controlled-native-token'});
-  globalThis.fetch=async(_url,init)=>{assert.equal(init?.method,'POST');const body=JSON.parse(String(init?.body));assert.equal(typeof body.sql,'string','Read-only capabilities and learning cannot write records');reads++;return Response.json({rows:body.sql.includes('SELECT "State"')?[{State:JSON.stringify(env.db.rows[0])}]:[]});};
+  // The journal is a controlled NoCodeBackend table and learning a controlled Teable base, whatever this machine's environment holds.
+  const keys=['TEABLE_API_URL','TEABLE_APP_TOKEN','NOCODEBACKEND_API_KEY','NCB_SECRET_KEY','NCB_INSTANCE','NCB_DATA_API_URL'];
+  const originalFetch=globalThis.fetch;const previous=Object.fromEntries(keys.map(key=>[key,process.env[key]]));let reads=0;const env=environment();const journalRows=journalDatabase();
+  for(const key of keys)delete process.env[key];
+  Object.assign(process.env,{TEABLE_API_URL:'https://teable.example.invalid',TEABLE_APP_TOKEN:'controlled-native-token',NOCODEBACKEND_API_KEY:NCB_TEST_SECRET});
+  await seedJournal(journalRows,env.db.rows[0]);
+  globalThis.fetch=async(url,init)=>{if(new URL(String(url)).hostname==='data.tracegrid.ai')return journalRows.fetch(url,init);assert.equal(init?.method,'POST');const body=JSON.parse(String(init?.body));assert.equal(typeof body.sql,'string','Read-only capabilities and learning cannot write records');reads++;return Response.json({rows:[]});};
   try{
-    const nativeStore=createDurableStore(teableJournal);const service=createConductorService({store:nativeStore,clients:env.clients,adapters:env.adapters});
-    assert.equal((await withConductorScope(caller,()=>service.capabilities(caller))).ready,true);assert.equal(reads,1);assert.equal(machineCaller(),undefined);
+    const nativeStore=createDurableStore(teableJournal);const service=createConductorService({store:nativeStore,clients:env.clients,adapters:env.adapters});const seeded=journalRows.requests.length;
+    assert.equal((await withConductorScope(caller,()=>service.capabilities(caller))).ready,true);assert.equal(reads,0,'The journal is read from NoCodeBackend, not Teable');assert(journalRows.requests.length>seeded);assert.equal(machineCaller(),undefined);
     await withConductorScope(caller,async()=>{
       assert.throws(()=>allowMachineLearningRead('a3'),{status:403});
       await withAgentLearningScope('a3',async()=>{assert.deepEqual(await readLearningPage('a3','success'),[]);await assert.rejects(()=>readLearningPage('a6','failure'),{status:403});});
       await withAgentLearningScope('a1',async()=>assert.deepEqual(await readLearningPage('a6','failure'),[]));
     });
     await Promise.all(['a3','a6'].map(id=>withConductorScope(caller,()=>withAgentLearningScope(id,async()=>{await new Promise(resolve=>setImmediate(resolve));assert(allowMachineLearningRead(id));assert.throws(()=>allowMachineLearningRead(id==='a3'?'a6':'a3'),{status:403});}))));
-    assert.equal(machineCaller(),undefined);assert.equal(reads,3);
+    assert.equal(machineCaller(),undefined);assert.equal(reads,2);
   }finally{globalThis.fetch=originalFetch;for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
 });
 
