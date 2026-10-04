@@ -1,7 +1,7 @@
 import { intakeContext,contextJson } from './governance/intake-context';
 import { creditResponse } from './chat/credit-response';
 import { qolabaIntakeResponse } from './chat/qolaba-response';
-import { intakeSourcePage } from './intake/qolaba';
+import { intakeSourcePage, QolabaUnavailable, QOLABA_INTAKE_MODEL } from './intake/qolaba';
 import { contextToolkit,appendReferenceNotice,type ContextToolRead } from './chat/context-tools';
 import { sourceCoverageNotice } from './intake/source-content';
 import { generationSchemaDiagnostic } from './intake/generation-diagnostics';
@@ -22,7 +22,7 @@ import { latestOpenAiGpt } from './runtime/teable-model';
 
 import { chatText,latestChatText,requestSuggestionText } from './intake/chat-prefill';
 import { prefillFields,sourceReviewGenerationSchema } from './intake/prefill-contracts';
-import { qualificationModelSchema } from './intake/contracts';
+import { qualificationModelSchema, type IntakeIntelligence } from './intake/contracts';
 import { intakeAccountingGuide } from './intake/accounting-guide';
 import { normalizeIntakeReviewResponse } from './intake/generation-response';
 import { currentSearchHintsSchema, searchHintInstructions } from './search-hints';
@@ -30,7 +30,7 @@ import { RuntimeFailure } from './runtime/contracts';
 import { intelligenceClient, withApiCoordination } from './runtime/api-call';
 import { reportInstructions, formattedReportToolSchema, validateFormattedReport } from './deliverables';
 import type { IntakeCapabilityReview } from './intake/capabilities';
-export type GenerationContext = { signal?:AbortSignal; chat?:boolean; preview?:boolean; contextReads?:ContextToolRead[]; intakeCapabilities?: IntakeCapabilityReview; review: LearningReview; configuration: Record<string, unknown>; agents: { id: string; name: string; role: string; skills?: { id: BuiltInSkillId; name: string; description: string }[] }[]; evidence: Evidence[] };
+export type GenerationContext = { signal?:AbortSignal; chat?:boolean; preview?:boolean; contextReads?:ContextToolRead[]; served?:(intelligence:IntakeIntelligence)=>void; intakeCapabilities?: IntakeCapabilityReview; review: LearningReview; configuration: Record<string, unknown>; agents: { id: string; name: string; role: string; skills?: { id: BuiltInSkillId; name: string; description: string }[] }[]; evidence: Evidence[] };
 
 const modelListSchema = z.object({
   defaults: z.object({ sm: z.string().optional(), md: z.string().optional(), lg: z.string().optional() }).optional(),
@@ -118,16 +118,41 @@ async function generate(tool: Tool, prompt: string, context: GenerationContext, 
   const toolkit=context.chat?contextToolkit({mission,context:reviewContext,message:mission?latestChatText(mission):'',capabilities:context.intakeCapabilities??context.agents,reads:context.contextReads??(context.contextReads=[]),signal,scope:'intake'}):undefined;
   // Uploaded files stay on Teable intelligence. Qolaba file search would store the document outside TraceGrid.
   const fileIngestion=intakeChannel==='source'&&mission?.contentSource?.kind==='file';
-  if(intakeChannel&&!fileIngestion){
+  const qolabaReading=Boolean(intakeChannel&&!fileIngestion);
+  if(qolabaReading&&Date.now()>=qolabaUnavailableUntil){
     const pageUrl=intakeChannel==='source'?intakeSourcePage(mission):null;
-    const result=await qolabaIntakeResponse({system,prompt,output:tool,maxTokens,signal,context:reviewContext,toolkit,completeStructuredReply:Boolean(context.chat),pageUrl});
-    return { result, generatedAt: new Date().toISOString(), modelLabel: 'TraceGrid intake', billing: "tracegrid-axiomforge" as const };
+    try{
+      const result=await qolabaIntakeResponse({system,prompt,output:tool,maxTokens,signal,context:reviewContext,toolkit,completeStructuredReply:Boolean(context.chat),pageUrl});
+      context.served?.({provider:'qolaba',model:QOLABA_INTAKE_MODEL});
+      return { result, generatedAt: new Date().toISOString(), modelLabel: 'TraceGrid intake', billing: "tracegrid-axiomforge" as const };
+    }catch(error){
+      if(!(error instanceof QolabaUnavailable))throw error;
+      if(process.env.QOLABA_API_KEY?.trim())qolabaUnavailableUntil=Date.now()+QOLABA_RECHECK_MS;
+    }
   }
-  const model = await getCreditModel(context.preview ? 'sm' : undefined);
-  const { baseURL, apiKey } = configuration();
-  const client = intelligenceClient(baseURL, apiKey, 90000);
-  const result=await creditResponse({client,context:reviewContext,model:model.model,maxTokens,signal,prompt,output:tool,completeStructuredReply:Boolean(context.chat),toolkit,system});
-  return { result, generatedAt: new Date().toISOString(), modelLabel: model.label, billing: "tracegrid-axiomforge" as const };
+  try{
+    const model = await getCreditModel(context.preview ? 'sm' : undefined);
+    const { baseURL, apiKey } = configuration();
+    const client = intelligenceClient(baseURL, apiKey, 90000);
+    const result=await creditResponse({client,context:reviewContext,model:model.model,maxTokens,signal,prompt,output:tool,completeStructuredReply:Boolean(context.chat),toolkit,system});
+    context.served?.({provider:'teable',model:model.model,...(qolabaReading?{fallback:true as const}:{})});
+    return { result, generatedAt: new Date().toISOString(), modelLabel: model.label, billing: "tracegrid-axiomforge" as const };
+  }catch(error){
+    // With both providers unavailable, intake keeps its quoted local reading. Timeouts and invalid responses keep their own handling.
+    if(qolabaReading&&!signal.aborted&&teableUnavailable(error)){const status=error instanceof Anthropic.APIError?error.status??503:503;throw new IntelligenceError(status===401||status===403?'TraceGrid intelligence rejected its credential. No generation was started.':'TraceGrid intelligence models are currently unavailable. Please try again shortly.',status);}
+    throw error;
+  }
+}
+
+/** A Qolaba outage is remembered briefly in this isolate only, as a timestamp, so later intake readings go straight to Teable. */
+const QOLABA_RECHECK_MS=60_000;
+let qolabaUnavailableUntil=0;
+export function forgetQolabaOutage(){qolabaUnavailableUntil=0;}
+function teableUnavailable(error:unknown){
+  if(error instanceof Anthropic.APIConnectionTimeoutError)return false;
+  if(error instanceof Anthropic.APIConnectionError)return true;
+  if(error instanceof Anthropic.APIError){const status=error.status??0;return [401,403,404,408,429].includes(status)||status>=500;}
+  return false;
 }
 
 export async function generateSourceReview(mission:Mission,context:GenerationContext){

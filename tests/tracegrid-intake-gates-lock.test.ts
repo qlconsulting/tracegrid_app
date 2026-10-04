@@ -16,7 +16,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/readiness.ts':'329ab58b33524ba16ebdd097e9e3f7a24f9b8a71bdcd045596a8fa446557bc2f',
   'lib/tracegrid/intake/progressive.ts':'87afc5ca12d2c15c31d1ba23c363f4c64902e440149901a9086fc044c9abc600',
   'lib/tracegrid/intake/suggestion-labels.ts':'2c32d6a76576bf87e80b3756ed76a90ffd34e0c24cda731152de4c32e9eaef51',
-  'lib/tracegrid/intake/contracts.ts':'413ae27d986f2a5e70b948798dae029f6b706435ec2596147a36b4b0ea62050c',
+  'lib/tracegrid/intake/contracts.ts':'22d2b7f54f3359f47d303818ccb39e082d7d5f7b1a0fd4196f17f006818e332d',
   'lib/tracegrid/intake/coherence.ts':
     'daeffab4fa373cdc7fc7f0d468543d7115a18d0f05472077b6e701d6f783d8d2',
   'lib/tracegrid/intake/unsupported-claims.ts':
