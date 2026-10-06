@@ -12,7 +12,7 @@ import { digest } from '../lib/tracegrid/runtime/validation';
 import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
-import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from '../lib/tracegrid/conductor/planning-recovery';
+import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, savedPlannerSpecification } from '../lib/tracegrid/conductor/planning-recovery';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applyConductorFoundation, foundationMetadata, foundationPackage, verifyFoundationPackage } from '../lib/tracegrid/governance/foundation';
 import { createFoundationHandler } from '../lib/tracegrid/governance/handler';
@@ -517,6 +517,20 @@ test('an empty proposal is revised through chat and returns to explicit acceptan
 test('planning revision cannot reopen ambiguous work or cross the administrator boundary',async()=>{
   const env=environment({phase:phase=>phase==='plan'?{tasks:[],gaps:[],blockers:['Controlled blocker']}:undefined});const id=await beginLocal(env);await driveLocal(env,id);await assert.rejects(()=>env.store.conductorReplan(localCaller,id,randomUUID(),{...administrator,role:'worker'}),{status:403});
   env.db.state.conductorRuns!.find(record=>record.run.id===id)!.run.status='indeterminate';await assert.rejects(()=>env.store.conductorReplan(localCaller,id,randomUUID(),administrator),{status:409});assert.equal(env.calls,0);
+});
+
+test('resuming a plan keeps the saved Planning Agent specification instead of specifying it again',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const env=environment({phase:phase=>phase==='plan'?{tasks:[],gaps:[],blockers:['Scope clarification required']}:undefined});enableCollector(env,'a2','Planning Agent');const id=await beginLocal(env);const service=interactive(env);
+  for(let index=0;index<4;index++)await service.advance(localCaller,id,randomUUID());
+  const original=env.store.runCognitive;
+  env.store.runCognitive=async(agentId,missionId,procedure,actor,execute,scope)=>original(agentId,missionId,procedure,actor,async(review,configuration)=>{if(agentId==='a1'&&procedure.family==='conductor:plan'){env.db.state.conductorRuns![0].workflow!.activeCommand!.renewals=STEP_WINDOW_RENEWALS;t.mock.timers.tick(101000);}return execute(review,configuration);},scope);
+  const paused=await service.advance(localCaller,id,randomUUID());env.store.runCognitive=original;assert.equal(paused.run.status,'blocked');
+  const record=env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  const artifacts=structuredClone(record.run.agents.find(agent=>agent.id==='a2')!.artifacts);
+  assert.ok(artifacts);assert.equal(recoverablePlanningDraft(env.db.state,record),undefined);assert.equal(savedPlannerSpecification(env.db.state,record),true);
+  await env.store.conductorReplan(localCaller,id,randomUUID(),administrator);
+  assert.deepEqual(env.db.state.conductorRuns!.find(item=>item.run.id===id)!.run.agents.find(agent=>agent.id==='a2')!.artifacts,artifacts);assert.equal(env.calls,0);
 });
 
 test('unavailable AxiomForge readiness blocks execution before a cognitive or provider operation',async()=>{

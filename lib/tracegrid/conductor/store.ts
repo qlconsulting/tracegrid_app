@@ -30,7 +30,7 @@ import { pendingPlanDiscussion } from './plan-discussion-state';
 import { OWNER_PLAN_AUTHORITY } from './plan-requirements';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
 import { digest } from '../runtime/validation';
-import { recoverablePlanningDraft } from './planning-recovery';
+import { recoverablePlanningDraft, savedPlannerSpecification } from './planning-recovery';
 import { MAX_RUN_MS, STEP_WINDOW_MS, STEP_WINDOW_RENEWALS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type MissionLifecycleStatus, type StoredRun } from './contracts';
 import { MISSION_STEP_LIMIT } from './source-handoff';
 export function ownedRun(state:RuntimeState,caller:Caller,id:string) {
@@ -239,7 +239,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-replan',state=>{
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(flow?.commands.includes(commandId))return {changed:false,value:record};
-        const recovery=recoverablePlanningDraft(state,record),preparation=recoverablePlannerPreparation(state,record);
+        const recovery=recoverablePlanningDraft(state,record),preparation=recoverablePlannerPreparation(state,record)||(!recovery&&savedPlannerSpecification(state,record));
         if(!canReplan(state,record)||!flow||flow.commands.length>=100)throw new RuntimeFailure('permission_denied','Replanning is available only after a settled planning blocker or verified pre-dispatch pause, before any provider task exists. Interrupted work must be reconciled separately.',409);
         (record.planningRevisions??=[]).push({at:new Date().toISOString(),actor:actor.email,previousBlockers:[...record.run.blockers]});
         const mission=state.missions.find(item=>item.id===id);if(mission)mission.state='active';record.lifecycle=undefined;
