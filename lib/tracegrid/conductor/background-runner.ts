@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { acceptedPlan } from './plan-review';
 import { terminal, type StoredRun } from './contracts';
 import { TRACEGRID_APP, traceGridCaller } from './auth';
@@ -9,6 +10,15 @@ import type { createDurableStore } from '../runtime/durable-store';
 import type { createInteractiveConductor } from './interactive';
 import type { RuntimeState } from '../runtime/persistence-types';
 import type { ListedUser } from '../runtime/listed-user';
+
+// A drive runs inside the minute Cron Trigger's 15-minute wall time. A step starts only while a full renewed step (330 s plus saves) still fits.
+export const DRIVE_START_WINDOW_MS = 440000;
+export const DRIVE_STEP_LIMIT = 40;
+export async function driveSteps(step: (commandId: string) => Promise<boolean>, now: () => number = Date.now): Promise<number> {
+  const started = now();
+  for (let count = 1; count <= DRIVE_STEP_LIMIT; count++) if (!await step(randomUUID()) || now() - started >= DRIVE_START_WINDOW_MS) return count;
+  return DRIVE_STEP_LIMIT;
+}
 
 // Internal enumeration authority, used only after a signed scheduler request. It cannot own a mission.
 const scanner = { appId: TRACEGRID_APP, baseId: TRACEGRID_BASE, subject: 'tracegrid-user:mission-scheduler' };

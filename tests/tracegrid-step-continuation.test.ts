@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { continuableLapse, projectedRun } from '../lib/tracegrid/conductor/store';
-import { backgroundEligible, preparationEligible } from '../lib/tracegrid/conductor/background-runner';
+import { DRIVE_START_WINDOW_MS, DRIVE_STEP_LIMIT, backgroundEligible, driveSteps, preparationEligible } from '../lib/tracegrid/conductor/background-runner';
 import { preApprovalCollectionStatus } from '../lib/tracegrid/collection-status';
 import { STEP_WINDOW_RENEWALS } from '../lib/tracegrid/conductor/contracts';
 import { beginReview, ownerCaller, planEnvironment } from './plan-review-fixtures';
@@ -73,4 +73,13 @@ test('collection shows the saved planning phase instead of empty counts before a
   assert.equal(preApprovalCollectionStatus(run({ stages: [{ id: 'planning', label: 'Planning', status: 'pending', detail: 'Waiting for explicit owner plan acceptance on Collection.' }] }), 0)?.requirements, 'Plan ready for your approval');
   assert.equal(preApprovalCollectionStatus(run({}), 2), undefined, 'real assignments are shown as saved');
   assert.equal(preApprovalCollectionStatus(run({ status: 'failed' }), 0), undefined);
+});
+
+test('a drive runs steps back to back, stops when the run needs nothing, and starts no step that could outlast the cron', async () => {
+  let clock = 0, calls = 0;
+  assert.equal(await driveSteps(async () => ++calls < 3, () => clock), 3);
+  calls = 0; assert.equal(await driveSteps(async () => { calls++; clock += 200000; return true; }, () => clock), 3);
+  assert.ok(DRIVE_START_WINDOW_MS + 330000 + 60000 < 900000);
+  clock = 0; assert.equal(await driveSteps(async () => true, () => clock), DRIVE_STEP_LIMIT);
+  const ids = new Set<string>(); await driveSteps(async id => { ids.add(id); return ids.size < 5; }, () => 0); assert.equal(ids.size, 5);
 });
