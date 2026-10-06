@@ -1,0 +1,85 @@
+diff --git a/docs/governance/mission-specification-lock.md b/docs/governance/mission-specification-lock.md
+index ace10d7..60bea4d 100644
+--- a/docs/governance/mission-specification-lock.md
++++ b/docs/governance/mission-specification-lock.md
+@@ -28,6 +28,8 @@ This written request authorizes the scoped implementation, tests and correspondi
+ 
+ ## Approval ledger
+ 
++**2026-10-06 — Quintin, agent definitions get 100 seconds:** Changing a time limit needs Quintin's approval of the exact change, so this change awaits his one-click approval of `docs/proposals/2026-10-06-definition-timeout.patch`. On `gpt-6.1-sol` the specify stage took 51 seconds, past the 50-second Axiom Forge agent-definition limit, although its step command has 110 seconds. `DEFINITION_TIMEOUT_MS` in `lib/tracegrid/conductor/definition-method.ts` goes from 50,000 to 100,000 ms, and the method text that states it now says 100 seconds. In `lib/tracegrid/conductor/specification-service.ts` an owner-selected specification is aborted after at most 100,000 ms instead of 60,000, still never later than 8 seconds before the specification deadline. Each limit is its command's 110-second deadline less 10 seconds. The 110-second step and specification deadlines, the 180-second run deadline, the 170-second organic-generation cap, the 8-second reserve, the 3,200-token output limit, the failure codes, the no-retry rule, the model and provider, all agent prompt text, specification choice, manual inheritance, immutable outputs, collection-plan acceptance, the locked foundation and the optimizer formula are unchanged. This entry records the fingerprint.
++
+ **2026-10-03 — Quintin, Conductor model calls get 100 seconds:** At 4:18 PM Quintin asked to “make all necessary fixes with pre-approval to ensure I can run a full mission.” Changing a time limit needs his approval of the exact change. On 2026-10-06 he wrote “The time limit change is approved.” for the exact patch `docs/proposals/2026-10-03-conductor-model-timeout.patch` (SHA-256 `7d11008d760670f4c17c17c098cbe2441e4b75cb01f40a8e231fbc1c88d29938`). Since `efacabc` the Conductor's Teable calls use `gpt-6.1-sol`, which takes 45 to 61 seconds to plan, and plan steps were cut off by the 60-second model-call limit although each step command has 110 seconds. The shared model client in `lib/tracegrid/conductor/clients.ts` now waits 100,000 ms instead of 60,000. In `lib/tracegrid/conductor/interactive.ts` a stage's model call is aborted after at most 100,000 ms instead of 60,000, never later than 8 seconds before the step deadline, and a plan-discussion call after 100,000 ms instead of 60,000. Each limit is its command's 110-second deadline less 10 seconds. The 110-second step, specification and plan-review deadlines, the 180-second run deadline, the 10-second start guard, the 8-second reserve, the 50-second definition limit, the failure code and status, the no-retry rule, the model and provider, all agent prompt text, specification choice, manual inheritance, immutable outputs, collection-plan acceptance, the locked foundation and the optimizer formula are unchanged. This entry records the fingerprint.
+ 
+ **2026-10-03 — Quintin, no learning reads during execution:** “Again, no mission should be reading any tables during execution so remove that with my approval”, written about the resume path that still read the Success and Failure tables. Removed from `lib/tracegrid/conductor/interactive.ts`: in `cognitive()`, the two `store.conductorLearning` reads that built a planner-definition revision (`reviewedDefinitionRevision`) and a planning revision (`reviewedPlanningRevision`) when a mission without a learning policy was prepared or resumed. Removed from `lib/tracegrid/runtime/durable-store.ts`: the `conductorLearning` store method, the only machine-caller read of an agent's learning tables. A resumed mission now gets the same deferred learning receipt as every other run. `tests/tracegrid-no-execution-learning-reads.test.ts` fails if any execution-path module reads the learning tables; only the post-mission learning review and the administrator learning-table view may. Specification choice, manual inheritance, immutable outputs, collection-plan acceptance, the locked foundation and the optimizer formula are unchanged. This entry records the fingerprint.
+diff --git a/lib/tracegrid/conductor/definition-method.ts b/lib/tracegrid/conductor/definition-method.ts
+index cc1f4fc..2645451 100644
+--- a/lib/tracegrid/conductor/definition-method.ts
++++ b/lib/tracegrid/conductor/definition-method.ts
+@@ -1,6 +1,6 @@
+ import type { LearningEntry, MethodRevision } from '../runtime/learning';
+ 
+-export const DEFINITION_TIMEOUT_MS = 50_000;
++export const DEFINITION_TIMEOUT_MS = 100_000;
+ export const DEFINITION_MAX_TOKENS = 3200;
+ export const REVIEWED_PLANNER_TIMEOUT = 'e188f6bab9b86696236e4be21f1b15d9d497a4cda27940843a80ebc34ff74833';
+ const historicalTimeout = 'The external operation timed out. Its outcome may be unknown; it will not be automatically retried.';
+@@ -11,7 +11,7 @@ export function reviewedDefinitionRevision(failures: LearningEntry[]): MethodRev
+   if (!failures.length || failures.some(entry => entry.method.family !== 'conductor:specify' || !(unavailable.includes(entry.result) || entry.agentId === 'a2' && entry.key === REVIEWED_PLANNER_TIMEOUT && entry.result === historicalTimeout))) return;
+   return {
+     approach: 'Generate bounded in-process agent definitions in their own saved execution step',
+-    steps: ['Review scoped Success and Failure records and retain the original uncertain operation', 'Verify the in-process generator configuration; never call the retired standalone agent endpoint', 'Pass the mission abort signal through model selection and generation, with a 50-second total deadline and 3200 output tokens', 'Validate complete system, doctrine and specification artifacts before applying them to this mission'],
++    steps: ['Review scoped Success and Failure records and retain the original uncertain operation', 'Verify the in-process generator configuration; never call the retired standalone agent endpoint', 'Pass the mission abort signal through model selection and generation, with a 100-second total deadline and 3200 output tokens', 'Validate complete system, doctrine and specification artifacts before applying them to this mission'],
+     validation: ['Never replay a prior uncertain generation or reuse its request', 'Bound model discovery to ten seconds and reject cancellation before generation dispatch', 'Reject incomplete JSON and token-limited responses without automatic retry', 'Preserve the saved foundation and planning context; require human plan acceptance before collection'],
+     revisionReason: 'The reviewed historical planner definition timed out, and earlier definitions encountered an unavailable standalone endpoint. The current in-process generator now observes the mission signal, bounds model discovery and total generation, and uses a concise output budget within a separate checkpoint. This is a new authorized definition after a proven pre-dispatch learning stop, or for a new mission; the historical timeout remains unresolved and is not replayed. Other failure keys still require their own substantive revision.',
+     addressesFailures: [...new Set(failures.map(entry => entry.key))],
+diff --git a/lib/tracegrid/conductor/specification-service.ts b/lib/tracegrid/conductor/specification-service.ts
+index a433bcd..a3682bf 100644
+--- a/lib/tracegrid/conductor/specification-service.ts
++++ b/lib/tracegrid/conductor/specification-service.ts
+@@ -15,7 +15,7 @@ export async function configureMissionConductor(store:ReturnType<typeof createDu
+   if(!clients.manualArtifacts)throw new RuntimeFailure('not_configured','The mission specification generator is unavailable.',503);
+   const blockers=[...clients.blockers(),...(await clients.preflight?.()??[])];if(blockers.length)throw new RuntimeFailure('not_configured',blockers.join(' ').slice(0,3000),503);
+   const worker:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:a1`};
+-  const artifacts=await store.runCognitive('a1',id,{family:'conductor:manual-specification',approach:'Generate this owner-selected mission configuration for explicit review',steps:['Run the organic Axiom Forge agent generator with the saved human inputs','Validate all three outputs and wait for owner acceptance'],validation:['Preserve every human selection and accepted mission','Do not expose locked foundation bodies','Do not dispatch providers or accept a collection plan'],contract:{protocol:PROTOCOL,version:1},parameterShape:{state:'saved-six-step-agent-specification'},revisionReason:'',addressesFailures:[]},worker,async(review,configuration)=>artifactsSchema.parse(await clients.manualArtifacts!({agent:record.run.agents[0],input:record.input,mission:record.mission,review,configuration,signal:AbortSignal.timeout(Math.max(1,Math.min(60000,Date.parse(record.deadline)-Date.now()-8000)))},setup.state!)));
++  const artifacts=await store.runCognitive('a1',id,{family:'conductor:manual-specification',approach:'Generate this owner-selected mission configuration for explicit review',steps:['Run the organic Axiom Forge agent generator with the saved human inputs','Validate all three outputs and wait for owner acceptance'],validation:['Preserve every human selection and accepted mission','Do not expose locked foundation bodies','Do not dispatch providers or accept a collection plan'],contract:{protocol:PROTOCOL,version:1},parameterShape:{state:'saved-six-step-agent-specification'},revisionReason:'',addressesFailures:[]},worker,async(review,configuration)=>artifactsSchema.parse(await clients.manualArtifacts!({agent:record.run.agents[0],input:record.input,mission:record.mission,review,configuration,signal:AbortSignal.timeout(Math.max(1,Math.min(100000,Date.parse(record.deadline)-Date.now()-8000)))},setup.state!)));
+   await store.conductorSpecificationResult(caller,id,record.token,{artifacts});
+  }catch(error){const failure=safeFailure(error);await store.conductorSpecificationResult(caller,id,record.token,{error:failure.message,uncertain:['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)});}
+ }
+diff --git a/tests/tracegrid-definition-timeout.test.ts b/tests/tracegrid-definition-timeout.test.ts
+new file mode 100644
+index 0000000..745ba76
+--- /dev/null
++++ b/tests/tracegrid-definition-timeout.test.ts
+@@ -0,0 +1,19 @@
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { test } from 'node:test';
++import { organicGenerationDeadline } from '../axiom-forge/app/api/ai/generation';
++import { DEFINITION_TIMEOUT_MS } from '../lib/tracegrid/conductor/definition-method';
++
++const read=(path:string)=>readFileSync(path,'utf8');
++
++test('an agent definition gets 100 seconds instead of 50, unclamped by the organic generator',()=>{
++ assert.equal(DEFINITION_TIMEOUT_MS,100_000);
++ assert.equal(organicGenerationDeadline(DEFINITION_TIMEOUT_MS),100_000);
++});
++
++test('both definition paths stay 10 seconds inside their unchanged 110-second command deadlines',()=>{
++ assert.match(read('lib/tracegrid/conductor/specification-service.ts'),/signal:AbortSignal\.timeout\(Math\.max\(1,Math\.min\(100000,Date\.parse\(record\.deadline\)-Date\.now\(\)-8000\)\)\)/);
++ assert.match(read('lib/tracegrid/conductor/interactive.ts'),/return AbortSignal\.timeout\(Math\.min\(100000,remaining\(\)-8000\)\);/);
++ for(const path of ['lib/tracegrid/conductor/store.ts','lib/tracegrid/conductor/specification-store.ts'])assert.match(read(path),/record\.deadline=new Date\(Date\.now\(\)\+110000\)/,path);
++ assert.match(read('lib/tracegrid/conductor/definition-method.ts'),/with a 100-second total deadline and 3200 output tokens/);
++});
+diff --git a/tests/tracegrid-mission-specification-lock.test.ts b/tests/tracegrid-mission-specification-lock.test.ts
+index 9cb14df..188364b 100644
+--- a/tests/tracegrid-mission-specification-lock.test.ts
++++ b/tests/tracegrid-mission-specification-lock.test.ts
+@@ -5,7 +5,7 @@ import {test} from 'node:test';
+ const policy='docs/governance/mission-specification-lock.md';
+ const source=(path:string)=>readFileSync(path,'utf8');
+ const paths=[...source(policy).matchAll(/^- `([^`]+)`/gm)].map(match=>match[1]);
+-const approvalFingerprint='a736e99ec0c378b077bab7ed41a3336db12ac6141584fd5989d3f780ce150634';
++const approvalFingerprint='544406b19d786eb41d309608dc1b5de77496e1e3df7d261a45b4123fb80a3e7a';
+ test('the owner-approved per-mission specification boundary retains its exact implementation fingerprint',()=>{
+  const hash=createHash('sha256');for(const path of [...paths,policy])hash.update(path+'\0').update(readFileSync(path)).update('\0');
+  assert.equal(hash.digest('hex'),approvalFingerprint,'Changes require the repository owner’s explicit amendment and matching governance record.');assert.equal(paths.length,39);
