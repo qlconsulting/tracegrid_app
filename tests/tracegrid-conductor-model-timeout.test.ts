@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { conductorClients } from '../lib/tracegrid/conductor/clients';
 import { localMissionInput } from '../lib/tracegrid/conductor/local-input';
@@ -28,4 +29,20 @@ test('a real HTTP failure from the model still reports its status',async()=>{
  const calls=wire(async()=>Response.json({error:{type:'api_error',message:'upstream unavailable'}},{status:502}));
  await assert.rejects(()=>conductorClients.generate('plan',{},context(AbortSignal.timeout(10000))),error=>{assert(error instanceof RuntimeFailure);assert.equal(error.message,'The plan model request failed (HTTP 502). No retry was made.');return true;});
  assert.equal(calls(),1);
+});
+
+test('the shared model client gives a call 100 seconds instead of cutting it off at 60',async()=>{
+ const delays:number[]=[],original=globalThis.setTimeout;
+ globalThis.setTimeout=((...args:Parameters<typeof setTimeout>)=>{delays.push(Number(args[1]));return original(...args);}) as unknown as typeof setTimeout;
+ try{const calls=wire(unanswered);await assert.rejects(()=>conductorClients.generate('plan',{},context(AbortSignal.timeout(1500))));assert.equal(calls(),1);}finally{globalThis.setTimeout=original;}
+ assert(delays.includes(100000),`model request timers: ${delays.join(', ')}`);assert(!delays.includes(60000));
+});
+
+test('every Conductor model-call limit stays 10 seconds inside its unchanged 110-second command deadline',()=>{
+ const read=(path:string)=>readFileSync(path,'utf8'),interactive=read('lib/tracegrid/conductor/interactive.ts');
+ assert.match(read('lib/tracegrid/conductor/clients.ts'),/intelligenceClient\(process\.env\.TEABLE_AI_API_BASE_URL,process\.env\.TEABLE_AI_API_KEY,100000\)/);
+ assert.match(interactive,/if\(remaining\(\)<10000\)throw[\s\S]{0,300}return AbortSignal\.timeout\(Math\.min\(100000,remaining\(\)-8000\)\);/);
+ assert.match(interactive,/clients\.generate\('plan-review',[\s\S]*signal:AbortSignal\.timeout\(100000\)\}\)\);/);
+ assert.doesNotMatch(interactive,/AbortSignal\.timeout\((Math\.min\()?60000/);
+ for(const path of ['lib/tracegrid/conductor/store.ts','lib/tracegrid/conductor/specification-store.ts','lib/tracegrid/conductor/plan-review-store.ts'])assert.match(read(path),/record\.deadline=new Date\(Date\.now\(\)\+110000\)/,path);
 });
