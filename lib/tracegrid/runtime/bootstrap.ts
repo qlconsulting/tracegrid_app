@@ -9,11 +9,13 @@ import { teableJournal, persistenceRecovery } from "./teable-journal";
 import { deploymentConfiguration } from './deployment';
 import { verifiedIdentity } from "./identity";
 import { createSessionWorkspaceJournal } from './session-workspace';
+import { conductorRunKey, timedMethods } from './phase-timing';
 import { teableLearning } from './teable-learning';
 import { configuredDispatchCoordinator, coordinateAdapters, dispatchCoordinationHealth, dispatchCoordinationStatus } from './dispatch-coordination';
 import { administrativeView } from './customer-view';
 export const platformIdentity: IdentitySource = { authenticate: verifiedIdentity };
-export const durableStore = createDurableStore(createSessionWorkspaceJournal(teableJournal, async () => (await verifiedIdentity())?.workspaceSessionId ?? null), teableLearning);
+const timedJournal = timedMethods(teableJournal, 'journal', (method, args) => method === 'append' && typeof args[1] === 'string' ? { phase: `append:${args[1]}`, key: typeof args[2] === 'string' && args[2] ? args[2] : undefined } : undefined);
+export const durableStore = timedMethods(createDurableStore(createSessionWorkspaceJournal(timedJournal, async () => (await verifiedIdentity())?.workspaceSessionId ?? null), teableLearning), 'store', (method, args) => method === 'runCognitive' ? { phase: `runCognitive:${String(args[0])}:${String((args[2] as { family?: unknown } | undefined)?.family ?? '')}`, key: typeof args[1] === 'string' ? args[1] : undefined } : { key: conductorRunKey(args) });
 // Only reviewed tools from a selected, app-granted provider may enter this catalog.
 const verifiedProviderCatalog: readonly VerifiedProviderTool[] = [];
 const credentialVault = new TeableCredentialVault();
