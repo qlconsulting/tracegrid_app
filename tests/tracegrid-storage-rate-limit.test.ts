@@ -139,3 +139,16 @@ test('storage reads wait out HTTP 429 and writes are not repeated', async () => 
     resetNativeStorageForTests();
   }
 });
+
+test('a confirmed save becomes the cached head; a failed save still sends the next read to storage', async () => {
+  const cache = createHeadCache<{ revision: number }>(2000);
+  let loads = 0;
+  await cache.write(async () => undefined, () => ({ revision: 5 }));
+  assert.equal((await cache.read(async () => { loads++; return { revision: 4 }; })).revision, 5);
+  assert.equal(loads, 0);
+  await assert.rejects(cache.write(async () => { throw new Error('uncertain'); }, () => ({ revision: 6 })), /uncertain/);
+  assert.equal((await cache.read(async () => { loads++; return { revision: 6 }; })).revision, 6);
+  assert.equal(loads, 1);
+  await cache.write(async () => undefined, () => { throw new Error('unparsable'); });
+  assert.equal((await cache.read(async () => { loads++; return { revision: 7 }; })).revision, 7, 'an unusable kept value is not served');
+});
