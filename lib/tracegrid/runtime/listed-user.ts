@@ -38,6 +38,14 @@ export function sessionMatchesListedUser(sessionId: string, sessionEmail: string
   return Boolean(email && ownerLoginEmail(email) && listed.email === AUTHORIZED_EMAIL && listed.role === "Administrator");
 }
 
+/** The live, enabled Users row behind a TraceGrid caller subject. Only a well-formed record id is ever queried. */
+export const findEnabledListedUserById = cache(async (id: string): Promise<ListedUser | null> => {
+  if (!/^rec[a-zA-Z0-9]{1,40}$/.test(id)) return null;
+  const { rows } = await queryRuntimeRows(`SELECT "__id", "Email", "Role", "Enabled" FROM "${TRACEGRID_BASE_ID}"."${USERS_TABLE}" WHERE "__id" = '${id}' LIMIT 2`);
+  const listed = rows.length === 1 && typeof rows[0].Email === "string" ? listedAccount(rows, rows[0].Email) : null;
+  return listed?.id === id ? listed : null;
+});
+
 export const findEnabledListedUser = cache(async (email: string): Promise<ListedUser | null> => {
   const normalized = normalizeLoginEmail(email);
   if (!normalized) return null;

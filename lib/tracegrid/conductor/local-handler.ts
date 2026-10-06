@@ -89,8 +89,10 @@ export function createMissionHandlers({authenticate,store,service,answerQuestion
       return await withConductorScope(caller,async()=>{
         const action=input.data;
         const reply=(data:unknown)=>{
-          const view=data as {execution?:string;planReview?:{accepted?:unknown};run?:{id:string};cancellation?:unknown};
+          const view=data as {execution?:string;planReview?:{accepted?:unknown};preparation?:{phase?:string}|null;run?:{id:string};cancellation?:unknown};
+          // Preparation and approved work continue on the server; the page only shows saved progress.
           if(['accept-plan','approve','resume-definitions','review-learning','advance'].includes(action.action)&&view.execution==='ready'&&view.planReview?.accepted&&!view.cancellation&&view.run?.id)wake?.(view.run.id);
+          else if(['start','configure-conductor','advance','replan'].includes(action.action)&&view.execution==='ready'&&view.preparation&&view.preparation.phase!=='approval'&&!view.cancellation&&view.run?.id)wake?.(view.run.id);
           return rawReply(missionResponse(data,actor));
         };
         if(action.action==='start') {
