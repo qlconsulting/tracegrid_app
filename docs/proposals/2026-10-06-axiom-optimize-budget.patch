@@ -1,0 +1,173 @@
+diff --git a/axiom-forge/app/api/ai/generation.ts b/axiom-forge/app/api/ai/generation.ts
+index 10f8672..6cfd34c 100644
+--- a/axiom-forge/app/api/ai/generation.ts
++++ b/axiom-forge/app/api/ai/generation.ts
+@@ -150,9 +150,7 @@ Return a JSON object containing only the fields from CURRENT SECTION SHAPE. Pres
+           ? `{"system":"complete agent system prompt","doctrine":"behavioral and operational doctrine","spec":"structured agent specification"}`
+           : `{"master":"complete reusable master prompt","task":"concise execution-ready task prompt","rubric":"quality-control rubric"}`
+ 
+-      const promptLimits = body.mode === "prompt"
+-        ? " The master is 20 to 6,000 characters. The task and the rubric are each at most 2,000 characters."
+-        : ""
++      const promptLimits = body.mode === "prompt" ? ORGANIC_PROMPT_LIMITS : ""
+       return {
+         maxTokens: body.mode === "prompt" ? ORGANIC_PROMPT_MAX_TOKENS : 6500,
+         prompt: `Synthesize the completed AxiomForge ${body.mode} architecture into production-ready deliverables.
+@@ -230,6 +228,9 @@ Confidence values range from 0 to 1. Set reconstruction to null when includeStru
+ /** Fits a 6,000-character master plus a concise task and rubric. Longer drafts are rejected. */
+ export const ORGANIC_PROMPT_MAX_TOKENS = 4_500
+ 
++/** Models overshoot a stated maximum, so the master gets a lower target. A master over 6,000 characters is rejected, never trimmed. */
++export const ORGANIC_PROMPT_LIMITS = " Character limits are hard and count spaces and line breaks: the master is 20 to 6,000 characters, and the task and the rubric are each at most 2,000. The master replaces the 6,000-character Mission Description, so write it in about 3,500 characters (roughly 500 words). Use the room above 3,500 only to keep a user requirement that would otherwise be lost. A longer master is rejected, never trimmed. In the master, write short clauses without preamble or repetition, and state each of these once: the objective; the Who, What, When, Where and Why cues, with unknowns labeled; every user selection in scope (channels, focus, analytical features, keywords, targets, dates, time zone, output language and skills); constraints and exclusions; how the supplemental reference is used; and the deliverable with its required section names. Put collection and verification steps in the task and acceptance checks in the rubric, not in the master. Refer to the locked foundation, tool rules and report structure in one sentence instead of restating them, and do not copy the source text."
++
+ /** Callers that omit a budget keep the historical 90-second cap. An explicit budget may use the intake generation window. */
+ export const ORGANIC_GENERATION_TIMEOUT_CAP_MS = 170_000
+ export const ORGANIC_GENERATION_TIMEOUT_DEFAULT_MS = 90_000
+diff --git a/docs/governance/axiom-forge-optimize-lock.md b/docs/governance/axiom-forge-optimize-lock.md
+index f6705f2..65cd74b 100644
+--- a/docs/governance/axiom-forge-optimize-lock.md
++++ b/docs/governance/axiom-forge-optimize-lock.md
+@@ -70,6 +70,8 @@ The lock test also checks this wiring. Removing any of it is a lock violation:
+ 
+ ## Approval ledger
+ 
++- 2026-10-06. Quintin: "I got the following error message when trying to use the Axiom Forge Optimize interaction. Determine why and fix it without degrading the integrity of the output produced by the interaction", about "The generated mission prompt must fit the 6,000-character description. Your current intake is retained." This entry awaits his approval of the exact patch `docs/proposals/2026-10-06-axiom-optimize-budget.patch`; when he approves, this sentence records his selection and the patch SHA-256. Since `efacabc` the AxiomForge prompt generator runs on `gpt-6.1-sol`, which wrote masters of 6,488 to 6,897 characters for his draft (6,727 in his blocked run) when told only "The master is 20 to 6,000 characters", so the unchanged 6,000-character check in `lib/tracegrid/intake/refinement.ts` rejected every proposal; `gpt-5.6-terra` wrote 3,563 to 3,939. In `axiom-forge/app/api/ai/generation.ts` prompt mode now states the hard 6,000-character limit with a 3,500-character target, keeps the room above the target for user requirements, says a longer master is rejected and never trimmed, lists what the master states once (the objective, the Who, What, When, Where and Why cues with unknowns labeled, every user selection in scope, constraints and exclusions, how the supplemental reference is used, and the deliverable with its section names), and puts collection and verification steps in the task and acceptance checks in the rubric. On his draft `gpt-6.1-sol` masters measured 4,483 to 4,784 characters and kept every required element. Nothing is truncated: a master that still exceeds 6,000 characters fails with the same message and his intake is retained, as `tests/tracegrid-axiom-prompt-budget.test.ts` proves. Formula `axiom-forge-optimize/5`, its runtime fingerprint `a922c65dc360b19d856422b83c4caa79c73c817297086ce0f8435be76abf680e` and optimizer source SHA-256 `b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742` are unchanged, as are the execution brief, the model and provider, the 4,500-token output limit, the 170-second deadline, the intake gates and every proof test. This change updates only this document's SHA-256 in `tests/tracegrid-axiom-optimize-lock.test.ts`.
++
+ - 2026-10-06. Quintin: "You have my apporval to make changes to mission flow until  Ican successfully execute a mission". He also directed: "The only point at which the system should stop is when the plan needs to be approved and the mission conductor needs to be either auto curated or user curated thus the user is prompted. No other stops should happen", and that the collectors (Browser Collector, Signal Monitor, Entity Discovery) should be "the first to be defined, tasked and deployed". He then approved the exact amendment text: the temporary standing approval section for mission flow in `.cursor/rules/owner-governance-locks.mdc`, and the two edits to its rules for every agent that make them refer to both standing approvals. He approved it by selecting "Approve this exact text (Recommended)". Approved rule SHA-256 `3d748320895b9b88950e943d67f1e789762facb7d253d21ac482405af8aef3ea`. This entry is the record that section relies on. A change qualifies only under every condition in that section. The approval ends at the first of Quintin's written confirmation that a mission executed successfully, his written revocation, or the end of 2026-10-20, Pacific time; no agent decides on its own that a mission succeeded. Each qualifying change is logged newest first under `## Standing approval ledger` in each affected lock document for Quintin to review. This change also updates the rule and ledger SHA-256 values in `tests/tracegrid-axiom-optimize-lock.test.ts`. Formula `axiom-forge-optimize/5`, its runtime fingerprint and optimizer source SHA-256 `b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742` remain unchanged.
+ 
+ - 2026-10-03. Quintin: "Standing approval: draft a one-time amendment to the lock rule that pre-approves mission-execution fixes which change no governed decision. Each is still logged in the ledger for me to review afterwards; I approve the amendment text once." Before choosing it he wrote "You have my approval to fix locked code as needed" and "You can apply my approval generously for fix related to ensuring mission execution such as these", referring to fixes such as the Cloudflare Workers fetch redirect mode and link-ingestion failures. He then approved the exact amendment text: the standing approval section for mission-execution fixes in `.cursor/rules/owner-governance-locks.mdc`, and the two edits to its rules for every agent that point to that section. He approved it by selecting "Approve this exact text (Recommended)". Approved rule SHA-256 `175f0917c246e86fbec0461fd840c0e42f7035507222de620465bd7471eba446`. This entry is the record that section relies on. A change qualifies only under every condition in that section. Each qualifying change is logged newest first under `## Standing approval ledger` in each affected lock document for Quintin to review. The standing approval lasts until he revokes it in writing. This change also updates the rule and ledger SHA-256 values in `tests/tracegrid-axiom-optimize-lock.test.ts`. Formula `axiom-forge-optimize/5`, its runtime fingerprint and optimizer source SHA-256 `b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742` remain unchanged.
+diff --git a/tests/tracegrid-axiom-optimize-lock.test.ts b/tests/tracegrid-axiom-optimize-lock.test.ts
+index f03ecd2..967b6a3 100644
+--- a/tests/tracegrid-axiom-optimize-lock.test.ts
++++ b/tests/tracegrid-axiom-optimize-lock.test.ts
+@@ -16,7 +16,7 @@ const GOVERNED_HASHES: Record<string, string> = {
+   'tests/tracegrid-mission-optimize.test.ts': 'be2d760711f49874f4f711d11f88975176067f1aaf8a99c885103d5964d47477',
+   'tests/tracegrid-mission-optimize-million.test.ts': 'aefba3cbc63a5ffaf8ae2b4d144d4afc0b61c9b4714a1adaa0f08e628516d1fa',
+   'tests/tracegrid-mission-optimize-ab.test.ts': '9b4dfe7e6a8d5f8ee7c808a13000199d3c23d58b1302ed488c0aa197c2648888',
+-  'docs/governance/axiom-forge-optimize-lock.md': 'd0d505c84632677c262af76297dcfe992b023089a29738a202150093621b3864',
++  'docs/governance/axiom-forge-optimize-lock.md': '2f2062ae3d11d3833bb0d7ad190be91d029338992e4075e2035076034a86437f',
+   '.cursor/rules/owner-governance-locks.mdc': '3d748320895b9b88950e943d67f1e789762facb7d253d21ac482405af8aef3ea',
+   '.github/CODEOWNERS': '08e9518ce0d80926abfc1028b208a013bc4530b260df01943e1cc406908a8c7f',
+   '.github/workflows/governance-locks.yml': '990aa23a3644d2295043186569a6d41085c932f5325dd6652786b7025719bf7b',
+diff --git a/tests/tracegrid-axiom-prompt-budget.test.ts b/tests/tracegrid-axiom-prompt-budget.test.ts
+new file mode 100644
+index 0000000..16f4afa
+--- /dev/null
++++ b/tests/tracegrid-axiom-prompt-budget.test.ts
+@@ -0,0 +1,116 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { randomUUID } from 'node:crypto';
++import { ORGANIC_PROMPT_LIMITS, ORGANIC_PROMPT_MAX_TOKENS } from '../axiom-forge/app/api/ai/generation';
++import { runOrganicAxiom } from '../lib/tracegrid/conductor/axiom-organic';
++import { generateAxiomPrompt } from '../lib/tracegrid/intake/axiom';
++import { groundQualification } from '../lib/tracegrid/intake/qualification';
++import { missionWithGeneratedPrompt, proposedRefinement } from '../lib/tracegrid/intake/refinement';
++import { createIntakeService } from '../lib/tracegrid/intake/service';
++import { emptyMission, missionDraftSchema, type Mission } from '../lib/tracegrid/intelligence-types';
++import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
++import type { GenerationContext } from '../lib/tracegrid/ai';
++import type { Qualification } from '../lib/tracegrid/intake/contracts';
++import { planEnvironment, owner } from './plan-review-fixtures';
++
++const AI_BASE = 'https://ai.example.test';
++const REJECTED = 'The generated mission prompt must fit the 6,000-character description. Your current intake is retained.';
++const description = 'Gather the latest updates on the war in Ukraine from social and traditional media.';
++const draft = () => missionDraftSchema.parse({ ...emptyMission, description, sourceScope: { mode: 'selected', sources: ['x', 'facebook', 'instagram'], explicit: true }, searchTargets: [{ kind: 'person', value: 'Volodymyr Zelenskyy' }, { kind: 'thing', value: 'war updates' }, { kind: 'place', value: 'Ukraine' }], features: { evidence: true }, intake: { axiomEnabled: true, humanFields: ['description', 'sourceScope', 'searchTargets'] } });
++const raw = { descriptors: { who: null, what: null, when: null, where: null, why: null }, objective: description, objectiveQuote: description, answer: '', chatUpdates: { suggestions: {} } };
++const task = 'Collect the chosen public sources, keep quotations and record each outlet and date.';
++const rubric = 'Every claim names its outlet and date and is marked corroborated, unverified or conflicting.';
++
++/** The size of the master in the blocked owner run of 2026-10-06; it ends with a requirement that trimming would drop. */
++function overLongMaster(length = 6_727) {
++  const lines: string[] = [];
++  for (let index = 1; lines.join('\n').length < length; index += 1) lines.push(`Requirement ${index}: keep the Who, What, When, Where and Why cues and the selected channels for the Ukraine war briefing.`);
++  const last = 'Final requirement: the Briefing ends with Next Steps.';
++  return `${lines.join('\n').slice(0, length - last.length - 1).trimEnd()}\n${last}`.padEnd(length, '.');
++}
++
++async function withTeable(master: string, run: (prompts: string[]) => Promise<void>) {
++  const previous = { base: process.env.TEABLE_AI_API_BASE_URL, key: process.env.TEABLE_AI_API_KEY, fetch: globalThis.fetch };
++  const prompts: string[] = [];
++  process.env.TEABLE_AI_API_BASE_URL = AI_BASE;
++  process.env.TEABLE_AI_API_KEY = 'budget-test-key';
++  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
++    const url = String(input);
++    assert.equal(new URL(url).host, 'ai.example.test');
++    if (url.endsWith('/models')) return new Response(JSON.stringify({ models: [{ model: 'credit-model', isInstance: true }], defaults: { lg: 'credit-model' } }), { status: 200, headers: { 'content-type': 'application/json' } });
++    const body = JSON.parse(String(init?.body));
++    prompts.push(body.messages[0].content);
++    const agent = String(body.messages[0].content).includes('AxiomForge agent architecture');
++    if (!agent) assert.equal(body.max_tokens, ORGANIC_PROMPT_MAX_TOKENS);
++    const data = agent ? { system: 'Budget test system for the assigned agent.', doctrine: 'Budget test doctrine for this run.', spec: 'Budget test specification for this run.' } : { master, task, rubric };
++    return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify(data) }] }), { status: 200, headers: { 'content-type': 'application/json' } });
++  }) as typeof fetch;
++  try {
++    await run(prompts);
++  } finally {
++    globalThis.fetch = previous.fetch;
++    if (previous.base === undefined) delete process.env.TEABLE_AI_API_BASE_URL; else process.env.TEABLE_AI_API_BASE_URL = previous.base;
++    if (previous.key === undefined) delete process.env.TEABLE_AI_API_KEY; else process.env.TEABLE_AI_API_KEY = previous.key;
++  }
++}
++
++const quote = description;
++const qualification = {
++  ready: true,
++  count: 3,
++  objective: 'Gather the latest updates on the war in Ukraine',
++  objectiveQuote: quote,
++  descriptors: { who: { value: 'Volodymyr Zelenskyy', quote, origin: 'request' }, what: { value: 'war updates', quote, origin: 'request' }, where: { value: 'Ukraine', quote, origin: 'request' }, when: null, why: null },
++  missing: ['when', 'why'],
++  clarifications: [],
++  answer: 'The objective is clear and 3 of 5 details are grounded.',
++} as Qualification;
++const context = {
++  review: { agentId: 'a1', reviewedAt: '2026-10-06T00:00:00.000Z', successCount: 0, failureCount: 0, repositoryDigest: 'digest', methodKey: 'method', reusedSuccessKey: null, matchedFailureKeys: [], relevantSuccesses: [], relevantFailures: [] },
++  configuration: {},
++  agents: [],
++  evidence: [],
++} as GenerationContext;
++test('prompt mode gives the generator the hard 6,000-character limit, a lower target and where procedure belongs', async () => {
++  assert.match(ORGANIC_PROMPT_LIMITS, /the master is 20 to 6,000 characters/);
++  assert.match(ORGANIC_PROMPT_LIMITS, /write it in about 3,500 characters/);
++  assert.match(ORGANIC_PROMPT_LIMITS, /only to keep a user requirement that would otherwise be lost/);
++  assert.match(ORGANIC_PROMPT_LIMITS, /A longer master is rejected, never trimmed\./);
++  assert.match(ORGANIC_PROMPT_LIMITS, /the objective; the Who, What, When, Where and Why cues, with unknowns labeled; every user selection in scope/);
++  assert.match(ORGANIC_PROMPT_LIMITS, /constraints and exclusions; how the supplemental reference is used; and the deliverable with its required section names/);
++  assert.match(ORGANIC_PROMPT_LIMITS, /Put collection and verification steps in the task and acceptance checks in the rubric, not in the master\./);
++  await withTeable('Gather the latest Ukraine war updates from the selected channels for a Briefing.', async prompts => {
++    const artifact = await generateAxiomPrompt(draft(), qualification, context);
++    assert.equal(artifact.master, 'Gather the latest Ukraine war updates from the selected channels for a Briefing.');
++    assert.ok(prompts[0].endsWith(ORGANIC_PROMPT_LIMITS));
++    assert.ok(!prompts[0].includes('The master is 20 to 6,000 characters. The task and the rubric are each at most 2,000 characters.'));
++    await runOrganicAxiom('final', 'agent', { identity: { id: 'a4' } });
++    assert.ok(!prompts[1].includes(ORGANIC_PROMPT_LIMITS));
++  });
++});
++
++test('an over-long master is rejected whole and never trimmed, and a master of exactly 6,000 characters is kept whole', async () => {
++  const master = overLongMaster();
++  assert.equal(master.length, 6_727);
++  await withTeable(master, async () => {
++    const mission = draft(), before = JSON.stringify(mission);
++    const artifact = await generateAxiomPrompt(mission, qualification, context);
++    assert.equal(artifact.master, master);
++    assert.throws(() => missionWithGeneratedPrompt(mission, artifact), (error: unknown) => error instanceof RuntimeFailure && error.code === 'invalid_arguments' && error.message === REJECTED);
++    assert.equal(JSON.stringify(mission), before);
++    const exact = `${master.slice(0, 5_999)}.`;
++    assert.equal(missionWithGeneratedPrompt(mission, { ...artifact, master: exact }).description, exact);
++    assert.throws(() => missionWithGeneratedPrompt(mission, { ...artifact, master: `${exact}.` }), /6,000-character/);
++  });
++});
++
++test('Axiom Forge optimize with an over-long master stops with the clear message and proposes nothing', async () => {
++  const env = planEnvironment(), mission = draft(), before = JSON.stringify(mission);
++  const service = createIntakeService(env.store, { review: async value => groundQualification(raw, value), prompt: async () => ({ master: overLongMaster(), task, rubric, model: 'controlled', generatedAt: new Date().toISOString() }) });
++  const result = await service.prepare(owner, randomUUID(), 'optimize', mission);
++  assert.equal(result.status, 'blocked');
++  assert.equal(result.error, REJECTED);
++  assert.equal(result.refinedDigest, undefined);
++  assert.equal(JSON.stringify(mission), before);
++  assert.throws(() => proposedRefinement(mission as Mission, result), /6,000-character/);
++});
