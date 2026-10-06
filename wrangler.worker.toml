@@ -13,6 +13,10 @@ workers_dev = true
 directory = ".open-next/assets"
 binding = "ASSETS"
 
+# A mission drive runs several steps in one request, each parsing and saving the whole mission state. Paid plan maximum.
+[limits]
+cpu_ms = 300000
+
 [[services]]
 binding = "WORKER_SELF_REFERENCE"
 service = "tracegrid"
