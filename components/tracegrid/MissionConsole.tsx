@@ -18,7 +18,7 @@ import { readApiJson } from '@/lib/tracegrid/api-response';
 export { missionCommand } from './mission-command';
 const panel='rounded-xl border border-slate-800 bg-slate-950/30 p-5';
 // The server continues preparation; the page offers to continue it only when saved progress has not moved for this long.
-const PREPARATION_STALL_MS=45000;
+const PREPARATION_STALL_MS=90000;
 export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Mission intake'}:{runId:string;autoStart?:boolean;onClose:()=>void;closeLabel?:string}) {
   const [view,setView]=useState<MissionView|null>(null);const [error,setError]=useState('');const [driving,setDriving]=useState(false);
   const [closure,setClosure]=useState(''),[closureStatus,setClosureStatus]=useState<'blocked'|'conditional'|'escalated'>('escalated');
