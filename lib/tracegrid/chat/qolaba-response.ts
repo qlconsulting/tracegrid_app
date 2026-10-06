@@ -3,7 +3,7 @@ import type { Tool } from '@anthropic-ai/sdk/resources/messages';
 import { RuntimeFailure } from '../runtime/contracts';
 import { assertContextReview, contextReviewSchema, intakeContextIndex, INTAKE_CONTEXT_RULE, type IntakeContext } from '../governance/intake-context';
 import { CHAT_GENERATION_RULE, type ChatToolkit } from './credit-response';
-import { isolateIntakePage, postQolabaChat, QOLABA_INTAKE_MODEL } from '../intake/qolaba';
+import { isolateIntakePage, postQolabaChat, QolabaUnavailable, QOLABA_INTAKE_MODEL } from '../intake/qolaba';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant' | 'tool'; content?: string | null; tool_call_id?: string; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] };
 
@@ -29,16 +29,23 @@ export async function qolabaIntakeResponse(input: { system: string; prompt: stri
     signal.throwIfAborted();
     const tools = !completing && round < 3 ? (toolkit?.tools ?? []) : [];
     const forced = tools.length === 0;
-    const message = await postQolabaChat({
-      model: QOLABA_INTAKE_MODEL,
-      messages,
-      stream: false,
-      temperature: 0,
-      max_tokens: input.maxTokens,
-      tools: [...tools.map(openAITool), openAITool(output)],
-      tool_choice: forced ? { type: 'function', function: { name: output.name } } : 'auto',
-      ...(pageUrl ? {} : { built_in_tools: 'none' }),
-    }, signal);
+    let message: Awaited<ReturnType<typeof postQolabaChat>>;
+    try {
+      message = await postQolabaChat({
+        model: QOLABA_INTAKE_MODEL,
+        messages,
+        stream: false,
+        temperature: 0,
+        max_tokens: input.maxTokens,
+        tools: [...tools.map(openAITool), openAITool(output)],
+        tool_choice: forced ? { type: 'function', function: { name: output.name } } : 'auto',
+        ...(pageUrl ? {} : { built_in_tools: 'none' }),
+      }, signal);
+    } catch (error) {
+      // After a context read or a completion turn, another model would repeat that work, so only a first-turn outage falls back.
+      if (round > 0 && error instanceof QolabaUnavailable) throw new RuntimeFailure(error.code, error.message, error.status);
+      throw error;
+    }
     const choice = message.choices[0];
     if (choice.finish_reason === 'length') throw new RuntimeFailure('provider_error', 'The agent response was incomplete. No automatic retry was made.', 502);
     const calls = choice.message.tool_calls ?? [];

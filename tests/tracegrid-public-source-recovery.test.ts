@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { retrievePublicSource, RecoverableSourceError } from '../lib/tracegrid/source-retrieval/direct';
+import { fetchPublicPage, retrievePublicSource, RecoverableSourceError } from '../lib/tracegrid/source-retrieval/direct';
 import { readablePageText, UnreadablePage } from '../lib/tracegrid/source-retrieval/readers';
 import { publicIntakeError, publicRetrievalNotice } from '../lib/tracegrid/intake/public-status';
 
@@ -55,4 +55,25 @@ test('oversized sources get an actionable message',()=>{
  assert.match(publicIntakeError('The source exceeds 10 MB.'),/10 MB reading limit/);
  assert.match(publicIntakeError('This file exceeds 10 MB.'),/10 MB upload limit/);
  assert.match(publicRetrievalNotice({status:'failed',direct:{status:'restricted',detail:'The website redirected to a consent, sign-in or subscription interstitial instead of the requested page.'}}),/restricted automated access/);
+});
+
+async function withFetch<T>(fake:typeof fetch,run:()=>Promise<T>){const original=globalThis.fetch;globalThis.fetch=fake;try{return await run();}finally{globalThis.fetch=original;}}
+
+test('the Workers reader leaves redirects unfollowed and every hop is resolved and checked again',async()=>{
+ const calls:{url:string;init?:RequestInit}[]=[],resolved:string[]=[];
+ const fake=(async(input:RequestInfo|URL,init?:RequestInit)=>{calls.push({url:String(input),init});return new Response(null,{status:302,headers:{location:'https://internal.example.org/admin'}});}) as typeof fetch;
+ const resolveHop=async(hop:URL)=>{resolved.push(hop.hostname);if(hop.hostname==='internal.example.org')throw Object.assign(new Error('The source must resolve exclusively to public network addresses.'),{status:400});return {address:'93.184.216.34',family:4};};
+ await withFetch(fake,()=>assert.rejects(()=>retrievePublicSource(url,{resolve:resolveHop as never,request:fetchPublicPage}),/public network addresses/));
+ assert.deepEqual(resolved,['news.example.org','internal.example.org']);
+ assert.equal(calls.length,1);assert.equal(calls[0].init?.redirect,'manual');
+});
+
+test('the Workers reader keeps the 10 MB limit and drops the decoded content encoding',async()=>{
+ const signal=new AbortController().signal,target=new URL(url);
+ const chunk=new Uint8Array(1024*1024);
+ const endless=()=>new ReadableStream<Uint8Array>({pull(controller){controller.enqueue(chunk);}});
+ await withFetch((async()=>new Response(endless(),{headers:{'content-type':'text/html'}})) as typeof fetch,()=>assert.rejects(()=>fetchPublicPage(target,{address:'93.184.216.34',family:4},signal),(e:any)=>e.status===413));
+ await withFetch((async()=>new Response('x',{headers:{'content-length':String(11*1024*1024)}})) as typeof fetch,()=>assert.rejects(()=>fetchPublicPage(target,{address:'93.184.216.34',family:4},signal),(e:any)=>e.status===413));
+ const page=await withFetch((async()=>new Response('<p>ok</p>',{headers:{'content-type':'text/html','content-encoding':'gzip'}})) as typeof fetch,()=>fetchPublicPage(target,{address:'93.184.216.34',family:4},signal));
+ assert.equal(page.headers['content-encoding'],undefined);assert.equal(page.headers['content-type'],'text/html');assert.equal(page.body.toString(),'<p>ok</p>');
 });

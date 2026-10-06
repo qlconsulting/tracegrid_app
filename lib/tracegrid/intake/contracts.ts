@@ -30,4 +30,6 @@ export const intakeSettingsSchema=z.object({
 }).strict();
 export type Qualification=z.infer<typeof qualificationSchema>;
 export type PromptArtifact=z.infer<typeof promptArtifactSchema>;
-export type StoredIntakeOperation={contextReads?:ContextToolRead[];id:string;subject:string;digest:string;sourceReviewContractVersion?:number;intakeReviewContractVersion?:number;preparedDigest?:string;refinedDigest?:string;acceptedAt?:string;operation:'qualify'|'review'|'prompt'|'source-review'|'cues'|'optimize';readinessMethod?:string;sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};
+/** The provider and model that produced an intake reading. `fallback` marks Teable serving a Qolaba reading. */
+export type IntakeIntelligence={provider:'qolaba'|'teable';model:string;fallback?:true};
+export type StoredIntakeOperation={contextReads?:ContextToolRead[];intelligence?:IntakeIntelligence;id:string;subject:string;digest:string;sourceReviewContractVersion?:number;intakeReviewContractVersion?:number;preparedDigest?:string;refinedDigest?:string;acceptedAt?:string;operation:'qualify'|'review'|'prompt'|'source-review'|'cues'|'optimize';readinessMethod?:string;sourceReview?:SourceReview;createdAt:string;status:'running'|'completed'|'blocked'|'indeterminate';qualification?:Qualification;prompt?:PromptArtifact;error?:string};

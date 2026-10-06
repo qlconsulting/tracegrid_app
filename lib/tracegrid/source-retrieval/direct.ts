@@ -17,6 +17,8 @@ export class RecoverableSourceError extends RuntimeFailure {
 type Address = { address: string; family: number };
 type RemotePage = { status: number; headers: Headers; body: Buffer };
 const rejected = (message: string, status = 422) => new RuntimeFailure('invalid_arguments', message, status);
+const pageHeaders = { 'User-Agent': 'TraceGrid/1.0 (public source retrieval)', Accept: 'text/html,application/xhtml+xml,text/plain,application/pdf;q=0.9,*/*;q=0.5', 'Accept-Encoding': 'identity' };
+const onWorkers = () => typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
 
 /** One GET, public DNS resolved once and pinned into the actual HTTP/1.1 socket. */
 export function requestPublicPage(url: URL, address: Address, signal: AbortSignal): Promise<RemotePage> {
@@ -24,7 +26,7 @@ export function requestPublicPage(url: URL, address: Address, signal: AbortSigna
     const options: https.RequestOptions & { ALPNProtocols: string[] } = {
       signal, agent: false, family: address.family, ALPNProtocols: ['http/1.1'],
       lookup: (_host, _options, callback) => callback(null, address.address, address.family),
-      headers: { 'User-Agent': 'TraceGrid/1.0 (public source retrieval)', Accept: 'text/html,application/xhtml+xml,text/plain,application/pdf;q=0.9,*/*;q=0.5', 'Accept-Encoding': 'identity' },
+      headers: pageHeaders,
     };
     const request = https.get(url, options, response => {
       const status = response.statusCode || 502;
@@ -45,6 +47,30 @@ export function requestPublicPage(url: URL, address: Address, signal: AbortSigna
     });
     request.on('error', reject);
   });
+}
+
+/**
+ * One GET on Cloudflare Workers, whose `node:https` rejects a pinned `lookup`. The socket cannot be pinned there, so the
+ * worker's `global_fetch_strictly_public` flag keeps the request on the public internet. The caller still checks every
+ * hop's DNS answers first, and a redirect comes back unfollowed.
+ */
+export async function fetchPublicPage(url: URL, _address: Address, signal: AbortSignal): Promise<RemotePage> {
+  const response = await fetch(url, { redirect: 'manual', signal, headers: pageHeaders });
+  // Workers fetch decodes the body itself, so the encoding header no longer describes it.
+  const headers: Headers = {};
+  response.headers.forEach((value, key) => { if (key !== 'content-encoding') headers[key] = value; });
+  if (response.status < 200 || response.status >= 300) { await response.body?.cancel(); return { status: response.status, headers, body: Buffer.alloc(0) }; }
+  if (Number(response.headers.get('content-length') || 0) > FILE_LIMIT) { await response.body?.cancel(); throw rejected('This URL returns more than 10 MB.', 413); }
+  const chunks: Uint8Array[] = []; let bytes = 0;
+  const reader = response.body?.getReader();
+  for (;reader;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > FILE_LIMIT) { await reader.cancel(); throw rejected('The source exceeds 10 MB in transit.', 413); }
+    chunks.push(value);
+  }
+  return { status: response.status, headers, body: Buffer.concat(chunks) };
 }
 function plainText(element: Element) {
   const copy = element.cloneNode(true) as Element;
@@ -141,7 +167,7 @@ export async function retrievePublicSource(value: string, dependencies: { resolv
     visited.add(current.href);
     const address = await (dependencies.resolve ?? resolvePublicSource)(current);
     let response: RemotePage;
-    try { response = await (dependencies.request ?? requestPublicPage)(current, address, signal); }
+    try { response = await (dependencies.request ?? (onWorkers() ? fetchPublicPage : requestPublicPage))(current, address, signal); }
     catch (error) { if (error instanceof RuntimeFailure) throw error; throw new RecoverableSourceError(signal.aborted ? 'Direct GET timed out.' : 'Direct GET could not read the public page.'); }
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       if (!response.headers.location) throw rejected('The source returned a redirect without a destination.', 400);

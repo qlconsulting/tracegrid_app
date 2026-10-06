@@ -105,7 +105,7 @@ export const conductorClients:ConductorClients={
     if(!context.review.reviewedAt&&!learningDeferred)throw new RuntimeFailure('learning_unavailable','The cognitive stage requires its mandatory learning review.',409);
     if(!context.configuration.runArtifacts)throw new RuntimeFailure('permission_denied','The selected agent has no applied per-run AxiomForge definition.',403);
     const model=await getCreditModel();context.signal.throwIfAborted();
-    const client=intelligenceClient(process.env.TEABLE_AI_API_BASE_URL,process.env.TEABLE_AI_API_KEY,60000);
+    const client=intelligenceClient(process.env.TEABLE_AI_API_BASE_URL,process.env.TEABLE_AI_API_KEY,100000);
     const mediaContext=await missionMediaContext({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task,payload});
     const sourceReferenceContext=await missionSourceReference({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task,sourceScope:context.input.missionRequest.searchScope});
     const countryPmesiiContext=await missionCountryPmesii({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task});
@@ -116,7 +116,7 @@ export const conductorClients:ConductorClients={
     const sourceIngestion=stored??governIngestion({source:ingestedSource,request:`${context.input.missionRequest.objective??''}\n${context.input.missionRequest.text}`});
     const sourceIngestionReference=ingestionDirective(sourceIngestion);
     const receivedReferences=dynamicIntakeDirectives(receivedReferenceTexts(ingestedSource,payload));
-    try{
+    const started=Date.now();try{
     const accounting=intakeContext(context.mission,context.input.missionRequest.text),reads:ContextToolRead[]=[];
     const chatPayload=payload as {currentPlan?:unknown;message?:string};
     const toolkit=phase==='plan-review'?contextToolkit({mission:context.mission,context:accounting,message:chatPayload.message,plan:chatPayload.currentPlan,capabilities:context.delegationCatalog,signal:context.signal,reads}):undefined;
@@ -124,6 +124,8 @@ export const conductorClients:ConductorClients={
     const result=sanitize(response);if(phase==='plan')planSchema.parse(result);if(phase==='plan-review'&&result&&typeof result==='object'&&'message' in result&&typeof result.message==='string')result.message=appendReferenceNotice(result.message,reads);return result;
     }catch(error){
       if(error instanceof z.ZodError){const fields=error.issues.slice(0,8).map(issue=>issue.path.filter(part=>typeof part==='number'||/^(tasks|agentId|toolId|task|sources|gaps|blockers)$/.test(String(part))).join('.')||'root');throw new RuntimeFailure('provider_error',`The ${phase} response failed its stage schema (${fields.join(', ')}). No retry was made.`,502);}
+      if(error instanceof Anthropic.APIConnectionTimeoutError||error instanceof Anthropic.APIUserAbortError)throw new RuntimeFailure('provider_error',`The ${phase} model did not answer within ${Math.round((Date.now()-started)/1000)} seconds. No retry was made.`,502);
+      if(error instanceof Anthropic.APIConnectionError)throw new RuntimeFailure('provider_error',`The ${phase} model could not be reached. No retry was made.`,502);
       if(error instanceof Anthropic.APIError){const status=error.status??502;const category=/schema|tool_choice|tools\b|input_schema/i.test(error.message)?'output-tool contract':status===401||status===403?'model authorization':status===429?'model capacity':'model request';throw new RuntimeFailure('provider_error',`The ${phase} ${category} failed (HTTP ${status}). No retry was made.`,502);}
       throw error;
     }

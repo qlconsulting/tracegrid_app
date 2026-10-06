@@ -1,7 +1,7 @@
 import { accountedResult } from './context-fixtures';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { generatePlan, generateSourceReview, type GenerationContext } from '../lib/tracegrid/ai';
+import { forgetQolabaOutage, generatePlan, generateSourceReview, type GenerationContext } from '../lib/tracegrid/ai';
 import { emptyMission } from '../lib/tracegrid/intelligence-types';
 import { QOLABA_CHAT_URL, QOLABA_INTAKE_MODEL, isolateIntakePage } from '../lib/tracegrid/intake/qolaba';
 
@@ -11,6 +11,7 @@ const originalQolaba = process.env.QOLABA_API_KEY;
 const originalBase = process.env.TEABLE_AI_API_BASE_URL;
 const originalKey = process.env.TEABLE_AI_API_KEY;
 afterEach(() => {
+  forgetQolabaOutage();
   globalThis.fetch = originalFetch;
   if (originalQolaba === undefined) delete process.env.QOLABA_API_KEY; else process.env.QOLABA_API_KEY = originalQolaba;
   if (originalBase === undefined) delete process.env.TEABLE_AI_API_BASE_URL; else process.env.TEABLE_AI_API_BASE_URL = originalBase;
@@ -28,21 +29,25 @@ function qolabaReply(body: Record<string, any>, value: unknown) {
   return { id: 'chatcmpl-controlled', choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: null, tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'review_intake_source', arguments: JSON.stringify(accountedResult({ messages: [{ content: user }] }, value)) } }] } }] };
 }
 
-test('a missing intake credential does not call Qolaba or Teable', async () => {
+test('a missing intake credential sends nothing to Qolaba and an unconfigured Teable stays offline', async () => {
   delete process.env.QOLABA_API_KEY;
+  delete process.env.TEABLE_AI_API_BASE_URL;
+  delete process.env.TEABLE_AI_API_KEY;
   let calls = 0;
   globalThis.fetch = async () => { calls += 1; throw new Error('no request'); };
-  await assert.rejects(() => generateSourceReview({ ...emptyMission, supportingMaterial: text }, context), /intelligence is not configured/);
+  await assert.rejects(() => generateSourceReview({ ...emptyMission, supportingMaterial: text }, context), /intelligence is starting up/);
   assert.equal(calls, 0);
 });
 
-test('a rejected intake credential is not sent again as a successful catalog read', async () => {
+test('a rejected intake credential is not sent again while the Qolaba outage is remembered', async () => {
   process.env.QOLABA_API_KEY = 'controlled-key';
+  delete process.env.TEABLE_AI_API_BASE_URL;
+  delete process.env.TEABLE_AI_API_KEY;
   let calls = 0;
   globalThis.fetch = async () => { calls += 1; return new Response('unauthorized', { status: 401 }); };
-  await assert.rejects(() => generateSourceReview({ ...emptyMission, supportingMaterial: text }, context), /rejected its credential/);
-  await assert.rejects(() => generateSourceReview({ ...emptyMission, supportingMaterial: text }, context), /rejected its credential/);
-  assert.equal(calls, 2);
+  await assert.rejects(() => generateSourceReview({ ...emptyMission, supportingMaterial: text }, context), /intelligence is starting up/);
+  await assert.rejects(() => generateSourceReview({ ...emptyMission, supportingMaterial: text }, context), /intelligence is starting up/);
+  assert.equal(calls, 1);
 });
 
 test('URL ingestion analysis opens only the supplied page and still quotes the extracted text', async () => {
