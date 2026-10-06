@@ -9,7 +9,7 @@ import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { digest } from '../lib/tracegrid/runtime/validation';
-import { PROTOCOL, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
+import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from '../lib/tracegrid/conductor/planning-recovery';
@@ -456,7 +456,8 @@ test('verified pre-dispatch planning pauses recover the saved draft but unknown 
   const env=environment();enableCollector(env,'a2','Planning Agent');const id=await beginLocal(env);const service=interactive(env);
   for(let index=0;index<4;index++)await service.advance(localCaller,id,randomUUID());
   const original=env.store.runCognitive;
-  env.store.runCognitive=async(agentId,missionId,procedure,actor,execute,scope)=>original(agentId,missionId,procedure,actor,async(review,configuration)=>{if(agentId==='a1'&&procedure.family==='conductor:plan')t.mock.timers.tick(101000);return execute(review,configuration);},scope);
+  // With its fresh step windows already used, the start guard is the last resort and pauses before any generation.
+  env.store.runCognitive=async(agentId,missionId,procedure,actor,execute,scope)=>original(agentId,missionId,procedure,actor,async(review,configuration)=>{if(agentId==='a1'&&procedure.family==='conductor:plan'){env.db.state.conductorRuns![0].workflow!.activeCommand!.renewals=STEP_WINDOW_RENEWALS;t.mock.timers.tick(101000);}return execute(review,configuration);},scope);
   const paused=await service.advance(localCaller,id,randomUUID());env.store.runCognitive=original;
   assert.equal(paused.run.status,'blocked');assert.equal(paused.canResumePlanning,true);
   assert.equal(paused.run.blockers[0],PLANNING_STEP_NOT_STARTED);

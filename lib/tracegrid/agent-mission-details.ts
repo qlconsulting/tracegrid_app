@@ -23,7 +23,7 @@ const phaseNames: Record<string, string> = {
 /** Saved, owner-scoped mission data. Never reconstruct historical RAG from current global settings. */
 export function agentMissionDetails(state: RuntimeState, caller: Caller, missionId: string, agentId: string): AgentMissionDetails {
   const record = ownedRun(state, caller, missionId);
-  const run = projectedRun(record);
+  const run = projectedRun(record, state);
   const assigned = run.agents.find(agent => agent.id === agentId);
   const roster = state.agents.find(agent => agent.id === agentId);
   if (!assigned && !roster) throw new RuntimeFailure('invalid_arguments', 'Choose an existing agent.', 404);

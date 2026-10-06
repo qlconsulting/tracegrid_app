@@ -31,7 +31,7 @@ import { OWNER_PLAN_AUTHORITY } from './plan-requirements';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
 import { digest } from '../runtime/validation';
 import { recoverablePlanningDraft } from './planning-recovery';
-import { MAX_RUN_MS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type MissionLifecycleStatus, type StoredRun } from './contracts';
+import { MAX_RUN_MS, STEP_WINDOW_MS, STEP_WINDOW_RENEWALS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type MissionLifecycleStatus, type StoredRun } from './contracts';
 import { MISSION_STEP_LIMIT } from './source-handoff';
 export function ownedRun(state:RuntimeState,caller:Caller,id:string) {
   assertCaller(caller);const record=state.conductorRuns?.find(item=>item.run.id===id&&item.caller.subject===caller.subject&&item.caller.appId===caller.appId&&item.caller.baseId===caller.baseId);
@@ -48,7 +48,16 @@ function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun[
   if(recoverableDefinitions(state,record))return false;
   return !(record.workflow?.step==='plan'&&canReplan(state,{...record,run:{...record.run,status}}));
 }
-export function projectedRun(record:StoredRun):ConductorRun {
+const LAPSE_GRACE_MS=15000;
+/** A command whose window lapsed before it started any cognitive run or tool call, with nothing still running, continues in a fresh window: nothing is replayed or duplicated. The grace lets a late process reach its next token-checked save first. */
+export function continuableLapse(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'>,record:StoredRun,now=Date.now()) {
+  const command=record.workflow?.activeCommand;
+  if(!command||record.cancellation||record.lifecycle?.ended||terminal(record.run.status)||now<Date.parse(record.deadline)+LAPSE_GRACE_MS)return false;
+  const id=record.run.id,began=command.startedAt??new Date(Date.parse(command.until)-STEP_WINDOW_MS*(1+(command.renewals??0))).toISOString();
+  return !state.invocations.some(item=>item.missionId===id&&(['running','indeterminate'].includes(item.status)||item.startedAt>=began))&&!(state.cognitiveRuns??[]).some(item=>item.missionId===id&&(item.status==='running'||item.startedAt>=began));
+}
+export function projectedRun(record:StoredRun,state?:Pick<RuntimeState,'invocations'|'cognitiveRuns'>):ConductorRun {
+  if(state&&continuableLapse(state,record))return {...structuredClone(record.run),stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,detail:'Continuing in a new step window.'}:stage)};
   if(record.workflow?.step==='plan-review'&&!record.lifecycle?.ended)return {...structuredClone(record.run),status:'planning',blockers:[],stages:record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:record.workflow.review&&pendingPlanDiscussion(record.workflow.review)?'Waiting to resolve the owner’s requested plan change in chat.':'Waiting for explicit owner plan acceptance on Collection.'}:stage)};
   if(!terminal(record.run.status)&&(!record.workflow||record.workflow.activeCommand)&&Date.now()>=Date.parse(record.deadline))return {...record.run,status:'indeterminate',updatedAt:record.deadline,blockers:[...record.run.blockers,'Submission execution was interrupted or exceeded its bound. The saved operation must be reconciled before any new execution; background checks cannot replay it.'],stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,status:'blocked',detail:'Execution lease expired; outcome requires reconciliation.'}:stage)};
   return structuredClone(record.run);
@@ -133,7 +142,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
     ...createMissionQuestionStore(atomic),
     ...createSpecificationStore(atomic),
     async conductorSnapshot(caller:Caller) {assertCaller(caller);return (await journal.head()).state;},
-    async conductorRead(caller:Caller,id:string) {return projectedRun(ownedRun((await journal.head()).state,caller,id));},
+    async conductorRead(caller:Caller,id:string) {const {state}=await journal.head();return projectedRun(ownedRun(state,caller,id),state);},
     async conductorBegin(caller:Caller,requestId:string,bodyDigest:string,input:ConductorInput,mission?:Mission,revision?:number):Promise<{acquired:boolean;record:StoredRun}> {
       assertCaller(caller);if(mission&&caller.appId!==TRACEGRID_APP)throw new RuntimeFailure('permission_denied','Only authenticated TraceGrid intake may supply its local mission configuration.',403);const id=`conductor_${randomUUID()}`;const now=new Date().toISOString();
       return atomic<{acquired:boolean;record:StoredRun}>('conductor-submit',state=>{
@@ -169,6 +178,20 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         if(checked.status==='completed')assertActive(record,token);
         assertCompleted(state,record,checked);assertAgentSpecificationIntegrity(record,checked.agents);
         record.run={...checked,createdAt:record.run.createdAt,updatedAt:new Date().toISOString()};recordTerminal(state,record);return {value:record.run};
+      });
+    },
+    /** Gives the claimed command a fresh step window before a model call that could not get its full budget. Nothing has started, so nothing is replayed. */
+    async conductorRenewStep(caller:Caller,id:string,token:string,run:ConductorRun):Promise<{deadline:string;run:ConductorRun}|undefined> {
+      const checked=runSchema.parse(run);
+      return atomic('conductor-renew-step',state=>{
+        const record=ownedRun(state,caller,id);const flow=record.workflow;
+        if(record.token!==token||terminal(record.run.status)||checked.id!==id||checked.requestId!==record.run.requestId)throw new RuntimeFailure('permission_denied','The conductor execution reservation changed.',409);
+        assertActive(record,token);
+        if(!flow?.activeCommand||record.cancellation||(flow.activeCommand.renewals??0)>=STEP_WINDOW_RENEWALS)return {changed:false,value:undefined};
+        record.deadline=new Date(Date.now()+STEP_WINDOW_MS).toISOString();flow.activeCommand={...flow.activeCommand,until:record.deadline,renewals:(flow.activeCommand.renewals??0)+1};
+        assertAgentSpecificationIntegrity(record,checked.agents);
+        record.run={...checked,createdAt:record.run.createdAt,updatedAt:new Date().toISOString()};
+        return {value:{deadline:record.deadline,run:record.run}};
       });
     },
     /** `routed` lists the tools this step's GRIDLOCK routing held; without it each grant keeps the mark it had. */
@@ -231,12 +254,14 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(!flow)throw new RuntimeFailure('permission_denied','This mission uses the signed submission workflow.',403);
         if(record.conductorSpecification&&record.conductorSpecification.status!=='accepted')return {changed:false,value:{acquired:false,record}};
-        if(record.cancellation||flow.commands.includes(commandId)||flow.activeCommand||flow.awaitingApproval||flow.step==='plan-review'||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
+        const lapsed=Boolean(flow.activeCommand)&&continuableLapse(state,record);
+        if(record.cancellation||flow.commands.includes(commandId)||flow.activeCommand&&!lapsed||flow.awaitingApproval||flow.step==='plan-review'||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&!['define-conductor','plan'].includes(flow.step))throw new RuntimeFailure('approval_required','Return to Collection and explicitly accept the current plan before continuing.',409);
         if(flow.commands.length>=MISSION_STEP_LIMIT)throw new RuntimeFailure('unavailable','The mission exceeded its bounded execution steps.',409);
         // A mission saved before learning moved after mission end may still carry its old learning pause.
         if(flow.awaitingLearning){flow.awaitingLearning=undefined;record.run.blockers=record.run.blockers.filter(item=>!item.startsWith('The Conductor system learning review needs attention'));}
-        record.token=randomUUID();record.deadline=new Date(Date.now()+110000).toISOString();flow.activeCommand={id:commandId,until:record.deadline};flow.commands.push(commandId);record.run.updatedAt=new Date().toISOString();
+        if(lapsed)(flow.lapsedCommands??=[]).push({id:flow.activeCommand!.id,until:flow.activeCommand!.until,continuedAt:new Date().toISOString()});
+        record.token=randomUUID();record.deadline=new Date(Date.now()+110000).toISOString();flow.activeCommand={id:commandId,until:record.deadline,startedAt:new Date().toISOString()};flow.commands.push(commandId);record.run.updatedAt=new Date().toISOString();
         return {value:{acquired:true,record}};
       });
     },

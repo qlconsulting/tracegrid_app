@@ -42,7 +42,7 @@ export type DashboardSnapshot=ReturnType<typeof emptyDashboard>;
 /** A read-only, allowlisted projection. No inferred measurements or execution. */
 export function dashboardSnapshot(state:RuntimeState,actor:Identity,completions:Completion[],now=Date.now()):DashboardSnapshot{
  const output=emptyDashboard(),record=currentDashboardRun(state,actor);if(!record)return output;
- const run=projectedRun(record),mission=record.mission,id=run.id;
+ const run=projectedRun(record,state),mission=record.mission,id=run.id;
  const tasks=state.tasks.filter(task=>task.missionId===id&&task.purpose==='collection'&&record.taskIds.includes(task.id));
  const taskIds=new Set(tasks.map(task=>task.id));
  const saved=completions.filter(item=>item.invocation.missionId===id&&taskIds.has(item.invocation.taskId));

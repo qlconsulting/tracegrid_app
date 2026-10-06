@@ -35,7 +35,7 @@ import { acceptedPlan, newPlanReview, reviewForRecord, validateReviewPlan } from
 import { planDiscussionSchema, type PlanDiscussionResolution } from './contracts';
 import { OWNER_PLAN_AUTHORITY, withOwnerRequirements } from './plan-requirements';
 import { pendingPlanDiscussion } from './plan-discussion-state';
-import { canReplan, ownedRun, projectedRun, validGrant } from './store';
+import { canReplan, continuableLapse, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { widenCollectionPlan } from './wide-net';
@@ -73,7 +73,7 @@ export function assertMissionCoverage(mission:import('../intelligence-types').Mi
   }
 }
 export function missionView(state:RuntimeState,caller:Caller,id:string) {
-  const record=ownedRun(state,caller,id);const savedRun=projectedRun(record);const flow=record.workflow;
+  const record=ownedRun(state,caller,id);const savedRun=projectedRun(record,state);const flow=record.workflow;
   const publicText=(value:string)=>publicPlanText(value,state);
   const run={...savedRun,blockers:savedRun.blockers.map(publicText),stages:savedRun.stages.map(stage=>({...stage,detail:stage.detail?publicText(stage.detail):stage.detail})),agents:savedRun.agents.map(agent=>({...agent,status:publicText(agent.status),task:publicText(agent.task)}))};
   const review=reviewForRecord(record,state);
@@ -85,7 +85,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
     brief:missionBrief(record,state),
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:'TraceGrid',
     specificationSetup:specificationSetupView(record),agentSpecifications:missionAgentSpecifications(record),
-    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:record.conductorSpecification&&!record.lifecycle?.ended&&!terminal(run.status)&&record.conductorSpecification.status!=='accepted'?(flow?.activeCommand?'running' as const:'conductor-configuration' as const):flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand?'running' as const:'ready' as const,
+    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:record.conductorSpecification&&!record.lifecycle?.ended&&!terminal(run.status)&&record.conductorSpecification.status!=='accepted'?(flow?.activeCommand?'running' as const:'conductor-configuration' as const):flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand&&!continuableLapse(state,record)?'running' as const:'ready' as const,
     planReview:review?{...review,messages:review.messages.map(message=>message.role==='conductor'?{...message,text:publicPlanText(message.text,state)}:message)}:null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
     canResumeDefinitions:!record.cancellation&&recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
@@ -114,7 +114,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
     const record:StoredRun=claimed.record;const flow=structuredClone(record.workflow!);let run=record.run;
     let collection=record.collection??[];let activeAgent:string|undefined;let activeStage='planning';
     const remaining=()=>Date.parse(record.deadline)-Date.now();
-    const signal=()=>{if(remaining()<10000)throw new RuntimeFailure(flow.step==='plan'?'unavailable':'timeout',flow.step==='plan'?PLANNING_STEP_NOT_STARTED:LEGACY_STEP_NOT_STARTED,flow.step==='plan'?409:504);return AbortSignal.timeout(Math.min(100000,remaining()-8000));};
+    // A call that cannot get its full budget starts in a fresh step window instead; it has not started, so nothing is replayed.
+    const signal=async(budget=100000)=>{if(remaining()<budget+8000){const continued=await store.conductorRenewStep(caller,id,record.token,{...run,stages:run.stages.map(item=>item.status==='running'?{...item,detail:'Continuing in a new step window.'}:item)});if(continued){record.deadline=continued.deadline;run=continued.run;}}if(remaining()<10000)throw new RuntimeFailure(flow.step==='plan'?'unavailable':'timeout',flow.step==='plan'?PLANNING_STEP_NOT_STARTED:LEGACY_STEP_NOT_STARTED,flow.step==='plan'?409:504);return AbortSignal.timeout(Math.min(100000,remaining()-8000));};
     const save=async()=>{run=await store.conductorSave(caller,id,record.token,run);};
     // Every catalog in this step comes from one GRIDLOCK routing. Steps that assign tools refresh the Mission Tool Map first.
     let routing:Promise<MissionRouting|undefined>|undefined;
@@ -130,7 +131,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
       const learning=!record.workflow?.learningPolicy;
       const state=await store.conductorSnapshot(caller);let revision=learning?state.agents.find(item=>item.id===agentId)?.configuration.learningMethod as MethodRevision|undefined:undefined;
       const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:${agentId}`};
-      return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:[...(learning?['Review the assigned Success and Failure tables']:[]),`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:flow.step==='plan'?6:4},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,async(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,delegationCatalog:agentId==='a1'?await boundCatalog(state):undefined,signal:signal()}));
+      return store.runCognitive(agentId,id,{family:`conductor:${phase}`,approach:`Perform ${phase} within the submitted source and feature scope`,steps:[...(learning?['Review the assigned Success and Failure tables']:[]),`Apply the agent definition and perform ${phase}`,'Validate output and preserve provenance'],validation:['Respect mission-scoped assignments and exact task approval','Keep requested source, date, language and analytical scope','Reject invented collection, citations and completion'],contract:{protocol:PROTOCOL,phase,version:flow.step==='plan'?6:4},parameterShape:{input:'qualified-mission',records:'scoped-evidence'},revisionReason:'',addressesFailures:[],...revision},actor,async(review,configuration)=>execute({agent,input:record.input,mission:record.mission,review,configuration,delegationCatalog:agentId==='a1'?await boundCatalog(state):undefined,signal:await signal()}));
     }
     async function define(agentId:string) {
       const manual=acceptedConductorSpecification(record);let specificationState:import('./specification-contract').AgentSpecification|undefined;
@@ -350,7 +351,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         const task=flow.plan!.tasks[flow.index];activeAgent=task.agentId;
         await stage('collecting','collecting',`Executing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);
         run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collecting intelligence'}:agent);await save();
-        const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:flow.taskId!};signal();
+        const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:flow.taskId!};await signal(30000);
         let dispatched=false,notifyDispatch!:()=>void;
         const dispatchStarted=new Promise<void>(resolve=>{notifyDispatch=resolve;});
         const watched=Object.fromEntries(Object.entries(adapters).map(([kind,adapter])=>[kind,{check:adapter.check.bind(adapter),execute:((...args:Parameters<ToolAdapter['execute']>)=>adapter.execute(args[0],args[1],args[2],{...args[3],beforeDispatch:async()=>{await args[3].beforeDispatch();dispatched=true;notifyDispatch();}}))}])) as typeof adapters;
