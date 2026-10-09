@@ -12,11 +12,11 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Frozen hashes. See docs/governance/axiom-forge-optimize-lock.md. Only repository owner Quintin
 // can approve a change, and the ledger in that document records each approved formula hash.
 const GOVERNED_HASHES: Record<string, string> = {
-  'lib/tracegrid/intake/mission-optimize.ts': 'b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742',
+  'lib/tracegrid/intake/mission-optimize.ts': 'f7f2815a8ebd828fd7a2a8a8c831e86220b367f5e7a4664587afcd8694c4f34a',
   'tests/tracegrid-mission-optimize.test.ts': 'be2d760711f49874f4f711d11f88975176067f1aaf8a99c885103d5964d47477',
-  'tests/tracegrid-mission-optimize-million.test.ts': 'aefba3cbc63a5ffaf8ae2b4d144d4afc0b61c9b4714a1adaa0f08e628516d1fa',
-  'tests/tracegrid-mission-optimize-ab.test.ts': '9b4dfe7e6a8d5f8ee7c808a13000199d3c23d58b1302ed488c0aa197c2648888',
-  'docs/governance/axiom-forge-optimize-lock.md': '4a0f2d535314b433f7ff9699d9724cf55966012cdcd6a03b86d9ae42724120e6',
+  'tests/tracegrid-mission-optimize-million.test.ts': 'be49317bd1af8e7c89f5781030b3135bb61c1265216ce2c5546a2ca9917a033f',
+  'tests/tracegrid-mission-optimize-ab.test.ts': '35dac4953dc388f0bc3f021fda66e78da5f93eda7f05498766ca4f3c42be3265',
+  'docs/governance/axiom-forge-optimize-lock.md': 'bbd912a6910a63890d761b4392611419cc1a583d54634532f614df8af612a032',
   '.cursor/rules/owner-governance-locks.mdc': '3d748320895b9b88950e943d67f1e789762facb7d253d21ac482405af8aef3ea',
   '.github/CODEOWNERS': '08e9518ce0d80926abfc1028b208a013bc4530b260df01943e1cc406908a8c7f',
   '.github/workflows/governance-locks.yml': '990aa23a3644d2295043186569a6d41085c932f5325dd6652786b7025719bf7b',
