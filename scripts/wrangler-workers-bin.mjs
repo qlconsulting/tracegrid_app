@@ -32,20 +32,29 @@ export function prepareWranglerArgs(argv) {
   return { args, workerCommand };
 }
 
+function workersBuildRequested() {
+  const value = process.env.WORKERS_CI;
+  return value != null && value !== '' && value !== '0' && value !== 'false';
+}
+
 function main() {
   const { args, workerCommand } = prepareWranglerArgs(process.argv.slice(2));
   const entry = join(root, '.open-next/worker.js');
-  if (workerCommand && process.env.WORKERS_CI === '1' && !existsSync(entry)) {
+  if (workerCommand && workersBuildRequested() && process.env.TRACEGRID_WRANGLER_INNER !== '1' && !existsSync(entry)) {
     const built = spawnSync(process.execPath, [join(root, 'node_modules/@opennextjs/cloudflare/dist/cli/index.js'), 'build'], {
       cwd: root,
       stdio: 'inherit',
-      env: process.env,
+      env: { ...process.env, TRACEGRID_WRANGLER_INNER: '1' },
     });
     if (built.status !== 0) process.exit(built.status ?? 1);
   }
   const original = join(root, 'node_modules/wrangler/bin/wrangler.original.js');
   const wrangler = existsSync(original) ? original : join(root, 'node_modules/wrangler/bin/wrangler.js');
-  const ran = spawnSync(process.execPath, [wrangler, ...args], { cwd: root, stdio: 'inherit', env: process.env });
+  const ran = spawnSync(process.execPath, [wrangler, ...args], {
+    cwd: root,
+    stdio: 'inherit',
+    env: { ...process.env, TRACEGRID_WRANGLER_INNER: '1' },
+  });
   process.exit(ran.status ?? 1);
 }
 

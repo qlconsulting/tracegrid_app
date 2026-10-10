@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -40,6 +40,19 @@ export function installWranglerWorkersBin(root) {
   else if (existsSync(entry) && !readFileSync(entry, 'utf8').includes(MARKER)) renameSync(entry, original);
   writeFileSync(entry, wrapper, { mode: 0o755 });
   chmodSync(entry, 0o755);
+  // npm hardlinks .bin/wrangler to wrangler.js before postinstall. Unlink that
+  // link so npx does not keep running the original file.
+  const binDir = join(root, 'node_modules/.bin');
+  const bin = join(binDir, 'wrangler');
+  if (existsSync(binDir)) {
+    if (existsSync(bin)) unlinkSync(bin);
+    try {
+      symlinkSync(join('..', 'wrangler', 'bin', 'wrangler.js'), bin);
+    } catch {
+      writeFileSync(bin, '#!/usr/bin/env node\nrequire("../wrangler/bin/wrangler.js");\n', { mode: 0o755 });
+    }
+    chmodSync(bin, 0o755);
+  }
   return true;
 }
 
