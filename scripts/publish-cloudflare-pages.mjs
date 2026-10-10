@@ -25,9 +25,14 @@ const published = spawnSync(process.execPath, args, {
   env: process.env,
 });
 if (published.status !== 0) process.exit(published.status ?? 1);
-if (process.env.CF_PAGES === '1' && !deploy) {
-  console.error('Cloudflare Pages build is missing CLOUDFLARE_API_TOKEN, so the Worker was not published.');
+const pagesBranch = process.env.CF_PAGES_BRANCH ?? '';
+const pagesProduction = process.env.CF_PAGES === '1' && pagesBranch === 'main';
+if (pagesProduction && !deploy) {
+  console.error('Cloudflare Pages production build is missing CLOUDFLARE_API_TOKEN, so the Worker was not published.');
   process.exit(1);
+}
+if (process.env.CF_PAGES === '1' && !deploy) {
+  console.log(`Preview branch ${pagesBranch || '(unset)'} has no CLOUDFLARE_API_TOKEN. The Worker was not published. Pages output is the static assets in dist.`);
 }
 console.log(deploy
   ? 'Deployed the TraceGrid Worker. Pages output is the static assets in dist.'
