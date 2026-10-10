@@ -70,6 +70,9 @@ const sourceText = 'Seattle Transit reports ferry maintenance in Seattle. Passen
         const req = route.request(), url = new URL(req.url());
         if (url.pathname === '/mission') return route.fulfill({contentType:'text/html',body:'<html><body><div id="root"></div></body></html>'});
         if (url.pathname === '/api/missions') { assert.equal(req.method(),'GET'); return route.fulfill({json:{capabilities:{ready:true,blockers:[]}}}); }
+        if (url.pathname === '/tracegrid-logo.png') return route.fulfill({ status: 204, body: '' });
+        if (url.pathname === '/api/grid/news/preview') return route.fulfill({ json: { images: {} } });
+        if (url.pathname === '/api/grid/summary') return route.fulfill({ json: { summaries: {} } });
         assert.equal(url.pathname, '/api/intake');
         const file = req.headers()['content-type']?.startsWith('multipart/form-data');
         const body = !file && req.method() === 'POST' ? req.postDataJSON() : undefined;

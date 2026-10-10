@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { activeConductorRun, conductorAssignments, conductorIsLive } from '@/lib/tracegrid/conductor-surface';
+import { requirementRows, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 import { preApprovalCollectionStatus } from '@/lib/tracegrid/collection-status';
 import { CollectionPlanReview } from '@/components/tracegrid/CollectionPlanReview';
 import { GeneratedPlan } from '@/components/tracegrid/GeneratedPlan';
@@ -43,6 +44,7 @@ const CollectionPlanner = () => {
   const { registry } = useRuntimeRegistry();
   const run = activeConductorRun(registry);
   const assignments = conductorAssignments(run);
+  const requirements = requirementRows(routeRegistry(registry));
   const preApproval = preApprovalCollectionStatus(run, assignments.length);
   if (workspace.plan && !run) return <GeneratedPlan plan={workspace.plan} />;
 
@@ -119,7 +121,7 @@ const CollectionPlanner = () => {
           <CollectionRequirementAssignment />
           <RequirementSourceLinks />
           <RequirementDependencyMapping />
-          <RequirementCompletionGates />
+          <RequirementCompletionGates requirements={requirements} />
           <RequirementStatusTracking />
           <RequirementPrioritizationRules />
           <SourceCoverageAnalysis />

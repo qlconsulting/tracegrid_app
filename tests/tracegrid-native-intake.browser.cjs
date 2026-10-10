@@ -32,6 +32,8 @@ const text='Harbor Transit announced ferry maintenance in Vancouver on 2026-09-2
     return reply({...fixture.review,id:body.requestId,operation:'cues',qualification:{...fixture.review.qualification,ready:false,chatUpdates:undefined}});
    }
    if(path==='/api/workspace'&&req.method()==='PATCH'){workspace={...workspace,...req.postDataJSON().patch,revision:workspace.revision+1};return reply(workspace);}
+   if(path==='/api/grid/news/preview')return reply({images:{}});
+   if(path==='/api/grid/summary')return reply({summaries:{}});
    execution++;return reply({error:'Execution forbidden in intake verification'},503);
   });
   try{

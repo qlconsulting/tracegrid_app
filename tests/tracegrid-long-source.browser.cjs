@@ -10,6 +10,9 @@ const key=s=>createHash('sha256').update(JSON.stringify({text:s.text,name:s.name
   const context=await browser.newContext({viewport:{width:mode==='text'?390:1440,height:1000}}),page=await context.newPage(),errors=[],reviews=[];page.on('pageerror',e=>errors.push(e.message));
   await context.route('https://intake.test/**',async route=>{const req=route.request(),url=new URL(req.url()),reply=(body,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
    if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<html><body><div id="root"></div></body></html>'});
+   if(url.pathname==='/tracegrid-logo.png')return route.fulfill({status:204,body:''});
+   if(url.pathname==='/api/grid/news/preview')return reply({images:{}});
+   if(url.pathname==='/api/grid/summary')return reply({summaries:{}});
    assert.equal(url.pathname,'/api/intake');
    if(req.headers()['content-type']?.startsWith('multipart/form-data'))return reply({source:{...content.source,kind:'file',name:'long.txt',extractionMethod:'document-text'}});
    const body=req.postDataJSON();if(body.operation==='source-url'){const source={...content.source,kind:'url',name:'Long public report',url:body.url,resolvedUrl:body.url,extractionMethod:'public-page'};return reply({source,recovery:{status:'retrieved',direct:{status:'retrieved'},attempts:[],blockers:[],source}});}

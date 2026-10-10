@@ -36,6 +36,9 @@ const sourceText='The supplied analyst note describes reported developments conc
   await context.route('https://intake-repair.test/**',async route=>{
    const req=route.request(),url=new URL(req.url());if(url.pathname==='/mission')return route.fulfill({contentType:'text/html',body:document});
    if(url.pathname==='/api/missions'){assert.equal(req.method(),'GET');return route.fulfill({contentType:'application/json',body:JSON.stringify({capabilities:{ready:true,blockers:[]}})});}
+   if(url.pathname==='/tracegrid-logo.png')return route.fulfill({status:204,body:''});
+   if(url.pathname==='/api/grid/news/preview')return route.fulfill({contentType:'application/json',body:JSON.stringify({images:{}})});
+   if(url.pathname==='/api/grid/summary')return route.fulfill({contentType:'application/json',body:JSON.stringify({summaries:{}})});
    assert.equal(url.pathname,'/api/intake');const body=req.method()==='POST'?req.postDataJSON():undefined;operations.push({method:req.method(),operation:body?.operation,id:body?.requestId??url.searchParams.get('requestId')});
    const response=await handler(new Request(req.url(),{method:req.method(),headers:{'content-type':'application/json','sec-fetch-site':'same-origin'},...(body?{body:JSON.stringify(body)}:{})}));
    if(body?.operation==='review'&&drop){drop=false;return route.abort('failed');}
