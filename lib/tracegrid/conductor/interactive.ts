@@ -328,7 +328,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           if(task.agentId==='a3'){
             const base=await runPublicPageInitial({agentId:'a3',job:publicPageJob(task,requestText(record),record.mission?.focus??[]),mcpToolIds:run.agents.find(agent=>agent.id==='a3')?.toolIds??[],authorization:{rtrvr:grantedBearer(providerSecretAliases('rtrvr-api')),notte:grantedBearer(providerSecretAliases('notte-mcp')),search1:grantedBearer(search1ApiEnvAliases())},role:'worker'});
             for(const item of base.calls)if(item.collected&&item.kept&&typeof item.kept==='object')collection.push({id:randomUUID(),invocationId:`base:${flow.index}:${item.provider}:${collection.length}`,missionId:id,taskId:`base:${id}:${flow.index}`,agentId:'a3',connectionId:'base-api',toolId:`base:${item.provider}`,collectedAt:new Date().toISOString(),digest:digest(item.kept),data:item.kept,validation:'pending'});
-          }else runSignalMonitorBase(run.agents.find(agent=>agent.id==='a4')?.toolIds??[]);
+          }else await runSignalMonitorBase({mcpToolIds:run.agents.find(agent=>agent.id==='a4')?.toolIds??[],handle:(task.task.match(/@([A-Za-z0-9._]{1,80})/)??[])[1],platforms:task.sources,apiKey:process.env.SOCIALCRAWL_API_KEY});
           (flow.toolAttempts??={})[baseKey]=[{toolId:`${task.agentId}-base`,agentId:task.agentId,reason:'Base tools ran first. A successful base result does not stop relevant follow-on tools.'}];
         }
         await stage('collecting','collecting',`Preparing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);
