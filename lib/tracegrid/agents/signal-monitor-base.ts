@@ -11,15 +11,33 @@ const PAGE_LIMIT = 10;
  * Profile post lists confirmed from the public platform catalogues linked by
  * https://www.socialcrawl.dev/llms.txt. The utility endpoint requires x-api-key and was not called without one.
  */
+/** One mission names one platform. Only that feed is called. */
 export const SOCIAL_CRAWL_POST_LISTS = {
   tiktok: '/v1/tiktok/profile/videos',
   instagram: '/v1/instagram/profile/posts',
   youtube: '/v1/youtube/channel/videos',
   twitter: '/v1/twitter/user/tweets',
+  facebook: '/v1/facebook/profile/posts',
+  linkedin: '/v1/linkedin/profile/posts',
+  reddit: '/v1/reddit/profile/posts',
+  threads: '/v1/threads/user/posts',
+  bluesky: '/v1/bluesky/user/posts',
+  truthsocial: '/v1/truthsocial/user/posts',
+  kwai: '/v1/kwai/user/posts',
+  twitch: '/v1/twitch/user/videos',
+  rumble: '/v1/rumble/channel/videos',
+  pinterest: '/v1/pinterest/board',
 } as const;
 export type SocialCrawlPlatform = keyof typeof SOCIAL_CRAWL_POST_LISTS;
+/** These platforms have no creator post feed in the catalogue. */
+export const SOCIAL_CRAWL_NO_FEED = ['snapchat', 'kick', 'spotify', 'apple music'] as const;
 
-const PLATFORM_NAMES: Record<string, SocialCrawlPlatform> = { tiktok: 'tiktok', instagram: 'instagram', youtube: 'youtube', twitter: 'twitter', x: 'twitter' };
+const PLATFORM_NAMES: Record<string, SocialCrawlPlatform> = {
+  tiktok: 'tiktok', instagram: 'instagram', youtube: 'youtube', twitter: 'twitter', x: 'twitter',
+  facebook: 'facebook', linkedin: 'linkedin', reddit: 'reddit', threads: 'threads', bluesky: 'bluesky',
+  truthsocial: 'truthsocial', 'truth social': 'truthsocial', kwai: 'kwai', twitch: 'twitch', rumble: 'rumble', pinterest: 'pinterest',
+};
+const NO_FEED = new Set(['snapchat', 'kick', 'spotify', 'apple music', 'applemusic', 'apple_music']);
 
 export type SignalBaseSlot = {
   name: 'creator insights' | 'social crawl' | 'scrape creators';
@@ -42,7 +60,7 @@ function definedProvider(id: string, name: SignalBaseSlot['name'], note: string)
 export function signalMonitorBaseSlots(): SignalBaseSlot[] {
   return [
     definedProvider('creator-insights-mcp', 'creator insights', 'Creator Insights MCP is registered. Its tools appear after authenticated discovery, so no fixed request body is registered.'),
-    { name: 'social crawl', defined: true, endpoint: SOCIALCRAWL_ORIGIN, authHeader: 'x-api-key', authAlias: 'SOCIALCRAWL_API_KEY', note: 'Public posts use the confirmed profile post list for each platform the mission names.' },
+    { name: 'social crawl', defined: true, endpoint: SOCIALCRAWL_ORIGIN, authHeader: 'x-api-key', authAlias: 'SOCIALCRAWL_API_KEY', note: 'One named platform calls only its post list. Snapchat, Kick, Spotify, and Apple Music have no creator post feed. Pinterest is used only with a board URL.' },
     definedProvider('scrapecreators-mcp', 'scrape creators', 'ScrapeCreators MCP is registered. Its tools appear after discovery and are not pre-registered, so no fixed request body is sent.'),
   ];
 }
@@ -60,13 +78,15 @@ export type SignalMonitorBaseResult = {
 
 export type SignalTransport = (endpoint: string, allowedOrigins: readonly string[], headers: Record<string, string>) => SafeTransport;
 
-function namedPlatforms(names: readonly string[]): SocialCrawlPlatform[] {
-  const chosen: SocialCrawlPlatform[] = [];
+/** The first platform the mission names. A later platform is not called on the same run. */
+export function socialCrawlFeed(names: readonly string[]): SocialCrawlPlatform | 'none' | null {
   for (const name of names) {
-    const platform = PLATFORM_NAMES[name.trim().toLowerCase()];
-    if (platform && !chosen.includes(platform)) chosen.push(platform);
+    const key = name.trim().toLowerCase();
+    if (NO_FEED.has(key)) return 'none';
+    const platform = PLATFORM_NAMES[key];
+    if (platform) return platform;
   }
-  return chosen;
+  return null;
 }
 
 function handleOf(value: string | undefined): string {
@@ -103,7 +123,7 @@ function nextPage(data: unknown): { cursor: string | null; hasMore: boolean } {
   return { cursor, hasMore: page.has_more === true && Boolean(cursor) };
 }
 
-async function crawlPlatform(platform: SocialCrawlPlatform, handle: string, key: string, transport: SignalTransport): Promise<SocialCrawlCall> {
+async function crawlPlatform(platform: SocialCrawlPlatform, identity: { handle?: string; boardUrl?: string }, key: string, transport: SignalTransport): Promise<SocialCrawlCall> {
   const path = SOCIAL_CRAWL_POST_LISTS[platform];
   const posts: SocialCrawlPage[] = [];
   let cursor: string | null = null;
@@ -113,7 +133,9 @@ async function crawlPlatform(platform: SocialCrawlPlatform, handle: string, key:
   let creditsUsed: unknown = null;
   let requestId: unknown = null;
   for (let page = 0; page < PAGE_LIMIT; page++) {
-    const query = new URLSearchParams({ handle });
+    const query = new URLSearchParams();
+    if (platform === 'pinterest') query.set('url', identity.boardUrl ?? '');
+    else query.set('handle', identity.handle ?? '');
     if (cursor) query.set('cursor', cursor);
     const url = `${SOCIALCRAWL_ORIGIN}${path}?${query}`;
     if (url.includes(key)) throw new RuntimeFailure('invalid_arguments', 'The SocialCrawl key cannot appear in the request URL.', 400);
@@ -139,15 +161,68 @@ async function crawlPlatform(platform: SocialCrawlPlatform, handle: string, key:
 }
 
 /** Base order: creator insights, social crawl, scrape creators. Follow-on tools still run after a successful crawl. */
-export async function runSignalMonitorBase(input: { mcpToolIds?: readonly string[]; handle?: string; platforms?: readonly string[]; apiKey?: string; transport?: SignalTransport } = {}): Promise<SignalMonitorBaseResult> {
+export async function runSignalMonitorBase(input: { mcpToolIds?: readonly string[]; handle?: string; platforms?: readonly string[]; boardUrl?: string; apiKey?: string; transport?: SignalTransport } = {}): Promise<SignalMonitorBaseResult> {
   const slots = signalMonitorBaseSlots();
   const handle = handleOf(input.handle);
-  const platforms = namedPlatforms(input.platforms ?? []);
+  const platform = socialCrawlFeed(input.platforms ?? []);
+  const boardUrl = input.boardUrl?.trim() ?? '';
   const key = input.apiKey?.trim() ?? '';
   const calls: SocialCrawlCall[] = [];
-  if (handle && platforms.length && key && !/[\r\n]/.test(key)) {
+  const ready = Boolean(key && !/[\r\n]/.test(key) && platform && platform !== 'none' && (platform === 'pinterest' ? boardUrl.startsWith('https://') : handle));
+  if (ready && platform && platform !== 'none') {
     const transport = input.transport ?? ((endpoint, origins, headers) => createSafeTransport(endpoint, origins, headers, 20000));
-    for (const platform of platforms) calls.push(await crawlPlatform(platform, handle, key, transport));
+    calls.push(await crawlPlatform(platform, { handle, boardUrl }, key, transport));
   }
   return { agentId: SIGNAL_MONITOR_AGENT_ID, slots, calls, followOn: true, mcpToolIds: input.mcpToolIds ?? [] };
+}
+
+/** Catalog reads only. Apple Music is not a creator post feed and is not on the platform switch. */
+export const APPLE_MUSIC_CATALOG = {
+  search: '/v1/apple_music/search',
+  artist: '/v1/apple_music/artist',
+  album: '/v1/apple_music/album',
+  track: '/v1/apple_music/track',
+} as const;
+export type AppleMusicKind = keyof typeof APPLE_MUSIC_CATALOG;
+export type AppleMusicRequest =
+  | { kind: 'search'; query: string; type: 'song' | 'album' | 'artist' }
+  | { kind: 'artist' | 'album' | 'track'; id?: string; url?: string };
+
+export function appleMusicId(link: string): string | null {
+  try {
+    const url = new URL(link);
+    if (url.hostname !== 'music.apple.com') return null;
+    const segment = url.pathname.split('/').filter(Boolean).at(-1) ?? '';
+    return /^\d+$/.test(segment) ? segment : null;
+  } catch { return null; }
+}
+
+export type AppleMusicRead = { path: string; success: boolean | null; data: unknown; creditsUsed: unknown; requestId: unknown; errorType: string | null };
+
+/** One catalogue GET. Search is a single page: no cursor and no offset. A record sends id or url, not both. */
+export async function readAppleMusic(request: AppleMusicRequest, apiKey: string, transport?: SignalTransport): Promise<AppleMusicRead> {
+  const key = apiKey.trim();
+  if (!key || /[\r\n]/.test(key)) throw new RuntimeFailure('authentication_required', 'The SocialCrawl credential is not available in this app runtime.', 401);
+  const path = APPLE_MUSIC_CATALOG[request.kind];
+  const query = new URLSearchParams();
+  if (request.kind === 'search') {
+    if (!request.query.trim() || !['song', 'album', 'artist'].includes(request.type)) throw new RuntimeFailure('invalid_arguments', 'Apple Music search needs a query and a type of song, album, or artist.', 400);
+    query.set('query', request.query.trim().slice(0, 300));
+    query.set('type', request.type);
+  } else {
+    const id = request.id?.trim() ?? '';
+    const url = request.url?.trim() ?? '';
+    if (Boolean(id) === Boolean(url)) throw new RuntimeFailure('invalid_arguments', 'Apple Music needs exactly one of id or url.', 400);
+    if (id && !/^\d+$/.test(id)) throw new RuntimeFailure('invalid_arguments', 'An Apple Music id is the numeric segment of a music.apple.com link.', 400);
+    if (url && !appleMusicId(url)) throw new RuntimeFailure('invalid_arguments', 'An Apple Music url must be a music.apple.com link ending in its numeric id.', 400);
+    if (id) query.set('id', id); else query.set('url', url);
+  }
+  const address = `${SOCIALCRAWL_ORIGIN}${path}?${query}`;
+  if (address.includes(key) || query.has('cursor') || query.has('offset')) throw new RuntimeFailure('invalid_arguments', 'The SocialCrawl key cannot appear in the request URL.', 400);
+  const network = (transport ?? ((endpoint, origins, headers) => createSafeTransport(endpoint, origins, headers, 20000)))(SOCIALCRAWL_ORIGIN, [SOCIALCRAWL_ORIGIN], { 'x-api-key': key });
+  try {
+    const response = await network.fetch(address, { method: 'GET', headers: { Accept: 'application/json' } });
+    const parsed = envelope(await response.json().catch(() => null));
+    return { path, success: parsed.success, data: parsed.data, creditsUsed: parsed.creditsUsed, requestId: parsed.requestId, errorType: typeof parsed.errorType === 'string' ? parsed.errorType : null };
+  } finally { await network.close(); }
 }
