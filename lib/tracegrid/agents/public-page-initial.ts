@@ -60,9 +60,29 @@ export type InitialCall = {
   status: number;
   collected: boolean;
   kept: unknown;
+  /** The call could not be made, or it failed. It is not repeated. */
+  exhausted?: boolean;
 };
 
-export type PublicPageInitialResult = { calls: InitialCall[]; mcpToolIds: readonly string[] };
+/** News search_service values from Search1API's news docs. Empty string is listed there and is not an outlet. */
+export const SEARCH1_NEWS_OUTLETS = [
+  { id: 'google', outlet: 'Google News' },
+  { id: 'bing', outlet: 'Bing News' },
+  { id: 'duckduckgo', outlet: 'DuckDuckGo News' },
+  { id: 'yahoo', outlet: 'Yahoo News' },
+  { id: 'hackernews', outlet: 'Hacker News' },
+  { id: 'reuters', outlet: 'Reuters' },
+] as const;
+
+export type PublicPageInitialResult = {
+  calls: InitialCall[];
+  mcpToolIds: readonly string[];
+  findings: boolean;
+  exhausted: boolean;
+  noFindings: boolean;
+  /** Relevant follow-on tools still run after the base APIs, including when a base call succeeded. */
+  followOn: boolean;
+};
 
 const SECRET_KEY = /authorization|api[-_]?key|token|secret|password|cookie|vault_id|auth_ids|cdp_url|chrome_args|advanced_stealth/i;
 
@@ -214,11 +234,11 @@ function notteSearchBody(query: string, depth?: NotteDepth, outputType?: NotteOu
   return { q: text(query, 2000, 'query'), depth: depth ?? 'standard', outputType: outputType ?? 'searchResults' };
 }
 
-function searchBody(job: Extract<PublicPageJob, { kind: 'search' | 'news' }>) {
+function searchBody(job: Extract<PublicPageJob, { kind: 'search' | 'news' }>, service: string) {
   const sites = (values: string[] | undefined) => (values ?? []).map(value => text(value, 200, 'site'));
   return {
     query: text(job.query, 2000, 'query'),
-    search_service: 'google',
+    search_service: service,
     max_results: job.maxResults === undefined ? 5 : integer(job.maxResults, 1, 10, 'max_results'),
     crawl_results: job.crawlResults === undefined ? 0 : integer(job.crawlResults, 0, 10, 'crawl_results'),
     image: false,
@@ -316,11 +336,56 @@ async function send(factory: InitialTransportFactory, origin: string, path: stri
   }
 }
 
+function missedCall(provider: InitialCall['provider'], method: string, url: string): InitialCall {
+  return { provider, method, url, status: 0, collected: false, kept: null, exhausted: true };
+}
+
 async function call(factory: InitialTransportFactory, role: ContainmentRole, provider: InitialCall['provider'], providerId: string, remoteName: string, origin: string, path: string, authorization: string, init: { method: string; body?: unknown }, timeoutMs: number, keep: (json: unknown, bytes: Uint8Array, contentType: string) => { kept: unknown; collected: boolean }): Promise<InitialCall> {
-  contain(role, providerId, remoteName);
-  const response = await send(factory, origin, path, authorization, init, timeoutMs);
-  const kept = response.status >= 200 && response.status < 300 ? keep(response.json, response.bytes, response.contentType) : { kept: null, collected: false };
-  return { provider, method: init.method, url: `${origin}${path}`, status: response.status, collected: kept.collected, kept: kept.kept };
+  const url = `${origin}${path}`;
+  if (!authorization.startsWith('Bearer ') || authorization.length < 12 || /[\r\n]/.test(authorization)) return missedCall(provider, init.method, url);
+  try {
+    contain(role, providerId, remoteName);
+    const response = await send(factory, origin, path, authorization, init, timeoutMs);
+    const kept = response.status >= 200 && response.status < 300 ? keep(response.json, response.bytes, response.contentType) : { kept: null, collected: false };
+    return { provider, method: init.method, url, status: response.status, collected: kept.collected, kept: kept.kept, exhausted: !kept.collected && (response.status < 200 || response.status >= 300) };
+  } catch (error) {
+    if (error instanceof RuntimeFailure && ['timeout', 'authentication_required', 'permission_denied', 'invalid_arguments', 'destination_blocked', 'provider_error', 'unavailable', 'mcp_error'].includes(error.code)) return missedCall(provider, init.method, url);
+    throw error;
+  }
+}
+
+function keepNews(json: unknown, outlet: string, service: string) {
+  const record = json && typeof json === 'object' ? json as Record<string, unknown> : {};
+  const results = Array.isArray(record.results) ? record.results.flatMap(item => item && typeof item === 'object' ? [{ ...(item as Record<string, unknown>), outlet }] : []) : [];
+  return { kept: redact({ outlet, search_service: service, results }), collected: results.length > 0 };
+}
+
+/** Base APIs first. Their success, exhaustion, or empty result still leaves the assigned follow-on tools to run. */
+function outcome(calls: InitialCall[], mcpToolIds: readonly string[]): PublicPageInitialResult {
+  const findings = calls.some(item => item.collected);
+  const exhausted = calls.some(item => item.exhausted);
+  return { calls, mcpToolIds, findings, exhausted, noFindings: !findings && calls.some(item => !item.exhausted), followOn: true };
+}
+
+export function grantedBearer(aliases: readonly string[], env: Record<string, string | undefined> = process.env): string {
+  for (const alias of aliases) {
+    const value = env[alias]?.trim();
+    if (value && !/[\r\n]/.test(value)) return `Bearer ${value}`;
+  }
+  return '';
+}
+
+export function publicPageJob(task: { task: string; sourceRef?: string }, request: string, focus: readonly string[] = []): PublicPageJob {
+  const query = `${task.task}\n${request}`.replace(/\s+/g, ' ').trim().slice(0, 500);
+  const news = focus.includes('News') || /\bnews\b/i.test(task.task);
+  if (task.sourceRef) {
+    try { return { kind: 'page', urls: [pageUrl(task.sourceRef)], visual: /\b(screenshot|visual)\b/i.test(task.task), links: /\blinks?\b/i.test(task.task) }; }
+    catch { /* A task without a public URL uses search instead of scrape. */ }
+  }
+  if (news) return { kind: 'news', query: query || task.task.slice(0, 500) };
+  if (/\btrend/i.test(task.task)) return { kind: 'trending' };
+  if (query.includes('?')) return { kind: 'question', query };
+  return { kind: 'search', query: query || 'public page' };
 }
 
 function jsonKeep(json: unknown) {
@@ -340,7 +405,7 @@ export async function runPublicPageInitial(input: {
   transport?: InitialTransportFactory;
 }): Promise<PublicPageInitialResult> {
   const mcpToolIds = input.mcpToolIds;
-  if (input.agentId !== PUBLIC_PAGE_AGENT_ID) return { calls: [], mcpToolIds };
+  if (input.agentId !== PUBLIC_PAGE_AGENT_ID) return { calls: [], mcpToolIds, findings: false, exhausted: false, noFindings: false, followOn: false };
   const factory = input.transport ?? defaultTransport;
   const role = input.role ?? 'worker';
   const calls: InitialCall[] = [];
@@ -358,13 +423,13 @@ export async function runPublicPageInitial(input: {
     }
     for (const [name, value] of [['action', job.action], ['entity_type', job.entity_type], ['actor_id', job.actor_id]] as const) if (value) query.set(name, text(value, 120, name));
     calls.push(await call(factory, role, 'notte', 'notte-mcp', 'audit-events', NOTTE_API, `/audit-events?${query}`, auth.notte, { method: 'GET' }, 20000, json => ({ kept: keepAudit(json), collected: false })));
-    return { calls, mcpToolIds };
+    return outcome(calls, mcpToolIds);
   }
 
   if (input.job.kind === 'trending') {
     const body = { search_service: 'github', max_results: input.job.maxResults === undefined ? 10 : integer(input.job.maxResults, 1, 100, 'max_results') };
     calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'trending', SEARCH1_API, '/trending', auth.search1, { method: 'POST', body }, 20000, jsonKeep));
-    return { calls, mcpToolIds };
+    return outcome(calls, mcpToolIds);
   }
 
   if (input.job.kind === 'question' || input.job.kind === 'search' || input.job.kind === 'news') {
@@ -372,9 +437,10 @@ export async function runPublicPageInitial(input: {
     const notteBody = notteSearchBody(job.query, job.depth, job.outputType);
     calls.push(await call(factory, role, 'notte', 'notte-mcp', 'search', NOTTE_API, '/search', auth.notte, { method: 'POST', body: notteBody }, 30000, jsonKeep));
     if (job.kind === 'question') calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'ask', SEARCH1_API, '/ask', auth.search1, { method: 'POST', body: { query: text(job.query, 2000, 'query') } }, 30000, jsonKeep));
-    else if (job.kind === 'news') calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'news', SEARCH1_API, '/news', auth.search1, { method: 'POST', body: searchBody(job) }, 30000, jsonKeep));
-    else calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'search', SEARCH1_API, '/search', auth.search1, { method: 'POST', body: searchBody(job) }, 30000, jsonKeep));
-    return { calls, mcpToolIds };
+    else if (job.kind === 'news') {
+      for (const outlet of SEARCH1_NEWS_OUTLETS) calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'news', SEARCH1_API, '/news', auth.search1, { method: 'POST', body: searchBody(job, outlet.id) }, 30000, json => keepNews(json, outlet.outlet, outlet.id)));
+    } else calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'search', SEARCH1_API, '/search', auth.search1, { method: 'POST', body: searchBody(job, 'google') }, 30000, jsonKeep));
+    return outcome(calls, mcpToolIds);
   }
 
   const pageUrls = input.job.kind === 'page' ? urlsOf(input.job.urls) : input.job.kind === 'signed-in' ? [pageUrl(input.job.url)] : input.job.urls?.length ? urlsOf(input.job.urls) : [];
@@ -424,7 +490,7 @@ export async function runPublicPageInitial(input: {
   if (input.job.links) {
     for (const url of pageUrls) calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'sitemap', SEARCH1_API, '/sitemap', auth.search1, { method: 'POST', body: { url } }, 30000, jsonKeep));
   }
-  return { calls, mcpToolIds };
+  return outcome(calls, mcpToolIds);
 }
 
 function responseCollected(value: unknown): boolean {

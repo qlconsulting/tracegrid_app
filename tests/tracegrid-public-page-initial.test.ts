@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { search1ApiAuthorization, search1ApiEnvAliases, runPublicPageInitial, rtrvrCancel, type InitialTransportFactory, type PublicPageJob } from '../lib/tracegrid/agents/public-page-initial';
+import { SEARCH1_NEWS_OUTLETS, search1ApiAuthorization, search1ApiEnvAliases, runPublicPageInitial, rtrvrCancel, type InitialTransportFactory, type PublicPageJob } from '../lib/tracegrid/agents/public-page-initial';
 
 const rtrvrKey = 'fixture-rtrvr-key';
 const notteKey = 'fixture-notte-key';
@@ -52,6 +52,7 @@ test('a page that rtrvr collects does not call Notte or Search1API', async () =>
   assert.equal(body.settings.extractionConfig.totalBudgetMs, 15000);
   assert.equal(body.response.inlineOutputMaxBytes, 1048576);
   assert.equal(result.calls[0].collected, true);
+  assert.equal(result.followOn, true);
   assert.equal((result.calls[0].kept as { metadata?: { responseRef?: string; apiKey?: string } }).metadata?.responseRef, 'ref-1');
   assert.equal((result.calls[0].kept as { metadata?: { apiKey?: string } }).metadata?.apiKey, undefined);
   assert.deepEqual(result.mcpToolIds, mcpToolIds);
@@ -135,14 +136,13 @@ test('a search query uses Notte search then Search1API search and does not call 
   assert.equal(seen.some(item => item.url.endsWith('/news')), false);
 });
 
-test('news is its own Search1API call with the google search_service body', async () => {
-  const { result, seen } = await run({ kind: 'news', query: 'public ferry notices' }, () => Response.json({ results: [{ title: 'Notice' }] }));
-  assert.deepEqual(seen.map(item => item.url), ['https://api.notte.cc/search', 'https://api.search1api.com/news']);
-  const body = JSON.parse(seen[1].body!);
-  assert.deepEqual(body, { query: 'public ferry notices', search_service: 'google', max_results: 5, crawl_results: 0, image: false, include_sites: [], exclude_sites: [], language: '' });
-  assert.equal(body.news_service, undefined);
-  assert.equal(seen[1].authorization, authorization.search1);
-  assert.equal(result.calls[1].collected, true);
+test('news asks every verified Search1API outlet and still continues', async () => {
+  const { result, seen } = await run({ kind: 'news', query: 'public ferry notices' }, () => Response.json({ results: [{ title: 'Notice', link: page }] }));
+  const news = seen.filter(item => item.url.endsWith('/news'));
+  assert.deepEqual(news.map(item => JSON.parse(item.body!).search_service), SEARCH1_NEWS_OUTLETS.map(item => item.id));
+  assert.equal(news.every(item => JSON.parse(item.body!).news_service === undefined), true);
+  assert.deepEqual(result.calls.filter(item => item.url.endsWith('/news')).map(item => (item.kept as { outlet: string }).outlet), SEARCH1_NEWS_OUTLETS.map(item => item.outlet));
+  assert.equal(result.followOn, true);
   assert.deepEqual(result.mcpToolIds, mcpToolIds);
 });
 
