@@ -13,9 +13,17 @@ const date = (value: unknown) => {
   return Number.isFinite(time) && time > 0 && time <= 8.64e15 ? new Date(time).toISOString() : undefined;
 };
 
+/** Named Scrape Creators base searches. The commander catalog is not part of this list. */
+export const SCRAPE_CREATORS_BASE_SEARCH_PATHS = {
+  reddit: '/v1/reddit/search',
+  youtube: '/v1/youtube/search',
+  tiktok: '/v1/tiktok/search/keyword',
+  instagram: '/v2/instagram/reels/search',
+  linkedin: '/v1/linkedin/search/posts',
+} as const;
 const endpoints = {
-  reddit: ['/v1/reddit/search', 'posts'], youtube: ['/v1/youtube/search', 'videos'],
-  tiktok: ['/v1/tiktok/search/keyword', 'search_item_list'], instagram: ['/v2/instagram/reels/search', 'reels'], linkedin: ['/v1/linkedin/search/posts', 'posts'],
+  reddit: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.reddit, 'posts'], youtube: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.youtube, 'videos'],
+  tiktok: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.tiktok, 'search_item_list'], instagram: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.instagram, 'reels'], linkedin: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.linkedin, 'posts'],
 } as const;
 export const SEARCHABLE_PLATFORMS = Object.keys(endpoints) as (keyof typeof endpoints)[];
 

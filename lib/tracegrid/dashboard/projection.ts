@@ -7,6 +7,7 @@ import { customerText } from '../runtime/customer-view';
 import { clusterGlobePoints } from './globe-plot';
 import { publicToolRef } from '../intelligence/invert';
 import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from '../intelligence/tenant';
+import { agentContracts } from '../agent-contracts';
 const text=(value:unknown)=>typeof value==='string'?customerText(value):'';
 const date=(value:string|null|undefined)=>value&&Number.isFinite(Date.parse(value))?value:null;
 const label=(value:string)=>value.replaceAll('-',' ').replaceAll('_',' ');
@@ -67,9 +68,11 @@ export function dashboardSnapshot(state:RuntimeState,actor:Identity,completions:
  const assigned=tasks.filter(task=>task.agentId===agent.id),calls=invocations.filter(item=>item.agentId===agent.id),thinking=cognition.filter(item=>item.agentId===agent.id);
  const active=assigned.filter(task=>task.status==='running').length+thinking.filter(item=>item.status==='running').length;
  return {id:agent.id,name:text(agent.name),jobs:active,status:active?'Running':text(agent.status)||'Assigned',task:text(agent.task),mission:output.mission!.name,completed:assigned.filter(task=>task.status==='finished').length,total:assigned.length,started:displayTime(date([...calls,...thinking].map(item=>item.startedAt).sort()[0])),active:active>0};});
- const agentName=(agentId:string)=>output.agentRows.find(item=>item.id===agentId)?.name??'TraceGrid agent';
+ const lane=(agentId:string)=>agentContracts.find(contract=>contract.id===agentId)?.lane;
+ const agentName=(agentId:string)=>output.agentRows.find(item=>item.id===agentId)?.name??lane(agentId)??'TraceGrid agent';
  const feed=(id:string,kind:'task'|'evidence'|'agent',title:string,at:string|null,status:string,agentId:string)=>({id,kind,label:text(title),timestamp:at,time:displayTime(at),date:at?new Date(at).toISOString().slice(0,10):'—',status:label(status),action:kind==='evidence'?'View evidence':'View mission',href:kind==='evidence'?'/evidence':'/mission',agentId});
- output.feedEvents=[...tasks.map(task=>{const latest=invocations.filter(item=>item.taskId===task.id).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];return feed('task:'+task.id,'task',agentName(task.agentId),date(latest?.finishedAt??latest?.startedAt),latest?.status??task.status,task.agentId);}),...evidence.map(item=>feed('evidence:'+item.id,'evidence',agentName(item.agentId)+' · evidence',date(item.collectedAt),item.governance?.validationStatus??'Pending validation',item.agentId)),...cognition.map(item=>feed('agent:'+item.id,'agent',agentName(item.agentId)+' · preparation',date(item.finishedAt??item.startedAt),item.status,item.agentId))].sort((a,b)=>(b.timestamp??'').localeCompare(a.timestamp??''));
+ const handoffs=(state.agentHandoffs??[]).filter(item=>item.missionId===id);
+ output.feedEvents=[...tasks.map(task=>{const latest=invocations.filter(item=>item.taskId===task.id).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];return feed('task:'+task.id,'task',agentName(task.agentId),date(latest?.finishedAt??latest?.startedAt),latest?.status??task.status,task.agentId);}),...evidence.map(item=>feed('evidence:'+item.id,'evidence',agentName(item.agentId)+' · evidence',date(item.collectedAt),item.governance?.validationStatus??'Pending validation',item.agentId)),...cognition.map(item=>feed('agent:'+item.id,'agent',agentName(item.agentId)+' · preparation',date(item.finishedAt??item.startedAt),item.status,item.agentId)),...handoffs.map(item=>feed('handoff:'+item.id,'agent',`Signal with ${agentName(item.agentId)}`,date(item.at),'Handed on',item.agentId))].sort((a,b)=>(b.timestamp??'').localeCompare(a.timestamp??''));
  for(const item of evidence){const data=object(item.data),location=object(data.location??data.geo),lat=location.lat??location.latitude,lng=location.lng??location.longitude,url=sourceUrl(item);
  if(typeof lat!=='number'||typeof lng!=='number'||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180||!url)continue;
  const source=new URL(url).hostname;output.mapSignals.push({id:item.id,lat,lng,type:'web',sourceGroup:group(item.governance?.sourceCategory??''),label:`${source} · source-reported location`,source,timestamp:item.collectedAt,volume:1});}
