@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -6,6 +6,45 @@ const root = process.cwd();
 const assets = join(root, '.open-next/assets');
 const dist = join(root, 'dist');
 const wrangler = join(root, 'node_modules/wrangler/bin/wrangler.js');
+
+// Next loads this with require(this.middlewareManifestPath). Wrangler turns that
+// dynamic require into an esbuild helper that Workers reject at runtime.
+const dynamicMiddlewareRequire = 'getMiddlewareManifest(){return this.minimalMode?null:require(this.middlewareManifestPath)}';
+
+function inlineMiddlewareManifest() {
+  const handlerPath = join(root, '.open-next/server-functions/default/handler.mjs');
+  const manifestPaths = [
+    join(root, '.open-next/server-functions/default/.next/server/middleware-manifest.json'),
+    join(root, '.next/server/middleware-manifest.json'),
+  ];
+  const manifestPath = manifestPaths.find((candidate) => existsSync(candidate));
+  if (!existsSync(handlerPath) || !manifestPath) {
+    console.error('OpenNext bundle is missing the server handler or middleware-manifest.json.');
+    process.exit(1);
+  }
+  const source = readFileSync(handlerPath, 'utf8');
+  const manifest = JSON.stringify(JSON.parse(readFileSync(manifestPath, 'utf8')));
+  const inlined = `getMiddlewareManifest(){return this.minimalMode?null:${manifest}}`;
+  const occurrences = source.split(dynamicMiddlewareRequire).length - 1;
+  if (occurrences === 1) {
+    const patched = source.replace(dynamicMiddlewareRequire, inlined);
+    if (patched.includes('require(this.middlewareManifestPath)')) {
+      console.error('Middleware manifest require remained after the publish patch.');
+      process.exit(1);
+    }
+    writeFileSync(handlerPath, patched);
+    console.log('Inlined middleware-manifest.json into the OpenNext server handler.');
+    return;
+  }
+  if (occurrences === 0 && source.includes(inlined)) {
+    console.log('Middleware manifest require is already inlined.');
+    return;
+  }
+  console.error(`Expected one dynamic middleware manifest require before publish, found ${occurrences}.`);
+  process.exit(1);
+}
+
+inlineMiddlewareManifest();
 
 // Pages injects the token. Local builds can use the same API key name.
 if (!process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_API_KEY) {
