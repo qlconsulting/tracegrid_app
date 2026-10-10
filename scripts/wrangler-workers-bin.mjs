@@ -43,7 +43,8 @@ function main() {
     });
     if (built.status !== 0) process.exit(built.status ?? 1);
   }
-  const wrangler = join(root, 'node_modules/wrangler/bin/wrangler.js');
+  const original = join(root, 'node_modules/wrangler/bin/wrangler.original.js');
+  const wrangler = existsSync(original) ? original : join(root, 'node_modules/wrangler/bin/wrangler.js');
   const ran = spawnSync(process.execPath, [wrangler, ...args], { cwd: root, stdio: 'inherit', env: process.env });
   process.exit(ran.status ?? 1);
 }

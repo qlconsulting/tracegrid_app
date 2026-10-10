@@ -1,20 +1,45 @@
-import { chmodSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const wrapper = `#!/bin/sh
-cd "$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)"
-exec node "./scripts/wrangler-workers-bin.mjs" "$@"
+const MARKER = 'tracegrid-wrangler-wrapper';
+
+const wrapper = `#!/usr/bin/env node
+// ${MARKER}
+const { spawnSync } = require('node:child_process');
+const { existsSync } = require('node:fs');
+const { dirname, join } = require('node:path');
+
+function findRoot(start) {
+  let dir = start;
+  while (dir !== dirname(dir)) {
+    if (existsSync(join(dir, 'scripts/wrangler-workers-bin.mjs'))) return dir;
+    dir = dirname(dir);
+  }
+  return start;
+}
+
+const root = findRoot(__dirname);
+const result = spawnSync(process.execPath, [join(root, 'scripts/wrangler-workers-bin.mjs'), ...process.argv.slice(2)], {
+  cwd: root,
+  stdio: 'inherit',
+  env: process.env,
+});
+process.exit(result.status ?? 1);
 `;
 
-/** Replace node_modules/.bin/wrangler with a new file. Unlink first so a symlink or hard link cannot rewrite wrangler.js. */
+/**
+ * Workers Builds and Pages both run node_modules/wrangler/bin/wrangler.js.
+ * Move the real file aside once, then leave a JavaScript wrapper in its place.
+ */
 export function installWranglerWorkersBin(root) {
-  const target = join(root, 'node_modules/wrangler/bin/wrangler.js');
-  if (!existsSync(target)) return false;
-  const bin = join(root, 'node_modules/.bin/wrangler');
-  if (existsSync(bin)) unlinkSync(bin);
-  writeFileSync(bin, wrapper, { mode: 0o755 });
-  chmodSync(bin, 0o755);
+  const entry = join(root, 'node_modules/wrangler/bin/wrangler.js');
+  const original = join(root, 'node_modules/wrangler/bin/wrangler.original.js');
+  if (!existsSync(entry) && !existsSync(original)) return false;
+  if (!existsSync(original)) renameSync(entry, original);
+  else if (existsSync(entry) && !readFileSync(entry, 'utf8').includes(MARKER)) renameSync(entry, original);
+  writeFileSync(entry, wrapper, { mode: 0o755 });
+  chmodSync(entry, 0o755);
   return true;
 }
 

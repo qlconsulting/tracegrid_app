@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -14,14 +14,16 @@ test('Workers deploy and preview use the worker config and Pages commands do not
   assert.deepEqual(prepareWranglerArgs(['pages', 'dev']).args, ['pages', 'dev']);
 });
 
-test('the installer does not rewrite wrangler.js when the bin is a symlink', () => {
+test('the installer wraps wrangler.js in JavaScript and keeps the original file', () => {
   const root = mkdtempSync(join(tmpdir(), 'wrangler-bin-'));
   const real = join(root, 'node_modules/wrangler/bin/wrangler.js');
   mkdirSync(join(root, 'node_modules/wrangler/bin'), { recursive: true });
-  mkdirSync(join(root, 'node_modules/.bin'), { recursive: true });
   writeFileSync(real, '#!/usr/bin/env node\nreal-wrangler\n');
-  symlinkSync(real, join(root, 'node_modules/.bin/wrangler'));
   assert.equal(installWranglerWorkersBin(root), true);
-  assert.match(readFileSync(real, 'utf8'), /real-wrangler/);
-  assert.match(readFileSync(join(root, 'node_modules/.bin/wrangler'), 'utf8'), /wrangler-workers-bin\.mjs/);
+  assert.match(readFileSync(join(root, 'node_modules/wrangler/bin/wrangler.original.js'), 'utf8'), /real-wrangler/);
+  const wrapped = readFileSync(real, 'utf8');
+  assert.match(wrapped, /^#!\/usr\/bin\/env node/);
+  assert.match(wrapped, /wrangler-workers-bin\.mjs/);
+  installWranglerWorkersBin(root);
+  assert.match(readFileSync(join(root, 'node_modules/wrangler/bin/wrangler.original.js'), 'utf8'), /real-wrangler/);
 });
