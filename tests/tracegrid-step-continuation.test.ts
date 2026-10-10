@@ -5,7 +5,7 @@ import { continuableLapse, projectedRun } from '../lib/tracegrid/conductor/store
 import { DRIVE_START_WINDOW_MS, DRIVE_STEP_LIMIT, backgroundEligible, driveSteps, preparationEligible } from '../lib/tracegrid/conductor/background-runner';
 import { preApprovalCollectionStatus } from '../lib/tracegrid/collection-status';
 import { STEP_WINDOW_RENEWALS } from '../lib/tracegrid/conductor/contracts';
-import { beginReview, ownerCaller, planEnvironment } from './plan-review-fixtures';
+import { beginReview, owner, ownerCaller, planEnvironment } from './plan-review-fixtures';
 
 async function claimedRun() {
   const env = planEnvironment();
@@ -73,6 +73,25 @@ test('collection shows the saved planning phase instead of empty counts before a
   assert.equal(preApprovalCollectionStatus(run({ stages: [{ id: 'planning', label: 'Planning', status: 'pending', detail: 'Waiting for explicit owner plan acceptance on Collection.' }] }), 0)?.requirements, 'Plan ready for your approval');
   assert.equal(preApprovalCollectionStatus(run({}), 2), undefined, 'real assignments are shown as saved');
   assert.equal(preApprovalCollectionStatus(run({ status: 'failed' }), 0), undefined);
+});
+
+test('a records view of several missions does not throw or set a mission outcome to Blocked', async () => {
+  const env = planEnvironment();
+  const id = await beginReview(env);
+  const current = record(env, id);
+  const lapsed = structuredClone(current);
+  lapsed.run = { ...lapsed.run, id: 'conductor_older', requestId: 'older-request', status: 'planning' };
+  lapsed.deadline = new Date(Date.now() - 20000).toISOString();
+  lapsed.lifecycle = undefined;
+  lapsed.workflow = { ...lapsed.workflow!, step: 'define-conductor', activeCommand: { id: 'lapsed-command', until: lapsed.deadline } };
+  env.state.conductorRuns!.unshift(lapsed);
+  const before = env.state.conductorRuns!.map(item => ({ id: item.run.id, status: item.run.status, lifecycle: item.lifecycle?.status ?? null }));
+  const registry = await env.store.registry(owner);
+  const after = env.state.conductorRuns!.map(item => ({ id: item.run.id, status: item.run.status, lifecycle: item.lifecycle?.status ?? null }));
+  assert.deepEqual(after, before);
+  assert.ok(after.every(item => item.lifecycle !== 'Blocked'));
+  assert.equal(registry.conductorRuns?.length, 2);
+  assert.ok(registry.conductorRuns?.some(run => run.id === 'conductor_older' && run.status !== 'blocked'));
 });
 
 test('a drive runs steps back to back, stops when the run needs nothing, and starts no step that could outlast the cron', async () => {

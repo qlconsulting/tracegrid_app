@@ -10,7 +10,7 @@ import {
   deliverableTypes
 } from '../../store/agentState';
 
-export const AgentStep2_Mission = ({ data, update, onAutoGenerate }) => {
+export const AgentStep2_Mission = ({ data, update, onAutoGenerate, purposeLocked = false }) => {
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between mb-8">
@@ -72,7 +72,9 @@ export const AgentStep2_Mission = ({ data, update, onAutoGenerate }) => {
           onChange={e => update('mission', { purpose: e.target.value })}
           blueprint
           required
+          readOnly={purposeLocked}
         />
+        {purposeLocked ? <p className="text-[10px] font-mono text-slate-500">Locked to the mission already accepted for this run.</p> : null}
 
         <Input
           label="Primary Objective"

@@ -54,7 +54,7 @@ function qualification(mission,low=false){const authored=missionRequestText(miss
   });
   try{
    await page.goto('https://prompt-feedback.test/mission');await page.addScriptTag({content:build.outputFiles[0].text});
-   const card=page.getByRole('region',{name:'AxiomForge prompt generator',exact:true}),button=card.getByRole('button',{name:'Generate AxiomForge prompt',exact:true});await button.click();
+   const card=page.getByRole('region',{name:'Ground the request',exact:true}),button=card.getByRole('button',{name:'Prompt Improvement',exact:true});await button.click();
    if(mode==='blank'){
     await card.getByRole('alert').filter({hasText:'Add what you want TraceGrid to investigate'}).waitFor();assert.equal(requests.length,0);
     await card.getByRole('button',{name:'Edit mission objective'}).click();assert.equal(await page.evaluate(()=>document.activeElement.id),'mission-description');
@@ -64,10 +64,15 @@ function qualification(mission,low=false){const authored=missionRequestText(miss
     await page.screenshot({path:`/tmp/tracegrid-prompt-needs-objective-${width}.png`,fullPage:true});
     await page.getByRole('button',{name:'Use this as my objective',exact:true}).click();await button.click();
     await card.getByRole('status').filter({hasText:'Reviewing your objective and context'}).waitFor();assert.equal(await card.getByRole('button',{name:'Preparing prompt…'}).isDisabled(),true);release();
-    await card.getByRole('status').filter({hasText:'Prompt ready. Mission Description now contains'}).waitFor();assert.equal(prompts,1);assert.equal(requests.length,2);assert.notEqual(requests[0].requestId,requests[1].requestId);
-    assert.equal(await page.getByLabel('Mission Description',{exact:true}).inputValue(),prompt.master);await card.getByText('AxiomForge prompt ready · View artifacts',{exact:true}).click();assert.match(await card.locator('details[open]').innerText(),/Ground every finding/);
+    const revised=card.getByRole('article',{name:'Revised prompt',exact:true});await revised.waitFor();assert.equal(prompts,1);assert.equal(requests.length,2);assert.notEqual(requests[0].requestId,requests[1].requestId);
+    assert.equal(await page.getByLabel('Mission Description',{exact:true}).inputValue(),objective);assert.match(await revised.innerText(),/Ground every finding/);
+    await card.getByRole('button',{name:'Accept revised prompt',exact:true}).click();
+    await card.getByRole('status').filter({hasText:'Prompt ready. Mission Description now contains'}).waitFor();assert.equal(await page.getByLabel('Mission Description',{exact:true}).inputValue(),prompt.master);
     await page.getByLabel('Mission Description',{exact:true}).fill('Keep my edited mission objective for the current review.');await card.getByRole('status').filter({hasText:'Your inputs changed after generation'}).waitFor();assert.equal(await page.evaluate(()=>window.currentDraft.intake.prompt),undefined);
    }else if(mode==='question'){
+    await card.getByRole('article',{name:'Revised prompt',exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Mission Description',{exact:true}).inputValue(),question);
+    await card.getByRole('button',{name:'Accept revised prompt',exact:true}).click();
     await card.getByRole('status').filter({hasText:'Prompt ready. Mission Description now contains'}).waitFor();
     assert.equal(prompts,1);assert.equal(reviews,0);assert.equal(requests.length,1);
     assert.equal(env.state.intakeOperations[0].qualification.count,3);
@@ -94,6 +99,6 @@ function qualification(mission,low=false){const authored=missionRequestText(miss
     await card.getByRole('alert').filter({hasText:'Your inputs changed during review'}).waitFor();assert.equal(await page.getByLabel('Mission Name',{exact:true}).inputValue(),'Keep my late human title');assert.equal(await page.getByLabel('Mission Description',{exact:true}).inputValue(),objective);assert.equal(await page.evaluate(()=>window.currentDraft.intake.prompt),undefined);
    }
    assert.deepEqual(errors,[]);assert.equal(env.state.invocations.length,0);assert.equal(env.state.conductorRuns?.length??0,0);assert.equal(env.state.connections.length,0);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));console.log(`PASS ${mode} at ${width}px: local feedback, preserved intake and no execution`);
-  }catch(error){console.error({mode,width,errors,prompts,requests:requests.map(r=>({operation:r.operation,autoFields:r.mission.intake?.autoFields,humanFields:r.mission.intake?.humanFields,request:missionRequestText(r.mission)})),card:await page.getByRole('region',{name:'AxiomForge prompt generator',exact:true}).allTextContents(),alerts:await page.getByRole('alert').allTextContents()});throw error;}finally{release();await context.close();}
+  }catch(error){console.error({mode,width,errors,prompts,requests:requests.map(r=>({operation:r.operation,autoFields:r.mission.intake?.autoFields,humanFields:r.mission.intake?.humanFields,request:missionRequestText(r.mission)})),card:await page.getByRole('region',{name:'Ground the request',exact:true}).allTextContents(),alerts:await page.getByRole('alert').allTextContents()});throw error;}finally{release();await context.close();}
  }}}finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

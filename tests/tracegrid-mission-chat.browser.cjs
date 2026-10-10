@@ -52,7 +52,7 @@ function qualification(mission){
    assert.equal(await page.getByRole('region',{name:'Requested intelligence outputs',exact:true}).locator('[aria-pressed="true"]').count(),0);assert.equal(await page.getByRole('region',{name:'Collection source preferences',exact:true}).locator('[aria-pressed="true"]').count(),0);assert.equal(await page.getByLabel('Priority Level',{exact:true}).inputValue(),'');assert.equal(await page.getByLabel('Expected deliverable format',{exact:true}).inputValue(),'');assert.equal(await page.getByLabel('Mission time zone',{exact:true}).inputValue(),'');assert.equal(await page.locator('input[name="output-language-mode"]:checked').count(),0);assert.equal(await page.evaluate(()=>window.currentWorkspace.draft.confidence),null);await page.screenshot({path:`/tmp/tracegrid-blank-intake-${width}.png`,fullPage:true});
    console.log('PASS blank intake',width,'no selected scope, outputs, report, priority, confidence, language or timezone');
    assert.equal(await chat.getByText('AxiomForge prompt generator',{exact:true}).count(),0);assert.equal(await chat.getByText('Request completeness',{exact:true}).count(),0);
-   const order=await page.evaluate(()=>{const description=document.getElementById('mission-description'),prompt=[...document.querySelectorAll('p')].find(e=>e.textContent==='AxiomForge prompt generator'),completeness=document.querySelector('[data-completeness-status]'),priority=document.querySelector('[aria-label="Priority Level"]'),chat=document.querySelector('[aria-label="Ground the request"]');return [chat.compareDocumentPosition(description),description.compareDocumentPosition(prompt),prompt.compareDocumentPosition(completeness),completeness.compareDocumentPosition(priority)].every(n=>Boolean(n&Node.DOCUMENT_POSITION_FOLLOWING));});assert(order);
+   const order=await page.evaluate(()=>{const description=document.getElementById('mission-description'),completeness=document.querySelector('[data-completeness-status]'),priority=document.querySelector('[aria-label="Priority Level"]'),chat=document.querySelector('[aria-label="Ground the request"]');return [chat.compareDocumentPosition(description),description.compareDocumentPosition(completeness),completeness.compareDocumentPosition(priority)].every(n=>Boolean(n&Node.DOCUMENT_POSITION_FOLLOWING));});assert(order);
    assert.equal(await settings.locator('[data-cue][data-detected="true"]').count(),0);
    await page.getByRole('button',{name:'Clear sources',exact:true}).click();await page.getByRole('button',{name:'Facebook',exact:true}).click();await page.getByRole('button',{name:'X',exact:true}).click();
    await page.getByLabel('Search target type',{exact:true}).selectOption('person');await page.getByLabel('Search target',{exact:true}).fill('Volodymyr Zelenskyy');await page.getByRole('button',{name:'Add target',exact:true}).click();
@@ -72,12 +72,16 @@ function qualification(mission){
    assert.equal(await page.getByLabel('Mission Name',{exact:true}).inputValue(),'');assert.equal(await page.getByRole('list',{name:'Mission keywords'}).locator('li').count(),0);
    const manual='Assess Portland ferry disruptions for the city transit team to plan alternate routes.';
    await page.getByLabel('Mission Name',{exact:true}).fill('My approved transit brief');await page.getByLabel('Mission Description',{exact:true}).fill(manual);
-   await settings.getByRole('button',{name:'Generate AxiomForge prompt',exact:true}).click();await settings.getByText('AxiomForge prompt ready · View artifacts',{exact:true}).click();
+   await page.getByRole('button',{name:'Prompt Improvement',exact:true}).click();
+   await chat.getByRole('article',{name:'Revised prompt',exact:true}).waitFor();
+   assert.equal(await page.getByLabel('Mission Description',{exact:true}).inputValue(),manual);
+   assert.equal(await chat.getByText('AxiomForge prompt ready · View artifacts',{exact:true}).count(),0);
+   await chat.getByRole('button',{name:'Accept revised prompt',exact:true}).click();
    assert.equal(operations.filter(item=>item.operation==='prompt').length,1);assert.equal(operations.find(item=>item.operation==='prompt').mission.description,manual);
    await settings.getByRole('button',{name:/^who:/}).click();await page.getByLabel('who detail',{exact:true}).waitFor();
    const revisionBeforeSave=await page.evaluate(()=>window.currentWorkspace.revision);await page.getByRole('button',{name:'Save Draft',exact:true}).click();await page.waitForFunction(revision=>window.currentWorkspace.revision===revision+1,revisionBeforeSave);
-   assert.equal(await settings.locator('details[open]').count(),1);assert.equal(await page.getByLabel('who detail',{exact:true}).count(),1);assert.equal(await page.getByLabel('Mission Description',{exact:true}).inputValue(),prompt.master);
-   assert.match(await settings.locator('details[open]').innerText(),/Refine the current transit mission/);
+   assert.equal(await page.getByLabel('who detail',{exact:true}).count(),1);assert.equal(await page.getByLabel('Mission Description',{exact:true}).inputValue(),prompt.master);
+   assert.equal(await chat.getByRole('article',{name:'Revised prompt',exact:true}).count(),0);
    await settings.screenshot({path:`/tmp/tracegrid-mission-settings-${width}.png`});
    await page.getByLabel('Mission Description',{exact:true}).fill(manual);
    await page.getByRole('button',{name:'Axiom Forge optimize',exact:true}).click();const review=page.getByRole('region',{name:'Review optimization changes',exact:true});await review.waitFor();

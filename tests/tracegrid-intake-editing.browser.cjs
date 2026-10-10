@@ -98,16 +98,16 @@ const sourceText = 'Seattle Transit reports ferry maintenance in Seattle. Passen
           assert.equal(await input.inputValue(),'Seattle Transit \nFerry maintenance ');
           assert.equal(await page.evaluate(()=>window.currentWorkspace.draft.supportingMaterial),'Seattle Transit \nFerry maintenance');
         } else if (scenario.startsWith('prompt-')) {
-          const generate = page.getByRole('button',{name:'Generate AxiomForge prompt',exact:true});
+          const generate = page.getByRole('button',{name:'Prompt Improvement',exact:true});
           if (scenario === 'prompt-during-prefill') await page.evaluate(()=>{
             window.setMissionDescription('Assess ferry maintenance.');
-            [...document.querySelectorAll('button')].find(button=>button.textContent==='Generate AxiomForge prompt').click();
+            [...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Prompt Improvement').click();
           });
           else {
             await page.getByLabel('Mission Description',{exact:true}).fill('Assess ferry maintenance.');
             await generate.click();
           }
-          const panel = page.getByRole('region',{name:'AxiomForge prompt generator'});
+          const panel = page.getByRole('region',{name:'Ground the request',exact:true});
           await panel.getByText(/Prompt not generated/).waitFor();
           assert.match(await panel.innerText(),/context cues are grounded/);
           assert.doesNotMatch(await panel.innerText(),/could not be confirmed|saved preparation/);
@@ -147,7 +147,7 @@ const sourceText = 'Seattle Transit reports ferry maintenance in Seattle. Passen
         assert(!operations.some(operation=>operation==='start'));
         console.log('PASS',scenario,width);
       } catch (error) {
-        failures.push({scenario,width,error:error.message,operations,notices:await page.getByRole('region',{name:'AxiomForge prompt generator'}).innerText(),saved:env.state.intakeOperations?.map(({status,error,qualification})=>({status,error,ready:qualification?.ready}))});
+        failures.push({scenario,width,error:error.message,operations,notices:await page.getByRole('region',{name:'Ground the request',exact:true}).innerText().catch(()=>''),saved:env.state.intakeOperations?.map(({status,error,qualification})=>({status,error,ready:qualification?.ready}))});
         console.error('FAIL',JSON.stringify(failures.at(-1)));
       } finally { release(); await context.close(); }
     }

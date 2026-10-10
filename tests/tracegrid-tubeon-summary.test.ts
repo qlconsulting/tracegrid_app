@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readTubeOnToolResult, resetTubeOnSummaryState, tubeonContentType, tubeonSummaries } from '../lib/tracegrid/tubeon-summary';
+import { INTAKE_SUMMARY_CHARS, INTAKE_SUMMARY_PROMPT, INTAKE_SUMMARY_SENTENCES, intakeSummaryBrief, readTubeOnToolResult, resetTubeOnSummaryState, tubeonContentType, tubeonSummaries, tubeonSummaryCacheKey } from '../lib/tracegrid/tubeon-summary';
 
 const url = 'https://news.example.org/report';
 const id = '11111111-1111-4111-8111-111111111111';
@@ -57,7 +57,11 @@ test('a completed summary is cached and the same URL is not sent again', async (
   assert.equal(calls.filter(call => call.method === 'tools/call').length, 1);
   const created = calls.find(call => call.method === 'tools/call');
   assert.equal(created?.params?.name, 'summarize');
-  assert.deepEqual(created?.params?.arguments, { action: 'create', url, options: { type: 'article', detail_level: 'simple' } });
+  assert.equal(INTAKE_SUMMARY_PROMPT, 'Write one brief of at most two sentences and at most 280 characters. Name the event, the place, and the one most relevant actor only if the source states them. Plain prose only. No bullets, no background history, and no second or third incident.');
+  assert.ok(INTAKE_SUMMARY_PROMPT.length <= 1000);
+  assert.equal(INTAKE_SUMMARY_CHARS, 280);
+  assert.equal(INTAKE_SUMMARY_SENTENCES, 2);
+  assert.deepEqual(created?.params?.arguments, { action: 'create', url, options: { type: 'article', detail_level: 'simple', custom_prompt: INTAKE_SUMMARY_PROMPT } });
   const second = await tubeonSummaries([{ url, kind: 'article' }], { ...harness, fetch: fetchImpl });
   assert.deepEqual(second[url], { text: summary, pending: false });
   assert.equal(calls.filter(call => call.method === 'tools/call').length, 1);
@@ -106,6 +110,55 @@ test('new summary creates stay inside a one-minute budget', async () => {
   const again = await tubeonSummaries([{ url: 'https://news.example.org/budget-extra', kind: 'article' }], { ...harness, fetch: fetchImpl });
   assert.deepEqual(again['https://news.example.org/budget-extra'], { text: null, pending: true });
   assert.equal(calls.filter(call => call.method === 'tools/call').length, 30);
+});
+
+test('a multi-incident summary becomes one short brief', () => {
+  const roundup = [
+    'Key takeaways',
+    '• A drone strike hit Riyadh airport.',
+    '• Settlers gathered near Beita.',
+    '• Olive groves burned in Lebanon.',
+    '• Fighting continued in Gaza.',
+    '• A later drone strike was reported.',
+  ].join('\n');
+  assert.equal(intakeSummaryBrief(roundup), 'A drone strike hit Riyadh airport.');
+  const prose = 'A drone strike hit Riyadh airport. The airport authority closed one runway. Settlers gathered near Beita.';
+  assert.equal(intakeSummaryBrief(prose), 'A drone strike hit Riyadh airport. The airport authority closed one runway.');
+  const first = 'A drone strike hit Riyadh airport.';
+  const overflow = `${first} ${'beta '.repeat(70).trim()}. Gamma follows later.`;
+  const cut = intakeSummaryBrief(overflow);
+  assert.ok(cut.length <= 280);
+  assert.ok(cut.length >= 240);
+  assert.equal(cut.startsWith(first), true);
+  assert.equal(cut.includes('Gamma'), false);
+  assert.equal(cut.split(' ').every(word => word === 'A' || word === 'drone' || word === 'strike' || word === 'hit' || word === 'Riyadh' || word === 'airport.' || /^beta+$/.test(word) || word === 'beta'), true);
+  const words = Array.from({ length: 80 }, (_, index) => `word${index}`).join(' ');
+  const longSentence = intakeSummaryBrief(`${words}.`);
+  assert.ok(longSentence.length <= 280);
+  assert.ok(longSentence.length >= 240);
+  assert.equal(longSentence.split(' ').every(word => /^word\d+$/.test(word)), true);
+  assert.equal(intakeSummaryBrief('<p>A drone strike hit Riyadh airport.</p>'), 'A drone strike hit Riyadh airport.');
+  assert.equal(intakeSummaryBrief('<ul><li>A drone strike hit Riyadh airport.</li><li>Settlers gathered near Beita.</li><li>Fighting continued in Gaza.</li></ul>'), 'A drone strike hit Riyadh airport.');
+  assert.equal(intakeSummaryBrief('A drone strike hit Riyadh airport. &bull; Settlers gathered near Beita. &bull; Fighting continued in Gaza.'), 'A drone strike hit Riyadh airport.');
+  assert.equal(intakeSummaryBrief('   '), '');
+  assert.equal(intakeSummaryBrief(intakeSummaryBrief(roundup)), intakeSummaryBrief(roundup));
+  const job = readTubeOnToolResult(envelope({ id, status: 'completed', summary: roundup }));
+  assert.equal(job.summary, 'A drone strike hit Riyadh airport.');
+  assert.equal(JSON.stringify(job).includes('Beita'), false);
+  assert.equal(JSON.stringify(job).includes('Gaza'), false);
+});
+
+test('a long summary is cached as the brief and an older cache key is not the lookup', async () => {
+  resetTubeOnSummaryState();
+  assert.equal(tubeonSummaryCacheKey(url), `brief-280:${url}`);
+  assert.notEqual(tubeonSummaryCacheKey(url), url);
+  const roundup = '• A drone strike hit Riyadh airport.\n• Settlers gathered near Beita.\n• Fighting continued in Gaza.';
+  const { fetchImpl, calls } = scripted(() => envelope({ id, status: 'completed', summary: roundup }));
+  const first = await tubeonSummaries([{ url, kind: 'article' }], { ...harness, fetch: fetchImpl });
+  assert.deepEqual(first[url], { text: 'A drone strike hit Riyadh airport.', pending: false });
+  const second = await tubeonSummaries([{ url, kind: 'article' }], { ...harness, fetch: fetchImpl });
+  assert.deepEqual(second[url], { text: 'A drone strike hit Riyadh airport.', pending: false });
+  assert.equal(calls.filter(call => call.method === 'tools/call').length, 1);
 });
 
 test('a private destination is not sent to TubeOn', async () => {

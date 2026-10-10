@@ -275,6 +275,46 @@
         "reason": "2026-10-02: Country is optional for Global and all regions; a selected country narrows agent expertise. Each new specification phase starts at the top. No optimize-formula changes.",
         "from": "                    <div className=\"flex-1 overflow-y-auto px-14 py-8 custom-scrollbar\">",
         "to": "                    <div ref={phaseScrollRef} data-axiom-phase-scroll className=\"flex-1 overflow-y-auto px-14 py-8 custom-scrollbar\">"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "function App() {\n  const [activeMode, setActiveMode] = useState('generator');\n  const [generatorMode, setGeneratorMode] = useState(null);\n  const [currentStep, setCurrentStep] = useState(1);\n  const [completedAgentStep, setCompletedAgentStep] = useState(0);\n  const [promptData, setPromptData] = useState(promptInitialState);\n  const [agentData, setAgentData] = useState(agentInitialState);\n  const [isGenerated, setIsGenerated] = useState(false);",
+        "to": "function lockedAgentState(lockedMission) {\n  if (!lockedMission?.purpose) return agentInitialState;\n  const source = lockedMission.state && typeof lockedMission.state === 'object' ? lockedMission.state : {};\n  return {\n    ...agentInitialState,\n    identity: { ...agentInitialState.identity, ...(source.identity || {}) },\n    mission: { ...agentInitialState.mission, ...(source.mission || {}), purpose: lockedMission.purpose },\n    capabilities: { ...agentInitialState.capabilities, ...(source.capabilities || {}) },\n    reasoning: { ...agentInitialState.reasoning, ...(source.reasoning || {}) },\n    collaboration: { ...agentInitialState.collaboration, ...(source.collaboration || {}) },\n    doctrine: { ...agentInitialState.doctrine, ...(source.doctrine || {}) },\n    context: { ...agentInitialState.context, ...(source.context || {}) },\n    references: { ...agentInitialState.references, ...(source.references || {}) },\n    style: { ...agentInitialState.style, ...(source.style || {}) },\n    output: { ...agentInitialState.output, ...(source.output || {}) }\n  };\n}\n\nfunction App({\n  lockedMission = null,\n  onForgeGenerate = null,\n  onAcceptSpecifications = null,\n  onLockedPurge = null,\n  acceptingSpecifications = false,\n  specificationOutputs = null,\n  openSpecificationOutputs = false,\n  lockedNotice = ''\n} = {}) {\n  const [activeMode, setActiveMode] = useState('generator');\n  const [generatorMode, setGeneratorMode] = useState(lockedMission ? 'agent' : null);\n  const [currentStep, setCurrentStep] = useState(openSpecificationOutputs ? 7 : 1);\n  const [completedAgentStep, setCompletedAgentStep] = useState(openSpecificationOutputs ? 6 : 0);\n  const [promptData, setPromptData] = useState(promptInitialState);\n  const [agentData, setAgentData] = useState(() => lockedAgentState(lockedMission));\n  const [isGenerated, setIsGenerated] = useState(Boolean(openSpecificationOutputs));\n  const [lockedOutputs, setLockedOutputs] = useState(specificationOutputs);"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "  const [validationError, setValidationError] = useState(null);",
+        "to": "  const [validationError, setValidationError] = useState(lockedNotice ? { message: lockedNotice, fields: [] } : null);"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "  const updateState = (section, payload) => {\n    if (isAgentMode) setCompletedAgentStep(previous => Math.min(previous, currentStep - 1));\n    setFormData((previous) => ({\n      ...previous,\n      [section]: {\n        ...previous[section],\n        ...payload\n      }\n    }));",
+        "to": "  const updateState = (section, payload) => {\n    const nextPayload = lockedMission && section === 'mission' ? { ...payload, purpose: lockedMission.purpose } : payload;\n    if (isAgentMode) setCompletedAgentStep(previous => Math.min(previous, currentStep - 1));\n    setFormData((previous) => ({\n      ...previous,\n      [section]: {\n        ...previous[section],\n        ...nextPayload\n      }\n    }));"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "    const generatedContent = autoGenerateSection(\n      section,\n      formData,\n      generatorMode\n    );\n\n    updateState(section, generatedContent);",
+        "to": "    const generatedContent = autoGenerateSection(\n      section,\n      formData,\n      generatorMode\n    );\n    if (lockedMission && section === 'mission') generatedContent.purpose = lockedMission.purpose;\n\n    updateState(section, generatedContent);"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "  const handleGenerate = () => {\n    setIsGenerating(true);\n\n    setTimeout(() => {\n      setIsGenerating(false);\n      setIsGenerated(true);\n    }, 2800);\n  };",
+        "to": "  const handleGenerate = () => {\n    if (lockedMission && onForgeGenerate) {\n      if (isGenerated && lockedOutputs?.system) return;\n      setIsGenerating(true);\n      setValidationError(null);\n      Promise.resolve(onForgeGenerate(agentData))\n        .then((outputs) => {\n          if (!outputs?.system) throw new Error('The specification outputs were not saved.');\n          setLockedOutputs(outputs);\n          setIsGenerated(true);\n        })\n        .catch((error) => {\n          setValidationError({\n            message: error instanceof Error ? error.message : 'The specification could not be prepared.',\n            fields: []\n          });\n        })\n        .finally(() => setIsGenerating(false));\n      return;\n    }\n\n    setIsGenerating(true);\n\n    setTimeout(() => {\n      setIsGenerating(false);\n      setIsGenerated(true);\n    }, 2800);\n  };"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "  const handlePurgeConfirm = () => {\n    setCompletedAgentStep(0);\n    setPromptData(promptInitialState);\n    setAgentData(agentInitialState);\n    setCurrentStep(1);\n    setIsGenerated(false);\n    setValidationError(null);\n    clearAutoGeneratedTracking('prompt');\n    clearAutoGeneratedTracking('agent');\n\n    if (activeMode === 'generator') {\n      setGeneratorMode(null);\n    }\n\n    setShowPurgeModal(false);\n  };",
+        "to": "  const handlePurgeConfirm = async () => {\n    if (lockedMission && onLockedPurge) {\n      try { await onLockedPurge(); }\n      catch (error) {\n        setShowPurgeModal(false);\n        setValidationError({ message: error instanceof Error ? error.message : 'This mission could not be restarted.', fields: [] });\n        return;\n      }\n    }\n    setCompletedAgentStep(0);\n    setPromptData(promptInitialState);\n    setAgentData(lockedMission?.purpose ? lockedAgentState({ purpose: lockedMission.purpose }) : agentInitialState);\n    setCurrentStep(1);\n    setIsGenerated(false);\n    setLockedOutputs(null);\n    setValidationError(null);\n    clearAutoGeneratedTracking('prompt');\n    clearAutoGeneratedTracking('agent');\n\n    if (activeMode === 'generator' && !lockedMission) {\n      setGeneratorMode(null);\n    }\n    if (lockedMission) setGeneratorMode('agent');\n\n    setShowPurgeModal(false);\n  };"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "                          <CurrentStepComponent\n                            data={formData}\n                            update={updateState}\n                            onGenerate={handleGenerate}\n                            mode={generatorMode}\n                            onAutoGenerate={handleAutoGenerate}\n                          />",
+        "to": "                          {validationError && currentStep === stepsConfig.length && (\n                            <div role=\"alert\" className=\"mb-6 rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300\">\n                              <p>{validationError.message}</p>\n                              <button type=\"button\" onClick={handlePrev} className=\"mt-3 text-[10px] font-black uppercase tracking-widest text-slate-200\">Back</button>\n                            </div>\n                          )}\n                          <CurrentStepComponent\n                            data={formData}\n                            update={updateState}\n                            onGenerate={handleGenerate}\n                            mode={generatorMode}\n                            onAutoGenerate={handleAutoGenerate}\n                            purposeLocked={Boolean(lockedMission)}\n                          />"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "                      completedAgentStep={completedAgentStep}\n                    />",
+        "to": "                      completedAgentStep={completedAgentStep}\n                      generatedOutputs={lockedOutputs}\n                      acceptingSpecifications={acceptingSpecifications}\n                      onAcceptSpecifications={onAcceptSpecifications ? () => {\n                        Promise.resolve(onAcceptSpecifications()).catch((error) => {\n                          setValidationError({ message: error instanceof Error ? error.message : 'The specifications could not be accepted.', fields: [] });\n                        });\n                      } : null}\n                    />"
       }
     ],
     "components/RightPanel.jsx": [
@@ -332,6 +372,21 @@
         "reason": "2026-10-02: Agent Architecture Assembly must light only completed phases and identify the current phase; default field values are not completion.",
         "from": "        {title}\n      </h4>",
         "to": "        {title}\n        {current && <span className=\"ml-2 text-[9px] font-normal tracking-normal text-slate-400\">Current phase</span>}\n      </h4>"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "export const RightPanel = ({ state, isGenerated, isGenerating, mode, currentStep = 1, currentPhase = 'Agent Identity', completedAgentStep = 0 }) => {",
+        "to": "export const RightPanel = ({ state, isGenerated, isGenerating, mode, currentStep = 1, currentPhase = 'Agent Identity', completedAgentStep = 0, generatedOutputs = null, onAcceptSpecifications = null, acceptingSpecifications = false }) => {"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "    const agentOutputs = generatePrompts(state, 'agent');",
+        "to": "    const compiledAgentOutputs = generatePrompts(state, 'agent');\n    const agentOutputs = generatedOutputs?.system ? generatedOutputs : compiledAgentOutputs;"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "        <button\n          onClick={handleCopy}\n          className=\"mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-axiom-gold/5 hover:bg-axiom-gold/15 text-axiom-gold py-2.5 px-5 rounded-md transition-all duration-500 border border-axiom-gold/20\"\n        >\n          {copied ? <FiCheck className=\"text-green-400\" /> : <FiCopy />}\n          {copied ? 'Copied' : 'Copy Output'}\n        </button>\n      </div>",
+        "to": "        <div className=\"mb-3 flex items-center gap-3\">\n        {onAcceptSpecifications && isAgentMode && (\n          <button\n            type=\"button\"\n            onClick={onAcceptSpecifications}\n            disabled={acceptingSpecifications}\n            className=\"flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-axiom-gold text-axiom-obsidian py-2.5 px-5 rounded-md transition-all duration-500 disabled:opacity-50\"\n          >\n            Accept Agent Specifications\n          </button>\n        )}\n        <button\n          onClick={handleCopy}\n          className=\"flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-axiom-gold/5 hover:bg-axiom-gold/15 text-axiom-gold py-2.5 px-5 rounded-md transition-all duration-500 border border-axiom-gold/20\"\n        >\n          {copied ? <FiCheck className=\"text-green-400\" /> : <FiCopy />}\n          {copied ? 'Copied' : 'Copy Output'}\n        </button>\n        </div>\n      </div>"
       }
     ],
     "utils/validation.js": [
@@ -420,6 +475,18 @@
         "reason": "2026-10-02: Country is optional for Global and all regions; a selected country narrows agent expertise. Each new specification phase starts at the top. No optimize-formula changes.",
         "from": "            <strong className=\"text-axiom-gold\">Automatic Inference:</strong> The system will automatically infer primary language, \n            cultural communication norms, and regional context based on your region and country selections. You do not need to manually \n            specify these attributes.",
         "to": "            <strong className=\"text-axiom-gold\">Geographic Expertise:</strong> {agentGeographicScope(data.identity) || 'Select a region to set the agent’s geographic expertise.'}\n            {' '}Leave Country blank for regional expertise, or choose a country for a more specific focus."
+      }
+    ],
+    "components/agent/AgentStep2_Mission.jsx": [
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "export const AgentStep2_Mission = ({ data, update, onAutoGenerate }) => {",
+        "to": "export const AgentStep2_Mission = ({ data, update, onAutoGenerate, purposeLocked = false }) => {"
+      },
+      {
+        "reason": "2026-10-10: Lock an already chosen mission into the existing Axiom Forge agent specification process and add Accept Agent Specifications on its output screen. Local synthesis, validation, and the optimize formula stay unchanged.",
+        "from": "        <TextArea\n          label=\"Mission Purpose\"\n          placeholder=\"Define the outcome this agent must help achieve...\"\n          value={data.mission.purpose}\n          onChange={e => update('mission', { purpose: e.target.value })}\n          blueprint\n          required\n        />",
+        "to": "        <TextArea\n          label=\"Mission Purpose\"\n          placeholder=\"Define the outcome this agent must help achieve...\"\n          value={data.mission.purpose}\n          onChange={e => update('mission', { purpose: e.target.value })}\n          blueprint\n          required\n          readOnly={purposeLocked}\n        />\n        {purposeLocked ? <p className=\"text-[10px] font-mono text-slate-500\">Locked to the mission already accepted for this run.</p> : null}"
       }
     ]
   }

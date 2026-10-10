@@ -3,11 +3,12 @@ import { READINESS_METHOD } from '@/lib/tracegrid/intake/readiness';
 import { cleanGeneratedFields } from '@/lib/tracegrid/intake/suggestion-labels';
 import { currentSourcePreview, progressiveInputKey, progressiveIntake } from '@/lib/tracegrid/intake/progressive';
 import { forwardRef,useEffect,useLayoutEffect,useImperativeHandle,useRef,useState,type ReactNode } from 'react';
-import { ChevronDown,Loader2,MessageSquare,RotateCcw,Sparkles } from 'lucide-react';
+import { Loader2,MessageSquare,RotateCcw } from 'lucide-react';
 import { ConductorChat } from './ConductorChat';
+import { AxiomPromptApproval } from './axiom-prompt-improvement';
 import { useWorkspace,type DraftUpdate } from './WorkspaceProvider';
 import type { Mission } from '@/lib/tracegrid/intelligence-types';
-import { descriptorKeys,type Qualification,type StoredIntakeOperation } from '@/lib/tracegrid/intake/contracts';
+import { descriptorKeys,type PromptArtifact,type Qualification,type StoredIntakeOperation } from '@/lib/tracegrid/intake/contracts';
 import { applySourcePrefill,currentSourceReview,displayedDescriptors,isAutoField,sourceKey,sourceMaterial } from '@/lib/tracegrid/intake/prefill';
 import { missionWithGeneratedPrompt,proposedRefinement,acceptedRefinementDraft,refinementDigest } from '@/lib/tracegrid/intake/refinement';
 import { cueIsHumanLocked } from '@/lib/tracegrid/intake/prefill';
@@ -50,6 +51,9 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  const [contextState,setContextState]=useState<{status:'idle'|'loading'|'complete'|'error';key?:string;result?:Qualification;error?:string;operation?:StoredIntakeOperation}>({status:'idle'});
  const [ingesting,setIngesting]=useState(false),[requestError,setRequestError]=useState(''),[busy,setBusy]=useState('');
  const [promptNotice,setPromptNotice]=useState<PromptNotice|null>(null);
+ const [pendingPrompt,setPendingPrompt]=useState<{beforeIdentity:string;original:string;snapshot:Mission;prompt:PromptArtifact;qualification:Qualification;id:string}|null>(null);
+ const [promptRequest,setPromptRequest]=useState('');
+ const promptIdentity=(value:Mission)=>JSON.stringify([value.name,value.description,value.intake?.draft??'',(value.intake?.messages??[]).filter(message=>message.role==='user').map(message=>message.content)]);
  const [reviewRetry,setReviewRetry]=useState(0),[cueRetry,setCueRetry]=useState(0);
  const [requestRecovery,setRequestRecovery]=useState<'retry'|'check'|null>(null);
  const lastRequest=useRef<{snapshot:Mission;key:string}|null>(null);
@@ -113,7 +117,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   if(forLaunch&&before.intake?.qualificationId&&before.intake.qualification?.ready&&!before.intake.draft?.trim()&&(!before.intake.axiomEnabled||before.intake.prompt))return before;
   sending.current=true;setRequestError('');setRequestRecovery(null);setBusy(operation);
   let promptOutcome:PromptNotice|undefined;
-  if(operation==='prompt')setPromptNotice({kind:'working',message:'Reviewing your objective and context, then generating the prompt. Your intake is retained while this runs.'});
+  if(operation==='prompt'){setPendingPrompt(null);setPromptRequest(executionRequestText(before));setPromptNotice({kind:'working',message:'Reviewing your objective and context, then generating the prompt. Your intake is retained while this runs.'});}
   try{
    const request=executionRequestText(before);
    if(!forLaunch&&operation==='review'&&!latestChatText(before).trim())throw new Error('Type a message for the Mission Conductor.');
@@ -137,6 +141,12 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
     if(operation==='review'&&!forLaunch){const merged=applyChatReply(latest.current,snapshot,result.qualification.chatUpdates);const kept={...merged,intake:{...merged.intake!,qualification:undefined,qualificationId:undefined,messages:[...(merged.intake?.messages??[]),{role:'assistant' as const,content:result.qualification.answer}]}};latest.current=kept;updateDraft(kept,'system');return kept;}
     throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');
    }
+   if(operation==='prompt'&&result.qualification.ready&&result.prompt){
+    latest.current=before;updateDraft(before,'system');
+    setPendingPrompt({beforeIdentity:promptIdentity(before),original:executionRequestText(before),snapshot,prompt:result.prompt,qualification:result.qualification,id:result.id});
+    setPromptNotice(null);
+    return before;
+   }
    let prepared=applyChatPrefill(latest.current,result.qualification.chatUpdates);
    if(operation==='prompt'&&result.prompt)prepared=missionWithGeneratedPrompt(prepared,result.prompt);
    const next:Mission={...prepared,intake:{...prepared.intake,axiomEnabled:operation==='prompt',qualificationId:result.id,qualification:result.qualification,prompt:result.prompt,messages:[...(snapshot.intake?.messages??[]),{role:'assistant',content:result.qualification.answer}]}};
@@ -148,7 +158,6 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
     promptOutcome={kind:'needs-input',message,suggestedObjective:missingObjective&&(isAutoField(next,'description')||isChatField(next,'description'))};throw new Error(message);
    }
    if(operation==='prompt'&&result.qualification.ready&&!result.prompt)throw new Error('AxiomForge did not return a prompt artifact. Your request and edits are retained.');
-   if(operation==='prompt')setPromptNotice({kind:'success',message:'Prompt ready. Mission Description now contains the editable master prompt. View the task and quality rubric below. No mission has been started.'});
    return next;
   }catch(error){if(operation==='prompt')setPromptNotice(promptOutcome??{kind:'error',message:promptFailure(error)});else {setRequestError(errorMessage(error));if(lastRequest.current){const outcome=preparer.current.outcome(lastRequest.current.key);setRequestRecovery(outcome==='completed'?null:outcome==='running'||outcome==='unconfirmed'?'check':'retry');}}throw error;}finally{sending.current=false;setBusy('');}
  }
@@ -158,19 +167,33 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   try{const result=await enqueue(()=>{if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed before review began. Send the current request when you are ready.');return prepare('optimize',snapshot,true);});if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');const candidate=acceptedRefinementDraft(snapshot,proposedRefinement(snapshot,result));return {before:expected,mission:{...candidate,intake:{...candidate.intake!,qualificationId:result.id,qualification:result.qualification}},operation:result};}finally{sending.current=false;setBusy('');}
  }
  useImperativeHandle(ref,()=>({prepare:mission=>send('review',true,mission),propose}));
+ useEffect(()=>{
+  if(!pendingPrompt||promptIdentity(mission)===pendingPrompt.beforeIdentity)return;
+  setPendingPrompt(null);
+  setPromptNotice({kind:'success',message:'Your inputs changed after generation. Generate a new prompt for the current intake.'});
+ },[mission,pendingPrompt]);
+ function acceptPrompt(){
+  const pending=pendingPrompt;if(!pending)return;
+  if(promptIdentity(latest.current)!==pending.beforeIdentity){setPendingPrompt(null);setPromptNotice({kind:'success',message:'Your inputs changed after generation. Generate a new prompt for the current intake.'});return;}
+  try{
+   let prepared=applyChatPrefill(pending.snapshot,pending.qualification.chatUpdates);
+   prepared=missionWithGeneratedPrompt(prepared,pending.prompt);
+   const next:Mission={...prepared,intake:{...prepared.intake,axiomEnabled:true,qualificationId:pending.id,qualification:pending.qualification,prompt:pending.prompt,messages:[...(pending.snapshot.intake?.messages??[]),{role:'assistant',content:pending.qualification.answer}]}};
+   latest.current=next;updateDraft(next,'system');setPendingPrompt(null);
+   setPromptNotice({kind:'success',message:'Prompt ready. Mission Description now contains the editable master prompt. No mission has been started.'});
+  }catch(error){setPromptNotice({kind:'error',message:promptFailure(error)});}
+ }
+ function dismissPrompt(){setPendingPrompt(null);setPromptNotice(null);}
  const perform=(operation:'review'|'prompt'='review')=>{void send(operation).catch(()=>{});};
  const changeDetail=(descriptor:Descriptor,value:string)=>updateDraft(current=>({...current,intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,details:{...current.intake?.details,[descriptor]:value}}}));
  const available=!disabled&&ready;
- const refinementCards=<>
-   <div role="region" aria-label="AxiomForge prompt generator" className="rounded-2xl border border-violet-400/20 bg-violet-500/5 p-4"><div className="flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3"><Sparkles className="h-5 w-5 shrink-0 text-violet-300" /><div><p className="text-xs font-semibold text-slate-100">AxiomForge prompt generator</p><p className="mt-1 text-[10px] leading-5 text-slate-400">Build a prompt from your request, source, and selected features.</p></div></div><button type="button" onClick={()=>perform('prompt')} disabled={!available||overallBusy} aria-describedby="prompt-requirements" className="flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{busy==='prompt'?<Loader2 className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}{busy==='prompt'?'Preparing prompt…':'Generate AxiomForge prompt'}</button></div>
-    <p id="prompt-requirements" className="mt-3 text-[10px] leading-5 text-slate-500">Generate on demand from your current information. The Mission Conductor checks your objective and at least 3 of Who, What, When, Where and Why first. Chat is optional. This button does not start a mission; changing the inputs requires a new prompt.</p>
-    {promptNotice&&<div role={promptNotice.kind==='error'||promptNotice.kind==='needs-input'?'alert':'status'} className={`mt-3 space-y-2 rounded-lg border p-3 text-xs leading-5 ${promptNotice.kind==='error'||promptNotice.kind==='needs-input'?'border-amber-400/20 text-amber-200':'border-violet-400/20 text-violet-200'}`}><p>{promptNotice.kind==='success'&&!mission.intake?.prompt?'Your inputs changed after generation. Generate a new prompt for the current intake.':promptNotice.message}</p><IntakeRecoveryHelp message={promptNotice.message}/>{promptNotice.suggestedObjective&&<p>If the proposed description matches your intent, choose “Use this as my objective” above. Otherwise, edit it to state your goal.</p>}{!needsIntakeRecovery(promptNotice.message)&&(promptNotice.kind==='needs-input'||promptNotice.kind==='error'||promptNotice.kind==='success')&&<button type="button" onClick={()=>{const field=document.getElementById('mission-description');field?.focus();field?.scrollIntoView({block:'center',behavior:'smooth'});}} className="font-medium underline underline-offset-4">{promptNotice.kind==='success'?'Review mission description':'Edit mission objective'}</button>}</div>}
-    {overallBusy&&busy!=='prompt'&&<p role="status" className="mt-3 text-xs leading-5 text-slate-400">{ingesting?'Source extraction is running.':sourceBusy?'Source review is running.':'A request review is running.'} Prompt generation will be available when it finishes.</p>}
-    {!ready&&<p role="status" className="mt-3 text-xs text-slate-400">Loading your saved intake before prompt generation.</p>}
-    {mission.intake?.prompt&&<details className="mt-4 border-t border-slate-700/50 pt-3"><summary className="flex cursor-pointer items-center gap-2 text-xs text-violet-200"><ChevronDown className="h-3 w-3" />AxiomForge prompt ready · View artifacts</summary><div className="mt-3 space-y-3">{(['master','task','rubric'] as const).map(item=><div key={item}><h3 className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-400">{item}</h3><p className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-6 text-slate-300">{mission.intake!.prompt![item]}</p></div>)}</div></details>}
-   </div>
-   <RequestCompleteness descriptors={descriptors} confirmed={confirmed} editing={editing} available={available} mission={mission} onSelect={descriptor=>setEditing(editing===descriptor?null:descriptor)} onChange={changeDetail} onClear={descriptor=>changeDetail(descriptor,'')} notice={<>{!confirmed&&contextState.status==='loading'&&contextState.key===cueKey&&<p role="status" className="mt-4 flex items-center gap-2 text-xs text-violet-300"><Loader2 className="h-3 w-3 animate-spin" />Updating mission intake from your current inputs…</p>}{contextState.status==='error'&&contextState.key===cueKey&&<div role="alert" className="mt-4 text-xs text-amber-200"><p>{contextState.error}</p><IntakeRecoveryHelp message={contextState.error}/><button type="button" disabled={!available||overallBusy} onClick={()=>setCueRetry(value=>value+1)} className="mt-2 underline">{contextState.operation?.status==='running'?'Check saved intake preparation':'Retry intake preparation'}</button></div>}</>} />
+ const promptFeedback=<>
+  <p id="prompt-requirements" className="text-[10px] leading-5 text-slate-500">Generate on demand from your current information. The Mission Conductor checks your objective and at least 3 of Who, What, When, Where and Why first. Chat is optional. This button does not start a mission; changing the inputs requires a new prompt.</p>
+  {promptNotice&&<div role={promptNotice.kind==='error'||promptNotice.kind==='needs-input'?'alert':'status'} className={`space-y-2 rounded-lg border p-3 text-xs leading-5 ${promptNotice.kind==='error'||promptNotice.kind==='needs-input'?'border-amber-400/20 text-amber-200':'border-violet-400/20 text-violet-200'}`}><p>{promptNotice.kind==='success'&&!mission.intake?.prompt?'Your inputs changed after generation. Generate a new prompt for the current intake.':promptNotice.message}</p><IntakeRecoveryHelp message={promptNotice.message}/>{promptNotice.suggestedObjective&&<p>If the proposed description matches your intent, choose “Use this as my objective” above. Otherwise, edit it to state your goal.</p>}{!needsIntakeRecovery(promptNotice.message)&&(promptNotice.kind==='needs-input'||promptNotice.kind==='error'||promptNotice.kind==='success')&&<button type="button" onClick={()=>{const field=document.getElementById('mission-description');field?.focus();field?.scrollIntoView({block:'center',behavior:'smooth'});}} className="font-medium underline underline-offset-4">{promptNotice.kind==='success'?'Review mission description':'Edit mission objective'}</button>}</div>}
+  {overallBusy&&busy!=='prompt'&&<p role="status" className="text-xs leading-5 text-slate-400">{ingesting?'Source extraction is running.':sourceBusy?'Source review is running.':'A request review is running.'} Prompt generation will be available when it finishes.</p>}
+  {!ready&&<p role="status" className="text-xs text-slate-400">Loading your saved intake before prompt generation.</p>}
  </>;
+ const refinementCards=<RequestCompleteness descriptors={descriptors} confirmed={confirmed} editing={editing} available={available} mission={mission} onSelect={descriptor=>setEditing(editing===descriptor?null:descriptor)} onChange={changeDetail} onClear={descriptor=>changeDetail(descriptor,'')} notice={<>{!confirmed&&contextState.status==='loading'&&contextState.key===cueKey&&<p role="status" className="mt-4 flex items-center gap-2 text-xs text-violet-300"><Loader2 className="h-3 w-3 animate-spin" />Updating mission intake from your current inputs…</p>}{contextState.status==='error'&&contextState.key===cueKey&&<div role="alert" className="mt-4 text-xs text-amber-200"><p>{contextState.error}</p><IntakeRecoveryHelp message={contextState.error}/><button type="button" disabled={!available||overallBusy} onClick={()=>setCueRetry(value=>value+1)} className="mt-2 underline">{contextState.operation?.status==='running'?'Check saved intake preparation':'Retry intake preparation'}</button></div>}</>} />;
  return <><SourceInput disabled={disabled||busy==='prompt'||busy==='optimize'} onBusyChange={setIngesting} reviewProgress={sourceState.key===key?sourceState.status:'idle'}/><section aria-label="Ground the request" className="overflow-hidden rounded-3xl border border-violet-500/20 bg-slate-950/40">
   <div className="flex items-start justify-between gap-4 border-b border-slate-700/50 p-5 sm:px-8"><div className="flex items-center gap-3"><span className="rounded-xl border border-violet-400/20 bg-violet-500/10 p-3 inline-flex"><MessageSquare className="h-5 w-5 text-violet-300" /></span><div><h2 className="text-sm font-semibold text-white">Request workspace</h2><p className="mt-1 text-xs text-slate-400">Optional chat · describe your intended outcome, or fill in Mission settings directly.</p></div></div><button type="button" aria-label="Clear request conversation" disabled={!available||!!busy} onClick={()=>{setRequestError('');updateDraft(current=>({...current,intake:{...current.intake,axiomEnabled:current.intake?.axiomEnabled??false,draft:'',messages:[]}}));}} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white disabled:opacity-40"><RotateCcw className="h-4 w-4" /></button></div>
   <div className="space-y-5 p-5 sm:p-8">
@@ -180,7 +203,9 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
     introduction="Tell me what you want to investigate, understand or produce. I can explain which inputs matter, suggest the scope and outputs, and fill the intake as we talk. I’ll ask about missing details rather than invent them. You can also fill the form yourself; your edits and cleared fields stay yours."
     thinking={busy==='prompt'?'Checking context and preparing the AxiomForge prompt…':'Reading your context and refining the request…'}
     placeholder={messages.length?'Add a clarification, narrow the request, or answer the questions above…':'For the city transit team, assess ferry disruptions in Seattle next week so we can plan alternate routes.'}
-    counter={<span className={`text-[10px] ${requestText.length>16000?'text-red-300':'text-slate-500'}`}>Request total: {requestText.length.toLocaleString()} / 16,000 · Ctrl/⌘ + Enter</span>}/>
+    counter={<span className={`text-[10px] ${requestText.length>16000?'text-red-300':'text-slate-500'}`}>Request total: {requestText.length.toLocaleString()} / 16,000 · Ctrl/⌘ + Enter</span>} promptImprovement={{onClick:()=>perform('prompt'),disabled:!available||overallBusy,busy:busy==='prompt'&&!pendingPrompt,describedBy:'prompt-requirements',request:promptRequest}}
+    afterMessages={pendingPrompt&&<AxiomPromptApproval original={pendingPrompt.original} revised={pendingPrompt.prompt.master} task={pendingPrompt.prompt.task} rubric={pendingPrompt.prompt.rubric} onAccept={acceptPrompt} onDismiss={dismissPrompt}/>}/>
+   <div className="space-y-3">{promptFeedback}</div>
    {requestError&&requestRecovery&&<div className="space-y-2 text-xs leading-5 text-slate-400"><p>{requestRecovery==='check'?'Check the original request before submitting it again. This will not start another generation.':'Your request is retained. You can retry it without retyping; your current edits stay in place.'}</p><button type="button" disabled={!available||!!busy} onClick={()=>{void send('review',false,undefined,requestRecovery==='check').catch(()=>{});}} className="font-medium text-violet-300 underline underline-offset-4 disabled:opacity-40">{requestRecovery==='check'?'Check saved request review':'Retry request review'}</button></div>}
    <IntakeRecoveryHelp message={requestError}/>
    <p aria-live="polite" className={`text-xs leading-5 ${confirmed?'text-violet-300':'text-slate-500'}`}>{!featureCount?'No outputs selected yet; the Conductor can suggest relevant outputs from your request.':confirmed?(mission.intake?.axiomEnabled&&!mission.intake.prompt?'Request grounded. You can generate an optional AxiomForge prompt or run the mission without one.':'Request ready. Your source, objective and selected scope will be assessed together.'):isAutoField(mission,'description')?'A source-derived objective needs your confirmation before running. Choose “Use this as my objective” or describe your goal.':'Send your request or click Run mission to confirm a clear objective and at least three grounded descriptors.'}</p>
