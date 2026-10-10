@@ -61,7 +61,7 @@ export function signalMonitorBaseSlots(): SignalBaseSlot[] {
   return [
     definedProvider('creator-insights-mcp', 'creator insights', 'Creator Insights MCP is registered. Its tools appear after authenticated discovery, so no fixed request body is registered.'),
     { name: 'social crawl', defined: true, endpoint: SOCIALCRAWL_ORIGIN, authHeader: 'x-api-key', authAlias: 'SOCIALCRAWL_API_KEY', note: 'One named platform calls only its post list. Snapchat, Kick, Spotify, and Apple Music have no creator post feed. Pinterest is used only with a board URL.' },
-    definedProvider('scrapecreators-mcp', 'scrape creators', 'ScrapeCreators MCP is registered. Its tools appear after discovery and are not pre-registered, so no fixed request body is sent.'),
+    definedProvider('scrapecreators-mcp', 'scrape creators', 'ScrapeCreators MCP stays the third base provider. Its tools appear after discovery and are not pre-registered. The REST catalog is commander-selectable, one shape per call, and is not run from this base call.'),
   ];
 }
 
