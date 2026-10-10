@@ -8,6 +8,7 @@ import {dashboardStyles} from '../components/tracegrid/dashboard/styles';
 import type {Identity} from '../lib/tracegrid/runtime/contracts';
 import type {RuntimeState} from '../lib/tracegrid/runtime/persistence-types';
 import {dashboardFixture as fixture,dashboardNow as now} from './dashboard-fixtures';
+import {agentHandoff} from '../lib/tracegrid/runtime/agent-handoff';
 test('blank sessions stay empty despite historical missions, evidence and filled drafts',()=>{
  const {actor,state,completion}=fixture();state.workspace.activeMissionId=null;
  const result=dashboardSnapshot(state,actor,[completion],now);assert.equal(result.mission,null);for(const key of ['performanceSeries','agentRows','feedEvents','mapSignals','chatLogs','timelineEvents'] as const)assert.deepEqual(result[key],[]);assert.equal(result.collected24h,0);
@@ -88,6 +89,20 @@ test('the globe keeps one coordinate array until the server confirms a new revis
  assert.equal(filtered.points.length,1);assert.equal(filtered.points[0].id,'b');
  const filteredAgain=holdGlobePlot(5,'social',[{id:'c',lat:3,lng:4,type:'web',sourceGroup:'social',volume:1}],zones,arcs,filtered);
  assert.equal(filteredAgain,filtered);
+});
+test('the live feed shows a handed signal before the rest of the wave, and a later agent move',()=>{
+ const {actor,state}=fixture();
+ const early=agentHandoff({id:'handoff-a3',missionId:'run-current',taskId:'task-live',agentId:'a3',phase:'collection',status:'succeeded'});
+ const later=agentHandoff({id:'handoff-a6',missionId:'run-current',taskId:'task-live',agentId:'a6',phase:'validation',status:'succeeded'});
+ later.at=new Date(Date.parse(early.at)+1000).toISOString();
+ const other=agentHandoff({id:'handoff-other',missionId:'run-old',taskId:'task-old',agentId:'a11',phase:'qa',status:'succeeded'});
+ state.agentHandoffs=[early,later,other];
+ state.conductorRuns![0].run.status='collecting';
+ const feed=dashboardSnapshot(state,actor,[],now).feedEvents.filter(item=>item.id.startsWith('handoff:'));
+ assert.deepEqual(feed.map(item=>item.label),['Signal with Validation','Signal with Browser Collector']);
+ assert.equal(feed.every(item=>item.status==='Handed on'),true);
+ assert.equal(feed.some(item=>item.id.includes('other')),false);
+ assert.equal(dashboardSnapshot(state,actor,[],now).mission?.status,'collecting');
 });
 test('the live feed container uses a fixed table layout',()=>{
  assert.match(dashboardStyles,/table-layout:fixed/);
