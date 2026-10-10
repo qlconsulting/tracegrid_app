@@ -1,13 +1,23 @@
-import { chmodSync, existsSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const target = join(root, 'node_modules/wrangler/bin/wrangler.js');
-if (!existsSync(target)) process.exit(0);
-const bin = join(root, 'node_modules/.bin/wrangler');
-writeFileSync(bin, `#!/bin/sh
+const wrapper = `#!/bin/sh
 cd "$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)"
 exec node "./scripts/wrangler-workers-bin.mjs" "$@"
-`, { mode: 0o755 });
-chmodSync(bin, 0o755);
+`;
+
+/** Replace node_modules/.bin/wrangler with a new file. Unlink first so a symlink or hard link cannot rewrite wrangler.js. */
+export function installWranglerWorkersBin(root) {
+  const target = join(root, 'node_modules/wrangler/bin/wrangler.js');
+  if (!existsSync(target)) return false;
+  const bin = join(root, 'node_modules/.bin/wrangler');
+  if (existsSync(bin)) unlinkSync(bin);
+  writeFileSync(bin, wrapper, { mode: 0o755 });
+  chmodSync(bin, 0o755);
+  return true;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  installWranglerWorkersBin(join(dirname(fileURLToPath(import.meta.url)), '..'));
+}
