@@ -1,4 +1,3 @@
-import { providerDefinition, providerSecretAliases } from '../provider-catalog';
 import { createSafeTransport, type SafeTransport } from '../runtime/network';
 import { RuntimeFailure } from '../runtime/contracts';
 
@@ -49,19 +48,12 @@ export type SignalBaseSlot = {
   note: string;
 };
 
-function definedProvider(id: string, name: SignalBaseSlot['name'], note: string): SignalBaseSlot {
-  const provider = providerDefinition(id);
-  if (!provider) return { name, defined: false, note: `No provider ${id} is registered.` };
-  const alias = providerSecretAliases(id)[0];
-  return { name, defined: true, providerId: provider.id, endpoint: provider.endpoint, authHeader: id === 'scrapecreators-mcp' ? 'x-api-key' : 'Authorization', ...(alias ? { authAlias: alias } : {}), note };
-}
-
-/** Creator insights and scrape creators stay the registered MCP connections. Social crawl is SocialCrawl's confirmed post lists. */
+/** Creator insights has no direct schema. Social crawl and the five Scrape Creators searches are named base calls. MCP is supplemental. */
 export function signalMonitorBaseSlots(): SignalBaseSlot[] {
   return [
-    definedProvider('creator-insights-mcp', 'creator insights', 'Creator Insights MCP is registered. Its tools appear after authenticated discovery, so no fixed request body is registered.'),
+    { name: 'creator insights', defined: false, note: 'Unset. No tool name or request schema is in the repo, so a direct base call is not registered. creator-insights-mcp stays a supplemental MCP connection.' },
     { name: 'social crawl', defined: true, endpoint: SOCIALCRAWL_ORIGIN, authHeader: 'x-api-key', authAlias: 'SOCIALCRAWL_API_KEY', note: 'One named platform calls only its post list. Snapchat, Kick, Spotify, and Apple Music have no creator post feed. Pinterest is used only with a board URL.' },
-    definedProvider('scrapecreators-mcp', 'scrape creators', 'ScrapeCreators MCP stays the third base provider. Its tools appear after discovery and are not pre-registered. The REST catalog is commander-selectable, one shape per call, and is not run from this base call.'),
+    { name: 'scrape creators', defined: true, endpoint: 'https://api.scrapecreators.com', authHeader: 'x-api-key', authAlias: 'SCRAPE_CREATORS_API_KEY', note: 'Five named searches are direct base calls. The commander REST catalog is not on this run. scrapecreators-mcp stays supplemental.' },
   ];
 }
 

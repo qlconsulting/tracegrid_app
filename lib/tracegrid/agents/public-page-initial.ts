@@ -505,3 +505,64 @@ export function rtrvrCancel(which: 'scrape' | 'agent', trajectoryId: string) {
   if (!/^[A-Za-z0-9_-]{8,200}$/.test(trajectoryId)) throw new RuntimeFailure('invalid_arguments', 'A trajectory id is required to cancel.', 400);
   return { method: 'POST' as const, url: `${RTRVR_API}/${which}/cancel`, body: { trajectoryId } };
 }
+
+/** Named a3 base calls. The agent invokes one shape directly. MCP discovery is not the list. */
+export const PUBLIC_PAGE_BASE_NAMES = [
+  'rtrvr-scrape', 'rtrvr-signed-in', 'rtrvr-agent',
+  'notte-scrape', 'notte-search', 'notte-audit',
+  'search1-crawl', 'search1-screenshot', 'search1-trending', 'search1-sitemap', 'search1-ask', 'search1-search', 'search1-news',
+] as const;
+export type PublicPageBaseName = typeof PUBLIC_PAGE_BASE_NAMES[number];
+
+/** One named base call. It does not walk the other shapes and it does not discover MCP tools. */
+export async function invokePublicPageBaseTool(name: PublicPageBaseName, input: {
+  job: PublicPageJob;
+  authorization: { rtrvr: string; notte: string; search1: string };
+  role?: ContainmentRole;
+  transport?: InitialTransportFactory;
+}): Promise<PublicPageInitialResult> {
+  const factory = input.transport ?? defaultTransport;
+  const role = input.role ?? 'worker';
+  const auth = input.authorization;
+  const job = input.job;
+  const calls: InitialCall[] = [];
+  if (name === 'rtrvr-scrape' && job.kind === 'page') {
+    const pageUrls = urlsOf(job.urls);
+    const trajectoryId = job.trajectoryId ?? randomUUID();
+    const response = await call(factory, role, 'rtrvr', 'rtrvr-api', 'scrape', RTRVR_API, '/scrape', auth.rtrvr, { method: 'POST', body: scrapeBody({ ...job, urls: pageUrls }, trajectoryId) }, 45000, json => ({ kept: keepRtrvrScrape(json), collected: anyScrapeCollected(keepRtrvrScrape(json)) }));
+    calls.push(response);
+    if (response.status === 409) calls.push(await call(factory, role, 'rtrvr', 'rtrvr-api', 'execution', RTRVR_API, `/executions/${encodeURIComponent(trajectoryId)}`, auth.rtrvr, { method: 'GET' }, 20000, json => ({ kept: keepRtrvrScrape(json), collected: anyScrapeCollected(keepRtrvrScrape(json)) })));
+  } else if (name === 'rtrvr-signed-in' && job.kind === 'signed-in') {
+    const body = signedInBody(job);
+    calls.push(await call(factory, role, 'rtrvr', 'rtrvr-mcp', body.tool, RTRVR_MCP, '/', auth.rtrvr, { method: 'POST', body }, 30000, json => ({ kept: redact(json), collected: responseCollected(json) })));
+  } else if (name === 'rtrvr-agent' && job.kind === 'planned') {
+    calls.push(await call(factory, role, 'rtrvr', 'rtrvr-api', 'agent', RTRVR_API, '/agent', auth.rtrvr, { method: 'POST', body: agentBody(job) }, 45000, json => ({ kept: keepAgent(json), collected: agentCollected(keepAgent(json)) })));
+  } else if (name === 'notte-scrape' && (job.kind === 'page' || job.kind === 'signed-in' || job.kind === 'planned')) {
+    const url = job.kind === 'signed-in' ? pageUrl(job.url) : pageUrl((job.urls ?? [])[0] ?? '');
+    calls.push(await call(factory, role, 'notte', 'notte-mcp', 'scrape', NOTTE_API, '/scrape', auth.notte, { method: 'POST', body: notteScrapeBody(url, job.instructions) }, 45000, json => ({ kept: keepNotteScrape(json), collected: notteCollected(keepNotteScrape(json)) })));
+  } else if (name === 'notte-search' && (job.kind === 'question' || job.kind === 'search' || job.kind === 'news')) {
+    calls.push(await call(factory, role, 'notte', 'notte-mcp', 'search', NOTTE_API, '/search', auth.notte, { method: 'POST', body: notteSearchBody(job.query, job.depth, job.outputType) }, 30000, jsonKeep));
+  } else if (name === 'notte-audit' && job.kind === 'account-trail') {
+    const query = new URLSearchParams();
+    query.set('limit', String(job.limit === undefined ? 50 : integer(job.limit, 1, 100, 'limit')));
+    calls.push(await call(factory, role, 'notte', 'notte-mcp', 'audit-events', NOTTE_API, `/audit-events?${query}`, auth.notte, { method: 'GET' }, 20000, json => ({ kept: keepAudit(json), collected: false })));
+  } else if (name === 'search1-crawl' && (job.kind === 'page' || job.kind === 'planned')) {
+    const url = job.kind === 'page' ? urlsOf(job.urls)[0] : pageUrl((job.urls ?? [])[0] ?? '');
+    calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'crawl', SEARCH1_API, '/crawl', auth.search1, { method: 'POST', body: { url } }, 45000, jsonKeep));
+  } else if (name === 'search1-screenshot' && job.kind === 'page') {
+    const url = urlsOf(job.urls)[0];
+    const body = { url, format: 'png', full_page: false, viewport: { width: 1440, height: 900, device_scale_factor: 1 }, wait_until: 'load', delay_ms: 0, timeout_ms: 20000, omit_background: false, color_scheme: 'light', animations: 'disabled' };
+    calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'screenshot', SEARCH1_API, '/screenshot', auth.search1, { method: 'POST', body }, 30000, () => ({ kept: null, collected: false })));
+  } else if (name === 'search1-trending' && job.kind === 'trending') {
+    calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'trending', SEARCH1_API, '/trending', auth.search1, { method: 'POST', body: { search_service: 'github', max_results: job.maxResults === undefined ? 10 : integer(job.maxResults, 1, 100, 'max_results') } }, 20000, jsonKeep));
+  } else if (name === 'search1-sitemap' && job.kind === 'page') {
+    calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'sitemap', SEARCH1_API, '/sitemap', auth.search1, { method: 'POST', body: { url: urlsOf(job.urls)[0] } }, 30000, jsonKeep));
+  } else if (name === 'search1-ask' && job.kind === 'question') {
+    calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'ask', SEARCH1_API, '/ask', auth.search1, { method: 'POST', body: { query: text(job.query, 2000, 'query') } }, 30000, jsonKeep));
+  } else if (name === 'search1-search' && job.kind === 'search') {
+    calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'search', SEARCH1_API, '/search', auth.search1, { method: 'POST', body: searchBody(job, 'google') }, 30000, jsonKeep));
+  } else if (name === 'search1-news' && job.kind === 'news') {
+    for (const outlet of SEARCH1_NEWS_OUTLETS) calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'news', SEARCH1_API, '/news', auth.search1, { method: 'POST', body: searchBody(job, outlet.id) }, 30000, json => keepNews(json, outlet.outlet, outlet.id)));
+  } else throw new RuntimeFailure('invalid_arguments', `${name} does not match the supplied base job.`, 400);
+  return outcome(calls, []);
+}

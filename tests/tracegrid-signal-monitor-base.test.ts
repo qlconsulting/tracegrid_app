@@ -2,17 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appleMusicId, readAppleMusic, runSignalMonitorBase, SIGNAL_MONITOR_AGENT_ID, SOCIAL_CRAWL_POST_LISTS, type SignalTransport } from '../lib/tracegrid/agents/signal-monitor-base';
 
-test('creator insights and scrape creators stay the registered MCP connections', async () => {
+test('creator insights stays unset and scrape creators base calls are direct', async () => {
   const result = await runSignalMonitorBase({ mcpToolIds: ['tool-mcp-a'] });
   assert.equal(result.agentId, SIGNAL_MONITOR_AGENT_ID);
   assert.equal(result.followOn, true);
-  assert.deepEqual(result.slots.map(slot => [slot.name, slot.endpoint, slot.authAlias]), [
-    ['creator insights', 'https://api.creatorinsights.in/mcp', 'CREATOR_INSIGHTS_API_KEY'],
+  assert.equal(result.slots[0].defined, false);
+  assert.equal(result.slots[0].name, 'creator insights');
+  assert.deepEqual(result.slots.slice(1).map(slot => [slot.name, slot.endpoint, slot.authAlias]), [
     ['social crawl', 'https://www.socialcrawl.dev', 'SOCIALCRAWL_API_KEY'],
-    ['scrape creators', 'https://api.scrapecreators.com/mcp', 'SCRAPE_CREATORS_API_KEY'],
+    ['scrape creators', 'https://api.scrapecreators.com', 'SCRAPE_CREATORS_API_KEY'],
   ]);
-  assert.equal(result.slots[0].authHeader, 'Authorization');
   assert.equal(result.slots[2].authHeader, 'x-api-key');
+  assert.deepEqual(result.mcpToolIds, ['tool-mcp-a']);
   assert.equal(result.calls.length, 0);
 });
 
