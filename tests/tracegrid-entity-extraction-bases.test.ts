@@ -4,7 +4,7 @@ import { callEntityBase, fanTracetifyCalls } from '../lib/tracegrid/agents/entit
 import { LEADOCEAN_PLAN, leadOceanBasePaths, resetLeadOceanBudget } from '../lib/tracegrid/agents/leadocean-base';
 import { MIROMIRO_PLAN, MIROMIRO_SHAPES, callMiroMiro, miroMiroBudget, noteMiroMiroResponse, resetMiroMiroBudget } from '../lib/tracegrid/agents/miromiro-extraction';
 import { TRACETIFY_PLAN, resetTracetifyBudget } from '../lib/tracegrid/agents/tracetify-tools';
-import { providerDefinition } from '../lib/tracegrid/provider-catalog';
+import { directProviderAuth, providerDefinition, selectProviderTools } from '../lib/tracegrid/provider-catalog';
 
 const key = 'fixture-leadocean-key';
 
@@ -66,4 +66,31 @@ test('MiroMiro is nine GETs with the Tier 4 pool, and a live quota wins', async 
   assert.equal(MIROMIRO_PLAN.freeDeveloperCredits, 0);
   assert.equal(MIROMIRO_SHAPES.length, 9);
   noteMiroMiroResponse({ body: { topUpUrl: 'https://miromiro.app/billing' } });
+});
+
+test('Entity Discovery pre-registers CreatorLookup search_creators only', async () => {
+  const provider = providerDefinition('creatorlookup-mcp');
+  assert.equal(provider?.endpoint, 'https://creatorlookup.com/mcp');
+  assert.deepEqual(provider?.agentIds, ['a5']);
+  assert.deepEqual(provider?.allowedRemoteNames, ['search_creators']);
+  assert.equal(provider?.credentialKey, 'CREATORLOOKUP_API_KEY');
+  assert.deepEqual(directProviderAuth('creatorlookup-mcp'), { alias: 'CREATORLOOKUP_API_KEY', header: 'Authorization' });
+  const seen: { name: string; arguments: Record<string, unknown> }[] = [];
+  const client = { async callTool(call: { name: string; arguments: Record<string, unknown> }) { seen.push(call); return { ok: true }; } };
+  const filters = { kept: 'caller-supplied' };
+  const ran = await callEntityBase({ agentId: 'a5', creatorLookup: { arguments: filters, client } });
+  assert.equal(ran.kind, 'creatorlookup');
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].name, 'search_creators');
+  assert.deepEqual(seen[0].arguments, filters);
+  assert.equal(JSON.stringify(ran).includes('CREATORLOOKUP_API_KEY'), false);
+  await assert.rejects(callEntityBase({ agentId: 'a7', creatorLookup: { arguments: filters, client } }), /CreatorLookup/);
+  await assert.rejects(callEntityBase({ agentId: 'a5', leadOcean: { path: '/v1/people/search', apiKey: key, transport: async () => ({ status: 200, headers: {}, body: {} }) }, creatorLookup: { arguments: filters, client } }), /one entity base call/);
+  for (const name of ['run_export', 'list_search_history', 'get_history_data', 'get_credit_balance']) {
+    await assert.rejects(callEntityBase({ agentId: 'a5', creatorLookup: { name, arguments: filters, client } }), { status: 409 });
+  }
+  await assert.rejects(callEntityBase({ agentId: 'a5', creatorLookup: { arguments: { api_key: 'fixture-creatorlookup-key' }, client } }), { status: 400 });
+  const discovered = ['search_creators', 'run_export', 'list_search_history', 'get_history_data', 'get_credit_balance'].map(remoteName => ({ remoteName, title: remoteName, effect: 'unknown' as const, approvedForHarmlessTest: false }));
+  assert.deepEqual(selectProviderTools('creatorlookup-mcp', discovered, true).map(tool => tool.remoteName), ['search_creators']);
+  assert.equal(seen.length, 1);
 });
