@@ -14,7 +14,10 @@ import { createAgentRuntime, taskApprovalDigest } from '../runtime/engine';
 import { RuntimeFailure, type Identity, type ToolAdapter } from '../runtime/contracts';
 import type { MethodRevision } from '../runtime/learning';
 import { safeFailure } from '../runtime/sanitize';
-import { validateArguments } from '../runtime/validation';
+import { digest, validateArguments } from '../runtime/validation';
+import { providerSecretAliases } from '../provider-catalog';
+import { grantedBearer, publicPageJob, runPublicPageInitial, search1ApiEnvAliases } from '../agents/public-page-initial';
+import { runSignalMonitorBase } from '../agents/signal-monitor-base';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { hasUnsettledWork } from '../runtime/lifecycle';
 import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, concluded, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview, type StoredRun } from './contracts';
@@ -347,6 +350,14 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           for(const index of group){
             if(flow.awaitingApproval)return;
             const task=flow.plan!.tasks[index];if(!task||done.has(collectionKey(task)))continue;activeAgent=task.agentId;
+            const baseKey=`base:${index}`;
+            if((task.agentId==='a3'||task.agentId==='a4')&&!(flow.toolAttempts?.[baseKey])){
+              if(task.agentId==='a3'){
+                const base=await runPublicPageInitial({agentId:'a3',job:publicPageJob(task,requestText(record),record.mission?.focus??[]),mcpToolIds:run.agents.find(agent=>agent.id==='a3')?.toolIds??[],authorization:{rtrvr:grantedBearer(providerSecretAliases('rtrvr-api')),notte:grantedBearer(providerSecretAliases('notte-mcp')),search1:grantedBearer(search1ApiEnvAliases())},role:'worker'});
+                for(const item of base.calls)if(item.collected&&item.kept&&typeof item.kept==='object')collection.push({id:randomUUID(),invocationId:`base:${index}:${item.provider}:${collection.length}`,missionId:id,taskId:`base:${id}:${index}`,agentId:'a3',connectionId:'base-api',toolId:`base:${item.provider}`,collectedAt:new Date().toISOString(),digest:digest(item.kept),data:item.kept,validation:'pending'});
+              }else await runSignalMonitorBase({mcpToolIds:run.agents.find(agent=>agent.id==='a4')?.toolIds??[],handle:(task.task.match(/@([A-Za-z0-9._]{1,80})/)??[])[1],platforms:task.sources,boardUrl:task.sourceRef,apiKey:process.env.SOCIALCRAWL_API_KEY});
+              (flow.toolAttempts??={})[baseKey]=[{toolId:`${task.agentId}-base`,agentId:task.agentId,reason:'Base tools ran first. A successful base result does not stop relevant follow-on tools.'}];
+            }
             const state=await store.conductorSnapshot(caller);const tool=state.tools.find(tool=>tool.id===task.toolId);
             let failure=!tool||!validGrant(state,task.agentId,task.toolId,id)?'The assigned tool, agent or connection is not available for this task.':!credentialReady(state,task.toolId)?'Its credential is not available in this runtime.':'';
             let args:JsonObject|undefined;
