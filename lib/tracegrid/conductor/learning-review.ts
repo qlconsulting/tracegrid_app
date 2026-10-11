@@ -6,11 +6,13 @@ import { digest } from '../runtime/validation';
 import { RuntimeFailure } from '../runtime/contracts';
 import { safeFailure } from '../runtime/sanitize';
 import { contradictionMethodNoteForMission } from '../intelligence/contradiction-learning';
+import { developmentBlankSlateActive } from '../governance/development-slate';
 import { ownedRun } from './store';
 import { withAgentLearningScope } from './scope';
 import type { Caller, StoredRun } from './contracts';
 export type BroadLearningReview={id:string;planDigest:string;scope:'all-agents';afterMission?:true;status:'running'|'completed'|'failed'|'cancelled';startedAt:string;expiresAt:string;finishedAt?:string;successCount?:number;failureCount?:number;repositoryDigest?:string;contradictionNote?:string;outcomes?:{success:LearningEntry[];failure:LearningEntry[]};error?:string;previous?:{id:string;planDigest:string;status:string;startedAt:string;finishedAt?:string;error?:string}[]};
 export function broadLearningStatus(record:StoredRun){
+ if(developmentBlankSlateActive())return {status:'legacy' as const};
  const review=record.learningReview;if(!review&&!record.workflow?.learningPolicy)return {status:'legacy' as const};if(!review||!review.afterMission&&record.workflow?.learningPolicy)return {status:record.lifecycle?.ended?'pending' as const:'deferred' as const};
  const {outcomes:_outcomes,previous:_history,contradictionNote:_note,...status}=review;return {...status,status:review.status==='running'&&Date.now()>=Date.parse(review.expiresAt)?'indeterminate' as const:review.status};
 }
@@ -19,12 +21,14 @@ type LearningRunner={conductorRecord(caller:Caller,id:string):Promise<StoredRun>
 /** Every mission run ends with learning for all agents. A request handler passes `afterReply` so the review is claimed before its reply and does its work after it.
  * Without it, as in the background runner, learning runs after the mission's final saved step. The mission result is already saved, so a learning failure stays on its review for an explicit retry. */
 export async function learnAfterMission(store:LearningRunner,caller:Caller,id:string,afterReply?:Defer){
+ if(developmentBlankSlateActive())return;
  try{if((await store.conductorRecord(caller,id)).lifecycle?.ended)await store.conductorReviewLearning(caller,id,false,afterReply);}catch{/* The saved mission is unchanged; Retry learning runs it again. */}
 }
 /** Learning for all agents after the mission ends: the mission's pending outcomes are saved, then every agent's tables are read once.
  * A failed save or read is recorded for an explicit retry. It never changes the saved mission result, dispatches work or retries automatically. */
 export function createConductorLearningStore(journal:Journal,atomic:AtomicStore,repository:()=>LearningRepository,saveOutcomes:(subject:string,missionId:string)=>Promise<void>){return {
  async conductorReviewLearning(caller:Caller,missionId:string,retry=false,defer?:Defer){
+  if(developmentBlankSlateActive())return {id:'development-blank-slate',planDigest:'',scope:'all-agents' as const,afterMission:true as const,status:'completed' as const,startedAt:new Date().toISOString(),successCount:0,failureCount:0};
   const claim=await atomic<{acquired:boolean;review:BroadLearningReview}>('conductor-learning-reserved',state=>{
    const record=ownedRun(state,caller,missionId);if(!record.lifecycle?.ended)throw new RuntimeFailure('approval_required',POST_MISSION_LEARNING,409);
    const previous=record.learningReview,expired=previous?.status==='running'&&Date.now()>=Date.parse(previous.expiresAt);

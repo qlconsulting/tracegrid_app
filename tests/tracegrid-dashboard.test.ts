@@ -29,8 +29,27 @@ test('other runs, intake retrieval, failed calls and mismatched evidence provena
  completion.evidence[0].agentId='different-agent';assert.equal(dashboardSnapshot(state,actor,[completion],now).mapSignals.length,0);
  state.tasks[0].purpose='source-retrieval';assert.equal(dashboardSnapshot(state,actor,[completion],now).mission?.metrics[3].value,'0');
 });
-test('unlocated evidence remains counted; malformed, inferred and out-of-range locations are not plotted',()=>{
- for(const data of [{location:{lat:'49.2',lng:'-123.1'},url:'https://example.org'},{location:{lat:91,lng:0},url:'https://example.org'},{location:{lat:0,lng:Infinity},url:'https://example.org'},{location:{lat:null,lng:null},url:'https://example.org'},{location:{lat:49,lng:-123},url:'javascript:alert(1)'},{location:{lat:49,lng:-123},url:'https://user:password@example.org'},{region:'Vancouver',url:'https://example.org'},{location:{lat:49,lng:-123}}]){const {actor,state,completion}=fixture();completion.evidence[0].data=data;const r=dashboardSnapshot(state,actor,[completion],now);assert.equal(r.mapSignals.length,0);assert.equal(r.alerts.unmappedEvidence,1);assert.equal(r.mission?.metrics[1].value,'1');}
+test('unlocated evidence remains counted; malformed and out-of-range locations are not plotted',()=>{
+ for(const data of [{location:{lat:'49.2',lng:'-123.1'},url:'https://example.org'},{location:{lat:91,lng:0},url:'https://example.org'},{location:{lat:0,lng:Infinity},url:'https://example.org'},{location:{lat:null,lng:null},url:'https://example.org'},{location:{lat:49,lng:-123},url:'javascript:alert(1)'},{location:{lat:49,lng:-123},url:'https://user:password@example.org'},{location:{lat:49,lng:-123}},{query:{country:'us'},web:{results:[{title:'Market roundup',url:'https://example.org/markets'}]}}]){const {actor,state,completion}=fixture();completion.evidence[0].data=data;const r=dashboardSnapshot(state,actor,[completion],now);assert.equal(r.mapSignals.length,0);assert.equal(r.alerts.unmappedEvidence,1);assert.equal(r.mission?.metrics[1].value,'1');}
+});
+test('a named place or catalog outlet on the source is plotted, and the feed names that source',()=>{
+ const {actor,state,completion}=fixture();
+ completion.evidence[0].data={region:'Vancouver',url:'https://example.org/ferry'};
+ let r=dashboardSnapshot(state,actor,[completion],now);
+ assert.equal(r.mapSignals.length,1);assert.equal(r.mapSignals[0].lat,49.28);assert.equal(r.alerts.unmappedEvidence,0);
+ assert.match(r.feedEvents.find(item=>item.kind==='evidence')?.label??'',/example\.org/);
+ completion.evidence[0].data={query:{country:'us'},web:{results:[{title:'The Kyiv Independent — News from Ukraine',url:'https://kyivindependent.com/story',profile:{name:'The Kyiv Independent'}}]}};
+ r=dashboardSnapshot(state,actor,[completion],now);
+ assert.equal(r.mapSignals.length,1);assert.equal(r.mapSignals[0].lat,50.45);assert.match(r.mapSignals[0].label,/Kyiv Independent/);
+ assert.match(r.feedEvents.find(item=>item.kind==='evidence')?.label??'',/Kyiv Independent/);
+ assert.equal(r.mission?.metrics[3].trend,'0 in this step');
+});
+test('running means the current step, and earlier unfinished records stay separate',()=>{
+ const {actor,state,completion}=fixture();
+ state.invocations[0].status='running';state.invocations[0].startedAt='2026-09-29T15:00:00Z';state.invocations[0].finishedAt=null;
+ state.conductorRuns![0].workflow!.activeCommand={id:'command-live',until:'2099-09-30T00:00:00Z',startedAt:'2026-09-29T15:20:00Z'};
+ const trend=dashboardSnapshot(state,actor,[completion],now).mission?.metrics[3].trend;
+ assert.equal(trend,'0 in this step · 1 unfinished earlier');
 });
 test('chart only counts timestamped evidence within its UTC window',()=>{
  const {actor,state,completion}=fixture();for(const timestamp of ['2026-09-20T01:00:00Z','2026-10-01T01:00:00Z','invalid']){completion.evidence[0].collectedAt=timestamp;assert.equal(dashboardSnapshot(state,actor,[completion],now).collected24h,0);}

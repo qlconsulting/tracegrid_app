@@ -32,6 +32,8 @@ test('the same snapshot always routes to the same destinations', () => {
   assert.equal(recordsFor(first, 'live-feed').some(item => item.agentId === 'a3' && item.kind === 'collection-return'), true);
   assert.equal(recordsFor(first, 'agents.failures')[0]?.summary, 'The reader timed out.');
   assert.equal(entityGraph(first).nodes.some(node => node.name === 'Kyiv Independent'), true);
+  const hosted = routeConductor({ run, evidence: [{ ...evidence[1], id: 'e4', digest: 'page', data: { web: { results: [{ title: 'Desk', url: 'https://kyivindependent.com/story', profile: { name: 'The Kyiv Independent' } }] } } }], invocations: [] });
+  assert.equal(entityGraph(hosted).nodes.some(node => node.name === 'The Kyiv Independent'), true);
   assert.equal(coverageRows(first)[0]?.status, 'Gap');
   assert.equal(meanField(recordsFor(first, 'dashboard.confidence'), 'confidence'), 25);
   assert.equal(agentPosture(first, 'a3').task, 'Read the named public outlet.');

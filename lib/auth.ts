@@ -7,6 +7,7 @@ import { createPreviewSessionToken, findPreviewAdministrator, readPreviewSession
 import { DIRECTORY_ACCESS_DENIED, findEnabledListedUser, sessionMatchesListedUser } from "./tracegrid/runtime/listed-user";
 
 import { WORKSPACE_SESSION_COOKIE, WORKSPACE_SESSION_EMBEDDED_COOKIE, newWorkspaceSessionNonce, workspaceSessionKey } from './tracegrid/workspace-session';
+import { blankDevelopmentMissionHistory } from './tracegrid/runtime/development-mission-history';
 
 const SESSION_COOKIE = "app_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
@@ -68,6 +69,7 @@ export async function verifyCode(
     const cookieStore = await cookies();
     await beginWorkspaceSession(cookieStore, embedded);
     cookieStore.set(SESSION_COOKIE, data.token, sessionCookieOptions(embedded));
+    await blankDevelopmentMissionHistory();
     return { success: true };
   } catch (err) {
     await destroySession();
@@ -124,6 +126,7 @@ export async function exchangeOAuthCode(
     const cookieStore = await cookies();
     await beginWorkspaceSession(cookieStore, embedded);
     cookieStore.set(SESSION_COOKIE, data.token, sessionCookieOptions(embedded));
+    await blankDevelopmentMissionHistory();
     return { success: true };
   } catch (err) {
     await destroySession();
@@ -149,6 +152,7 @@ export async function setSessionFromToken(token: string, embedded = false): Prom
   const cookieStore = await cookies();
   await beginWorkspaceSession(cookieStore, embedded);
   cookieStore.set(SESSION_COOKIE, token, sessionCookieOptions(embedded));
+  await blankDevelopmentMissionHistory();
 }
 
 async function listedSession(token: string, reported?: { id: string; email: string }): Promise<AuthUser | null> {
@@ -217,6 +221,7 @@ export async function startDeveloperPreviewSession(embedded = false): Promise<vo
   const cookieStore = await cookies();
   await beginWorkspaceSession(cookieStore, embedded, true);
   cookieStore.set(embedded ? PREVIEW_SESSION_EMBEDDED_COOKIE : PREVIEW_SESSION_COOKIE, token, { ...sessionCookieOptions(embedded), maxAge: PREVIEW_SESSION_MAX_AGE });
+  await blankDevelopmentMissionHistory();
 }
 
 // ── Session Management ──────────────────────────────────────────

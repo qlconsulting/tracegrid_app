@@ -1,5 +1,7 @@
 'use client';
 import { MissionQuestions } from './MissionQuestions';
+import { PlanRefinements } from './PlanRefinements';
+import { pendingPlanDiscussion } from '@/lib/tracegrid/conductor/plan-discussion-state';
 import { agentConcept } from '@/lib/tracegrid/conductor/plan-brief';
 import { ConductorConfiguration } from './ConductorConfiguration';
 import { MissionPreparationProgress } from './MissionPreparationProgress';
@@ -20,7 +22,7 @@ const panel='rounded-xl border border-slate-800 bg-slate-950/30 p-5';
 // The server continues preparation; the page offers to continue it only when saved progress has not moved for this long.
 const PREPARATION_STALL_MS=90000;
 export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Mission intake'}:{runId:string;autoStart?:boolean;onClose:()=>void;closeLabel?:string}) {
-  const [view,setView]=useState<MissionView|null>(null);const [error,setError]=useState('');const [driving,setDriving]=useState(false);
+  const [view,setView]=useState<MissionView|null>(null);const [error,setError]=useState('');const [driving,setDriving]=useState(false);const [clarification,setClarification]=useState('');
   const [closure,setClosure]=useState(''),[closureStatus,setClosureStatus]=useState<'blocked'|'conditional'|'escalated'>('escalated');
   const [checkedAt,setCheckedAt]=useState(0);const stalledSince=view&&checkedAt-Date.parse(view.run.updatedAt)>=PREPARATION_STALL_MS?view.run.updatedAt:null;
   const alive=useRef(true);const running=useRef(false);const stopRequested=useRef(false);const started=useRef(false);const notified=useRef(false);
@@ -52,6 +54,30 @@ export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Missio
   },[refresh,driving,view?.execution]);
   useEffect(()=>{if(autoStart&&!started.current){started.current=true;void refresh().catch(()=>undefined);}},[autoStart,refresh]);
   useEffect(()=>{if(view?.lifecycle?.workspaceResetAt){window.dispatchEvent(new Event('tracegrid-workspace-updated'));window.dispatchEvent(new Event('tracegrid-runtime-updated'));}},[view?.lifecycle?.workspaceResetAt]);
+  async function acceptPlan(){
+    if(!view?.planReview||view.planReview.accepted||running.current)return;setDriving(true);setError('');
+    try{accept(await missionCommand({action:'accept-plan',runId,commandId:crypto.randomUUID(),revision:view.planReview.revision,digest:view.planReview.digest,accepted:true}));window.dispatchEvent(new Event('tracegrid-runtime-updated'));}
+    catch(failure){setError(failure instanceof Error?failure.message:'Plan acceptance could not be confirmed.');}
+    finally{setDriving(false);}
+  }
+  async function approveRefinement(refinementId:string){
+    if(!view?.planReview?.accepted||running.current)return;setDriving(true);setError('');
+    try{accept(await missionCommand({action:'approve-refinement',runId,commandId:crypto.randomUUID(),refinementId}));}
+    catch(failure){setError(failure instanceof Error?failure.message:'The refinement could not be applied.');}
+    finally{setDriving(false);}
+  }
+  async function clarifyPlan(){
+    if(!view?.planReview?.accepted||running.current||clarification.trim().length<1)return;setDriving(true);setError('');
+    try{accept(await missionCommand({action:'clarify-plan',runId,commandId:crypto.randomUUID(),message:clarification.trim()}));setClarification('');}
+    catch(failure){setError(failure instanceof Error?failure.message:'The scope clarification could not be applied.');}
+    finally{setDriving(false);}
+  }
+  async function ignoreRefinements(){
+    if(!view?.planReview?.accepted||running.current)return;setDriving(true);setError('');
+    try{accept(await missionCommand({action:'ignore-refinements',runId,commandId:crypto.randomUUID()}));}
+    catch(failure){setError(failure instanceof Error?failure.message:'The gaps could not be left disclosed.');}
+    finally{setDriving(false);}
+  }
   async function retryLearning(){if(running.current)return;setDriving(true);setError('');try{accept(await missionCommand({action:'review-learning',runId}));await drive();}catch(failure){setError(failure instanceof Error?failure.message:'Learning review could not be confirmed.');}finally{setDriving(false);}}
   async function approve() {
     if(!view?.approval||running.current)return;setDriving(true);setError('');
@@ -91,7 +117,8 @@ export function MissionConsole({runId,autoStart=false,onClose,closeLabel='Missio
     </div>
     {view.planReview?.accepted&&<MissionQuestions view={view} onSaved={accept}/>}
     {view.execution==='cancelling'&&<p role="status" className="rounded-lg border border-amber-500/30 p-4 text-sm leading-6 text-amber-200">Cancellation is saved. No further execution steps will start. The current step must save its outcome before this mission closes. If an operation was interrupted, use the reconciliation controls when its outcome is known. Evidence and history will be retained.</p>}
-    {view.execution==='plan-review'&&<div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-5"><h2 className="font-medium text-white">Your collection plan is ready for review</h2><p className="mt-2 text-sm leading-6 text-slate-300">Review the proposed tasks, sources and gaps with the Mission Conductor on Collection. Execution waits for your explicit acceptance.</p><Link href="/planner" className="mt-3 inline-flex rounded-lg bg-violet-600 px-4 py-2 text-sm text-white">Review plan on Collection</Link></div>}
+    {view.execution==='plan-review'&&view.planReview&&!view.planReview.accepted&&<section aria-label="Collection plan" className="space-y-4 rounded-xl border border-violet-500/30 bg-violet-500/5 p-5"><h2 className="font-medium text-white">Collection plan</h2><p className="text-sm leading-6 text-slate-300">Tasks, sources, and collectors are in this plan. Accept it once. Chat cannot approve it, and collection waits for that acceptance.</p><p className="text-sm text-violet-200">{view.brief?.collectionPlan}</p><div className="grid gap-3 sm:grid-cols-2">{(view.brief?.tasking??[]).map(task=><div key={task.agentId} className="rounded-lg border border-slate-800 bg-slate-950/40 p-4"><h3 className="text-sm text-white">{task.collector}</h3><p className="mt-2 text-xs leading-5 text-slate-300">{task.purpose}</p><p className="mt-2 text-xs leading-5 text-slate-500">{task.sources.join(' · ')}</p></div>)}</div><PlanRefinements refinements={view.refinements??[]} decisions={view.gapDecisions??[]} accepted={false} disabled={driving} clarification={clarification} onClarification={setClarification} onApprove={id=>void approveRefinement(id)} onClarify={()=>void clarifyPlan()} onIgnore={()=>void ignoreRefinements()} inputId="mission-plan-clarification"/><button onClick={()=>void acceptPlan()} disabled={driving||Boolean(pendingPlanDiscussion(view.planReview))||!view.planReview.plan.tasks.length||Boolean(view.planReview.plan.blockers.length)} className="rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-40">Accept plan and begin execution</button><p className="text-xs text-slate-500">Only the signed-in mission owner can accept. <Link href="/planner" className="text-violet-300">Discuss this plan on Collection</Link></p></section>}
+    {view.planReview?.accepted&&<PlanRefinements refinements={view.refinements??[]} decisions={view.gapDecisions??[]} accepted disabled={driving} clarification={clarification} onClarification={setClarification} onApprove={id=>void approveRefinement(id)} onClarify={()=>void clarifyPlan()} onIgnore={()=>void ignoreRefinements()} inputId="mission-plan-clarification"/>}
     {view.canResumeDefinitions&&<p className="text-sm text-slate-300">Your accepted plan is saved. Specialist generation stopped before dispatch. Recovery verifies agent readiness and current access, then resumes this mission without repeating intake or planning.</p>}
     {view.canResumePreparation&&<p role="status" className="text-sm text-slate-300">Your intake, Conductor foundation and planning context are saved. The Planning Agent has not started. Resume prepares it for this mission; collection still waits for your plan acceptance.</p>}
     {view.canResumePlanning&&<p className="text-sm text-slate-300">The Planning Agent’s definition and draft are saved. The Conductor’s request did not start. Resume continues from those saved results without generating them again.</p>}

@@ -5,7 +5,8 @@ import { digest } from '../runtime/validation';
 import { traceGridCaller } from './auth';
 import { finishRequestedCancellation } from './cancellation';
 import { ownedRun as savedOwnedRun, validGrant } from './store';
-import { assertNoCollection, assertReviewVersion, newPlanReview, reviewForRecord, reviewToolBindings, validateReviewPlan } from './plan-review';
+import { applyClarification, applyRefinement, collectionRefinements } from './gap-refinements';
+import { acceptedPlan, assertNoCollection, assertReviewVersion, newPlanReview, planReviewDigest, planScopeDigest, reviewForRecord, reviewToolBindings, validateReviewPlan } from './plan-review';
 import type { Caller, MissionPlan, PlanDiscussionResolution } from './contracts';
 import { pendingPlanDiscussion } from './plan-discussion-state';
 import { withOwnerRequirements } from './plan-requirements';
@@ -82,10 +83,109 @@ export function createHumanPlanStore(atomic:AtomicStore) {
           review.pending={kind:resolution.action==='failed'?'generation-failed':'clarification',commandId,request,message:message.slice(0,4000)};
         }
         review.messages.push({commandId,role:'conductor',text:message.slice(0,4000),at:now,revision:review.revision});flow.review=review;flow.plan=structuredClone(review.plan);flow.activeCommand=undefined;flow.reviewCommands![commandId].status='completed';
-        record.run.status='planning';record.run.updatedAt=now;record.run.stages=record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:review.pending?'Your requested change is awaiting resolution in the plan conversation.':`Plan version ${review.revision} is waiting for explicit owner acceptance on the Collection page.`}:stage);
+        record.run.status='planning';record.run.updatedAt=now;record.run.stages=record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:review.pending?'Your requested change is awaiting resolution in the plan conversation.':`Plan version ${review.revision} is waiting for explicit owner plan acceptance.`}:stage);
         finishRequestedCancellation(state,record);
         return {value:record};
       });
     },
+    async conductorApproveRefinement(caller:Caller,id:string,commandId:string,refinementId:string,actor:Identity) {
+      owner(caller,actor);const bound=digest({action:'approve-refinement',id,refinementId});
+      return atomic('conductor-approve-refinement',state=>{
+        const record=ownedRun(state,caller,id),flow=record.workflow!;
+        const prior=flow.reviewCommands?.[commandId];
+        if(prior){if(prior.digest!==bound)throw new RuntimeFailure('invalid_arguments','This plan command ID belongs to different inputs.',409);return {changed:false,value:record};}
+        const review=requireAcceptedReview(record);commandRoom(flow.commands,flow.activeCommand);
+        const refinement=collectionRefinements(review.plan,record.input.missionRequest.searchScope).find(item=>item.id===refinementId);
+        if(!refinement)throw new RuntimeFailure('invalid_arguments','That refinement is not on the current plan.',409);
+        if(flow.commands.includes(commandId))throw new RuntimeFailure('invalid_arguments','This command ID is already in use.',409);
+        const started=collectionStarted(state,record);
+        review.plan=started?noteOnly(review.plan,`Refinement applied: ${refinement.proposal} Collection already started, so existing external operations were not replayed.`):checkedPlan(state,record,applyRefinement(review.plan,refinement,record.input.missionRequest.searchScope));
+        publishPlan(state,record,review);rememberDecision(flow,[refinementId],'approved',refinement.proposal);
+        (flow.reviewCommands??={})[commandId]={digest:bound,status:'completed'};flow.commands.push(commandId);flow.awaitingPlanApproval=false;
+        record.run.updatedAt=new Date().toISOString();
+        return {value:record};
+      });
+    },
+    async conductorIgnoreRefinements(caller:Caller,id:string,commandId:string,actor:Identity) {
+      owner(caller,actor);const bound=digest({action:'ignore-refinements',id});
+      return atomic('conductor-ignore-refinements',state=>{
+        const record=ownedRun(state,caller,id),flow=record.workflow!;
+        const prior=flow.reviewCommands?.[commandId];
+        if(prior){if(prior.digest!==bound)throw new RuntimeFailure('invalid_arguments','This plan command ID belongs to different inputs.',409);return {changed:false,value:record};}
+        const review=requireAcceptedReview(record);commandRoom(flow.commands,flow.activeCommand);
+        if(flow.commands.includes(commandId))throw new RuntimeFailure('invalid_arguments','This command ID is already in use.',409);
+        const open=collectionRefinements(review.plan,record.input.missionRequest.searchScope).filter(item=>!(flow.gapDecisions??[]).some(decision=>decision.id===item.id)).map(item=>item.id);
+        rememberDecision(flow,open,'ignored');
+        (flow.reviewCommands??={})[commandId]={digest:bound,status:'completed'};flow.commands.push(commandId);flow.awaitingPlanApproval=false;
+        record.run.updatedAt=new Date().toISOString();
+        return {value:record};
+      });
+    },
+    async conductorClarifyPlan(caller:Caller,id:string,commandId:string,message:string,actor:Identity) {
+      owner(caller,actor);const bound=digest({action:'clarify-plan',id,message});
+      return atomic('conductor-clarify-plan',state=>{
+        const record=ownedRun(state,caller,id),flow=record.workflow!;
+        const prior=flow.reviewCommands?.[commandId];
+        if(prior){if(prior.digest!==bound)throw new RuntimeFailure('invalid_arguments','This plan command ID belongs to different inputs.',409);return {changed:false,value:record};}
+        const review=requireAcceptedReview(record);commandRoom(flow.commands,flow.activeCommand);
+        if(flow.commands.includes(commandId))throw new RuntimeFailure('invalid_arguments','This command ID is already in use.',409);
+        const previous=collectionRefinements(review.plan,record.input.missionRequest.searchScope).filter(item=>!(flow.gapDecisions??[]).some(decision=>decision.id===item.id)).map(item=>item.id);
+        const update=applyClarification(review.plan,record.input.missionRequest.searchScope,message,collectionStarted(state,record));
+        const savedScope=record.input.missionRequest.searchScope?structuredClone(record.input.missionRequest.searchScope):undefined;
+        const savedMissionScope=record.mission?.sourceScope?structuredClone(record.mission.sourceScope):undefined;
+        if(update.sources&&savedScope){
+          record.input.missionRequest.searchScope={...savedScope,mode:'selected',sources:update.sources};
+          if(record.mission)record.mission.sourceScope={mode:'selected',sources:[...update.sources],explicit:true};
+        }
+        let plan:MissionPlan;
+        try{plan=validateReviewPlan(record,update.plan,catalog(state));}
+        catch{
+          if(savedScope)record.input.missionRequest.searchScope=savedScope;
+          if(record.mission)record.mission.sourceScope=savedMissionScope;
+          const disclosed=noteOnly(review.plan,update.note);
+          try{plan=validateReviewPlan(record,disclosed,catalog(state));}catch{plan=review.plan;}
+        }
+        review.plan=plan;
+        publishPlan(state,record,review);
+        const open=collectionRefinements(review.plan,record.input.missionRequest.searchScope).filter(item=>!(flow.gapDecisions??[]).some(decision=>decision.id===item.id)).map(item=>item.id);
+        rememberDecision(flow,[...new Set([...previous,...open])],'clarified',message);
+        (flow.reviewCommands??={})[commandId]={digest:bound,status:'completed'};flow.commands.push(commandId);flow.awaitingPlanApproval=false;
+        record.run.updatedAt=new Date().toISOString();
+        return {value:record};
+      });
+    },
   };
+}
+
+function requireAcceptedReview(record:ReturnType<typeof ownedRun>) {
+  const review=record.workflow?.review;
+  if(!review||!acceptedPlan(record))throw new RuntimeFailure('approval_required','Accept the collection plan before a refinement. Chat cannot accept it.',409);
+  if(record.cancellation||record.lifecycle?.ended)throw new RuntimeFailure('permission_denied','This mission is no longer open for a plan change.',409);
+  return review;
+}
+function collectionStarted(state:RuntimeState,record:ReturnType<typeof ownedRun>) {
+  const id=record.run.id;
+  return Boolean(record.taskIds.length||record.toolGrants?.length||record.collection?.length||state.tasks.some(task=>task.missionId===id)||state.invocations.some(item=>item.missionId===id));
+}
+function noteOnly(plan:MissionPlan,note:string) {
+  const next=structuredClone(plan);const text=note.replace(/\s+/g,' ').trim().slice(0,2000);
+  if(text&&!next.gaps.includes(text)&&next.gaps.length<50)next.gaps.push(text);
+  return next;
+}
+function checkedPlan(state:RuntimeState,record:ReturnType<typeof ownedRun>,candidate:MissionPlan) {
+  const current=record.workflow!.review!.plan;
+  try{return validateReviewPlan(record,candidate,catalog(state));}
+  catch{try{return validateReviewPlan(record,current,catalog(state));}catch{return current;}}
+}
+function publishPlan(state:RuntimeState,record:ReturnType<typeof ownedRun>,review:NonNullable<ReturnType<typeof ownedRun>['workflow']>['review']) {
+  if(!review)return;
+  const flow=record.workflow!;
+  review.scopeDigest=planScopeDigest(record);review.digest=planReviewDigest(review);
+  if(review.accepted)review.accepted.digest=review.digest;
+  flow.plan=structuredClone(review.plan);flow.review=review;flow.awaitingPlanApproval=false;
+  if(record.mission){const mission=state.missions.find(item=>item.id===record.run.id);if(mission)mission.specification=structuredClone(record.mission);}
+}
+function rememberDecision(flow:NonNullable<ReturnType<typeof ownedRun>['workflow']>,ids:string[],decision:'approved'|'clarified'|'ignored',note?:string) {
+  const at=new Date().toISOString(),prior=(flow.gapDecisions??[]).filter(item=>!ids.includes(item.id));
+  flow.gapDecisions=[...prior,...ids.map(id=>({id,decision,...(note?{note:note.slice(0,500)}:{}),at}))];
 }

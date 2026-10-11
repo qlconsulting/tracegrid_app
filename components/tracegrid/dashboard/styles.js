@@ -74,7 +74,7 @@ export const dashboardStyles = [
   // .mission-identity h1 strong
   "[&_.mission-identity_h1_strong]:[color:#b79af8]",
   // .mission-identity p
-  "[&_.mission-identity_p]:[color:var(--muted)] [&_.mission-identity_p]:[font-size:11px]",
+  "[&_.mission-identity_p]:[color:var(--muted)] [&_.mission-identity_p]:[font-size:11px] [&_.mission-identity_p]:[display:-webkit-box] [&_.mission-identity_p]:[-webkit-line-clamp:3] [&_.mission-identity_p]:[-webkit-box-orient:vertical] [&_.mission-identity_p]:[overflow:hidden]",
   // .button:hover
   "[&_.button:hover]:[transform:translateY(-1px)] [&_.button:hover]:[border-color:#6f4abd]",
   // .button.primary
@@ -213,14 +213,16 @@ export const dashboardStyles = [
   "[&_.date-filter_input]:[color:#c6c6d0] [&_.date-filter_input]:[border:0] [&_.date-filter_input]:[outline:0] [&_.date-filter_input]:[background:transparent] [&_.date-filter_input]:[color-scheme:dark] [&_.date-filter_input]:[font:9px_'JetBrains_Mono',monospace]",
   // .feed-table keeps column widths fixed while the 50 visible rows rotate.
   "[&_.feed-table]:[table-layout:fixed] [&_.feed-table]:[width:100%] [&_.feed-table]:[border-collapse:collapse]",
-  "[&_.feed-col-task]:[width:27.5%] [&_.feed-col-time]:[width:22.5%] [&_.feed-col-result]:[width:25%] [&_.feed-col-action]:[width:25%]",
+  "[&_.feed-col-task]:[width:42%] [&_.feed-col-time]:[width:20%] [&_.feed-col-result]:[width:20%] [&_.feed-col-action]:[width:18%]",
   // .feed-head
   "[&_.feed-head]:[color:#555565] [&_.feed-head]:[background:#0b0b10] [&_.feed-head]:[font:7px_'JetBrains_Mono',monospace] [&_.feed-head]:[text-transform:uppercase]",
   "[&_.feed-head_th]:[padding:8px_12px] [&_.feed-head_th]:[font-weight:500] [&_.feed-head_th]:[text-align:left]",
   // .feed-item
   "[&_.feed-item_td]:[padding:7px_12px] [&_.feed-item_td]:[border-top:1px_solid_#1e1e27] [&_.feed-item_td]:[vertical-align:middle] [&_.feed-item]:[min-height:49px]",
   // .feed-id i
-  "[&_.feed-id_i]:[width:4px] [&_.feed-id_i]:[height:22px] [&_.feed-id_i]:[border-radius:4px] [&_.feed-id_i]:[background:#5c36aa]",
+  "[&_.feed-id_i]:[width:4px] [&_.feed-id_i]:[height:22px] [&_.feed-id_i]:[flex:none] [&_.feed-id_i]:[border-radius:4px] [&_.feed-id_i]:[background:#5c36aa]",
+  "[&_.feed-id_b]:[min-width:0] [&_.feed-id_b]:[overflow-wrap:anywhere] [&_.feed-id_b]:[white-space:normal]",
+  "[&_.feed-item_td]:[max-width:0] [&_.feed-item_td]:[overflow:hidden]",
   // .feed-time b
   "[&_.feed-time_b]:[display:block] [&_.feed-time_b]:[color:#aaaab7] [&_.feed-time_b]:[font:8px_'JetBrains_Mono',monospace]",
   // .feed-time span
@@ -716,7 +718,7 @@ export const dashboardStyles = [
   // (max-width: 800px) / .mission-timeline-panel
   "[@container(max-width:_800px)]:[&_.mission-timeline-panel]:[height:auto]",
   // (max-width: 800px) / .feed-panel .feed-list
-  "[@container(max-width:_800px)]:[&_.feed-panel_.feed-list]:[flex:none] [@container(max-width:_800px)]:[&_.feed-panel_.feed-list]:[overflow-y:visible]",
+  "[@container(max-width:_800px)]:[&_.feed-panel_.feed-list]:[flex:none] [@container(max-width:_800px)]:[&_.feed-panel_.feed-list]:[max-height:520px] [@container(max-width:_800px)]:[&_.feed-panel_.feed-list]:[overflow-y:auto]",
   // (max-width: 800px) / .map-panel .globe-stage
   "[@container(max-width:_800px)]:[&_.map-panel_.globe-stage]:[flex:none] [@container(max-width:_800px)]:[&_.map-panel_.globe-stage]:[height:480px] [@container(max-width:_800px)]:[&_.map-panel_.globe-stage]:[min-height:480px]",
   // .empty-state
