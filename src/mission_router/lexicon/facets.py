@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 
-from .text import STOP_WORDS, analyze, singular, tokenize
+from .text import CLAUSE_VERBS, STOP_WORDS, analyze, singular, tokenize
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "routing"
 FACETS_PATH = DATA / "facets.json"
@@ -81,6 +81,9 @@ class FacetReader:
         self.today = today or date.today()
         self.spec = facets
         self.common = common | STOP_WORDS
+        # Clause verbs and negation-led terms for the negation scope; the router passes its own.
+        self.verbs: frozenset[str] = CLAUSE_VERBS
+        self.phrases: frozenset[tuple[str, ...]] = frozenset()
         self.platform_media = {platform: frozenset(media) for platform, media in facets.get("platformMedia", {}).items()}
         self.platform_capabilities = {platform: capability for capability, platforms in facets.get("platformCapabilities", {}).items() for platform in platforms}
         self.terms: dict[str, list[tuple[tuple[str, ...], str, str]]] = defaultdict(list)
@@ -236,7 +239,7 @@ class FacetReader:
         return min(span[0] for span in spans), max(span[1] for span in spans)
 
     def read(self, text: str) -> Facets:
-        tokens = analyze(text)
+        tokens = analyze(text, self.verbs, self.phrases)
         keys = [singular(token.text) for token in tokens]
         hits: dict[str, list[str]] = defaultdict(list)
         index = 0

@@ -57,7 +57,10 @@ def main(argv: list[str] | None = None) -> int:
         intake, router = Intake.from_mission(mission), Router.load()
         text = " . ".join([intake.wording(), *(value for _, value in intake.cues)])
         inferred = router.decide(intake).inferred
-        excluded = frozenset(word for target in inferred["searchTargets"] for word in build.tokenize(target["value"]))
+        # The mission's own names and places, as the owner entered them and as the facet reader found them, compared the
+        # way the learner keys words (singular).
+        values = [target["value"] for target in inferred["searchTargets"]] + [value for _, value in intake.targets]
+        excluded = frozenset(form for value in values for word in build.tokenize(value) for form in (word, build.singular(word)))
         try:
             result = record(str(mission.get("id") or args.mission.stem), args.subject, text, args.served.split(","), router.vocabulary | router.known,
                             source=args.source, excluded=excluded, validated=not args.unvalidated, context=args.context).__dict__

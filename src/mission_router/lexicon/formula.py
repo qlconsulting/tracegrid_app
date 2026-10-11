@@ -18,23 +18,33 @@ runs together add at most 2.4, and a capability only they support is never neede
 
 Actions work like VADER's boosters. An action verb in the imperative ("Pull the filings", "please monitor", "to
 translate") boosts the capability terms in the words after it by VADER's increment; an unambiguous verb names its
-capability outright ("transcribe"); and an object-driven verb with no capability term after it adds a weak default.
-A tactical task given as a command ("Assault the compound") and a doctrinal term that routes nothing ("target
-validation", "rules of engagement") keep the capability terms they cover from routing.
+capability outright ("transcribe"); and an object-driven verb with no capability term after it adds a weak default,
+once per capability however many such verbs there are. A tactical task given as a command, in any inflection
+("Assault the compound", "Interdicting smuggling"), keeps the capability terms in its object, up to the end of the
+clause, from routing, and the task verb itself never routes. A doctrinal term that routes nothing ("target
+validation", "rules of engagement", "search and rescue") claims its words, including a request verb inside it
+("WARNING ORDER"), and a verb whose object it is adds no default. A sentence that uses order structure (OPORD, phase
+line, commander's intent) is a military order: generated calibration vocabulary does not route inside it.
+
+A negation excludes a capability unless the wording asks for that capability again in the same sentence ("Pull the
+10-K but not the 10-Q") or in a later one; the latest instruction about a capability wins, so a later retraction
+("Change of plan: drop the dockets") removes what an earlier message asked for. Negated identifiers and hosts add
+nothing, and an address the deliverable is sent to is not a research target.
 """
 from __future__ import annotations
 
 import json
 import re
+from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
 from .build import GENERIC, GENERIC_VERBS, MODIFIERS, PLUMBING, PROFILES_PATH, Capability, LexiconEntry, load_actions, load_capabilities, load_doctrine, load_registry, read_lexicon
 from .facets import FacetReader, Facets
-from .identifiers import identifier_hits
+from .identifiers import identifier_hits, identifier_spans
 from .learning import OBSERVED_CAP, last_validated
-from .text import B_INCR, NEGATE, STOP_WORDS, analyze, correction, singular, stem_matches, tokenize, verb_forms
+from .text import B_INCR, CLAUSE_VERBS, NEGATE, NEGATION_STOPS, STOP_WORDS, analyze, correction, singular, stem_matches, tokenize, verb_forms
 
 THRESHOLD = 2.5
 CORROBORATION = 0.25
@@ -83,6 +93,15 @@ OBJECT_MARKERS = frozenset("""the a an all any enemy hostile opposing adversary 
 remaining suspected known on from at in along against into through across toward towards north south east west""".split())
 CLAUSE_WORDS = frozenset("and then but while also before after so or plus until once to".split())
 HOST = re.compile(r"(?i)(?<![\w@.-])(?:https?://)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})(?![\w-])")
+# Doctrine classes whose route-nothing terms mark a sentence as a military order (order structure, tactical tasks and
+# control measures, targeting steps, planning frameworks). Requirement containers (PIR, EEI) frame real asks instead.
+ORDER_CLASSES = frozenset({"structure", "maneuver", "targeting", "geography", "framework"})
+# Tactical tasks the doctrine review left ambiguous on purpose ("cover the summit", "screen the applicants").
+AMBIGUOUS_TASKS = frozenset({"cover", "screen"})
+# A deliverable's address: the verbs that send it, and the words that put an address in the owner's own hands.
+DELIVERY_VERBS = frozenset("send sent email e-mail mail forward deliver share submit return copy reply post upload notify route "
+                           "circulate distribute report".split())
+COMMAND_CUES = frozenset({"please", "pls", "and", "then", "also", "kindly", "just"})
 
 
 @dataclass(frozen=True)
@@ -153,11 +172,26 @@ class Evidence:
     facets: Facets | None = None
     # The part of ``capabilities`` that learned terms contributed.
     learned: dict[str, float] = field(default_factory=dict)
+    # The sentences (counted at . ; ! ?) where a capability was negated, and where strong evidence asked for it.
+    negated_in: dict[str, set[int]] = field(default_factory=dict)
+    affirmed_in: dict[str, set[int]] = field(default_factory=dict)
 
     def add(self, capability: str, value: float, learned: bool = False) -> None:
         self.capabilities[capability] = self.capabilities.get(capability, 0.0) + value
         if learned:
             self.learned[capability] = self.learned.get(capability, 0.0) + value
+
+    def negate(self, capability: str, unit: int) -> None:
+        self.negated_in.setdefault(capability, set()).add(unit)
+
+    def affirm(self, capability: str, unit: int) -> None:
+        self.affirmed_in.setdefault(capability, set()).add(unit)
+
+    def settle(self) -> None:
+        """A negation excludes its capability unless the same sentence or a later one asks for it: the latest
+        instruction about a capability wins, and a negation inside a sentence that asks for the capability narrows it."""
+        self.negated |= {capability for capability, units in self.negated_in.items()
+                         if max(units) > max(self.affirmed_in.get(capability, ()), default=-1)}
 
     def add_domain(self, domain: str, value: float) -> None:
         self.domains[domain] = self.domains.get(domain, 0.0) + value
@@ -198,15 +232,16 @@ def aligned(text: str, wording_words: set[str]) -> bool:
     return bool({word for word in tokenize(text) if len(word) >= 4 and word not in STOP_WORDS} & wording_words)
 
 
-def action_index(actions: dict) -> tuple[dict[str, list[tuple[tuple[str, ...], Action]]], frozenset[str], int]:
-    """Every inflected form of every action verb, longest phrase first, keyed by its first word."""
-    index: dict[str, list[tuple[tuple[str, ...], Action]]] = defaultdict(list)
+def action_index(actions: dict) -> tuple[dict[str, list[tuple[tuple[str, ...], Action, tuple[str, ...]]]], frozenset[str], int]:
+    """Every inflected form of every action verb, longest phrase first, keyed by its first word, with the verb's base
+    form so an inflected tactical task ("seizing", "raided") is recognized as the task."""
+    index: dict[str, list[tuple[tuple[str, ...], Action, tuple[str, ...]]]] = defaultdict(list)
     for name, spec in actions["classes"].items():
         action = Action(name, spec["role"], tuple(spec.get("implies", {}).items()), tuple(spec.get("default", {}).items()), tuple(spec.get("lanes", ())))
         for verb in spec["verbs"]:
             words = tokenize(verb)
             for form in verb_forms(words[0]):
-                index[form].append((tuple(words[1:]), action))
+                index[form].append((tuple(words[1:]), action, tuple(words)))
     for options in index.values():
         options.sort(key=lambda option: -len(option[0]))
     return index, frozenset(actions.get("cues", ())), int(actions.get("window", 5))
@@ -235,27 +270,54 @@ class Router:
         self.held = sorted({entry.term for entry in entries if entry.status == "observed" and (entry.capability, entry.term) not in learned})
         entries = [replace(entry, weight=learned[(entry.capability, entry.term)]) if entry.status == "observed" else entry
                    for entry in entries if entry.status != "observed" or (entry.capability, entry.term) in learned]
+        shields: set[tuple[str, ...]] = set()
         for entry in entries:
             weight = entry.weight * TERM_SCALE
             if weight:
                 words = tuple(entry.term.split())
                 excludes = weight > 0 and (entry.status in ("curated", "doctrine", "reviewed") or weight >= EXCLUDE_WEIGHT)
-                self.terms[words[0]].append((words, entry.capability, weight, excludes, entry.status == "observed"))
+                # Calibrated terms come from generated text that no person reviewed against doctrinal usage.
+                self.terms[words[0]].append((words, entry.capability, weight, excludes, entry.status == "observed", entry.status == "calibrated"))
+                split = tuple(entry.term.replace("-", " ").split())
+                if len(split) > 1 and split[0] in NEGATE:
+                    shields.add(split)
         for options in self.terms.values():
             options.sort(key=lambda option: -len(option[0]))
         self.actions, self.cues, self.window = action_index(actions) if actions else ({}, frozenset(), 0)
         classes = (actions or {"classes": {}})["classes"].values()
         self.blocking = frozenset(tuple(tokenize(verb)) for spec in classes for verb in spec.get("blocking", ()))
         self.blocking_nouns = frozenset(tuple(tokenize(verb)) for spec in classes for verb in spec.get("nouns", ()))
+        lemmas = frozenset(tokenize(verb)[0] for spec in (actions or {"classes": {}})["classes"].values() for verb in spec["verbs"] if tokenize(verb))
         # Doctrinal terms that route nothing (order structure, tactical tasks, targeting steps) claim their words, like
         # report formats do, so "target validation" never asks for validation and "rules of engagement" for engagement.
+        # A hyphenated term also matches unhyphenated ("no strike list"), and the verb-led core of a longer term routes
+        # nothing either ("search and rescue" in "combat search and rescue"). Order-structure terms mark an order.
         self.structure_phrases: dict[str, list[tuple[str, ...]]] = defaultdict(list)
+        self.order_phrases: set[tuple[str, ...]] = set()
+        self.order_words: set[str] = set()
+        doctrine_words: set[str] = set()
         for item in load_doctrine() if doctrine is None else doctrine:
-            if not item["capabilities"]:
-                for form in (item["term"], *item.get("aliases", ())):
-                    words = tuple(singular(word) for word in tokenize(form))
-                    if len(words) > 1:
-                        self.structure_phrases[words[0]].append(words)
+            for form in (item["term"], *item.get("aliases", ())):
+                for variant in dict.fromkeys((form, form.replace("-", " "))):
+                    words = tuple(singular(word) for word in tokenize(variant))
+                    doctrine_words.update(words)
+                    if len(words) > 1 and words[0] in NEGATE:
+                        shields.add(words)
+                    if item["capabilities"] or not words:
+                        continue
+                    order = item.get("class") in ORDER_CLASSES
+                    if len(words) == 1:
+                        if order and len(words[0]) >= 5:
+                            self.order_words.add(words[0])
+                        continue
+                    self.structure_phrases[words[0]].append(words)
+                    if order:
+                        self.order_phrases.add(words)
+                    for cut in range(1, len(words) - 2):
+                        if words[cut] in lemmas:
+                            self.structure_phrases[words[cut]].append(words[cut:])
+        self.shield_phrases = frozenset(shields)
+        self.clause_verbs = CLAUSE_VERBS | lemmas
         # Report-format and depth phrases describe the output, so a shorter capability term inside one does not count
         # ("executive brief" never asks for executive profiles); an equally long lexicon term still does.
         self.output_phrases: dict[str, list[tuple[str, ...]]] = defaultdict(list)
@@ -264,7 +326,8 @@ class Router:
                 for words, dimension, _ in options:
                     if dimension in ("deliverable", "depth") and len(words) > 1:
                         self.output_phrases[key].append(words)
-        lemmas = frozenset(tokenize(verb)[0] for spec in (actions or {"classes": {}})["classes"].values() for verb in spec["verbs"] if tokenize(verb))
+        # Spelling correction never rewrites a doctrinal word, so it cannot break a doctrinal phrase ("assembly area").
+        self.doctrine_words = frozenset(doctrine_words)
         self.vocabulary = frozenset(word for options in self.terms.values() for words, *_ in options for word in words) | lemmas
         facet_words = frozenset(word for options in self.reader.terms.values() for words, _, _ in options for word in words) if self.reader else frozenset()
         places = frozenset(word for options in self.reader.places.values() for words, _, _ in options for word in words) if self.reader else frozenset()
@@ -279,6 +342,7 @@ class Router:
                             if len(lemmas) == 1 and form not in self.vocabulary and form not in self.known}
         if self.reader:
             self.reader.common = self.known | self.vocabulary
+            self.reader.verbs, self.reader.phrases = self.clause_verbs, self.shield_phrases
         self.hosts = {host: capability.id for capability in capabilities for host in capability.hosts}
         self.word_signals: dict[str, list[tuple[str, str]]] = defaultdict(list)
         self.phrase_signals: dict[str, list[tuple[tuple[str, ...], str]]] = defaultdict(list)
@@ -300,19 +364,24 @@ class Router:
         options.setdefault("actions", load_actions())
         return cls(entries, load_capabilities(), load_registry(), version, **options)
 
-    def host_capabilities(self, text: str) -> set[str]:
-        found = set()
+    def host_spans(self, text: str) -> list[tuple[str, int]]:
+        """Each content host's capability with the character position where the host is written."""
+        found = []
         for match in HOST.finditer(text):
             parts = match.group(1).lower().split(".")
             for start in range(len(parts) - 1):
                 capability = self.hosts.get(".".join(parts[start:]))
                 if capability:
-                    found.add(capability)
+                    found.append((capability, match.start()))
                     break
         return found
 
+    def host_capabilities(self, text: str) -> set[str]:
+        return {capability for capability, _ in self.host_spans(text)}
+
     def _spell(self, word: str) -> str:
-        if not self.spelling or singular(word) in self.vocabulary or singular(word) in self.known or word in self.actions:
+        if not self.spelling or singular(word) in self.vocabulary or singular(word) in self.known or word in self.actions \
+                or singular(word) in self.doctrine_words:
             return word
         if word in self.inflections:
             return self.inflections[word]
@@ -320,54 +389,102 @@ class Router:
             self.corrected[word] = correction(word, self.vocabulary, self.known)
         return self.corrected[word] or word
 
-    def _action_at(self, tokens: list, index: int) -> tuple[Action, int] | None:
+    def _action_at(self, tokens: list, index: int) -> tuple[Action, int, tuple[str, ...]] | None:
         options = self.actions.get(tokens[index].text)
         if not options:
             return None
         previous = tokens[index - 1] if index and tokens[index - 1].sentence == tokens[index].sentence else None
         if previous is not None and previous.text not in self.cues and previous.text not in NEGATE and "n't" not in previous.text:
             return None
-        for rest, action in options:
+        for rest, action, lemma in options:
             end = index + 1 + len(rest)
             if end <= len(tokens) and all(tokens[index + 1 + offset].text == word for offset, word in enumerate(rest)):
-                return action, end
+                return action, end, lemma
         return None
 
     def _object_span(self, tokens: list, index: int, end: int) -> range:
-        """A tactical task and its object: the verb through its window, ending at the sentence, a clause word or the next command."""
+        """A tactical task and its object: the verb through the end of its clause (the sentence, a clause word, a contrast,
+        a comma that opens a new clause, or the next command)."""
         stop = end
-        while stop < min(len(tokens), end + self.window) and tokens[stop].sentence == tokens[index].sentence \
-                and tokens[stop].text not in CLAUSE_WORDS and not self._action_at(tokens, stop):
+        while stop < len(tokens) and tokens[stop].sentence == tokens[index].sentence and tokens[stop].text not in CLAUSE_WORDS \
+                and tokens[stop].text not in NEGATION_STOPS and not tokens[stop].clause and not self._action_at(tokens, stop):
             stop += 1
         return range(index, stop)
 
-    def _matches(self, keys: list[str], index: int, covered: dict[str, int]) -> dict[str, tuple[float, int, bool, bool]]:
-        best: dict[str, tuple[float, int, bool, bool]] = {}
-        for words, capability, weight, excludes, learned in self.terms.get(keys[index], ()):
+    def _matches(self, keys: list[str], index: int, covered: dict[str, int]) -> dict[str, tuple[float, int, bool, bool, bool]]:
+        best: dict[str, tuple[float, int, bool, bool, bool]] = {}
+        for words, capability, weight, excludes, learned, generated in self.terms.get(keys[index], ()):
             end = index + len(words)
             if covered.get(capability, 0) > index or tuple(keys[index:end]) != words:
                 continue
             if capability not in best or (weight, end) > best[capability][:2]:
-                best[capability] = (weight, end, excludes, learned)
+                best[capability] = (weight, end, excludes, learned, generated)
         return best
+
+    @staticmethod
+    def _delivery(tokens: list, position: int) -> bool:
+        """An email address the deliverable goes to or the owner can be reached at, not a research target: "cc ...",
+        "email me at ...", "my email is ...", or "to ..." after a delivery verb given as a command ("Send the brief to ...")."""
+        if position <= 0:
+            return False
+        # VADER keeps punctuation on words of two letters or fewer, so "cc:" stays "cc:".
+        previous, sentence = tokens[position - 1].text.rstrip(".:,;"), tokens[position].sentence
+        if previous in ("cc", "bcc"):
+            return True
+        if previous in ("at", "to", "via") and position >= 2 and tokens[position - 2].text in ("me", "us"):
+            return True
+        if previous == "is" and position >= 3 and tokens[position - 2].text in ("email", "address") and tokens[position - 3].text in ("my", "our"):
+            return True
+        if previous != "to" or tokens[position - 1].sentence != sentence:
+            return False
+        for index in range(position - 2, -1, -1):
+            token = tokens[index]
+            if token.sentence != sentence:
+                break
+            if token.text in DELIVERY_VERBS and (index == 0 or tokens[index - 1].sentence != sentence or token.clause
+                                                 or tokens[index - 1].text in COMMAND_CUES):
+                return True
+        return False
 
     def text_evidence(self, text: str) -> Evidence:
         """Lexicon terms at their weights, scaled by VADER's degree, contrast and action factors; domain signals;
         validated identifiers; and content hosts. A negated term adds nothing, and a person-rated one excludes its
-        capability."""
+        capability unless the same sentence or a later one asks for it (see ``Evidence.settle``)."""
         found = Evidence()
-        tokens = [replace(token, text=self._spell(token.text)) for token in analyze(text)]
+        analyzed = analyze(text, self.clause_verbs, self.shield_phrases)
+        plain = [singular(token.text) for token in analyzed]
+        tokens = [replace(token, text=self._spell(token.text)) for token in analyzed]
         keys = [singular(token.text) for token in tokens]
         boost = [1.0] * len(tokens)
         pending: list[tuple[Action, int, int, float]] = []
         blocked: set[int] = set()
+        # Report formats and route-nothing doctrine claim their words before anything else reads them; doctrine is also
+        # matched on the words as written, so no spelling correction can break a doctrinal phrase.
+        doctrinal: set[int] = set()
+        orders = {token.unit for token, key, written in zip(tokens, keys, plain) if key in self.order_words or written in self.order_words}
+        for index in range(len(keys)):
+            options = [(words, False) for words in self.output_phrases.get(keys[index], ())]
+            options += [(words, True) for key in dict.fromkeys((keys[index], plain[index])) for words in self.structure_phrases.get(key, ())]
+            for words, structural in options:
+                if tuple(keys[index:index + len(words)]) == words or (structural and tuple(plain[index:index + len(words)]) == words):
+                    longest = max((end for _, end, *_ in self._matches(keys, index, {}).values()), default=index)
+                    if longest - index < len(words):
+                        blocked.update(range(index, index + len(words)))
+                        if structural:
+                            doctrinal.update(range(index, index + len(words)))
+                            if words in self.order_phrases:
+                                orders.add(tokens[index].unit)
+                    break
         index = 0
         while index < len(tokens):
             match = self._action_at(tokens, index) if self.actions else None
             if match:
-                action, end = match
-                if tokens[index].negated:
-                    found.negated.update(capability for capability, _ in action.implies)
+                action, end, lemma = match
+                if index in doctrinal and action.role in ROUTING_ROLES:
+                    pass  # a request verb inside a doctrinal term ("WARNING ORDER", "cordon and search") asks for nothing
+                elif tokens[index].negated:
+                    for capability, _ in action.implies:
+                        found.negate(capability, tokens[index].unit)
                 elif action.role in ROUTING_ROLES:
                     found.actions.append(action.name)
                     for position in range(end, min(len(tokens), end + self.window)):
@@ -377,21 +494,26 @@ class Router:
                     pending.append((action, index, end, tokens[index].factor))
                 else:
                     found.actions.append(action.name)
-                    verb = tuple(token.text for token in tokens[index:end])
-                    if verb in self.blocking and end < len(tokens) and tokens[end].sentence == tokens[index].sentence \
-                            and (verb not in self.blocking_nouns or tokens[end].text in OBJECT_MARKERS):
+                    # A task is commanded when an object follows it in its sentence. The -s form is a plural noun ("Assaults
+                    # rose") or a report, and a task that is also a noun needs an article or preposition after it ("Need
+                    # breach exposure" asks about breaches); a bare keyword ("assault") is a noun. Another inflection is the
+                    # task only where it opens a sentence or clause ("Raided the safe house", "Interdicting smuggling"), not
+                    # as an adjective after a cue ("I need blocked pages", "need retained earnings").
+                    inflected = tokens[index].text != lemma[0]
+                    plural = inflected and tokens[index].text in (f"{lemma[0]}s", f"{lemma[0]}es")
+                    opening = index == 0 or tokens[index - 1].sentence != tokens[index].sentence or tokens[index].clause
+                    commanded = end < len(tokens) and tokens[end].sentence == tokens[index].sentence and not plural \
+                        and (not inflected or opening) and (lemma not in self.blocking_nouns or tokens[end].text in OBJECT_MARKERS)
+                    if commanded and action.role == "maneuver" and lemma[0] not in AMBIGUOUS_TASKS:
+                        doctrinal.update(range(index, end))
+                        blocked.update(range(index, end))
+                    if commanded and lemma in self.blocking:
+                        doctrinal.update(self._object_span(tokens, index, end))
                         blocked.update(self._object_span(tokens, index, end))
             index += 1
         covered: dict[str, int] = {}
         starts: dict[int, set[str]] = defaultdict(set)
         signals: dict[tuple[str, str], float] = {}
-        for index in range(len(keys)):
-            for words in (*self.output_phrases.get(keys[index], ()), *self.structure_phrases.get(keys[index], ())):
-                if tuple(keys[index:index + len(words)]) == words:
-                    longest = max((end for _, end, *_ in self._matches(keys, index, {}).values()), default=index)
-                    if longest - index < len(words):
-                        blocked.update(range(index, index + len(words)))
-                    break
         # A multi-word term claims its words: a shorter term of another capability inside it counts only if it weighs
         # more ("executive order" never asks for executives).
         claimed: dict[int, tuple[int, int, str, float]] = {}
@@ -409,15 +531,19 @@ class Router:
                 start, end, owner, strength = claimed[index]
                 matches = {capability: match for capability, match in matches.items()
                            if capability == owner or match[1] > end or match[1] - index >= end - start or match[0] > strength}
-            for capability, (weight, end, excludes, learned) in matches.items():
+            for capability, (weight, end, excludes, learned, generated) in matches.items():
+                if generated and token.unit in orders:
+                    continue
                 covered[capability] = end
                 starts[index].add(capability)
                 if token.negated:
                     if excludes:
-                        found.negated.add(capability)
+                        found.negate(capability, token.unit)
                 else:
                     found.add(capability, weight * token.factor * boost[index], learned)
-            if token.negated:
+                    if excludes:
+                        found.affirm(capability, token.unit)
+            if token.negated or index in doctrinal:  # words doctrine or a tactical task claimed signal no domain either
                 continue
             for signal, domain in self.word_signals.get(token.text[:3], ()):
                 if stem_matches(signal, token.text):
@@ -427,21 +553,53 @@ class Router:
                 if end <= len(tokens) and all(tokens[index + offset].text == word for offset, word in enumerate(words[:-1])) \
                         and stem_matches(words[-1], tokens[end - 1].text):
                     signals[(" ".join(words), domain)] = max(signals.get((" ".join(words), domain), 0.0), token.factor)
+        defaults: dict[str, float] = {}
         for action, index, end, factor in pending:
             named = starts.get(index, set())
             for capability, weight in action.implies:
                 if capability not in named:
                     found.add(capability, weight * TERM_SCALE * factor)
-            window = range(end, min(len(tokens), end + self.window))
-            if action.default and not any(starts.get(position) for position in window if tokens[position].sentence == tokens[index].sentence):
+                    found.affirm(capability, tokens[index].unit)
+            window = [position for position in range(end, min(len(tokens), end + self.window)) if tokens[position].sentence == tokens[index].sentence]
+            if action.default and not any(starts.get(position) or position in doctrinal for position in window):
                 for capability, weight in action.default:
-                    found.add(capability, weight * TERM_SCALE * factor)
+                    defaults[capability] = max(defaults.get(capability, 0.0), weight * TERM_SCALE * factor)
+        for capability, value in defaults.items():
+            found.add(capability, value)
         for (_, domain), factor in signals.items():
             found.add_domain(domain, SIGNAL_EVIDENCE * factor)
-        for _, capability in identifier_hits(text):
+        # Identifiers and hosts count where they are written: a negated one adds nothing, and an address the deliverable
+        # is sent to is not a research target.
+        offsets = [match.start() for match in re.finditer(r"\S+", text)]
+        first: dict[int, int] = {}
+        for position, token in enumerate(tokens):
+            first.setdefault(token.raw, position)
+
+        def located(offset: int) -> int | None:
+            raw = bisect_right(offsets, offset) - 1
+            while 0 <= raw < len(offsets):
+                if raw in first:
+                    return first[raw]
+                raw += 1
+            return None
+
+        seen: set[str] = set()
+        for kind, capability, offset in identifier_spans(text):
+            position = located(offset)
+            if kind in seen or (position is not None and (tokens[position].negated or (kind == "email" and self._delivery(tokens, position)))):
+                continue
+            seen.add(kind)
             found.add(capability, IDENTIFIER_EVIDENCE)
-        for capability in self.host_capabilities(text):
+            found.affirm(capability, tokens[position].unit if position is not None else 0)
+        hosted: set[str] = set()
+        for capability, offset in self.host_spans(text):
+            position = located(offset)
+            if capability in hosted or (position is not None and tokens[position].negated):
+                continue
+            hosted.add(capability)
             found.add(capability, HOST_EVIDENCE)
+            found.affirm(capability, tokens[position].unit if position is not None else 0)
+        found.settle()
         return found
 
     def field_evidence(self, intake: Intake) -> dict[str, Evidence]:
@@ -545,10 +703,13 @@ class Router:
                 continue
             domain = self.domain_of.get(capability)
             corroboration = sum(values.get(domain, 0.0) for name, values in by_field.items() if name not in support[capability])
-            core = score - learned[capability] + CORROBORATION * min(corroboration, CORROBORATION_CAP)
+            # Evidence that names the capability itself, apart from learned terms. Domain corroboration only supports
+            # such evidence, so learned terms with a toggle's corroboration never decide a capability alone.
+            own = score - learned[capability]
+            core = own + CORROBORATION * min(corroboration, CORROBORATION_CAP)
             total = core + min(learned[capability], LEARNED_LIMIT)
             totals[capability] = round(total, 4)
-            if total >= THRESHOLD and core > 1e-9:
+            if total >= THRESHOLD and own > 1e-9:
                 needed.add(capability)
         actions = tuple(dict.fromkeys(action for name in ("wording", "cues") if name in self.fields for action in fields[name].actions))
         facets = fields["inferred"].facets if "inferred" in fields and fields["inferred"].facets else Facets()

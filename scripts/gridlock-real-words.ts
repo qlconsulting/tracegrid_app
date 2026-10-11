@@ -8,19 +8,43 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { normalizedWords, spellingCorrection } from '../lib/tracegrid/gridlock/gateway';
 
 const dictionary = process.argv[2] ?? '/usr/share/hunspell/en_US.dic';
-// Suffix rules from the affix file: flag → [strip, add, condition on the word's ending].
-const suffixes = new Map<string, { strip: string; add: string; condition: RegExp }[]>();
+// Affix rules from the affix file: flag → [strip, add, condition], suffixes on the word's ending and prefixes on its start.
+// A rule's "Y" header allows a suffix and a prefix together ("retying", "rewoven").
+type Rule = { strip: string; add: string; condition: RegExp };
+const suffixes = new Map<string, Rule[]>();
+const prefixes = new Map<string, Rule[]>();
+const crosses = new Set<string>();
 for (const line of readFileSync(dictionary.replace(/\.dic$/, '.aff'), 'utf8').split('\n')) {
   const [kind, flag, strip, add, condition] = line.trim().split(/\s+/);
-  if (kind !== 'SFX' || !condition || /^[YN]$/.test(strip) && /^\d+$/.test(add)) continue;
-  suffixes.set(flag, [...(suffixes.get(flag) ?? []), { strip: strip === '0' ? '' : strip, add: add === '0' ? '' : add.split('/')[0], condition: new RegExp(`${condition}$`) }]);
+  if (kind !== 'SFX' && kind !== 'PFX') continue;
+  if (/^[YN]$/.test(strip ?? '') && /^\d+$/.test(add ?? '')) {
+    if (strip === 'Y') crosses.add(`${kind}${flag}`);
+    continue;
+  }
+  if (!condition) continue;
+  const rules = kind === 'SFX' ? suffixes : prefixes;
+  const pattern = kind === 'SFX' ? `${condition}$` : `^${condition}`;
+  rules.set(flag, [...(rules.get(flag) ?? []), { strip: strip === '0' ? '' : strip, add: add === '0' ? '' : add.split('/')[0], condition: new RegExp(pattern) }]);
 }
 const entries = readFileSync(dictionary, 'utf8').split('\n').slice(1).map(line => line.trim().split('/')).filter(([word]) => /^[a-z]+$/.test(word ?? ''));
 const forms = new Set<string>();
 for (const [stem, flags = ''] of entries) {
   forms.add(stem);
+  const suffixed: [string, boolean][] = [];
   for (const flag of flags) {
-    for (const rule of suffixes.get(flag) ?? []) if (rule.condition.test(stem) && stem.endsWith(rule.strip)) forms.add(`${stem.slice(0, stem.length - rule.strip.length)}${rule.add}`);
+    for (const rule of suffixes.get(flag) ?? []) {
+      if (!rule.condition.test(stem) || !stem.endsWith(rule.strip)) continue;
+      const form = `${stem.slice(0, stem.length - rule.strip.length)}${rule.add}`;
+      forms.add(form);
+      suffixed.push([form, crosses.has(`SFX${flag}`)]);
+    }
+  }
+  for (const flag of flags) {
+    for (const rule of prefixes.get(flag) ?? []) {
+      if (!rule.condition.test(stem) || !stem.startsWith(rule.strip)) continue;
+      forms.add(`${rule.add}${stem.slice(rule.strip.length)}`);
+      if (crosses.has(`PFX${flag}`)) for (const [form, cross] of suffixed) if (cross) forms.add(`${rule.add}${form.slice(rule.strip.length)}`);
+    }
   }
 }
 const stems = entries.map(([word]) => word);
