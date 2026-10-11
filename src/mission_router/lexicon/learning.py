@@ -15,6 +15,8 @@ for review, until people decide.
 """
 from __future__ import annotations
 
+import functools
+import gzip
 import hashlib
 import json
 import re
@@ -130,13 +132,67 @@ class Observation:
     context: str = LIVE_CONTEXT
 
 
+# English words (lowercase dictionary entries; see english-words.NOTICE). Only these are ever recorded, so a personal
+# name, a handle or a place outside the gazetteer typed in lowercase never reaches the ledger.
+WORDS_PATH = Path(__file__).with_name("english-words.txt.gz")
+SUFFIXES = (("ies", "y"), ("ied", "y"), ("es", ""), ("s", ""), ("ed", ""), ("ed", "e"), ("d", ""), ("ing", ""), ("ing", "e"),
+            ("ers", ""), ("er", ""), ("ly", ""))
+# Whole whitespace tokens that are never words: @handles, #hashtags, links, domains and paths (x.com/amaserwaa), emails.
+NOT_A_WORD = re.compile(r"^[@#]|[@/\\]|://|^www\.|[a-z0-9]\.[a-z]{2,}|\d", re.IGNORECASE)
+
+
+@functools.lru_cache(maxsize=1)
+def english_words() -> frozenset[str]:
+    with gzip.open(WORDS_PATH, "rt", encoding="utf-8") as handle:
+        return frozenset(handle.read().split())
+
+
+def english(word: str) -> bool:
+    """A dictionary word, or a regular inflection of one ("layoffs", "mapped", "selling")."""
+    words = english_words()
+    if word in words:
+        return True
+    for suffix, replacement in SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            base = word[: -len(suffix)] + replacement
+            if base in words or (base[-1:] == base[-2:-1] and base[:-1] in words):
+                return True
+    return False
+
+
+def shareable(text: str) -> list[str]:
+    """The owner's words in runs that a learned pair may span. A run breaks at the end of a sentence and wherever a token
+    was left out: a handle, hashtag, link, domain, email or number, and a capitalized word inside a sentence (a name or
+    place; acronyms in capitals stay)."""
+    runs: list[list[str]] = [[]]
+    start = True
+    for raw in text.split():
+        core = raw.strip("\"'()[]{}<>.,;:!?")
+        proper = core[:1].isupper() and not core.isupper() and not start
+        if core and (NOT_A_WORD.search(core) or proper):
+            runs.append([])
+        else:
+            runs[-1].append(raw)
+        start = raw[-1:] in ".!?:;"
+        if start:
+            runs.append([])
+    return [" ".join(run) for run in runs if run]
+
+
 def unknown_terms(text: str, known: frozenset[str], excluded: frozenset[str] = frozenset()) -> tuple[str, ...]:
-    """Words and word pairs the lexicon does not know, keyed singular, in first-seen order. ``excluded`` holds the
-    mission's own names and places, which describe this mission rather than the language owners use."""
-    words = [singular(word) for word in tokenize(text)]
-    fresh = [word for word in words if word.isalpha() and len(word) >= 3 and word not in known and word not in STOP_WORDS and admissible(word, excluded)]
-    pairs = [f"{first} {second}" for first, second in zip(words, words[1:])
-             if (first in fresh or second in fresh) and first not in STOP_WORDS and second not in STOP_WORDS and admissible(f"{first} {second}", excluded)]
+    """English words and word pairs the lexicon does not know, keyed singular, in first-seen order. ``excluded`` holds the
+    mission's own names and places, which describe this mission rather than the language owners use. Handles, hashtags,
+    links, numbers, capitalized names and any word that is not an English word are never recorded."""
+    fresh: list[str] = []
+    pairs: list[str] = []
+    for run in shareable(text):
+        words = [singular(word) for word in tokenize(run)]
+        new = [word.isalpha() and len(word) >= 3 and word not in known and word not in STOP_WORDS and admissible(word, excluded) and english(word)
+               for word in words]
+        fresh += [word for word, is_new in zip(words, new) if is_new]
+        pairs += [f"{first} {second}" for (first, first_new), (second, second_new) in zip(zip(words, new), zip(words[1:], new[1:]))
+                  if (first_new or second_new) and first not in STOP_WORDS and second not in STOP_WORDS and admissible(f"{first} {second}", excluded)
+                  and all(word in known or english(word) for word in (first, second))]
     return tuple(dict.fromkeys(fresh + pairs))
 
 

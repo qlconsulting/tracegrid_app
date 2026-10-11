@@ -46,3 +46,11 @@ def identifier_hits(text: str) -> list[tuple[str, str]]:
             hits.append(("isbn", "books.catalog"))
             break
     return hits
+
+
+def identifier_spans(text: str) -> list[tuple[str, str, int]]:
+    """(kind, capability, position) for every occurrence of a validated identifier, in reading order, so the router can
+    tell a negated or delivery address from a research target."""
+    spans = [(match.start(), item.kind, item.capability) for item in IDENTIFIERS for match in item.pattern.finditer(text)]
+    spans += [(match.start(), "isbn", "books.catalog") for match in ISBN_CANDIDATE.finditer(text) if isbn_valid(match.group(1) or match.group(2))]
+    return [(kind, capability, start) for start, kind, capability in sorted(spans)]
