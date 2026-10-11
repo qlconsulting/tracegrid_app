@@ -53,6 +53,28 @@ test("concurrent workspace patches preserve unrelated fields", async () => {
   await Promise.all([a.saveWorkspace({ draft: { ...initialWorkspace.draft, name: "Persistent draft" } }, administrator), b.saveWorkspace({ briefing: null }, administrator)]);
   assert.equal((await a.workspace(administrator)).draft.name, "Persistent draft");
 });
+test("one store applies simultaneous commits in turn and retries a lost journal race", async () => {
+  const db = controlledJournal(); const store = createDurableStore(db.journal); let conflicts = 0;
+  const append = db.journal.append.bind(db.journal);
+  db.journal.append = async (commit, operation, entityKey) => {
+    if (conflicts < 1) { conflicts += 1; throw new Error("A newer runtime commit is already saved. Reload before saving again."); }
+    return append(commit, operation, entityKey);
+  };
+  await Promise.all([
+    store.saveWorkspace({ draft: { ...initialWorkspace.draft, name: "Named during the race" } }, administrator),
+    store.saveWorkspace({ briefing: null }, administrator),
+  ]);
+  assert.equal(conflicts, 1);
+  assert.equal((await store.workspace(administrator)).draft.name, "Named during the race");
+  assert.equal(new Set(db.rows.map(row => row.version)).size, db.rows.length);
+});
+test("a permanent journal rejection stops on the first attempt and names the reason", async () => {
+  const db = controlledJournal(); let attempts = 0;
+  db.journal.append = async () => { attempts += 1; throw new Error("The runtime commit is larger than durable storage can keep."); };
+  const store = createDurableStore(db.journal);
+  await assert.rejects(() => store.saveAgentConfiguration("agent-1", "prompt", "oversized", administrator), (error: Error) => /larger than durable storage/.test(error.message) && /No uncommitted state was accepted/.test(error.message));
+  assert.equal(attempts, 1);
+});
 test("failed persistence never becomes a successful local save", async () => {
   const db = controlledJournal(); const store = createDurableStore(db.journal); db.failWrites();
   await assert.rejects(() => store.saveWorkspace({ draft: { ...initialWorkspace.draft, name: "Unsaved" } }, administrator), { code: "storage_unavailable" }); assert.equal((await store.workspace(administrator)).draft.name, "");

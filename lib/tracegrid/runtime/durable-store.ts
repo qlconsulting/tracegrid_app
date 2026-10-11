@@ -74,7 +74,10 @@ function releaseIntakeRun(state:RuntimeState,run:CognitiveRun){
   if(preparation?.status==='running'){preparation.status='indeterminate';preparation.error=INTAKE_RELEASED_NOTICE;}
   (state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId:run.missionId,taskId:run.id,agentId:run.agentId,phase:run.method.family,status:run.status,error:run.error,learningQueued:false}));
 }
+const permanentCommitFailure = (message: string) => /larger than durable storage|exceeds supported storage bounds|not valid JSON|integrity check|text-cell bound/.test(message);
 export function createDurableStore(journal: Journal, learning?: LearningRepository) {
+  let queued: Promise<unknown> = Promise.resolve();
+  const alone = <T>(work: () => Promise<T>) => { const run = queued.then(work, work); queued = run.then(() => undefined, () => undefined); return run; };
   function learningStorage() { if (!learning) throw new RuntimeFailure('learning_unavailable','Mandatory learning storage is unavailable. Execution is blocked.',503); return learning; }
   /** No run reads or saves learning while it is under way. `stage` names an ended mission whose outcomes, with that user's intake outcomes and source retrievals, are saved now. A mission without a Conductor run is saved once none of its tasks or generations is still open. */
   async function flushLearning(stage?:{missionId:string;subject:string}, force=false) {
@@ -88,22 +91,29 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     await atomic('learning-recorded', state => { state.pendingLearning = (state.pendingLearning ?? []).filter(entry => !keys.has(`${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`)); return { value: undefined }; });
   }
   async function atomic<T>(operation: string, change: (state: RuntimeState) => AtomicMutation<T>): Promise<T> {
-    const commitId = randomUUID();
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const current = await journal.head();
-      const state = structuredClone(current.state);
-      const result = change(state);
-      if (result.changed === false) return result.value;
-      retainHistory(state);
-      const commit: Commit = { version: current.version + 1, commitId, state, ...(result.completion ? { completion: result.completion } : {}), ...(result.rejection ? { rejection: result.rejection } : {}) };
-      try { await journal.append(commit, operation, result.entityKey); return result.value; }
-      catch {
-        const next = await journal.head();
-        if (next.commitId === commitId) return result.value;
-        if (next.version <= current.version) throw new RuntimeFailure("storage_unavailable", "The durable commit failed. No uncommitted state was accepted.", 503);
+    return alone(async () => {
+      const commitId = randomUUID();
+      let reason = 'The journal did not accept the commit.';
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const current = await journal.head();
+        const state = structuredClone(current.state);
+        const result = change(state);
+        if (result.changed === false) return result.value;
+        retainHistory(state);
+        const commit: Commit = { version: current.version + 1, commitId, state, ...(result.completion ? { completion: result.completion } : {}), ...(result.rejection ? { rejection: result.rejection } : {}) };
+        try { await journal.append(commit, operation, result.entityKey); return result.value; }
+        catch (error) {
+          const next = await journal.head();
+          if (next.commitId === commitId) return result.value;
+          reason = error instanceof Error && error.message ? error.message : reason;
+          const lostRace = /newer runtime commit is already saved|Unique key conflict|did not keep this runtime commit/i.test(reason);
+          if (next.version > current.version || (lostRace && attempt < 7)) continue;
+          if (error instanceof RuntimeFailure) throw error;
+          if (permanentCommitFailure(reason) || attempt === 7) throw new RuntimeFailure('storage_unavailable', `The durable commit failed (${reason}). No uncommitted state was accepted.`, 503);
+        }
       }
-    }
-    throw new RuntimeFailure("storage_unavailable", "Concurrent changes prevented saving. Retry the configuration request.", 503);
+      throw new RuntimeFailure('storage_unavailable', `The durable commit failed (${reason}). No uncommitted state was accepted.`, 503);
+    });
   }
   const store: RuntimeStore = {
     durable: true,
