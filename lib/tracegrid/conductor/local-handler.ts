@@ -74,7 +74,7 @@ export function createMissionHandlers({authenticate,store,service,answerQuestion
         }
         if(id)return inMissionWorkspace(caller,runId.parse(id),async()=>reply(await service.view(caller,id)));
         const state=await store.conductorSnapshot(caller);
-        const missions=(state.conductorRuns??[]).filter(record=>record.caller.subject===caller.subject).slice(-100).reverse().map(record=>({id:record.run.id,name:record.mission?.name??record.input.missionRequest.objective??'Mission',status:projectedRun(record).status,updatedAt:record.run.updatedAt,requestId:record.run.requestId}));
+        const missions=(state.conductorRuns??[]).filter(record=>record.caller.subject===caller.subject).slice(-100).reverse().map(record=>({id:record.run.id,name:record.mission?.name??record.input.missionRequest.objective??'Mission',status:projectedRun(record,state).status,updatedAt:record.run.updatedAt,requestId:record.run.requestId}));
         return reply({missions,capabilities:await service.capabilities(caller)});
       });
     }catch(error){return failed(error);}

@@ -4,7 +4,7 @@ import { RuntimeFailure, type Identity } from '../runtime/contracts';
 import { digest } from '../runtime/validation';
 import { traceGridCaller } from './auth';
 import { finishRequestedCancellation } from './cancellation';
-import { ownedRun as savedOwnedRun, projectedRun, validGrant } from './store';
+import { ownedRun as savedOwnedRun, validGrant } from './store';
 import { assertNoCollection, assertReviewVersion, newPlanReview, reviewForRecord, reviewToolBindings, validateReviewPlan } from './plan-review';
 import type { Caller, MissionPlan, PlanDiscussionResolution } from './contracts';
 import { pendingPlanDiscussion } from './plan-discussion-state';
@@ -14,7 +14,7 @@ import type { RuntimeState } from '../runtime/persistence-types';
 
 function ownedRun(state:RuntimeState,caller:Caller,id:string) {
   const record=savedOwnedRun(state,caller,id),flow=record.workflow;
-  if(flow&&!flow.review&&flow.step==='plan-review'){flow.review=reviewForRecord(record,state);record.planReviewRequired=true;record.run=projectedRun(record);}
+  if(flow&&!flow.review&&flow.step==='plan-review'){flow.review=reviewForRecord(record,state);record.planReviewRequired=true;}
   return record;
 }
 function owner(caller:Caller,actor:Identity) {

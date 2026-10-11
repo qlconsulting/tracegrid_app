@@ -35,7 +35,7 @@ import { acceptedPlan, newPlanReview, reviewForRecord, validateReviewPlan } from
 import { planDiscussionSchema, type PlanDiscussionResolution } from './contracts';
 import { OWNER_PLAN_AUTHORITY, withOwnerRequirements } from './plan-requirements';
 import { pendingPlanDiscussion } from './plan-discussion-state';
-import { canReplan, continuableLapse, ownedRun, projectedRun, validGrant } from './store';
+import { canReplan, continuableLapse, INTERRUPTED_EXECUTION, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { widenCollectionPlan } from './wide-net';
@@ -143,6 +143,13 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           return; // Persist accepted tailoring before starting its separate definition generation.
         }
         specificationState=flow.tailoredSelections[agentId];
+      }
+      const phase=agentId==='a1'?'conductor:foundation':'conductor:specify';
+      const savedSpecification=[...(record.diagnostics??[])].reverse().find(item=>item.agentId===agentId&&item.phase===phase&&item.status==='succeeded'&&item.output);
+      const reused=savedSpecification?artifactsSchema.safeParse(savedSpecification.output):undefined;
+      if(reused?.success&&!run.agents.find(agent=>agent.id===agentId)?.artifacts){
+        run.agents=run.agents.map(agent=>agent.id===agentId?{...agent,status:agentId==='a1'?'Locked foundation applied':'Specification applied',artifacts:{...reused.data,appliedAt:new Date().toISOString()},...(specificationState&&manual?{specification:{state:specificationState,parentDigest:manual.digest,digest:agentSpecificationDigest(specificationState,manual.digest)}}:{})}:agent);
+        return;
       }
       let builtLocally=false;
       const artifacts=await cognitive(agentId,agentId==='a1'?'foundation':'specify',async context=>{
@@ -349,6 +356,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         } else flow.step='collect';
       } else if(flow.step==='collect') {
         const task=flow.plan!.tasks[flow.index];activeAgent=task.agentId;
+        const interrupted=(await store.conductorSnapshot(caller)).invocations.find(item=>item.taskId===flow.taskId&&item.status!=='running'&&item.status!=='succeeded');
+        if(interrupted)await exhaust(task,interrupted.error?.message??INTERRUPTED_EXECUTION,interrupted.id);
+        else {
         await stage('collecting','collecting',`Executing task ${flow.index+1} of ${flow.plan!.tasks.length}.`);
         run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collecting intelligence'}:agent);await save();
         const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:flow.taskId!};await signal(30000);
@@ -450,6 +460,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           flow.index++;flow.taskId=undefined;
         }
         nextCollectionStep();
+        }
         }
       } else if(flow.step==='review-learning') {
         // Saved before learning moved after the mission ends. The step now only closes collection.

@@ -9,6 +9,7 @@ import { ACTIVE_FOUNDATION_VERSION, applyConductorFoundation } from '../governan
 import type { AtomicStore } from '../runtime/durable-store';
 import { type Journal, type RuntimeState } from '../runtime/persistence-types';
 import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace, finalizeMission, hasUnsettledWork } from '../runtime/lifecycle';
+import { agentHandoff } from '../runtime/agent-handoff';
 import { executionGuidance } from '../governance/execution';
 import { RuntimeFailure, type Identity, type JsonObject } from '../runtime/contracts';
 import { validateArguments } from '../runtime/validation';
@@ -49,12 +50,55 @@ function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun[
   return !(record.workflow?.step==='plan'&&canReplan(state,{...record,run:{...record.run,status}}));
 }
 const LAPSE_GRACE_MS=15000;
-/** A command whose window lapsed before it started any cognitive run or tool call, with nothing still running, continues in a fresh window: nothing is replayed or duplicated. The grace lets a late process reach its next token-checked save first. */
+export const INTERRUPTED_EXECUTION='Execution lease expired before a result was saved. The operation was interrupted and was not replayed.';
+function leaseOpen(record:StoredRun,now:number) {
+  return Boolean(record.workflow?.activeCommand)&&!record.cancellation&&!record.lifecycle?.ended&&!terminal(record.run.status)&&now>=Date.parse(record.deadline)+LAPSE_GRACE_MS;
+}
+function operationUnsettled(status:string) { return status==='running'||status==='indeterminate'; }
+/** A lapsed command continues once every recorded operation is settled. An indeterminate outcome stays unsettled and is never replayed. The grace lets a late process reach its next token-checked save first. */
 export function continuableLapse(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'>,record:StoredRun,now=Date.now()) {
-  const command=record.workflow?.activeCommand;
-  if(!command||record.cancellation||record.lifecycle?.ended||terminal(record.run.status)||now<Date.parse(record.deadline)+LAPSE_GRACE_MS)return false;
-  const id=record.run.id,began=command.startedAt??new Date(Date.parse(command.until)-STEP_WINDOW_MS*(1+(command.renewals??0))).toISOString();
-  return !state.invocations.some(item=>item.missionId===id&&(['running','indeterminate'].includes(item.status)||item.startedAt>=began))&&!(state.cognitiveRuns??[]).some(item=>item.missionId===id&&(item.status==='running'||item.startedAt>=began));
+  if(!leaseOpen(record,now))return false;
+  const id=record.run.id;
+  return !state.invocations.some(item=>item.missionId===id&&operationUnsettled(item.status))&&!(state.cognitiveRuns??[]).some(item=>item.missionId===id&&operationUnsettled(item.status));
+}
+/** True when the expired command still has running reservations that can be saved as interrupted. Indeterminate outcomes are left unchanged. */
+export function expiredExecutionLease(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'>,record:StoredRun,now=Date.now()) {
+  if(!leaseOpen(record,now))return false;
+  const id=record.run.id;
+  if(state.invocations.some(item=>item.missionId===id&&item.status==='indeterminate')||(state.cognitiveRuns??[]).some(item=>item.missionId===id&&item.status==='indeterminate'))return false;
+  return state.invocations.some(item=>item.missionId===id&&item.status==='running')||(state.cognitiveRuns??[]).some(item=>item.missionId===id&&item.status==='running');
+}
+/** Saves a dead running reservation as a known interrupted outcome. The same cognitive run or provider call is not executed again. */
+export function settleExpiredExecutionLease(state:RuntimeState,record:StoredRun,now=Date.now()) {
+  if(!expiredExecutionLease(state,record,now))return false;
+  const id=record.run.id,at=new Date(now).toISOString();
+  for(const run of state.cognitiveRuns??[]){
+    if(run.missionId!==id||run.status!=='running')continue;
+    run.status='failed';run.finishedAt=at;run.error=INTERRUPTED_EXECUTION;
+    const phase=run.method?.family??'conductor:interrupted';
+    (state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId:id,taskId:run.id,agentId:run.agentId,phase,status:'failed',error:INTERRUPTED_EXECUTION,learningQueued:false}));
+    (record.diagnostics??=[]).push({agentId:run.agentId,phase,cognitiveRunId:run.id,at,status:'failed',error:INTERRUPTED_EXECUTION});
+  }
+  for(const invocation of state.invocations){
+    if(invocation.missionId!==id||invocation.status!=='running')continue;
+    invocation.status='failed';invocation.finishedAt=at;invocation.error={code:'unavailable',message:INTERRUPTED_EXECUTION};
+    const task=state.tasks.find(item=>item.id===invocation.taskId);if(task?.status==='running')task.status='finished';
+  }
+  record.run.updatedAt=at;
+  record.run.agents=record.run.agents.map(agent=>agent.status.startsWith('Generating')||agent.status.startsWith('Working:')?{...agent,status:'Interrupted before a result was saved'}:agent);
+  return true;
+}
+/** An expired plan-discussion reservation is saved as not applied. The plan stays unaccepted. */
+function releaseExpiredPlanDiscussion(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'>,record:StoredRun) {
+  const flow=record.workflow,review=flow?.review,command=flow?.activeCommand;
+  if(flow?.step!=='plan-review'||!review||review.accepted||!command||!continuableLapse(state,record))return false;
+  const now=new Date().toISOString(),request=review.messages.findLast(item=>item.role==='user'&&item.commandId===command.id)?.text??'';
+  review.pending={kind:'generation-failed',commandId:command.id,request,message:INTERRUPTED_EXECUTION};
+  review.messages.push({commandId:command.id,role:'conductor',text:`The requested change was not applied. ${INTERRUPTED_EXECUTION}`,at:now,revision:review.revision});
+  if(flow.reviewCommands?.[command.id])flow.reviewCommands[command.id].status='completed';
+  (flow.lapsedCommands??=[]).push({id:command.id,until:command.until,continuedAt:now});
+  flow.activeCommand=undefined;record.token=randomUUID();record.run.status='planning';record.run.blockers=[];record.run.updatedAt=now;
+  return true;
 }
 export function projectedRun(record:StoredRun,state?:Pick<RuntimeState,'invocations'|'cognitiveRuns'>):ConductorRun {
   if(state&&continuableLapse(state,record))return {...structuredClone(record.run),stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,detail:'Continuing in a new step window.'}:stage)};
@@ -253,9 +297,25 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-claim-step',state=>{
         const record=ownedRun(state,caller,id);const flow=record.workflow;
         if(!flow)throw new RuntimeFailure('permission_denied','This mission uses the signed submission workflow.',403);
-        if(record.conductorSpecification&&record.conductorSpecification.status!=='accepted')return {changed:false,value:{acquired:false,record}};
+        const released=settleExpiredExecutionLease(state,record);
+        const setup=record.conductorSpecification;
+        if(setup?.status==='generating'){
+          const unsettled=state.invocations.some(item=>item.missionId===record.run.id&&operationUnsettled(item.status))||(state.cognitiveRuns??[]).some(item=>item.missionId===record.run.id&&operationUnsettled(item.status));
+          if(Date.now()<Date.parse(record.deadline)+LAPSE_GRACE_MS||unsettled)return released?{value:{acquired:false,record}}:{changed:false,value:{acquired:false,record}};
+          const command=flow.activeCommand;
+          setup.status='failed';setup.error=INTERRUPTED_EXECUTION;setup.revision++;
+          if(command)(flow.lapsedCommands??=[]).push({id:command.id,until:command.until,continuedAt:new Date().toISOString()});
+          flow.activeCommand=undefined;record.token=randomUUID();record.run.status='accepted';record.run.blockers=[];record.run.updatedAt=new Date().toISOString();
+          record.run.agents=record.run.agents.map(agent=>agent.status.startsWith('Generating')?{...agent,status:'Interrupted before a result was saved'}:agent);
+          return {value:{acquired:false,record}};
+        }
+        if(setup&&setup.status!=='accepted')return released?{value:{acquired:false,record}}:{changed:false,value:{acquired:false,record}};
         const lapsed=Boolean(flow.activeCommand)&&continuableLapse(state,record);
-        if(record.cancellation||flow.commands.includes(commandId)||flow.activeCommand&&!lapsed||flow.awaitingApproval||flow.step==='plan-review'||terminal(record.run.status))return {changed:false,value:{acquired:false,record}};
+        if(flow.step==='plan-review'){
+          const discussion=releaseExpiredPlanDiscussion(state,record);
+          return released||discussion?{value:{acquired:false,record}}:{changed:false,value:{acquired:false,record}};
+        }
+        if(record.cancellation||flow.commands.includes(commandId)||flow.activeCommand&&!lapsed||flow.awaitingApproval||terminal(record.run.status))return released?{value:{acquired:false,record}}:{changed:false,value:{acquired:false,record}};
         if(needsHumanPlan(record)&&!acceptedPlan(record)&&!['define-conductor','plan'].includes(flow.step))throw new RuntimeFailure('approval_required','Return to Collection and explicitly accept the current plan before continuing.',409);
         if(flow.commands.length>=MISSION_STEP_LIMIT)throw new RuntimeFailure('unavailable','The mission exceeded its bounded execution steps.',409);
         // A mission saved before learning moved after mission end may still carry its old learning pause.

@@ -1,6 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { acceptedPlan } from './plan-review';
+import { continuableLapse, expiredExecutionLease } from './store';
 import { terminal, type StoredRun } from './contracts';
 import { TRACEGRID_APP, traceGridCaller } from './auth';
 import { TRACEGRID_BASE } from './contracts';
@@ -22,19 +23,39 @@ export async function driveSteps(step: (commandId: string) => Promise<boolean>, 
 
 // Internal enumeration authority, used only after a signed scheduler request. It cannot own a mission.
 const scanner = { appId: TRACEGRID_APP, baseId: TRACEGRID_BASE, subject: 'tracegrid-user:mission-scheduler' };
-export function backgroundEligible(record: StoredRun): boolean {
+/** An expired plan discussion can be saved as not applied. Plan acceptance stays a human stop. */
+export function discussionReleaseEligible(record: StoredRun, state?: Pick<RuntimeState, 'invocations' | 'cognitiveRuns'>): boolean {
+  const flow = record.workflow;
+  return Boolean(state && flow?.step==='plan-review' && flow.activeCommand && flow.review && !flow.review.accepted && !record.cancellation && !record.lifecycle?.ended
+    && !terminal(record.run.status) && (continuableLapse(state, record) || expiredExecutionLease(state, record)));
+}
+
+/** An expired manual-specification reservation is closed as interrupted. Generation is not started again. */
+export function specificationReleaseEligible(record: StoredRun, state?: Pick<RuntimeState, 'invocations' | 'cognitiveRuns'>): boolean {
+  const flow = record.workflow;
+  return Boolean(state && record.conductorSpecification?.status==='generating' && flow?.step==='define-conductor' && flow.activeCommand && !record.cancellation && !record.lifecycle?.ended
+    && !terminal(record.run.status) && (continuableLapse(state, record) || expiredExecutionLease(state, record)));
+}
+
+function commandOpen(record: StoredRun, state?: Pick<RuntimeState, 'invocations' | 'cognitiveRuns'>): boolean {
+  if (!record.workflow?.activeCommand) return true;
+  if (!state) return false;
+  return continuableLapse(state, record) || expiredExecutionLease(state, record);
+}
+
+export function backgroundEligible(record: StoredRun, state?: Pick<RuntimeState, 'invocations' | 'cognitiveRuns'>): boolean {
   const flow = record.workflow;
   return Boolean(record.caller.appId===TRACEGRID_APP && record.caller.baseId===TRACEGRID_BASE && flow && acceptedPlan(record) && !record.cancellation && !record.lifecycle?.ended
-    && !terminal(record.run.status) && !flow.activeCommand && !flow.awaitingApproval
+    && !terminal(record.run.status) && commandOpen(record, state) && !flow.awaitingApproval
     && !['done', 'plan-review', 'define-conductor', 'plan'].includes(flow.step)
     && (!record.conductorSpecification || record.conductorSpecification.status === 'accepted'));
 }
 
 /** Before plan approval the runner advances only preparation, and only after the run's owner accepted Mission Conductor curation. */
-export function preparationEligible(record: StoredRun): boolean {
+export function preparationEligible(record: StoredRun, state?: Pick<RuntimeState, 'invocations' | 'cognitiveRuns'>): boolean {
   const flow = record.workflow, curation = record.conductorSpecification;
   return Boolean(record.caller.appId===TRACEGRID_APP && record.caller.baseId===TRACEGRID_BASE && flow && !acceptedPlan(record) && !record.cancellation && !record.lifecycle?.ended
-    && !terminal(record.run.status) && !flow.activeCommand && !flow.awaitingApproval && !flow.awaitingPlanApproval
+    && !terminal(record.run.status) && commandOpen(record, state) && !flow.awaitingApproval && !flow.awaitingPlanApproval
     && ['define-conductor', 'plan'].includes(flow.step)
     && curation?.status === 'accepted' && curation.accepted?.subject === record.caller.subject);
 }
@@ -52,15 +73,17 @@ export function createMissionRunner({ store, service, lookupOwner, lookupOwnerBy
     async pending() {
       if(!ready())return [];
       const state = await snapshot();
-      return (state.conductorRuns ?? []).filter(record => backgroundEligible(record) || preparationEligible(record))
+      return (state.conductorRuns ?? []).filter(record => backgroundEligible(record, state) || preparationEligible(record, state) || discussionReleaseEligible(record, state) || specificationReleaseEligible(record, state))
         .sort((a, b) => a.run.updatedAt.localeCompare(b.run.updatedAt)).slice(0, 8).map(record => record.run.id);
     },
     async step(id: string, commandId: string) {
       if(!ready())return false;
-      const record = (await snapshot()).conductorRuns?.find(item => item.run.id === id);
+      const state = await snapshot();
+      const record = state.conductorRuns?.find(item => item.run.id === id);
       if (!record) return false;
-      const approved = backgroundEligible(record);
-      if (!approved && !preparationEligible(record)) return false;
+      const approved = backgroundEligible(record, state);
+      const settling = discussionReleaseEligible(record, state) || specificationReleaseEligible(record, state);
+      if (!approved && !preparationEligible(record, state) && !settling) return false;
       // Recheck the live directory at every step. Plan approval delegates this mission; before it, only the owner's own preparation runs.
       const listed = approved ? await lookupOwner(record.workflow!.review!.accepted!.email) : await lookupOwnerById(record.caller.subject.replace(/^tracegrid-user:/, ''));
       if (!listed) return false;
@@ -68,8 +91,10 @@ export function createMissionRunner({ store, service, lookupOwner, lookupOwnerBy
       if (caller.subject !== record.caller.subject || approved && record.workflow!.review!.accepted!.subject !== caller.subject) return false;
       return withConductorScope(caller, () => withWorkspaceSession(record.workspaceSessionId ?? null, async () => {
         await service.advance(caller, id, commandId);
+        if (settling) return false;
         const next = await store.conductorRecord(caller, id);
-        return backgroundEligible(next) || preparationEligible(next);
+        const followed = await snapshot();
+        return backgroundEligible(next, followed) || preparationEligible(next, followed);
       }));
     },
   };
