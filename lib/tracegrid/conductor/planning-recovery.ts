@@ -13,6 +13,19 @@ export function reviewedPlanningRevision(failures:LearningEntry[]):MethodRevisio
   return {approach:'Review the checkpointed planner draft using a schema-aligned proposal contract',steps:['Review scoped Success and Failure records','Reuse the saved planning context, applied planner definition and completed draft','Derive model field bounds and nullable proposal shapes from the runtime schema','Run one planning generation in its own lease and validate the returned stage contract before checkpointing'],validation:['Reject empty source lists, oversized fields and contradictory task/blocker states','Persist safe schema paths or model HTTP failure categories without response bodies or retries','Keep uncertain model outcomes blocked and revalidate current tool eligibility and mission scope'],revisionReason:'Planning v6 retains separate durable steps and leases for the documented pre-dispatch timeout and aligns the model contract with runtime task, source and field bounds. The recorded v5 provider failure did not identify its cause; this revision removes that contract drift and categorizes future API/schema failures without exposing provider content. It runs only a new authorized stage and never replays the historical operation.',addressesFailures:failures.map(entry=>entry.key)};
 }
 
+/** The Planning Agent specification this run already generated and applied, confirmed by its succeeded receipt, before any task or tool call exists. */
+export function savedPlannerSpecification(state: RuntimeState, record: StoredRun): boolean {
+  const id = record.run.id;
+  if (!record.mission || record.lifecycle?.ended || record.workflow?.activeCommand || !record.workflow?.planningContext || record.taskIds.length || record.toolGrants?.length || record.collection?.length || state.tasks.some(task => task.missionId === id) || state.invocations.some(item => item.missionId === id)) return false;
+  const receipts = (state.cognitiveRuns ?? []).filter(item => item.missionId === id);
+  if (receipts.some(item => item.status === 'running')) return false;
+  const specification = (record.diagnostics ?? []).findLast(item => item.agentId === 'a2' && item.phase === 'conductor:specify' && item.status === 'succeeded');
+  if (!specification || !receipts.some(receipt => receipt.id === specification.cognitiveRunId && receipt.agentId === 'a2' && receipt.method.family === 'conductor:specify' && receipt.status === 'succeeded' && receipt.finishedAt === specification.at)) return false;
+  const artifacts = artifactsSchema.safeParse(specification.output);
+  const assigned = record.run.agents.find(agent => agent.id === 'a2')?.artifacts;
+  return artifacts.success && Boolean(assigned) && Boolean(record.run.agents.find(agent => agent.id === 'a1')?.artifacts) && (['system', 'doctrine', 'spec', 'model', 'generatedAt'] as const).every(key => assigned![key] === artifacts.data[key]);
+}
+
 /** Recover only a completed planner draft followed by a provably undispatched a1 call. */
 export function recoverablePlanningDraft(state: RuntimeState, record: StoredRun): MissionPlan | undefined {
   const flow = record.workflow;

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useWorkspace } from '@/components/tracegrid/WorkspaceProvider';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { activeConductorRun, conductorAssignments, conductorIsLive } from '@/lib/tracegrid/conductor-surface';
+import { requirementRows, routeRegistry } from '@/lib/tracegrid/conductor-routing';
+import { preApprovalCollectionStatus } from '@/lib/tracegrid/collection-status';
 import { CollectionPlanReview } from '@/components/tracegrid/CollectionPlanReview';
 import { GeneratedPlan } from '@/components/tracegrid/GeneratedPlan';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
@@ -42,6 +44,8 @@ const CollectionPlanner = () => {
   const { registry } = useRuntimeRegistry();
   const run = activeConductorRun(registry);
   const assignments = conductorAssignments(run);
+  const requirements = requirementRows(routeRegistry(registry));
+  const preApproval = preApprovalCollectionStatus(run, assignments.length);
   if (workspace.plan && !run) return <GeneratedPlan plan={workspace.plan} />;
 
   return (
@@ -61,8 +65,8 @@ const CollectionPlanner = () => {
             {!run && <Link href="/mission" className="text-sm text-cyan-300">Create a mission</Link>}
             <div className="space-y-2 text-sm">
               <div className="flex justify-between text-slate-300"><span>Collection Phase</span><Badge variant="default">{run?.stages.find(stage => stage.id === 'collecting')?.status ?? (conductorIsLive(run) ? 'Planning' : 'Not started')}</Badge></div>
-              <div className="flex justify-between text-slate-300"><span>Collection Assets</span><span className="text-white">{assignments.length ? assignments.map(item => item.agentName).join(', ') : 'None assigned'}</span></div>
-              <div className="flex justify-between text-slate-300"><span>Collection Requirements</span><span className="text-white">{assignments.length} defined</span></div>
+              <div className="flex justify-between text-slate-300"><span>Collection Assets</span><span className="text-white">{preApproval ? preApproval.assets : assignments.length ? assignments.map(item => item.agentName).join(', ') : 'None assigned'}</span></div>
+              <div className="flex justify-between text-slate-300"><span>Collection Requirements</span><span className="text-white">{preApproval ? preApproval.requirements : `${assignments.length} defined`}</span></div>
             </div>
           </GlassPanel>
 
@@ -117,7 +121,7 @@ const CollectionPlanner = () => {
           <CollectionRequirementAssignment />
           <RequirementSourceLinks />
           <RequirementDependencyMapping />
-          <RequirementCompletionGates />
+          <RequirementCompletionGates requirements={requirements} />
           <RequirementStatusTracking />
           <RequirementPrioritizationRules />
           <SourceCoverageAnalysis />

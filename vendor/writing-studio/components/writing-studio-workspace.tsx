@@ -23,6 +23,7 @@ import type { GeneralChatScrapeSource } from "@/vendor/writing-studio/lib/genera
 import type { ExecutiveAssistantAction } from "@/vendor/writing-studio/lib/plutusdoc-types";
 import { safeExternalReportUrl } from "@/vendor/writing-studio/lib/governed-report";
 import { generalChatAction, improveGeneralChatPromptAction, type WorkspaceData } from "@/vendor/writing-studio/lib/client-actions";
+import { AxiomPromptApproval } from "@/components/tracegrid/axiom-prompt-improvement";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ type ChatMessage = {
   persona?: ChatWorkspaceKey;
   kind?: "standard" | "web-scrape" | "prompt-improvement";
   improvedPrompt?: string;
+  originalPrompt?: string;
   improvements?: string[];
   sources?: ChatScrapeSource[];
   responseMeta?: AssistantResponseMeta;
@@ -229,32 +231,31 @@ function storedChatThreads(value: string | null): ChatThread[] {
 
 function PromptImprovementReview({
   message,
+  original,
   onAccept,
   onSubmit,
+  onDismiss,
   busy = false,
-  maxLength = 12000,
 }: {
   message: ChatMessage;
+  original: string;
   onAccept: (prompt: string, persona: ChatWorkspaceKey) => void;
   onSubmit: (prompt: string, persona: ChatWorkspaceKey) => void;
+  onDismiss?: () => void;
   busy?: boolean;
-  maxLength?: number;
 }) {
   const [draft, setDraft] = useState(message.improvedPrompt || "");
+  const [visible, setVisible] = useState(true);
   const persona = message.persona || "general";
-  return <div>
-    <p className="whitespace-pre-wrap">{message.content}</p>
-    {message.improvements?.length ? <div className="mt-4 border-t border-[#332b45] pt-3">
+  if (!visible) return null;
+  return <div className="space-y-3">
+    <AxiomPromptApproval embedded original={original} revised={draft} onRevisedChange={setDraft} onAccept={() => onAccept(draft, persona)} onDismiss={() => { setVisible(false); onDismiss?.(); }} />
+    {message.improvements?.length ? <div className="border-t border-[#332b45] pt-3">
       <p className="text-[10px] font-semibold uppercase text-[#a78bfa]">Principal improvements</p>
       <ul className="mt-2 space-y-1.5 text-xs leading-5 text-[#a5a0b3]">{message.improvements.map((item, index) => <li key={`${item}-${index}`} className="flex gap-2"><span aria-hidden="true">{index + 1}.</span><span>{item}</span></li>)}</ul>
     </div> : null}
-    <label className="mt-4 block text-[10px] font-semibold uppercase text-[#a78bfa]">
-      Improved prompt
-      <Textarea aria-label="Improved prompt" disabled={busy} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={maxLength} className="mt-2 min-h-36 resize-y border-[#332b45] bg-[#12101c] p-3 text-sm font-normal normal-case leading-6 text-[#F5F7FB]" />
-    </label>
-    <div className="mt-3 flex flex-wrap gap-2" aria-label="Review improved prompt">
+    <div className="flex flex-wrap gap-2" aria-label="Review improved prompt">
       <Button type="button" variant="outline" size="sm" onClick={() => { void navigator.clipboard.writeText(draft); toast.success("Improved prompt copied."); }} disabled={!draft.trim()} className="border-[#332b45] bg-[#12101c] text-[#CBD5E1]"><Copy className="size-3.5" />Copy</Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => onAccept(draft, persona)} disabled={busy || !draft.trim()} className="border-[#332b45] bg-[#12101c] text-[#CBD5E1]"><FilePenLine className="size-3.5" />Accept and edit</Button>
       <Button type="button" size="sm" onClick={() => onSubmit(draft, persona)} disabled={busy || !draft.trim()} className="bg-[#a78bfa] text-white hover:bg-[#c4b5fd]"><Send className="size-3.5" />Submit to {chatWorkspaces.find((item) => item.key === persona)?.label || "General"}</Button>
     </div>
   </div>;
@@ -470,7 +471,7 @@ function ChatView({ data, writingStudio = false, initialTopic = "" }: { data: Wr
         setPromptReview({
           role: "assistant", persona: selectedPersona, kind: "prompt-improvement",
           content: "Review your revised prompt. Submit it when you are ready.",
-          improvedPrompt: result.improvedPrompt, improvements: result.improvements,
+          improvedPrompt: result.improvedPrompt, originalPrompt: clean, improvements: result.improvements,
         });
         setActivePromptTool(null);
       });
@@ -586,7 +587,7 @@ function ChatView({ data, writingStudio = false, initialTopic = "" }: { data: Wr
                     <p className="mb-1.5 text-[10px] font-semibold uppercase text-[#a5a0b3]">{message.persona ? `${chatWorkspaces.find((item) => item.key === message.persona)?.label || "General"} response` : "Assistant response"}</p>
                     <div className="break-words rounded-2xl border border-[#332b45] bg-[#15121f] px-4 py-3 text-sm leading-6 text-[#CBD5E1]">
                       {message.kind === "prompt-improvement" && message.improvedPrompt
-                        ? <PromptImprovementReview message={message} onAccept={acceptImprovedPrompt} onSubmit={submitReviewedPrompt} busy={isResponding} maxLength={12000} />
+                        ? <PromptImprovementReview message={message} original={message.originalPrompt || messages.slice(0, index).reverse().find(item => item.role === "user")?.content || ""} onAccept={acceptImprovedPrompt} onSubmit={submitReviewedPrompt} busy={isResponding} />
                         : <>
                           {message.responseMeta?.notices.map(notice => <p key={notice} role="status" className="mb-3 border-l-2 border-[#a78bfa] pl-3 text-xs leading-5 text-[#a5a0b3]">{assistantResponseNotice(notice)}</p>)}
                           <ChatResponse content={message.editableDocument ? "Your document is ready. Open the editor to review, edit, or continue with TraceGrid Assistant." : message.content} format={message.editableDocument ? "direct" : message.responseMeta?.format} />

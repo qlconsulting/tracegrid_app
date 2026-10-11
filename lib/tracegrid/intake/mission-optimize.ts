@@ -16,7 +16,7 @@ import { stripSuggestionLabels } from './suggestion-labels';
  * Owner-locked Axiom Forge optimize formula. See docs/governance/axiom-forge-optimize-lock.md.
  * Only repository owner Quintin may approve a change to this file.
  */
-export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/5';
+export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/6';
 /** Same fourteen steps as the locked agentic loop. Kept here so the intake page does not load the execution package. */
 export const OPTIMIZATION_LOOP = [
   'Read the assigned mission task', 'Load governing context', 'Review mission feedback',
@@ -254,8 +254,9 @@ function subjectOf(mission: Mission, objective: string, cues: Record<typeof desc
   return marks.length ? marks.join(' ') : 'the stated mission';
 }
 
-function toolPlan(agentId: string, catalog: OptimizationCatalog, connected: Set<string> | null) {
-  const listed = catalog.providers.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId));
+/** A mission that does not name the United States is never planned onto a tool named for a U.S. entity. */
+function toolPlan(agentId: string, catalog: OptimizationCatalog, connected: Set<string> | null, skipUsNamed: boolean) {
+  const listed = catalog.providers.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && !(skipUsNamed && unitedStates.test(provider.name)));
   const usable = connected ? listed.filter(provider => connected.has(provider.id)) : listed;
   let first = usable[0] ?? null;
   let backup = usable[1] ?? null;
@@ -320,7 +321,7 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
   for (const contract of collectors) {
     const covered = inScope.filter(id => contract.sources.includes(id));
     if (!covered.length) continue;
-    add(`Curate ${contract.lane}: search ${covered.join(', ')}. ${toolLine(contract.lane, toolPlan(contract.id, catalog, connected), Boolean(connected))}`, 3);
+    add(`Curate ${contract.lane}: search ${covered.join(', ')}. ${toolLine(contract.lane, toolPlan(contract.id, catalog, connected, !local.unitedStates), Boolean(connected))}`, 3);
   }
   const shared = inScope.filter(id => collectors.filter(contract => contract.sources.includes(id)).length > 1);
   if (shared.length) add(`If a lane still loses a source after its retry, the Mission Conductor may re-task that source to another lane above whose contract lists it: ${shared.join(', ')}.`, 3.5);
@@ -405,7 +406,7 @@ export function optimizationFingerprint(): string {
 }
 
 /** Changing the formula changes this fingerprint. Updating it requires the owner's written approval. */
-export const OPTIMIZATION_FINGERPRINT = 'a922c65dc360b19d856422b83c4caa79c73c817297086ce0f8435be76abf680e';
+export const OPTIMIZATION_FINGERPRINT = 'c61db2c7174f874d9fd12dfbd0eee3102a9153d634cd1358486175c08b1a388a';
 let verified: boolean | null = null;
 
 export function verifyOptimizationFormula() {

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ForgeLoader } from './ui/ForgeLoader';
 import { ReportLogo } from './ui/ReportLogo';
 
-export const RightPanel = ({ state, isGenerated, isGenerating, mode, currentStep = 1, currentPhase = 'Agent Identity', completedAgentStep = 0 }) => {
+export const RightPanel = ({ state, isGenerated, isGenerating, mode, currentStep = 1, currentPhase = 'Agent Identity', completedAgentStep = 0, generatedOutputs = null, onAcceptSpecifications = null, acceptingSpecifications = false }) => {
   const [activeTab, setActiveTab] = useState('master');
   const [copied, setCopied] = useState(false);
 
@@ -152,7 +152,8 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, currentStep
   let tabs = [];
 
   if (isAgentMode) {
-    const agentOutputs = generatePrompts(state, 'agent');
+    const compiledAgentOutputs = generatePrompts(state, 'agent');
+    const agentOutputs = generatedOutputs?.system ? generatedOutputs : compiledAgentOutputs;
     outputs = {
       system: agentOutputs.system || 'Agent system prompt generation failed.',
       doctrine: agentOutputs.doctrine || 'Agent doctrine generation failed.',
@@ -198,13 +199,25 @@ export const RightPanel = ({ state, isGenerated, isGenerating, mode, currentStep
             </button>
           ))}
         </div>
+        <div className="mb-3 flex items-center gap-3">
+        {onAcceptSpecifications && isAgentMode && (
+          <button
+            type="button"
+            onClick={onAcceptSpecifications}
+            disabled={acceptingSpecifications}
+            className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-axiom-gold text-axiom-obsidian py-2.5 px-5 rounded-md transition-all duration-500 disabled:opacity-50"
+          >
+            Accept Agent Specifications
+          </button>
+        )}
         <button
           onClick={handleCopy}
-          className="mb-3 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-axiom-gold/5 hover:bg-axiom-gold/15 text-axiom-gold py-2.5 px-5 rounded-md transition-all duration-500 border border-axiom-gold/20"
+          className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest bg-axiom-gold/5 hover:bg-axiom-gold/15 text-axiom-gold py-2.5 px-5 rounded-md transition-all duration-500 border border-axiom-gold/20"
         >
           {copied ? <FiCheck className="text-green-400" /> : <FiCopy />}
           {copied ? 'Copied' : 'Copy Output'}
         </button>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-10 bg-axiom-obsidian/60 custom-scrollbar relative font-mono text-sm leading-relaxed group">

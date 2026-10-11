@@ -251,11 +251,11 @@ function policySources(mission: Mission) {
   const collectable = new Set(collectorIds.flatMap(id => [...agentContract(id).sources]));
   return sourceIds.filter(id => !privateChannels.has(id) && collectable.has(id));
 }
-function usableTools(agentId: string, connected?: readonly string[]) {
-  return PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && (!connected || connected.includes(provider.id)));
+function usableTools(agentId: string, connected?: readonly string[], skipUsNamed = false) {
+  return PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && (!connected || connected.includes(provider.id)) && !(skipUsNamed && usTerms.test(provider.name)));
 }
-function expectedTools(agentId: string, connected?: readonly string[]) {
-  const usable = usableTools(agentId, connected);
+function expectedTools(agentId: string, connected?: readonly string[], skipUsNamed = false) {
+  const usable = usableTools(agentId, connected, skipUsNamed);
   if (agentId === 'a3') {
     const rtrvr = usable.find(provider => provider.id === 'rtrvr-mcp');
     const notte = usable.find(provider => provider.id === 'notte-mcp');
@@ -435,7 +435,7 @@ export function runShard(arm: 'A' | 'B', start: number, end: number, mode: 'rand
       if (!covered.length) { if (line) fail('collector outside scope was curated', index); continue; }
       if (!line) { fail('in-scope collector missing', index); continue; }
       if (JSON.stringify([...line.sources].sort()) !== JSON.stringify([...covered].sort())) fail('collector sources differ from its contract and scope', index);
-      const expected = expectedTools(agentId, item.envConnected);
+      const expected = expectedTools(agentId, item.envConnected, !usTerms.test(`${request}\n${before.name ?? ''}`));
       if (line.first !== expected.first || line.backup !== expected.backup) fail('tool plan differs from connected catalog order', index);
     }
     if (!brief.includes(inScope.length ? 'Apply GRIDICON to every validated public quotation' : 'GRIDICON stays off because no public source is in scope.')) fail('GRIDICON line wrong', index);

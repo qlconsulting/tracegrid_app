@@ -14,6 +14,8 @@ const JOURNAL_TABLE = 'runtime_journal';
 const PAGE_SIZE = 500;
 /** The Data API slows past a handful of simultaneous calls, and a Cloudflare Worker keeps six connections open per request. Piece writes share this bound. */
 const READS_AT_ONCE = 6;
+/** Pieces per bulk insert: a full snapshot is about 4,300 pieces, so one save stays far below Cloudflare's subrequest limit. */
+const INSERT_BATCH = 100;
 const STATE_CACHE_LIMIT = 64;
 export const NCB_JOURNAL_UNAVAILABLE = 'NoCodeBackend journal storage is not available. Previously saved data was not read or deleted.';
 
@@ -246,7 +248,14 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
       };
       // Pieces belong only to this attempt's group, so they can land in any order. The head row goes last; it alone makes the commit visible.
       let refusal: { record: (typeof records)[number]; written: NocodebackendWrite } | undefined;
-      await inTurns(records.slice(1), async record => {
+      // Batches go first; a batch that is not confirmed in full is sent again row by row, where a row that already landed reads as a conflict.
+      let unsent = records.slice(1);
+      if (client.insertMany && unsent.length > 1) {
+        const batches = Array.from({ length: Math.ceil(unsent.length / INSERT_BATCH) }, (_, index) => unsent.slice(index * INSERT_BATCH, (index + 1) * INSERT_BATCH));
+        const confirmed = await inTurns(batches, batch => client.insertMany(JOURNAL_TABLE, batch));
+        unsent = batches.flatMap((batch, index) => confirmed[index] ? [] : batch);
+      }
+      await inTurns(unsent, async record => {
         if (refusal) return;
         const written = await client.insert(JOURNAL_TABLE, record);
         if (!written.ok && written.reason !== 'conflict') refusal ??= { record, written };

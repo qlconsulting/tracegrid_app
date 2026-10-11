@@ -3,6 +3,7 @@ import type { Evidence, Invocation, Registry } from './runtime/contracts';
 import type { EvidenceGovernance } from './source-governance';
 import { activeConductorRun } from './conductor-surface';
 import { sourceIdentity } from './conductor/search-policy';
+import { evidenceSources } from './dashboard/signal-source';
 
 /**
  * Closed routing contract for the Mission Conductor.
@@ -19,7 +20,7 @@ import { sourceIdentity } from './conductor/search-policy';
  * 3. The earliest copy from a source is a collection return.
  * 4. Governance on that copy is a validation record.
  * 5. A Contradicted status, including a revision into Contradicted, is a contradiction.
- * 6. A non-empty governance.publisher is an organization entity.
+ * 6. A non-empty governance.publisher, or an outlet or page host recorded on the source, is an organization entity.
  * Nothing in this module reads claim prose to invent people, places, or events.
  */
 
@@ -177,8 +178,14 @@ export function routeConductor(input: RoutingInput): RoutedRecord[] {
       const revision = [...(item.governanceHistory ?? [])].reverse().find(entry => entry.value.validationStatus === 'Contradicted');
       rows.push(record({ id: `contradiction:${item.id}`, kind: 'contradiction', at: revision?.at || item.governance?.reviewedAt || item.collectedAt, sourceId: item.id, agentId: 'a1', title: 'Earlier assessment revised', summary: revision ? `Previous status ${revision.previous.validationStatus}; current status ${revision.value.validationStatus}. ${revision.value.weightingRationale}` : item.governance?.weightingRationale || 'Marked contradicted.', status: 'Contradicted', fields: { category: category(item) } }));
     }
-    const name = item.governance?.publisher?.trim();
-    if (name) rows.push(record({ id: `entity:${item.id}:${name.toLowerCase()}`, kind: 'entity', at: item.collectedAt, sourceId: item.id, agentId: 'a1', title: name, summary: `Published source recorded on ${item.id}.`, status: item.governance?.validationStatus || 'Received', fields: { type: 'Organization', category: 1 } }));
+    const entities = new Map<string, string>();
+    const publisherName = item.governance?.publisher?.trim();
+    if (publisherName) entities.set(publisherName.toLowerCase(), publisherName);
+    for (const source of evidenceSources(item.data)) {
+      if (!source.label || source.label === source.place || !source.host) continue;
+      entities.set(source.label.toLowerCase(), source.label);
+    }
+    for (const [key, name] of entities) rows.push(record({ id: `entity:${item.id}:${key}`, kind: 'entity', at: item.collectedAt, sourceId: item.id, agentId: 'a1', title: name, summary: `Published source recorded on ${item.id}.`, status: item.governance?.validationStatus || 'Received', fields: { type: 'Organization', category: 1 } }));
   }
   for (const item of invocations) {
     const at = item.finishedAt || item.startedAt;

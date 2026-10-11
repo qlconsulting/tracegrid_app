@@ -197,11 +197,12 @@ function preferredSources(mission: Mission) {
   const focus = new Set<string>(mission.focus ?? []);
   return new Set<string>(collectorIds.filter(id => agentContract(id).focus.some(item => focus.has(item))).flatMap(id => [...agentContract(id).sources]));
 }
-function usableTools(agentId: string, connected?: readonly string[]) {
-  return PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && (!connected || connected.includes(provider.id)));
+const usNamed = /\b(?:United States|U\.S\.|USA|Americans?|Washington|Pentagon|Congress|White House|California|Texas|Florida|New York|Seattle|Chicago|Boston|Denver|Austin|Phoenix|Portland|FBI|CIA|NSA|FDA|NASA|CDC|FEMA)\b|(?<!(?:Latin|South|Central) )\bAmerica\b/u;
+function usableTools(agentId: string, connected?: readonly string[], skipUsNamed = false) {
+  return PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && (!connected || connected.includes(provider.id)) && !(skipUsNamed && usNamed.test(provider.name)));
 }
-function expectedTools(agentId: string, connected?: readonly string[]) {
-  const usable = usableTools(agentId, connected);
+function expectedTools(agentId: string, connected?: readonly string[], skipUsNamed = false) {
+  const usable = usableTools(agentId, connected, skipUsNamed);
   if (agentId === 'a3') {
     const rtrvr = usable.find(provider => provider.id === 'rtrvr-mcp');
     const notte = usable.find(provider => provider.id === 'notte-mcp');
@@ -382,7 +383,7 @@ export function runShard(start: number, end: number) {
       if (!line) { fail('in-scope collector missing', index); continue; }
       if (JSON.stringify([...line.sources].sort()) !== JSON.stringify([...covered].sort())) fail('collector sources differ from its contract and scope', index);
       if (line.sources.some(id => privateChannels.has(id) || privateWord.test(id))) fail('collector assigned a private channel', index);
-      const expected = expectedTools(agentId, item.envConnected);
+      const expected = expectedTools(agentId, item.envConnected, !usNamed.test(`${request}\n${before.name ?? ''}`));
       if (line.first !== expected.first || line.backup !== expected.backup) fail('tool plan differs from connected catalog order', index);
       for (const name of [line.first, line.backup].filter(Boolean)) if (!usableTools(agentId, item.envConnected).some(provider => provider.name === name)) fail('named a tool that is not a connected MCP tool for that agent', index);
     }

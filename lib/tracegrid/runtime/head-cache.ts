@@ -19,9 +19,15 @@ export function createHeadCache<T>(ttlMs: number) {
     },
     clear,
     /** A read that starts while `work` writes can return the head from before the write, so it is not kept or shared afterwards. */
-    async write<R>(work: () => Promise<R>): Promise<R> {
+    /** After a confirmed save, `kept` (the commit just written) becomes the head, so the saving step's next read skips storage. */
+    async write<R>(work: () => Promise<R>, kept?: () => T): Promise<R> {
       clear();
-      try { return await work(); } finally { clear(); }
+      try {
+        const result = await work();
+        clear();
+        if (kept) try { entry = { at: Date.now(), value: kept() }; } catch { /* The next read goes to storage. */ }
+        return result;
+      } finally { if (!entry) clear(); }
     },
   };
 }

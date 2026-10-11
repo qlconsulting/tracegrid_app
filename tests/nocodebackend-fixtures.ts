@@ -29,11 +29,12 @@ export function journalDatabase() {
     if (missing) return Response.json({ error: "Table '777726_tracegrid_1.runtime_journal' doesn't exist" }, { status: 500 });
     const parts = url.pathname.split('/').filter(Boolean);
     if (parts[0] === 'bulk' && parts[1] === 'create' && parts[2] === 'runtime_journal') {
-      const record = JSON.parse(String(init?.body)).records[0] as Record<string, unknown>;
-      assert.equal(String(record.state_part).length <= 240, true);
-      if (rows.some(row => row.record_key === record.record_key)) return Response.json({ error: `Duplicate entry '${record.record_key}' for key 'record_key'` }, { status: 500 });
-      rows.push({ ...record, id: nextId++ } as NocodebackendRow);
-      return Response.json({ status: 'success', summary: { total: 1, succeeded: 1, failed: 0 } }, { status: 207 });
+      const records = JSON.parse(String(init?.body)).records as Record<string, unknown>[];
+      for (const record of records) assert.equal(String(record.state_part).length <= 240, true);
+      const duplicate = records.find(record => rows.some(row => row.record_key === record.record_key));
+      if (duplicate) return Response.json({ error: `Duplicate entry '${duplicate.record_key}' for key 'record_key'` }, { status: 500 });
+      for (const record of records) rows.push({ ...record, id: nextId++ } as NocodebackendRow);
+      return Response.json({ status: 'success', summary: { total: records.length, succeeded: records.length, failed: 0 } }, { status: 207 });
     }
     if (parts[0] === 'read' && parts[1] === 'runtime_journal') {
       let list = rows.filter(row => matches(row, url.searchParams));

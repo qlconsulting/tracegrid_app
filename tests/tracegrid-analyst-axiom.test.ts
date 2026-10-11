@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { comparableCopy, sha256 } from '../scripts/analyst-axiom-presentation.mjs';
 import { AGENT_ASSEMBLY_REPAIRS } from '../scripts/analyst-axiom-assembly-repair.mjs';
 import { COUNTRY_SCROLL_REPAIRS } from '../scripts/analyst-axiom-country-scroll-repair.mjs';
+import { MISSION_RETURN_REPAIRS } from '../scripts/analyst-axiom-mission-return-repair.mjs';
 import { autoGenerateSection } from '../vendor/axiom-forge/app/axiom/utils/autoGenerate.js';
 import { agentGeographicScope, generatePrompts } from '../vendor/axiom-forge/app/axiom/utils/engine.js';
 import { agentInitialState, regions } from '../vendor/axiom-forge/app/axiom/store/agentState.js';
@@ -40,7 +41,7 @@ test('the studio app preserves the original source with recorded presentation ch
     assert.equal(sha256(comparable), digest.comparisonSha256 ?? digest.sha256, `A change beyond presentation was made: ${path}`);
   }
   const authorized: Record<string, PresentationEntry[]> = {};
-  for (const repairs of [AGENT_ASSEMBLY_REPAIRS, COUNTRY_SCROLL_REPAIRS]) {
+  for (const repairs of [AGENT_ASSEMBLY_REPAIRS, COUNTRY_SCROLL_REPAIRS, MISSION_RETURN_REPAIRS]) {
     for (const [path, entries] of Object.entries(repairs)) authorized[path] = [...(authorized[path] ?? []), ...entries];
   }
   assert.deepEqual(Object.keys(original.repairs).sort(), Object.keys(authorized).sort());
@@ -147,7 +148,8 @@ test('the retained Teable port scaffold, which supplies the studio stylesheet, i
 
 test('analyst entry has no mission workspace, execution, or externally hosted app dependency', () => {
   const entry = read('app/(analyst)/axiom-forge/page.tsx');
-  assert.match(entry, /src="\/axiom-forge\/studio"/);
+  assert.match(entry, /\/axiom-forge\/studio/);
+  assert.match(entry, /conductor_\[0-9a-f-\]\{36\}/);
   assert.match(entry, /platformIdentity\.authenticate/);
   assert.match(entry, /clipboard-write/);
   assert.doesNotMatch(entry, /WorkspaceProvider|RuntimeRegistryProvider|runtimeCommand|createMission|https:\/\//);

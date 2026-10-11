@@ -150,9 +150,7 @@ Return a JSON object containing only the fields from CURRENT SECTION SHAPE. Pres
           ? `{"system":"complete agent system prompt","doctrine":"behavioral and operational doctrine","spec":"structured agent specification"}`
           : `{"master":"complete reusable master prompt","task":"concise execution-ready task prompt","rubric":"quality-control rubric"}`
 
-      const promptLimits = body.mode === "prompt"
-        ? " The master is 20 to 6,000 characters. The task and the rubric are each at most 2,000 characters."
-        : ""
+      const promptLimits = body.mode === "prompt" ? ORGANIC_PROMPT_LIMITS : ""
       return {
         maxTokens: body.mode === "prompt" ? ORGANIC_PROMPT_MAX_TOKENS : 6500,
         prompt: `Synthesize the completed AxiomForge ${body.mode} architecture into production-ready deliverables.
@@ -229,6 +227,9 @@ Confidence values range from 0 to 1. Set reconstruction to null when includeStru
 
 /** Fits a 6,000-character master plus a concise task and rubric. Longer drafts are rejected. */
 export const ORGANIC_PROMPT_MAX_TOKENS = 4_500
+
+/** Models overshoot a stated maximum, so the master gets a lower target. A master over 6,000 characters is rejected, never trimmed. */
+export const ORGANIC_PROMPT_LIMITS = " Character limits are hard and count spaces and line breaks: the master is 20 to 6,000 characters, and the task and the rubric are each at most 2,000. The master replaces the 6,000-character Mission Description, so write it in about 3,500 characters (roughly 500 words). Use the room above 3,500 only to keep a user requirement that would otherwise be lost. A longer master is rejected, never trimmed. In the master, write short clauses without preamble or repetition, and state each of these once: the objective; the Who, What, When, Where and Why cues, with unknowns labeled; every user selection in scope (channels, focus, analytical features, keywords, targets, dates, time zone, output language and skills); constraints and exclusions; how the supplemental reference is used; and the deliverable with its required section names. Put collection and verification steps in the task and acceptance checks in the rubric, not in the master. Refer to the locked foundation, tool rules and report structure in one sentence instead of restating them, and do not copy the source text."
 
 /** Callers that omit a budget keep the historical 90-second cap. An explicit budget may use the intake generation window. */
 export const ORGANIC_GENERATION_TIMEOUT_CAP_MS = 170_000

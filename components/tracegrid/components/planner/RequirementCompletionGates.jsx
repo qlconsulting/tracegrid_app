@@ -1,12 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import GlassPanel from '@/components/tracegrid/components/ui/GlassPanel';
 import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import Badge from '@/components/tracegrid/components/ui/Badge';
-import { REQUIREMENT_STATUS } from '@/components/tracegrid/data/emptyCollections';
-
-const INITIAL_GATES = [];
 
 const gateVariants = {
   Pending: 'warning',
@@ -14,21 +11,36 @@ const gateVariants = {
   Blocked: 'red'
 };
 
-const RequirementCompletionGates = () => {
-  const [gates, setGates] = useState(INITIAL_GATES);
+const RequirementCompletionGates = ({ requirements = [] }) => {
+  const [overrides, setOverrides] = useState({});
   const [selectedRequirementId, setSelectedRequirementId] = useState('');
-  const selectedRequirement = useMemo(
-    () => REQUIREMENT_STATUS.find((item) => item.id === selectedRequirementId),
-    [selectedRequirementId]
-  );
-  const selectedGate = gates.find((gate) => gate.requirementId === selectedRequirementId);
+  const [decision, setDecision] = useState('');
+  const [recorded, setRecorded] = useState(false);
+  const gates = requirements.map((requirement) => ({
+    id: requirement.id,
+    requirementId: requirement.id,
+    name: requirement.title,
+    condition: requirement.status,
+    reviewer: requirement.owner,
+    status: overrides[requirement.id] ?? 'Pending'
+  }));
+  const activeId = gates.some((gate) => gate.requirementId === selectedRequirementId)
+    ? selectedRequirementId
+    : (gates[0]?.requirementId ?? '');
+  const selectedGate = gates.find((gate) => gate.requirementId === activeId);
+  const shownStatus = selectedGate ? selectedGate.status : decision;
 
-  const updateGate = (status) => {
-    setGates((current) =>
-      current.map((gate) =>
-        gate.requirementId === selectedRequirementId ? { ...gate, status } : gate
-      )
-    );
+  const applyDecision = (status) => {
+    if (!status || !gateVariants[status]) {
+      if (!selectedGate) {
+        setDecision('');
+        setRecorded(false);
+      }
+      return;
+    }
+    if (selectedGate) setOverrides((current) => ({ ...current, [selectedGate.requirementId]: status }));
+    else setDecision(status);
+    setRecorded(true);
   };
 
   return (
@@ -46,37 +58,36 @@ const RequirementCompletionGates = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div className="space-y-2">
-          {gates.map((gate) => {
-            const requirement = REQUIREMENT_STATUS.find((item) => item.id === gate.requirementId);
-
-            return (
-              <button
-                type="button"
-                key={gate.id}
-                onClick={() => setSelectedRequirementId(gate.requirementId)}
-                className={`w-full rounded-lg border p-3 text-left transition-colors ${
-                  selectedRequirementId === gate.requirementId
-                    ? 'border-cyan-500/60 bg-cyan-950/20'
-                    : 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-mono text-slate-500">{gate.requirementId}</span>
-                  <Badge variant={gateVariants[gate.status]}>{gate.status}</Badge>
-                </div>
-                <p className="mt-2 text-sm font-medium text-slate-200">{requirement?.title}</p>
-              </button>
-            );
-          })}
+          {gates.length ? gates.map((gate) => (
+            <button
+              type="button"
+              key={gate.id}
+              onClick={() => {
+                setSelectedRequirementId(gate.requirementId);
+                setRecorded(false);
+              }}
+              className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                activeId === gate.requirementId
+                  ? 'border-cyan-500/60 bg-cyan-950/20'
+                  : 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-mono text-slate-500">{gate.requirementId}</span>
+                <Badge variant={gateVariants[gate.status]}>{gate.status}</Badge>
+              </div>
+              <p className="mt-2 text-sm font-medium text-slate-200">{gate.name}</p>
+            </button>
+          )) : <p className="text-sm text-slate-500">No requirement gates yet.</p>}
         </div>
 
         <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <SafeIcon name="Shield" size={16} className="text-cyan-400" />
-              <span className="text-xs font-mono text-slate-500">{selectedRequirement?.id}</span>
+              <span className="text-xs font-mono text-slate-500">{selectedGate?.requirementId}</span>
             </div>
-            <Badge variant={gateVariants[selectedGate?.status]}>{selectedGate?.status}</Badge>
+            {gateVariants[shownStatus] ? <Badge variant={gateVariants[shownStatus]}>{shownStatus}</Badge> : null}
           </div>
           <h4 className="mt-3 text-sm font-medium text-slate-100">{selectedGate?.name}</h4>
           <p className="mt-2 text-xs leading-5 text-slate-400">{selectedGate?.condition}</p>
@@ -92,15 +103,26 @@ const RequirementCompletionGates = () => {
           <label className="mt-4 flex items-center justify-between gap-3 text-xs text-slate-500">
             Gate decision
             <select
-              value={selectedGate?.status}
-              onChange={(event) => updateGate(event.target.value)}
+              value={shownStatus}
+              autoComplete="off"
+              onChange={(event) => applyDecision(event.target.value)}
               className="rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-sm text-slate-200 outline-hidden focus:border-cyan-500"
             >
+              {!selectedGate && <option value="">Choose a decision</option>}
               {Object.keys(gateVariants).map((status) => (
                 <option key={status} value={status}>{status}</option>
               ))}
             </select>
           </label>
+          <button
+            type="button"
+            onClick={() => applyDecision(shownStatus)}
+            disabled={!shownStatus}
+            className="mt-4 rounded-md bg-cyan-600 px-3 py-1.5 text-sm text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Submit decision
+          </button>
+          {recorded && shownStatus ? <p role="status" className="mt-2 text-xs text-slate-400">Decision recorded: {shownStatus}.</p> : null}
         </div>
       </div>
     </GlassPanel>

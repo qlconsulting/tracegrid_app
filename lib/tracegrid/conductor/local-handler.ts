@@ -35,6 +35,9 @@ const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('advance'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('accept-plan'),runId,commandId:z.string().uuid(),revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),accepted:z.literal(true)}).strict(),
   z.object({action:z.literal('discuss-plan'),runId,commandId:z.string().uuid(),revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),message:z.string().trim().min(1).max(2000)}).strict(),
+  z.object({action:z.literal('approve-refinement'),runId,commandId:z.string().uuid(),refinementId:z.string().trim().min(1).max(80)}).strict(),
+  z.object({action:z.literal('ignore-refinements'),runId,commandId:z.string().uuid()}).strict(),
+  z.object({action:z.literal('clarify-plan'),runId,commandId:z.string().uuid(),message:z.string().trim().min(1).max(2000)}).strict(),
   z.object({action:z.literal('resume-definitions'),runId,commandId:z.string().uuid(),revision:z.number().int().nonnegative()}).strict(),
   z.object({action:z.literal('replan'),runId,commandId:z.string().uuid()}).strict(),
   z.object({action:z.literal('approve'),runId,taskId:z.string().uuid(),digest:z.string().regex(/^[a-f0-9]{64}$/),approved:z.literal(true)}).strict(),
@@ -74,7 +77,7 @@ export function createMissionHandlers({authenticate,store,service,answerQuestion
         }
         if(id)return inMissionWorkspace(caller,runId.parse(id),async()=>reply(await service.view(caller,id)));
         const state=await store.conductorSnapshot(caller);
-        const missions=(state.conductorRuns??[]).filter(record=>record.caller.subject===caller.subject).slice(-100).reverse().map(record=>({id:record.run.id,name:record.mission?.name??record.input.missionRequest.objective??'Mission',status:projectedRun(record).status,updatedAt:record.run.updatedAt,requestId:record.run.requestId}));
+        const missions=(state.conductorRuns??[]).filter(record=>record.caller.subject===caller.subject).slice(-100).reverse().map(record=>({id:record.run.id,name:record.mission?.name??record.input.missionRequest.objective??'Mission',status:projectedRun(record,state).status,updatedAt:record.run.updatedAt,requestId:record.run.requestId}));
         return reply({missions,capabilities:await service.capabilities(caller)});
       });
     }catch(error){return failed(error);}
@@ -89,8 +92,10 @@ export function createMissionHandlers({authenticate,store,service,answerQuestion
       return await withConductorScope(caller,async()=>{
         const action=input.data;
         const reply=(data:unknown)=>{
-          const view=data as {execution?:string;planReview?:{accepted?:unknown};run?:{id:string};cancellation?:unknown};
-          if(['accept-plan','approve','resume-definitions','review-learning','advance'].includes(action.action)&&view.execution==='ready'&&view.planReview?.accepted&&!view.cancellation&&view.run?.id)wake?.(view.run.id);
+          const view=data as {execution?:string;planReview?:{accepted?:unknown};preparation?:{phase?:string}|null;run?:{id:string};cancellation?:unknown};
+          // Preparation and approved work continue on the server; the page only shows saved progress.
+          if(['accept-plan','approve','resume-definitions','review-learning','advance','approve-refinement','clarify-plan'].includes(action.action)&&view.execution==='ready'&&view.planReview?.accepted&&!view.cancellation&&view.run?.id)wake?.(view.run.id);
+          else if(['start','configure-conductor','advance','replan'].includes(action.action)&&view.execution==='ready'&&view.preparation&&view.preparation.phase!=='approval'&&!view.cancellation&&view.run?.id)wake?.(view.run.id);
           return rawReply(missionResponse(data,actor));
         };
         if(action.action==='start') {
@@ -133,6 +138,9 @@ export function createMissionHandlers({authenticate,store,service,answerQuestion
         if(action.action==='conclude'){await store.conductorConclude(caller,action.runId,action.status,action.reason,actor);await remember(caller,action.runId);await learnAfterMission(store,caller,action.runId,afterReply);return reply(await service.view(caller,action.runId));}
         if(action.action==='accept-plan'){await store.conductorAcceptPlan(caller,action.runId,action.commandId,action.revision,action.digest,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='discuss-plan')return reply(await service.discuss(caller,action.runId,action.commandId,action.revision,action.digest,action.message,actor));
+        if(action.action==='approve-refinement'){await store.conductorApproveRefinement(caller,action.runId,action.commandId,action.refinementId,actor);return reply(await service.view(caller,action.runId));}
+        if(action.action==='ignore-refinements'){await store.conductorIgnoreRefinements(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
+        if(action.action==='clarify-plan'){await store.conductorClarifyPlan(caller,action.runId,action.commandId,action.message,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='resume-definitions')return reply(await service.resumeDefinitions(caller,action.runId,action.commandId,action.revision,actor));
         if(action.action==='replan'){await store.conductorReplan(caller,action.runId,action.commandId,actor);return reply(await service.view(caller,action.runId));}
         if(action.action==='approve') {if(!administrativeView(actor)){const current=await service.view(caller,action.runId);if(!current.approval||approvalDetails(current.approval.arguments).requiresAdministrator)throw new RuntimeFailure('permission_denied','This task requires administrator review before it can proceed.',403);}await store.conductorApprove(caller,action.runId,action.taskId,action.digest,actor);return reply(await service.view(caller,action.runId));}

@@ -10,6 +10,13 @@ import { useGrid } from './GridProvider';
 import { gridButton, gridInput, gridPanel } from './GridNewsFeed';
 const config = { image: { title: 'Imagery', noun: 'image', plural: 'images', description: 'Inspect collected imagery, study visual details and record what you find.', accept: 'image/jpeg,image/png,image/webp,image/gif', formats: 'JPG, PNG, WebP, GIF', Icon: ImageIcon }, audio: { title: 'Audio Studio', noun: 'audio', plural: 'audio files', description: 'Listen closely. Transcribe recordings and review the language in context.', accept: 'audio/*', formats: 'MP3, WAV, M4A, OGG', Icon: AudioLines }, video: { title: 'Video Studio', noun: 'video', plural: 'videos', description: 'Review footage, inspect sampled frames and connect observations to the source.', accept: 'video/*', formats: 'MP4, WebM, MOV', Icon: Clapperboard } };
 const readableSize = (size: number) => `${(size / 1024 / 1024).toFixed(1)} MB`;
+function pause(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal.aborted) { reject(new DOMException('aborted', 'AbortError')); return; }
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('aborted', 'AbortError')); }, { once: true });
+  });
+}
 function exportReview(asset: GridAsset, notes: string, transcript: string) {
   const text = `${asset.title}\n${'='.repeat(48)}\nSource: ${asset.sourceUrl || asset.url || asset.fileName || 'Local upload'}\nMission: ${asset.missionName || 'Studio media'}\nCollected: ${asset.collectedAt}\n\nMANUAL NOTES\n${notes || 'No notes.'}\n\nTRANSCRIPT (review for errors)\n${transcript || 'None supplied.'}\n\nAI ANALYSIS\n${asset.analysis ? `${asset.analysis.basis}\nGenerated: ${asset.analysis.generatedAt}\n\n${asset.analysis.text}` : 'No analysis.'}`;
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })), link = document.createElement('a'); link.href = url; link.download = `${asset.title.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 70)}-review.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -17,7 +24,7 @@ function exportReview(asset: GridAsset, notes: string, transcript: string) {
 function StudioReview({ asset, onRemove }: { asset: GridAsset; onRemove: () => void }) {
   const grid = useGrid(), settings = config[asset.kind], saveAsset = grid.save;
   const zoomClasses: Record<number, string> = { 50: 'scale-50', 60: 'scale-[.6]', 70: 'scale-[.7]', 80: 'scale-[.8]', 90: 'scale-[.9]', 100: 'scale-100', 110: 'scale-[1.1]', 120: 'scale-[1.2]', 130: 'scale-[1.3]', 140: 'scale-[1.4]', 150: 'scale-150', 160: 'scale-[1.6]', 170: 'scale-[1.7]', 180: 'scale-[1.8]', 190: 'scale-[1.9]', 200: 'scale-200' };
-  const [preview, setPreview] = useState(''), [mediaError, setMediaError] = useState(''), [notes, setNotes] = useState(asset.notes || ''), [transcript, setTranscript] = useState(asset.transcript || ''), [question, setQuestion] = useState(asset.kind === 'image' ? 'Describe the visible details, readable text and uncertainties in this image.' : asset.kind === 'video' ? 'Describe the sampled scenes, visible changes and uncertainties. Cite frame timestamps.' : 'Summarize the transcript, identify key statements and note uncertainties.'), [busy, setBusy] = useState(''), [progress, setProgress] = useState(''), [zoom, setZoom] = useState(100), [rotation, setRotation] = useState(0), [metadata, setMetadata] = useState(''), [section, setSection] = useState('notes'), [confirmRemove, setConfirmRemove] = useState(false);
+  const [preview, setPreview] = useState(''), [mediaError, setMediaError] = useState(''), [notes, setNotes] = useState(asset.notes || ''), [transcript, setTranscript] = useState(asset.transcript || ''), [question, setQuestion] = useState(asset.kind === 'image' ? 'Describe the visible details, readable text and uncertainties in this image.' : asset.kind === 'video' ? 'Describe the sampled scenes, visible changes and uncertainties. Cite frame timestamps.' : 'Summarize the transcript, identify key statements and note uncertainties.'), [busy, setBusy] = useState(''), [progress, setProgress] = useState(''), [zoom, setZoom] = useState(100), [rotation, setRotation] = useState(0), [metadata, setMetadata] = useState(''), [section, setSection] = useState('notes'), [confirmRemove, setConfirmRemove] = useState(false), [linkSummary, setLinkSummary] = useState(''), [summaryPending, setSummaryPending] = useState(false);
   const worker = useRef<Worker | null>(null), stopTranscription = useRef<(() => void) | null>(null), mounted = useRef(true), media = useRef<HTMLMediaElement | null>(null), current = useRef(asset), drafts = useRef({ notes, transcript }), saveQueue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => { current.current = asset; drafts.current = { notes, transcript }; }, [asset, notes, transcript]);
   const dirty = notes !== (asset.notes || '') || transcript !== (asset.transcript || '');
@@ -25,6 +32,27 @@ function StudioReview({ asset, onRemove }: { asset: GridAsset; onRemove: () => v
     if (asset.file) { const url = URL.createObjectURL(asset.file); setPreview(url); return () => URL.revokeObjectURL(url); }
     setPreview(asset.url || '');
   }, [asset.file, asset.url]);
+  useEffect(() => {
+    if (asset.kind === 'image') return;
+    const url = gridUrl(asset.url) || gridUrl(asset.sourceUrl);
+    if (!url) return;
+    const controller = new AbortController();
+    let cancel = false;
+    void (async () => {
+      try {
+        for (let attempt = 0; attempt < 3 && !cancel; attempt += 1) {
+          const data = await readApiJson<{ summaries: Record<string, { text: string | null; pending: boolean }> }>(await fetch('/api/grid/summary', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: [{ url, kind: asset.kind }] }), cache: 'no-store', signal: controller.signal }), 'Summaries are unavailable.');
+          if (cancel) return;
+          const item = data.summaries?.[url];
+          if (item?.text) { setLinkSummary(item.text); setSummaryPending(false); return; }
+          if (!item?.pending) { setSummaryPending(false); return; }
+          setSummaryPending(true);
+          await pause(4000, controller.signal);
+        }
+      } catch { if (!cancel) setSummaryPending(false); }
+    })();
+    return () => { cancel = true; controller.abort(); };
+  }, [asset.id, asset.kind, asset.sourceUrl, asset.url]);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; stopTranscription.current?.(); worker.current?.terminate(); }; }, []);
   // Keep draft notes when navigating between assets/pages; writes remain local to this account.
   useEffect(() => () => { const latest = current.current, values = drafts.current; if (values.notes !== (latest.notes || '') || values.transcript !== (latest.transcript || '')) void saveAsset({ ...latest, ...values }).catch(failure => toast.error(failure.message)); }, [saveAsset]);
@@ -71,6 +99,7 @@ function StudioReview({ asset, onRemove }: { asset: GridAsset; onRemove: () => v
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#252530] px-4 py-3"><span className="text-[10px] text-[#777789]">{metadata || 'Original source media'}</span>{asset.kind === 'image' ? <div className="flex items-center gap-3"><label className="flex items-center gap-2 text-[10px] text-[#8d8d9b]">Zoom<input aria-label="Image zoom" type="range" min="50" max="200" step="10" value={zoom} onChange={event => setZoom(Number(event.target.value))} className="w-20 accent-violet-400" /><span className="w-8">{zoom}%</span></label><button type="button" onClick={() => setRotation(value => value + 90)} aria-label="Rotate image" className="rounded p-1.5 text-[#8d8d9b] hover:bg-white/5"><RotateCw className="size-3.5" /></button><button type="button" onClick={() => { setZoom(100); setRotation(0); }} className="text-[10px] text-violet-300">Reset</button></div> : <label className="text-[10px] text-[#8d8d9b]">Playback <select aria-label="Playback speed" defaultValue="1" onChange={event => { if (media.current) media.current.playbackRate = Number(event.target.value); }} className="ml-2 rounded border border-[#30303a] bg-[#111118] p-1">{[0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => <option key={rate} value={rate}>{rate}×</option>)}</select></label>}</div>
     </section>
+    {asset.kind !== 'image' && (linkSummary || summaryPending) && <p role="status" className="text-xs leading-5 text-[#8d8d9b]">{summaryPending && !linkSummary ? 'Preparing a summary of this source link…' : linkSummary}{linkSummary && <span className="mt-1 block text-[10px] text-[#626272]">Derived summary · not a quotation from the source.</span>}</p>}
     <div className="flex flex-wrap gap-2">{asset.sourceUrl && <a href={asset.sourceUrl} target="_blank" rel="noopener noreferrer" className={gridButton}><ExternalLink className="size-3.5" />Open source</a>}<button type="button" onClick={() => exportReview(asset, notes, transcript)} className={gridButton}><Download className="size-3.5" />Export review</button>{asset.origin !== 'mission' && <button type="button" disabled={Boolean(busy)} onClick={() => setConfirmRemove(true)} className={`${gridButton} ml-auto`}><Trash2 className="size-3.5" />Remove</button>}</div>
     {confirmRemove && <div className={`${gridPanel} flex flex-wrap items-center gap-3 p-4 text-xs`} role="alert"><p className="flex-1">Remove this local media and its saved review?</p><button type="button" className={gridButton} onClick={() => setConfirmRemove(false)}>Keep media</button><button type="button" className={`${gridButton} text-rose-300`} onClick={() => { drafts.current = { notes: asset.notes || '', transcript: asset.transcript || '' }; onRemove(); }}>Remove media</button></div>}
     <section className={`${gridPanel} p-4`} aria-label="Media review">

@@ -9,7 +9,7 @@ function missionView(value: unknown): MissionView {
   return value as MissionView;
 }
 export async function missionCommand(command:unknown):Promise<MissionView> {
-  const response=await fetch('/api/missions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command),signal:AbortSignal.timeout(125000)});
+  const response=await fetch('/api/missions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command),signal:AbortSignal.timeout(420000)});
   return missionView(await readApiJson(response,'The mission command could not be confirmed.'));
 }
 /** Recovery reads the original owner-bound ID. It never reserves or advances a run. */

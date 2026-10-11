@@ -84,6 +84,12 @@ export function createNocodebackendClient(config: NocodebackendConfiguration, op
       if (/foreign key constraint fails/i.test(error)) return { ok: false, reason: 'missing_parent' };
       return { ok: false, reason: unavailable(status) ? 'unavailable' : 'rejected' };
     },
+    /** Many rows in one bulk call. Only a reply confirming every row counts; anything else is `false`, and some rows may have landed. */
+    async insertMany(table: string, records: readonly Record<string, unknown>[]): Promise<boolean> {
+      const { status, body } = await call('POST', `bulk/create/${table}`, { records });
+      const summary = (body as { summary?: { succeeded?: number; failed?: number } } | null)?.summary;
+      return status === 207 && summary?.succeeded === records.length && !summary.failed;
+    },
     readRows,
     async rows(table: string, filters: Record<string, string>, read: { fresh?: boolean; limit?: number; page?: number; sort?: string; order?: 'asc' | 'desc' } = {}): Promise<NocodebackendRow[] | null> {
       const result = await readRows(table, filters, read);

@@ -121,3 +121,29 @@ test('an incomplete commit is never kept, so the next query checks it again', as
   await assert.rejects(journal.query(head), /missing or duplicate parts/);
   assert.ok(storage.reads.filter(filters => filters.group_key).length > partReads);
 });
+
+test('a large commit sends its pieces in bulk batches and writes its head row last', async () => {
+  const storage = uniqueRowStorage();
+  const calls: number[] = [];
+  const batched = { ...storage, async insertMany(table: string, records: Record<string, unknown>[]) {
+    calls.push(records.length);
+    for (const record of records) { assert.notEqual(record.part_index, 0); await storage.insert(table, record); }
+    return true;
+  } } as unknown as NocodebackendClient;
+  const saved = 'd'.repeat(240 * 450);
+  await createNocodebackendJournal(batched).create({ [journalFields.key]: 'runtime:11', [journalFields.revision]: 11, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:11' });
+  assert.deepEqual(calls, [100, 100, 100, 100, 49]);
+  assert.ok(calls.every(size => size <= 100));
+  assert.equal((await createNocodebackendJournal(storage).query(head)).rows[0]?.State, saved);
+});
+
+test('an unconfirmed batch is sent again row by row, and rows that already landed count as saved', async () => {
+  const storage = uniqueRowStorage();
+  const partial = { ...storage, async insertMany(table: string, records: Record<string, unknown>[]) {
+    for (const record of records.slice(0, 3)) await storage.insert(table, record);
+    return false;
+  } } as unknown as NocodebackendClient;
+  const saved = 'e'.repeat(240 * 30);
+  await createNocodebackendJournal(partial).create({ [journalFields.key]: 'runtime:12', [journalFields.revision]: 12, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:12' });
+  assert.equal((await createNocodebackendJournal(storage).query(head)).rows[0]?.State, saved);
+});
