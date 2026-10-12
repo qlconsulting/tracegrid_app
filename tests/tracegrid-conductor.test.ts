@@ -111,9 +111,10 @@ test('durable caller/request idempotency survives a new service instance and con
 });
 
 test('status is caller-owned, read-only and never resumes expired or incomplete work',async()=>{
-  const env=environment();const requestId=randomUUID();const saved=await env.db.store.conductorBegin(caller,requestId,'digest',input);env.db.state.conductorRuns![0].deadline=new Date(Date.now()-1000).toISOString();env.db.state.conductorRuns![0].workflow!.activeCommand={id:randomUUID(),until:env.db.state.conductorRuns![0].deadline};const before=digest(env.db.rows);
-  const status=await env.service.status(caller,saved.record.run.id);assert.equal(status.status,'indeterminate');assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
-  const repeated=await env.service.submit(caller,requestId,'digest',input);assert.equal(repeated.status,'indeterminate');assert.equal(digest(env.db.rows),before);
+  const env=environment();const requestId=randomUUID();const saved=await env.db.store.conductorBegin(caller,requestId,'digest',input);const run=env.db.state.conductorRuns![0];run.deadline=new Date(Date.now()-5000).toISOString();run.workflow!.activeCommand={id:randomUUID(),until:run.deadline};const before=digest(env.db.rows);
+  const status=await env.service.status(caller,saved.record.run.id);assert.equal(status.status,'accepted','the 15 seconds after a deadline still show the live step');assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,0);assert.equal(env.calls,0);
+  const repeated=await env.service.submit(caller,requestId,'digest',input);assert.equal(repeated.status,'accepted');assert.equal(digest(env.db.rows),before);
+  run.deadline=new Date(Date.now()-20000).toISOString();const afterGrace=digest(env.db.rows);const later=await env.service.status(caller,saved.record.run.id);assert.notEqual(later.status,'indeterminate','a settled step waits for the next command; a status read does not close it');assert.equal(digest(env.db.rows),afterGrace);
   await assert.rejects(()=>env.service.status({...caller,subject:'someone-else'},saved.record.run.id),{status:403});await assert.rejects(()=>env.service.status(caller,'missing'),{status:404});
 });
 
@@ -372,8 +373,8 @@ test('expired active steps are indeterminate while idle checkpoints resume only 
   const env=environment();const id=await beginLocal(env);const service=interactive(env);
   env.db.state.conductorRuns![0].deadline=new Date(Date.now()-1000).toISOString();const before=digest(env.db.rows);
   assert.equal((await service.view(localCaller,id)).execution,'ready');assert.equal(digest(env.db.rows),before);assert.equal(env.generations.length,0);
-  await env.db.store.conductorClaimStep(localCaller,id,randomUUID());env.db.state.conductorRuns![0].deadline=new Date(Date.now()-1000).toISOString();
-  const stale=digest(env.db.rows);assert.equal((await service.advance(localCaller,id,randomUUID())).run.status,'indeterminate');assert.equal(digest(env.db.rows),stale);assert.equal(env.generations.length,0);
+  await env.db.store.conductorClaimStep(localCaller,id,randomUUID());env.db.state.conductorRuns![0].deadline=new Date(Date.now()-5000).toISOString();
+  const stale=digest(env.db.rows);assert.equal((await service.advance(localCaller,id,randomUUID())).run.status,'accepted','the 15 seconds after a deadline still belong to the claimed step');assert.equal(digest(env.db.rows),stale);assert.equal(env.generations.length,0);
 });
 
 test('failed QA and empty provider metadata never produce a completed standalone mission',async()=>{
