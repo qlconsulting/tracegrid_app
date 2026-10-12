@@ -757,6 +757,26 @@ test('a collection wave reads its evidence once for all of its results',async()=
   assert(calls.every(call=>saved.some(item=>item.invocationId===call.id)),"every result's evidence is in the saved collection");
 });
 
+test('the planner reads at most 48 tools, and its plan is still checked against the full catalog',async()=>{
+  let chosen='';const payloads:any[]=[];
+  const env=environment({phase:(phase,payload)=>{if(phase!=='plan')return undefined;payloads.push(payload);return {tasks:[{agentId:'agent-1',toolId:chosen,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]};}});
+  const base=env.db.state.tools[0];
+  for(let index=0;index<60;index++)env.db.state.tools.push({...base,id:toolIdentity('connection-1',`reader_${index}`),remoteName:`reader_${index}`,title:`Reader ${index}`});
+  chosen=env.db.state.tools.at(-1)!.id;
+  const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<40&&view.execution!=='plan-review';index++)view=await service.advance(localCaller,id,randomUUID());
+  assert.equal(view.execution,'plan-review','a plan that uses a tool outside the planner list but inside the catalog is accepted for review');
+  assert.equal(payloads.length,2,'the planner draft and the Conductor plan both read the capped list');
+  for(const payload of payloads){
+    assert.equal(payload.tools.length,48);
+    assert(!payload.tools.some((tool:any)=>tool.id===chosen),'the chosen tool was not in the planner list');
+    assert.match(payload.toolListNote,/^Planner tool list: 48 of 61 connected tools/);
+    assert(payload.agents.every((agent:any)=>agent.toolIds.every((toolId:string)=>payload.tools.some((tool:any)=>tool.id===toolId))),'agents list only tools the planner reads');
+  }
+  assert(env.db.state.conductorRuns![0].workflow!.plan!.tasks.some(task=>task.toolId===chosen),'the plan keeps the tool');
+});
+
 test('a read task prepared beside a write task leaves the exact-approval prompt on the write task',async()=>{
   let writeId='',readId='';
   const env=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'agent-1',toolId:writeId,task:'Collect the scoped public report for source-backed assessment.',sources:['web']},{agentId:'agent-1',toolId:readId,task:'Extract the scoped public report page.',sources:['web'],duty:'extract',sourceRef:source.url}],gaps:[],blockers:[]}:undefined});

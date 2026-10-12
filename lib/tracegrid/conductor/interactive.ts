@@ -24,6 +24,7 @@ import { hasUnsettledWork } from '../runtime/lifecycle';
 import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, concluded, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview, type StoredRun } from './contracts';
 import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
+import { plannerCatalog } from './planner-catalog';
 import { missionToolMap } from '../tool-map';
 import { missionIntake } from '../gridlock/mission';
 import { routingGaps, type MissionRouting } from '../gridlock/planner';
@@ -184,6 +185,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
     }
     function noteGap(text:string){const gaps=flow.plan?.gaps??flow.plannerDraft?.gaps;if(gaps&&!gaps.includes(text))gaps.push(text.slice(0,2000));}
     const missionQuery=()=>{const request=record.input.missionRequest,scope=request.searchScope;return [...(scope?.keywords??[]),...(scope?.targets??[]).map(target=>target.value)].join(' ').trim()||(request.objective??request.text);};
+    // The planner reads a capped tool list. Plan checks, coverage and tool exhaustion keep using the full catalog.
+    const plannerList=(catalog:Awaited<ReturnType<typeof boundCatalog>>,state:RuntimeState)=>plannerCatalog(catalog,state,`${requestText(record)}\n${missionQuery()}`);
     function markCollected(task:MissionPlan['tasks'][number]){const key=collectionKey(task);if(!(flow.collectedKeys??[]).includes(key))(flow.collectedKeys??=[]).push(key);}
     function nextCollectionStep(){
       if(flow.pipeline)prioritizeUnstartedCollector(flow.plan!,flow.index,flow.startedCollectors??[]);
@@ -279,7 +282,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const planningContext=flow.planningContext;
           const drafted=await cognitive('a2','plan',async context=>{
             const agentReference=await readAgentContractReference();
-            return planSchema.parse(await clients.generate('plan',{...catalog,agentReference,role:'planner-draft',frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context));
+            return planSchema.parse(await clients.generate('plan',{...plannerList(catalog,state),agentReference,role:'planner-draft',frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context));
           });
           flow.plannerDraft=drafted as MissionPlan;
           run.agents=run.agents.map(agent=>agent.id==='a2'?{...agent,status:'Draft saved for Conductor review'}:agent);
@@ -291,7 +294,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const agentReference = await readAgentContractReference();
           const scope=record.input.missionRequest.searchScope;
           const analyticDecision=decideAnalyticAgents(record.input.features,[],`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text} ${record.input.missionRequest.expectedDeliverable?.specifics??''} ${record.mission?.focus?.includes('Images')?'images':''}`);flow.analyticAssignment=analyticDecision.assigned;
-          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,plannerDraft,frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context)) as MissionPlan;
+          const result=planSchema.parse(await clients.generate('plan',{...plannerList(catalog,state),agentReference,plannerDraft,frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context)) as MissionPlan;
           if(plannerDraft&&!result.blockers.length){
             const adopted=adoptPlannerDraft(plannerDraft,result.tasks,[]);
             result.tasks=adopted.tasks;
