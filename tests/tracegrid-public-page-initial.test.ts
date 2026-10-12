@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SEARCH1_NEWS_OUTLETS, search1ApiAuthorization, search1ApiEnvAliases, runPublicPageInitial, rtrvrCancel, type InitialTransportFactory, type PublicPageJob } from '../lib/tracegrid/agents/public-page-initial';
+import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
 
 const rtrvrKey = 'fixture-rtrvr-key';
 const notteKey = 'fixture-notte-key';
@@ -134,6 +135,36 @@ test('a search query uses Notte search then Search1API search and does not call 
   assert.deepEqual(seen.map(item => item.url), ['https://api.notte.cc/search', 'https://api.search1api.com/search']);
   assert.deepEqual(JSON.parse(seen[1].body!), { query: 'public ferry notices', search_service: 'google', max_results: 5, crawl_results: 0, image: false, include_sites: [], exclude_sites: [], language: '' });
   assert.equal(seen.some(item => item.url.endsWith('/news')), false);
+});
+
+test('a transport failure is a missed call with an honest reason, and the other base calls still run', async () => {
+  const outlets = SEARCH1_NEWS_OUTLETS.map(item => item.id);
+  const { result, seen } = await run({ kind: 'news', query: 'public ferry notices' }, call => {
+    if (call.url.includes('notte')) throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    const service = JSON.parse(call.body!).search_service;
+    if (service === outlets[0]) throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_SOCKET' } });
+    if (service === outlets[1]) throw new DOMException('The operation timed out.', 'TimeoutError');
+    if (service === outlets[2]) throw new TypeError('fetch failed', { cause: new Error('Destination resolution failed') });
+    if (service === outlets[3]) throw new RuntimeFailure('task_busy', 'Every slot stayed in use, so TraceGrid sent no request.', 429);
+    if (service === outlets[4]) throw new Error('Unexpected failure while reading the answer.');
+    return Response.json({ results: [] });
+  });
+  assert.equal(seen.length, 1 + SEARCH1_NEWS_OUTLETS.length, 'every base call was still made');
+  assert.equal(result.calls[0].reason, 'failed', 'a refused connection never reached the provider');
+  const news = result.calls.filter(item => item.url.endsWith('/news'));
+  assert.deepEqual(news.map(item => item.reason ?? null), ['dropped', 'timeout', 'failed', 'failed', 'dropped', null], 'dropped and unknown failures may have been sent; a failed lookup or a busy slot sent nothing');
+  assert.equal(news[5].status, 200);
+});
+
+test('base calls stop at the step window: a call in flight is aborted, and one not yet sent is not started', async () => {
+  const window = new AbortController();
+  let sent = 0;
+  const slow: InitialTransportFactory = () => ({ close: async () => undefined, fetch: (_url, init) => { sent++; return new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason), { once: true })); } });
+  const pending = runPublicPageInitial({ agentId: 'a3', job: { kind: 'search', query: 'public ferry notices' }, mcpToolIds, authorization, transport: slow, signal: window.signal });
+  setTimeout(() => window.abort(new DOMException('The step window ended.', 'TimeoutError')), 20);
+  const result = await pending;
+  assert.deepEqual(result.calls.map(item => item.reason), ['timeout', 'not-started'], 'Notte was in flight; Search1API was never sent');
+  assert.equal(sent, 1);
 });
 
 test('news asks every verified Search1API outlet and still continues', async () => {

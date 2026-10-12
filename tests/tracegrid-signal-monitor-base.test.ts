@@ -62,6 +62,26 @@ test('social crawl uses the confirmed post lists and stops when has_more is fals
   assert.deepEqual(result.mcpToolIds, ['tool-mcp-a']);
 });
 
+test('a page that fails keeps the posts already read and reports its own outcome; the step window stops the crawl', async () => {
+  const key = 'fixture-socialcrawl';
+  const firstPage = { success: true, data: { posts: [{ post: { id: '1' }, author: null }], pagination: { next_cursor: 'page-2', has_more: true } }, credits_used: 1, request_id: 'req-1' };
+  const dropped: SignalTransport = () => ({ close: async () => undefined, fetch: async url => {
+    if (new URL(String(url)).searchParams.get('cursor')) throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_SOCKET' } });
+    return Response.json(firstPage);
+  } });
+  const crawl = await runSignalMonitorBase({ handle: 'creator', platforms: ['tiktok'], apiKey: key, transport: dropped });
+  assert.deepEqual(crawl.calls[0].posts, [{ post: { id: '1' }, author: null }]);
+  assert.equal(crawl.calls[0].failure, 'dropped', 'the second page may have been sent');
+  const refused: SignalTransport = () => ({ close: async () => undefined, fetch: async () => { throw new TypeError('fetch failed', { cause: { message: 'Destination resolution failed' } }); } });
+  assert.equal((await runSignalMonitorBase({ handle: 'creator', platforms: ['tiktok'], apiKey: key, transport: refused })).calls[0].failure, 'failed', 'a name that never resolved sent nothing');
+  const window = new AbortController();
+  window.abort();
+  let sent = 0;
+  const counted: SignalTransport = () => ({ close: async () => undefined, fetch: async () => { sent++; return Response.json(firstPage); } });
+  assert.equal((await runSignalMonitorBase({ handle: 'creator', platforms: ['tiktok'], apiKey: key, transport: counted, signal: window.signal })).calls.length, 0, 'a crawl the window had no room for is not attempted');
+  assert.equal(sent, 0);
+});
+
 test('Apple Music is a single-page catalog read and is not a post feed', async () => {
   const seen: string[] = [];
   const transport: SignalTransport = () => ({ close: async () => undefined, fetch: async url => { seen.push(String(url)); return Response.json({ success: true, data: { tracks: null }, credits_used: 1, credits_remaining: null, request_id: 'req-am' }); } });

@@ -1,6 +1,6 @@
 import { sourceIds, type SourceId } from '../source-governance';
 import { abstractMcpCategories, type AbstractMcpCategory } from './categories';
-import { bindTools, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
+import { bindTools, housekeeping, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
 import { candidateCategories, coverageCategories, resolveIntakeWithHistory, type GatewayResult, type IntakeState, type ProfileRow, type WorkspaceMission } from './gateway';
 import { semanticFailure, semanticLookup } from './semantic';
 import { SOURCE_LABELS, unassignableSource, type SourceReach } from './source-scope';
@@ -65,14 +65,28 @@ export async function routeMission(intake: IntakeState, history: readonly Worksp
   const selected = selectedSources(intake);
   const bySource = sourceBinding(everything, selected);
   const sources = selected.length ? { sources: bySource.entries } : {};
+  // The text's exclusions hold even when the whole map stays available, and the note says so.
+  const excludedCategories = new Set(result.excluded.map(entry => entry.category));
+  const unexcluded = (row: CategoryToolRow) => active(row) && !excludedCategories.has(row.category);
+  const scopeKept = bySource.bound.some(row => excludedCategories.has(row.category)) ? ', apart from the Source Scope tools the owner selected' : '';
+  const exceptExcluded = excludedCategories.size ? `, except in the categories the text excluded (${[...excludedCategories].join(', ')})${scopeKept}` : '';
+  // The tools of the Source Scope inputs the owner selected stay too, as they do beside bound categories.
+  const fallback = () => {
+    const kept = new Set<string>();
+    return [...everything.filter(unexcluded), ...bySource.bound].filter(row => !kept.has(row.toolId) && Boolean(kept.add(row.toolId))).map(row => planningRow(row, 0));
+  };
   if (!result.categories.length) {
-    const rows = everything.filter(active).map(row => planningRow(row, 0));
-    return { rows, gridlock: { status: 'FAIL', source, categories: [], ...sources, excluded: result.excluded, notes: [...notes, 'GRIDLOCK resolved no category, so every connected tool in the Mission Tool Map stays available.'] } };
+    const rows = fallback();
+    return { rows, gridlock: { status: 'FAIL', source, categories: [], ...sources, excluded: result.excluded,
+      notes: [...notes, `GRIDLOCK resolved no category, so every connected tool in the Mission Tool Map stays available${exceptExcluded}.`] } };
   }
   const binding = await bindTools(result, reader);
+  // A category counts as served only when a connected tool collects for it. One served only by housekeeping tools ("check crawl
+  // status") reports no active tool, shows as a gap and brings in coverage; a served category counts all its active tools.
+  const served = (rows: readonly CategoryToolRow[]) => rows.some(row => !housekeeping(row.key)) ? rows.length : 0;
   const categories: GridlockRouting['categories'] = binding.categories.map(entry => ({
     category: entry.category, priority: entry.priority, reasons: result.categories.find(item => item.category === entry.category)?.reasons ?? [],
-    active: entry.active.length, planned: [...new Set(entry.planned.map(row => row.provider))],
+    active: served(entry.active), planned: [...new Set(entry.planned.map(row => row.provider))],
   }));
   const bound = [...binding.categories];
   const add = async (wanted: AbstractMcpCategory[], priority: 'candidate' | 'coverage', reason: (category: AbstractMcpCategory) => string) => {
@@ -81,18 +95,29 @@ export async function routeMission(intake: IntakeState, history: readonly Worksp
     for (const category of wanted) {
       const inCategory = rows.filter(row => row.category === category);
       bound.push({ category, priority: 'secondary', active: inCategory.filter(active), planned: inCategory.filter(row => !row.renderable) });
-      categories.push({ category, priority, reasons: [reason(category)], active: inCategory.filter(active).length, planned: [...new Set(inCategory.filter(row => !row.renderable).map(row => row.provider))] });
+      categories.push({ category, priority, reasons: [reason(category)], active: served(inCategory.filter(active)), planned: [...new Set(inCategory.filter(row => !row.renderable).map(row => row.provider))] });
     }
   };
   await add(candidateCategories(result), 'candidate', category => `next by text evidence (${result.scores?.find(score => score.category === category)?.final ?? 0})`);
-  const uncovered = binding.categories.filter(entry => !entry.active.length).map(entry => entry.category);
+  const uncovered = binding.categories.filter(entry => !served(entry.active)).map(entry => entry.category);
   const excluded = new Set(result.excluded.map(entry => entry.category));
   const cover = uncovered.length ? coverageCategories().filter(category => !excluded.has(category) && !bound.some(entry => entry.category === category)) : [];
   await add(cover, 'coverage', () => `covers ${uncovered.join(', ')}, which ${uncovered.length > 1 ? 'have' : 'has'} no connected server`);
   const seen = new Set<string>();
   const rows = bound.flatMap((entry, rank) => entry.active.filter(row => !seen.has(row.toolId) && seen.add(row.toolId)).map(row => planningRow(row, rank)));
   for (const row of bySource.bound) if (!seen.has(row.toolId) && seen.add(row.toolId)) rows.push(planningRow(row, bound.length + Number(row.reach === 'broad')));
-  return { rows, gridlock: { status: binding.status, source, categories, ...sources, excluded: result.excluded, notes } };
+  // A housekeeping tool collects nothing ("check crawl status"), so a binding of those alone counts as nothing usable.
+  const collecting = [...bound.flatMap(entry => entry.active), ...bySource.bound].some(row => !housekeeping(row.key));
+  if (!rows.length || !collecting) {
+    // Nothing usable in the resolved categories, the candidates, coverage or Source Scope: as when nothing resolves, the
+    // whole connected map stays available rather than leaving the mission with no tool.
+    return { rows: fallback(), gridlock: { status: 'FAIL', source, categories, ...sources, excluded: result.excluded,
+      notes: [...notes, `GRIDLOCK found no connected tool for what it resolved, so every connected tool in the Mission Tool Map stays available${exceptExcluded}.`] } };
+  }
+  // Rows from the candidates, coverage or Source Scope are usable tools, so a binding that found none in the resolved categories
+  // is PARTIAL, not FAIL, once they are bound.
+  return { rows, gridlock: { status: binding.status === 'FAIL' || (binding.status === 'PASS' && uncovered.length) ? 'PARTIAL' : binding.status, source, categories, ...sources,
+    excluded: result.excluded, notes } };
 }
 
 /** Owner-visible gaps: resolved categories whose servers are not connected, and selected inputs no connected tool collects. */

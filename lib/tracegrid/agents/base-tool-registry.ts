@@ -112,6 +112,9 @@ export async function invokeRegisteredBaseTool(name: string, input: {
     const platform = name.slice('socialcrawl-'.length);
     if (!(platform in SOCIAL_CRAWL_POST_LISTS)) throw new RuntimeFailure('invalid_arguments', `${name} is not a SocialCrawl post feed.`, 400);
     const result = await runSignalMonitorBase({ platforms: [platform], handle: input.handle, boardUrl: input.boardUrl, apiKey: input.socialKey, transport: input.socialTransport, mcpToolIds: [] });
+    // The crawl reports a request that failed without an answer instead of throwing; a registered tool call still surfaces it.
+    const failed = result.calls.find(call => call.failure);
+    if (failed) throw new RuntimeFailure(failed.failure === 'timeout' || failed.failure === 'dropped' ? 'timeout' : failed.failure === 'refused' ? 'permission_denied' : 'provider_error', `${name} did not get a confirmed answer.`, failed.failure === 'refused' ? 403 : 502);
     return { name, calls: result.calls.map(call => ({ method: 'GET', url: `https://www.socialcrawl.dev${call.path}` })), supplemental: supplementalMcpTools([]) };
   }
   const scrapePlatform = (Object.keys(SCRAPE_CREATORS_BASE_SEARCH_PATHS) as (keyof typeof SCRAPE_CREATORS_BASE_SEARCH_PATHS)[]).find(platform => name === `scrapecreators-${platform}-search`);

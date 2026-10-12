@@ -9,9 +9,17 @@ export function stem(word: string): string {
   return word.endsWith('s') ? word.slice(0, -1) : word;
 }
 
-/** Lowercased words with punctuation removed and hyphenated words split, before stemming. */
+// Letters that carry no combining mark to strip ("Białowieża", "Søndergaard", "Đà Nẵng").
+const FOLDED: Record<string, string> = { ł: 'l', Ł: 'L', ø: 'o', Ø: 'O', đ: 'd', Đ: 'D', ß: 'ss', æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE', þ: 'th', Þ: 'Th', ı: 'i', ħ: 'h', Ħ: 'H' };
+
+/** Text with its accents and special letters folded to plain Latin letters, so an accented name reads as one word ("Giurgiulești"). */
+export function foldAccents(text: string): string {
+  return /[^\x00-\x7f]/.test(text) ? text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁøØđĐßæÆœŒþÞıħĦ]/g, letter => FOLDED[letter] ?? letter) : text;
+}
+
+/** Lowercased words with punctuation removed, accents folded and hyphenated words split, before stemming. */
 export function words(text: string): string[] {
-  return text.toLowerCase()
+  return foldAccents(text).toLowerCase()
     .replace(/[’‘`]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, ' ')
     .replace(/'s\b/g, '').replace(/[^a-z0-9&'\s-]/g, ' ').replace(/[-']/g, ' ')
     .split(/\s+/).filter(Boolean);

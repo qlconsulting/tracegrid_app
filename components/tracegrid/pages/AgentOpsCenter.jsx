@@ -50,7 +50,7 @@ const AgentOpsCenter = () => {
 
       <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
       {allHistory && <GlassPanel className="p-4"><label className="block text-xs text-slate-400">Agent mission history<select value={missionId ?? ''} onChange={event => setHistoryMissionId(event.target.value)} className="mt-2 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"><option value="">Choose a saved mission</option>{runtime.registry.missions.map(mission => <option key={mission.id} value={mission.id}>{mission.name}</option>)}</select></label></GlassPanel>}
-      <AgentPerformanceAnalytics invocations={registry.invocations} agents={agents} available={runtime.readiness?.ready} recovery={AUTO_RECOVERY} />
+      <AgentPerformanceAnalytics invocations={registry.invocations} evidence={registry.evidence} handoffs={registry.handoffs ?? []} cognitiveRuns={registry.cognitiveRuns ?? []} agents={agents} available={runtime.readiness?.ready} recovery={AUTO_RECOVERY} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {agents.map((agent, i) => {

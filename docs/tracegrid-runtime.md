@@ -80,7 +80,7 @@ Unknown or mutating effects require administrator approval bound to the exact ta
 
 Only successful provider responses create collection evidence. Records carry mission/task/agent/connection/tool/invocation references, timings, sanitized errors/results, and provider request references when supplied. Missing references stay unavailable. Successful collection remains pending validation; failures and timeouts enter blocked-requirement QA handoffs.
 
-Generation and tool execution do not retry automatically. Timeout outcomes are indeterminate. If result persistence fails after an external call, its reservation remains and the response forbids blind retry.
+Generation and tool execution do not retry automatically. Timeout outcomes are indeterminate, except a tool call stopped before its dispatch check: nothing was sent, so it is saved as failed with `dispatched: false`. A tool call's 30-second budget starts at that check. Work before the check has its own bound (the call's budget, or inside a step window the call's last start time), so a call can take about twice its budget end to end. If result persistence fails after an external call, its reservation remains and the response forbids blind retry.
 
 ## Transports and credentials
 

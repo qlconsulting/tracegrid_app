@@ -124,7 +124,7 @@ test("revocation after reservation still blocks the call and reaches QA/QC", asy
 });
 
 test("timeouts remain indeterminate and are never automatically repeated", async () => {
-  const f = fixture(taskContext(), async () => { await new Promise(resolve => setTimeout(resolve, 180)); return { data: { late: true } }; });
+  const f = fixture(taskContext(), async (_connection, _tool, _args, permit) => { await permit.beforeDispatch(); await new Promise(resolve => setTimeout(resolve, 180)); return { data: { late: true } }; });
   const result = await f.runtime.execute("task-1");
   assert.equal(result.status, "indeterminate"); assert.equal(result.error?.code, "timeout"); assert.equal(result.result, undefined);
   assert.equal((await f.runtime.execute("task-1")).status, "indeterminate"); assert.equal(f.calls, 1);

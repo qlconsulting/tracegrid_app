@@ -29,7 +29,8 @@ class TextRulesTest(unittest.TestCase):
         self.assertFalse(token("Not sanctions but coups.", "coups").negated)
         self.assertFalse(token("Skip the census. Pull filings.", "filings").negated)
         self.assertTrue(token("not the census", "census").negated)
-        self.assertFalse(token("not a b c census", "census").negated, "VADER looks back three tokens")
+        self.assertTrue(token("not a b c census", "census").negated, "a negation reaches six tokens, not VADER's three")
+        self.assertFalse(token("not a b c d e f census", "census").negated, "and no further")
         self.assertFalse(token("without a doubt census", "census").negated)
 
     def test_but_keeps_what_comes_before_and_stresses_what_follows(self) -> None:
@@ -543,7 +544,9 @@ class LastValidatedStandardTest(unittest.TestCase):
         unchanged = evaluate.learning_gate(runs=60, write=True)
         self.assertEqual((unchanged["passed"], unchanged["last_validated"]), (True, "2026-01-01T00:00:00+00:00"), "an unchanged standard keeps its record")
         entries, version = build.read_lexicon()
-        harmful = [*entries, build.LexiconEntry("picture", "media.transcription", 3.2, "observed")]
+        # Learned terms only support evidence a capability already has, so a harmful one rides on it: "picture" pushes
+        # people profiles over in every "We need a picture of <person>" mission.
+        harmful = [*entries, build.LexiconEntry("picture", "people.profiles", 3.2, "observed")]
         with mock.patch.object(evaluate, "read_lexicon", return_value=(harmful, version)):
             failed = evaluate.learning_gate(runs=60, write=True)
         self.assertEqual((failed["passed"], failed["kept"]), (False, "the last validated standard"))

@@ -11,7 +11,8 @@ import { type Journal, type RuntimeState } from '../runtime/persistence-types';
 import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace, finalizeMission, hasUnsettledWork } from '../runtime/lifecycle';
 import { agentHandoff } from '../runtime/agent-handoff';
 import { executionGuidance } from '../governance/execution';
-import { RuntimeFailure, type Identity, type JsonObject } from '../runtime/contracts';
+import { RuntimeFailure, type BaseCall, type Evidence, type Identity, type JsonObject } from '../runtime/contracts';
+import { BASE_CONNECTION } from './base-calls';
 import { validateArguments } from '../runtime/validation';
 import type { Mission } from '../intelligence-types';
 import { assignmentAllowed, commandAgentHoldsMcp } from '../governance/command-tool-authority';
@@ -56,18 +57,29 @@ function leaseOpen(record:StoredRun,now:number) {
 }
 function operationUnsettled(status:string) { return status==='running'||status==='indeterminate'; }
 /** A lapsed command continues once every recorded operation is settled. An indeterminate outcome stays unsettled and is never replayed. The grace lets a late process reach its next token-checked save first. */
-export function continuableLapse(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'>,record:StoredRun,now=Date.now()) {
+export function continuableLapse(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'|'baseCalls'>,record:StoredRun,now=Date.now()) {
   if(!leaseOpen(record,now))return false;
   const id=record.run.id;
-  return !state.invocations.some(item=>item.missionId===id&&operationUnsettled(item.status))&&!(state.cognitiveRuns??[]).some(item=>item.missionId===id&&operationUnsettled(item.status));
+  return !state.invocations.some(item=>item.missionId===id&&operationUnsettled(item.status))&&!(state.cognitiveRuns??[]).some(item=>item.missionId===id&&operationUnsettled(item.status))&&!(state.baseCalls??[]).some(item=>item.missionId===id&&item.status==='running');
 }
 /** True when the expired command still has running reservations that can be saved as interrupted. Indeterminate outcomes are left unchanged. */
-export function expiredExecutionLease(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'>,record:StoredRun,now=Date.now()) {
+export function expiredExecutionLease(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'|'baseCalls'>,record:StoredRun,now=Date.now()) {
   if(!leaseOpen(record,now))return false;
   const id=record.run.id;
   if(state.invocations.some(item=>item.missionId===id&&item.status==='indeterminate')||(state.cognitiveRuns??[]).some(item=>item.missionId===id&&item.status==='indeterminate'))return false;
-  return state.invocations.some(item=>item.missionId===id&&item.status==='running')||(state.cognitiveRuns??[]).some(item=>item.missionId===id&&item.status==='running');
+  return state.invocations.some(item=>item.missionId===id&&item.status==='running')||(state.cognitiveRuns??[]).some(item=>item.missionId===id&&item.status==='running')||(state.baseCalls??[]).some(item=>item.missionId===id&&item.status==='running');
 }
+/**
+ * Base reads still marked running when their step ends were cut off without a saved result. Some calls may have been sent,
+ * so the outcome is recorded as uncertain. Their slot keeps its marker, so they are not run again.
+ */
+function settleBaseReads(state:RuntimeState,missionId:string,at:string,message:string) {
+  for(const call of state.baseCalls??[]){
+    if(call.missionId!==missionId||call.status!=='running')continue;
+    call.status='indeterminate';call.finishedAt=at;call.error={code:'unavailable',message};
+  }
+}
+export const BASE_READS_CUT_OFF='The step ended before these base reads were saved. Their outcome is not confirmed, and they are not repeated.';
 /** Saves a dead running reservation as a known interrupted outcome. The same cognitive run or provider call is not executed again. */
 export function settleExpiredExecutionLease(state:RuntimeState,record:StoredRun,now=Date.now()) {
   if(!expiredExecutionLease(state,record,now))return false;
@@ -84,12 +96,13 @@ export function settleExpiredExecutionLease(state:RuntimeState,record:StoredRun,
     invocation.status='failed';invocation.finishedAt=at;invocation.error={code:'unavailable',message:INTERRUPTED_EXECUTION};
     const task=state.tasks.find(item=>item.id===invocation.taskId);if(task?.status==='running')task.status='finished';
   }
+  settleBaseReads(state,id,at,INTERRUPTED_EXECUTION);
   record.run.updatedAt=at;
   record.run.agents=record.run.agents.map(agent=>agent.status.startsWith('Generating')||agent.status.startsWith('Working:')?{...agent,status:'Interrupted before a result was saved'}:agent);
   return true;
 }
 /** An expired plan-discussion reservation is saved as not applied. The plan stays unaccepted. */
-function releaseExpiredPlanDiscussion(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'>,record:StoredRun) {
+function releaseExpiredPlanDiscussion(state:Pick<RuntimeState,'invocations'|'cognitiveRuns'|'baseCalls'>,record:StoredRun) {
   const flow=record.workflow,review=flow?.review,command=flow?.activeCommand;
   if(flow?.step!=='plan-review'||!review||review.accepted||!command||!continuableLapse(state,record))return false;
   const now=new Date().toISOString(),request=review.messages.findLast(item=>item.role==='user'&&item.commandId===command.id)?.text??'';
@@ -100,7 +113,7 @@ function releaseExpiredPlanDiscussion(state:Pick<RuntimeState,'invocations'|'cog
   flow.activeCommand=undefined;record.token=randomUUID();record.run.status='planning';record.run.blockers=[];record.run.updatedAt=now;
   return true;
 }
-export function projectedRun(record:StoredRun,state?:Pick<RuntimeState,'invocations'|'cognitiveRuns'>):ConductorRun {
+export function projectedRun(record:StoredRun,state?:Pick<RuntimeState,'invocations'|'cognitiveRuns'|'baseCalls'>):ConductorRun {
   if(state&&continuableLapse(state,record))return {...structuredClone(record.run),stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,detail:'Continuing in a new step window.'}:stage)};
   if(record.workflow?.step==='plan-review'&&!record.lifecycle?.ended)return {...structuredClone(record.run),status:'planning',blockers:[],stages:record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:record.workflow.review&&pendingPlanDiscussion(record.workflow.review)?'Waiting to resolve the owner’s requested plan change in chat.':'Waiting for explicit owner plan acceptance.'}:stage)};
   if(!terminal(record.run.status)&&(!record.workflow||record.workflow.activeCommand)&&Date.now()>=Date.parse(record.deadline))return {...record.run,status:'indeterminate',updatedAt:record.deadline,blockers:[...record.run.blockers,'Submission execution was interrupted or exceeded its bound. The saved operation must be reconciled before any new execution; background checks cannot replay it.'],stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,status:'blocked',detail:'Execution lease expired; outcome requires reconciliation.'}:stage)};
@@ -337,6 +350,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         if(record.workflow?.review?.accepted&&digest(next.workflow?.review)!==digest(record.workflow.review))throw new RuntimeFailure('permission_denied','The accepted plan snapshot is immutable.',409);
         record.workflow={...next.workflow!,commands:record.workflow.commands,activeCommand:undefined};
         if(next.collection)record.collection=next.collection;
+        settleBaseReads(state,id,new Date().toISOString(),BASE_READS_CUT_OFF);
         if(!finishRequestedCancellation(state,record))recordTerminal(state,record);
         return {value:record};
       });
@@ -345,6 +359,8 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       requireAccount(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may reconcile this mission.',403);
       return atomic('conductor-conclude',state=>{const record=ownedRun(state,caller,id);if(record.lifecycle?.ended)return {changed:false,value:record};
         if(record.run.status==='indeterminate'&&!recoverablePlanningDraft(state,record)||Date.now()<Date.parse(record.deadline)||state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))||state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'))throw new RuntimeFailure('task_busy','Reconciliation cannot close a live lease or an uncertain provider/model outcome. Confirm those records first.',409);
+        // Base reads still marked running belong to the expired step. They are saved as uncertain, which does not hold the mission open, and are not repeated.
+        settleBaseReads(state,id,new Date().toISOString(),BASE_READS_CUT_OFF);
         record.run.status='escalated';record.run.updatedAt=new Date().toISOString();record.run.blockers.push(`Owner reconciled the expired execution after all recorded operations settled: ${reason}`);if(record.workflow){record.workflow.activeCommand=undefined;record.workflow.awaitingApproval=false;record.workflow.step='done';}if(!finishRequestedCancellation(state,record))finalizeMission(state,record,'Escalated',true);return {value:record};});
     },
     async conductorConclude(caller:Caller,id:string,status:'conditional'|'escalated'|'blocked',reason:string,actor:Identity) {
@@ -376,8 +392,37 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorEvidence(caller:Caller,id:string) {
-      ownedRun((await journal.head()).state,caller,id);
-      return (await journal.completions()).filter(item=>item.invocation.missionId===id&&item.invocation.status==='succeeded').flatMap(item=>item.evidence);
+      const record=ownedRun((await journal.head()).state,caller,id);
+      const called=(await journal.completions()).filter(item=>item.invocation.missionId===id&&item.invocation.status==='succeeded').flatMap(item=>item.evidence);
+      // Base reads are saved on the run, not as tool completions. Without them here, the next checkpoint dropped them before validation.
+      const ids=new Set(called.map(item=>item.id));
+      return [...called,...(record.collection??[]).filter(item=>item.connectionId===BASE_CONNECTION&&!ids.has(item.id))];
+    },
+    /**
+     * Saves base reads as they happen. `start` records the running reads and the slot's marker before any call is sent, so an
+     * interrupted step never runs them again; `finish` replaces that record with one record per call and adds the evidence they
+     * collected. It needs the step's token, not an open window: saving a returned result does not advance the mission.
+     */
+    async conductorBaseCalls(caller:Caller,id:string,token:string,change:{start?:{call:BaseCall;markerKey:string;marker:{toolId:string;agentId:string;reason:string}[]};finish?:{runningId:string;calls:BaseCall[];evidence:Evidence[]}}) {
+      return atomic('conductor-base-calls',state=>{
+        const record=ownedRun(state,caller,id);
+        if(record.token!==token||terminal(record.run.status)||!record.workflow)throw new RuntimeFailure('permission_denied','The mission step reservation changed. The base reads were not saved.',409);
+        const calls=state.baseCalls??=[];
+        if(change.start){
+          if(!calls.some(item=>item.id===change.start!.call.id))calls.push(change.start.call);
+          (record.workflow.toolAttempts??={})[change.start.markerKey]=change.start.marker;
+        }
+        if(change.finish){
+          const settled=calls.find(item=>item.id===change.finish!.runningId);
+          // A lease settlement already closed these reads as interrupted. Their late results are not saved over it.
+          if(settled&&settled.status!=='running')return {changed:false,value:false};
+          // The running record is replaced, also by an interrupted record that keeps its id. Records already saved are not added twice.
+          state.baseCalls=[...calls.filter(item=>item.id!==change.finish!.runningId),...change.finish.calls.filter(item=>item.id===change.finish!.runningId||!calls.some(saved=>saved.id===item.id))];
+          const known=new Set((record.collection??[]).map(item=>item.id));
+          record.collection=[...(record.collection??[]),...change.finish.evidence.filter(item=>!known.has(item.id))];
+        }
+        return {value:true};
+      });
     },
   };
 }

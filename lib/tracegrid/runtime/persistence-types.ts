@@ -4,7 +4,7 @@ import type { StoredSourceRetrieval } from '../source-retrieval/contracts';
 import type { StoredIntakeOperation } from '../intake/contracts';
 import type { LearningEntry, CognitiveRun } from './learning';
 import { briefingSchema, emptyMission, missionDraftSchema, missionSchema, planSchema } from "../intelligence-types";
-import type { Connection, Evidence, Invocation, QAHandoff, TaskContext, ToolDefinition, ToolGrant } from "./contracts";
+import type { BaseCall, Connection, Evidence, Invocation, QAHandoff, TaskContext, ToolDefinition, ToolGrant } from "./contracts";
 import type { ToolAccessOverride } from '../tool-access';
 import { currentSearchHintsSchema } from '../search-hints';
 const generated = { generatedAt: z.string(), modelLabel: z.string(), billing: z.enum(["tracegrid-axiomforge", "teable-credits"]) };
@@ -14,6 +14,8 @@ export type Workspace = z.infer<typeof workspaceSchema>;
 export const initialWorkspace: Workspace = { draft: emptyMission, plan: null, briefing: null, activeMissionId: null, activeMissionStartedAt: null, revision:0 };
 export type RuntimeState = {
   pendingLearning?: LearningEntry[]; cognitiveRuns?: CognitiveRun[];
+  /** Base reads by mission, with their outcomes. See `BaseCall`. */
+  baseCalls?: BaseCall[];
   agentHandoffs?: import('./agent-handoff').AgentHandoff[];
   conductorRuns?: StoredRun[];
   sourceRetrievals?: StoredSourceRetrieval[];

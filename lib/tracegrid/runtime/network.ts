@@ -56,7 +56,7 @@ export function createSafeTransport(endpoint: string, allowedOrigins: readonly s
     outgoing.delete("cookie");
     outgoing.delete("authorization");
     for (const [key, value] of Object.entries(headers)) outgoing.set(key, value);
-    const signal = AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(init?.signal ? [init.signal] : [])]);
+    const callerSignal = init?.signal ?? undefined;
     // Springer requires query authentication. Caller URLs still pass the blanket
     // credential-URL rejection above; only this server-owned value is injected.
     if(options.springerApiKey){
@@ -65,7 +65,12 @@ export function createSafeTransport(endpoint: string, allowedOrigins: readonly s
     }
     const outgoingUrl = options.mcpQueryAuth ? authenticatedMcpUrl(url, (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase(), options.mcpQueryAuth) : url;
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-    const response = await withApiCoordination(destination.hostname, `https-${method.toLowerCase()}`, () => undiciFetch(outgoingUrl, { ...init, headers: outgoing, dispatcher, redirect: "manual", signal } as Parameters<typeof undiciFetch>[1]), { signal });
+    // The request's own timer starts once its api_jobs record is written: recording time is TraceGrid's, not the provider's.
+    // The caller's signal still bounds the whole request, recording included. A request that cannot be recorded is not sent.
+    const response = await withApiCoordination(destination.hostname, `https-${method.toLowerCase()}`, () => {
+      const signal = AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(callerSignal ? [callerSignal] : [])]);
+      return undiciFetch(outgoingUrl, { ...init, headers: outgoing, dispatcher, redirect: "manual", signal } as Parameters<typeof undiciFetch>[1]);
+    }, { signal: callerSignal ?? AbortSignal.timeout(timeoutMs + 60_000) });
     if (response.status >= 300 && response.status < 400 && !options.inspectRedirects) {
       await response.body?.cancel();
       throw new RuntimeFailure("destination_blocked", "Redirects are not supported. Configure the server's final authorized URL.");

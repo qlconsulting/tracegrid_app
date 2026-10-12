@@ -48,7 +48,19 @@ export type Invocation = {
   startedAt: string; finishedAt: string | null; durationMs: number | null; status: "running" | "succeeded" | "failed" | "blocked" | "indeterminate";
   externalRequestReference: string | null; result?: unknown; administratorOnly?: true;
   executedSchemaDigest?: string;
+  /** False when the call ended before its dispatch check passed: nothing was sent, so the outcome is known. */
+  dispatched?: boolean;
   methodology?: Methodology; learningReview?: LearningReview; conductorReview?: LearningReview; conductorMethodology?: Methodology; error: { code: FailureCode; message: string } | null;
+};
+/**
+ * A Browser Collector or Signal Monitor base read: a provider call made before the task's assigned tool. It is recorded
+ * with its outcome so it counts as a retrieval, successful or not. `running` marks base reads in flight for one slot;
+ * that record is replaced by one record per call when they return. A base read is never repeated for the same slot.
+ * `indeterminate` means a call may have been sent without a confirmed answer. Base reads only read public pages and
+ * their slot marker stops any repeat, so an uncertain base read does not hold the mission open the way a tool call does.
+ */
+export type BaseCall = Omit<Invocation, "result" | "status" | "methodology" | "learningReview" | "conductorReview" | "conductorMethodology"> & {
+  kind: "base"; status: "running" | "succeeded" | "failed" | "blocked" | "indeterminate"; slot: string; provider: string; method?: string; evidenceIds?: string[];
 };
 export type Evidence = { id: string; invocationId: string; missionId: string; taskId: string; agentId: string; connectionId: string; toolId: string; collectedAt: string; digest: string; data: unknown; validation: "pending"; governance?: EvidenceGovernance; governanceHistory?:{at:string;reviewedBy:string;cognitiveRunId:string;previous:EvidenceGovernance;value:EvidenceGovernance}[] };
 export type QAHandoff = { invocationId: string; missionId: string; taskId: string; stage: "validation" | "blocked-requirement" | "source-intake"; outcome: "collected" | "failed" | "blocked" | "retrieved"; evidenceIds: string[]; error: Invocation["error"] };

@@ -9,8 +9,9 @@ export function collectionKey(task: ConcurrentTask) {
 
 /**
  * Indexes that can start now. Independent agents start together. Each agent stays inside its
- * replica room: 32 shared replicas, or 16 on each split-ops half. One parent search stays in
- * front of that agent's extracts. An extract exists only after its search has queued it.
+ * replica room: 32 shared replicas, or 16 on each split-ops half. The parent search is one of
+ * those replicas. One parent search stays in front of that agent's extracts. An extract exists
+ * only after its search has queued it.
  */
 export function admitCollectionWave(input: {
   tasks: readonly ConcurrentTask[];
@@ -18,9 +19,10 @@ export function admitCollectionWave(input: {
   inFlight: ReadonlySet<string>;
   splitOps: (agentId: string) => SplitOps | undefined;
 }): number[] {
+  // Every in-flight task of an agent holds one of its replicas, the parent search included.
   const openExtractTools = new Map<string, string[]>();
   for (const task of input.tasks) {
-    if (task.duty === 'extract' && input.inFlight.has(collectionKey(task))) {
+    if (input.inFlight.has(collectionKey(task))) {
       const open = openExtractTools.get(task.agentId) ?? [];
       open.push(task.toolId);
       openExtractTools.set(task.agentId, open);
@@ -39,7 +41,7 @@ export function admitCollectionWave(input: {
     const parentOpen = task.duty !== 'extract' && (admitted.some(slot => input.tasks[slot].agentId === task.agentId && input.tasks[slot].duty !== 'extract') || input.tasks.some(item => item.agentId === task.agentId && item.duty !== 'extract' && input.inFlight.has(collectionKey(item))));
     if (parentOpen) continue;
     admitted.push(index);
-    if (task.duty === 'extract') open.push(task.toolId);
+    open.push(task.toolId);
     openExtractTools.set(task.agentId, open);
   }
   return admitted;
