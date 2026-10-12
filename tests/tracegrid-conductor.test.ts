@@ -30,6 +30,7 @@ import { recoverableDefinitions } from '../lib/tracegrid/conductor/definition-re
 import { finalizeMission } from '../lib/tracegrid/runtime/lifecycle';
 import { LEARNING_REVISION_REQUIRED, machinePublication, type LearningEntry } from '../lib/tracegrid/runtime/learning';
 import { controlledLearning } from './learning-fixtures';
+import type { McpSession, McpSessions } from '../lib/tracegrid/runtime/mcp-sessions';
 import { builtInSkillIds } from '../lib/tracegrid/skills';
 const caller=traceGridCaller(administrator);
 const input:ConductorInput={missionRequest:{text:'Assess public research findings to inform the team decision.',objective:'Assess public research findings',axiomEnabled:false,searchScope:{mode:'selected',sources:['web'],start:'',end:'',timeZone:'America/Los_Angeles',output:{mode:'original',language:'en'}}},contentSource:{name:'Supplied briefing',text:'Input material is context, not completed independent collection.',kind:'text',inputPurpose:'source-material'},features:{evidence:true,risk:false,export:true}};
@@ -732,6 +733,54 @@ test('a collection wave the step window cannot fit waits for the next window, so
   await service.advance(localCaller,id,randomUUID());
   assert(env.db.state.invocations.length>reserved,'the next window runs the same wave');
   assert(env.db.state.invocations.filter(item=>wave!.some(slot=>slot.taskId===item.taskId)).every(item=>item.status!=='indeterminate'));
+});
+
+test('a collection wave reads its evidence once for all of its results and shares its MCP sessions',async()=>{
+  let toolId='';
+  const extract=(path:string)=>({agentId:'agent-1',toolId,task:'Extract the scoped public report page.',sources:['web'],duty:'extract',sourceRef:`https://evidence.example.org/${path}`});
+  const env=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'agent-1',toolId,task:'Collect the scoped public report for source-backed assessment.',sources:['web']},extract('first'),extract('second')],gaps:[],blockers:[]}:undefined});
+  toolId=env.db.state.tools[0].id;
+  const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  const flow=()=>env.db.state.conductorRuns![0].workflow!;
+  for(let index=0;index<60&&!(flow().step==='collect'&&(flow().wave??[]).length>1);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  const wave=structuredClone(flow().wave!);assert.equal(wave.length,3,'the search and both extracts run in one wave');
+  const completions=env.db.journal.completions;let historyReads=0;
+  env.db.journal.completions=async(invocationId,scope)=>{if(!invocationId)historyReads++;return completions(invocationId,scope);};
+  const execute=env.adapters.mcp.execute;const shared:unknown[]=[];
+  env.adapters.mcp.execute=async(connection,tool,args,permit)=>{shared.push(permit.mcpSessions);return execute(connection,tool,args,permit);};
+  try{await service.advance(localCaller,id,randomUUID());}finally{env.db.journal.completions=completions;env.adapters.mcp.execute=execute;}
+  assert.equal(shared.length,3);assert(shared[0]&&shared.every(item=>item===shared[0]),"the wave's calls share one set of MCP sessions");
+  let closedLate=false;await (shared[0] as McpSessions).release('late',{client:{} as McpSession['client'],secrets:[],close:async()=>{closedLate=true;}},true);
+  assert(closedLate,'the wave closed its sessions when it ended');
+  const calls=env.db.state.invocations.filter(item=>wave.some(slot=>slot.taskId===item.taskId));
+  assert.equal(calls.length,3);assert(calls.every(item=>item.status==='succeeded'));
+  assert.equal(historyReads,1,'one evidence read serves the whole wave');
+  const saved=env.db.state.conductorRuns![0].collection??[];
+  assert(calls.every(call=>saved.some(item=>item.invocationId===call.id)),"every result's evidence is in the saved collection");
+});
+
+test('the planner reads at most 48 tools, and its plan is still checked against the full catalog',async()=>{
+  let chosen='';const payloads:any[]=[];
+  const env=environment({phase:(phase,payload)=>{if(phase!=='plan')return undefined;payloads.push(payload);return {tasks:[{agentId:'agent-1',toolId:chosen,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]};}});
+  const base=env.db.state.tools[0];
+  for(let index=0;index<60;index++)env.db.state.tools.push({...base,id:toolIdentity('connection-1',`reader_${index}`),remoteName:`reader_${index}`,title:`Reader ${index}`});
+  chosen=env.db.state.tools.at(-1)!.id;
+  const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<40&&view.execution!=='plan-review';index++)view=await service.advance(localCaller,id,randomUUID());
+  assert.equal(view.execution,'plan-review','a plan that uses a tool outside the planner list but inside the catalog is accepted for review');
+  assert.equal(payloads.length,2,'the planner draft and the Conductor plan both read the capped list');
+  for(const payload of payloads){
+    assert.equal(payload.tools.length,48);
+    assert(!payload.tools.some((tool:any)=>tool.id===chosen),'the chosen tool was not in the planner list');
+    assert.match(payload.toolListNote,/^Planner tool list: 48 of 61 connected tools/);
+    assert(payload.agents.every((agent:any)=>agent.toolIds.every((toolId:string)=>payload.tools.some((tool:any)=>tool.id===toolId))),'agents list only tools the planner reads');
+  }
+  assert(env.db.state.conductorRuns![0].workflow!.plan!.tasks.some(task=>task.toolId===chosen),'the plan keeps the tool');
 });
 
 test('a read task prepared beside a write task leaves the exact-approval prompt on the write task',async()=>{

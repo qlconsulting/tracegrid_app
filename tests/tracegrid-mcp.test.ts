@@ -8,6 +8,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
 import { createAdapters } from "../lib/tracegrid/runtime/adapters";
+import { createMcpSessions, inSession, MCP_SESSION_IDLE_MS, type McpSession } from "../lib/tracegrid/runtime/mcp-sessions";
 import { RuntimeFailure, type Connection, type CredentialVault, type ToolDefinition } from "../lib/tracegrid/runtime/contracts";
 import { createAgentRuntime } from "../lib/tracegrid/runtime/engine";
 import { digest, toolIdentity, compileInputContract, validateArguments } from "../lib/tracegrid/runtime/validation";
@@ -143,6 +144,148 @@ test("a changed remote input schema blocks tools/call until reviewed again", asy
   fixture.state.schemaChanged = true;
   await assert.rejects(() => adapters.mcp.execute(context.connection, discovered, { query: "read" }, testPermit()), { code: "tool_unavailable" });
   assert.equal(fixture.state.calls, 0);
+});
+
+test("the calls of one step read the tool list once and reuse a session another call finished with", async t => {
+  const fixture = await controlledMcp(); t.after(() => fixture.close());
+  const adapters = adaptersForTests(); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
+  const tool = { ...(await adapters.mcp.check(context.connection, [])).tools[0], effect: "read" as const };
+  const count = (method: string) => fixture.state.methods.filter(item => item === method).length;
+  fixture.state.methods.length = 0;
+  const sessions = createMcpSessions();
+  try {
+    for (const query of ["first", "second", "third"]) await adapters.mcp.execute(context.connection, tool, { query }, { ...testPermit(), mcpSessions: sessions });
+  } finally { await sessions.close(); }
+  assert.equal(fixture.state.calls, 3);
+  assert.equal(count("initialize"), 1, "one handshake for three calls in turn");
+  assert.equal(count("tools/list"), 2, "one read of the two-page tool list");
+  // Without the step's sessions, each call opens its own session and reads the list again.
+  fixture.state.methods.length = 0;
+  await adapters.mcp.execute(context.connection, tool, { query: "alone" }, testPermit());
+  assert.equal(count("initialize"), 1); assert.equal(count("tools/list"), 2);
+});
+
+test("calls that run together keep their own sessions but read the tool list once", async t => {
+  const fixture = await controlledMcp(); t.after(() => fixture.close());
+  const adapters = adaptersForTests(); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
+  const tool = { ...(await adapters.mcp.check(context.connection, [])).tools[0], effect: "read" as const };
+  const count = (method: string) => fixture.state.methods.filter(item => item === method).length;
+  fixture.state.methods.length = 0;
+  const sessions = createMcpSessions();
+  try {
+    const results = await Promise.all(["a", "b", "c"].map(query => adapters.mcp.execute(context.connection, tool, { query }, { ...testPermit(), mcpSessions: sessions })));
+    assert.equal(results.length, 3);
+  } finally { await sessions.close(); }
+  assert.equal(fixture.state.calls, 3);
+  assert.equal(count("initialize"), 3, "no call waits on another call's session");
+  assert.equal(count("tools/list"), 2, "the tool list is read once");
+});
+
+test("a step's shared tool list still refuses a tool whose schema no longer matches, and keeps that unsent session", async t => {
+  const fixture = await controlledMcp(); t.after(() => fixture.close());
+  const adapters = adaptersForTests(); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
+  const tool = { ...(await adapters.mcp.check(context.connection, [])).tools[0], effect: "read" as const };
+  fixture.state.methods.length = 0;
+  const sessions = createMcpSessions();
+  try {
+    await assert.rejects(() => adapters.mcp.execute(context.connection, { ...tool, schemaDigest: "reviewed-before-a-change" }, { query: "x" }, { ...testPermit(), mcpSessions: sessions }), { code: "tool_unavailable" });
+    assert.equal(fixture.state.calls, 0, "nothing was sent");
+    await adapters.mcp.execute(context.connection, tool, { query: "y" }, { ...testPermit(), mcpSessions: sessions });
+  } finally { await sessions.close(); }
+  assert.equal(fixture.state.calls, 1);
+  assert.equal(fixture.state.methods.filter(item => item === "initialize").length, 1, "a refusal before sending leaves the session reusable");
+});
+
+test("a session is reused only after a call that got an answer, only while recent, and the step closes the rest", async () => {
+  let clock = 0;
+  const closed: string[] = [];
+  const session = (name: string): McpSession => ({ client: {} as McpSession["client"], secrets: [], close: async () => { closed.push(name); } });
+  const sessions = createMcpSessions(() => clock);
+  const answered = session("answered"), uncertain = session("uncertain"), stale = session("stale"), open = session("open");
+  for (const item of [answered, uncertain, stale, open]) sessions.track(item);
+  await sessions.release("key", uncertain, false);
+  assert.deepEqual(closed, ["uncertain"], "a call that sent without an answer closes its session");
+  await sessions.release("key", answered, true);
+  assert.equal(await sessions.take("key"), answered);
+  assert.equal(await sessions.take("key"), undefined, "a session serves one call at a time");
+  await sessions.release("key", stale, true);
+  clock += MCP_SESSION_IDLE_MS;
+  assert.equal(await sessions.take("key"), undefined, "an idle session past its limit is not handed out");
+  assert.deepEqual(closed, ["uncertain", "stale"]);
+  await sessions.close();
+  assert.deepEqual(closed.sort(), ["answered", "open", "stale", "uncertain"], "the step closes every session it opened");
+  await sessions.release("key", session("late"), true);
+  assert(closed.includes("late"), "a session handed back after the step ended is closed");
+  let reads = 0;
+  const failing = createMcpSessions();
+  await assert.rejects(() => failing.tools("key", async () => { reads++; throw new Error("list failed"); }));
+  await failing.tools("key", async () => { reads++; return []; });
+  assert.equal(reads, 2, "a failed list read is not kept");
+});
+
+test("a step's calls still refuse a result that breaks the tool's declared output schema, whichever session they use", async t => {
+  const fixture = await controlledMcp(); t.after(() => fixture.close()); fixture.state.outputMismatch = true;
+  const adapters = adaptersForTests(); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
+  const tool = { ...(await adapters.mcp.check(context.connection, [])).tools[0], effect: "read" as const };
+  const sessions = createMcpSessions();
+  const outcome = (query: string) => adapters.mcp.execute(context.connection, tool, { query }, { ...testPermit(), mcpSessions: sessions }).then(() => "accepted", (error: RuntimeFailure) => error.code);
+  try {
+    assert.deepEqual(await Promise.all(["a", "b", "c"].map(outcome)), ["provider_error", "provider_error", "provider_error"], "calls on sessions that did not read the list are checked too");
+    assert.deepEqual([await outcome("d"), await outcome("e")], ["provider_error", "provider_error"]);
+  } finally { await sessions.close(); }
+  assert.equal(fixture.state.calls, 5);
+});
+
+test("calls with different credentials never share a session or a tool list", async t => {
+  const fixture = await controlledMcp(); t.after(() => fixture.close());
+  let token = "first";
+  const vault: CredentialVault = { resolve: async () => ({ headers: { "x-controlled-token": token }, secretValues: [] }), assertManagedGrant: async () => undefined };
+  const adapters = adaptersForTests(vault); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
+  const tool = { ...(await adapters.mcp.check(context.connection, [])).tools[0], effect: "read" as const };
+  const count = (method: string) => fixture.state.methods.filter(item => item === method).length;
+  fixture.state.methods.length = 0;
+  const sessions = createMcpSessions();
+  try {
+    for (const next of ["first", "second", "first"]) { token = next; await adapters.mcp.execute(context.connection, tool, { query: next }, { ...testPermit(), mcpSessions: sessions }); }
+  } finally { await sessions.close(); }
+  assert.equal(count("initialize"), 2, "one session per credential");
+  assert.equal(count("tools/list"), 4, "one two-page list read per credential");
+});
+
+test("when the step's tool list read fails, a call reads the list itself", async t => {
+  const fixture = await controlledMcp(); t.after(() => fixture.close());
+  const adapters = adaptersForTests(); const context = taskContext(); pointAt(context.connection, fixture.endpoint);
+  const tool = { ...(await adapters.mcp.check(context.connection, [])).tools[0], effect: "read" as const };
+  let failures = 1;
+  fixture.state.onDiscovery = async () => { if (failures-- > 0) throw new Error("The list read failed once."); };
+  fixture.state.methods.length = 0;
+  const sessions = createMcpSessions();
+  try { await adapters.mcp.execute(context.connection, tool, { query: "after a failed read" }, { ...testPermit(), mcpSessions: sessions }); }
+  finally { await sessions.close(); }
+  assert.equal(fixture.state.calls, 1);
+  assert.equal(fixture.state.methods.filter(item => item === "tools/list").length, 3, "the failed page, then the call's own two-page read");
+});
+
+test("a call its limit cut off closes its session and cannot send afterwards; a clean call's session goes to the next call", async () => {
+  const sessions = createMcpSessions();
+  const closed: string[] = [];
+  let opened = 0;
+  const open = async (): Promise<McpSession> => { opened++; const name = `session-${opened}`; return { client: {} as McpSession["client"], secrets: [], close: async () => { closed.push(name); } }; };
+  let release!: () => void;
+  const dispatchCheck = new Promise<void>(resolve => { release = resolve; });
+  let sentLate = false;
+  const late = inSession(sessions, "key", open, async (_session, progress) => { await dispatchCheck; if (progress.stopped) throw new Error("stopped"); progress.sent = true; sentLate = true; return "sent"; }, 20);
+  await assert.rejects(late, { code: "timeout" });
+  assert.deepEqual(closed, ["session-1"], "the cut-off call's session is closed, not reused");
+  release();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(sentLate, false, "the call stopped at its dispatch check");
+  const first = await inSession(sessions, "key", open, async (session, progress) => { progress.sent = true; progress.answered = true; return session; }, 1000);
+  const second = await inSession(sessions, "key", open, async session => session, 1000);
+  assert.equal(second, first, "a session whose call was answered serves the next call");
+  assert.equal(opened, 2);
+  await sessions.close();
+  assert.deepEqual(closed, ["session-1", "session-2"]);
 });
 
 test("plain HTTP 200 and unsupported MCP transports are not handshakes", async t => {

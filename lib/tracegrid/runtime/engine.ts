@@ -128,7 +128,8 @@ export function createAgentRuntime(dependencies: {
       const latest = await store.loadTask(taskId, actor);
       if (!latest || latest.revision !== context.revision) throw new RuntimeFailure("permission_denied", "Task permissions or configuration changed before execution.", 403);
       authorizeTask(latest, actor);
-      const reviews = await store.reviewLearning(latest, actor);
+      // The durable store saved the learning receipt with the reservation, so no separate commit is needed for it.
+      const reviews = reservation.reviews ?? await store.reviewLearning(latest, actor);
       Object.assign(record, { learningReview: reviewReceipt(reviews.agent), conductorReview: reviews.conductor ? reviewReceipt(reviews.conductor) : undefined, conductorMethodology: reviews.conductorMethodology });
       const dispatch = { invocationId: record.id, missionId: latest.mission.id, taskId: latest.task.id, agentId: latest.agent.id, ownerId: actor.subject, deadlineAt: Date.now() + 2 * budget, ...(actor.workspaceSessionId ? { workspaceSessionId: actor.workspaceSessionId } : {}), ...(latest.task.writeApproval ? { approvalRef: latest.task.writeApproval.taskDigest } : {}) };
       const beforeDispatch = async () => {
