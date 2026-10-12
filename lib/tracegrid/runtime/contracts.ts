@@ -108,7 +108,8 @@ export interface IdentitySource { authenticate(request?: Request): Promise<Ident
 export type AdapterResult = { data: unknown; administratorOnly?: true; executedSchemaDigest?: string; externalRequestReference?: string; secretValues?: string[] };
 /** Coordination metadata for one invocation. `deadlineAt` is the epoch ms at which the task's own deadline elapses. */
 export type DispatchContext = { invocationId: string; missionId: string; taskId: string; agentId: string; ownerId: string; workspaceSessionId?: string; approvalRef?: string; deadlineAt: number };
-export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; administrator?: true; dispatch?: DispatchContext; beforeDispatch(): Promise<void> };
+/** `mcpSessions` lets the calls of one step share each MCP connection's tool list and reuse finished sessions. */
+export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; administrator?: true; dispatch?: DispatchContext; mcpSessions?: import('./mcp-sessions').McpSessions; beforeDispatch(): Promise<void> };
 export interface ToolAdapter {
   check(connection: Connection, tools: ToolDefinition[]): Promise<{ tools: ToolDefinition[]; server?: { name: string; version: string } }>;
   execute(connection: Connection, tool: ToolDefinition, args: JsonObject, permit: ExecutionPermit): Promise<AdapterResult>;

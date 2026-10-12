@@ -25,6 +25,7 @@ import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, concluded, 
 import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
 import { plannerCatalog } from './planner-catalog';
+import { createMcpSessions } from '../runtime/mcp-sessions';
 import { missionToolMap } from '../tool-map';
 import { missionIntake } from '../gridlock/mission';
 import { routingGaps, type MissionRouting } from '../gridlock/planner';
@@ -447,12 +448,15 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const receivers=first.every(agentId=>flow.startedCollectors!.includes(agentId))?run.agents.filter(agent=>!first.includes(agent.id)&&!agent.artifacts&&!flow.receiverFailures?.[agent.id]):[];
           if(receivers.length)receiverPrep=Promise.all(receivers.map(receiver=>define(receiver.id).catch(error=>{const failure=safeFailure(error);(flow.receiverFailures??={})[receiver.id]=failure;run.agents=run.agents.map(agent=>agent.id===receiver.id?{...agent,status:'Preparation needs attention'}:agent);})));
         }
+        // The wave's calls share each MCP connection's tool list, and a call may reuse a session another call finished with.
+        const sessions=createMcpSessions();
+        const waveAdapters={...adapters,mcp:{check:adapters.mcp.check.bind(adapters.mcp),execute:(...args:Parameters<ToolAdapter['execute']>)=>adapters.mcp.execute(args[0],args[1],args[2],{...args[3],mcpSessions:sessions})}};
         const runs=await Promise.all(slots.map(async slot=>{
           const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:slot.taskId};
-          const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},...callWindow()});
+          const runtime=createAgentRuntime({store,adapters:waveAdapters,identity:{authenticate:async()=>actor},...callWindow()});
           try{return {slot,executed:await runtime.execute(slot.taskId) as Invocation|undefined,executionFailure:'',deferred:false};}
           catch(error){return {slot,executed:undefined as Invocation|undefined,executionFailure:safeFailure(error).message,deferred:windowDeferred(error)};}
-        }));
+        })).finally(()=>sessions.close());
         await receiverPrep;
         const deferredSlots:typeof slots=[];
         // Every call in the wave has returned and saved its outcome, and handling a result saves no completion, so one read
