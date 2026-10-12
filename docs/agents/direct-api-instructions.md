@@ -20,13 +20,36 @@ Registered names: `rtrvr-scrape`, `rtrvr-signed-in`, `rtrvr-agent`. One surface.
 
 ### Notte
 
-Next, only when rtrvr did not return the page, or when the run has a query and no URL. Auth is the existing server-side `NOTTE_API_KEY` bearer. Base `https://api.notte.cc`.
+Next, only when rtrvr did not return the page, or when the run has a query and no URL. That order stays. Auth stays the existing server-side `NOTTE_API_KEY` bearer: `Authorization: Bearer` on every request. `Content-Type` is `application/json` on POST and PATCH. Base `https://api.notte.cc`. The OpenAPI contract is `https://api.notte.cc/openapi.json`.
 
-- `POST /scrape` for a URL rtrvr did not collect. The body sends `url`, `only_main_content` false, `scrape_links` true, and `scrape_images` false, plus `instructions` when the mission asks for a specific extract.
-- `POST /search` when the run has a query and no URL.
-- `GET /audit-events` only when the run asks for the Notte account trail. It is not called while collecting a page.
+`200` is success. `401` is a missing or invalid key, or credits exhausted (`X-Error-Class: NotteApiInvalidApiKeyError` for a bad key). `422` is a validation error and uses `status_code` `10422`. `429` is a rate limit or too many active sessions, agents, vaults, or personas. Rate-limit responses have `X-Error-Class: NotteApiRateLimitExceededError` and do not send `Retry-After`. Retry with backoff. A full active-resource quota uses `X-Error-Class: NotteApiMaxActiveResourcesError`. `500` is an execution error (`X-Error-Class: NotteApiExecutionError`). `529` means no browser capacity. Wait the `Retry-After` seconds. Branch on the status and `X-Error-Class`, not the message text. Per-key windows apply to `POST /sessions/start`, `POST /agents/start`, and `POST /prompts/improve` with `POST /prompts/nudge`. The window sizes depend on the plan.
+
+- `POST /scrape` for a URL rtrvr did not collect. `url` is required. Official defaults are `only_main_content` false, `scrape_links` true, and `scrape_images` false, which is the body this base sends. Add `instructions` when the mission asks for a specific extract. `scrape_images` true is the only way this call collects images. `only_main_content` true drops navbars and footers.
+- `POST /search` when the run has a query and no URL. `q` is required. `depth` is `standard` (default), `fast`, or `deep`. `outputType` is `searchResults` (default), `sourcedAnswer`, or `structured`.
+- `GET /audit-events` only when the run asks for the Notte account trail. It is the audit trail of account and workspace changes. It is not called while collecting a page. `limit` is 1 to 100 and defaults to 50. Pass `next_cursor` back as `cursor`. Optional filters are `since`, `until`, `action`, `entity_type`, and `actor_id`.
 
 Registered names: `notte-scrape`, `notte-search`, `notte-audit`. Only the shape asked.
+
+The rest of the OpenAPI is not an a3 base call and does not change the rtrvr, Notte, Search1API order. `GET /health` and `GET /ready` are checks. `GET /usage` and `GET /usage/logs` read the account. `POST /scrape_from_html` scrapes supplied HTML and is not the page-collection scrape. Sessions, agents, functions, vaults, profiles, personas, mailboxes, secrets, payments, managed-auth connect links, and prompt helpers change or depend on a Notte workspace. They stay off a normal page-collection mission.
+
+- `POST /sessions/start`, `GET /sessions`, `GET /sessions/{session_id}`, `DELETE /sessions/{session_id}/stop`.
+- `GET /sessions/{session_id}/auth`, `GET /sessions/{session_id}/profile-preview`, `GET /sessions/{session_id}/workflow/code`, `GET /sessions/{session_id}/debug`, `GET /sessions/{session_id}/offset`, `GET /sessions/{session_id}/network/logs`, `GET /sessions/{session_id}/replay`.
+- `POST /sessions/{session_id}/page/observe`, `POST /sessions/{session_id}/page/screenshot`, `POST /sessions/{session_id}/page/execute`, `POST /sessions/{session_id}/page/scrape`.
+- `POST /sessions/{session_id}/cookies` (`cookies` required) and `GET /sessions/{session_id}/cookies`.
+- `POST /sessions/{session_id}/files`, `GET /sessions/{session_id}/files`, `GET /sessions/{session_id}/files/{file_id}`, `DELETE /sessions/{session_id}/files/{file_id}`.
+- `POST /agents/start` (`task` and `session_id` required), `GET /agents`, `GET /agents/{agent_id}`, `GET /agents/{agent_id}/workflow/code`, `DELETE /agents/{agent_id}/stop`.
+- `GET /functions/health`, `GET /functions`, `POST /functions`, `POST /functions/{function_id}`, `PATCH /functions/{function_id}`, `GET /functions/{function_id}`, `DELETE /functions/{function_id}`, `POST /functions/{function_id}/fork`, `POST /functions/{function_id}/rollback` (`version` required), `POST /functions/{function_id}/schedule` (`cron` and `variables` required), `DELETE /functions/{function_id}/schedule`.
+- `POST /functions/{function_id}/runs/start` (`workflow_id` required), `GET /functions/{function_id}/runs`, `GET /functions/{function_id}/runs/{run_id}`, `PATCH /functions/{function_id}/runs/{run_id}` (`status` required), `DELETE /functions/{function_id}/runs/{run_id}`, `POST /functions/{function_id}/runs/{run_id}/payloads/{field}/upload` (`size_bytes` and `sha256` required), `GET /functions/{function_id}/runs/{run_id}/payloads/{field}`.
+- `GET /vaults`, `POST /vaults/create`, `GET /vaults/{vault_id}`, `PATCH /vaults/{vault_id}` (`name` required), `DELETE /vaults/{vault_id}`, `POST /vaults/{vault_id}/credentials` (`url` and `credentials` required), `GET /vaults/{vault_id}/credentials`, `DELETE /vaults/{vault_id}/credentials`, `POST /vaults/{vault_id}/card` (`credit_card` required), `GET /vaults/{vault_id}/card`, `DELETE /vaults/{vault_id}/card`.
+- `GET /profiles`, `POST /profiles/create`, `GET /profiles/{profile_id}`, `DELETE /profiles/{profile_id}`, `POST /profiles/{profile_id}/duplicate`, `POST /profiles/{profile_id}/cookies` (`cookies` required), `GET /profiles/{profile_id}/cookies`.
+- `GET /personas`, `POST /personas/create`, `GET /personas/{persona_id}`, `PATCH /personas/{persona_id}` (`name` required), `DELETE /personas/{persona_id}`, `GET /personas/{persona_id}/emails`, `GET /personas/{persona_id}/sms`.
+- `GET /mailboxes`, `GET /mailboxes/{mailbox_id}`, `POST /mailboxes/connect-token` (`success_redirect_uri`, `error_redirect_uri`, and `allowed_origin` required), `POST /mailboxes/sync`, `PATCH /mailboxes/{mailbox_id}` (`allow_all_senders` required), `DELETE /mailboxes/{mailbox_id}`.
+- `GET /secrets`, `POST /secrets` (`namespace`, `name`, and `value` required), `GET /secrets/{name}`, `DELETE /secrets/{secret_id}`.
+- `POST /payments/connect`, `POST /payments/disconnect`, `POST /sessions/{session_id}/payments` (`amount`, `currency`, `merchant_url`, `merchant_name`, and `description` required), `GET /payments/{payment_id}`.
+- `POST /managed-auth/connect-links` (`template_id` and `label` required), `POST /managed-auth/connect-links/context`, `POST /managed-auth/connect-links/mailboxes`, `POST /managed-auth/connect-links/mailboxes/connect`, `POST /managed-auth/connect-links/mailboxes/sync` (`mailbox_id` required), `POST /managed-auth/connect-links/submit` (`credentials` required), `GET /managed-auth/connect-links/status`.
+- `POST /prompts/improve` (`prompt` required) and `POST /prompts/nudge` (`task` and `agent_messages` required).
+- `POST /anything/start` (`task` required).
+- `POST /scrape_from_html`.
 
 ### Search1API
 
@@ -840,3 +863,747 @@ These change a workspace. They stay off a normal mission.
 - `POST /api/v1/watches/{watchId}/notes` and `DELETE /api/v1/watches/{watchId}/notes/{noteId}`.
 - `POST /api/v1/notifications/read`. Marks notifications read.
 - `DELETE /api/v1/notification-channel` and `POST /api/v1/notification-channel/test`.
+
+## AltGen (not a collector)
+
+The repo does not assign AltGen to a collector. The grid preview calls `POST /v1/scraper/scan` only. Do not treat the host as a collector base.
+
+Base `https://api.altgen.io/v1`. Every request sends the API key in the `x-api-key` header. Do not put a key value in the repo or in browser code. A `429` means the plan limit was exceeded. Wait for the retry window. Errors are JSON with `status`, `cause`, and `message`.
+
+`POST /images/generate` requires `url`. Optional `style` is `terse`, `concise`, `direct`, or `elaborated`. Optional `preset` is `ecommerce`, `real_estate`, `food_restaurant`, `travel_hospitality`, `fashion`, `art_gallery`, `medical_healthcare`, `news_editorial`, `social_media`, or `technical_documentation`. `languages` holds one or more of the documented language codes. `customPrompt` is at most 300 characters. `pageContext` may hold `pageTitle`, `pageDescription`, `nearbyText`, `productName`, and `brandName`. Success is `201`.
+
+`POST /scraper/scan` requires `url`. Success is `200`.
+
+`POST /upload/file` requires `key`. The response returns `uploadUrl` and `key`. PUT the file to that presigned URL. It expires after 15 minutes. Build the CDN URL from the returned key and pass that URL to generate.
+
+`POST /batches` requires `images` (1 to 5000). Each image requires `url`. Optional `type` is `bulk_upload`, `csv_import`, or `page_scraper`. `GET /batches`, `GET /batches/{id}`, and `POST /batches/{id}/retry-failed` read or retry a batch. `GET /images` lists images. `GET /images/{id}`, `PATCH /images/{id}`, `DELETE /images/{id}`, and `POST /images/{id}/retry` act on one image. `GET /export` requires `format`.
+
+### Off a normal mission
+
+These change an account or are internal workers. They stay off a normal mission.
+
+- `GET /settings`, `PUT /settings`, `POST /settings/onboarding/complete`.
+- `GET /webhooks`, `POST /webhooks`, `GET /webhooks/{id}`, `PUT /webhooks/{id}`, `DELETE /webhooks/{id}`, `GET /webhooks/{id}/attempts`, `POST /webhooks/test`.
+- `POST /pubsub/on-user-created`, `POST /pubsub/on-webhook-delivery`, `POST /pubsub/on-batch-completed`.
+- `POST /cloud-tasks/process-batch-item`.
+- `GET /notifications`, `GET /notifications/count`, `POST /notifications/read`, `GET /notifications/preferences`, `POST /notifications/mute`, `POST /notifications/unmute`.
+- `POST /scheduler/hello`, `POST /scheduler/appsumo-credits-renewal`, `POST /scheduler/appsumo-founder-emails`.
+- `POST /appsumo/redeem`, `GET /credits/transactions`, `POST /credits/checkout`.
+- `POST /subscriptions/checkout`, `GET /subscriptions`, `POST /subscriptions/downgrade`, `POST /subscriptions/cancel`, `POST /subscriptions/portal`.
+- `GET /featurebase/jwt`, `POST /import/validate`.
+
+## Springer Nature (`a7` and `a8`)
+
+The repo assigns two REST providers on `https://api.springernature.com`. Metadata (`springer-meta-api`, `SPRING_NATURE_META_API_KEY`) is Entity and record research (`a7`) only. Open access (`springer-openaccess-api`, `SPRING_NATURE_OPEN_ACCESS_API_KEY`) is `a7` and Artifact extraction (`a8`). The key is the query parameter `api_key`. Do not put a key value in the repo. The pages do not document a header key.
+
+- `GET /meta/v2/json`. The current metadata call. The documented first call passes `q` as a DOI query.
+- `GET /meta/v1`. The page labels this the initial endpoint for basic metadata.
+- `GET /openaccess/json`. Metadata for open access articles. The documented URL uses `api_key`.
+- `GET /openaccess/jats`. Full text where it is available.
+
+Subscription XML data is not a path these pages enable for this app.
+
+## Pusher Channels (not a collector)
+
+The repo does not assign Pusher. Do not guess a collector. The docs index presents the Channels HTTP API as the direct API. Beams is documented as server SDKs, not as this REST list.
+
+Host `http://api-CLUSTER.pusher.com` or HTTPS. `CLUSTER` is the app cluster, such as `mt1`. Every request needs query authentication: `auth_key`, `auth_timestamp` within 600 seconds, `auth_version` `1.0`, `body_md5` as the hex MD5 of a non-empty body, and `auth_signature`. The signature is the hex HMAC-SHA256 of `METHOD\nPATH\n` plus the query parameters sorted by key, keys lowercased, joined as a query string and not URL-escaped. Sign with the app secret. Do not copy a key, secret, or example signature. GET parameters go in the query. POST parameters should be a JSON body with `Content-Type: application/json`. HTTP Keep-Alive is supported.
+
+`200` is success. `400` is an error with details in the body. `401` is authentication. `403` means the app is disabled or over the message quota. Event data larger than 10KB is `413`.
+
+### Reads
+
+- `GET /apps/[app_id]/channels`. Occupied channels. `filter_by_prefix` limits the names. `info=user_count` is presence channels only. Asking for it without that limit is `400`.
+- `GET /apps/[app_id]/channels/[channel_name]`. `occupied` is always returned. `user_count` is presence only. `subscription_count` is not presence and is off until enabled in the app settings. `cache` is for cache channels.
+- `GET /apps/[app_id]/channels/[channel_name]/users`. Presence channels only. Any other channel type is `400`.
+
+### Off a normal mission
+
+Publishing and ending connections change a workspace. They stay off a normal mission.
+
+- `POST /apps/[app_id]/events`. `name` and `data` are required. `channels` holds at most 100 names, or send one `channel`. `socket_id` excludes one connection. `info` makes the publish count as two messages. Counts are computed independently of the broadcast.
+- `POST /apps/[app_id]/batch_events`. `batch` is an array of events, at most 10 on a multi-tenant cluster. Each event requires `name`, `data`, and `channel`.
+- `POST /apps/[app_id]/users/[user_id]/terminate_connections`. No extra parameters. The user can reconnect.
+
+## Pearch (official REST)
+
+The repo does not assign a Pearch REST provider. Do not treat this host as a collector base, and do not replace the MCP. The registered connection is MCP `pearch-mcp` at `https://mcp.pearch.ai/mcp`, with `PEARCH_API_KEY` sent as `Authorization: Bearer`. It is assigned to Entity Discovery (`a5`) and Entity and record research (`a7`). Its tools are `search_people`, `search_company_leads`, `get_profile`, and `get_user_info`. Arguments `base_url` and `api_key` stay blocked.
+
+Official REST base `https://api.pearch.ai/`. Auth is `Authorization: Bearer`. Do not put a key value in the repo. `GET /v1/user` resolves the user from that exact bearer key and echoes the key in `user.api_key`. Do not copy that field into a log or a record.
+
+- `POST /v2/search`. `query` is natural language, or use structured requirements. `custom_filters` AND across keys and OR within a key. `type` `pro` runs about 30 to 180 seconds. `type` `fast` is under about 50 seconds. Pagination is only `thread_id` plus `limit` and optional `offset`. Changing filters with a `thread_id` is `400`. The same `thread_id` and `limit` is a cached reload. `score` is present only when `profile_scoring` is true. Cost is profiles returned times the selected type and the insight, freshness, and reveal options. The search page names `/v2/search`, `/v2/search/count`, and `/v2/search/submit` as sharing 60 real searches per 60 seconds. Cached thread reloads are 120 per 60 seconds. A `429` includes the window. A search is capped at 1000 results. `total_estimate` on this response is the estimate. Do not use the count endpoint only to estimate. An async webhook requires `async` true.
+- `POST /v2/search/count`. Same query shapes as a superfast search, and it does not return profiles. The search page says not to use this only to estimate a total. `stats` true aggregates a sample of up to 1000 profiles.
+- `POST /v2/search_company_leads`. Companies and leads. A company-only call sends `company_query` alone.
+- `POST /v2/search/feedback`, `GET /v2/search/feedback`, and `DELETE /v2/search/feedback`. Ratings belong to the thread. Copy `thread_id` to `chat_thread_id` and `uuid` to `search_call_uuid` from a completed search. Deleting a missing rating returns success with `deleted` false.
+- `GET /v1/profile`. One of `docid`, `uuid`, or `email`.
+- `POST /v1/profile/batch`. 1 to 100 items. Each item is exactly one of `docid`, `uuid`, or `email`. A valid batch is HTTP 200 even when an item is missing. Read each result's `http`, `profile`, and `error`.
+- `GET /v2/company`. Exactly one of `linkedin_slug` or `domain`.
+- `POST /v1/upsert_jobs`. One custom index per account. Cost is 1 credit per job. Each job has `job_id` and `job_description`.
+- `POST /v1/find_matching_jobs`. Cost is 1 credit per found job. Upsert the index first.
+- `GET /v1/list_jobs`. Cost 0. Newest first. `limit` bounds the list.
+- `POST /v1/delete_jobs`. Permanent. Cost 0.
+- `GET /v1/user` and `GET /v1/api_call_history`. Account and history. Do not copy the echoed key.
+- `GET /v1/api_keys/capabilities`. Cost 0.
+
+### Off a normal mission
+
+Organization key and member routes are owner-only and change the account. They stay off a normal mission. Creating a member key returns the secret only in that response. Do not copy it.
+
+- `GET /v1/organizations/{org_id}/api_keys`.
+- `POST /v1/organizations/{org_id}/members/{member_id}/api_keys`.
+- `DELETE /v1/organizations/{org_id}/api_keys/{key_id}`.
+- `GET /v1/organizations/{org_id}/members`, `POST /v1/organizations/{org_id}/members`.
+- `PATCH /v1/organizations/{org_id}/members/{member_id}`, `DELETE /v1/organizations/{org_id}/members/{member_id}`.
+- `DELETE /v1/organizations/{org_id}/members/invites/{invite_id}`.
+
+## NewsAPI.ai (official REST)
+
+This is Event Registry at `https://eventregistry.org`. It is not NewzAI. NewzAI stays the MCP `newzai` at `https://api.newzai.ai/mcp/` for Public page collection (`a3`) and Local context (`a9`). The repo does not assign NewsAPI.ai. Do not guess a collector.
+
+Auth is the `apiKey` URL parameter. A free registration gives 2,000 tokens. More than that needs a paid plan. Do not put a key value in the repo. A delegated OAuth token is the alternative the introduction documents: `Authorization: Bearer` replaces `apiKey`, those calls spend the user's own token quota, access tokens last 15 minutes, and refresh tokens rotate on every use. Do not copy a client secret, access token, or refresh token.
+
+`2xx` is success. `204` means the request succeeded and the information is not available. `400` is a bad or missing parameter. `401` means the token limit was reached and the request is rejected. `429` means more than 5 requests are running at once. Make requests one after another. `403` means the IP or account is disabled, or the tokens are used. `500` is an internal error. `503` means the service is unavailable.
+
+One query may include at most these conditions. Trial, then paid: sources 1,000 then 50,000; keywords 15 then 60; concepts 15 then 60; categories 10 then 20; languages 5 then 10; locations 10 then 15.
+
+Token cost depends on the request and on whether the data is recent (the last 30 days) or archive (since 2014, charged per year covered). Search articles: 1 token recent, 5 tokens per searched year. Search events: 5 tokens recent, 20 per year. Simple aggregates (top concepts, tag cloud, locations, timeline, sources, sentiment, concept graph, categories): 5 tokens recent, 10 per year. Complex aggregates (concept trends, date mentions, event clustering, similar events): 10 tokens recent, 50 per year. Text analytics is charged per document and is below one token per document.
+
+Text analytics are `GET` on `https://analytics.eventregistry.org/api/v1`. `text` is required for annotate. Article, event, and suggest calls are `GET` on `https://eventregistry.org`.
+
+
+- `GET /annotate` on `https://analytics.eventregistry.org/api/v1`. identify people, locations, organizations and things mentioned in the document
+- `GET /categorize` on `https://analytics.eventregistry.org/api/v1`. Categorize the content into a set of predefined categories
+- `GET /semanticSimilarity` on `https://analytics.eventregistry.org/api/v1`. Compute semantic similarity of two documents, potentially in different languages
+- `GET /sentiment` on `https://analytics.eventregistry.org/api/v1`. Vocabulary based sentiment detection
+- `GET /sentimentRNN` on `https://analytics.eventregistry.org/api/v1`. Neural networks based approach to sentiment detection
+- `GET /extractArticleInfo` on `https://analytics.eventregistry.org/api/v1`. Extract article information (title, body, authors, ...) from article URL
+- `GET /detectLanguage` on `https://analytics.eventregistry.org/api/v1`. Detect the language of the input text
+- `GET /api/v1/article/getArticles` on `https://eventregistry.org`. Obtain articles that match one or more search conditions
+- `GET /api/v1/article/getArticlesForTopicPage` on `https://eventregistry.org`. Obtain articles that match a user generated topic page
+- `GET /api/v1/article/getArticle` on `https://eventregistry.org`. Obtain details about a single or multiple news articles
+- `GET /api/v1/minuteStreamArticles` on `https://eventregistry.org`. The minute stream of news articles added to Event Registry
+- `GET /api/v1/articleMapper` on `https://eventregistry.org`. Mapping of the article URLs to the internal article URIs
+- `GET /api/v1/event/getEvents` on `https://eventregistry.org`. Retrieve a list of events that match one or more search conditions
+- `GET /api/v1/event/getEventsForTopicPage` on `https://eventregistry.org`. Obtain events that match a user generated topic page
+- `GET /api/v1/event/getEvent` on `https://eventregistry.org`. Obtain details about a single event
+- `GET /api/v1/minuteStreamEvents` on `https://eventregistry.org`. The stream of events that were added or updated in the last minute
+- `GET /api/v1/event/getBreakingEvents` on `https://eventregistry.org`. Retrieve the list of breaking events
+- `GET /api/v1/suggestConceptsFast` on `https://eventregistry.org`. Retrieve the concept URI for a given concept label/prefix
+- `GET /api/v1/suggestCategoriesFast` on `https://eventregistry.org`. Retrieve the category URI for a given category label/prefix
+- `GET /api/v1/suggestSourcesFast` on `https://eventregistry.org`. Retrieve the source URI for a given source name or url
+- `GET /api/v1/suggestAuthorsFast` on `https://eventregistry.org`. Retrieve the author URI for a given author name
+- `GET /api/v1/suggestLocationsFast` on `https://eventregistry.org`. Retrieve the location URI for a given location name
+- `GET /api/v1/getEventForText` on `https://eventregistry.org`. Identify a recent event that best matches your input text and return a list of articles about the event
+
+The minute stream of articles is the call that can return more than 100 articles. `recentActivityArticlesMaxArticleCount` defaults to 100 and the maximum specified value is 2,000. Tokens match the number of articles returned. Pass the documented `recentActivityArticlesNewsUpdatesAfterUri`, `recentActivityArticlesBlogUpdatesAfterUri`, or `recentActivityArticlesPrUpdatesAfterUri` name for the data type you need. Do not send the starred placeholder name.
+
+## Exa (official REST)
+
+The repo does not assign an Exa REST provider. Do not treat these paths as a collector base, and do not replace the MCP. The registered connection is MCP `exa-mcp` at `https://mcp.exa.ai/mcp`. It is assigned to Public page collection (`a3`), Entity Discovery (`a5`), and Entity and record research (`a7`). Without a key it runs on the free tier. Granting `EXA_API_KEY` sends it as `x-api-key`.
+
+Official REST base `https://api.exa.ai`. Auth is `Authorization: Bearer` or the `x-api-key` header. Do not put a key value in the repo. The specs at `https://exa.ai/docs/exa-spec.yaml` and `https://exa.ai/docs/team-management-spec.yaml` are the schema source. Search and contents are the page calls. `POST /search` can include contents. `POST /findSimilar` is deprecated in favor of `/search` with a query that describes the source.
+
+
+- `POST /search`. Search
+- `POST /contents`. Contents
+- `POST /answer`. Answer
+- `POST /findSimilar`. Find similar links
+- `POST /monitors`. Create a monitor
+- `GET /monitors`. List monitors
+- `POST /monitors/batch`. Batch action on monitors
+- `GET /monitors/{id}`. Get a monitor
+- `PATCH /monitors/{id}`. Update a monitor
+- `DELETE /monitors/{id}`. Delete a monitor
+- `POST /monitors/{id}/trigger`. Trigger a monitor
+- `GET /monitors/{id}/runs`. List runs
+- `GET /monitors/{id}/runs/{runId}`. Get a run
+- `POST /agent/runs`. Create a run
+- `GET /agent/runs`. List runs
+- `GET /agent/runs/{id}`. Get a run
+- `DELETE /agent/runs/{id}`. Delete a run
+- `POST /agent/runs/{id}/cancel`. Cancel a run
+- `POST /agent/runs/{id}/stop`. Stop a run
+- `GET /agent/runs/{id}/events`. List run events
+- `POST /batches`. Create a batch
+- `GET /batches`. List batches
+- `GET /batches/{id}`. Get a batch
+- `DELETE /batches/{id}`. Delete a batch
+- `POST /batches/{id}/cancel`. Cancel a batch
+- `GET /v0/teams/me`. Get team info
+- `POST /v0/websets`. Create a Webset
+- `GET /v0/websets`. List all Websets
+- `GET /v0/websets/{id}`. Get a Webset
+- `POST /v0/websets/{id}`. Update a Webset
+- `DELETE /v0/websets/{id}`. Delete a Webset
+- `POST /v0/websets/{id}/cancel`. Cancel a running Webset
+- `POST /v0/websets/{webset}/searches`. Create a Search
+- `GET /v0/websets/{webset}/searches/{id}`. Get a Search
+- `POST /v0/websets/{webset}/searches/{id}/cancel`. Cancel a running Search
+- `POST /v0/websets/{webset}/enrichments`. Create an Enrichment
+- `PATCH /v0/websets/{webset}/enrichments/{id}`. Update an Enrichment
+- `GET /v0/websets/{webset}/enrichments/{id}`. Get an Enrichment
+- `DELETE /v0/websets/{webset}/enrichments/{id}`. Delete an Enrichment
+- `POST /v0/websets/{webset}/enrichments/{id}/cancel`. Cancel a running Enrichment
+- `GET /v0/websets/{webset}/items/{id}`. Get an Item
+- `DELETE /v0/websets/{webset}/items/{id}`. Delete an Item
+- `GET /v0/websets/{webset}/items`. List all Items for a Webset
+- `POST /v0/websets/preview`. Preview a webset
+- `POST /v0/monitors`. Create a Monitor
+- `GET /v0/monitors`. List Monitors
+- `GET /v0/monitors/{id}`. Get Monitor
+- `PATCH /v0/monitors/{id}`. Update Monitor
+- `DELETE /v0/monitors/{id}`. Delete Monitor
+- `GET /v0/monitors/{monitor}/runs`. List Monitor Runs
+- `GET /v0/monitors/{monitor}/runs/{id}`. Get Monitor Run
+- `POST /v0/imports`. Create an Import
+- `GET /v0/imports`. List Imports
+- `GET /v0/imports/{id}`. Get Import
+- `PATCH /v0/imports/{id}`. Update Import
+- `DELETE /v0/imports/{id}`. Delete Import
+- `POST /v0/webhooks`. Create a Webhook
+- `GET /v0/webhooks`. List webhooks
+- `GET /v0/webhooks/{id}`. Get a Webhook
+- `PATCH /v0/webhooks/{id}`. Update a Webhook
+- `DELETE /v0/webhooks/{id}`. Delete a Webhook
+- `GET /v0/webhooks/{id}/attempts`. List webhook attempts
+- `GET /v0/events`. List all Events
+- `GET /v0/events/{id}`. Get an Event
+
+Monitors, webhooks, imports, and webset writes change a workspace. Those writes stay off a normal mission. `POST /v0/webhooks` returns the signing secret only on creation. Do not copy it. `GET /v0/webhooks/{id}` does not return the secret. Agent `POST /agent/runs/{id}/cancel` bills usage already accrued and returns no results. `POST /agent/runs/{id}/stop` is only for `ultra` effort and returns what was gathered. `POST /monitors/batch` defaults to `dry_run` true.
+
+Team-management lives on `https://admin-api.exa.ai/team-management` and changes API keys. It stays off a normal mission. The paths are `POST /api-keys`, `GET /api-keys`, `GET /api-keys/{id}`, `PUT /api-keys/{id}`, `DELETE /api-keys/{id}`, and `GET /api-keys/{id}/usage`. Do not copy a key.
+
+## Equibles (`a7` and `a10`)
+
+The registered connection is MCP `equibles-mcp` at `https://mcp.equibles.com/mcp`. It is assigned to Entity and record research (`a7`) and Technical analysis (`a10`). Auth is OAuth, or an API key as `Authorization: Bearer` or `?api_key=`. Do not replace that MCP, and do not put a key value in the repo. A key uses the prefix `eq_` and is shown once. Prefer the header. `?auth=oauth` contains no secret and is the Grok setup URL. The default URL allows `initialize` and `tools/list` without a key. A tool call without auth is `401`. Keyless metadata is capped at 60 requests per minute per IP, with `Retry-After: 60`.
+
+`X-Equibles-Output-Format: gcf`, or `output_format=gcf` beside a URL key, asks for compact tables on the requests the MCP page lists. Prices, statements, insider trades, dividends, 13F, and filing search stay markdown. Each data call counts against the daily limit. `ReportProblem` and `SuggestToolImprovement` are free and are not a substitute for an answer. The catalog excludes portfolio writes and those feedback tools from the registered tool list.
+
+MCP and REST share one daily counter, reset at 00:00 UTC. Free is 100 requests a day, Plus 10,000, Pro 100,000. The pricing page is the live allowance. REST `400` through `599` do not consume the allowance. Each successful REST request counts once, including each page. Each key or OAuth account runs at most 4 MCP tool calls at once. Extra calls wait up to 20 seconds. A call with no slot returns a tool result that starts "Too many parallel Equibles requests" and does not count. A call with no JSON-RPC id gets `429` and `Retry-After: 5`. Over the daily limit, MCP text starts "Daily call limit exceeded". REST returns `429` with code `rate_limited` and `Retry-After`.
+
+REST base `https://api.equibles.com`. Paths below are under `/v1` on that host. The OpenAPI spec is `https://api.equibles.com/openapi/v1.json`. Every REST request needs a key. There is no keyless REST path. JSON fields are camelCase. Dates are `YYYY-MM-DD`. `v1` does not take breaking changes. Paged lists use `limit` and `offset` and return `data` plus `meta`. `meta.hasMore` means another page. Maximum `limit` is 500. `limit` of zero or less is `400`. Unknown query parameters are `400` `invalid_parameter`. A retired US ticker works on the company-history endpoints the guide names. Prices, dividends, valuation, filing lists and search, holdings, and short data take current tickers only.
+
+`200` is a successful read. `400` is `invalid_parameter`. `401` is `unauthorized`. `403` is `forbidden` when the plan does not include the data or the action is not allowed. Intraday quotes, live quotes, option chains, and trackers are plan-gated. Index-forecast candidates without the plan return `200` with `candidatesLocked` true and empty `rows`. `404` is `not_found`. `429` is `rate_limited`. `500` is `internal_error`. `503` is `service_unavailable`. Counted responses send `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset`. Public-data GETs are safe to retry. On `429`, wait `Retry-After`. On `500`, retry with backoff. Repeating a portfolio create can duplicate data.
+
+Ratio fields are not on one scale. Read the scale on the endpoint you call. `shortInterestPercentOfShares` arrives as a fraction.
+
+### Reads
+
+
+- `GET /v1/stocks/{ticker}/analyst-estimates`. Read verified analyst consensus, including company, product, segment and operating forecasts with original units and publication dates. Values and period labels retain the source's units and accounting basis. Reading never runs a scraper.
+- `GET /v1/stocks/{ticker}/buyback-programs`. A company's share-repurchase picture: tracked buyback programs, the latest authorization figures, and the repurchase history (cash spent, shares, average price) by fiscal year and recent quarters. Figures are XBRL facts plus verified extractions; empty when nothing is on file.
+- `GET /v1/stocks/{ticker}/atm-programs`. A company's at-the-market (ATM) equity offering programs: original agreement date and stated precision, latest amendment, money and/or share capacity, cumulative sold and remaining figures with their own as-of dates, expiry, derived utilization/expiry flags, and source filings. Bare table figures are normalized only from an exact grounded filing scale header. Figures come from verified extractions of the company's own 10-K/10-Q/8-K filings scanned over roughly the last 13 months (ATM programs have no tagged XBRL equivalent) — an empty list means no program was captured there, NOT proof the company runs no ATM program.
+- `GET /v1/fda/catalysts`. Scheduled FDA advisory-committee (AdComm) meetings — announced regulatory catalyst dates for biotech and pharma — soonest first. Sourced from the FDA.gov advisory-committee calendar: a forward-looking calendar whose historical coverage begins November 2025, with no stock-ticker linkage; follow each row's sourceUrl to see the product or sponsor under review.
+- `GET /v1/cftc/contracts`. Search tracked CFTC futures contracts. An exact market code or verified futures alias wins; otherwise every punctuation-independent query word must match before a sparse any-word fallback. Results are sorted by category then market name. The tracked universe is a curated set of ~35 major contracts; omit query to list all of them (the default limit fits the full universe).
+- `GET /v1/cftc/contracts/{marketCode}/positions`. Weekly Commitments of Traders (COT) positioning reports for a futures contract, newest first.
+- `GET /v1/cftc/positions/latest`. Latest COT positioning snapshot across all tracked futures contracts, sorted by category then market name. Net positions are long minus short; report fields are null for contracts without stored reports yet.
+- `GET /v1/congress/members`. Search the tracked congressional roster by punctuation-independent name words in any order, sorted by name. Exact filed names and verified aliases win; otherwise every word must match before a sparse any-word fallback. hasMore flags a truncated match set.
+- `GET /v1/congress/trades`. Congressional stock trades filtered by ticker and/or member, newest first. At least one of ticker or memberId is required; when both are given the filters combine. Amounts are the disclosed STOCK Act band bounds, never exact figures; filingDate is when the market could first know of the trade.
+- `GET /v1/congress/members/{id}/net-worth`. A congress member's net worth history from annual financial disclosures, newest first. Values are bands (minimum-maximum), read from electronically filed reports only — a missing year means no electronic filing, not zero net worth.
+- `GET /v1/congress/market-activity`. Market-wide congressional trading activity: per-stock aggregates of every trade disclosed in the trailing window across all members and tickers, ranked by estimated net flow. Flows are estimates — each trade counts as the midpoint of its disclosed amount range. The window is anchored on the disclosure (filing) date because STOCK Act filings lag the trade by up to ~45 days.
+- `GET /v1/stocks/{ticker}/correlated`. Stocks whose daily price returns are most (or least) correlated with one stock — Pearson correlation of daily log returns on raw closes inside each exact listing's comparable post-split interval, computed over the trading days both stocks priced. Dividends are excluded; correlations are never computed on price levels. Candidates need a $100M market cap and enough overlapping trading days; each row reports the observation count behind its coefficient.
+- `GET /v1/stocks/{ticker}/debt-profile`. Get source-linked reported debt balances, company-reported total history, and identified notes, loans, or facilities with filing and covenant coverage. Reported balance categories remain separate and do not imply completed instrument extraction.
+- `GET /v1/stocks/{ticker}/debt-instruments/{instrumentId}`. Get one durable debt instrument by its Equibles identifier, including every linked filing observation, verified covenant term, and governing or amending document.
+- `GET /v1/stocks/{ticker}/dividends`. Stored declared cash dividends for an exact stock or ETF listing, newest ex-date first. A share class or fund series never inherits another listing's payments. Future ex-dates can appear after declaration.
+- `GET /v1/stocks/{ticker}/investor-events`. A company's investor events — earnings calls plus other webcast events (conferences, investor days, shareholder meetings) — newest first. Event ids feed the per-event speakers and slides endpoints.
+- `GET /v1/stocks/{ticker}/earnings-calls/{fiscalYear}/{fiscalQuarter}`. The earnings-call event for a fiscal quarter — the record grouping the quarter's call artefacts (audio, transcript, slide deck, 8-K earnings release), with the release's extracted guidance rows when approved ones exist.
+- `GET /v1/stocks/{ticker}/earnings-calls/{fiscalYear}/{fiscalQuarter}/speakers`. The speaker-labelled transcript of a fiscal quarter's earnings call — every turn in order, attributed to the real person only when the identity resolution is trusted. Long calls page via offset; totalTurnCount and hasMore signal the remainder.
+- `GET /v1/investor-events/{eventId}/speakers`. The speaker-labelled transcript of an investor event by its event id — the route for conferences and other non-earnings events, which have no fiscal quarter to key on. Long events page via offset; totalTurnCount and hasMore signal the remainder.
+- `GET /v1/stocks/{ticker}/earnings-briefs`. The AI earnings brief for a company's recent calls — a verifier-approved TL;DR, bullish and bearish points, verbatim pull-quotes, a deterministic narrative shift, and company-guidance updates plus reported results versus prior company guidance when available. Newest quarter first.
+- `GET /v1/stocks/{ticker}/call-insights`. The AI-scored insights for a company's recent calls — management tone and hedging scores plus key themes with mention counts. Newest call first, verifier-approved.
+- `GET /v1/investor-events/{eventId}/slides`. Metadata for an investor event's captured slide deck: a PDF deck links to the file stream, an image-slideshow deck lists its slide-image URLs in order.
+- `GET /v1/investor-events/{eventId}/slides/file`. Streams an investor event's captured slide-deck PDF.
+- `GET /v1/etfs`. Search exchange-traded funds and products by ticker, fund name, or sponsor. ETF identity comes from the authoritative active security-type directory; SEC series facts are attached when a matching Form NPORT-P series is stored.
+- `GET /v1/etfs/{ticker}`. Get an ETF profile with exact-ticker settled market performance, split-safe range coverage, SEC-reported assets and concentration, asset and country allocation, and the ten largest stored portfolio holdings. Fields unavailable from the current SEC holdings dataset are omitted rather than inferred.
+- `GET /v1/etfs/{ticker}/holdings`. Get an ETF's stored holdings from its latest SEC Form NPORT-P report, largest position first. holdingsCoverage is fullPortfolio, trackedEquitiesOnly, or unknown when counts are missing or inconsistent.
+- `GET /v1/stocks/{exchange}/{ticker}/director-transactions`. 
+- `GET /v1/stocks/{exchange}/{ticker}/financial-reports`. 
+- `GET /v1/stocks/{exchange}/{ticker}/financial-reports/native`. List captured native financial reports for the exact listed issuer.
+- `GET /v1/stocks/{exchange}/{ticker}/financial-reports/native/{reportId}`. Read reported numeric occurrences with exact periods, units and source statement roles.
+- `GET /v1/stocks/{exchange}/{ticker}/european-fund-holdings`. 
+- `GET /v1/stocks/{ticker}/filings`. SEC filings and earnings call transcripts for a stock, newest first. Document ids feed the per-document line and keyword-search endpoints. Investor-relations news items and European ESEF reports are excluded from the unfiltered list, and each is reachable by asking for it: documentType=IrNews or documentType=EsefAnnualReport or documentType=EsefReport.
+- `GET /v1/filings`. Stored SEC filings and earnings call transcripts across the market or for one optional ticker, newest first. Returns company identity, document ids, types, filing/reporting dates, exact SEC item numbers, and line counts.
+- `GET /v1/filings/{documentId}/lines`. A range of numbered text lines from one filing or transcript.
+- `GET /v1/filings/{documentId}/keyword-search`. Case-insensitive exact keyword search within one filing or transcript, matching typographic punctuation (curly quotes, dashes) interchangeably with ASCII. Returns matching lines with one line of context each; matchCount is the returned-row count and totalMatchingLines the document-wide total.
+- `GET /v1/filings/{documentId}/assets/{name}`. One of a filing's as-filed images (an 8-K deck slide, logo, figure), stored at capture time. Image names come from the slides metadata endpoint's imageUrls.
+- `GET /v1/stocks/{ticker}/fails-to-deliver`. SEC fails-to-deliver (FTD) records for an exact listed stock or ETF, newest first. Each row is the aggregate outstanding fail position on its settlement date (a balance, not a flow) at the prior trading day's closing price; the SEC publishes FTD data in half-month batches with a roughly two-week lag. coverageStartDate is the first fully covered settlement date: from it onward, absent dates mean no reported fails; earlier dates are only partially covered, so their absence is not evidence of no fails.
+- `GET /v1/securities/{ticker}/fails-to-deliver`. SEC fails-to-deliver (FTD) records for an exact listed stock or ETF, newest first. Each row is the aggregate outstanding fail position on its settlement date (a balance, not a flow) at the prior trading day's closing price; the SEC publishes FTD data in half-month batches with a roughly two-week lag. coverageStartDate is the first fully covered settlement date: from it onward, absent dates mean no reported fails; earlier dates are only partially covered, so their absence is not evidence of no fails.
+- `GET /v1/stocks/{ticker}/exempt-offerings`. Exempt securities offerings (Regulation D private placements) reported by a company on SEC Form D, newest first. A "D/A" amendment row restates a prior notice for the SAME offering (issuers re-amend annually), so summing amounts across rows overcounts capital raised — group rows by dateOfFirstSale and keep the latest filing per offering.
+- `GET /v1/stocks/{ticker}/financial-statements/{statement}`. A company's income statement, balance sheet, or cash-flow statement for one fiscal period, sourced from structured SEC XBRL. Values use the latest restatement per line. Quarterly flow rows are discrete quarters; exact quarters derived from cumulative USD facts are marked derived.
+- `GET /v1/stocks/{ticker}/financial-facts/{concept}`. One consolidated financial concept over time for a company, sourced from structured SEC XBRL. Returns separate annual and discrete-quarter series, oldest first, using the latest restated value for each fiscal period and today's split basis for per-share facts.
+- `GET /v1/fred/series`. Search tracked FRED series. An exact series id or verified standard alias wins; otherwise every punctuation-independent query word must match the id, title, or category before a sparse any-word fallback. Results are sorted by category then series id.
+- `GET /v1/fred/series/{seriesId}/observations`. Historical observations for a FRED series, newest first, with the series metadata embedded.
+- `GET /v1/fred/latest`. Latest observation for every tracked economic indicator series, sorted by category then series id. Date and value are null for series without stored values yet.
+- `GET /v1/fred/calendar`. Economic release calendar — scheduled (upcoming) and recent publication dates of US macro data releases, chronological, with the FRED series each release updates and an importance tier per release (High = tier-1 scheduled market movers such as CPI, PPI, jobs, GDP, PCE, retail sales; Medium = other genuine scheduled prints; Low = daily rate/market levels). FOMC meetings are NOT included — FRED's release feed has no real FOMC meeting dates; use the Federal Reserve's published meeting calendar for those. The low tier emits several daily-rate rows per business day, so the default page can clip the window — check meta.hasMore, raise limit, or pass minImportance=medium/high.
+- `GET /v1/stocks/{ticker}/revenue-breakdown`. A company's revenue disaggregated by business segment, geography, and product/service from its dimensional XBRL facts, annual fiscal years only, latest restated values. Also carries per-segment operating income and margin when tagged. Empty axes mean the issuer reports revenue only as a consolidated total. Axis members may overlap hierarchically (a parent line tagged alongside its children), so never sum members — consolidatedRevenue carries the real per-year totals.
+- `GET /v1/stocks/{ticker}/customer-concentration`. A company's verified narrative customer-concentration disclosure ("one customer accounted for 31% of revenue"): each figure's basis, customer count, percentage, period, and verbatim quote, with the source filing. hasDisclosure is false when this REST surface returns no narrative row — missReason then says why: current tagged XBRL served by the MCP tool, a scanned filing that stated nothing, or a company not processed yet. A newer narrative supersedes stale tags. Never a statement of no risk.
+- `GET /v1/stocks/{ticker}/going-concern`. Whether a company's latest SEC filing states substantial doubt about its ability to continue as a going concern, with the verbatim disclosure, the source filing, and the history of examined filings showing when doubt appeared, was alleviated, or cleared. Coverage begins at coverageStartDate — filings before it were never examined, so an episode predating it is invisible here, not disproven. examined is false when no filing has been checked yet.
+- `GET /v1/funds`. Search the tracked directory of registered investment companies and UIT ETFs that file SEC Form NPORT-P. Exact identifiers and verified share-class aliases win; otherwise every punctuation-independent query word is required before a sparse any-word fallback. Results are largest by net assets first and include stored holdingCount, full reportedHoldingCount when available, holdingsCoverage, and a profileId accepted by the fund read endpoints. Money market funds and small business investment companies do not file NPORT-P; fixed-income-only trust series can also be absent from this tracked directory.
+- `GET /v1/funds/{ticker}/holdings`. Portfolio holdings of a fund or ETF from its most recent SEC Form NPORT-P report, largest stored position first. Accepts the same exact profileId, SEC series id, stored series ticker, or verified share-class alias as directory search. Returns stored totalHoldings beside the filing's full reportedHoldingCount when available; holdingsCoverage is fullPortfolio for equal counts, trackedEquitiesOnly for fewer stored rows, or unknown for missing or inconsistent counts.
+- `GET /v1/funds/{ticker}/operations`. Operational data for a registered fund from SEC Form N-CEN annual reports, newest first, each with the service providers named on it. Accepts the same exact fund-series identifiers and verified aliases as directory search. N-CEN is registrant-level and currently imported through tracked issuer feeds; coverage and coverageNote make that boundary explicit when data is empty.
+- `GET /v1/stocks/{ticker}/fund-owners`. Registered funds and ETFs holding an exact stock or ETF listing on each fund series' most recent SEC Form NPORT-P report, largest position first. Matched by the listed security's authoritative CUSIP, and series that stopped filing more than 18 months ago are excluded, so an exited position never shows as current. Report dates differ per series (each fund files on its own fiscal quarter), so values are as of each row's reportPeriodDate.
+- `GET /v1/securities/{ticker}/fund-owners`. Registered funds and ETFs holding an exact stock or ETF listing on each fund series' most recent SEC Form NPORT-P report, largest position first. Matched by the listed security's authoritative CUSIP, and series that stopped filing more than 18 months ago are excluded, so an exited position never shows as current. Report dates differ per series (each fund files on its own fiscal quarter), so values are as of each row's reportPeriodDate.
+- `GET /v1/investment-advisers`. Search SEC-registered investment advisers (Form ADV) by firm name, largest by regulatory assets under management first. Matches both the legal name and the "doing business as" name.
+- `GET /v1/investment-advisers/{crd}`. Full Form ADV profile of one SEC-registered investment adviser by its Organization CRD number.
+- `GET /v1/stocks/{ticker}/government-contracts`. Federal government contract awards (from USAspending.gov) won by a public company, sorted by largest amount or newest date. latestActionDate echoes the dataset's coverage as-of so an empty window is distinguishable from a coverage gap.
+- `GET /v1/government-contracts/top`. Public companies ranked by total federal contract dollars awarded (from USAspending.gov) over a date range, largest total first. latestActionDate echoes the dataset's coverage as-of so an empty ranking is distinguishable from a coverage gap.
+- `GET /v1/stocks/{ticker}/guidance`. A company's earnings guidance from its Item-2.02 8-K releases and earnings-call transcripts — each guided metric with its range, unit, GAAP/non-GAAP basis, period, the verbatim disclosure, and as-announced provenance, newest release first. Revenue and diluted-EPS guidance also carries the reported actual and an above/within/below verdict once the facts land.
+- `GET /v1/stocks/{ticker}/institutional-holders`. Top institutional holders (13F filers) of an exact stock or ETF listing, ranked by reported quantity. A row's quantity is common shares, an option position's notional underlying shares, or a principal amount, so the total is aggregate 13F exposure rather than pure ownership. While the newest quarter's 45-day filing window is open, non-ETF primary stocks use the combined view (new filings + prior-quarter carry-forward); ETF listings remain exact and as-filed because carry-forward is filer-wide. Share counts are restated onto today's basis.
+- `GET /v1/securities/{ticker}/institutional-holders`. Top institutional holders (13F filers) of an exact stock or ETF listing, ranked by reported quantity. A row's quantity is common shares, an option position's notional underlying shares, or a principal amount, so the total is aggregate 13F exposure rather than pure ownership. While the newest quarter's 45-day filing window is open, non-ETF primary stocks use the combined view (new filings + prior-quarter carry-forward); ETF listings remain exact and as-filed because carry-forward is filer-wide. Share counts are restated onto today's basis.
+- `GET /v1/stocks/{ticker}/institutional-ownership`. Aggregate reported 13F exposure history for an exact stock or ETF listing across quarterly report dates, oldest first. The legacy totalShares field sums common-share, put/call notional-underlying, and any tracked principal-denominated rows, so it is not pure share ownership. Non-ETF primary stocks use the combined view while the newest quarter's filing window is open; ETF listings remain exact and as-filed because carry-forward is filer-wide. Share totals are restated onto today's split basis before the change.
+- `GET /v1/securities/{ticker}/institutional-ownership`. Aggregate reported 13F exposure history for an exact stock or ETF listing across quarterly report dates, oldest first. The legacy totalShares field sums common-share, put/call notional-underlying, and any tracked principal-denominated rows, so it is not pure share ownership. Non-ETF primary stocks use the combined view while the newest quarter's filing window is open; ETF listings remain exact and as-filed because carry-forward is filer-wide. Share totals are restated onto today's split basis before the change.
+- `GET /v1/stocks/{ticker}/institutional-activity`. Top institutional buyers and sellers of an exact stock or ETF listing — biggest absolute share additions and reductions versus the previous 13F report date, including new and sold-out positions. Sellers are counted only among funds that filed a 13F for the target quarter: while the filing window is open a fund that has not filed yet is not a seller, and on closed quarters a fund that stopped filing under its CIK (entity migration, deregistration) is not shown as a mass seller. New-position buyers whose first 13F on record is the target quarter carry isFirst13F=true — often the receiving entity of a CIK migration rather than fresh buying. Share counts are restated onto today's split basis.
+- `GET /v1/securities/{ticker}/institutional-activity`. Top institutional buyers and sellers of an exact stock or ETF listing — biggest absolute share additions and reductions versus the previous 13F report date, including new and sold-out positions. Sellers are counted only among funds that filed a 13F for the target quarter: while the filing window is open a fund that has not filed yet is not a seller, and on closed quarters a fund that stopped filing under its CIK (entity migration, deregistration) is not shown as a mass seller. New-position buyers whose first 13F on record is the target quarter carry isFirst13F=true — often the receiving entity of a CIK migration rather than fresh buying. Share counts are restated onto today's split basis.
+- `GET /v1/13f/market-activity`. Market-wide 13F leaderboards for a quarter — which stocks were most bought, most sold, most initiated or most exited across all 13F filers versus the prior quarter. Mover deltas are restated onto today's split basis; ordering is by change in published position value. Values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable; the delta therefore includes price movement, not just net buying or selling.
+- `GET /v1/13f/most-held`. Cross-sectional ranking of stocks by institutional 13F breadth for a quarter — stocks ranked by number of 13F filers (default), by quarter-over-quarter change in filer count, or by total published position value, with Δ filers, Δ value and the stock's share of the 13F filer universe. Values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable.
+- `GET /v1/indexes`. Every covered US stock index, with the state of the constituent list published for it. A list is published only once a tracking fund's filing reaches us whole, so constituentCount is 0 and asOfDate null while none is complete.
+- `GET /v1/indexes/{index}`. One index's current constituent list, heaviest first, with the fund and filing it came from. fundShares and fundValueUsd size the TRACKING FUND's position, never the company. Rows that could not be matched to a tracked company keep the name the fund reported and carry isLinked=false rather than being dropped.
+- `GET /v1/indexes/{index}/changes`. Companies that joined or left an index, newest first. Derived by comparing consecutive lists from the funds that track it, so each change is dated to the window between two reports (previousAsOfDate to observedAsOfDate) rather than to an announcement. Records from several funds for the same company and direction over overlapping windows are collapsed into one event, keeping the narrowest window.
+- `GET /v1/indexes/{index}/forecast`. An index's own published entry rules applied to every company we track, with a rule-by-rule scorecard behind each company. The S&P 500 adds a versioned probability over probabilityHorizonDays for each eligible join candidate and every current member exit. kind is "Screen" for the S&P indexes, whose additions a committee decides, and "Projection" for the Russell indexes and Nasdaq-100, whose membership a published ranking decides. Each model revision is immutable; a model-version change may append a higher revision for the same trading day, and readers use the highest revision.
+- `GET /v1/stocks/{ticker}/insider-transactions`. Insider transactions for a stock from SEC Forms 4/5, newest first. Form 3 establishes initial ownership rather than reporting transactions. transactionType is the coarse Buy/Sell/Award/Gift/Exercise label; transactionCode carries the filed SEC code's meaning (Conversion, Tax Payment, …) — non-market codes surface there, so check it before reading a row as an open-market trade.
+- `GET /v1/stocks/{ticker}/insider-ownership`. Current insider ownership for a stock: each insider's latest actual-share (non-derivative) position — the end-of-filing balance of their most recent Form 3/4/5 — largest holding first (positions restated onto today's split basis before ranking).
+- `GET /v1/stocks/{ticker}/proposed-sales`. Proposed insider sales for a stock from SEC Form 144 notices, newest filing first.
+- `GET /v1/insiders`. Search tracked corporate insiders (directors, officers, 10% owners) by whole name words, never arbitrary substrings. Exact legal names and verified aliases win; otherwise every word must match before a sparse any-word fallback. Recently active filers rank first; each result carries the most recent filing's company so namesakes are tellable apart.
+- `GET /v1/insider-sentiment-scores`. Stocks ranked by composite insider-sentiment score — a peer-relative 0-100 measure of how aggressively insiders are accumulating over a trailing 90-day window, from open-market Forms 4/5 buys and sells by officers and directors (a holder that is only a 10% owner is excluded). Highest score first. Rank reflects the full scored universe and does not renumber when liquidity filters are applied. Pass ticker for one stock's score and universe rank (the other filters do not apply then).
+- `GET /v1/institutions`. Search the tracked 13F filer set by name or SEC CIK. Every punctuation-independent query word is required first; the search broadens to any word only when no strict row matches. CIK-prefix matches and verified flagship aliases are included. Results rank recently-active, larger filers first and include their latest 13F report date, published tracked portfolio value and position count so namesakes can be distinguished. The legacy reportedAum field normally uses report-date closing prices, may fall back to filer values, and can include zero for unavailable valuations. The returned CIK is the identifier every v1/institutions/{cik}/* endpoint accepts; meta reports the total tracked match count so truncation is visible.
+- `GET /v1/institutions/{cik}/portfolio`. The tracked stock positions reported by an institution for an actual 13F report date, ranked by stored position value. Share counts are restated onto today's split basis by each position's own stock's splits. Value normally derives from shares times the report-date close, falls back to filed value when needed, and can be zero when valuation is unavailable.
+- `GET /v1/institutions/{cik}/summary`. Portfolio summary header for an institution — published tracked portfolio value, position count, top-10/top-25 concentration and quarter-over-quarter turnover, computed over the institution's 13F filings for the resolved report date. The legacy reportedAum field normally uses report-date closing prices, may fall back to filer values, and can include zero for unavailable valuations.
+- `GET /v1/institutions/{cik}/sector-allocation`. An institution's 13F portfolio allocation grouped by industry or broad sector, sorted by percent of portfolio descending with unclassified holdings in one final slice.
+- `GET /v1/institutions/{cik}/activity`. An institution's quarterly position-change activity — initiated / increased / reduced / exited stocks diffed against the immediately prior quarter, each bucket sorted by absolute Δ value descending. Share counts are restated onto today's split basis before bucketing so a split does not surface as a phantom move.
+- `GET /v1/stocks/{ticker}/ir-news`. Press releases scraped from the company's investor-relations website, newest first. Coverage is partial — the coverage block states whether the company's IR page has been discovered and scraped, so an empty page is interpretable.
+- `GET /v1/stocks/{ticker}/ir-events`. Upcoming investor-relations events (earnings webcasts, conferences, presentations, shareholder meetings) from the company's IR website, soonest first. Coverage is partial — the coverage block states whether the company's IR page has been discovered and scraped, so an empty list is interpretable.
+- `GET /v1/super-investors`. The curated superinvestor directory — well-known value investors and fund managers, each with their 13F filer CIK, latest published tracked portfolio value, position count, quarter-over-quarter change, and report date. Values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable. Use the CIK with the institution endpoints for a manager's full holdings.
+- `GET /v1/consensus-holdings`. The consensus (combined) portfolio of 2-25 institutions for their latest common 13F report date — stocks ranked by how many funds hold them, then by combined published position value. Values normally use report-date closing prices, may fall back to filer values, and can be zero when unavailable. Answers "what do these funds agree on?".
+- `GET /v1/ipos`. US S-1/F-1 registration pipeline, newest filing activity first — each row labels the verified transaction as Primary, Resale, DirectListing, NonOffering, or Unknown; selects the newest 424B4 (otherwise newest amendment) as the effective terms source without falling back to older filings; and includes lifecycle status, verified equity terms, and latest full-year financials. termsAvailability and financialsAvailability expose pending/unavailable states. Use /v1/ipos/{cik} for source quotes, list availability, and the filing chain.
+- `GET /v1/ipos/{cik}`. One S-1/F-1 registration's full picture by SEC CIK: verified offering classification and terms with exact effective-prospectus provenance, business summary, use of proceeds, explicit underwriter/risk-factor availability, annual financials, and filing chain. Superseded approved filings never substitute for unavailable effective-prospectus terms.
+- `GET /v1/stocks/{ticker}/kpis`. A company's own KPIs (subscribers, ARR, units, adjusted EBITDA, free cash flow, …) extracted from its written earnings releases and MD&A — each a time series with the latest value, period, year-over-year change only against an exactly comparable prior-year period (same quarter/full year, YTD cadence, or instant month/day), and a GAAP-to-non-GAAP bridge when stated. Earnings-call transcripts are deliberately not a KPI figure source. Pass metric to return one metric's full history.
+- `GET /v1/stocks/{ticker}/non-gaap-bridge`. A company's non-GAAP-to-GAAP reconciliations extracted from its earnings releases — for each stated measure, the GAAP starting line, each adjustment in order, and the non-GAAP result, with period, unit and source quote. Verifier-approved, newest filing first. filingsExamined says how many filings the pipeline has read: an empty data list with filingsExamined > 0 means the filings were read and stated no reconciliation, while filingsExamined 0 means the company has not been processed yet.
+- `GET /v1/market/put-call-ratios`. CBOE put/call ratio history for one ratio type, newest first. Only rows whose ratio reconciles with its own volumes are served. Data runs from late 2006 to present; the Vix ratio type starts October 2019, and pre-2013 history is sampled roughly weekly.
+- `GET /v1/market/vix`. CBOE Volatility Index (VIX) daily OHLC history, newest first. Data available from 1990 to present.
+- `GET /v1/market/status`. Current US equity market status (NYSE/Nasdaq), evaluated in America/New_York: whether the market is open, the current session (pre-market, regular, after-hours, or closed), whether today is a full-day holiday or a 1:00 p.m. ET early close, today's regular hours, and the next open and close. Backed by the exchange's curated holiday and early-close calendar.
+- `GET /v1/market/calendar`. US equity market holidays and early-close (1:00 p.m. ET) half days for a calendar year (NYSE/Nasdaq), in date order. Defaults to the current year. The calendar is curated for 2025 through 2027; a year outside that range is rejected.
+- `GET /v1/stocks/{ticker}/valuation-multiples`. A company's current valuation multiples (EV/Revenue, EV/EBIT, P/E on TTM figures) with a peer median, quartiles, and the actual sample count for each ratio. The subject is excluded from its own peers; similar-size industry peers are used when the industry holds enough of them, else the rest of the industry. Diluted EPS is published only when it reconciles to income and diluted weighted shares on one effective split basis. REITs also carry P/FFO and P/AFFO, and any filer with a verified reconciliation carries EV over its own stated Adjusted EBITDA, from the company's SEC-stated reconciliation.
+- `GET /v1/stocks/{ticker}/valuation-multiples/history`. A company's valuation multiples over time — EV/Revenue, EV/EBIT, EV/EBITDA, and P/E recomputed point-in-time at each past quarter's filing date, oldest first (up to ~10 years); REITs also carry P/FFO and P/AFFO, and any filer with a verified reconciliation carries EV over its own stated Adjusted EBITDA, from the company's SEC-stated reconciliation as it existed at each sample date. Each sample uses only facts filed by that date and that day's raw close; a completed exact-primary split reconciliation preserves older samples, while anchors before an unresolved split are omitted. Absent ratios carry a machine-readable reason (evMissingReason / peMissingReason) instead of an estimate.
+- `GET /v1/stocks/{ticker}/options/expirations`. The available option expiration dates for a stock, ascending, with the number of listed contracts at each. Use one of these as the `expiration` for the option chain. This endpoint returns dates and counts, not price quotes; an empty successful response means the stock has no listed options, while an unavailable feed returns 503.
+- `GET /v1/securities/{ticker}/options/expirations`. The available option expiration dates for a stock, ascending, with the number of listed contracts at each. Use one of these as the `expiration` for the option chain. This endpoint returns dates and counts, not price quotes; an empty successful response means the stock has no listed options, while an unavailable feed returns 503.
+- `GET /v1/stocks/{ticker}/options/chain`. The option chain (calls and puts) for a stock for ONE expiration: strike, greeks (delta/gamma/theta/vega), implied volatility, open interest, daily price figures, and bid/ask. Defaults to the nearest upcoming expiration; pass `expiration=YYYY-MM-DD` to pick another. When the expiration holds more contracts than `limit`, the ones nearest the money are returned (`truncated` flags the cut). Narrow with `minStrike`/`maxStrike` and `type` (call/put) to reach the wings. Each contract's daily price and volume fields belong to snapshotDate, while openInterest belongs to its separate openInterestDate; bid/ask use real-time consolidated OPRA on Pro or a 15-minute delayed indicative feed on Plus. The Free plan covers end-of-day data only and receives 403.
+- `GET /v1/securities/{ticker}/options/chain`. The option chain (calls and puts) for a stock for ONE expiration: strike, greeks (delta/gamma/theta/vega), implied volatility, open interest, daily price figures, and bid/ask. Defaults to the nearest upcoming expiration; pass `expiration=YYYY-MM-DD` to pick another. When the expiration holds more contracts than `limit`, the ones nearest the money are returned (`truncated` flags the cut). Narrow with `minStrike`/`maxStrike` and `type` (call/put) to reach the wings. Each contract's daily price and volume fields belong to snapshotDate, while openInterest belongs to its separate openInterestDate; bid/ask use real-time consolidated OPRA on Pro or a 15-minute delayed indicative feed on Plus. The Free plan covers end-of-day data only and receives 403.
+- `GET /v1/stocks/{ticker}/options/contract`. A single option contract's snapshot by its OCC symbol (e.g. O:AAPL260724C00110000): greeks, implied volatility, open interest, daily price figures, and bid/ask. Daily price and volume fields belong to snapshotDate, while openInterest belongs to its separate openInterestDate; bid/ask use real-time consolidated OPRA on Pro or a 15-minute delayed indicative feed on Plus. The Free plan covers end-of-day data only and receives 403.
+- `GET /v1/securities/{ticker}/options/contract`. A single option contract's snapshot by its OCC symbol (e.g. O:AAPL260724C00110000): greeks, implied volatility, open interest, daily price figures, and bid/ask. Daily price and volume fields belong to snapshotDate, while openInterest belongs to its separate openInterestDate; bid/ask use real-time consolidated OPRA on Pro or a 15-minute delayed indicative feed on Plus. The Free plan covers end-of-day data only and receives 403.
+- `GET /v1/stocks/{ticker}/executive-changes`. A company's executive and director changes (appointments, resignations, terminations, retirements) from its 8-K Item 5.02 filings, newest filing first. Extracted and verified before publication. meta signals truncation; page past it with offset.
+- `GET /v1/stocks/{ticker}/executive-compensation`. A company's named-executive compensation from its DEF 14A proxy Summary Compensation Tables — salary, bonus, stock and option awards, non-equity incentive, other, and the company-reported total per executive per fiscal year, newest year first. Figures are exactly as disclosed. Coverage reflects the proxies imported so far and may trail the company's newest DEF 14A — the newest year returned is the newest IMPORTED, not necessarily the newest disclosed.
+- `GET /v1/portfolios`. Your portfolios, with how many lots each holds. Deliberately unpriced: valuing every             portfolio to render a list would fan out to the market data for each one. Fetch a single             portfolio to have it valued.
+- `GET /v1/portfolios/shared`. Portfolios colleagues shared with your organization, with what you may do with each and             who shared it. Unpriced, like your own list; fetch one by id to have it valued.
+- `GET /v1/portfolios/{id}`. One portfolio, priced. Open lots are rolled up into a position per instrument, each             marked from its own price lane and labelled with the trading session that mark belongs to; a             position that could not be priced carries nulls and a reason rather than a zero. Closed lots             are listed with their realized profit and loss, and instruments watched but not held come in             a separate `watching` array carrying marks only, outside every total. Totals are in the             portfolio's `currency`; each position and lot states its own currency, with its figures             converted at the official rates listed in `conversionRates`.
+- `GET /v1/stocks/{exchange}/{ticker}/public-short-positions`. 
+- `GET /v1/stocks/{ticker}/quote`. Latest available consolidated SIP intraday quote for one active U.S. listing — a market reading, not a daily bar. Requires a paid plan: Pro receives real-time trade and bid/ask, Plus receives the same fields 15 minutes delayed, and Free receives 403 because it covers end-of-day data only. SessionDate and ExpectedSessionDate identify the market sessions involved; Stale is true when the last trade predates the expected session, so an old print is never silently presented as current. Use /v1/stocks/{ticker}/prices for stored traded daily history when available.
+- `GET /v1/securities/{ticker}/quote`. Latest available consolidated SIP intraday quote for one active U.S. listing — a market reading, not a daily bar. Requires a paid plan: Pro receives real-time trade and bid/ask, Plus receives the same fields 15 minutes delayed, and Free receives 403 because it covers end-of-day data only. SessionDate and ExpectedSessionDate identify the market sessions involved; Stale is true when the last trade predates the expected session, so an old print is never silently presented as current. Use /v1/stocks/{ticker}/prices for stored traded daily history when available.
+- `GET /v1/quotes`. Latest available consolidated SIP intraday quotes for up to 25 active U.S. listings in one call. Requires a paid plan: Pro receives real-time trade and bid/ask, Plus receives the same fields 15 minutes delayed, and Free receives 403 because it covers end-of-day data only. Tickers with no reading are omitted rather than returned with a placeholder price, so compare the returned tickers against the ones you asked for.
+- `GET /v1/screener/stocks`. Screen the stock universe by combining optional range filters across datasets — market cap and price, sector and industry, 13F filer count and its change, short interest and days to cover, composite short-squeeze and insider-sentiment scores, net insider buying (90d), the going-concern doubt flag, and daily-refreshed derived metrics (trailing P/E, dividend yield from split-restated TTM cash dividends per share divided by share price, revenue growth YoY, gross margin, average daily dollar volume, TTM net income). A bound on a metric excludes stocks with no data on that axis. Sorted by the chosen metric (default market cap, descending); page walks past the first page and vintages state each dataset's freshness.
+- `GET /v1/filings/search`. Hybrid keyword and semantic search across all companies' SEC filings and earnings call transcripts. Returns matching excerpts with their document ids. When too few excerpts match every query word, the search automatically broadens to match any of the words — precise matches keep their rank and broader hits only fill the remainder.
+- `GET /v1/stocks/{ticker}/filings/search`. Hybrid keyword and semantic search across one company's SEC filings and earnings call transcripts. When too few excerpts match every query word, the search automatically broadens to match any of the words — precise matches keep their rank and broader hits only fill the remainder.
+- `GET /v1/filings/{documentId}/search`. Hybrid keyword and semantic search within one filing or transcript. When too few excerpts match every query word, the search automatically broadens to match any of the words — precise matches keep their rank and broader hits only fill the remainder.
+- `GET /v1/stocks/{ticker}/short-volume`. Daily FINRA short volume for an exact stock or ETF listing, newest first. Volumes cover FINRA-reported off-exchange facility trades only (roughly 40% of consolidated tape volume, so a 40-50% short percentage is the normal baseline) and are restated onto today's split basis. Daily coverage begins 2026-04-06 — earlier dates return an empty page (use short-interest for deep history).
+- `GET /v1/securities/{ticker}/short-volume`. Daily FINRA short volume for an exact stock or ETF listing, newest first. Volumes cover FINRA-reported off-exchange facility trades only (roughly 40% of consolidated tape volume, so a 40-50% short percentage is the normal baseline) and are restated onto today's split basis. Daily coverage begins 2026-04-06 — earlier dates return an empty page (use short-interest for deep history).
+- `GET /v1/stocks/{ticker}/short-interest`. Bi-monthly FINRA short interest for an exact stock or ETF listing, newest first. Share counts are restated onto today's split basis; days to cover is as reported except that FINRA's zero-volume 999.99 placeholder returns null (the ratio is undefined) — a returned 999.99 is a genuine reading meaning "999.99 or more" (FINRA's cap).
+- `GET /v1/securities/{ticker}/short-interest`. Bi-monthly FINRA short interest for an exact stock or ETF listing, newest first. Share counts are restated onto today's split basis; days to cover is as reported except that FINRA's zero-volume 999.99 placeholder returns null (the ratio is undefined) — a returned 999.99 is a genuine reading meaning "999.99 or more" (FINRA's cap).
+- `GET /v1/stocks/{ticker}/short-interest/forecast`. The model's estimate of the next short-interest settlement — the one FINRA has already measured but has not published yet. This is a PREDICTION, not a reported figure: never cite it as FINRA data. It carries a likely range (P10-P90) and a confidence band, and it is withdrawn as soon as the official figure for that settlement exists. Returns 404 when there is nothing to forecast, which is the normal state in the days after a release.
+- `GET /v1/stocks/{ticker}/off-exchange-volume`. Weekly off-exchange (dark pool / OTC) volume for an exact stock or ETF listing from the FINRA OTC/ATS Transparency data, newest first. FINRA publishes Tier 1 weeks on a ~2-week delay. Rows affected by the historical symbol-map gap are flagged.
+- `GET /v1/securities/{ticker}/off-exchange-volume`. Weekly off-exchange (dark pool / OTC) volume for an exact stock or ETF listing from the FINRA OTC/ATS Transparency data, newest first. FINRA publishes Tier 1 weeks on a ~2-week delay. Rows affected by the historical symbol-map gap are flagged.
+- `GET /v1/short-interest/snapshot`. Latest market-wide short interest snapshot, one row per exact stock or ETF listing, sorted by days to cover descending by default. FINRA caps days to cover at 999.99: capped rows are a sentinel (almost always illiquid names with a tiny average-daily-volume denominator) and rank after real readings; pass minAverageDailyVolume (e.g. 100000) to drop illiquid names entirely.
+- `GET /v1/short-volume/largest`. Exact stock and ETF listings with the largest daily short volume for a single trading day, sorted by short volume descending by default. Volumes cover FINRA-reported off-exchange facility trades only, so a 40-50% short percentage is the normal baseline. Pass sortBy=shortPercent with a minTotalVolume floor to rank by short intensity instead of raw size.
+- `GET /v1/short-squeeze-scores`. Highest composite short-squeeze scores — a peer-relative 0-100 rank: a weighted mean of six factor percentiles (short interest % of shares 30%, days to cover 20%, price vs trailing VWAP 15%, short-volume trend 15%, short-interest change 10%, fails-to-deliver pressure 10%) plus catalyst boosts for an unusual price spike, volume surge, or a scheduled earnings call within a few weekdays (+10 each, capped at +20, clamped to 100), highest score first. Untradeable micro-caps dominate the raw board; pass minMarketCap and/or minDollarVolume to keep only names clearing your liquidity bar (scores stay peer-relative to the full universe).
+- `GET /v1/stocks/{exchange}/{ticker}/short-disclosures`. 
+- `GET /v1/stocks/{ticker}/prices`. Stored daily OHLCV price history for a stock, newest first, in US dollars. Zero-volume carry-forward candles are excluded because they do not establish a traded market price. Open, high, low, close and volume are split-adjusted, not dividend-adjusted: once a captured split reconciles, the stored history is restated onto the post-split share basis, and /v1/stocks/{ticker}/splits says whether each split's restatement is confirmed. AdjustedClose also reflects cash dividends; it is the provider's stored value, can change when corporate actions reconcile, and is not certified as a consistent total-return series.
+- `GET /v1/securities/{ticker}/prices`. Stored daily OHLCV price history for a stock, newest first, in US dollars. Zero-volume carry-forward candles are excluded because they do not establish a traded market price. Open, high, low, close and volume are split-adjusted, not dividend-adjusted: once a captured split reconciles, the stored history is restated onto the post-split share basis, and /v1/stocks/{ticker}/splits says whether each split's restatement is confirmed. AdjustedClose also reflects cash dividends; it is the provider's stored value, can change when corporate actions reconcile, and is not certified as a consistent total-return series.
+- `GET /v1/prices/latest`. Most recent traded closing price, volume, and trailing 52-week range for up to 25 stocks, in US dollars. Zero-volume carry-forward candles are excluded. Each row is that ticker's newest traded, settled daily bar: shortly after a US close some tickers may still show the prior session while the fresh bar settles, so anchor on each row's date, not the wall clock.
+- `GET /v1/stocks/{ticker}/technicals/atr`. Average True Range (ATR) — a volatility measure — over a stock's daily bars, newest first. Extra look-back bars are fetched before the window so in-range points are fully computed; atr is null only when the stock's history itself is shorter than the lookback.
+- `GET /v1/securities/{ticker}/technicals/atr`. Average True Range (ATR) — a volatility measure — over a stock's daily bars, newest first. Extra look-back bars are fetched before the window so in-range points are fully computed; atr is null only when the stock's history itself is shorter than the lookback.
+- `GET /v1/stocks/{ticker}/technicals/bollinger-bands`. Bollinger Bands — a moving average with ± standard-deviation envelopes — over a stock's daily closes, newest first. Extra look-back bars are fetched before the window so in-range points are fully computed; bands are null only when the stock's history itself is shorter than the period.
+- `GET /v1/securities/{ticker}/technicals/bollinger-bands`. Bollinger Bands — a moving average with ± standard-deviation envelopes — over a stock's daily closes, newest first. Extra look-back bars are fetched before the window so in-range points are fully computed; bands are null only when the stock's history itself is shorter than the period.
+- `GET /v1/stocks/{ticker}/technicals/obv`. On-Balance Volume (OBV) — a cumulative volume flow indicator — over a stock's daily bars, newest first. OBV is seeded at 0 on the window's first bar, so the level is comparable only within one requested window.
+- `GET /v1/securities/{ticker}/technicals/obv`. On-Balance Volume (OBV) — a cumulative volume flow indicator — over a stock's daily bars, newest first. OBV is seeded at 0 on the window's first bar, so the level is comparable only within one requested window.
+- `GET /v1/stocks/{ticker}/technicals/stochastic`. Stochastic oscillator (%K and its %D smoothing) over a stock's daily bars, newest first. Extra look-back bars are fetched before the window so in-range points are fully computed; values are null only when the stock's history itself is shorter than the lookback.
+- `GET /v1/securities/{ticker}/technicals/stochastic`. Stochastic oscillator (%K and its %D smoothing) over a stock's daily bars, newest first. Extra look-back bars are fetched before the window so in-range points are fully computed; values are null only when the stock's history itself is shorter than the lookback.
+- `GET /v1/stocks/{ticker}/splits`. Captured stock splits and reverse splits for an exact stock or ETF listing, newest effective date first. Each row says whether the stored daily price history has already been restated onto the post-split basis. Announced splits can appear before their effective date. A share class or fund series never inherits another listing's splits.
+- `GET /v1/web-data-feeds`. Lists the trackers (recurring web data feeds) owned by the API-key account. This             endpoint is read-only and never contacts a source website. Create and manage trackers in the             Equibles Portal under Dashboard → Trackers.
+- `GET /v1/custom-data-sets`. Lists the trackers (recurring web data feeds) owned by the API-key account. This             endpoint is read-only and never contacts a source website. Create and manage trackers in the             Equibles Portal under Dashboard → Trackers.
+- `GET /v1/web-data-feeds/{id}`. Returns the latest independently verified stored result for one tracker             owned by the API-key account, or the latest result at or before an optional historical             cutoff. It never triggers a live collection, and a newer failed run does not replace the             last good result.
+- `GET /v1/custom-data-sets/{id}`. Returns the latest independently verified stored result for one tracker             owned by the API-key account, or the latest result at or before an optional historical             cutoff. It never triggers a live collection, and a newer failed run does not replace the             last good result.
+
+These POST calls are the spec's method for a public-data read. They are not portfolio writes:
+
+
+
+### Off a normal mission
+
+Portfolio writes change the caller's account. They stay off a normal mission. A view-only share, or a delete by someone other than the creator, is `403`.
+
+
+- `POST /v1/portfolios`. Creates an empty portfolio. The name must be unique among your own portfolios and is             how the MCP tools address it.
+- `DELETE /v1/portfolios/{id}`. Deletes a portfolio and every lot in it, including the closed ones and their realized             history. This cannot be undone.
+- `POST /v1/portfolios/{id}/lots`. Records one purchase or sale as a lot. Pass `optionContract` with the OCC symbol to             record an option contract, or omit it for shares. `quantity` is signed — negative for a short             sale or a written option — and `costPerUnit` is always a positive price per share, because the             direction is carried by the sign of the quantity alone. Repeating an identical request within             a few minutes returns the lot already recorded with `deduplicated: true` and HTTP 200 instead             of adding a second holding, so a retried timeout is safe.
+- `PATCH /v1/portfolios/{id}/lots/{lotId}`. Corrects a lot that was entered wrong. Only the fields you send change. The             instrument itself cannot be edited — a lot on the wrong stock or contract is a different             holding, so delete it and add the right one. To record a sale, close the lot instead of             editing its quantity down; editing it away loses the realized profit.
+- `DELETE /v1/portfolios/{id}/lots/{lotId}`. Removes a lot as though it had never been recorded. Use this for something entered by             mistake — a sale is recorded by closing the lot, which keeps its realized profit and loss.             This cannot be undone.
+- `POST /v1/portfolios/{id}/lots/{lotId}/close`. Records a sale. Closing part of a lot splits it: the closed quantity becomes its own             closed row and the remainder stays open on its original cost basis, so a later close of the             rest is still priced against what was actually paid for it. The response carries the CLOSED             lot, whose id differs from the original one after a partial close.
+- `POST /v1/portfolios/{id}/watches`. Puts an instrument on this portfolio's watchlist without recording any position.             Pass `optionContract` with the OCC symbol to watch an option, or omit it to watch the stock.             The instrument is verified against the live reference data before anything is stored, and             the priced portfolio then lists it in `watching` with a mark and no economics. Watching an             instrument the portfolio already watches answers 400; buying an instrument you watch folds             the watch row into the held position rather than showing two rows.
+- `DELETE /v1/portfolios/{id}/watches/{watchId}`. Stops watching an instrument. Removes only the watch row — any lots on the same             instrument are untouched, so unwatching something you hold simply stops pinning it to the             portfolio once the lots close.
+
+## Bright Data (`a3`, `a4`, `a5`, `a7`, `a8`, and `a9`)
+
+The glossary page at `https://brightdata.com/glossary/api` defines the word API. It is not the endpoint list. The linked product docs are `https://docs.brightdata.com/introduction`. The registered connection is MCP `brightdata-mcp` at `https://mcp.brightdata.com/mcp`, assigned to Public page collection (`a3`), Public social monitoring (`a4`), Entity Discovery (`a5`), Entity and record research (`a7`), Artifact extraction (`a8`), and Local context (`a9`). `BRIGHT_DATA_API_KEY` is injected server-side. Do not replace that MCP.
+
+REST auth is `Authorization: Bearer` with the API key. Native proxy username and password is a second method and is billed at the same rate. Do not put a key value in the repo. The key is shown once. API-key permission is one of Admin, or the other four levels the authentication page lists. Only an admin can create a key, and each user can have one key.
+
+Base `https://api.brightdata.com`. Do not invent a `dataset_id`. Look it up in `https://docs.brightdata.com/scrapers.json`. Scraper API does not need a zone. Web Unlocker and SERP API pass `zone`. Browser API uses the zone credentials.
+
+- `POST /datasets/v3/scrape`. Synchronous scrape. `dataset_id` is a query parameter. The body requires `input`, an array of objects whose fields depend on the scraper. `limit_per_input` may be an integer or null. `custom_output_fields` is a `|`-separated field list. Omitted `format` returns NDJSON. `format=json` returns a JSON array.
+- `POST /datasets/v3/trigger`. Asynchronous scrape. Same query and body shape. The response returns `snapshot_id`.
+- `GET /datasets/v3/progress/{snapshot_id}` and `GET /datasets/v3/snapshot/{snapshot_id}`. Progress and download for an async snapshot. The synchronous page names these paths.
+- `POST /request`. Web Unlocker and SERP API. The body includes `zone` and `url`. Unlocker `format` includes `raw`. SERP returns structured results for Google, Bing, Yandex, and DuckDuckGo.
+- `GET /dca/collectors_list`. Scraper Studio scrapers in the account, with id, name, active status, delivery, and output schema.
+- `POST /datasets/search/:dataset_id` and `POST /datasets/filter`. Dataset Marketplace search and bulk filter. The marketplace page states a shared filter syntax and $2.5 CPM.
+
+### Off a normal mission
+
+Account, zone, and billing routes stay off a normal mission.
+
+- `POST /zone`. Creates a zone. The account-management reference is the place the docs send zone and account settings. Do not call billing routes from a mission.
+
+## ClickHouse (not a collector)
+
+The repo does not assign ClickHouse. Do not guess a collector. This section is the HTTP interface and the Cloud REST API. It is not the SQL manual.
+
+### HTTP interface
+
+`clickhouse-server` listens on port 8123 for HTTP. Port 8443 for HTTPS can be enabled. `GET /` with no parameters returns `200` and the string `Ok.` (`http_server_default_response`). `GET /ping` returns `Ok.` with a trailing line feed, from version 18.12.13. `GET /replicas_status` checks replica delay. `GET /play` is the web UI, not a data call.
+
+A query is the `query` URL parameter, a POST body, or the start of the query in `query` and the rest in the body. A line feed is inserted between those two parts. The URL is limited to 1 MiB by default (`http_max_uri_size`). Success is `200` and the body. An error is `500` and a text description. GET is readonly. A query that modifies data has to be POST. The default format is `TabSeparated`. `FORMAT` in the query, `default_format`, and `X-ClickHouse-Format` select the output. `X-ClickHouse-Format` overrides a `FORMAT` clause unless `http_x_clickhouse_format_overrides_output_format` is `0`. `input_format` parses an INSERT body. `compression` is an HTTP parameter, a path extension, or a profile. It is rejected inside an in-query `SETTINGS` clause.
+
+From 26.8, and on by default since 26.10, a path can be `/database/table.format.compression` when `http_allow_path_requests`, `http_allow_table_as_file`, and `http_allow_database_as_path` allow it. An unknown path is a pre-authentication `404` when path requests are disabled. `http_allow_filters_as_unrecognized_url_parameters` is off by default. `filter` is not access control. `select`, `filter`, `order`, `sort`, `limit`, `offset`, and `page` wrap the query. `page` requires `limit` and cannot be combined with `offset`. `sort` cannot be combined with `order`. A construction setting on an `INSERT ... SELECT` shapes the statement result, not the rows inserted.
+
+Auth is one of HTTP Basic, the `user` and `password` URL parameters (the page says not to use those, because they are logged), or the headers `X-ClickHouse-User` and `X-ClickHouse-Key`. An omitted user is `default`. An omitted password is empty. Do not put a password in the repo. `session_id` starts a session. It ends after 60 seconds of inactivity unless `session_timeout` or `default_session_timeout` says otherwise. `session_check=1` checks it. One query runs in a session at a time. Optional `query_id` and `quota_key` are any string. `role` repeats as a query parameter and sets the role before the statement. Multi-statements are refused. A `200` does not by itself prove the query succeeded if the error is written after the headers. `wait_end_of_query=1` buffers the whole response. `buffer_size` is the in-memory threshold.
+
+DDL, user administration, and cluster changes sent through this interface stay off a normal mission.
+
+### Cloud REST API
+
+Base `https://api.clickhouse.cloud`. The OpenAPI document is `https://api.clickhouse.cloud/v1`. Auth is HTTP Basic with the API key. Do not copy a key. An organization may have 100 API keys. Each key allows 10 requests per 10 seconds. A key must hold every permission listed on the operation. `tier` is no longer accepted on service create, get, or patch.
+
+Reads:
+
+
+- `GET /v1/whoami`. Resolve the caller identity
+- `GET /v1/organizations`. Get list of available organizations
+- `GET /v1/organizations/{organizationId}`. Get organization details
+- `GET /v1/organizations/{organizationId}/prometheus`. Get organization metrics
+- `GET /v1/organizations/{organizationId}/prometheus/discovery`. List Prometheus scrape targets
+- `GET /v1/organizations/{organizationId}/roles`. List all available roles for an organization
+- `GET /v1/organizations/{organizationId}/roles/{roleId}`. Get role details
+- `GET /v1/organizations/{organizationId}/quotas`. Get organization quotas
+- `GET /v1/organizations/{organizationId}/quotas/{quotaCode}`. Get organization quota details
+- `GET /v1/organizations/{organizationId}/serviceProfiles`. List available service profiles
+- `GET /v1/organizations/{organizationId}/services`. List of organization services
+- `GET /v1/organizations/{organizationId}/services/{serviceId}`. Get service details
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/privateEndpointConfig`. Get private endpoint configuration
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/serviceQueryEndpoint`. Get the service query endpoint for a given instance
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/prometheus`. Get service metrics
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/scalingSchedule`. Get service autoscaling schedule
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/upgradeWindow`. Get service upgrade window
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickhouseSettings`. List ClickHouse settings
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickhouseSettings/schema`. Get ClickHouse settings schema
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickhouseSettings/{settingName}`. Get ClickHouse setting
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/backups`. List of service backups
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/backups/{backupId}`. Get backup details
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/snapshots`. List of service snapshots
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/snapshots/{snapshotId}`. Get snapshot details
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/backupConfiguration`. Get service backup configuration
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/snapshotConfiguration`. Get service snapshot configuration
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/replicaAwareRouting`. Get replica aware routing
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/backupBucket`. Get service backup bucket
+- `GET /v1/organizations/{organizationId}/keys`. Get list of keys
+- `GET /v1/organizations/{organizationId}/keys/{keyId}`. Get key details
+- `GET /v1/organizations/{organizationId}/members`. List organization members
+- `GET /v1/organizations/{organizationId}/members/{userId}`. Get member details
+- `GET /v1/organizations/{organizationId}/invitations`. List all invitations
+- `GET /v1/organizations/{organizationId}/invitations/{invitationId}`. Get invitation details
+- `GET /v1/organizations/{organizationId}/activities`. List of organization activities
+- `GET /v1/organizations/{organizationId}/activities/{activityId}`. Organization activity
+- `GET /v1/organizations/{organizationId}/notificationTypes`. List notification types
+- `GET /v1/organizations/{organizationId}/usageCost`. Get organization usage costs
+- `GET /v1/organizations/{organizationId}/activeBalances`. Get organization active prepaid balances
+- `GET /v1/organizations/{organizationId}/creditBalances`. Get organization active credit balances
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickpipes`. List ClickPipes
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/context`. Get ClickPipes service context
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/{clickPipeId}`. Get ClickPipe
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/{clickPipeId}/settings`. Get ClickPipe settings
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickpipesCdcScaling`. Get CDC ClickPipes scaling
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/dashboards`. ClickStack: List Dashboards
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/dashboards/{clickStackDashboardId}`. ClickStack: Get Dashboard
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/alerts`. ClickStack: List Alerts
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/sources`. ClickStack: List Sources
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/sources/{clickStackSourceId}`. ClickStack: Get Source
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/alerts/{clickStackAlertId}`. ClickStack: Get Alert
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/webhooks`. ClickStack: List Webhooks
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/roles`. ClickStack: List Roles
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/roles/{clickStackRoleId}`. ClickStack: Get Role
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/saved-searches`. ClickStack: List Saved Searches
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickstack/saved-searches/{clickStackSavedSearchId}`. ClickStack: Get Saved Search
+- `GET /v1/organizations/{organizationId}/postgres`. List of organization Postgres services
+- `GET /v1/organizations/{organizationId}/postgres/prometheus`. Get organization PostgreSQL metrics
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}`. Get PostgreSQL service details
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}/caCertificates`. Get Postgres CA certs
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}/config`. Get PostgreSQL service configuration
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}/prometheus`. Get PostgreSQL service metrics
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}/metrics`. Get Postgres time-series metrics
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}/backups`. List of Postgres service backups
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}/slowQueryPatterns`. List Postgres slow query patterns
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}/slowQueryPatterns/{queryId}`. Get a Postgres slow query pattern with recent executions
+- `GET /v1/organizations/{organizationId}/postgres/{postgresId}/logs`. List Postgres server logs
+- `GET /v1/organizations/{organizationId}/privateEndpointConfig`. Get private endpoint configuration for region within cloud provider for an organization
+- `GET /v1/organizations/{organizationId}/byocInfrastructure/{byocInfrastructureId}`. Get BYOC infrastructure details
+- `GET /v1/organizations/{organizationId}/byocInfrastructure/{byocInfrastructureId}/progress`. Get BYOC infrastructure provisioning progress
+- `GET /v1/organizations/{organizationId}/byocInfrastructure/{byocInfrastructureId}/tags`. Get BYOC infrastructure tags
+- `GET /v1/organizations/{organizationId}/byocInfrastructure/{byocInfrastructureId}/privateEndpointConfig`. Get BYOC infrastructure private endpoint configuration
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickpipesReversePrivateEndpoints`. List reverse private endpoints
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/clickpipesReversePrivateEndpoints/{reversePrivateEndpointId}`. Get reverse private endpoint
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/query-api-endpoints`. List Query API endpoints
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/query-api-endpoints/{endpointId}`. Get a Query API endpoint
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/saved-queries`. List saved queries
+- `GET /v1/organizations/{organizationId}/services/{serviceId}/saved-queries/{queryId}`. Get a saved query
+- `GET /v1/organizations/{organizationId}/udfs`. List UDFs
+- `GET /v1/organizations/{organizationId}/udfs/{functionName}`. Get UDF
+- `GET /v1/organizations/{organizationId}/udfs/{functionName}/attachments`. List UDF attachments
+- `GET /v1/organizations/{organizationId}/udfs/{functionName}/attachments/{serviceId}`. Get UDF attachment
+- `GET /v1/organizations/{organizationId}/udfs/{functionName}/versions`. List UDF versions
+
+### Off a normal mission
+
+These create, change, or delete services, replicas, passwords, users, roles, keys, invitations, ClickPipes, Postgres, BYOC, query endpoints, saved queries, and user-defined functions. That is user administration and cluster change. They stay off a normal mission.
+
+
+- `PATCH /v1/organizations/{organizationId}`. Update organization details
+- `POST /v1/organizations/{organizationId}/roles`. Create a new role
+- `PATCH /v1/organizations/{organizationId}/roles/{roleId}`. Update a role
+- `DELETE /v1/organizations/{organizationId}/roles/{roleId}`. Delete a role
+- `POST /v1/organizations/{organizationId}/services`. Create new service
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}`. Update service basic details
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}`. Delete service
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/serviceQueryEndpoint`. Delete the service query endpoint for a given instance
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/serviceQueryEndpoint`. Upsert the service query endpoint for a given instance
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/state`. Update service state
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/scaling`. Update service auto scaling settings
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/replicaScaling`. Update service auto scaling settings
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/password`. Update service password
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/privateEndpoint`. Create a private endpoint
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/scalingSchedule`. Create or replace service autoscaling schedule
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/scalingSchedule`. Delete service scheduled scaling
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/upgradeWindow`. Set service upgrade window
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/upgradeWindow`. Delete service upgrade window
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/clickhouseSettings`. Update ClickHouse settings
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickhouseSettings/{settingName}`. Reset ClickHouse setting to default
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/backupConfiguration`. Update service backup configuration
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/snapshotConfiguration`. Update service snapshot configuration
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/replicaAwareRouting`. Update replica aware routing
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/backupBucket`. Create service backup bucket
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/backupBucket`. Update service backup bucket
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/backupBucket`. Delete service backup bucket
+- `POST /v1/organizations/{organizationId}/keys`. Create key
+- `PATCH /v1/organizations/{organizationId}/keys/{keyId}`. Update key
+- `DELETE /v1/organizations/{organizationId}/keys/{keyId}`. Delete key
+- `PATCH /v1/organizations/{organizationId}/members/{userId}`. Update organization member
+- `DELETE /v1/organizations/{organizationId}/members/{userId}`. Remove an organization member
+- `POST /v1/organizations/{organizationId}/invitations`. Create an invitation
+- `DELETE /v1/organizations/{organizationId}/invitations/{invitationId}`. Delete organization invitation
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickpipes`. Create ClickPipe
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/{clickPipeId}`. Update ClickPipe
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/{clickPipeId}`. Delete ClickPipe
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/{clickPipeId}/settings`. Update ClickPipe settings
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/schemaDiscovery`. Discover ClickPipe source schema
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/{clickPipeId}/scaling`. Update ClickPipe scaling
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/clickpipes/{clickPipeId}/state`. Update ClickPipe state
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/clickpipesCdcScaling`. Update CDC ClickPipes scaling
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickstack/dashboards`. ClickStack: Create Dashboard
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/clickstack/dashboards/{clickStackDashboardId}`. ClickStack: Update Dashboard
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickstack/dashboards/{clickStackDashboardId}`. ClickStack: Delete Dashboard
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickstack/dashboards/validate`. ClickStack: Validate Dashboard
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickstack/alerts`. ClickStack: Create Alert
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickstack/sources`. ClickStack: Create Source
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/clickstack/sources/{clickStackSourceId}`. ClickStack: Update Source
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickstack/sources/{clickStackSourceId}`. ClickStack: Delete Source
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/clickstack/alerts/{clickStackAlertId}`. ClickStack: Update Alert
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickstack/alerts/{clickStackAlertId}`. ClickStack: Delete Alert
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickstack/webhooks`. ClickStack: Create Webhook
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/clickstack/webhooks/{clickStackWebhookId}`. ClickStack: Update Webhook
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickstack/webhooks/{clickStackWebhookId}`. ClickStack: Delete Webhook
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickstack/roles`. ClickStack: Create Role
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/clickstack/roles/{clickStackRoleId}`. ClickStack: Update Role
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickstack/roles/{clickStackRoleId}`. ClickStack: Delete Role
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickstack/saved-searches`. ClickStack: Create Saved Search
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/clickstack/saved-searches/{clickStackSavedSearchId}`. ClickStack: Update Saved Search
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickstack/saved-searches/{clickStackSavedSearchId}`. ClickStack: Delete Saved Search
+- `POST /v1/organizations/{organizationId}/postgres`. Create new Postgres service
+- `DELETE /v1/organizations/{organizationId}/postgres/{postgresId}`. Delete a PostgreSQL service
+- `PATCH /v1/organizations/{organizationId}/postgres/{postgresId}`. Update a PostgreSQL service
+- `POST /v1/organizations/{organizationId}/postgres/{postgresId}/restoredService`. Restore a Postgres service
+- `PATCH /v1/organizations/{organizationId}/postgres/{postgresId}/password`. Update Postgres superuser password
+- `PATCH /v1/organizations/{organizationId}/postgres/{postgresId}/state`. Update Postgres service state
+- `POST /v1/organizations/{organizationId}/postgres/{postgresId}/readReplica`. Create a read replica for a Postgres service
+- `POST /v1/organizations/{organizationId}/postgres/{postgresId}/config`. Replace Postgres service configuration
+- `PATCH /v1/organizations/{organizationId}/postgres/{postgresId}/config`. Update Postgres service configuration
+- `POST /v1/organizations/{organizationId}/byocInfrastructure`. Create BYOC Infrastructure
+- `POST /v1/organizations/{organizationId}/byocInfrastructure/validate`. Validate BYOC infrastructure prerequisites
+- `DELETE /v1/organizations/{organizationId}/byocInfrastructure/{byocInfrastructureId}`. Remove a BYOC infrastructure
+- `PATCH /v1/organizations/{organizationId}/byocInfrastructure/{byocInfrastructureId}`. Update BYOC Infrastructure
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/clickpipesReversePrivateEndpoints`. Create reverse private endpoint
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/clickpipesReversePrivateEndpoints/{reversePrivateEndpointId}`. Delete reverse private endpoint
+- `PATCH /v1/organizations/{organizationId}/services/{serviceId}/clickpipesReversePrivateEndpoints/{reversePrivateEndpointId}`. Update reverse private endpoint
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/query-api-endpoints`. Create a Query API endpoint
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/query-api-endpoints/{endpointId}`. Delete a Query API endpoint
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/query-api-endpoints/{endpointId}`. Update a Query API endpoint
+- `POST /v1/organizations/{organizationId}/services/{serviceId}/saved-queries`. Create a saved query
+- `DELETE /v1/organizations/{organizationId}/services/{serviceId}/saved-queries/{queryId}`. Delete a saved query
+- `PUT /v1/organizations/{organizationId}/services/{serviceId}/saved-queries/{queryId}`. Update a saved query
+- `POST /v1/organizations/{organizationId}/udfUploads/url`. Create UDF upload URL
+- `POST /v1/organizations/{organizationId}/udfs`. Create UDF
+- `DELETE /v1/organizations/{organizationId}/udfs/{functionName}`. Delete UDF
+- `DELETE /v1/organizations/{organizationId}/udfs/{functionName}/attachments/{serviceId}`. Detach UDF from service
+- `PUT /v1/organizations/{organizationId}/udfs/{functionName}/attachments/{serviceId}`. Attach UDF to service
+- `POST /v1/organizations/{organizationId}/udfs/{functionName}/versions`. Create UDF version
+- `DELETE /v1/organizations/{organizationId}/udfs/{functionName}/versions/{version}`. Delete UDF version
+
+## Apollo (official REST)
+
+The repo does not assign an Apollo REST provider. Do not treat this host as a collector base, and do not replace the MCP. The registered connection is MCP `apollo-mcp` at `https://mcp.apollo.io/mcp`, assigned to Entity Discovery (`a5`) and Entity and record research (`a7`). The app sends `APOLLO_API_KEY` as `X-Api-Key`. The catalog admits a master key and does not register contact creation or sequence changes.
+
+Official REST base `https://api.apollo.io/api/v1`. Apollo users send `x-api-key` on every request. Partners use OAuth 2.0 bearer tokens. Do not put a key or token in the repo. An API key acts as the workspace's longest-standing active admin. OAuth acts as the user who granted the token. `GET /users/api_profile` returns that acting user. Some endpoints, including the user list, require a master key. `GET /auth/health` tests the key.
+
+Limits are per team, per endpoint, and per minute, hour, and day together. Free, then Basic, Professional, and Organization, for a normal endpoint: 50/200/200/200 per minute, 200/400/400/600 per hour, 600/2,000/2,000/6,000 per day. People and organization enrichment, bulk enrichment, job postings, and complete person or organization info are higher on paid plans: free is 50 per minute (20 for bulk), 200 per hour (100 for bulk), and 600 per day. Paid enrichment is 1,000 per minute and has no hourly or daily limit. Enrichment still spends credits. People search, organization search, and news search on paid plans are 200 per minute, 6,000 per hour, and 50,000 per day. Saved-record search uses the normal plan limits. Query analytics is 5 per hour. Conversation export on Free is 1 per minute and 20 per hour. After auth, the response may include `x-rate-limit-minute`, `x-rate-limit-hourly`, `x-rate-limit-24-hour`, the matching usage and remaining headers, and `retry-after` on a `429`. Windows start at the first request, not on the clock. MCP limits are separate and do not return these headers.
+
+`401` is a missing or invalid key or token, or an inactive account. `403` is `API_INACCESSIBLE` when the plan or credential cannot call the endpoint. `404` is a missing or inaccessible record. `422` is validation. Read `error_details.code`, not the message. Legacy root error fields are removed on 16 February 2027. `429` is the rate limit. `500` may be retried. A `403` usually means the token is missing a scope.
+
+People and company reads:
+
+- `POST /people/match` and `POST /people/bulk_match`.
+- `GET /organizations/enrich` and `POST /organizations/bulk_enrich`. A `422` from `GET /organizations/enrich` may have `error_details` and no root `error`.
+- `POST /mixed_people/api_search` and `POST /mixed_companies/search`.
+- `GET /organizations/{organization_id}/job_postings`.
+- `GET /organizations/{id}` and `GET /people/{id}`.
+- `POST /news_articles/search`.
+- `POST /accounts/search`, `GET /accounts/{id}`, `GET /account_stages`.
+- `POST /contacts/search`, `GET /contacts/{contact_id}`, `GET /contact_stages`.
+- `GET /users/search` and `GET /users/api_profile`. Master key where the page requires it.
+- `POST /usage_stats/api_usage_stats` and `POST /usage_stats/credit_usage_stats`.
+- `GET /webhook_result/{request_id}`.
+
+Other documented reads and workspace calls that are not contact creation or sequence changes stay on their own pages. The operations below are the ones this file records. Calls that create contacts or change sequences are in the off-mission list.
+
+
+- `POST /agents/task`. Run an Assistant task
+- `POST /accounts`. Create an account
+- `PATCH /accounts/{account_id}`. Update an account
+- `POST /accounts/bulk_create`. Bulk create accounts
+- `POST /accounts/bulk_update`. Bulk update accounts
+- `POST /accounts/update_owners`. Update account owner for multiple accounts
+- `GET /account_stages`. List account stages
+- `PATCH /contacts/{contact_id}`. Update a contact
+- `GET /contacts/{contact_id}`. View a contact
+- `POST /contacts/{contact_id}/opportunities`. View associated deals
+- `POST /contacts/update_stages`. Update contact stage for multiple contacts
+- `POST /contacts/update_owners`. Update contact owner for multiple contacts
+- `POST /contacts/bulk_update`. Bulk update contacts
+- `GET /contact_stages`. List contact stages
+- `GET /emailer_schedules`. List email schedules
+- `POST /opportunities`. Create deal
+- `GET /opportunities/search`. List all deals
+- `GET /opportunities/{opportunity_id}`. View deal
+- `PATCH /opportunities/{opportunity_id}`. Update deal
+- `GET /opportunity_stages`. List deal stages
+- `POST /tasks`. Create a task
+- `POST /tasks/bulk_create`. Bulk create tasks
+- `GET /tasks/{id}`. Get a task
+- `PATCH /tasks/{id}`. Update a task
+- `POST /tasks/{id}/complete`. Complete a task
+- `POST /tasks/{id}/skip`. Skip a task
+- `POST /tasks/search`. Search for tasks
+- `GET /email_accounts`. Get a list of email accounts
+- `GET /labels`. Get a list of all lists
+- `POST /labels`. Create a list
+- `PATCH /labels/{id}`. Update a list
+- `POST /labels/add_entity_ids_to_label_names`. Add records to a list
+- `POST /labels/remove_entity_ids_from_label_names`. Remove records from a list
+- `GET /fields`. Get a list of fields
+- `POST /fields`. Create a custom field
+- `PATCH /fields`. Update a custom field
+- `GET /typed_custom_fields`. Get a list of all custom fields
+- `GET /accounts/{id}`. View an account
+- `GET /phone_calls/search`. Search for calls
+- `POST /phone_calls`. Create call records
+- `PUT /phone_calls/{id}`. Update call records
+- `GET /notes`. Get a list of notes
+- `POST /reports/sync_report`. Query analytics report
+- `POST /conversations/search`. Search conversations
+- `GET /conversations/{id}`. Get conversations info
+- `POST /conversations/export`. Export conversations
+- `GET /conversations/export/{id}`. Get conversations export
+- `POST /emailer_campaigns/search`. Search for sequences
+- `POST /emailer_campaigns/activity_feed`. Get contact sequence activity
+- `POST /emailer_messages/get_content`. Get email content
+- `POST /emailer_messages/email_send_status`. Check email send status
+- `GET /emailer_messages/{id}/activities`. Check email stats
+- `GET /emailer_messages/search`. Search for outreach emails
+
+### Off a normal mission
+
+Contact creation and sequence changes stay off a normal mission, matching the MCP rule. Creating, activating, stopping, or archiving a sequence, and drafting or sending sequence email, stay off with them.
+
+- `POST /contacts`. Create a contact
+- `POST /contacts/bulk_create`. Bulk create contacts
+- `POST /emailer_campaigns/{sequence_id}/add_contact_ids`. Add contacts to a sequence
+- `POST /emailer_campaigns/remove_or_stop_contact_ids`. Update contact status in a sequence
+- `POST /sequences`. Create a sequence
+- `PUT /sequences/{id}`. Update a sequence
+- `POST /emailer_messages`. Create an email draft
+- `POST /emailer_messages/{id}/send_now`. Send email now
+- `POST /emailer_campaigns/{sequence_id}/approve`. Activate a sequence
+- `POST /emailer_campaigns/{sequence_id}/abort`. Deactivate a sequence
+- `POST /emailer_campaigns/{sequence_id}/archive`. Archive a sequence
+
+## Teable (not a collector)
+
+The repo does not assign Teable to a collector. It holds TraceGrid’s granted secrets. Do not guess a collector. Do not put a token or a secret value in the repo.
+
+Cloud base `https://app.teable.ai`. A self-hosted instance uses its own domain. Every path below starts with `/api` on that host. Auth is `Authorization: Bearer`, either a personal access token or an OAuth access token. Both are scoped. `403` usually means the token is missing the required scope. `fieldKeyType` is `name` (default), `id`, or `dbFieldName`. `cellFormat` is `json` (default) or `text`. List calls use `take` and `skip`.
+
+Record reads and space reads are the mission calls.
+
+- `GET /api/table/{tableId}/record`. Scope `record|read`. `take` defaults to 100 and the maximum is 1000. `skip` defaults to 0. `cursor` is the previous `nextCursor` and cannot be combined with `skip` greater than 0. `viewId` applies that view's filter and sort. `ignoreViewQuery` true ignores them. `projection` limits fields. `filterByTql` is deprecated.
+- `GET /api/table/{tableId}/record/{recordId}`. Scope `record|read`.
+- `GET /api/table/{tableId}/record/{recordId}/status`. Scope `table|read`. Visibility and deletion status.
+- `GET /api/table/{tableId}/record/collaborators`. Scope `record|read`.
+- `GET /api/table/{tableId}/record/{recordId}/history`. Scope `record|update`, as the page states.
+- `GET /api/table/{tableId}/record/history`. Scope `table_record_history|read`.
+- `GET /api/space`. Scope `space|read`.
+- `GET /api/space/{spaceId}`. Scope `space|read`.
+- `GET /api/space/{spaceId}/collaborators`. Scope `space|read`.
+- `GET /api/space/{spaceId}/search`. Scope `space|read`.
+- `GET /api/base/{baseId}`. Scope `base|read`. A project read, not a write.
+- `GET /api/base/access/all`. Scope `base|read_all`.
+- `POST /api/base/{baseId}/sql-query`. Scope `base|query_data`. Body `sql` is required. The documented example is a SELECT and the response is `rows`. A statement that creates, updates, or deletes records stays off a normal mission.
+- `GET /api/credential`. Lists the caller's secrets and OAuth connections and the resources they are granted to. The page says values are never returned.
+
+### Off a normal mission
+
+Creating, updating, or deleting records, bases, and secrets stays off a normal mission.
+
+- `POST /api/table/{tableId}/record`. Scope `record|create`.
+- `PATCH /api/table/{tableId}/record/{recordId}` and `PATCH /api/table/{tableId}/record`. Scope `record|update`.
+- `DELETE /api/table/{tableId}/record/{recordId}` and `DELETE /api/table/{tableId}/record`. Scope `record|delete`.
+- `POST /api/table/{tableId}/record/{recordId}/duplicate`. Scope `record|create`.
+- `POST /api/base`. Scope `base|create`.
+- `PATCH /api/base/{baseId}`. Scope `base|update`.
+- `DELETE /api/base/{baseId}`. Scope `base|delete`.
+- `POST /api/credential/secret`. Stores a secret. The value does not come back.
+- `POST /api/credential/grant` and `DELETE /api/credential/grant/{grantId}`.
+
+A path that returns a secret or access-token value is not listed.
