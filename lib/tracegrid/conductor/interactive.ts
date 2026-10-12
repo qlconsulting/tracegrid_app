@@ -67,6 +67,7 @@ const roles = [
   ['a11', 'Consolidate intelligence, independently review it against the mission, package the requested deliverable, and send the full package to the conductor.'],
 ];
 type Store = ReturnType<typeof createDurableStore>;
+type PlanTask = MissionPlan['tasks'][number];
 /** A specification the generator cannot finish is built locally. Authorization and learning refusals still stop. */
 const specificationFallback=(error:unknown)=>!(error instanceof RuntimeFailure&&['permission_denied','approval_required','authentication_required','learning_unavailable','learning_conflict'].includes(error.code));
 /** Review text for collected evidence. A result too large for review is bounded instead of stopping the mission. */
@@ -116,7 +117,10 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
 export type MissionView=Omit<ReturnType<typeof missionView>, 'approval'> & { administrator?: boolean; approval: (NonNullable<ReturnType<typeof missionView>['approval']> & { reviewDetails?: { details: {label:string;value:string}[]; requiresAdministrator:boolean } }) | null };
 
 /** One authorized command claims one durable step. Approved work is scheduled server-side; GET and replay do no work. */
-export function createInteractiveConductor({store,clients,adapters,credentialReady=()=>true}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage;credentialReady?:CredentialReady}) {
+/** The provider calls behind base reads. Tests may pass their own; production uses the provider APIs. */
+export type BaseReaders={publicPage:typeof runPublicPageInitial;signalMonitor:typeof runSignalMonitorBase};
+export function createInteractiveConductor({store,clients,adapters,credentialReady=()=>true,baseReaders={}}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage;credentialReady?:CredentialReady;baseReaders?:Partial<BaseReaders>}) {
+  const readers:BaseReaders={publicPage:runPublicPageInitial,signalMonitor:runSignalMonitorBase,...baseReaders};
   const view=async(caller:Caller,id:string)=>missionView(await store.conductorSnapshot(caller),caller,id);
   async function advance(caller:Caller,id:string,commandId:string) {
     const claimed=await store.conductorClaimStep(caller,id,commandId);
@@ -256,6 +260,38 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
       if(!collection.length){run.status='escalated';run.blockers.push('Assigned collection tasks produced no usable evidence. Their failures and available recovery limits are recorded; additional work needs a revised authorized mission.');flow.step='done';}
       else {finish('collecting',`${collection.length} collected records await validation. ${flow.recoveryActions?.length??0} collection gaps require review.`);flow.step='validate';}
     }
+    // Base reads run once, for the primary task. A replica opened from a source that task claimed runs only its assigned tool.
+    const needsBase=(task:PlanTask)=>(task.agentId==='a3'||task.agentId==='a4')&&!baseCapturedByPrimary(task)&&!flow.toolAttempts?.[baseKey(task)];
+    // A tool that may change data waits for exact approval of its task, unless this run's GRIDLOCK routing gave it to the agent.
+    const approvalNeeded=(state:RuntimeState,task:PlanTask)=>{const tool=state.tools.find(item=>item.id===task.toolId);return Boolean(tool&&tool.effect!=='read'&&!gridlockRoutedGrant(record.toolGrants,task.agentId,tool.id,tool.connectionId));};
+    /**
+     * Runs a primary task's base reads, once. The running record and the slot's marker are saved before any base call is
+     * sent, so an interrupted step does not repeat them. `returned` takes their evidence when they return, before it is saved.
+     */
+    async function baseReads(task:PlanTask,reason:string,returned:(evidence:Evidence[])=>void){
+      const markerKey=baseKey(task);
+      const marker=[{toolId:`${task.agentId}-base`,agentId:task.agentId,reason}];
+      const running=runningBaseCall({missionId:id,agentId:task.agentId,slot:markerKey,taskId:`base:${id}:${slotReference(task)}`});
+      await store.conductorBaseCalls(caller,id,record.token,{start:{call:running,markerKey,marker}});
+      (flow.toolAttempts??={})[markerKey]=marker;
+      let recorded:{calls:BaseCall[];evidence:Evidence[]}=interruptedBaseCalls(running);
+      // Base reads end before the step's closing saves: a call not yet sent then is not started, and one in flight is aborted.
+      const baseDeadline=AbortSignal.timeout(Math.max(1,remaining()-STEP_MARGIN_MS));
+      try{
+        if(task.agentId==='a3'){
+          const base=await readers.publicPage({agentId:'a3',job:publicPageJob(task,requestText(record),record.mission?.focus??[]),mcpToolIds:run.agents.find(agent=>agent.id==='a3')?.toolIds??[],authorization:{rtrvr:grantedBearer(providerSecretAliases('rtrvr-api')),notte:grantedBearer(providerSecretAliases('notte-mcp')),search1:grantedBearer(search1ApiEnvAliases())},role:'worker',signal:baseDeadline});
+          recorded=publicPageBaseCalls(running,base.calls);
+        }else{
+          const base=await readers.signalMonitor({mcpToolIds:run.agents.find(agent=>agent.id==='a4')?.toolIds??[],handle:(task.task.match(/@([A-Za-z0-9._]{1,80})/)??[])[1],platforms:task.sources,boardUrl:task.sourceRef,apiKey:process.env.SOCIALCRAWL_API_KEY,signal:baseDeadline});
+          recorded=socialCrawlBaseCalls(running,base.calls);
+        }
+      }catch{/* Stopped without results: recorded as an uncertain outcome, never repeated. The task's assigned tool still runs. */}
+      finally{
+        returned(recorded.evidence);
+        // Saved as they return. If this save is refused, the step checkpoint saves the evidence and closes the running record.
+        try{await store.conductorBaseCalls(caller,id,record.token,{finish:{runningId:running.id,...recorded}});}catch{/* see above */}
+      }
+    }
     try {
       foundationArtifacts(record.foundationVersion??'1');
       if(flow.step==='define-conductor') {
@@ -366,43 +402,30 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         const groups=new Map<string,number[]>();
         for(const index of indexes){const agentId=flow.plan!.tasks[index].agentId;groups.set(agentId,[...(groups.get(agentId)??[]),index]);}
         await stage('collecting','collecting',indexes.length?`Preparing ${indexes.length} collection ${indexes.length===1?'task':'tasks'} across ${groups.size} ${groups.size===1?'agent':'agents'}.`:'Collection is ready.');
-        // Base reads run once, for the primary task. A replica opened from a source that task claimed runs only its assigned tool.
-        const needsBase=(task:MissionPlan['tasks'][number])=>(task.agentId==='a3'||task.agentId==='a4')&&!baseCapturedByPrimary(task)&&!flow.toolAttempts?.[baseKey(task)];
         // One write task at a time waits for exact approval. Another write task prepares after that approval, so its prompt is never lost.
         let approvalClaimed=Boolean(flow.awaitingApproval);
-        const baseWindow=indexes.some(index=>flow.plan!.tasks[index]&&needsBase(flow.plan!.tasks[index]))?await fullWindow(BASE_BUDGET_MS):true;
+        // A task that waits for exact approval runs its base reads here, before its prompt. Every other primary task's base
+        // reads start beside its assigned tool in the collect step.
+        const prepared=await store.conductorSnapshot(caller);
+        const baseFirst=(task:PlanTask)=>needsBase(task)&&approvalNeeded(prepared,task);
+        const baseWindow=indexes.some(index=>flow.plan!.tasks[index]&&baseFirst(flow.plan!.tasks[index]))?await fullWindow(BASE_BUDGET_MS):true;
+        // Tasks that share base reads run them once.
+        const baseRuns=new Map<string,Promise<void>>();
+        const firstReads=(task:PlanTask)=>{const key=baseKey(task);if(!baseRuns.has(key))baseRuns.set(key,baseReads(task,'Base tools ran first. A successful base result does not stop relevant follow-on tools.',evidence=>{collection.push(...evidence);}));return baseRuns.get(key)!;};
         // An agent's admitted tasks prepare together. Admission already kept them inside that agent's replica room.
         await Promise.all([...groups.values()].map(group=>Promise.all(group.map(async index=>{
             if(flow.awaitingApproval)return;
             const task=flow.plan!.tasks[index];if(!task||done.has(collectionKey(task)))return;activeAgent=task.agentId;
-            if(needsBase(task)){
+            const first=baseFirst(task);
+            if(first){
               // Not enough of this window is left for the base reads. The task prepares in the next window; nothing was sent.
               if(!baseWindow)return;
-              const markerKey=baseKey(task);
-              const marker=[{toolId:`${task.agentId}-base`,agentId:task.agentId,reason:'Base tools ran first. A successful base result does not stop relevant follow-on tools.'}];
-              const running=runningBaseCall({missionId:id,agentId:task.agentId,slot:markerKey,taskId:`base:${id}:${slotReference(task)}`});
-              // The running record and the slot's marker are saved before any base call is sent, so an interrupted step does not repeat them.
-              await store.conductorBaseCalls(caller,id,record.token,{start:{call:running,markerKey,marker}});
-              (flow.toolAttempts??={})[markerKey]=marker;
-              let recorded:{calls:BaseCall[];evidence:Evidence[]}=interruptedBaseCalls(running);
-              // Base reads end before the step's closing saves: a call not yet sent then is not started, and one in flight is aborted.
-              const baseDeadline=AbortSignal.timeout(Math.max(1,remaining()-STEP_MARGIN_MS));
-              try{
-                if(task.agentId==='a3'){
-                  const base=await runPublicPageInitial({agentId:'a3',job:publicPageJob(task,requestText(record),record.mission?.focus??[]),mcpToolIds:run.agents.find(agent=>agent.id==='a3')?.toolIds??[],authorization:{rtrvr:grantedBearer(providerSecretAliases('rtrvr-api')),notte:grantedBearer(providerSecretAliases('notte-mcp')),search1:grantedBearer(search1ApiEnvAliases())},role:'worker',signal:baseDeadline});
-                  recorded=publicPageBaseCalls(running,base.calls);
-                }else{
-                  const base=await runSignalMonitorBase({mcpToolIds:run.agents.find(agent=>agent.id==='a4')?.toolIds??[],handle:(task.task.match(/@([A-Za-z0-9._]{1,80})/)??[])[1],platforms:task.sources,boardUrl:task.sourceRef,apiKey:process.env.SOCIALCRAWL_API_KEY,signal:baseDeadline});
-                  recorded=socialCrawlBaseCalls(running,base.calls);
-                }
-              }catch{/* Stopped without results: recorded as an uncertain outcome, never repeated. The task's assigned tool still runs. */}
-              finally{
-                collection.push(...recorded.evidence);
-                // Saved as they return. If this save is refused, the step checkpoint saves the evidence and closes the running record.
-                try{await store.conductorBaseCalls(caller,id,record.token,{finish:{runningId:running.id,...recorded}});}catch{/* see above */}
-              }
+              await firstReads(task);
             }
             const state=await store.conductorSnapshot(caller);const tool=state.tools.find(tool=>tool.id===task.toolId);
+            // Its tool came to need exact approval after this step began. The task prepares in the next step, so its base reads
+            // still run before its prompt. Nothing was sent.
+            if(!first&&needsBase(task)&&approvalNeeded(state,task))return;
             if(tool&&tool.effect!=='read'&&!gridlockRoutedGrant(record.toolGrants,task.agentId,tool.id,tool.connectionId)){if(approvalClaimed)return;approvalClaimed=true;}
             let failure=!tool||!validGrant(state,task.agentId,task.toolId,id)?'The assigned tool, agent or connection is not available for this task.':!credentialReady(state,task.toolId)?'Its credential is not available in this runtime.':'';
             let args:JsonObject|undefined;
@@ -417,6 +440,12 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             }
             let taskId:string|undefined;
             if(tool&&args){try{taskId=await store.conductorTask(caller,id,record.token,task.agentId,tool.id,args);}catch(error){failure=safeFailure(error).message;args=undefined;}}
+            // A primary task whose tool cannot be prepared still runs its base reads, once, before tool exhaustion moves it on.
+            // The window is checked now, in its own turn, because writing the arguments may have used most of it.
+            if((!tool||!args||!taskId)&&needsBase(task)){
+              if(!await turnOn(()=>fullWindow(BASE_BUDGET_MS)).catch(()=>false))return;
+              await firstReads(task);
+            }
             await turnOn(async()=>{
               flow.index=index;
               if(!tool||!args||!taskId){await exhaust(task,failure||'The task could not be prepared.');return;}
@@ -433,59 +462,89 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         if(!flow.awaitingApproval&&(flow.wave??[]).length)flow.step='collect';
       } else if(flow.step==='collect'&&(flow.wave??[]).length&&!flow.awaitingApproval) {
         const slots=flow.wave??[];
+        const planned=(key:string)=>flow.plan!.tasks.find(task=>collectionKey(task)===key);
+        // A primary task's base reads start beside its assigned tool, so a wave that runs them needs their window.
+        const withBase=slots.some(slot=>{const task=planned(slot.key);return Boolean(task&&needsBase(task));});
         // Every call gets its full 30 s after its saves before dispatch. A wave this window cannot fit waits for the next window: nothing is reserved, so nothing is replayed.
-        if(!await fullWindow(CALL_BUDGET_MS+DISPATCH_ALLOWANCE_MS)){
+        if(!await fullWindow(withBase?BASE_BUDGET_MS:CALL_BUDGET_MS+DISPATCH_ALLOWANCE_MS)){
           run.stages=run.stages.map(item=>item.id==='collecting'?{...item,status:'running',detail:`${slots.length} collection ${slots.length===1?'task waits':'tasks wait'} for a fresh step window so each call gets its full 30 seconds.`}:item);
         } else {
         flow.wave=[];
         await stage('collecting','collecting',`Executing ${slots.length} collection ${slots.length===1?'task':'tasks'}.`);
-        const agents=slots.map(slot=>flow.plan!.tasks.find(task=>collectionKey(task)===slot.key)?.agentId).filter((agentId):agentId is string=>Boolean(agentId));
+        const agents=slots.map(slot=>planned(slot.key)?.agentId).filter((agentId):agentId is string=>Boolean(agentId));
         run.agents=run.agents.map(agent=>agents.includes(agent.id)?{...agent,status:'Collecting intelligence'}:agent);await save();
         let receiverPrep:Promise<unknown>=Promise.resolve();
         if(flow.pipeline){
           flow.startedCollectors=[...new Set([...(flow.startedCollectors??[]),...agents])];
           const first=collectionWave(flow.plan!);
           const receivers=first.every(agentId=>flow.startedCollectors!.includes(agentId))?run.agents.filter(agent=>!first.includes(agent.id)&&!agent.artifacts&&!flow.receiverFailures?.[agent.id]):[];
-          if(receivers.length)receiverPrep=Promise.all(receivers.map(receiver=>define(receiver.id).catch(error=>{const failure=safeFailure(error);(flow.receiverFailures??={})[receiver.id]=failure;run.agents=run.agents.map(agent=>agent.id===receiver.id?{...agent,status:'Preparation needs attention'}:agent);})));
+          // A failed receiver is noted in its turn, so a result handled meanwhile cannot overwrite the note.
+          if(receivers.length)receiverPrep=Promise.all(receivers.map(receiver=>define(receiver.id).catch(error=>turnOn(()=>{const failure=safeFailure(error);(flow.receiverFailures??={})[receiver.id]=failure;run.agents=run.agents.map(agent=>agent.id===receiver.id?{...agent,status:'Preparation needs attention'}:agent);}))));
         }
-        // The wave's calls share each MCP connection's tool list, and a call may reuse a session another call finished with.
+        // The step's calls share each MCP connection's tool list, and a call may reuse a session another call finished with.
         const sessions=createMcpSessions();
         const waveAdapters={...adapters,mcp:{check:adapters.mcp.check.bind(adapters.mcp),execute:(...args:Parameters<ToolAdapter['execute']>)=>adapters.mcp.execute(args[0],args[1],args[2],{...args[3],mcpSessions:sessions})}};
-        const runs=await Promise.all(slots.map(async slot=>{
-          const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:slot.taskId};
-          const runtime=createAgentRuntime({store,adapters:waveAdapters,identity:{authenticate:async()=>actor},...callWindow()});
-          try{return {slot,executed:await runtime.execute(slot.taskId) as Invocation|undefined,executionFailure:'',deferred:false};}
-          catch(error){return {slot,executed:undefined as Invocation|undefined,executionFailure:safeFailure(error).message,deferred:windowDeferred(error)};}
-        })).finally(()=>sessions.close());
-        await receiverPrep;
-        const deferredSlots:typeof slots=[];
-        // Every call in the wave has returned and saved its outcome, and handling a result saves no completion, so one read
-        // of the saved calls and one of the evidence serve every result below.
-        let saved:ReturnType<typeof store.conductorSnapshot>|undefined,evidence:ReturnType<typeof store.conductorEvidence>|undefined;
-        const savedCalls=async()=>(await (saved??=store.conductorSnapshot(caller))).invocations;
-        const waveEvidence=()=>evidence??=store.conductorEvidence(caller,id);
-        for(const result of runs){
+        type Slot=(typeof slots)[number];
+        type Returned={slot:Slot;order:number;executed:Invocation|undefined;executionFailure:string;deferred:boolean};
+        // Calls this step started whose results are not handled yet. No result is checked against their evidence.
+        const open=new Map<string,Slot>();
+        const deferredSlots:Slot[]=[],arrived:Returned[]=[],work:Promise<void>[]=[];
+        // Failed calls go to tool exhaustion only while no call of the step is running: moving a slot to another tool rewrites
+        // the run's grants, which would stop a call that has not reached its dispatch check. Until then the slot stays held.
+        const failures:{slot:Slot;reason:string;invocationId?:string}[]=[];
+        // Slots that already ran in this step, and tasks a refill save refused. A repeat of the same slot, such as a search run
+        // again, and a refused task wait for the next prepare step.
+        const ranSlots=new Set<string>(),refused=new Set<string>();
+        // Base evidence this step collected, and when it returned among the step's results.
+        const baseEvidence:Evidence[]=[],baseOrder=new Map<string,number>();
+        let arrivals=0,started=slots.length,draining=false,drained:Promise<void>=Promise.resolve(),stopped:{error:unknown}|undefined;
+        const runCall=async(slot:Slot)=>{
+          try{
+            const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:slot.taskId};
+            const runtime=createAgentRuntime({store,adapters:waveAdapters,identity:{authenticate:async()=>actor},...callWindow()});
+            return {executed:await runtime.execute(slot.taskId) as Invocation|undefined,executionFailure:'',deferred:false};
+          }catch(error){return {executed:undefined as Invocation|undefined,executionFailure:safeFailure(error).message,deferred:windowDeferred(error)};}
+        };
+        // Slots that share base reads run them once in this step, and each of their results waits for them.
+        const baseRuns=new Map<string,Promise<void>>();
+        // A slot's result is handled once its call has returned and the slot's base reads have returned and been saved.
+        const launch=(slot:Slot)=>{
+          open.set(slot.taskId,slot);
+          const task=planned(slot.key),shared=task?baseKey(task):'';
+          if(task)ranSlots.add(slotKey(task));
+          if(task&&needsBase(task)&&!baseRuns.has(shared))baseRuns.set(shared,baseReads(task,'Base tools ran beside the assigned tool. A successful base result does not stop relevant follow-on tools.',evidence=>{const order=++arrivals;for(const item of evidence)baseOrder.set(item.id,order);baseEvidence.push(...evidence);}));
+          const base=task?baseRuns.get(shared):undefined;
+          work.push(Promise.allSettled([runCall(slot),base]).then(([outcome,reads])=>{
+            if(reads.status==='rejected'){stopped??={error:reads.reason};return;}
+            if(outcome.status==='rejected'){stopped??={error:outcome.reason};return;}
+            arrived.push({slot,order:++arrivals,...outcome.value});
+            if(!draining)drained=drain();
+          }));
+        };
+        const handle=async(result:Returned,state:RuntimeState)=>{
           // Not started: the window could not give it 30 s. The same task runs in the next window.
-          if(result.deferred){deferredSlots.push(result.slot);continue;}
+          if(result.deferred){deferredSlots.push(result.slot);return;}
           const index=flow.plan!.tasks.findIndex(task=>collectionKey(task)===result.slot.key);
-          if(index<0)continue;
+          if(index<0)return;
           flow.index=index;flow.taskId=result.slot.taskId;
           const task=flow.plan!.tasks[index];activeAgent=task.agentId;
-          const interrupted=(await savedCalls()).find(item=>item.taskId===result.slot.taskId&&item.status!=='running'&&item.status!=='succeeded');
+          const interrupted=state.invocations.find(item=>item.taskId===result.slot.taskId&&item.status!=='running'&&item.status!=='succeeded');
           // Reserved, but the window ran short before dispatch, so nothing was sent. The slot prepares again with a new task; it is not a tool failure.
           if([result.executed,interrupted].some(item=>item?.status==='failed'&&item.dispatched===false&&item.error?.message===WINDOW_NOT_SENT)){
-            flow.taskId=undefined;run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Waiting for a fresh step window'}:agent);continue;
+            flow.taskId=undefined;run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Waiting for a fresh step window'}:agent);return;
           }
           const executed=interrupted?undefined:result.executed,executionFailure=interrupted?interrupted.error?.message??INTERRUPTED_EXECUTION:result.executionFailure;
           if(!executed||executed.status!=='succeeded'){
             const reason=!executed?executionFailure||'The task could not be executed.':executed.status==='indeterminate'||executed.status==='running'?`The outcome is uncertain${executed.error?.message?` (${executed.error.message})`:''}. The call is not repeated.`:executed.error?.message??'The tool returned a confirmed failure.';
-            await exhaust(task,reason,executed?.id??interrupted?.id);
-            collection=await waveEvidence();
-            continue;
+            failures.push({slot:result.slot,reason,invocationId:executed?.id??interrupted?.id});
+            // Exhaustion reads this step's routing. It starts now, so the reassignment does not wait for it.
+            void boundCatalog(state).catch(()=>undefined);
+            return;
           }
           const invocation=executed,switchedTool=false;
-          collection=await waveEvidence();
-          const prior=collection.filter(item=>item.invocationId!==invocation.id);
+          // A result is checked only against evidence that returned before it: earlier steps' evidence, the results this step
+          // already handled, and base reads that returned first.
+          const prior=collection.filter(item=>item.invocationId!==invocation.id&&!open.has(item.taskId)&&(baseOrder.get(item.id)??0)<result.order);
           const returned=collection.filter(item=>item.invocationId===invocation.id);
           const decisions=returned.map(item=>collectionSearchDecision(prior,item));
           const key=`again:${slotKey(task)}`;
@@ -556,7 +615,82 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:invocation.status==='succeeded'?(disseminated?'Disseminated source extracts from replica collectors.':decision==='search-again'?'New source still required. Failure was not recorded.':'Intelligence collected · validation pending'):'Collection gap recorded; reviewing remaining assignments'}:agent);
             markCollected(task);flow.taskId=undefined;
           }
-        }
+        };
+        const exhaustFailures=async()=>{
+          for(const failed of failures.splice(0)){
+            // A reassignment needs the window. With too little left, the failed slot is handled again in the next step, where a
+            // call it already made returns its saved outcome instead of being sent again.
+            if(remaining()<STEP_MARGIN_MS+DISPATCH_ALLOWANCE_MS){deferredSlots.push(failed.slot);continue;}
+            const index=flow.plan!.tasks.findIndex(task=>collectionKey(task)===failed.slot.key);
+            if(index<0)continue;
+            flow.index=index;flow.taskId=failed.slot.taskId;
+            const task=flow.plan!.tasks[index];activeAgent=task.agentId;
+            await exhaust(task,failed.reason,failed.invocationId);
+          }
+        };
+        // A returned call frees its slot. Every waiting task that admission lets start now, that needs no base read, no
+        // model-written arguments and no exact approval, and whose slot has not already run in this step starts in this step
+        // while the window still gives its call the full 30 seconds. Other tasks wait for the next prepare step.
+        const refill=async(state:RuntimeState)=>{
+          if(remaining()<CALL_BUDGET_MS+DISPATCH_ALLOWANCE_MS+STEP_MARGIN_MS)return;
+          const held=[...open.values(),...deferredSlots,...failures.map(item=>item.slot)];
+          const inFlight=new Set(held.map(slot=>slot.key));
+          const admitted=admitCollectionWave({tasks:flow.plan!.tasks,done:new Set(flow.collectedKeys??[]),inFlight,splitOps:agentId=>recordedSplitOps(run.agents.find(agent=>agent.id===agentId)?.splitOps)});
+          const starts:{task:PlanTask;args:JsonObject}[]=[];
+          for(const index of admitted){
+            const task=flow.plan!.tasks[index],tool=state.tools.find(item=>item.id===task.toolId),assigned=run.agents.find(agent=>agent.id===task.agentId);
+            if(ranSlots.has(slotKey(task))||refused.has(collectionKey(task))||needsBase(task)||!tool||approvalNeeded(state,task)||!assigned?.artifacts||!assigned.toolIds.includes(task.toolId)||!validGrant(state,task.agentId,task.toolId,id)||!credentialReady(state,task.toolId))continue;
+            const args=deterministicArguments(tool.inputSchema,task,missionQuery());
+            if(!args)continue;
+            try{validateArguments(tool.inputSchema,args);}catch{continue;}
+            starts.push({task:structuredClone(task),args:args as JsonObject});
+          }
+          if(!starts.length)return;
+          // The step's progress is saved with these tasks before any of them is sent. Its saved wave holds every call whose
+          // result is not handled yet, then these tasks, so a step that dies runs them again without sending any call twice.
+          // A task the save refuses, or all of them when the save fails, waits for a prepare step.
+          let taskIds:(string|null)[];
+          try{taskIds=await store.conductorRefill(caller,id,record.token,{...flow,wave:held},starts);}catch{for(const start of starts)refused.add(collectionKey(start.task));return;}
+          starts.forEach((start,index)=>{
+            const taskId=taskIds[index];if(!taskId){refused.add(collectionKey(start.task));return;}
+            run.agents=run.agents.map(agent=>agent.id===start.task.agentId?{...agent,status:'Collecting intelligence'}:agent);
+            if(flow.pipeline)flow.startedCollectors=[...new Set([...(flow.startedCollectors??[]),start.task.agentId])];
+            started++;launch({key:collectionKey(start.task),taskId});
+          });
+          run.stages=run.stages.map(item=>item.id==='collecting'?{...item,detail:`Executing ${started} collection ${started===1?'task':'tasks'}.`}:item);
+        };
+        // Results are handled one batch at a time, in the order they returned. One read of the saved calls and one of the
+        // evidence serve every result in a batch. Each batch runs in its own turn, so a receiver's saves never interleave with it.
+        const drain=async()=>{
+          draining=true;
+          try{
+            while(arrived.length&&!stopped){
+              const batch=arrived.splice(0);
+              await turnOn(async()=>{
+                const state=await store.conductorSnapshot(caller);
+                const read=await store.conductorEvidence(caller,id),saved=new Set(read.map(item=>item.id));
+                // Base evidence whose save was refused stays in the collection, so the checkpoint saves it.
+                collection=[...read,...baseEvidence.filter(item=>!saved.has(item.id))];
+                for(const result of batch){await handle(result,state);open.delete(result.slot.taskId);}
+                // Every call the step started has returned, so tool exhaustion can reassign before the freed slots refill.
+                const quiet=!open.size&&failures.length>0;
+                if(quiet)await exhaustFailures();
+                await refill(quiet?await store.conductorSnapshot(caller):state);
+              });
+            }
+          }catch(error){stopped??={error};}
+          finally{draining=false;}
+        };
+        for(const slot of slots)launch(slot);
+        // Every call and base read is waited for, also after a failure, so none is still running when the step saves.
+        for(let seen=0;seen<work.length||draining;){const pending=work.slice(seen);seen=work.length;await Promise.all([...pending,drained]);}
+        await sessions.close();
+        await receiverPrep;
+        // Base evidence saved after the last evidence read stays in the collection the checkpoint saves.
+        const known=new Set(collection.map(item=>item.id));
+        collection=[...collection,...baseEvidence.filter(item=>!known.has(item.id))];
+        if(stopped)throw stopped.error;
+        await exhaustFailures();
         if(deferredSlots.length){flow.wave=deferredSlots;flow.step='collect';}
         else if(!flow.awaitingApproval)nextCollectionStep();
         }

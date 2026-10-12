@@ -33,8 +33,9 @@ import { OWNER_PLAN_AUTHORITY } from './plan-requirements';
 import { recoverableDefinitions, recoverablePlannerPreparation } from './definition-recovery';
 import { digest } from '../runtime/validation';
 import { recoverablePlanningDraft, savedPlannerSpecification } from './planning-recovery';
-import { MAX_RUN_MS, STEP_WINDOW_MS, STEP_WINDOW_RENEWALS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type MissionLifecycleStatus, type StoredRun } from './contracts';
+import { MAX_RUN_MS, STEP_WINDOW_MS, STEP_WINDOW_RENEWALS, runSchema, stages, terminal, concluded, type Caller, type ConductorInput, type ConductorRun, type InteractiveWorkflow, type MissionLifecycleStatus, type MissionPlan, type StoredRun } from './contracts';
 import { MISSION_STEP_LIMIT } from './source-handoff';
+import { collectionKey } from './collection-concurrency';
 export function ownedRun(state:RuntimeState,caller:Caller,id:string) {
   assertCaller(caller);const record=state.conductorRuns?.find(item=>item.run.id===id&&item.caller.subject===caller.subject&&item.caller.appId===caller.appId&&item.caller.baseId===caller.baseId);
   if(!record)throw new RuntimeFailure('permission_denied','The requested mission is unavailable to this caller.',404);return record;
@@ -275,6 +276,41 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         const tool=state.tools.find(item=>item.id===toolId)!;validateArguments(tool.inputSchema,args);
         state.tasks.push({id:taskId,missionId:id,agentId,connectionId:tool.connectionId,toolId,arguments:args,purpose:'collection',writeApproval:null,status:'queued'});record.taskIds.push(taskId);
         return {value:taskId,entityKey:taskId};
+      });
+    },
+    /**
+     * Saves a collection step's progress with the tasks it starts in slots its returned calls freed, before any of them is
+     * sent. Each task is queued as `conductorTask` queues one. The saved workflow is the step's own, with the results it has
+     * handled so far, and its wave holds every call of the step whose result is not handled yet, then the new tasks. A step
+     * that dies runs that wave again: a call already made returns its saved outcome and is not sent twice, and a result
+     * already handled is not handled again. A task this save cannot start, such as one whose tool needs exact approval, gets
+     * no id and is left for a prepare step. Nothing starts once the owner asked to cancel.
+     */
+    async conductorRefill(caller:Caller,id:string,token:string,workflow:InteractiveWorkflow,starts:readonly {task:MissionPlan['tasks'][number];args:JsonObject}[]) {
+      const taskIds=starts.map(()=>randomUUID());
+      return atomic<(string|null)[]>('conductor-refill',state=>{
+        const record=ownedRun(state,caller,id);assertActive(record,token);assertAcceptedPlan(record);
+        if(record.cancellation)return {changed:false,value:starts.map(()=>null)};
+        const saved=record.workflow,next=structuredClone(workflow);
+        if(!saved?.plan||saved.step!=='collect'||!next.plan)throw new RuntimeFailure('permission_denied','Only a collection step starts a task in a freed slot.',409);
+        if(JSON.stringify(next.review?.accepted)!==JSON.stringify(saved.review?.accepted)||saved.review?.accepted&&digest(next.review)!==digest(saved.review))throw new RuntimeFailure('permission_denied','The accepted plan snapshot is immutable.',409);
+        const wave=[...(next.wave??[])];
+        const value:(string|null)[]=starts.map(({task,args},index)=>{
+          const key=collectionKey(task),assigned=record.run.agents.find(item=>item.id===task.agentId),tool=state.tools.find(item=>item.id===task.toolId);
+          if(!next.plan!.tasks.some(item=>collectionKey(item)===key)||!assigned?.artifacts||!assigned.toolIds.includes(task.toolId)||!tool||!validGrant(state,task.agentId,task.toolId,id))return null;
+          if(tool.effect!=='read'&&!gridlockRoutedGrant(record.toolGrants,task.agentId,tool.id,tool.connectionId))return null;
+          try{validateArguments(tool.inputSchema,args);}catch{return null;}
+          const taskId=taskIds[index];
+          state.tasks.push({id:taskId,missionId:id,agentId:task.agentId,connectionId:tool.connectionId,toolId:tool.id,arguments:args,purpose:'collection',writeApproval:null,status:'queued'});record.taskIds.push(taskId);
+          wave.push({key,taskId});
+          return taskId;
+        });
+        const queued=value.filter(Boolean) as string[];
+        if(!queued.length)return {changed:false,value};
+        // A slot's saved base-read marker is never dropped, so its base reads are not sent again.
+        const markers=Object.fromEntries(Object.entries(saved.toolAttempts??{}).filter(([key])=>key.startsWith('base:')));
+        record.workflow={...next,toolAttempts:{...markers,...next.toolAttempts},wave,step:'collect',awaitingApproval:false,commands:saved.commands,activeCommand:saved.activeCommand};
+        return {value,entityKey:queued[0]};
       });
     },
     async conductorRecord(caller:Caller,id:string) { return structuredClone(ownedRun((await journal.head()).state,caller,id)); },
