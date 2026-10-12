@@ -297,3 +297,398 @@ AppSumo License Tier 3. A live limit wins over these numbers.
 - 1 custom domain.
 - JavaScript execution, PDF generation, and unlimited bandwidth are included.
 - Forms: 59. Form responses: 15,000 per month. Mail hooks: 40. Incoming email: 500 per day. Those are not extraction calls.
+
+## World Monitor (`a7` and `a9`)
+
+The repo assigns World Monitor to Entity and record research (`a7`) and Local context (`a9`). It is not a public-page, social, or entity-discovery base. The registered connection is MCP at `https://worldmonitor.app/mcp`. The direct REST host is `https://api.worldmonitor.app`. Auth on the domain services is `X-WorldMonitor-Key` from `WORLDMONITOR_API_KEY` (alias `WORLD_MONITOR_API_KEY`). `X-Api-Key` is an accepted alias. Do not send the user key as a bearer token or in the query string. Do not put a key value in the repo. A browser `wm-session` cookie is not a TraceGrid server credential. OAuth bearer is for MCP (`/api/mcp`), not these REST routes. A valid key is not proof of PRO. PRO-gated routes still need an entitled key or a Pro Clerk bearer. Anonymous reads cover public data only.
+
+Paths are versioned as `/api/<domain>/v<major>/<operation>`, except shipping, which is `/api/v2/shipping/...`. Pin the path. Ignore response fields you do not recognize. A `Link` with `rel="deprecation"` on a current response points at the versioning policy. It is not a retirement notice. A deprecated operation also sends `Deprecation` and `Sunset`. Stop calling it after `Sunset`. A `v1` in the path does not mean the operation is deprecated.
+
+`POST /api/batch/v1/execute` runs up to 20 documented GET operations in one request. Each operation uses the batch credentials and counts against rate limits on its own. Query strings pass through, including `jmespath`. A response over 1 MB for one operation is `response_too_large`. Nested batches are refused.
+
+`CompanyMonitoringService` is published as a contract and is not routed. Those paths do not return a service response. Do not call them.
+
+MCP and REST are different catalogs. A REST route is MCP-exposed only when a tool registry names that exact method and path. These REST routes are not the MCP tool of the same subject: `GET /api/conflict/v1/list-acled-events` (not `get_conflict_events`), `GET /api/cyber/v1/list-cyber-threats`, `GET /api/infrastructure/v1/list-service-statuses`, `GET /api/supply-chain/v1/get-critical-minerals`, `GET /api/research/v1/list-arxiv-papers`, `GET /api/research/v1/list-trending-repos`, `GET /api/research/v1/list-hackernews-items`, `GET /api/aviation/v1/list-airport-delays`, and `GET /api/aviation/v1/get-flight-status`.
+
+`GET /api/displacement/v1/get-displacement-summary` reads the current snapshot only. Omit `year` or use `0` for the latest data. `summary.year` is the data year and can precede the calendar year. An explicit year must be an integer from 1951 through the current year. An invalid year is `400` before a cache read. A year is available only when it matches the seed's data year. This is not a historical archive. A missing, unreadable, or nonmatching snapshot returns `dataAvailable` false, `fetchedAt` 0, and an empty summary, with caching disabled. The call does not fetch UNHCR.
+
+`GET /api/conflict/v1/list-acled-events` reads the snapshot only and does not fetch ACLED on demand. The producer targets the latest 30 days. Country and date filters cannot retrieve history outside that snapshot. Omit `country`, `start`, and `end` for the full geographic snapshot. Filter by ISO alpha-2 or country name. Non-default queries use inclusive Unix-millisecond bounds. An unset start defaults to midnight UTC 30 days ago. An unset end defaults to now. `page_size` and `cursor` are accepted no-ops. Rows without valid coordinates are omitted. A missing or unreadable seed returns `events` empty with caching disabled. An empty result does not mean no conflict occurred. A credentialless direct call is rejected.
+
+### aviation
+
+- `GET /api/aviation/v1/list-airport-delays`. ListAirportDelays retrieves current airport delay alerts.
+- `GET /api/aviation/v1/get-airport-ops-summary`. GetAirportOpsSummary returns watched-airport operational health, including delay percentages, average delay minutes, cancellation rates and closure status.
+- `GET /api/aviation/v1/list-airport-flights`. ListAirportFlights returns recent arrivals and departures with direction and limit filters, status and carrier. PRO-gated. Requires an active Pro subscription.
+- `GET /api/aviation/v1/get-carrier-ops`. GetCarrierOps returns delay and cancellation metrics grouped by carrier. PRO-gated. Requires an active Pro subscription.
+- `GET /api/aviation/v1/get-flight-status`. GetFlightStatus looks up the current status of a specific flight. PRO-gated. Requires an active Pro subscription.
+- `GET /api/aviation/v1/track-aircraft`. Track an aircraft by ICAO24 hex or callsign within map bounds, returning position observations, altitude, speed, source and update time for flight monitoring.
+- `GET /api/aviation/v1/get-youtube-live-stream-info` (deprecated). GetYoutubeLiveStreamInfo names a YouTube video (title and channel name) through YouTube oEmbed. Channel live detection is retired: a channel-only query returns error "channel_live_detection_retired", and the channel, is_live and hls_url fields are deprecated.
+- `GET /api/aviation/v1/search-flight-prices`. Search per-person flight price offers by route, dates and cabin, with indicative-price and provider status. PRO-gated. Requires an active Pro subscription.
+- `GET /api/aviation/v1/list-aviation-news`. ListAviationNews retrieves filtered aviation news articles.
+- `GET /api/aviation/v1/search-google-flights`. Search Google Flights itineraries by route and dates, with cabin, stops, airline and passenger filters, returning flight legs, duration and availability status.
+- `GET /api/aviation/v1/search-google-dates`. SearchGoogleDates finds the cheapest travel dates across a flexible date range via Google Flights.
+
+### batch
+
+- `POST /api/batch/v1/execute`. ExecuteBatch runs a bulk batch of up to 20 read (GET) operations concurrently in one round trip and returns per-operation statuses and bodies. Use it instead of looping single calls when acting on many items; add a per-operation ?jmespath= projection to keep each body small.
+
+### climate
+
+- `GET /api/climate/v1/list-climate-anomalies`. ListClimateAnomalies retrieves temperature and precipitation anomalies from ERA5 data.
+- `GET /api/climate/v1/list-climate-disasters`. ListClimateDisasters retrieves climate-relevant disaster events from seeded data.
+- `GET /api/climate/v1/get-co2-monitoring`. GetCo2Monitoring retrieves seeded NOAA greenhouse gas monitoring data.
+- `GET /api/climate/v1/get-ocean-ice-data`. GetOceanIceData retrieves seeded Arctic sea ice, sea level, and ocean heat indicators.
+- `GET /api/climate/v1/list-air-quality-data`. ListAirQualityData retrieves recent PM2.5 station data from the shared air-quality seed.
+- `GET /api/climate/v1/list-climate-news`. ListClimateNews retrieves latest climate/environment intelligence headlines from seeded RSS feeds. Empty items with fetched_at=0 or data_available=false means the seed snapshot is unavailable/degraded, not that there are confirmed zero headlines.
+
+### company-monitoring
+
+Not routed. Listed so the paths are not guessed into a live call.
+
+- `POST /api/company-monitoring/v1/create-monitored-company`. Creates an account-scoped monitored-company record. Requires company_monitoring:write; runtime remains disabled until dependency #6003 passes.
+- `POST /api/company-monitoring/v1/update-monitored-company`. Applies a bounded patch to an account-scoped monitored-company record. Requires company_monitoring:write; runtime remains disabled until dependency #6003 passes.
+- `POST /api/company-monitoring/v1/set-monitored-company-state`. Transitions an account-scoped monitored company between active, paused, and removed states. Requires company_monitoring:write; runtime remains disabled until dependency #6003 passes.
+- `POST /api/company-monitoring/v1/import-monitored-company-batch`. Imports up to 100 normalized account-scoped company rows with deterministic per-row outcomes. Requires company_monitoring:write; runtime remains disabled until dependency #6003 passes.
+- `GET /api/company-monitoring/v1/list-monitored-companies`. Lists account-scoped monitored companies at a signed snapshot boundary. Requires company_monitoring:read; runtime remains disabled until dependency #6003 passes.
+- `GET /api/company-monitoring/v1/list-company-event-impacts`. Lists account-scoped material impacts with independent direction, confidence, and lifecycle fields. Requires company_monitoring:read; runtime remains disabled until dependency #6003 passes.
+- `GET /api/company-monitoring/v1/list-company-event-changes`. Polls account-scoped material-impact changes from a signed opaque cursor. Requires company_monitoring:read; runtime remains disabled until dependency #6003 passes.
+- `GET /api/company-monitoring/v1/get-company-material-event`. Returns one account-scoped material event, its impact, and bounded evidence references. Requires company_monitoring:read; runtime remains disabled until dependency #6003 passes.
+- `GET /api/company-monitoring/v1/get-company-coverage`. Returns the current coverage state for one account-scoped monitored company. Requires company_monitoring:read; runtime remains disabled until dependency #6003 passes.
+- `GET /api/company-monitoring/v1/get-company-monitoring-status`. Returns account-scoped limits, snapshot generation, access state, and independent feature flags. Requires company_monitoring:read; runtime remains disabled until dependency #6003 passes.
+
+### conflict
+
+- `GET /api/conflict/v1/list-acled-events`. ListAcledEvents retrieves ACLED armed-conflict events with country, location, actors, event type and fatalities, filterable by country and inclusive time range.
+- `GET /api/conflict/v1/list-ucdp-events`. Browse cached, georeferenced UCDP violence events with optional country filtering, event dates and fatality estimates for country-level conflict data analysis.
+- `GET /api/conflict/v1/get-humanitarian-summary`. Retrieve a cached HAPI conflict summary for a country, with event counts, fatalities, demonstrations, reference period and update time for humanitarian context.
+- `GET /api/conflict/v1/list-iran-events`. ListIranEvents is disabled by default; enable IRAN_EVENTS_ENABLED to return cached LiveUAMap Iran conflict records, otherwise an empty list with scrapedAt zero.
+- `POST /api/conflict/v1/get-humanitarian-summary-batch`. Retrieve humanitarian summaries for multiple countries in one request, with country indicators and requested versus fetched counts for coverage comparison.
+
+### consumer-prices
+
+- `GET /api/consumer-prices/v1/get-consumer-price-overview`. GetConsumerPriceOverview retrieves headline basket indices and coverage metrics.
+- `GET /api/consumer-prices/v1/get-consumer-price-basket-series`. Retrieve consumer price basket index history by market, basket and date range, with dated observations, currency and snapshot time for price trend analysis.
+- `GET /api/consumer-prices/v1/list-consumer-price-categories`. ListConsumerPriceCategories retrieves category summaries with sparklines.
+- `GET /api/consumer-prices/v1/list-consumer-price-movers`. ListConsumerPriceMovers retrieves the largest upward and downward item price moves.
+- `GET /api/consumer-prices/v1/list-retailer-price-spreads`. ListRetailerPriceSpreads retrieves cheapest-basket comparisons across retailers.
+- `GET /api/consumer-prices/v1/get-consumer-price-freshness`. GetConsumerPriceFreshness retrieves feed freshness and coverage health per retailer.
+
+### cyber
+
+- `GET /api/cyber/v1/list-cyber-threats`. Browse cached cyber threat indicators by type, source and minimum severity, with cursor pagination and indicator details for threat intelligence investigation.
+
+### displacement
+
+- `GET /api/displacement/v1/get-displacement-summary`. GetDisplacementSummary retrieves global refugee and IDP statistics from UNHCR. Empty/absent summary with fetched_at=0 or data_available=false means the snapshot is unavailable/degraded, not that global displacement is zero.
+- `GET /api/displacement/v1/get-internal-displacement`. IDPs by region from IOM DTM, latest survey round per operation.
+- `GET /api/displacement/v1/get-population-exposure`. GetPopulationExposure returns country population data or estimates population within a radius.
+
+### economic
+
+- `GET /api/economic/v1/get-fred-series`. Retrieve a Federal Reserve Economic Data series by ID, with an observation limit, dated values, title, units and frequency for economic time-series analysis.
+- `GET /api/economic/v1/list-world-bank-indicators`. Retrieve World Bank development indicators with country filters, country names, indicator codes and annual values for economic and development data analysis.
+- `GET /api/economic/v1/get-energy-prices`. Retrieve current EIA energy commodity prices for selected commodities, with names, units, price changes and observation times for energy market monitoring.
+- `GET /api/economic/v1/get-macro-signals`. Review seven macro signals with bullish counts and BUY, CASH or UNKNOWN verdicts; unavailable cached data returns UNKNOWN to keep missing evidence explicit.
+- `GET /api/economic/v1/get-china-macro-snapshot`. GetChinaMacroSnapshot reads the normalized China macro and official release calendar seeds. It never fans out to upstream providers on a cache miss.
+- `GET /api/economic/v1/get-china-activity-nowcast`. GetChinaActivityNowcast compares the revision-aware official macro pulse with reviewed proxy families using a deterministic, no-lookahead method.
+- `GET /api/economic/v1/get-energy-capacity`. Retrieve cached EIA installed capacity series by energy source, with annual megawatt values for comparing available solar, wind and coal generation capacity.
+- `GET /api/economic/v1/get-bis-policy-rates`. Retrieve BIS central bank policy rates with country, central bank, observation date and previous rate for comparing monetary policy across available countries.
+- `GET /api/economic/v1/get-bis-exchange-rates`. GetBisExchangeRates retrieves effective exchange rates from BIS.
+- `GET /api/economic/v1/get-bis-credit`. GetBisCredit retrieves credit-to-GDP ratio data from BIS.
+- `POST /api/economic/v1/get-fred-series-batch`. Retrieve multiple Federal Reserve Economic Data series in one request, with dated observations and series metadata, plus requested and fetched result counts.
+- `GET /api/economic/v1/list-grocery-basket-prices`. ListGroceryBasketPrices retrieves grocery basket price comparison across 24 countries worldwide.
+- `GET /api/economic/v1/list-bigmac-prices`. ListBigMacPrices retrieves Big Mac Index prices across Middle East countries.
+- `GET /api/economic/v1/get-national-debt`. GetNationalDebt retrieves national debt clock data for all countries. PRO-gated. Requires an active Pro subscription.
+- `GET /api/economic/v1/list-fuel-prices`. ListFuelPrices retrieves retail gasoline and diesel prices across 30+ countries.
+- `GET /api/economic/v1/get-bls-series`. GetBlsSeries retrieves BLS-only series not available on FRED (CES, LAUMT, CIU).
+- `GET /api/economic/v1/get-economic-calendar`. GetEconomicCalendar retrieves upcoming major economic events (FOMC, CPI, NFP, etc).
+- `GET /api/economic/v1/get-crude-inventories`. GetCrudeInventories retrieves the 8 most recent weeks of US crude oil stockpile data from EIA (WCRSTUS1).
+- `GET /api/economic/v1/get-nat-gas-storage`. GetNatGasStorage retrieves the 8 most recent weeks of US natural gas working gas storage from EIA (NW2_EPG0_SWO_R48_BCF).
+- `GET /api/economic/v1/get-ecb-fx-rates`. Retrieve daily ECB reference exchange rates for the euro against major currencies, with one-day changes, dates and availability status for currency analysis.
+- `GET /api/economic/v1/get-eurostat-country-data`. GetEurostatCountryData retrieves per-country CPI, unemployment, and GDP growth for 10 EU member states.
+- `GET /api/economic/v1/get-eu-gas-storage`. GetEuGasStorage retrieves EU aggregate natural gas storage fill % from GIE AGSI+.
+- `GET /api/economic/v1/get-eu-yield-curve`. GetEuYieldCurve retrieves the ECB Euro Area AAA sovereign yield curve (Svensson model spot rates).
+- `GET /api/economic/v1/get-eu-fsi`. GetEuFsi retrieves the ECB CISS (Composite Indicator of Systemic Stress) for the Euro area.
+- `GET /api/economic/v1/get-economic-stress`. Review the Economic Stress Index from six FRED series, with its 0-100 composite score, component readings, missing-data flags and snapshot time for context.
+- `GET /api/economic/v1/get-fao-food-price-index`. GetFaoFoodPriceIndex retrieves the FAO Food Price Index for the past 12 months.
+- `GET /api/economic/v1/get-oil-stocks-analysis`. GetOilStocksAnalysis retrieves the IEA oil stocks days-of-cover ranking and regional summary.
+- `GET /api/economic/v1/get-oil-inventories`. GetOilInventories returns recent oil-inventory series: US crude weeks, the SPR snapshot, natural-gas weeks, EU gas storage, and IEA stocks.
+- `GET /api/economic/v1/get-energy-crisis-policies`. GetEnergyCrisisPolicies retrieves government policy responses to the 2026 energy crisis from the IEA tracker.
+- `GET /api/economic/v1/list-global-tenders`. ListGlobalTenders returns the Pro-gated, paginated, seed-backed canonical procurement feed. Requires entitlement tier >= 1.
+- `GET /api/economic/v1/get-us-cpi-monthly`. GetUsCpiMonthly returns seasonally adjusted US CPI-U for headline, core, food, energy, shelter, and services. Month-over-month and year-over-year changes are computed from that index. history=false is the latest month. history=true is every month from 1947.
+- `GET /api/economic/v1/get-us-treasury-par-yield-curve`. GetUsTreasuryParYieldCurve returns the daily Treasury par yield curve, 1-month through 30-year. A missing tenor was not published that day. history=false is the latest business day. history=true is every business day since 1990.
+- `GET /api/economic/v1/get-us-interest-rates`. GetUsInterestRates returns the effective federal funds rate, target range, H.15 Treasury yields, and SOFR. history=false is the latest point of each series. history=true is the full history. This is not the Treasury par curve.
+- `GET /api/economic/v1/get-world-cpi-monthly`. GetWorldCpiMonthly returns one national CPI series per country, worldwide. The per-country source is chosen by precedence (national overlay, then HICP for Europe, then IMF, then OECD) with a staleness fall-through, so each row carries its source, frequency and index base. Month-over-month and year-o…
+- `GET /api/economic/v1/get-government-yield-curve`. GetGovernmentYieldCurve returns one sovereign market's daily yield curve from its official national publisher, or the OECD monthly 10Y benchmark when no daily curve is covered. Yields keep their publisher's measure and are never converted.
+
+### forecast
+
+- `GET /api/forecast/v1/get-forecasts`. GetForecasts returns the latest generated probabilistic forecasts; the degraded flag distinguishes a backend outage from a healthy empty set.
+- `GET /api/forecast/v1/get-forecast-scorecard`. GetForecastScorecard returns the latest forecast resolution scorecard; degraded distinguishes a backend outage from a healthy empty scorecard.
+- `GET /api/forecast/v1/get-simulation-package`. GetSimulationPackage returns the latest forecast simulation package; the response note is populated when a supplied runId does not match the returned package.
+- `GET /api/forecast/v1/get-simulation-outcome`. GetSimulationOutcome returns the latest forecast simulation outcome, refreshed about hourly. The response note is set when a supplied runId does not match.
+- `POST /api/forecast/v1/trigger-simulation`. TriggerSimulation enqueues a simulation run for the current package outside the hourly cycle. PRO-gated. Poll GetSimulationOutcome with the returned runId. Requires entitlement tier >= 1.
+
+### giving
+
+- `GET /api/giving/v1/get-giving-summary`. GetGivingSummary retrieves published-claim platform projections, a verified tracked-platform annualized flow estimate, and claim-level provenance. Compatibility index/trend fields are explicitly marked unavailable. Empty/absent summary with fetched_at=0 or data_available=false means the snapshot…
+
+### health
+
+- `GET /api/health/v1/list-disease-outbreaks`. ListDiseaseOutbreaks returns recent WHO/ProMED disease outbreak alerts.
+- `GET /api/health/v1/list-air-quality-alerts`. ListAirQualityAlerts returns recent PM2.5 stations with AQI-derived health risk.
+
+### imagery
+
+- `GET /api/imagery/v1/search-imagery`. SearchImagery searches satellite imagery scenes by bounding box, datetime range, and source, returning matching scenes and a total-results count.
+
+### infrastructure
+
+- `GET /api/infrastructure/v1/list-internet-outages`. ListInternetOutages retrieves detected internet outages from Cloudflare Radar.
+- `GET /api/infrastructure/v1/list-service-statuses`. ListServiceStatuses retrieves operational status of monitored external services.
+- `GET /api/infrastructure/v1/get-temporal-baseline`. GetTemporalBaseline retrieves historical baseline data for a specific signal.
+- `GET /api/infrastructure/v1/get-ip-geo`. GetIpGeo retrieves geographic information based on the caller's IP address.
+- `GET /api/infrastructure/v1/reverse-geocode`. ReverseGeocode resolves geographic coordinates to a postal address/country.
+- `GET /api/infrastructure/v1/get-bootstrap-data`. GetBootstrapData fetches multiple data points from the system cache in a single call.
+- `POST /api/infrastructure/v1/record-baseline-snapshot` (deprecated). RecordBaselineSnapshot is deprecated and DISABLED. Client-supplied shared baseline writes are rejected.
+- `GET /api/infrastructure/v1/get-cable-health`. GetCableHealth computes health status for submarine cables from NGA maritime warning signals.
+- `GET /api/infrastructure/v1/list-temporal-anomalies`. ListTemporalAnomalies returns computed news and satellite-fire anomalies with scores, observed values, baselines, tracked signal types, and computation time.
+- `GET /api/infrastructure/v1/list-internet-ddos-attacks`. ListInternetDdosAttacks retrieves L3/L4 DDoS attack summaries from Cloudflare Radar.
+- `GET /api/infrastructure/v1/list-internet-traffic-anomalies`. ListInternetTrafficAnomalies retrieves traffic anomaly events from Cloudflare Radar.
+
+### intelligence
+
+- `GET /api/intelligence/v1/get-risk-scores`. Retrieve composite country risk scores and strategic assessments by region, with component contributions and advisory context for geopolitical risk monitoring.
+- `GET /api/intelligence/v1/get-pizzint-status`. GetPizzintStatus retrieves Pentagon Pizza Index and GDELT tension data.
+- `GET /api/intelligence/v1/classify-event`. ClassifyEvent analyzes a news event using AI models. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/intelligence/v1/get-country-risk`. GetCountryRisk retrieves composite risk intelligence for a specific country.
+- `GET /api/intelligence/v1/get-country-intel-brief`. GetCountryIntelBrief generates a strategic brief for a specific country. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/intelligence/v1/get-country-coverage`. GetCountryCoverage returns the country panel's visible coverage timeline: clustered news incidents reconciled against first-party structured records, with per-producer freshness so an empty list is never silent. PRO-gated. Requires an active Pro subscription.
+- `GET /api/intelligence/v1/search-gdelt-documents`. SearchGdeltDocuments searches the GDELT GKG API for relevant documentation.
+- `POST /api/intelligence/v1/deduct-situation`. DeductSituation performs broad situational analysis using LLMs. PRO-gated. Requires an active Pro subscription.
+- `GET /api/intelligence/v1/list-satellites`. ListSatellites retrieves current orbital positions and metadata.
+- `GET /api/intelligence/v1/list-gps-interference`. ListGpsInterference retrieves detected GPS/GNSS interference data (jamming).
+- `GET /api/intelligence/v1/list-oref-alerts`. ListOrefAlerts retrieves Israeli Home Front Command alerts (Red Alerts).
+- `GET /api/intelligence/v1/list-telegram-feed`. ListTelegramFeed retrieves real-time OSINT messages from monitored Telegram channels.
+- `GET /api/intelligence/v1/list-x-feed`. ListXFeed retrieves curated public news-account posts from monitored X accounts. Returns permalink plus derived facts only — post text is R4.
+- `GET /api/intelligence/v1/get-company-enrichment` (deprecated). GetCompanyEnrichment aggregates a per-company intelligence composite: SEC EDGAR identity and recent filings (via authoritative ticker-to-CIK resolution), market profile and earnings surprises from Finnhub, and recent news mentions.
+- `GET /api/intelligence/v1/list-company-signals` (deprecated). ListCompanySignals discovers classified intelligence signals for a company from authoritative sources: SEC 8-K material events and recent news mentions, with per-type summary rollups. Fiscal period ends are not used as event timestamps.
+- `GET /api/intelligence/v1/search-sec-filings`. SearchSecFilings runs a full-text search over SEC EDGAR filings with optional form-type and date-range filters.
+- `GET /api/intelligence/v1/list-material-events`. ListMaterialEvents returns the pre-seeded stream of recent SEC 8-K material-event filings (M&A, executive changes, restatements, bankruptcies) across all filers.
+- `GET /api/intelligence/v1/get-country-facts`. GetCountryFacts retrieves factual country data from Wikidata and Wikipedia.
+- `GET /api/intelligence/v1/list-security-advisories`. ListSecurityAdvisories retrieves pre-seeded travel and health advisories.
+- `GET /api/intelligence/v1/get-gdelt-topic-timeline`. GetGdeltTopicTimeline retrieves tone and volume timelines for a GDELT intel topic.
+- `GET /api/intelligence/v1/list-cross-source-signals`. ListCrossSourceSignals returns cross-domain signals ranked by severity with composite escalation detection.
+- `GET /api/intelligence/v1/list-market-implications`. ListMarketImplications returns AI-generated trade-implication cards from live world state. PRO-gated. Requires an active Pro subscription.
+- `GET /api/intelligence/v1/list-wsb-tickers`. Premium Reddit ticker feed. PRO-gated. Requires an active Pro subscription.
+- `GET /api/intelligence/v1/get-social-velocity`. GetSocialVelocity returns trending Reddit posts from r/worldnews and r/geopolitics ranked by velocity.
+- `GET /api/intelligence/v1/get-country-energy-profile`. GetCountryEnergyProfile aggregates Phase 1/2/2.5 energy data per country.
+- `GET /api/intelligence/v1/compute-energy-shock`. ComputeEnergyShockScenario computes on-demand product supply shock for a given country + chokepoint.
+- `GET /api/intelligence/v1/get-country-port-activity`. GetCountryPortActivity returns port-level tanker traffic and trade volumes for a country.
+- `GET /api/intelligence/v1/get-china-decision-signals`. GetChinaDecisionSignals composes the six launched China decision-parity domains into one bounded provenance-preserving public snapshot.
+- `GET /api/intelligence/v1/get-regional-snapshot`. GetRegionalSnapshot returns the latest RegionalSnapshot for a region, refreshed every 6h. Premium-gated. PRO-gated. Requires an active Pro subscription.
+- `GET /api/intelligence/v1/get-regime-history`. GetRegimeHistory returns the region's regime transition log newest-first. Entries are append-only from the seed writer, recorded only when diffRegionalSnapshot reports regime_changed. Premium-gated. PRO-gated. Requires an active Pro subscription.
+- `GET /api/intelligence/v1/get-regional-brief`. GetRegionalBrief returns the latest weekly intelligence brief for a region. Written by scripts/seed-regional-briefs.mjs on a weekly cron. Premium-gated. PRO-gated. Requires an active Pro subscription.
+- `POST /api/intelligence/v1/search-intel-history`. SearchIntelHistory searches stored historical intelligence events by semantic similarity to a free-text query. Each cache miss costs one embeddings call, so the route has its own fail-closed rate policy. Premium-gated. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/intelligence/v1/get-intel-timeline`. GetIntelTimeline returns the durable historical intelligence store newest-first for one domain and/or country. Pure index read — no embedding, no ranking. Premium-gated. PRO-gated. Requires entitlement tier >= 1.
+- `POST /api/intelligence/v1/get-similar-events`. GetSimilarEvents returns historical precedents for a described situation. Same vector search as SearchIntelHistory over a longer free-text input, so it is likewise embeddings-backed and rate-policied. Premium-gated. PRO-gated. Requires entitlement tier >= 1.
+
+### leads
+
+- `POST /api/leads/v1/submit-contact`. SubmitContact stores an enterprise contact submission in Convex and emails ops. Turnstile-gated. Missing or invalid Cloudflare Turnstile token returns 403 Bot verification failed.
+- `POST /api/leads/v1/register-interest`. RegisterInterest adds an email to the Pro waitlist and sends a confirmation email. Turnstile-gated (desktop sources authenticate a bypass with a shared-secret HMAC instead). A failed Cloudflare Turnstile check returns 403 Bot verification failed; a desktop-source request with a missing or invalid HM…
+
+### maritime
+
+- `GET /api/maritime/v1/get-vessel-snapshot`. GetVesselSnapshot retrieves a point-in-time view of AIS vessel traffic and disruptions. Empty/absent snapshot with fetched_at=0 or data_available=false means the relay snapshot is unavailable/degraded, not that traffic is confirmed absent.
+- `GET /api/maritime/v1/list-navigational-warnings`. ListNavigationalWarnings retrieves active NGA maritime safety warnings with issue times, affected areas, source authority, area filtering and full warning text.
+
+### market
+
+- `GET /api/market/v1/list-market-quotes`. Retrieve stock and index quotes for requested symbols, with prices, price changes, display names, sparklines and snapshot metadata for market monitoring.
+- `GET /api/market/v1/list-crypto-quotes`. ListCryptoQuotes retrieves cryptocurrency quotes from CoinGecko.
+- `GET /api/market/v1/list-commodity-quotes`. ListCommodityQuotes retrieves commodity price quotes. Reads the seeded commodity snapshot; only symbols in the configured commodity set (shared/commodities.json) are supported.
+- `GET /api/market/v1/get-physical-premiums`. GetPhysicalPremiums compares SGE gold/silver benchmark prints with the existing COMEX futures snapshot and returns every conversion input. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/market/v1/get-physical-divergence-index`. GetPhysicalDivergenceIndex classifies current physical premiums against their bounded trailing histories and returns an all-metal stress composite. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/market/v1/get-sector-summary`. GetSectorSummary retrieves market sector performance data from Finnhub.
+- `GET /api/market/v1/list-stablecoin-markets`. ListStablecoinMarkets retrieves stablecoin peg health and market data from CoinGecko.
+- `GET /api/market/v1/list-etf-flows`. ListEtfFlows retrieves BTC spot ETF flow estimates from Yahoo Finance.
+- `GET /api/market/v1/get-country-stock-index`. GetCountryStockIndex retrieves the primary stock index for a country from Yahoo Finance.
+- `GET /api/market/v1/get-price-history`. GetPriceHistory retrieves dated daily closes for up to four tracked symbols from Yahoo Finance.
+- `GET /api/market/v1/list-gulf-quotes`. ListGulfQuotes retrieves Gulf region market quotes (indices, currencies, oil).
+- `GET /api/market/v1/analyze-stock`. AnalyzeStock retrieves a premium stock analysis report with technicals, news, and AI synthesis. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/market/v1/get-stock-analysis-history`. GetStockAnalysisHistory retrieves shared premium stock analysis history from the backend store. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/market/v1/backtest-stock`. BacktestStock replays the technical-only stock signal over recent price history. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/market/v1/list-stored-stock-backtests`. ListStoredStockBacktests retrieves stored premium backtest snapshots from the backend store. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/market/v1/list-crypto-sectors`. ListCryptoSectors retrieves crypto sector performance averages.
+- `GET /api/market/v1/list-defi-tokens`. ListDefiTokens retrieves DeFi token prices and changes.
+- `GET /api/market/v1/list-ai-tokens`. ListAiTokens retrieves AI-focused crypto token prices and changes.
+- `GET /api/market/v1/list-other-tokens`. ListOtherTokens retrieves other/trending crypto token prices and changes.
+- `GET /api/market/v1/get-fear-greed-index`. Review the composite Fear & Greed sentiment index with available survey, market breadth and component inputs, including degraded-data flags for market context.
+- `GET /api/market/v1/list-earnings-calendar`. ListEarningsCalendar retrieves upcoming and recent earnings releases.
+- `GET /api/market/v1/get-cot-positioning`. GetCotPositioning retrieves CFTC COT institutional positioning data.
+- `GET /api/market/v1/get-insider-transactions`. GetInsiderTransactions retrieves SEC insider buy/sell activity from Finnhub. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/market/v1/get-market-breadth-history`. Review historical S&P 500 market breadth, including the percentage of stocks above 20, 50 and 200-day moving averages, with current readings and dated history.
+- `GET /api/market/v1/get-gold-intelligence`. GetGoldIntelligence retrieves gold pricing, cross-currency XAU, ratios, and CFTC positioning.
+- `GET /api/market/v1/get-hyperliquid-flow`. GetHyperliquidFlow retrieves Hyperliquid perp positioning flow (funding/OI/basis composite scores).
+
+### military
+
+- `GET /api/military/v1/list-military-flights`. ListMilitaryFlights returns paginated military aircraft observations within a bounding box, including callsign, position, altitude, operator, and source fields.
+- `GET /api/military/v1/get-theater-posture`. Retrieve military posture assessments for all cached theaters, including posture levels, active flights, operations and assessment times in regional monitoring.
+- `GET /api/military/v1/get-aircraft-details`. Retrieve Wingbits aircraft enrichment by ICAO24 hex, including available aircraft type and build details. PRO-gated. Requires an active Pro subscription.
+- `POST /api/military/v1/get-aircraft-details-batch`. Retrieve Wingbits enrichment for multiple ICAO24 aircraft identifiers in one request, with aircraft details and requested versus fetched result counts.
+- `GET /api/military/v1/get-wingbits-status`. Check whether Wingbits aircraft enrichment is configured for World Monitor, using the configuration flag before requesting aircraft details or batch enrichment.
+- `GET /api/military/v1/get-usni-fleet-report`. Retrieve the latest parsed USNI Fleet Tracker report, with article date, source link, fleet summary and cache status for understanding published naval activity.
+- `GET /api/military/v1/list-military-bases`. Explore military bases by country, type, map bounds and zoom level, with base details and server-side clusters for geographic military infrastructure analysis.
+- `GET /api/military/v1/get-wingbits-live-flight`. GetWingbitsLiveFlight retrieves real-time position data from the Wingbits ECS network for a single aircraft.
+- `GET /api/military/v1/list-defense-patents`. ListDefensePatents retrieves recent defense/dual-use patent filings from the USPTO Open Data Portal.
+- `GET /api/military/v1/get-defense-industrial-base`. GetDefenseIndustrialBase returns annual military capacity and five-year arms-supplier dependency aggregates for one country. PRO-gated. Requires entitlement tier >= 1.
+
+### natural
+
+- `GET /api/natural/v1/list-natural-events`. ListNaturalEvents retrieves seeded EONET/GDACS/NHC/HKO natural events. Empty events with fetched_at=0 or data_available=false means the seed snapshot is unavailable/degraded, not that there are confirmed zero events.
+
+### news
+
+- `POST /api/news/v1/summarize-article`. Generate an article summary with language-model provider selection and fallback support, returning the chosen provider, model and reported processing errors.
+- `GET /api/news/v1/summarize-article-cache`. GetSummarizeArticleCache looks up a cached summary by deterministic key (CDN-cacheable GET).
+- `GET /api/news/v1/list-feed-digest`. ListFeedDigest returns a pre-aggregated digest of all RSS feeds for a site variant.
+- `GET /api/news/v1/list-country-headlines`. ListCountryHeadlines reads fresh country reporting from existing RSS caches without fetching publishers or applying dashboard category caps.
+
+### positive-events
+
+- `GET /api/positive-events/v1/list-positive-geo-events`. ListPositiveGeoEvents retrieves geocoded positive news events from GDELT GEO API.
+
+### prediction
+
+- `GET /api/prediction/v1/list-prediction-markets`. ListPredictionMarkets retrieves active prediction markets from seeded market snapshots. Empty markets with fetched_at=0 or data_available=false means the seed snapshot is unavailable/degraded, not that there are confirmed zero markets.
+
+### radiation
+
+- `GET /api/radiation/v1/list-radiation-observations`. ListRadiationObservations retrieves normalized EPA RadNet and Safecast readings. Empty observations with fetched_at=0 or data_available=false means the seed snapshot is unavailable/degraded, not that radiation readings are confirmed absent.
+
+### research
+
+- `GET /api/research/v1/list-arxiv-papers`. ListArxivPapers retrieves recent papers from arXiv.
+- `GET /api/research/v1/list-trending-repos`. ListTrendingRepos retrieves trending repositories from GitHub.
+- `GET /api/research/v1/list-hackernews-items`. ListHackernewsItems retrieves top stories from Hacker News.
+- `GET /api/research/v1/list-tech-events`. Find technology events from Techmeme, dev.events and curated sources, filtering by type, map availability, result limit and upcoming days for event discovery.
+
+### resilience
+
+- `GET /api/resilience/v1/get-resilience-score`. PRO-gated. Requires an active Pro subscription.
+- `GET /api/resilience/v1/get-resilience-indicators`. GetResilienceIndicators explains one country's score at indicator level. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/resilience/v1/get-food-stocks`. Returns seeded PSD cereal balances with FAOSTAT gap fill. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/resilience/v1/get-demographics-capability`. GetDemographicsCapability returns age, education and industrial-workforce observations for one country. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/resilience/v1/get-resilience-ranking`. Retrieve country structural resilience rankings with coverage, confidence and snapshot metadata for comparison. PRO-gated. Requires an active Pro subscription.
+- `GET /api/resilience/v1/get-runtime-manifest`. GetResilienceRuntimeManifest returns the public resilience-scoring runtime manifest: manifest version, generation timestamp, active formula tag, cache state, construct versions, and interval availability.
+
+### safety
+
+- `GET /api/safety/v1/get-toronto-safety`. Explore one Toronto Police Service dataset with area, offence and year filters, plus source attribution, data semantics and freshness for local safety analysis.
+
+### sanctions
+
+- `GET /api/sanctions/v1/list-sanctions-pressure`. ListSanctionsPressure retrieves normalized OFAC designation summaries and recent additions. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/sanctions/v1/lookup-sanction-entity`. LookupSanctionEntity searches the OFAC entity index by name, vessel, or aircraft.
+
+### scenario
+
+- `POST /api/scenario/v1/run-scenario`. RunScenario enqueues a scenario job on scenario-queue:pending. PRO-gated. Async job pattern: a successful enqueue returns HTTP 202 Accepted with a Location header pointing at GetScenarioStatus; poll it (or the statusUrl body field) with the returned jobId until status is "done" or "failed". The…
+- `GET /api/scenario/v1/get-scenario-status`. GetScenarioStatus polls a single job's result. PRO-gated. Returns status="pending" when no result key exists, mirroring the worker's lifecycle state once the key is written. Requires entitlement tier >= 1.
+- `GET /api/scenario/v1/list-scenario-templates`. ListScenarioTemplates returns the catalog of pre-defined scenarios. Not PRO-gated — used by documented public API consumers.
+
+### scorecard
+
+- `GET /api/scorecard/v1/get-five-factor-scorecard`. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/scorecard/v1/list-five-factor-scorecards`. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/scorecard/v1/get-bloc-scorecard`. PRO-gated. Requires entitlement tier >= 1.
+
+### seismology
+
+- `GET /api/seismology/v1/list-earthquakes`. ListEarthquakes retrieves recent earthquakes from USGS and Earthquakes Canada (NRCan).
+
+### v2/shipping
+
+- `GET /api/v2/shipping/route-intelligence`. RouteIntelligence scores a country-pair trade route for chokepoint exposure and current disruption risk. Partner-facing; wire shape is byte-compatible with the pre-migration JSON response documented at docs/api-shipping-v2.mdx. Empty exposure/bypass arrays with empty fetched_at mean the route sna…
+- `GET /api/v2/shipping/webhooks`. ListWebhooks returns the caller's registered webhooks filtered by the SHA-256 owner tag of the calling API key. The `secret` is intentionally omitted from the response; use rotate-secret to obtain a new one. PRO-gated. Requires an active Pro subscription.
+- `POST /api/v2/shipping/webhooks`. RegisterWebhook subscribes a callback URL to chokepoint disruption alerts. Returns the subscriberId and the raw HMAC secret — the secret is never returned again except via rotate-secret. PRO-gated. Requires an active Pro subscription.
+
+### supply-chain
+
+- `GET /api/supply-chain/v1/get-shipping-rates`. GetShippingRates returns current container shipping-rate indices; upstream_unavailable is set when the source could not be reached.
+- `GET /api/supply-chain/v1/get-chokepoint-status`. GetChokepointStatus retrieves seeded chokepoint status. Empty chokepoints with upstream_unavailable=true means the seed snapshot is unavailable/ degraded, not that there are confirmed zero chokepoints.
+- `GET /api/supply-chain/v1/get-chokepoint-history`. GetChokepointHistory returns transit-count history for a single chokepoint, loaded lazily on card expand. Keeps the status RPC compact (no 180-day history per chokepoint on every call).
+- `GET /api/supply-chain/v1/get-critical-minerals`. GetCriticalMinerals returns critical-minerals supply indicators; upstream_unavailable is set when the source could not be reached.
+- `GET /api/supply-chain/v1/get-mineral-production`. GetMineralProduction returns per-commodity mine and refinery country shares and HHI from the annual USGS MCS / BGS seed. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/get-shipping-stress`. GetShippingStress returns carrier market data and a composite stress index.
+- `GET /api/supply-chain/v1/get-country-chokepoint-index`. GetCountryChokepointIndex returns per-chokepoint exposure scores for a country. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/get-bypass-options`. GetBypassOptions returns ranked bypass corridors for a chokepoint. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/get-country-cost-shock`. GetCountryCostShock returns cost shock and war risk data for a country+chokepoint. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/get-country-products`. GetCountryProducts returns the seeded bilateral-HS4 import basket for a country. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/get-multi-sector-cost-shock`. GetMultiSectorCostShock returns per-sector cost-shock estimates for a country+chokepoint+closure-window. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/get-sector-dependency`. GetSectorDependency returns dependency flags and risk profile for a country+HS2 sector. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/get-route-explorer-lane`. GetRouteExplorerLane returns the primary maritime route, chokepoint exposures, bypass options with geometry, war risk, and static transit/freight estimates for a country pair + HS2 + cargo type. PRO-gated. Wraps the route-intelligence vendor endpoint's compute with browser-callable auth and adds…
+- `GET /api/supply-chain/v1/get-route-impact`. GetRouteImpact returns route-level trade exposure: lane value, primary exporter concentration, strategic products, resilience score, dependency flags, and Comtrade provenance. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/list-pipelines`. ListPipelines returns the curated oil & gas pipeline registry for the Energy Atlas PathLayer. Public badges are DERIVED from evidence bundles server-side and versioned (classifier_version). Free-tier; see docs/methodology/pipelines.mdx for data + classifier spec.
+- `GET /api/supply-chain/v1/get-pipeline-detail`. GetPipelineDetail returns a single pipeline with full evidence bundle + auto-revision-log entries. Loaded lazily on drawer open.
+- `GET /api/supply-chain/v1/list-storage-facilities`. ListStorageFacilities returns the curated strategic storage registry (UGS + SPR + LNG + crude tank farms) for the Energy Atlas DeckGL ScatterplotLayer. Public badges are DERIVED from evidence bundles server-side and versioned (classifier_version). Free-tier; see docs/methodology/storage.mdx.
+- `GET /api/supply-chain/v1/get-storage-facility-detail`. GetStorageFacilityDetail returns a single facility with full evidence bundle + revision log. Loaded lazily on drawer open.
+- `GET /api/supply-chain/v1/list-fuel-shortages`. ListFuelShortages returns the global fuel-shortage alert registry. Curated-only: severity ("confirmed" | "watch") is a row field authored at curation time, not a client-side derivation. Free tier.
+- `GET /api/supply-chain/v1/get-fuel-shortage-detail`. GetFuelShortageDetail returns a single shortage with full evidence bundle and citation timeline. Loaded lazily on drawer open.
+- `GET /api/supply-chain/v1/list-energy-disruptions`. ListEnergyDisruptions returns the disruption event log for pipelines and storage facilities. Supports per-asset or per-asset-type filtering so panel drawers can fetch a scoped timeline without pulling the full registry.
+- `GET /api/supply-chain/v1/get-china-corridor-control-towers`. GetChinaCorridorControlTowers composes reviewed China logistics corridors from existing source caches. Conditions retain canonical provenance and explicit unavailable states; the response never emits a single risk score.
+- `GET /api/supply-chain/v1/get-country-vulnerabilities`. GetCountryVulnerabilities returns the full per-commodity score evidence for one country. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/get-chokepoint-dependencies`. GetChokepointDependencies returns the inverse country/commodity dependency index. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/supply-chain/v1/list-vulnerability-rankings`. ListVulnerabilityRankings returns a bounded global ranking with optional filters. PRO-gated. Requires entitlement tier >= 1.
+
+### thermal
+
+- `GET /api/thermal/v1/list-thermal-escalations`. ListThermalEscalations retrieves seeded thermal anomaly clusters. Empty clusters with empty fetched_at or data_available=false means the seed snapshot is unavailable/degraded, not that escalation is confirmed absent.
+
+### trade
+
+- `GET /api/trade/v1/get-trade-restrictions`. Get quantitative restrictions and export controls.
+- `GET /api/trade/v1/get-tariff-trends`. Average applied tariff timeseries for one reporting economy: the MFN rate over all products, or with a partner and/or product group the effectively applied rate on those imports. Not an HS-line rate. PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/trade/v1/get-bilateral-tariff`. Applied tariff on one HS6 product between two countries (UNCTAD TRAINS). PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/trade/v1/get-us-import-duty`. Current US duty on one product from one country (USITC HTS). PRO-gated. Requires entitlement tier >= 1.
+- `GET /api/trade/v1/get-trade-flows`. Get bilateral merchandise trade flows.
+- `GET /api/trade/v1/get-trade-barriers`. Get SPS/TBT barrier notifications.
+- `GET /api/trade/v1/get-customs-revenue`. Get US customs duties revenue (Treasury MTS data, seeded by Railway).
+- `GET /api/trade/v1/list-comtrade-flows`. List UN Comtrade strategic commodity flows with anomaly detection. PRO-gated. Requires entitlement tier >= 1.
+
+### unrest
+
+- `GET /api/unrest/v1/list-unrest-events`. ListUnrestEvents retrieves protest, riot, and civil unrest events.
+
+### webcam
+
+- `GET /api/webcam/v1/list-webcams`. ListWebcams lists webcams in view, grouped into map clusters, with a total-in-view count.
+- `GET /api/webcam/v1/get-webcam-image`. GetWebcamImage resolves a webcam id into its thumbnail and player URLs, title, and last-updated timestamp.
+
+### wildfire
+
+- `GET /api/wildfire/v1/list-fire-detections`. ListFireDetections retrieves satellite-detected active fires from NASA FIRMS. Empty fire_detections with fetched_at=0 or data_available=false means the seed snapshot is unavailable/degraded, not that there are confirmed zero fires.
+
+### Platform endpoints
+
+These sit outside the domain RPC catalog. Host `https://api.worldmonitor.app`.
+
+- `GET /api/bootstrap`. One hydration of seeded cache keys. Auth is a browser session, `X-WorldMonitor-Key`, or `X-Api-Key`. `?keys=weatherAlerts` is public only when no key header is sent. A key header is validated even for weather: a malformed key is `401`, a key without API access is `403`. `?keys=weatherAlerts&public=1` is the cached public weather read and ignores credentials. Only URLs marked `public=1` are shared-cacheable. Other bootstrap URLs are `no-store`. User-key validation on this route has a fail-closed 60-second per-IP pre-check of 600 attempts. Call `https://api.worldmonitor.app/api/bootstrap` directly. There is no second gateway host.
+- `GET /api/version`. Latest GitHub release of the desktop app, not the deployed site commit. Cached. `502` when GitHub is unreachable.
+- `POST /api/cache-purge`. Internal. Not the user API key. A bearer relay secret is required. Anything else is `401`.
+- `GET /api/health`. Freshness of registered seed keys. Evaluated verdicts are HTTP 200. `503` with `REDIS_DOWN` means the Redis health read failed. A pending refresh that is not owned returns the last verdict with HTTP 200 and `stale` true. `503` with `REFRESH_PENDING` and `Retry-After: 3` means no verdict is retained. Responses are not cached. `?compact=1` is the availability probe. Alert on any status other than `HEALTHY`. The full check list requires an operator or enterprise key.
+- `GET /api/seed-health`. Separate cadence registry from `/api/health`. Both stay in step when a cadence changes.
+- `POST /api/seed-contract-probe`. Internal producer/consumer envelope check.
+- `GET /api/user-prefs` and `POST /api/user-prefs`. Per-user dashboard preferences. Clerk bearer. `POST` accepts an optional `Idempotency-Key`. The same key and body replay the original response.
+- `POST /api/invalidate-user-api-key-cache`. Internal. Relay secret, not the user key.
+- `GET /api/geo`. Geo-IP country for the caller. No parameters.
+- `GET /api/reverse-geocode`. Lat/lon to nearest country and city. Cached seven days on a 0.001-degree grid. 60 requests per minute per IP. The domain twin is `GET /api/infrastructure/v1/reverse-geocode`.
+- `GET /api/me/entitlement`. Clerk bearer. Missing or invalid token is `401`. `private, no-store`.
+- `GET /api/user/mcp-quota`. Clerk session. `no-store`. A null limit means unlimited. Backend failure fails soft.
+- `POST /api/user/mcp-revoke`. Clerk session. The user id comes from the session, not the body. `404` is also used to avoid token enumeration. `409` means already revoked. `503` sends `Retry-After: 5`. Revocation is visible to MCP within 60 seconds.
+- `POST /api/security/report`. Anonymous browser report sink. Not a collection call. Body cap 32 KiB. Success is `204`.
+- `POST /api/analytics-health` and `GET /api/correlation-runtime-mode`. Origin-gated operational surfaces. Other origins get `403`. Not collection calls.
+- `GET /api/download`. Redirect to a desktop release asset. Not a data call.
+- `POST /api/leads/v1/submit-contact` and `POST /api/leads/v1/register-interest`. Contact and Pro-waitlist mutations. Not collection calls. Browser callers pass Turnstile.
