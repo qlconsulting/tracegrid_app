@@ -225,6 +225,7 @@ Start here when a task names a symptom.
 | Dispatch before a provider call | `lib/tracegrid/runtime/dispatch-coordination.ts`, `docs/architecture/nocodebackend-api-coordination.md` |
 | Tool-call budget, step-window deferral | `lib/tracegrid/runtime/engine.ts`, `lib/tracegrid/runtime/network.ts`, `lib/tracegrid/conductor/base-calls.ts`, `lib/tracegrid/conductor/interactive.ts` |
 | Base reads and their records | `lib/tracegrid/conductor/base-calls.ts`, `lib/tracegrid/agents/missed-call.ts`, `lib/tracegrid/agents/public-page-initial.ts`, `lib/tracegrid/agents/signal-monitor-base.ts`, `lib/tracegrid/conductor/store.ts` (`conductorBaseCalls`) |
+| Collector and extraction API instructions | `docs/agents/direct-api-instructions.md` |
 | Collection concurrency, replica room | `lib/tracegrid/conductor/collection-concurrency.ts`, `lib/tracegrid/conductor/interactive.ts` |
 | Agents card success rate | `components/tracegrid/components/agents/AgentPerformanceAnalytics.jsx`, `lib/tracegrid/runtime/durable-store.ts` (`registry`) |
 | Dashboard feed table, globe placement | `components/tracegrid/dashboard/components/LiveFeed.jsx`, `lib/tracegrid/dashboard/projection.ts`, `lib/tracegrid/dashboard/signal-source.ts` |
