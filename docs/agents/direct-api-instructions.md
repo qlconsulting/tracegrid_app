@@ -755,3 +755,88 @@ Do not call support: `POST /v1/support/request`.
 Do not call provider webhooks: `POST /webhooks/meta/data-deletion`, `POST /webhooks/meta/deauthorize`.
 
 Those routes are browser, billing, or provider callbacks.
+
+## Tavily (official REST)
+
+The repo does not assign a Tavily REST provider. Do not treat this host as a collector base. The registered connection is MCP `tavily-mcp` at `https://mcp.tavily.com/mcp`, with `TAVILY_API_KEY` sent as `Authorization: Bearer`. That MCP is assigned to Public page collection (`a3`), Entity and record research (`a7`), and Artifact extraction (`a8`). Its registered tools are `tavily_search`, `tavily_extract`, `tavily_crawl`, `tavily_map`, and `tavily_research`. The local npx package is not spawned.
+
+Public social monitoring (`a4`) already calls Tavily through SocialCrawl, not through this official host. Those shapes are `GET /v1/tavily/search`, `GET /v1/tavily/extract` (up to 20 comma-separated urls), `GET /v1/tavily/map`, and `GET /v1/tavily/crawl` on `https://www.socialcrawl.dev`. Map runs before crawl. They are commander-selectable SocialCrawl calls, not the official REST paths below.
+
+Official base `https://api.tavily.com`. Auth is `Authorization: Bearer` with the Tavily API key. Do not put a key value in the repo, a query string, or browser code. Optional headers are `X-Project-ID`, `X-Session-Id`, and `X-Human-Id`. MCP fills `X-Session-Id` itself. `X-Human-Id` is forwarded only when the caller supplies it, and Tavily hashes it before storing it.
+
+Development keys allow 100 requests per minute. Production keys allow 1,000, except crawl (100 on both) and creating a research task (20 on both). Polling a research task uses the default limit. `GET /usage` allows 10 requests per 10 minutes on both. A `429` includes `Retry-After` when the server sets it. Wait that many seconds. Do not match the error text. Production keys require a paid plan or pay-as-you-go. Keyless access is a different limit and is not these calls.
+
+Credits: basic, fast, and ultra-fast search cost 1. Advanced search costs 2. Basic extract costs 1 credit per 5 successful URLs. Advanced extract costs 2 per 5 successful URLs. A failed URL extraction is not charged. Map costs 1 credit per 10 successful pages, or 2 per 10 when `instructions` is set. A failed map is not charged. Crawl cost is mapping cost plus extraction cost. Research `mini` is 4 to 110 credits. Research `pro` is 15 to 250. Free accounts receive 1,000 credits a month.
+
+- `POST /search`. `query` is required. `search_depth` is `advanced`, `basic`, `fast`, or `ultra-fast`. `basic`, `fast`, and `ultra-fast` cost 1 credit. `advanced` costs 2. `chunks_per_source` applies to `advanced`, `basic`, and `fast`, not as a way to add snippets to `ultra-fast` (that depth returns one summary per URL). `topic` is `general`, `news`, or `finance`. `time_range` is `day`, `week`, `month`, `year`, or `d`, `w`, `m`, `y`. `include_answer` is off unless a short generated answer is needed. `include_domains` holds at most 300 domains. `exclude_domains` holds at most 150. `include_domains_mode` is `restrict` or `prefer`. `safe_search` is not supported for `fast` or `ultra-fast`. `auto_parameters` may change other parameters. The docs say `include_answer`, `include_raw_content`, and `max_results` still have to be set when response size matters.
+- `POST /extract`. `urls` is required. One request holds at most 20 URLs. Successful URLs are in `results`. Per-URL failures are in `failed_results`. Read both even when the status is 200. Options apply to every URL in the batch. `extract_depth` is `basic` or `advanced`. A failed extraction is not charged.
+- `POST /map`. `url` is required. Use map before crawl when the site structure is unknown. `instructions` raises the mapping cost. A failed map is not charged.
+- `POST /crawl`. `url` is required. Crawl cost is the mapping cost plus the extraction cost. `extract_depth` is `basic` or `advanced`. `format` is `markdown` or `text`.
+- `POST /research`. `input` is required. `model` is `mini`, `pro`, or `auto`. `mini` is for a narrow question. `pro` is the wider report. `stream` true returns `text/event-stream` on this same path. It is not a second endpoint. Status values are `pending`, `in_progress`, `completed`, and `failed`. A research task can run longer than one request budget. `citation_format` is `numbered`, `mla`, `apa`, or `chicago`. `output_length` is `short`, `standard`, or `long`. Those lengths are targets, not hard caps. `exclude_domains` is a hard block, including subdomains. `include_domains` is only a preference.
+- `GET /research/{request_id}`. Read status and, when completed, the result. Polling uses the default rate limit, not the 20-per-minute create limit.
+- `POST /feedback`. Free. It does not spend credits. Send it asynchronously. A failure is not fatal and must not block the agent. Zero Data Retention means the free text and URLs sent here are not stored when that setting is on.
+- `GET /usage`. Key and account credit totals for the current period. Optional `X-Project-ID`. Limited to 10 calls per 10 minutes.
+- `POST /logs`. Per-request logs. A free account receives `403`. Paid plan or pay-as-you-go is required.
+- `POST /org-usage`. Organization usage. `organization_name` is required and case-sensitive. The caller must own that organization. Not a search call.
+
+## Parallel (official REST)
+
+The repo does not assign a Parallel REST provider. Do not treat these paths as a replacement for the MCP, and do not attach them to a collector by guess. The registered connection is MCP `parallel-search-mcp` at `https://search.parallel.ai/mcp`. Its tools are `web_search` and `web_fetch`. It is assigned to Public page collection (`a3`) and Entity and record research (`a7`). Without a key it runs on the free tier. Granting `PARALLEL_API_KEY` sends it as `Authorization: Bearer` for higher limits.
+
+Official Search and Extract REST is a different host. Base `https://api.parallel.ai`. Auth is the header `x-api-key`. Do not put a key value in the repo. For new calls use `/v1/search` and `/v1/extract`. Use `/v1beta/search` and `/v1beta/extract` only for an integration that already calls those beta paths. On `/v1/extract`, `full_content`, `fetch_policy`, and `excerpt_settings` belong inside `advanced_settings`. Sending the beta top-level `excerpts`, `full_content`, or `fetch_policy` to `/v1/extract` returns `422`. Do not rewrite a documented FindAll or Ingest path onto `/v1`.
+
+- `POST /v1/search`. `search_queries` is required: at least one concise keyword query, 3–6 words, and 2–3 queries for the best result. `objective` is the natural-language goal used with those queries. `mode` is `turbo`, `fast`, `basic`, or `advanced`. Omitted mode defaults to `advanced`. `turbo` is the fastest. `fast` is high quality inside about a second. `basic` is low latency and works best with 2–3 queries. `advanced` is the higher-quality retrieval. `session_id` can tie a later extract to this search. `advanced_settings` holds source policy, fetch policy, and excerpt settings. When it is omitted, excerpts stay on.
+- `POST /v1/extract`. `urls` is required. This is the page read that follows a search. When `advanced_settings` is omitted, excerpts are on and full content is off. Put `full_content`, `fetch_policy`, and `excerpt_settings` inside `advanced_settings`.
+
+## Off-Nadir Delta (official REST)
+
+The repo does not assign an Off-Nadir REST provider. Do not replace the MCP with these paths, and do not attach the REST host to a collector by guess. The registered connection is MCP `off-nadir-delta-mcp` at `https://offnadir-delta.com/api/v1/mcp`, with `OFF_NADIR_DELTA_API_KEY` sent as `Authorization: Bearer`. It is assigned to Entity and record research (`a7`), Artifact extraction (`a8`), and Local context (`a9`). The registered tools are `query_signals`, `get_world_brief`, `get_usage`, `search_imagery`, `plan_event_imagery`, `rank_imaging_priority`, `predict_satellite_passes`, `assess_signal`, `ask_analyst`, `get_analyst_job`, `query_developments`, `get_event_thread`, `list_watches`, `list_notifications`, `get_watch`, `search_entities`, and `get_entity`. Watch creation, updates, deletion, and notes stay off that MCP list.
+
+Official REST lives under `https://offnadir-delta.com/api/v1`. Auth is `Authorization: Bearer` or the `X-API-Key` header. Do not put a key value in the repo or in browser code. A plan limit that is not included comes back as `meta.filter_clamp`, `meta.window_clamp`, or `plan_lock`. It is not applied silently. `401` is a missing or invalid key. `403` is a plan that does not include the endpoint. `402` is not enough tokens. `400` is invalid parameters. `404` is not found. `410` is retired and the body names the replacement. `429` includes `Retry-After`. Wait that long. Successful responses include `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset`.
+
+`/signals` is cursor-paginated. Pass `meta.next_cursor` back while `meta.has_more` is true. Each page is billed as one query.
+
+### Reads
+
+- `GET /api/v1/signals`. 3–50 tokens per page. Another account’s `watch_id`, or an unknown id, is `404`.
+- `GET /api/v1/signals/{id}`. 1 token. `id` is the UUID from a signals result.
+- `GET /api/v1/developments`. 3–20 tokens per page.
+- `GET /api/v1/events/{eventId}/thread`. Free.
+- `GET /api/v1/events/{eventId}/related`. 1 token per lookup.
+- `GET /api/v1/thermal-anomalies`, `GET /api/v1/nightlight-anomalies`, `GET /api/v1/so2-anomalies`, `GET /api/v1/quake-exposures`, and `GET /api/v1/cyclone-exposures`. 3–10 tokens per page.
+- `GET /api/v1/transit-anomalies`. 3 tokens per request.
+- `GET /api/v1/imagery`. 2 tokens per search.
+- `GET /api/v1/collection/plan`. 4 tokens. `event_id` is required. An id folded into another event resolves to that event, and `meta.merged_from_request` says so.
+- `GET /api/v1/collection/priority` and `GET /api/v1/collection/observability`. 1 token each.
+- `GET /api/v1/passes`. 2 tokens. Systematic Sentinel or Landsat passes are geometric predictions, not a checked acquisition plan.
+- `GET /api/v1/elevation`. Free. Land only. No coverage over water is absence, not 0 m. `lat` with `lon` is a point. `bbox` is `lon_min,lat_min,lon_max,lat_max`.
+- `POST /api/v1/elevation`. Free. The same measurement clipped to a ring. `polygon` is a WGS84 ring of at least 3 vertices, or a GeoJSON Polygon or Feature. `bbox` as four numbers is the alternative. The response names the clip in `measured_over`.
+- `GET /api/v1/terrain`. `operation` is required. For `sar_geometry`, pass `bbox`, `incidence_deg`, and `look_azimuth_deg`. Do not default the look direction.
+- `POST /api/v1/index-series`. 0.5 tokens per scene measured.
+- `POST /api/v1/ships`. 5 tokens per detection. `item_id` is required and is a STAC item id from `GET /api/v1/imagery`.
+- `GET /api/v1/brief`. Free. `period` is `daily` (default), `weekly`, or `monthly`. Daily covers the previous UTC day.
+- `POST /api/v1/assess`. 5 or 15 tokens. `eventId` is required. A prior assessment for the same event and kind is cached and not charged again. Pass `context.imagery_handoff.parameters` through to `/api/v1/imagery` unchanged.
+- `POST /api/v1/analyst`. 5–123 tokens, metered by what the run uses. `question` is required and at most 500 characters. `mode` is `fast` (default) or `deep`. Deep raises the ceiling to 415 tokens. The call waits about 95 seconds and returns 200, or 202 with `job_id`. Send `Idempotency-Key`. The same key is the same run and is not charged twice.
+- `GET /api/v1/analyst/{jobId}`. Free. The run is charged once, on completion. `completed_steps` reaches `total_steps` only when status is `done`.
+- `GET /api/v1/entities`. `q` is required and at least 2 characters. Reading the registry is free.
+- `GET /api/v1/entities/{entityId}`. 1 token per lookup.
+- `GET /api/v1/standing-orders`. Free read of what is already watched.
+- `GET /api/v1/watches`. Free. A cursor belongs to the query that produced it.
+- `GET /api/v1/watches/{watchId}`. Free.
+- `GET /api/v1/notifications`. Free.
+- `GET /api/v1/layer-sets/{layerSetId}` and `GET /api/v1/uploads`. Free.
+- `GET /api/v1/usage`. Free. Balance and plan. A metered query can still succeed and charge against an older corpus.
+- `GET /api/v1/status`. Pipeline freshness. Read this before assuming a metered answer is current.
+- `GET /api/v1/version`. Free. No key.
+
+### Off a normal mission
+
+These change a workspace. They stay off a normal mission.
+
+- `POST /api/v1/standing-orders`. Creates a watch.
+- `POST /api/v1/monitoring`. Creates scene monitoring. Creation is free. Each later scene is metered.
+- `POST /api/v1/watches`. Creates a watch. Event imagery checks are metered per day.
+- `PATCH /api/v1/watches/{watchId}` and `DELETE /api/v1/watches/{watchId}`.
+- `POST /api/v1/watches/{watchId}/notes` and `DELETE /api/v1/watches/{watchId}/notes/{noteId}`.
+- `POST /api/v1/notifications/read`. Marks notifications read.
+- `DELETE /api/v1/notification-channel` and `POST /api/v1/notification-channel/test`.
