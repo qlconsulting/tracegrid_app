@@ -53,8 +53,9 @@ export type Invocation = {
   methodology?: Methodology; learningReview?: LearningReview; conductorReview?: LearningReview; conductorMethodology?: Methodology; error: { code: FailureCode; message: string } | null;
 };
 /**
- * A Browser Collector or Signal Monitor base read: a provider call made before the task's assigned tool. It is recorded
- * with its outcome so it counts as a retrieval, successful or not. `running` marks base reads in flight for one slot;
+ * A Browser Collector or Signal Monitor base read: a provider call made for a primary task beside its assigned tool, or
+ * before it when that tool waits for exact approval or cannot be prepared. It is recorded with its outcome so it counts as
+ * a retrieval, successful or not. `running` marks base reads in flight for one slot;
  * that record is replaced by one record per call when they return. A base read is never repeated for the same slot.
  * `indeterminate` means a call may have been sent without a confirmed answer. Base reads only read public pages and
  * their slot marker stops any repeat, so an uncertain base read does not hold the mission open the way a tool call does.
