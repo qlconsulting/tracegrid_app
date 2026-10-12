@@ -33,6 +33,16 @@ export function submittedDraft(mission:Mission):Mission{
  if(!draft&&JSON.stringify(messages)===JSON.stringify(mission.intake?.messages??[]))return mission;
  return humanDraftEdit(mission,{...mission,intake:{...mission.intake,axiomEnabled:mission.intake?.axiomEnabled??false,draft:'',messages}});
 }
+/** The External Signals URL that has not been read into the mission. A retrieved page for this exact URL is no longer unread. */
+export function unreadSourceUrl(mission:Mission){
+ const input=mission.intake?.sourceDrafts;
+ if(input?.tab==='url'&&input.url&&(!mission.contentSource||mission.contentSource.url!==input.url))return input.url;
+ return '';
+}
+/** Shown when a grounded mission continues without an unreadable link. The link is not source text. */
+export function unreadableSourceNotice(url:string){
+ return `${url} was not accessible. It was not read and was not used to construct the mission package.`;
+}
 /** Accept a mission whose only schema gaps are fields outside the 3 of 5 run rule. */
 export function parseMissionForRun(raw:Mission):Mission{
  const strict=missionSchema.safeParse(raw);
@@ -48,7 +58,8 @@ export function missionReadinessErrors(mission:Mission):string[]{
  if(request.length>16000)errors.push('Keep the combined request under 16,000 characters.');
  try{missionWindow(mission);}catch(error){errors.push(error instanceof Error?error.message:'Check the date and time range.');}
  const input=mission.intake?.sourceDrafts;
- if(input?.tab==='url'&&input.url&&(!mission.contentSource||mission.contentSource.url!==input.url))errors.push('Retrieve the current URL before running, or clear it to continue without that source.');
+ const unread=unreadSourceUrl(mission);
+ if(unread&&!meetsThreeOfFive(mission))errors.push('Retrieve the current URL before running, or clear it to continue without that source.');
  if(input?.tab==='file'&&input.fileName&&mission.contentSource?.kind!=='file')errors.push('Finish extracting the selected document before running, or remove it.');
  if(input?.tab==='text'&&input.purpose==='source-material'&&input.text.trim().length>0&&input.text.trim().length<20)errors.push('Provide at least 20 characters of source material, or clear it.');
  return [...new Set(errors)];
