@@ -83,6 +83,19 @@ export function createJournalRecords(io:IO){
    return {revision:version,commitId:commit.commitId,value,state:next as Record<string,unknown>,raw,depth:base.depth+1,chain:base.chain+value.length};
   }catch{return;}
  }
+ /** Saved completions, newest first: one invocation's, those saved above `after`, or all of them. */
+ async function completionRows(scope:{invocationId?:string;after?:number}){
+  const condition=(scope.invocationId?` AND "Entity_Key" = '${scope.invocationId}'`:'')+(scope.after!==undefined?` AND "Revision" > ${scope.after}`:'');
+  const results:{revision:number;value:string}[]=[];let before:number|undefined;
+  for(;;){
+   const cursor=before===undefined?'':` AND "Revision" < ${before}`;
+   const {rows}=await io.query(`SELECT "State", "Revision" FROM ${table} WHERE "Commit_Key" LIKE 'runtime:%' AND "Operation" IN ('finish-invocation', 'rejected-attempt')${condition}${cursor} ORDER BY "Revision" DESC LIMIT ${scope.invocationId?1:100}`);
+   // A change record carries its commit's completion, so history never replays state.
+   for(const row of rows){if(typeof row.State!=='string'||!row.State)continue;let completion;try{completion=isJournalDelta(row.State)?decodeJournalDelta(row.State,Number(row.Revision)).commit.completion:JSON.parse(await open(row.State,Number(row.Revision))).completion;}catch{throw new RuntimeFailure('storage_unavailable','A saved evidence completion failed its provenance check.',503);}if(completion)results.push({revision:Number(row.Revision),value:JSON.stringify(completion)});}
+   if(scope.invocationId||rows.length<100)return results;
+   const next=Number(rows.at(-1)?.Revision);if(!Number.isSafeInteger(next)||next<1||before!==undefined&&next>=before)throw new RuntimeFailure('storage_unavailable','Evidence history pagination returned an invalid revision.',503);before=next;
+  }
+ }
  return {
   async head(){
    let {rows}=await io.query(runtimeRows(latest?` AND "Revision" >= ${latest.revision}`:''));let row=rows.find(intact);
@@ -122,15 +135,12 @@ export function createJournalRecords(io:IO){
   },
   async completions(invocationId?:string){
    if(invocationId&&!/^[a-zA-Z0-9-]{1,100}$/.test(invocationId))throw new RuntimeFailure('invalid_arguments','Invalid execution reference.',400);
-   const condition=invocationId?` AND "Entity_Key" = '${invocationId}'`:'';const results:string[]=[];let before:number|undefined;
-   for(;;){
-    const cursor=before===undefined?'':` AND "Revision" < ${before}`;
-    const {rows}=await io.query(`SELECT "State", "Revision" FROM ${table} WHERE "Commit_Key" LIKE 'runtime:%' AND "Operation" IN ('finish-invocation', 'rejected-attempt')${condition}${cursor} ORDER BY "Revision" DESC LIMIT ${invocationId?1:100}`);
-    // A change record carries its commit's completion, so history never replays state.
-    for(const row of rows){if(typeof row.State!=='string'||!row.State)continue;let completion;try{completion=isJournalDelta(row.State)?decodeJournalDelta(row.State,Number(row.Revision)).commit.completion:JSON.parse(await open(row.State,Number(row.Revision))).completion;}catch{throw new RuntimeFailure('storage_unavailable','A saved evidence completion failed its provenance check.',503);}if(completion)results.push(JSON.stringify(completion));}
-    if(invocationId||rows.length<100)return results;
-    const next=Number(rows.at(-1)?.Revision);if(!Number.isSafeInteger(next)||next<1||before!==undefined&&next>=before)throw new RuntimeFailure('storage_unavailable','Evidence history pagination returned an invalid revision.',503);before=next;
-   }
+   return (await completionRows({invocationId})).map(row=>row.value);
+  },
+  /** Completion rows newest first, each with its revision. With `after`, only rows saved above that revision are read. */
+  async completionRows(after?:number){
+   if(after!==undefined&&(!Number.isSafeInteger(after)||after<0))throw new RuntimeFailure('invalid_arguments','Invalid journal revision.',400);
+   return completionRows({after});
   },
  };
 }

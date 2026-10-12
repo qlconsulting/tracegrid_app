@@ -6,9 +6,9 @@ import { INTAKE_GENERATION_MS, INTAKE_RECOVERY_NOTICE, INTAKE_RELEASED_NOTICE, b
 import { retainHistory } from './history-retention';
 import { administrativeView, customerRegistry } from './customer-view';
 import { randomUUID } from "node:crypto";
-import { grantCalledTool } from "./call-grant";
+import { calledToolGrantMissing, grantCalledTool } from "./call-grant";
 import { authorizeTask, requireAccount, requireAdministrator } from "./engine";
-import { RuntimeFailure, publicConnection, type Connection, type Identity, type Invocation, type RuntimeStore, type TaskContext } from "./contracts";
+import { RuntimeFailure, publicConnection, type Connection, type Identity, type Invocation, type LearningReviews, type RuntimeStore, type TaskContext } from "./contracts";
 import { digest } from "./validation";
 import { preserveHumanLocks } from "../intake/prefill";
 import { workspaceSchema, workspacePatchSchema, type Commit, type Completion, type Journal, type RuntimeState, type Workspace } from "./persistence-types";
@@ -56,6 +56,20 @@ function contextFor(state: RuntimeState, id: string, actor: Identity): TaskConte
   const gridlockRouted = Boolean(conductor && task.purpose === 'collection' && gridlockRoutedGrant(conductor.toolGrants, agent.id, tool.id, connection.id));
   const context = { mission: scopedMission, agent: { id: agent.id, enabled: agent.enabled && (administratorProbe || (retrieval ? retrieval.agentIds.includes(agent.id) : agent.missionIds.includes(mission.id))), missionId: mission.id, configurationDigest: configurationDigest(runConfiguration(state, agent.id, mission.id)) }, task, connection, tool, grant: denied ? null : grants.find(item => item.agentId === agent.id && item.connectionId === connection.id && item.toolId === tool.id) ?? null, gridlockRouted };
   return { ...context, revision: digest(context) };
+}
+/**
+ * The deferred learning receipts a tool call carries, from the state its record is saved on: the agent's own and, for a
+ * specialist's call, the Conductor's oversight receipt. `saved` is what the running invocation record keeps.
+ */
+function deferredReceipts(state: RuntimeState, context: TaskContext): { reviews: LearningReviews; saved: Pick<Invocation, 'methodology' | 'learningReview' | 'conductorReview' | 'conductorMethodology'> } {
+  // Every tool run, including source retrieval, administrator tests and missions without a learning policy, runs without learning until its mission ends.
+  const method = toolMethod(context);
+  const intake = context.task.purpose === 'source-retrieval';
+  const agent = deferredLearningReview(context.agent.id, method);
+  const conductor = state.agents.find(item => item.id === CONDUCTOR_ID);
+  const oversightMethod = !intake && conductor && context.agent.id !== CONDUCTOR_ID ? conductorMethod(method, context.agent.id, configurationDigest(runConfiguration(state, conductor.id, context.mission.id))) : undefined;
+  const oversight = oversightMethod ? deferredLearningReview(CONDUCTOR_ID, oversightMethod) : undefined;
+  return { reviews: { agent, conductor: oversight, conductorMethodology: oversightMethod }, saved: { methodology: method, learningReview: reviewReceipt(agent), conductorReview: oversight ? reviewReceipt(oversight) : undefined, conductorMethodology: oversightMethod } };
 }
 function currentConnection(state: RuntimeState, id: string, revision: number): Connection {
   const connection = state.connections.find(item => item.id === id);
@@ -142,24 +156,19 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       return administrativeView(actor) ? registry : customerRegistry(registry);
     },
     async reviewLearning(expected, actor) {
-      // Every tool run, including source retrieval, administrator tests and missions without a learning policy, runs without learning until its mission ends.
+      // The reservation saves this receipt itself. This separate save serves a reservation that could not compute it.
       const state = (await journal.head()).state;
       const context = contextFor(state, expected.task.id, actor);
       if (!context || context.revision !== expected.revision) throw new RuntimeFailure('permission_denied','Task changed before learning review.',403);
-      authorizeTask(context, actor); const method = toolMethod(context);
-      const intake = expected.task.purpose === 'source-retrieval';
-      const agent = deferredLearningReview(context.agent.id, method);
-      const conductor = state.agents.find(item => item.id === CONDUCTOR_ID);
-      const oversightMethod = !intake && conductor && context.agent.id !== CONDUCTOR_ID ? conductorMethod(method, context.agent.id, configurationDigest(runConfiguration(state, conductor.id, context.mission.id))) : undefined;
-      const oversight = oversightMethod ? deferredLearningReview(CONDUCTOR_ID, oversightMethod) : undefined;
+      authorizeTask(context, actor); const receipts = deferredReceipts(state, context);
       await atomic('review-agent-learning', current => {
         const latest = contextFor(current,expected.task.id,actor);
         if (!latest || latest.revision !== expected.revision) throw new RuntimeFailure('permission_denied','Task changed during learning review.',403);
         const invocation = current.invocations.find(item => item.taskId === context.task.id && item.status === 'running');
         if (!invocation) throw new RuntimeFailure('learning_unavailable','Learning review requires a reserved execution.',409);
-        Object.assign(invocation,{methodology:method,learningReview:reviewReceipt(agent),conductorReview:oversight?reviewReceipt(oversight):undefined,conductorMethodology:oversightMethod}); return {value:undefined};
+        Object.assign(invocation,receipts.saved); return {value:undefined};
       });
-      return {agent,conductor:oversight,conductorMethodology:oversightMethod};
+      return receipts.reviews;
     },
     async deleteConnection(id,actor) {
       requireAdministrator(actor);
@@ -172,11 +181,18 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     async getConnection(id) { return (await journal.head()).state.connections.find(item => item.id === id) ?? null; },
     async loadTask(id, actor) { return contextFor((await journal.head()).state, id, actor); },
     async ensureCallGrant(id, actor) {
+      // Only a missing grant row is written. A call whose row exists adds no pass to the commit queue: it waits for the saves
+      // already queued in this store, as before, then reads the saved head. Its reservation re-checks the task against the newest state.
+      const needed = (state: RuntimeState, preview: TaskContext) => (actor.role === 'administrator' || !providerAccountTool(preview.tool)) && calledToolGrantMissing(state, preview.agent.id, preview.connection.id, preview.tool.id);
+      await queued;
+      const head = (await journal.head()).state;
+      const current = contextFor(head, id, actor);
+      if (!current || !needed(head, current)) return current;
       await atomic('grant-called-tool', state => {
         const preview = contextFor(state, id, actor);
-        if (!preview || actor.role !== 'administrator' && providerAccountTool(preview.tool)) return { changed: false, value: false };
-        const wrote = grantCalledTool(state, preview.agent.id, preview.connection.id, preview.tool.id);
-        return wrote ? { value: true } : { changed: false, value: false };
+        if (!preview || !needed(state, preview)) return { changed: false, value: false };
+        grantCalledTool(state, preview.agent.id, preview.connection.id, preview.tool.id);
+        return { value: true };
       });
       return contextFor((await journal.head()).state, id, actor);
     },
@@ -186,18 +202,26 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
         const context = contextFor(state, expected.task.id, actor);
         if (!context || context.revision !== expected.revision) throw new RuntimeFailure("permission_denied", "Task permissions changed before reservation.", 403);
         authorizeTask(context, actor);
+        // The learning receipt is saved in the reservation, so a call commits twice: here and when it finishes. A receipt that
+        // cannot be computed is left to the engine's own review, which records that failure on the reserved call as before.
+        let receipts: ReturnType<typeof deferredReceipts> | undefined;
+        try { receipts = deferredReceipts(state, context); } catch { receipts = undefined; }
         const existing = state.invocations.find(item => item.taskId === context.task.id);
-        if (existing) return { changed: false, value: { acquired: existing.id === invocationId, invocation: existing } };
+        // A retry that finds its own reservation already saved returns a receipt only if that saved record carries one.
+        if (existing) return { changed: false, value: { acquired: existing.id === invocationId, invocation: existing, reviews: existing.learningReview ? receipts?.reviews : undefined } };
         const invocation: Invocation = { id: invocationId, taskId: context.task.id, missionId: context.mission.id, agentId: context.agent.id, connectionId: context.connection.id, toolId: context.tool.id, startedAt: new Date().toISOString(), finishedAt: null, durationMs: null, status: "running", externalRequestReference: null, error: null };
-        state.invocations.push(invocation); state.tasks.find(item => item.id === context.task.id)!.status = "running";
-        return { value: { acquired: true, invocation }, entityKey: invocation.id };
+        state.invocations.push(receipts ? { ...invocation, ...receipts.saved } : invocation); state.tasks.find(item => item.id === context.task.id)!.status = "running";
+        return { value: { acquired: true, invocation, reviews: receipts?.reviews }, entityKey: invocation.id };
       });
       if (!reserved.acquired && reserved.invocation.status !== "running") {
         const completion = (await journal.completions(reserved.invocation.id))[0];
         if (!completion) throw new RuntimeFailure("audit_unavailable", "The completed task's audit record is missing. Do not repeat its call.", 503);
         return { acquired: false, invocation: completion.invocation };
       }
-      return reserved as { acquired: true; invocation: Invocation } | { acquired: false; invocation: Invocation };
+      if (!reserved.acquired) return { acquired: false, invocation: reserved.invocation };
+      // The engine copies the receipt onto its record only after it re-reads the task, as it did when the receipt was saved separately.
+      const { methodology: _methodology, learningReview: _review, conductorReview: _conductorReview, conductorMethodology: _conductorMethodology, ...invocation } = reserved.invocation;
+      return reserved.reviews ? { acquired: true, invocation, reviews: reserved.reviews } : { acquired: true, invocation };
     },
     async finishInvocation(invocation, evidence, handoff) {
       await atomic("finish-invocation", state => {

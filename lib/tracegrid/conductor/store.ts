@@ -396,8 +396,10 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorEvidence(caller:Caller,id:string) {
-      const record=ownedRun((await journal.head()).state,caller,id);
-      const called=(await journal.completions()).filter(item=>item.invocation.missionId===id&&item.invocation.status==='succeeded').flatMap(item=>item.evidence);
+      const state=(await journal.head()).state,record=ownedRun(state,caller,id);
+      // Only this mission's completions are read. Its succeeded calls in the saved state must all be among them.
+      const invocationIds=state.invocations.filter(item=>item.missionId===id&&item.status==='succeeded').map(item=>item.id);
+      const called=(await journal.completions(undefined,{missionId:id,invocationIds})).filter(item=>item.invocation.missionId===id&&item.invocation.status==='succeeded').flatMap(item=>item.evidence);
       // Base reads are saved on the run, not as tool completions. Without them here, the next checkpoint dropped them before validation.
       const ids=new Set(called.map(item=>item.id));
       return [...called,...(record.collection??[]).filter(item=>item.connectionId===BASE_CONNECTION&&!ids.has(item.id))];

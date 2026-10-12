@@ -734,6 +734,29 @@ test('a collection wave the step window cannot fit waits for the next window, so
   assert(env.db.state.invocations.filter(item=>wave!.some(slot=>slot.taskId===item.taskId)).every(item=>item.status!=='indeterminate'));
 });
 
+test('a collection wave reads its evidence once for all of its results',async()=>{
+  let toolId='';
+  const extract=(path:string)=>({agentId:'agent-1',toolId,task:'Extract the scoped public report page.',sources:['web'],duty:'extract',sourceRef:`https://evidence.example.org/${path}`});
+  const env=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'agent-1',toolId,task:'Collect the scoped public report for source-backed assessment.',sources:['web']},extract('first'),extract('second')],gaps:[],blockers:[]}:undefined});
+  toolId=env.db.state.tools[0].id;
+  const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  const flow=()=>env.db.state.conductorRuns![0].workflow!;
+  for(let index=0;index<60&&!(flow().step==='collect'&&(flow().wave??[]).length>1);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  const wave=structuredClone(flow().wave!);assert.equal(wave.length,3,'the search and both extracts run in one wave');
+  const completions=env.db.journal.completions;let historyReads=0;
+  env.db.journal.completions=async(invocationId,scope)=>{if(!invocationId)historyReads++;return completions(invocationId,scope);};
+  try{await service.advance(localCaller,id,randomUUID());}finally{env.db.journal.completions=completions;}
+  const calls=env.db.state.invocations.filter(item=>wave.some(slot=>slot.taskId===item.taskId));
+  assert.equal(calls.length,3);assert(calls.every(item=>item.status==='succeeded'));
+  assert.equal(historyReads,1,'one evidence read serves the whole wave');
+  const saved=env.db.state.conductorRuns![0].collection??[];
+  assert(calls.every(call=>saved.some(item=>item.invocationId===call.id)),"every result's evidence is in the saved collection");
+});
+
 test('a read task prepared beside a write task leaves the exact-approval prompt on the write task',async()=>{
   let writeId='',readId='';
   const env=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'agent-1',toolId:writeId,task:'Collect the scoped public report for source-backed assessment.',sources:['web']},{agentId:'agent-1',toolId:readId,task:'Extract the scoped public report page.',sources:['web'],duty:'extract',sourceRef:source.url}],gaps:[],blockers:[]}:undefined});

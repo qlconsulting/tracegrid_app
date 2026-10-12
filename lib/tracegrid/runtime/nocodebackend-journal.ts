@@ -24,7 +24,7 @@ const quotedTable = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const headSql = new RegExp(`^SELECT "State", "Revision" FROM ${quotedTable} WHERE "Commit_Key" LIKE 'runtime:%'(?: AND "Revision" (>=|<) (\\d+))? ORDER BY "Revision" DESC LIMIT 25$`);
 const partsSql = new RegExp(`^SELECT "Commit_Key", "State" FROM ${quotedTable} WHERE "Commit_Key" IN \\((.+)\\) LIMIT 81$`);
 const markerSql = new RegExp(`^SELECT "State" FROM ${quotedTable} WHERE "Commit_Key" = '([^']+)' LIMIT 2$`);
-const completionsSql = new RegExp(`^SELECT "State", "Revision" FROM ${quotedTable} WHERE "Commit_Key" LIKE 'runtime:%' AND "Operation" IN \\('finish-invocation', 'rejected-attempt'\\)(?: AND "Entity_Key" = '([a-zA-Z0-9-]{1,100})')?(?: AND "Revision" < (\\d+))? ORDER BY "Revision" DESC LIMIT (1|100)$`);
+const completionsSql = new RegExp(`^SELECT "State", "Revision" FROM ${quotedTable} WHERE "Commit_Key" LIKE 'runtime:%' AND "Operation" IN \\('finish-invocation', 'rejected-attempt'\\)(?: AND "Entity_Key" = '([a-zA-Z0-9-]{1,100})')?(?: AND "Revision" > (\\d+))?(?: AND "Revision" < (\\d+))? ORDER BY "Revision" DESC LIMIT (1|100)$`);
 
 const unsupported = () => new RuntimeFailure('storage_unavailable', 'The journal storage query is not supported.', 503);
 const kept = () => new RuntimeFailure('storage_unavailable', 'Durable storage did not keep this runtime commit. No later step was treated as saved.', 503);
@@ -190,16 +190,20 @@ export function createNocodebackendJournal(client: NocodebackendClient) {
       const completions = completionsSql.exec(sql);
       if (completions) {
         const entity = completions[1];
-        const before = completions[2] === undefined ? undefined : Number(completions[2]);
-        const limit = Number(completions[3]);
+        // `after` reads only the completions saved above a revision the reader already holds.
+        const after = completions[2] === undefined ? undefined : Number(completions[2]);
+        const before = completions[3] === undefined ? undefined : Number(completions[3]);
+        const limit = Number(completions[4]);
         const collected: NocodebackendRow[] = [];
         for (const operation of ['finish-invocation', 'rejected-attempt']) {
           const filters: Record<string, string> = { record_kind: 'runtime', operation };
           if (entity) filters.entity_key = entity;
+          if (after !== undefined) filters['revision[gt]'] = String(after);
           if (before !== undefined) filters['revision[lt]'] = String(before);
           for (const row of await read(filters, { limit, sort: 'revision', order: 'desc' })) {
             if (row.operation !== operation || row.record_kind !== 'runtime' || !String(row.record_key ?? '').startsWith('runtime:')) continue;
             if (entity && row.entity_key !== entity) continue;
+            if (after !== undefined && !(Number(row.revision) > after)) continue;
             if (before !== undefined && !(Number(row.revision) < before)) continue;
             collected.push(row);
           }

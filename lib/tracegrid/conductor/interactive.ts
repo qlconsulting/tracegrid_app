@@ -452,6 +452,11 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         }));
         await receiverPrep;
         const deferredSlots:typeof slots=[];
+        // Every call in the wave has returned and saved its outcome, and handling a result saves no completion, so one read
+        // of the saved calls and one of the evidence serve every result below.
+        let saved:ReturnType<typeof store.conductorSnapshot>|undefined,evidence:ReturnType<typeof store.conductorEvidence>|undefined;
+        const savedCalls=async()=>(await (saved??=store.conductorSnapshot(caller))).invocations;
+        const waveEvidence=()=>evidence??=store.conductorEvidence(caller,id);
         for(const result of runs){
           // Not started: the window could not give it 30 s. The same task runs in the next window.
           if(result.deferred){deferredSlots.push(result.slot);continue;}
@@ -459,7 +464,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           if(index<0)continue;
           flow.index=index;flow.taskId=result.slot.taskId;
           const task=flow.plan!.tasks[index];activeAgent=task.agentId;
-          const interrupted=(await store.conductorSnapshot(caller)).invocations.find(item=>item.taskId===result.slot.taskId&&item.status!=='running'&&item.status!=='succeeded');
+          const interrupted=(await savedCalls()).find(item=>item.taskId===result.slot.taskId&&item.status!=='running'&&item.status!=='succeeded');
           // Reserved, but the window ran short before dispatch, so nothing was sent. The slot prepares again with a new task; it is not a tool failure.
           if([result.executed,interrupted].some(item=>item?.status==='failed'&&item.dispatched===false&&item.error?.message===WINDOW_NOT_SENT)){
             flow.taskId=undefined;run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Waiting for a fresh step window'}:agent);continue;
@@ -468,11 +473,11 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           if(!executed||executed.status!=='succeeded'){
             const reason=!executed?executionFailure||'The task could not be executed.':executed.status==='indeterminate'||executed.status==='running'?`The outcome is uncertain${executed.error?.message?` (${executed.error.message})`:''}. The call is not repeated.`:executed.error?.message??'The tool returned a confirmed failure.';
             await exhaust(task,reason,executed?.id??interrupted?.id);
-            collection=await store.conductorEvidence(caller,id);
+            collection=await waveEvidence();
             continue;
           }
           const invocation=executed,switchedTool=false;
-          collection=await store.conductorEvidence(caller,id);
+          collection=await waveEvidence();
           const prior=collection.filter(item=>item.invocationId!==invocation.id);
           const returned=collection.filter(item=>item.invocationId===invocation.id);
           const decisions=returned.map(item=>collectionSearchDecision(prior,item));
