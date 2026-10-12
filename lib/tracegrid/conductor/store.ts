@@ -358,7 +358,9 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
     async conductorReconcile(caller:Caller,id:string,reason:string,actor:Identity) {
       requireAccount(actor);if(caller.subject!==traceGridCaller(actor).subject)throw new RuntimeFailure('permission_denied','Only the mission owner may reconcile this mission.',403);
       return atomic('conductor-conclude',state=>{const record=ownedRun(state,caller,id);if(record.lifecycle?.ended)return {changed:false,value:record};
-        if(record.run.status==='indeterminate'&&!recoverablePlanningDraft(state,record)||Date.now()<Date.parse(record.deadline)||state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))||state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running')||state.baseCalls?.some(item=>item.missionId===id&&item.status==='running'))throw new RuntimeFailure('task_busy','Reconciliation cannot close a live lease or an uncertain provider/model outcome. Confirm those records first.',409);
+        if(record.run.status==='indeterminate'&&!recoverablePlanningDraft(state,record)||Date.now()<Date.parse(record.deadline)||state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))||state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'))throw new RuntimeFailure('task_busy','Reconciliation cannot close a live lease or an uncertain provider/model outcome. Confirm those records first.',409);
+        // Base reads still marked running belong to the expired step. They are saved as uncertain, which does not hold the mission open, and are not repeated.
+        settleBaseReads(state,id,new Date().toISOString(),BASE_READS_CUT_OFF);
         record.run.status='escalated';record.run.updatedAt=new Date().toISOString();record.run.blockers.push(`Owner reconciled the expired execution after all recorded operations settled: ${reason}`);if(record.workflow){record.workflow.activeCommand=undefined;record.workflow.awaitingApproval=false;record.workflow.step='done';}if(!finishRequestedCancellation(state,record))finalizeMission(state,record,'Escalated',true);return {value:record};});
     },
     async conductorConclude(caller:Caller,id:string,status:'conditional'|'escalated'|'blocked',reason:string,actor:Identity) {
@@ -414,7 +416,8 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
           const settled=calls.find(item=>item.id===change.finish!.runningId);
           // A lease settlement already closed these reads as interrupted. Their late results are not saved over it.
           if(settled&&settled.status!=='running')return {changed:false,value:false};
-          state.baseCalls=[...calls.filter(item=>item.id!==change.finish!.runningId),...change.finish.calls.filter(item=>!calls.some(saved=>saved.id===item.id))];
+          // The running record is replaced, also by an interrupted record that keeps its id. Records already saved are not added twice.
+          state.baseCalls=[...calls.filter(item=>item.id!==change.finish!.runningId),...change.finish.calls.filter(item=>item.id===change.finish!.runningId||!calls.some(saved=>saved.id===item.id))];
           const known=new Set((record.collection??[]).map(item=>item.id));
           record.collection=[...(record.collection??[]),...change.finish.evidence.filter(item=>!known.has(item.id))];
         }

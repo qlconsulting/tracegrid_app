@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { baseCapturedByPrimary, baseKey, migrateSlotKeys, publicPageBaseCalls, runningBaseCall, slotKey, socialCrawlBaseCalls } from '../lib/tracegrid/conductor/base-calls';
+import { baseCapturedByPrimary, baseKey, interruptedBaseCalls, migrateSlotKeys, publicPageBaseCalls, runningBaseCall, slotKey, socialCrawlBaseCalls } from '../lib/tracegrid/conductor/base-calls';
 import { BASE_READS_CUT_OFF, continuableLapse, INTERRUPTED_EXECUTION } from '../lib/tracegrid/conductor/store';
 import { SEARCH_AGAIN_DIRECTIVE } from '../lib/tracegrid/conductor/search-policy';
 import { extractTaskText } from '../lib/tracegrid/conductor/source-handoff';
@@ -55,6 +55,20 @@ test('Signal Monitor base posts are kept as evidence instead of being dropped', 
   assert.deepEqual(recorded.calls.map(item => item.status), ['succeeded', 'failed']);
   assert.equal(recorded.evidence.length, 1);
   assert.deepEqual((recorded.evidence[0].data as { posts: unknown[] }).posts, [{ id: 'p1' }]);
+  // Two pages: the first answered with a post, the second failed without an answer. Both outcomes are recorded.
+  const partial = socialCrawlBaseCalls(running, [{ platform: 'tiktok', path: '/v1/tiktok/profile/videos', status: 200, success: true, errorType: null, creditsUsed: 1, requestId: 'r3', posts: [{ id: 'p2' } as never], failure: 'dropped' }]);
+  assert.deepEqual(partial.calls.map(item => item.status), ['succeeded', 'indeterminate']);
+  assert.equal(partial.evidence.length, 1, 'posts read before the failure are kept');
+  // The last page answered without success after a page of posts: the posts stay evidence and the failure is its own record.
+  const refused = socialCrawlBaseCalls(running, [{ platform: 'tiktok', path: '/v1/tiktok/profile/videos', status: 200, success: false, errorType: 'rate_limited', creditsUsed: 0, requestId: 'r4', posts: [{ id: 'p3' } as never] }]);
+  assert.deepEqual(refused.calls.map(item => item.status), ['succeeded', 'failed']);
+  assert.match(refused.calls[1].error?.message ?? '', /rate_limited/);
+});
+
+test('a base call the step window had no room for was never attempted, so it gets no record', () => {
+  const running = runningBaseCall({ missionId: 'm1', agentId: 'a3', slot: 'base:z', taskId: 'base:m1:z' });
+  const recorded = publicPageBaseCalls(running, [{ provider: 'notte', method: 'POST', url: 'https://api.notte.cc/search', status: 0, collected: false, kept: null, exhausted: true, reason: 'timeout' }, { provider: 'search1api', method: 'POST', url: 'https://api.search1api.com/search', status: 0, collected: false, kept: null, exhausted: true, reason: 'not-started' }]);
+  assert.deepEqual(recorded.calls.map(item => [item.toolId, item.status]), [['base:notte', 'indeterminate']]);
 });
 
 test('per-slot state saved under plan positions moves to the slot at that position, once', () => {
@@ -103,7 +117,6 @@ test('base reads are saved as they start and finish, kept for validation, listed
   const saved = record();
   saved.deadline = new Date(Date.now() - 20000).toISOString();
   saved.workflow!.activeCommand = { ...saved.workflow!.activeCommand!, until: saved.deadline };
-  await assert.rejects(env.store.conductorReconcile(ownerCaller, id, 'Owner closes the expired step.', owner), /cannot close a live lease/, 'reconciliation waits for running base reads');
   const next = await env.store.conductorClaimStep(ownerCaller, id, randomUUID());
   assert.equal(next.acquired, true);
   const settled = env.state.baseCalls!.find(item => item.id === second.id)!;
@@ -113,6 +126,38 @@ test('base reads are saved as they start and finish, kept for validation, listed
   await assert.rejects(env.store.conductorBaseCalls(ownerCaller, id, token, { finish: { runningId: second.id, calls: [], evidence: [] } }), /reservation changed/, 'the old step cannot save over the new one');
   assert.equal(await env.store.conductorBaseCalls(ownerCaller, id, next.record.token, { finish: { runningId: second.id, ...publicPageBaseCalls(second, []) } }), false, 'a late result is not saved over the settled record');
   assert.equal(env.state.baseCalls!.find(item => item.id === second.id)!.status, 'indeterminate');
+});
+
+test('base reads that stop with an error are saved as one uncertain record, not dropped', async () => {
+  const env = planEnvironment();
+  const id = await beginReview(env);
+  const token = (await env.store.conductorClaimStep(ownerCaller, id, randomUUID())).record.token;
+  const running = runningBaseCall({ missionId: id, agentId: 'a4', slot: 'base:slot-5', taskId: `base:${id}:slot-5` });
+  await env.store.conductorBaseCalls(ownerCaller, id, token, { start: { call: running, markerKey: 'base:slot-5', marker: [{ toolId: 'a4-base', agentId: 'a4', reason: 'Base tools ran first.' }] } });
+  assert.equal(await env.store.conductorBaseCalls(ownerCaller, id, token, { finish: { runningId: running.id, ...interruptedBaseCalls(running) } }), true);
+  const saved = env.state.baseCalls!.filter(item => item.missionId === id);
+  assert.deepEqual(saved.map(item => [item.id, item.status]), [[running.id, 'indeterminate']]);
+  assert((await env.store.registry(owner)).invocations.some(item => item.id === running.id && item.status === 'indeterminate'), 'it is listed as an unsuccessful retrieval');
+});
+
+test('reconciling an expired step saves its running base reads as uncertain, so a cancelled mission can close', async () => {
+  const env = planEnvironment();
+  const id = await beginReview(env);
+  const token = (await env.store.conductorClaimStep(ownerCaller, id, randomUUID())).record.token;
+  const running = runningBaseCall({ missionId: id, agentId: 'a3', slot: 'base:slot-6', taskId: `base:${id}:slot-6` });
+  await env.store.conductorBaseCalls(ownerCaller, id, token, { start: { call: running, markerKey: 'base:slot-6', marker: [{ toolId: 'a3-base', agentId: 'a3', reason: 'Base tools ran first.' }] } });
+  const record = () => env.state.conductorRuns!.find(item => item.run.id === id)!;
+  // The step's process ends here without saving, its window expires, and the owner cancels.
+  record().deadline = new Date(Date.now() - 60000).toISOString();
+  record().workflow!.activeCommand = { ...record().workflow!.activeCommand!, until: record().deadline };
+  await env.store.conductorCancel(ownerCaller, id, owner);
+  assert.equal(Boolean(record().lifecycle?.ended), false, 'cancellation waits for the step');
+  await env.store.conductorReconcile(ownerCaller, id, 'Owner closes the expired step.', owner);
+  const settled = env.state.baseCalls!.find(item => item.id === running.id)!;
+  assert.equal(settled.status, 'indeterminate');
+  assert.equal(settled.error?.message, BASE_READS_CUT_OFF);
+  assert.equal(record().run.status, 'cancelled');
+  assert.equal(Boolean(record().lifecycle?.ended), true);
 });
 
 test('base reads still running when their step checkpoints are settled as uncertain and do not hold the mission open', async () => {

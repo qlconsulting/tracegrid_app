@@ -106,7 +106,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
     lifecycle:record.lifecycle??null,
     cancellation:record.cancellation??null,
     canCancel:!record.lifecycle?.ended&&(!concluded(record.run.status)||hasUnsettledWork(state,record)),
-    canReconcile:!record.lifecycle?.ended&&(run.status==='indeterminate'||Boolean(record.cancellation&&flow?.activeCommand))&&(record.run.status!=='indeterminate'||canResumePlanning)&&Date.now()>=Date.parse(record.deadline)&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running')&&!state.baseCalls?.some(item=>item.missionId===id&&item.status==='running'),
+    canReconcile:!record.lifecycle?.ended&&(run.status==='indeterminate'||Boolean(record.cancellation&&flow?.activeCommand))&&(record.run.status!=='indeterminate'||canResumePlanning)&&Date.now()>=Date.parse(record.deadline)&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'),
     canConclude:!record.cancellation&&!record.lifecycle?.ended&&!flow?.activeCommand&&run.status!=='indeterminate'&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running')&&!state.baseCalls?.some(item=>item.missionId===id&&item.status==='running'),
     approval:task&&tool&&connection?{taskId:task.id,agentId:task.agentId,toolName:tool.title,effect:tool.effect,arguments:task.arguments,digest:taskApprovalDigest(task,connection,tool)}:null,
   };
@@ -228,7 +228,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           flow.toolAttempts[`slot:${after}`]=attempts;
           if(flow.searchAgain?.[`again:${before}`]!==undefined)flow.searchAgain[`again:${after}`]=flow.searchAgain[`again:${before}`];
           if(flow.searchContinuations?.[`continue:${before}`]!==undefined)flow.searchContinuations[`continue:${after}`]=flow.searchContinuations[`continue:${before}`];
-          flow.taskId=undefined;flow.step='prepare-task';
+          // A task prepared beside one that waits for exact approval leaves that prompt in place; the slot prepares again after it.
+          if(!flow.awaitingApproval){flow.taskId=undefined;flow.step='prepare-task';}
           return;
         }
       }
@@ -236,7 +237,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
       flow.plan!.gaps.push(exhaustionGap(task,attempts,toolName,continuing));
       (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:continuing?'This collector’s remaining planned source routes continue the same collection.':'No accessible source route can perform this task in this run. Its intelligence is reported as not collected, and the mission continues with its remaining tasks.'});
       run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap recorded; continuing with remaining assignments'}:agent);
-      markCollected(task);flow.taskId=undefined;nextCollectionStep();
+      markCollected(task);
+      if(!flow.awaitingApproval){flow.taskId=undefined;nextCollectionStep();}
     }
     /** The mission finishes with its package and every objection disclosed. Claims an objection questions are not presented as confirmed. */
     function concludeConditional(reviewer:string,issues:string[]){
@@ -379,12 +381,14 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
               await store.conductorBaseCalls(caller,id,record.token,{start:{call:running,markerKey,marker}});
               (flow.toolAttempts??={})[markerKey]=marker;
               let recorded:{calls:BaseCall[];evidence:Evidence[]}=interruptedBaseCalls(running);
+              // Base reads end before the step's closing saves: a call not yet sent then is not started, and one in flight is aborted.
+              const baseDeadline=AbortSignal.timeout(Math.max(1,remaining()-STEP_MARGIN_MS));
               try{
                 if(task.agentId==='a3'){
-                  const base=await runPublicPageInitial({agentId:'a3',job:publicPageJob(task,requestText(record),record.mission?.focus??[]),mcpToolIds:run.agents.find(agent=>agent.id==='a3')?.toolIds??[],authorization:{rtrvr:grantedBearer(providerSecretAliases('rtrvr-api')),notte:grantedBearer(providerSecretAliases('notte-mcp')),search1:grantedBearer(search1ApiEnvAliases())},role:'worker'});
+                  const base=await runPublicPageInitial({agentId:'a3',job:publicPageJob(task,requestText(record),record.mission?.focus??[]),mcpToolIds:run.agents.find(agent=>agent.id==='a3')?.toolIds??[],authorization:{rtrvr:grantedBearer(providerSecretAliases('rtrvr-api')),notte:grantedBearer(providerSecretAliases('notte-mcp')),search1:grantedBearer(search1ApiEnvAliases())},role:'worker',signal:baseDeadline});
                   recorded=publicPageBaseCalls(running,base.calls);
                 }else{
-                  const base=await runSignalMonitorBase({mcpToolIds:run.agents.find(agent=>agent.id==='a4')?.toolIds??[],handle:(task.task.match(/@([A-Za-z0-9._]{1,80})/)??[])[1],platforms:task.sources,boardUrl:task.sourceRef,apiKey:process.env.SOCIALCRAWL_API_KEY});
+                  const base=await runSignalMonitorBase({mcpToolIds:run.agents.find(agent=>agent.id==='a4')?.toolIds??[],handle:(task.task.match(/@([A-Za-z0-9._]{1,80})/)??[])[1],platforms:task.sources,boardUrl:task.sourceRef,apiKey:process.env.SOCIALCRAWL_API_KEY,signal:baseDeadline});
                   recorded=socialCrawlBaseCalls(running,base.calls);
                 }
               }catch{/* Stopped without results: recorded as an uncertain outcome, never repeated. The task's assigned tool still runs. */}
@@ -417,7 +421,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
                 run.stages=run.stages.map(stage=>stage.id==='collecting'?{...stage,status:'blocked',detail:'Awaiting approval of the displayed tool and arguments.'}:stage);
                 run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Awaiting task approval'}:agent);flow.step='collect';return;
               }
-              flow.wave=[...(flow.wave??[]),{key:collectionKey(task),taskId}];flow.taskId=taskId;flow.step='collect';
+              flow.wave=[...(flow.wave??[]),{key:collectionKey(task),taskId}];
+              // While another task waits for exact approval, the prompt keeps that task. This one runs with the wave after the approval.
+              if(!flow.awaitingApproval){flow.taskId=taskId;flow.step='collect';}
             });
         }))));
         if(!flow.awaitingApproval&&(flow.wave??[]).length)flow.step='collect';

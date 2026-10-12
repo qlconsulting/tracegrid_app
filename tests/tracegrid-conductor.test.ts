@@ -8,7 +8,7 @@ import { administrator } from './runtime-fixtures';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
-import { digest } from '../lib/tracegrid/runtime/validation';
+import { digest, toolIdentity } from '../lib/tracegrid/runtime/validation';
 import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
@@ -731,4 +731,25 @@ test('a collection wave the step window cannot fit waits for the next window, so
   await service.advance(localCaller,id,randomUUID());
   assert(env.db.state.invocations.length>reserved,'the next window runs the same wave');
   assert(env.db.state.invocations.filter(item=>wave!.some(slot=>slot.taskId===item.taskId)).every(item=>item.status!=='indeterminate'));
+});
+
+test('a read task prepared beside a write task leaves the exact-approval prompt on the write task',async()=>{
+  let writeId='',readId='';
+  const env=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'agent-1',toolId:writeId,task:'Collect the scoped public report for source-backed assessment.',sources:['web']},{agentId:'agent-1',toolId:readId,task:'Extract the scoped public report page.',sources:['web'],duty:'extract',sourceRef:source.url}],gaps:[],blockers:[]}:undefined});
+  const write=env.db.state.tools[0];write.effect='unknown';writeId=write.id;
+  const read={...write,id:toolIdentity('connection-1','lookup_page'),remoteName:'lookup_page',title:'Lookup page',effect:'read' as const};env.db.state.tools.push(read);readId=read.id;
+  const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.db.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(view.execution,'approval');
+  assert.equal(env.db.state.tasks.find(task=>task.id===view.approval!.taskId)?.toolId,writeId,'the prompt shows the task that needs approval');
+  await env.db.store.conductorApprove(localCaller,id,view.approval!.taskId,view.approval!.digest,administrator);
+  view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++)view=await service.advance(localCaller,id,randomUUID());
+  const approved=env.db.state.tasks.find(task=>task.missionId===id&&task.toolId===writeId&&task.writeApproval);
+  assert.equal(env.db.state.invocations.find(item=>item.taskId===approved?.id)?.status,'succeeded','the approved write task runs');
+  assert(env.db.state.invocations.some(item=>item.missionId===id&&item.toolId===readId&&item.status==='succeeded'),'the read task runs with it');
 });

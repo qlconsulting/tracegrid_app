@@ -4,6 +4,7 @@ import { registryServer } from '../mcp-registry';
 import { missionToolContainmentViolation, type ContainmentRole } from '../governance/mission-tool-containment';
 import { createSafeTransport, type SafeTransport } from '../runtime/network';
 import { RuntimeFailure } from '../runtime/contracts';
+import { BaseWindowClosed, missedReason, withinWindow, type MissedReason } from './missed-call';
 import { publicSourceUrl } from '../source-retrieval/url';
 
 /** Public page collection. Other agents do not use this catalog. */
@@ -64,9 +65,10 @@ export type InitialCall = {
   exhausted?: boolean;
   /**
    * Why a call with status 0 has no answer: no granted credential, refused by containment, no answer in time, a failure
-   * before or without an answer, or a connection that ended after the request may have been sent.
+   * known to come before sending or answered by the provider, a connection that ended after the request may have been
+   * sent, or (`not-started`) the step window ended before it was sent, so it was not attempted.
    */
-  reason?: 'no-credential' | 'refused' | 'timeout' | 'failed' | 'dropped';
+  reason?: 'no-credential' | MissedReason | 'not-started';
 };
 
 /** News search_service values from Search1API's news docs. Empty string is listed there and is not an outlet. */
@@ -354,15 +356,8 @@ async function call(factory: InitialTransportFactory, role: ContainmentRole, pro
     const kept = response.status >= 200 && response.status < 300 ? keep(response.json, response.bytes, response.contentType) : { kept: null, collected: false };
     return { provider, method: init.method, url, status: response.status, collected: kept.collected, kept: kept.kept, exhausted: !kept.collected && (response.status < 200 || response.status >= 300) };
   } catch (error) {
-    if (error instanceof RuntimeFailure && ['timeout', 'authentication_required', 'permission_denied', 'invalid_arguments', 'destination_blocked', 'provider_error', 'unavailable', 'mcp_error'].includes(error.code)) return missedCall(provider, init.method, url, error.code === 'timeout' ? 'timeout' : error.code === 'permission_denied' ? 'refused' : 'failed');
-    // A transport abort or a dropped connection is a missed call too, so one base API cannot stop the rest of the task.
-    if (error instanceof Error && /abort|timeout/i.test(error.name)) return missedCall(provider, init.method, url, 'timeout');
-    if (error instanceof TypeError) {
-      // A refused or unresolved connection never reached the provider. Any other transport failure may have come after the request was sent.
-      const code = (error as { cause?: { code?: unknown } }).cause?.code;
-      return missedCall(provider, init.method, url, typeof code === 'string' && /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN)$/.test(code) ? 'failed' : 'dropped');
-    }
-    throw error;
+    // Every base call ends with its own outcome, so one failing provider never discards the other calls' results.
+    return missedCall(provider, init.method, url, error instanceof BaseWindowClosed ? 'not-started' : missedReason(error));
   }
 }
 
@@ -415,10 +410,13 @@ export async function runPublicPageInitial(input: {
   authorization: { rtrvr: string; notte: string; search1: string };
   role?: ContainmentRole;
   transport?: InitialTransportFactory;
+  /** The step window. Calls not yet sent when it fires are not started, and calls in flight are aborted. */
+  signal?: AbortSignal;
 }): Promise<PublicPageInitialResult> {
   const mcpToolIds = input.mcpToolIds;
   if (input.agentId !== PUBLIC_PAGE_AGENT_ID) return { calls: [], mcpToolIds, findings: false, exhausted: false, noFindings: false, followOn: false };
-  const factory = input.transport ?? defaultTransport;
+  const transport = input.transport ?? defaultTransport;
+  const factory: InitialTransportFactory = (endpoint, allowedOrigins, headers, timeoutMs) => withinWindow(transport(endpoint, allowedOrigins, headers, timeoutMs), input.signal);
   const role = input.role ?? 'worker';
   const calls: InitialCall[] = [];
   const auth = input.authorization;

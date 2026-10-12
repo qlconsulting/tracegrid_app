@@ -22,17 +22,20 @@ function outcomeLabel(item, hasEvidence) {
 }
 
 /**
- * Success rate: finished calls in the window whose status is succeeded and whose evidence is recorded, divided by all
- * finished calls in the window. Calls include tool invocations and base reads. Model generations are counted beside
- * them, not inside the rate.
+ * Success rate: finished calls in the window whose status is succeeded and whose result is recorded, divided by all
+ * finished calls in the window. A collection call's result is recorded as evidence. An intake source retrieval and an
+ * administrator-only result keep their saved result outside mission evidence by design, so their saved result counts.
+ * Calls include tool invocations and base reads. Model generations are counted beside them, not inside the rate.
  */
-const AgentPerformanceAnalytics = ({ invocations = [], evidence = [], cognitiveRuns = [], agents = [], available = false, recovery = 'Disabled' }) => {
+const AgentPerformanceAnalytics = ({ invocations = [], evidence = [], handoffs = [], cognitiveRuns = [], agents = [], available = false, recovery = 'Disabled' }) => {
   const [period, setPeriod] = useState('24h');
   const [asOf] = useState(() => Date.now());
   const windowMs = days[period] * 86400000;
   const inWindow = item => item.finishedAt && Date.parse(item.finishedAt) >= asOf - windowMs;
   const evidenced = useMemo(() => new Set(evidence.map(item => item.invocationId)), [evidence]);
-  const succeeded = item => item.status === 'succeeded' && evidenced.has(item.id);
+  const intake = useMemo(() => new Set(handoffs.filter(item => item.stage === 'source-intake').map(item => item.invocationId)), [handoffs]);
+  const recordedResult = item => evidenced.has(item.id) || Boolean(item.administratorOnly) || intake.has(item.id);
+  const succeeded = item => item.status === 'succeeded' && recordedResult(item);
   const recorded = useMemo(() => invocations.filter(inWindow), [invocations, period, asOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const generations = useMemo(() => cognitiveRuns.filter(inWindow), [cognitiveRuns, period, asOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const successes = recorded.filter(succeeded).length;
@@ -54,11 +57,11 @@ const AgentPerformanceAnalytics = ({ invocations = [], evidence = [], cognitiveR
   const reasons = useMemo(() => {
     const counts = new Map();
     for (const item of recorded) {
-      const label = outcomeLabel(item, evidenced.has(item.id));
+      const label = outcomeLabel(item, recordedResult(item));
       if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [recorded, evidenced]);
+  }, [recorded, evidenced, intake]); // eslint-disable-line react-hooks/exhaustive-deps
   const agentMetrics = agents.map(agent => {
     const runs = recorded.filter(item => item.agentId === agent.id);
     const thinking = generations.filter(item => item.agentId === agent.id);

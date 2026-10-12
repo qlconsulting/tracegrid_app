@@ -75,11 +75,11 @@ function httpError(status: number): BaseCall['error'] {
   return { code: 'provider_error', message: `The provider answered HTTP ${status}. The call is not repeated.` };
 }
 
-const MISSED: Record<NonNullable<InitialCall['reason']>, { error: NonNullable<BaseCall['error']>; status?: 'blocked' | 'indeterminate' }> = {
+const MISSED: Record<Exclude<NonNullable<InitialCall['reason']>, 'not-started'>, { error: NonNullable<BaseCall['error']>; status?: 'blocked' | 'indeterminate' }> = {
   'no-credential': { error: { code: 'not_configured', message: 'No granted credential for this base API, so nothing was sent.' }, status: 'blocked' },
   refused: { error: { code: 'permission_denied', message: 'Mission tool containment refused this base call, so nothing was sent.' }, status: 'blocked' },
   timeout: { error: { code: 'timeout', message: 'The base call had no confirmed answer in time. It is not repeated.' }, status: 'indeterminate' },
-  failed: { error: { code: 'provider_error', message: 'The base call did not return a usable answer. It is not repeated.' } },
+  failed: { error: { code: 'provider_error', message: 'The base call failed before it was sent, or the provider answered with a failure. It is not repeated.' } },
   dropped: { error: { code: 'provider_error', message: 'The connection ended without a confirmed answer, possibly after the request was sent. It is not repeated.' }, status: 'indeterminate' },
 };
 
@@ -89,23 +89,30 @@ const MISSED: Record<NonNullable<InitialCall['reason']>, { error: NonNullable<Ba
  */
 export function publicPageBaseCalls(running: BaseCall, calls: readonly InitialCall[]) {
   const at = new Date().toISOString();
-  const results = calls.map(item => {
-    const missed = item.status === 0 ? MISSED[item.reason ?? 'failed'] : undefined;
+  // A call the step window had no room for was never attempted, so it is not a retrieval and gets no record.
+  const results = calls.filter(item => item.reason !== 'not-started').map(item => {
+    const missed = item.status === 0 ? MISSED[item.reason === undefined || item.reason === 'not-started' ? 'failed' : item.reason] : undefined;
     const ok = item.status >= 200 && item.status < 300;
     return finished(running, item.provider, item.method, { collected: item.collected, kept: item.kept, error: missed?.error ?? (ok ? null : httpError(item.status)), status: missed?.status }, at);
   });
   return { calls: results.map(item => item.call), evidence: results.flatMap(item => item.evidence ? [item.evidence] : []) };
 }
 
-/** The same for Signal Monitor's SocialCrawl base call. Posts it returned become evidence instead of being dropped. */
+/**
+ * The same for Signal Monitor's SocialCrawl crawl. Posts it returned become evidence, even when a later page failed.
+ * The last page's failure, and a request that failed without an answer, each get their own record.
+ */
 export function socialCrawlBaseCalls(running: BaseCall, calls: readonly SocialCrawlCall[]) {
   const at = new Date().toISOString();
-  const results = calls.map(item => {
-    const ok = item.status >= 200 && item.status < 300 && item.success !== false;
+  const results = calls.flatMap(item => {
     const posts = Array.isArray(item.posts) ? item.posts : [];
-    const kept = ok && posts.length ? { provider: 'socialcrawl', platform: item.platform, path: item.path, posts } : null;
-    const error = ok ? null : item.status === 0 ? MISSED.failed.error : httpError(item.status);
-    return finished(running, 'socialcrawl', item.path, { collected: Boolean(kept), kept, error }, at);
+    const answered = item.status !== 0;
+    const ok = answered && item.status >= 200 && item.status < 300 && item.success !== false;
+    const records: ReturnType<typeof finished>[] = [];
+    if (posts.length) records.push(finished(running, 'socialcrawl', item.path, { collected: true, kept: { provider: 'socialcrawl', platform: item.platform, path: item.path, posts }, error: null }, at));
+    if (answered && (!ok || !posts.length)) records.push(finished(running, 'socialcrawl', item.path, { collected: false, kept: null, error: ok ? null : item.status >= 200 && item.status < 300 ? { code: 'provider_error', message: `The provider answered ${item.errorType ? `with ${item.errorType}` : 'without success'}. The call is not repeated.` } : httpError(item.status) }, at));
+    if (item.failure) records.push(finished(running, 'socialcrawl', item.path, { collected: false, kept: null, error: MISSED[item.failure].error, status: MISSED[item.failure].status }, at));
+    return records;
   });
   return { calls: results.map(item => item.call), evidence: results.flatMap(item => item.evidence ? [item.evidence] : []) };
 }
