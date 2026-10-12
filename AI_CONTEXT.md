@@ -161,7 +161,18 @@ The minute drain that writes deferred Teable work still lives at `netlify/functi
 
 Sign-in still reads the Teable Users table `tblPmw8lH6I0avPJ8uX`. The historical runtime table id `tblxoLPeQMQt0CYUwoF` is what the journal SQL strings still name. The NoCodeBackend adapter translates those SQL shapes into `runtime_journal` filters. Do not point that SQL at a new table id without updating the adapter’s regular expressions in `nocodebackend-journal.ts`.
 
-`lib/tracegrid/runtime/durable-store.ts` implements compare-and-swap on the journal. The standing instruction says to leave that file unchanged. It is not in the hash-lock table below, but do not drive a feature through by editing it.
+`lib/tracegrid/runtime/durable-store.ts` implements compare-and-swap on the journal, with one write at a time per store. It is one of the files fingerprinted by the native intake and recovery lock (`docs/governance/intake-ingestion-lock.md`), so it changes only with Quintin's approval of that exact change. On 2026-10-11 he approved the registry change that also lists calls a lapsed step settled, base reads, and their evidence. Do not drive any other feature through by editing it.
+
+## Tool calls, base reads, and the success rate
+
+Decided on 2026-10-11 with Quintin's approval. The ledger entry “agent success rate and concurrency” in `docs/governance/mission-specification-lock.md` has the full account.
+
+- A tool call's 30-second budget (`CALL_BUDGET_MS`) starts when its dispatch check passes (`permit.beforeDispatch` in `lib/tracegrid/runtime/engine.ts`), not at reservation. The HTTPS transport starts its timer after the `api_jobs` record is written (`lib/tracegrid/runtime/network.ts`).
+- Every adapter must call `permit.beforeDispatch()` immediately before it sends. The engine treats a stop before that check as “not sent” (`failed`, `dispatched: false`). A timeout after it is `indeterminate` and is never repeated. An adapter that skipped the check would make an uncertain call look unsent.
+- Inside a step window, a call that cannot get its full budget is not started (`WINDOW_DEFERRED`) and leaves no record. A reserved call that reaches dispatch too late is not sent (`WINDOW_NOT_SENT`): it is saved as failed with `dispatched: false`, its slot prepares again with a new task, and no exhaustion attempt is counted. It is still a failed call for learning and on the Agents card, and a write task asks for approval again. A collection step starts calls only with 30 + 15 + 8 seconds left (`CALL_BUDGET_MS`, `DISPATCH_ALLOWANCE_MS`, `STEP_MARGIN_MS` in `lib/tracegrid/conductor/base-calls.ts`).
+- Base reads are the Browser Collector (`a3`: rtrvr, notte, search1) and Signal Monitor (`a4`: SocialCrawl) calls that run before a task's assigned tool. They are saved in `RuntimeState.baseCalls` (`BaseCall`): running before anything is sent, then one record per provider call. Their evidence sits on the run's `collection` with connection `base-api`. They run once, for the primary task. Extract replicas the conductor opened for a claimed source skip them. They end with the step window. A base read cut off without a saved result is `indeterminate`, is not repeated, and does not hold the mission open. `lib/tracegrid/agents/missed-call.ts` decides each failed base call's label: `failed` only when the request is known not to have been sent or the provider answered; otherwise `indeterminate`.
+- Per-slot state (tried tools, base markers, search counters) is keyed by `slotKey` and `baseKey`, not by plan position.
+- The Agents card's success rate is finished calls (tool invocations and base reads) whose status is `succeeded` and whose evidence is recorded, divided by all finished calls in the window. An intake source retrieval or an administrator-only result keeps its saved result outside mission evidence by design, so that saved result counts as recorded. Generations are counted beside calls, not in the rate. Do not relabel a failed, blocked, or indeterminate record to raise it.
 
 ## Identity
 
@@ -212,6 +223,11 @@ Start here when a task names a symptom.
 | Provider secret names | `lib/tracegrid/provider-catalog.ts`, `lib/tracegrid/provider-credential-status.ts` |
 | Who may sign in | `lib/tracegrid/access-policy.ts`, `lib/tracegrid/runtime/listed-user.ts` |
 | Dispatch before a provider call | `lib/tracegrid/runtime/dispatch-coordination.ts`, `docs/architecture/nocodebackend-api-coordination.md` |
+| Tool-call budget, step-window deferral | `lib/tracegrid/runtime/engine.ts`, `lib/tracegrid/runtime/network.ts`, `lib/tracegrid/conductor/base-calls.ts`, `lib/tracegrid/conductor/interactive.ts` |
+| Base reads and their records | `lib/tracegrid/conductor/base-calls.ts`, `lib/tracegrid/agents/missed-call.ts`, `lib/tracegrid/agents/public-page-initial.ts`, `lib/tracegrid/agents/signal-monitor-base.ts`, `lib/tracegrid/conductor/store.ts` (`conductorBaseCalls`) |
+| Collection concurrency, replica room | `lib/tracegrid/conductor/collection-concurrency.ts`, `lib/tracegrid/conductor/interactive.ts` |
+| Agents card success rate | `components/tracegrid/components/agents/AgentPerformanceAnalytics.jsx`, `lib/tracegrid/runtime/durable-store.ts` (`registry`) |
+| Dashboard feed table, globe placement | `components/tracegrid/dashboard/components/LiveFeed.jsx`, `lib/tracegrid/dashboard/projection.ts`, `lib/tracegrid/dashboard/signal-source.ts` |
 | Contradictions and official docs | `lib/tracegrid/intelligence/contradictions.ts`, `lib/tracegrid/intelligence/doctrinal-directory.ts` |
 | Post-mission learning queue | `lib/tracegrid/intelligence/deferred-teable.ts`, `lib/tracegrid/runtime/learning-io.ts`, `netlify/functions/teable-budget-drain.mjs` |
 | Dead letter | `lib/tracegrid/intelligence/dead-letter.ts` |
@@ -271,3 +287,5 @@ New Cloudflare apps in those skills often recommend Vinext. This repository stay
 - Provider `Retry-After` is not read from responses. The configured cooldown applies.
 - The intake-ingestion lock and the “record every call in NoCodeBackend” rule still disagree about the native scraper. That needs Quintin’s approval before either side is edited.
 - Background drains still exist as Netlify function files. They need a Worker-side schedule if that work must keep running now that Netlify is not the host. Do not turn Netlify back on to get them.
+- `lib/tracegrid/conductor/base-calls.ts` holds governed decisions (base reads once per slot, base-read outcome labels) but is not in a lock's governed list. Listing it needs a `CODEOWNERS` line, and `CODEOWNERS` is locked with the Axiom Forge optimize set. Add it when Quintin approves that exact change.
+- The 2026-10-11 success-rate and concurrency change was verified with the test suite only. `data.tracegrid.ai` was not reachable from the session that made it, so the saved invocation records behind the 16.7% card were not read. Compare the card after a live mission.

@@ -7,9 +7,18 @@ import SafeIcon from '@/components/tracegrid/common/SafeIcon';
 import { useRuntimeRegistry } from '@/components/tracegrid/runtime-state';
 import { activeConductorRun, conductorIsLive } from '@/lib/tracegrid/conductor-surface';
 import { recordsFor, routeRegistry } from '@/lib/tracegrid/conductor-routing';
+import LiveFeed from '@/components/tracegrid/dashboard/components/LiveFeed';
+import { dashboardStyles } from '@/components/tracegrid/dashboard/styles';
+import { useDashboardStream } from '@/components/tracegrid/dashboard/data/useDashboardStream';
+
+// The dashboard's own feed styling: its descendant rules, color variables and container rules. The page-shell rules
+// (full viewport height, background, flex column) are left out so the table sits inside this page.
+const feedStyles = dashboardStyles.split(/\s+/).filter(token => token.startsWith('[&_') || token.startsWith('[--') || token.startsWith('[@container')).join(' ');
 
 const LiveCollectionFeed = () => {
   const { registry } = useRuntimeRegistry();
+  // The same rows the dashboard shows for the current mission: each names its agent and the source or conduit it came from.
+  const dashboard = useDashboardStream();
   const run = activeConductorRun(registry);
   const feed = recordsFor(routeRegistry(registry), 'live-feed').map(item => ({ id: item.id, timestamp: new Date(item.at).toLocaleString(), source: item.kind === 'contradiction' || item.kind === 'gap' ? 'Correction from the Mission Conductor' : item.kind === 'collection-return' ? 'Specialist return' : 'Mission status', agent: 'Mission Conductor', summary: item.summary, priority: item.kind === 'contradiction' || item.kind === 'gap' ? 'High' : 'Unvalidated', tags: [item.kind === 'contradiction' || item.kind === 'gap' ? 'Revised' : 'Published by Mission Conductor'] }));
   return (
@@ -25,6 +34,11 @@ const LiveCollectionFeed = () => {
         </div>
       </header>
 
+      <div className={`@container ${feedStyles} [color:var(--text)] [&_.feed-panel_.feed-list]:[max-height:560px]`}>
+        <LiveFeed events={dashboard.feedEvents} connection={dashboard.connection} title="Mission activity" eyebrow="AGENTS, SOURCES AND RESULTS" limit={200} footerLink={false} />
+      </div>
+
+      <h2 className="text-sm font-medium text-slate-300 pt-2">Mission Conductor notes</h2>
       <div className="space-y-4 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-700 before:to-transparent">
         {!feed.length && <GlassPanel className="p-10 text-center text-sm text-slate-500">No Conductor updates yet. Specialist results appear here after the Mission Conductor publishes them.</GlassPanel>}
         {feed.map((item, i) => (

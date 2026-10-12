@@ -1,4 +1,4 @@
-/** Published administrative centroids. A point is used only when that place is named on the source itself. */
+/** Published administrative centroids. A point is used only when the source's own text names that place. */
 const PLACES: { name: string; lat: number; lng: number }[] = [
   { name: 'United States', lat: 39.83, lng: -98.58 },
   { name: 'United Kingdom', lat: 54.23, lng: -2.53 },
@@ -56,7 +56,8 @@ const PLACES: { name: string; lat: number; lng: number }[] = [
 
 const SKIP = new Set(['query', 'search_operators', 'mixed', 'thumbnail', 'favicon', 'meta_url', 'profile']);
 const CDN = /(^|\.)imgs\.search\.brave\.com$|(^|\.)gstatic\.com$|(^|\.)googleusercontent\.com$/i;
-const PLACE_KEYS = ['title', 'name', 'snippet', 'description', 'region', 'city', 'country', 'place', 'outlet', 'publisher'];
+/** Fields whose text can name a place. An outlet or publisher name is not a place the source reports, so it is not read here. */
+const PLACE_KEYS = ['title', 'name', 'snippet', 'description', 'region', 'city', 'country', 'place'];
 
 export type SourceCatalog = { domain: string; outlet: string; country: string };
 export type EvidenceSource = {
@@ -153,11 +154,14 @@ export function evidenceSources(data: unknown, catalog: readonly SourceCatalog[]
     const profile = record ? object(record.profile) : null;
     const outlet = listed?.outlet || (typeof profile?.name === 'string' ? profile.name.trim().slice(0, 120) : '') || (typeof record?.publisher === 'string' ? record.publisher.trim().slice(0, 120) : '');
     const explicit = record ? coordinates(record) : null;
-    const named = namedPlace(outlet) ?? namedPlace(record ? placeText(record) : '') ?? namedPlace(note);
-    const country = !explicit && !named && listed ? namedPlace(listed.country) : null;
-    const place = explicit ? 'source-reported coordinates' : named?.name ?? country?.name ?? null;
-    const lat = explicit?.lat ?? named?.lat ?? country?.lat ?? null;
-    const lng = explicit?.lng ?? named?.lng ?? country?.lng ?? null;
+    // Only the source's own text or coordinates place it. The outlet's name and its catalog country say where the outlet is,
+    // not what it reported, so outlet names are removed from the text first ("… — The Washington Post" names no place).
+    const outlets = [listed?.outlet, typeof profile?.name === 'string' ? profile.name : '', typeof record?.publisher === 'string' ? record.publisher : '', typeof record?.outlet === 'string' ? record.outlet : ''].map(name => name?.trim() ?? '').filter(name => name.length >= 3);
+    const withoutOutlets = (value: string) => outlets.reduce((text, name) => text.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), ' '), value);
+    const named = namedPlace(withoutOutlets(record ? placeText(record) : '')) ?? namedPlace(withoutOutlets(note));
+    const place = explicit ? 'source-reported coordinates' : named?.name ?? null;
+    const lat = explicit?.lat ?? named?.lat ?? null;
+    const lng = explicit?.lng ?? named?.lng ?? null;
     const label = outlet || host || '';
     if (!label && !place) return;
     const key = `${host ?? ''}|${label.toLowerCase()}|${place ?? ''}`;

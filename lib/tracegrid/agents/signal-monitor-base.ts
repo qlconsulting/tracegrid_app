@@ -1,5 +1,6 @@
 import { createSafeTransport, type SafeTransport } from '../runtime/network';
 import { RuntimeFailure } from '../runtime/contracts';
+import { BaseWindowClosed, missedReason, withinWindow, type MissedReason } from './missed-call';
 
 /** Public social monitoring. The conductor calls this agent Signal Monitor. */
 export const SIGNAL_MONITOR_AGENT_ID = 'a4';
@@ -58,7 +59,11 @@ export function signalMonitorBaseSlots(): SignalBaseSlot[] {
 }
 
 export type SocialCrawlPage = { post: unknown; author: unknown };
-export type SocialCrawlCall = { platform: SocialCrawlPlatform; path: string; status: number; success: boolean | null; errorType: string | null; creditsUsed: unknown; requestId: unknown; posts: SocialCrawlPage[] };
+/**
+ * One crawl of a platform's post list, over up to `PAGE_LIMIT` pages. `status` and `success` describe the last page that
+ * answered. `failure` is set when a later request failed without an answer; posts from earlier pages are kept.
+ */
+export type SocialCrawlCall = { platform: SocialCrawlPlatform; path: string; status: number; success: boolean | null; errorType: string | null; creditsUsed: unknown; requestId: unknown; posts: SocialCrawlPage[]; failure?: MissedReason };
 
 export type SignalMonitorBaseResult = {
   agentId: typeof SIGNAL_MONITOR_AGENT_ID;
@@ -115,7 +120,7 @@ function nextPage(data: unknown): { cursor: string | null; hasMore: boolean } {
   return { cursor, hasMore: page.has_more === true && Boolean(cursor) };
 }
 
-async function crawlPlatform(platform: SocialCrawlPlatform, identity: { handle?: string; boardUrl?: string }, key: string, transport: SignalTransport): Promise<SocialCrawlCall> {
+async function crawlPlatform(platform: SocialCrawlPlatform, identity: { handle?: string; boardUrl?: string }, key: string, transport: SignalTransport): Promise<SocialCrawlCall | null> {
   const path = SOCIAL_CRAWL_POST_LISTS[platform];
   const posts: SocialCrawlPage[] = [];
   let cursor: string | null = null;
@@ -124,6 +129,8 @@ async function crawlPlatform(platform: SocialCrawlPlatform, identity: { handle?:
   let errorType: string | null = null;
   let creditsUsed: unknown = null;
   let requestId: unknown = null;
+  let attempted = false;
+  let failure: MissedReason | undefined;
   for (let page = 0; page < PAGE_LIMIT; page++) {
     const query = new URLSearchParams();
     if (platform === 'pinterest') query.set('url', identity.boardUrl ?? '');
@@ -134,6 +141,7 @@ async function crawlPlatform(platform: SocialCrawlPlatform, identity: { handle?:
     const network = transport(SOCIALCRAWL_ORIGIN, [SOCIALCRAWL_ORIGIN], { 'x-api-key': key });
     try {
       const response = await network.fetch(url, { method: 'GET', headers: { Accept: 'application/json' } });
+      attempted = true;
       status = response.status;
       const parsed = envelope(await response.json().catch(() => null));
       success = parsed.success;
@@ -145,15 +153,22 @@ async function crawlPlatform(platform: SocialCrawlPlatform, identity: { handle?:
       const next = nextPage(parsed.data);
       if (!next.hasMore || !next.cursor) break;
       cursor = next.cursor;
+    } catch (error) {
+      // The crawl stops here and keeps the posts already read. A page the step window had no room for was not sent;
+      // any other failure is reported with its reason and never repeated.
+      if (!(error instanceof BaseWindowClosed)) { attempted = true; failure = missedReason(error); }
+      break;
     } finally {
       await network.close();
     }
   }
-  return { platform, path, status, success, errorType, creditsUsed, requestId, posts };
+  if (!attempted) return null;
+  return { platform, path, status, success, errorType, creditsUsed, requestId, posts, ...(failure ? { failure } : {}) };
 }
 
 /** Base order: creator insights, social crawl, scrape creators. Follow-on tools still run after a successful crawl. */
-export async function runSignalMonitorBase(input: { mcpToolIds?: readonly string[]; handle?: string; platforms?: readonly string[]; boardUrl?: string; apiKey?: string; transport?: SignalTransport } = {}): Promise<SignalMonitorBaseResult> {
+/** `signal` is the step window: a page not yet requested when it fires is not sent, and a request in flight is aborted. */
+export async function runSignalMonitorBase(input: { mcpToolIds?: readonly string[]; handle?: string; platforms?: readonly string[]; boardUrl?: string; apiKey?: string; transport?: SignalTransport; signal?: AbortSignal } = {}): Promise<SignalMonitorBaseResult> {
   const slots = signalMonitorBaseSlots();
   const handle = handleOf(input.handle);
   const platform = socialCrawlFeed(input.platforms ?? []);
@@ -162,8 +177,10 @@ export async function runSignalMonitorBase(input: { mcpToolIds?: readonly string
   const calls: SocialCrawlCall[] = [];
   const ready = Boolean(key && !/[\r\n]/.test(key) && platform && platform !== 'none' && (platform === 'pinterest' ? boardUrl.startsWith('https://') : handle));
   if (ready && platform && platform !== 'none') {
-    const transport = input.transport ?? ((endpoint, origins, headers) => createSafeTransport(endpoint, origins, headers, 20000));
-    calls.push(await crawlPlatform(platform, { handle, boardUrl }, key, transport));
+    const base: SignalTransport = input.transport ?? ((endpoint, origins, headers) => createSafeTransport(endpoint, origins, headers, 20000));
+    const transport: SignalTransport = (endpoint, origins, headers) => withinWindow(base(endpoint, origins, headers), input.signal);
+    const crawl = await crawlPlatform(platform, { handle, boardUrl }, key, transport);
+    if (crawl) calls.push(crawl);
   }
   return { agentId: SIGNAL_MONITOR_AGENT_ID, slots, calls, followOn: true, mcpToolIds: input.mcpToolIds ?? [] };
 }

@@ -11,9 +11,17 @@ test('independent collectors start together and each agent stays inside its repl
   const admitted = admitCollectionWave({ tasks, done: new Set(), inFlight: new Set(), splitOps: () => undefined });
   assert.deepEqual(admitted.slice(0, 3), [0, 1, 2]);
   const a3 = admitted.filter(index => tasks[index].agentId === 'a3');
-  assert.equal(a3.length, 1 + AGENT_REPLICA_COUNT);
+  // The parent search holds one of the agent's 32 replicas, so 31 extracts start beside it.
+  assert.equal(a3.length, AGENT_REPLICA_COUNT);
   assert.equal(a3.filter(index => tasks[index].duty === 'search').length, 1);
-  assert.equal(a3.filter(index => tasks[index].duty === 'extract').length, AGENT_REPLICA_COUNT);
+  assert.equal(a3.filter(index => tasks[index].duty === 'extract').length, AGENT_REPLICA_COUNT - 1);
+});
+
+test('a search already in flight counts toward its agent\'s replica room', () => {
+  const tasks = [search('a3'), ...Array.from({ length: AGENT_REPLICA_COUNT + 4 }, (_, index) => extract('a3', `https://example.test/x/${index}`))];
+  const admitted = admitCollectionWave({ tasks, done: new Set(), inFlight: new Set([collectionKey(tasks[0])]), splitOps: () => undefined });
+  assert.equal(admitted.length, AGENT_REPLICA_COUNT - 1);
+  assert(admitted.every(index => tasks[index].duty === 'extract'));
 });
 
 test('a finished replica is not started again and a second search waits behind the first', () => {

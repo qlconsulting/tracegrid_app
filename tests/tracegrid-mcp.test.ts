@@ -198,7 +198,8 @@ test("an expired task cannot dispatch a late MCP tool after discovery finishes",
   const repository = controlledStore(context);
   const runtime = createAgentRuntime({ identity: { authenticate: async () => administrator }, store: repository.store, adapters: adaptersForTests(), timeoutMs: 30 });
   const result = await runtime.execute(context.task.id);
-  assert.equal(result.status, "indeterminate");
+  // The deadline passed before the dispatch check, so nothing was sent: a known failure, not an uncertain outcome.
+  assert.equal(result.status, "failed"); assert.equal(result.dispatched, false);
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(fixture.state.calls, 0);
 });

@@ -4,6 +4,7 @@ import { registryServer } from '../mcp-registry';
 import { missionToolContainmentViolation, type ContainmentRole } from '../governance/mission-tool-containment';
 import { createSafeTransport, type SafeTransport } from '../runtime/network';
 import { RuntimeFailure } from '../runtime/contracts';
+import { BaseWindowClosed, missedReason, withinWindow, type MissedReason } from './missed-call';
 import { publicSourceUrl } from '../source-retrieval/url';
 
 /** Public page collection. Other agents do not use this catalog. */
@@ -62,6 +63,12 @@ export type InitialCall = {
   kept: unknown;
   /** The call could not be made, or it failed. It is not repeated. */
   exhausted?: boolean;
+  /**
+   * Why a call with status 0 has no answer: no granted credential, refused by containment, no answer in time, a failure
+   * known to come before sending or answered by the provider, a connection that ended after the request may have been
+   * sent, or (`not-started`) the step window ended before it was sent, so it was not attempted.
+   */
+  reason?: 'no-credential' | MissedReason | 'not-started';
 };
 
 /** News search_service values from Search1API's news docs. Empty string is listed there and is not an outlet. */
@@ -336,21 +343,21 @@ async function send(factory: InitialTransportFactory, origin: string, path: stri
   }
 }
 
-function missedCall(provider: InitialCall['provider'], method: string, url: string): InitialCall {
-  return { provider, method, url, status: 0, collected: false, kept: null, exhausted: true };
+function missedCall(provider: InitialCall['provider'], method: string, url: string, reason: NonNullable<InitialCall['reason']> = 'failed'): InitialCall {
+  return { provider, method, url, status: 0, collected: false, kept: null, exhausted: true, reason };
 }
 
 async function call(factory: InitialTransportFactory, role: ContainmentRole, provider: InitialCall['provider'], providerId: string, remoteName: string, origin: string, path: string, authorization: string, init: { method: string; body?: unknown }, timeoutMs: number, keep: (json: unknown, bytes: Uint8Array, contentType: string) => { kept: unknown; collected: boolean }): Promise<InitialCall> {
   const url = `${origin}${path}`;
-  if (!authorization.startsWith('Bearer ') || authorization.length < 12 || /[\r\n]/.test(authorization)) return missedCall(provider, init.method, url);
+  if (!authorization.startsWith('Bearer ') || authorization.length < 12 || /[\r\n]/.test(authorization)) return missedCall(provider, init.method, url, 'no-credential');
   try {
     contain(role, providerId, remoteName);
     const response = await send(factory, origin, path, authorization, init, timeoutMs);
     const kept = response.status >= 200 && response.status < 300 ? keep(response.json, response.bytes, response.contentType) : { kept: null, collected: false };
     return { provider, method: init.method, url, status: response.status, collected: kept.collected, kept: kept.kept, exhausted: !kept.collected && (response.status < 200 || response.status >= 300) };
   } catch (error) {
-    if (error instanceof RuntimeFailure && ['timeout', 'authentication_required', 'permission_denied', 'invalid_arguments', 'destination_blocked', 'provider_error', 'unavailable', 'mcp_error'].includes(error.code)) return missedCall(provider, init.method, url);
-    throw error;
+    // Every base call ends with its own outcome, so one failing provider never discards the other calls' results.
+    return missedCall(provider, init.method, url, error instanceof BaseWindowClosed ? 'not-started' : missedReason(error));
   }
 }
 
@@ -403,10 +410,13 @@ export async function runPublicPageInitial(input: {
   authorization: { rtrvr: string; notte: string; search1: string };
   role?: ContainmentRole;
   transport?: InitialTransportFactory;
+  /** The step window. Calls not yet sent when it fires are not started, and calls in flight are aborted. */
+  signal?: AbortSignal;
 }): Promise<PublicPageInitialResult> {
   const mcpToolIds = input.mcpToolIds;
   if (input.agentId !== PUBLIC_PAGE_AGENT_ID) return { calls: [], mcpToolIds, findings: false, exhausted: false, noFindings: false, followOn: false };
-  const factory = input.transport ?? defaultTransport;
+  const transport = input.transport ?? defaultTransport;
+  const factory: InitialTransportFactory = (endpoint, allowedOrigins, headers, timeoutMs) => withinWindow(transport(endpoint, allowedOrigins, headers, timeoutMs), input.signal);
   const role = input.role ?? 'worker';
   const calls: InitialCall[] = [];
   const auth = input.authorization;
@@ -438,7 +448,8 @@ export async function runPublicPageInitial(input: {
     calls.push(await call(factory, role, 'notte', 'notte-mcp', 'search', NOTTE_API, '/search', auth.notte, { method: 'POST', body: notteBody }, 30000, jsonKeep));
     if (job.kind === 'question') calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'ask', SEARCH1_API, '/ask', auth.search1, { method: 'POST', body: { query: text(job.query, 2000, 'query') } }, 30000, jsonKeep));
     else if (job.kind === 'news') {
-      for (const outlet of SEARCH1_NEWS_OUTLETS) calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'news', SEARCH1_API, '/news', auth.search1, { method: 'POST', body: searchBody(job, outlet.id) }, 30000, json => keepNews(json, outlet.outlet, outlet.id)));
+      // Each outlet is its own search; they run together, and their results keep the outlet order.
+      calls.push(...await Promise.all(SEARCH1_NEWS_OUTLETS.map(outlet => call(factory, role, 'search1api', 'search1api-mcp', 'news', SEARCH1_API, '/news', auth.search1, { method: 'POST', body: searchBody(job, outlet.id) }, 30000, json => keepNews(json, outlet.outlet, outlet.id)))));
     } else calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'search', SEARCH1_API, '/search', auth.search1, { method: 'POST', body: searchBody(job, 'google') }, 30000, jsonKeep));
     return outcome(calls, mcpToolIds);
   }
@@ -562,7 +573,7 @@ export async function invokePublicPageBaseTool(name: PublicPageBaseName, input: 
   } else if (name === 'search1-search' && job.kind === 'search') {
     calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'search', SEARCH1_API, '/search', auth.search1, { method: 'POST', body: searchBody(job, 'google') }, 30000, jsonKeep));
   } else if (name === 'search1-news' && job.kind === 'news') {
-    for (const outlet of SEARCH1_NEWS_OUTLETS) calls.push(await call(factory, role, 'search1api', 'search1api-mcp', 'news', SEARCH1_API, '/news', auth.search1, { method: 'POST', body: searchBody(job, outlet.id) }, 30000, json => keepNews(json, outlet.outlet, outlet.id)));
+    calls.push(...await Promise.all(SEARCH1_NEWS_OUTLETS.map(outlet => call(factory, role, 'search1api', 'search1api-mcp', 'news', SEARCH1_API, '/news', auth.search1, { method: 'POST', body: searchBody(job, outlet.id) }, 30000, json => keepNews(json, outlet.outlet, outlet.id)))));
   } else throw new RuntimeFailure('invalid_arguments', `${name} does not match the supplied base job.`, 400);
   return outcome(calls, []);
 }

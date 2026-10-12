@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { AUTHORIZED_EMAIL, chosenAdministratorEmail } from "../access-policy";
 import { RuntimeFailure, type Identity, type IdentitySource, type Invocation, type RuntimeStore, type TaskContext, type ToolAdapter } from "./contracts";
 import { digest, validateArguments } from "./validation";
-import { deadline, safeFailure, sanitize } from "./sanitize";
+import { safeFailure, sanitize } from "./sanitize";
 import { toolMethod, reviewReceipt } from './learning';
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { initialEvidenceGovernance } from '../source-governance';
@@ -48,8 +48,30 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   }
 }
 
+/** A call the caller's step window cannot give its full budget is not started. Nothing is reserved or sent, so the caller runs it in its next window. */
+export const WINDOW_DEFERRED = "This call could not get its full budget in the current step window, so it was not started. It runs in the next window.";
+/** Reserved, but the step window ran short before dispatch, so it was not sent. It is not an uncertain outcome. */
+export const WINDOW_NOT_SENT = "The step window could not give this call its full budget at dispatch, so it was not sent.";
+export const windowDeferred = (error: unknown) => error instanceof RuntimeFailure && error.message === WINDOW_DEFERRED;
+const BEFORE_DISPATCH = "The task deadline elapsed before tool dispatch.";
+const BLOCKED_CODES = ["permission_denied", "connection_disabled", "authentication_required", "not_configured", "tool_unavailable", "approval_required", "learning_unavailable", "learning_conflict"];
+
+/** Settles with the operation, or rejects with the signal's reason when it aborts first. */
+function untilAborted<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(signal.reason);
+    if (signal.aborted) stop(); else signal.addEventListener("abort", stop, { once: true });
+    operation.then(value => { signal.removeEventListener("abort", stop); resolve(value); }, error => { signal.removeEventListener("abort", stop); reject(error); });
+  });
+}
+
+/**
+ * `timeoutMs` is the provider's budget. It starts when the dispatch check passes, so journal saves and connection setup
+ * do not spend it; work before dispatch has its own `timeoutMs` bound. `signal` is the caller's outer deadline.
+ * `startBy` is the last moment a call may start or dispatch and still get its full budget inside that deadline.
+ */
 export function createAgentRuntime(dependencies: {
-  identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; timeoutMs?: number; signal?: AbortSignal;
+  identity: IdentitySource; store: RuntimeStore | null; adapters: Record<"mcp" | "api" | "managed", ToolAdapter>; timeoutMs?: number; signal?: AbortSignal; startBy?: number;
 }) {
   async function identity(request?: Request) {
     const actor = await dependencies.identity.authenticate(request);
@@ -63,6 +85,8 @@ export function createAgentRuntime(dependencies: {
   async function execute(taskId: string, request?: Request): Promise<Invocation> {
     const actor = await identity(request);
     const store = storage();
+    // Checked before anything is saved: a deferred call leaves no record and keeps its task for the next window.
+    if (dependencies.startBy !== undefined && Date.now() > dependencies.startBy) throw new RuntimeFailure("unavailable", WINDOW_DEFERRED, 503);
     let context: TaskContext;
     try {
       const loaded = await store.ensureCallGrant(taskId, actor);
@@ -83,7 +107,22 @@ export function createAgentRuntime(dependencies: {
     const record = reservation.invocation;
     record.methodology = toolMethod(context);
     const started = Date.now();
+    const budget = dependencies.timeoutMs ?? 30000;
     let evidence: Parameters<RuntimeStore["finishInvocation"]>[1] = [];
+    // One signal for the whole call: work before dispatch gets its own bound, and the provider's budget starts at dispatch.
+    const controller = new AbortController();
+    const abortWith = (reason: RuntimeFailure) => { if (!controller.signal.aborted) controller.abort(reason); };
+    const abort = (message: string) => abortWith(new RuntimeFailure("timeout", message, 504));
+    let dispatched = false, settled = false;
+    // Inside a step window, work before dispatch (saved-state checks, and journal saves waiting their turn behind other
+    // replicas) may run until the last moment the call can still get its full budget. Outside one, it gets the call's budget.
+    const windowed = dependencies.startBy !== undefined;
+    let preDispatch: ReturnType<typeof setTimeout> | undefined = setTimeout(() => windowed ? abortWith(new RuntimeFailure("unavailable", WINDOW_NOT_SENT, 503)) : abort(BEFORE_DISPATCH), windowed ? Math.max(1, dependencies.startBy! - Date.now()) : budget);
+    let afterDispatch: ReturnType<typeof setTimeout> | undefined;
+    const outer = dependencies.signal;
+    const onOuter = () => abort(dispatched ? "The step deadline elapsed while the call was running. Its outcome is unknown and it will not be repeated." : "The step deadline elapsed before tool dispatch.");
+    if (outer?.aborted) onOuter(); else outer?.addEventListener("abort", onOuter, { once: true });
+    const signal = controller.signal;
     try {
       // Re-read immediately before transport execution, including revocations after reservation.
       const latest = await store.loadTask(taskId, actor);
@@ -91,19 +130,21 @@ export function createAgentRuntime(dependencies: {
       authorizeTask(latest, actor);
       const reviews = await store.reviewLearning(latest, actor);
       Object.assign(record, { learningReview: reviewReceipt(reviews.agent), conductorReview: reviews.conductor ? reviewReceipt(reviews.conductor) : undefined, conductorMethodology: reviews.conductorMethodology });
-      const limit = Math.max(1,(dependencies.timeoutMs ?? 30000)-(Date.now()-started));
-      const signal = AbortSignal.any([AbortSignal.timeout(limit),...(dependencies.signal?[dependencies.signal]:[])]);
+      const dispatch = { invocationId: record.id, missionId: latest.mission.id, taskId: latest.task.id, agentId: latest.agent.id, ownerId: actor.subject, deadlineAt: Date.now() + 2 * budget, ...(actor.workspaceSessionId ? { workspaceSessionId: actor.workspaceSessionId } : {}), ...(latest.task.writeApproval ? { approvalRef: latest.task.writeApproval.taskDigest } : {}) };
       const beforeDispatch = async () => {
-        if (signal.aborted) throw new RuntimeFailure("timeout", "The task deadline elapsed before tool dispatch.", 504);
+        if (settled || signal.aborted) throw new RuntimeFailure("timeout", BEFORE_DISPATCH, 504);
+        // The grant and configuration are re-checked against the saved state. The learning receipt saved above is not written twice.
         const dispatchContext = await store.loadTask(taskId, actor);
         if (!dispatchContext || dispatchContext.revision !== context.revision) throw new RuntimeFailure("permission_denied", "The tool grant or configuration changed before dispatch.", 403);
         authorizeTask(dispatchContext, actor);
-        const reviewed = await store.reviewLearning(dispatchContext, actor);
-        Object.assign(record, { learningReview: reviewReceipt(reviewed.agent), conductorReview: reviewed.conductor ? reviewReceipt(reviewed.conductor) : undefined, conductorMethodology: reviewed.conductorMethodology });
-        if (signal.aborted) throw new RuntimeFailure("timeout", "The task deadline elapsed before tool dispatch.", 504);
+        if (dependencies.startBy !== undefined && Date.now() > dependencies.startBy) throw new RuntimeFailure("unavailable", WINDOW_NOT_SENT, 503);
+        if (settled || signal.aborted) throw new RuntimeFailure("timeout", BEFORE_DISPATCH, 504);
+        clearTimeout(preDispatch); preDispatch = undefined;
+        dispatched = true;
+        dispatch.deadlineAt = Date.now() + budget;
+        afterDispatch = setTimeout(() => abort("The operation timed out. Do not repeat it until the provider outcome has been reconciled."), budget);
       };
-      const dispatch = { invocationId: record.id, missionId: latest.mission.id, taskId: latest.task.id, agentId: latest.agent.id, ownerId: actor.subject, deadlineAt: Date.now() + limit, ...(actor.workspaceSessionId ? { workspaceSessionId: actor.workspaceSessionId } : {}), ...(latest.task.writeApproval ? { approvalRef: latest.task.writeApproval.taskDigest } : {}) };
-      const output = await deadline(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch, learning: reviews.agent, dispatch, ...(actor.role === 'administrator' ? { administrator: true as const } : {}) }), limit);
+      const output = await untilAborted(dependencies.adapters[latest.connection.kind].execute(latest.connection, latest.tool, latest.task.arguments, { signal, beforeDispatch, learning: reviews.agent, dispatch, ...(actor.role === 'administrator' ? { administrator: true as const } : {}) }), signal);
       const result = sanitize(output.data, output.secretValues);
       record.result = result;
       if(output.administratorOnly||providerAccountTool(latest.tool))record.administratorOnly=true;
@@ -114,8 +155,16 @@ export function createAgentRuntime(dependencies: {
     } catch (error) {
       record.error = safeFailure(error);
       if (error instanceof RuntimeFailure && error.externalRequestReference) record.externalRequestReference = String(sanitize(error.externalRequestReference)).slice(0, 200);
-      record.status = record.error.code === "timeout" ? "indeterminate" : ["permission_denied", "connection_disabled", "authentication_required", "not_configured", "tool_unavailable", "approval_required", "learning_unavailable", "learning_conflict"].includes(record.error.code) ? "blocked" : "failed";
+      // Before the dispatch check passed, no tool request left TraceGrid, so the outcome is known: not sent.
+      record.status = BLOCKED_CODES.includes(record.error.code) ? "blocked" : !dispatched ? "failed" : record.error.code === "timeout" ? "indeterminate" : "failed";
+    } finally {
+      // Once an outcome is recorded, the dispatch check refuses, so a late adapter cannot send.
+      settled = true;
+      clearTimeout(preDispatch); clearTimeout(afterDispatch);
+      outer?.removeEventListener("abort", onOuter);
     }
+    // A returned result proves the request was sent, even through an adapter that skips the dispatch check.
+    record.dispatched = dispatched || record.status === "succeeded";
     record.finishedAt = new Date().toISOString();
     record.durationMs = Date.now() - started;
     try {

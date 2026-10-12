@@ -8,7 +8,7 @@ import { administrator } from './runtime-fixtures';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
-import { digest } from '../lib/tracegrid/runtime/validation';
+import { digest, toolIdentity } from '../lib/tracegrid/runtime/validation';
 import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
@@ -708,4 +708,48 @@ test('learning stays off for the whole mission, then the ended mission saves rec
   const saved=env.db.state.conductorRuns!.find(record=>record.run.id===id)!.learningReview;
   assert.equal(saved?.status,'completed');assert.equal(saved?.afterMission,true);assert(saved!.outcomes!.success.some(entry=>entry.runId===mine.runId),'learning for all agents includes the saved intake outcome');
   assert(env.db.learning.entries.some(entry=>entry.agentId==='a1'&&entry.sourceAgentId!=='a1'&&entry.method.family.startsWith('assignment:')),'the Conductor’s tasking outcome for a specialist tool run is saved after the mission');
+});
+
+test('a collection wave the step window cannot fit waits for the next window, so every call gets its full budget',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const env=environment();const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  const flow=()=>env.db.state.conductorRuns![0].workflow!;
+  for(let index=0;index<60&&!(flow().step==='collect'&&(flow().wave??[]).length);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(flow().step,'collect');const wave=structuredClone(flow().wave);assert(wave?.length);
+  const reserved=env.db.state.invocations.length,sent=env.calls;
+  const claim=env.db.store.conductorClaimStep;
+  // The claimed window has already used its renewals and has 30 s left: less than one call's 30 s plus the closing margin.
+  env.db.store.conductorClaimStep=async(...args)=>{const claimed=await claim(...args);env.db.state.conductorRuns![0].workflow!.activeCommand!.renewals=STEP_WINDOW_RENEWALS;t.mock.timers.tick(80000);return claimed;};
+  await service.advance(localCaller,id,randomUUID());env.db.store.conductorClaimStep=claim;
+  assert.equal(env.db.state.invocations.length,reserved,'nothing is reserved');assert.equal(env.calls,sent,'nothing is sent');
+  assert.deepEqual(flow().wave,wave);assert.equal(flow().step,'collect');
+  assert.match(env.db.state.conductorRuns![0].run.stages.find(stage=>stage.id==='collecting')!.detail??'',/fresh step window/);
+  await service.advance(localCaller,id,randomUUID());
+  assert(env.db.state.invocations.length>reserved,'the next window runs the same wave');
+  assert(env.db.state.invocations.filter(item=>wave!.some(slot=>slot.taskId===item.taskId)).every(item=>item.status!=='indeterminate'));
+});
+
+test('a read task prepared beside a write task leaves the exact-approval prompt on the write task',async()=>{
+  let writeId='',readId='';
+  const env=environment({phase:phase=>phase==='plan'?{tasks:[{agentId:'agent-1',toolId:writeId,task:'Collect the scoped public report for source-backed assessment.',sources:['web']},{agentId:'agent-1',toolId:readId,task:'Extract the scoped public report page.',sources:['web'],duty:'extract',sourceRef:source.url}],gaps:[],blockers:[]}:undefined});
+  const write=env.db.state.tools[0];write.effect='unknown';writeId=write.id;
+  const read={...write,id:toolIdentity('connection-1','lookup_page'),remoteName:'lookup_page',title:'Lookup page',effect:'read' as const};env.db.state.tools.push(read);readId=read.id;
+  const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.db.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(view.execution,'approval');
+  assert.equal(env.db.state.tasks.find(task=>task.id===view.approval!.taskId)?.toolId,writeId,'the prompt shows the task that needs approval');
+  await env.db.store.conductorApprove(localCaller,id,view.approval!.taskId,view.approval!.digest,administrator);
+  view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++)view=await service.advance(localCaller,id,randomUUID());
+  const approved=env.db.state.tasks.find(task=>task.missionId===id&&task.toolId===writeId&&task.writeApproval);
+  assert.equal(env.db.state.invocations.find(item=>item.taskId===approved?.id)?.status,'succeeded','the approved write task runs');
+  assert(env.db.state.invocations.some(item=>item.missionId===id&&item.toolId===readId&&item.status==='succeeded'),'the read task runs with it');
 });
