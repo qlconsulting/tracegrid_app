@@ -22,8 +22,8 @@ export const dashboardStyles = [
   "[&_.button]:[display:flex] [&_.button]:[align-items:center] [&_.button]:[height:34px] [&_.button]:[padding:0_12px] [&_.button]:[gap:7px] [&_.button]:[border:1px_solid_#30303a] [&_.button]:[border-radius:6px] [&_.button]:[background:#17171f] [&_.button]:[font-size:10px] [&_.button]:[font-weight:600] [&_.button]:[cursor:pointer] [&_.button]:[transition:.2s_ease]",
   // .diversity-title span
   "[&_.diversity-title_span]:[display:flex] [&_.diversity-title_span]:[align-items:center] [&_.diversity-title_span]:[gap:6px] [&_.diversity-title_span]:[color:#aaaaba]",
-  // .feed-id
-  "[&_.feed-id]:[display:flex] [&_.feed-id]:[align-items:center] [&_.feed-id]:[gap:6px] [&_.feed-id]:[font:9px_'JetBrains_Mono',monospace]",
+  // .feed-id stays a table cell so the fixed column widths hold; its inner .feed-cell carries the flex layout.
+  "[&_.feed-id]:[font:9px_'JetBrains_Mono',monospace] [&_.feed-cell]:[display:flex] [&_.feed-cell]:[align-items:center] [&_.feed-cell]:[gap:6px] [&_.feed-cell]:[min-width:0]",
   // .status
   "[&_.status]:[display:flex] [&_.status]:[align-items:center] [&_.status]:[gap:4px] [&_.status]:[font-size:8px]",
   // .report-link
@@ -213,7 +213,7 @@ export const dashboardStyles = [
   "[&_.date-filter_input]:[color:#c6c6d0] [&_.date-filter_input]:[border:0] [&_.date-filter_input]:[outline:0] [&_.date-filter_input]:[background:transparent] [&_.date-filter_input]:[color-scheme:dark] [&_.date-filter_input]:[font:9px_'JetBrains_Mono',monospace]",
   // .feed-table keeps column widths fixed while the 50 visible rows rotate.
   "[&_.feed-table]:[table-layout:fixed] [&_.feed-table]:[width:100%] [&_.feed-table]:[border-collapse:collapse]",
-  "[&_.feed-col-task]:[width:42%] [&_.feed-col-time]:[width:20%] [&_.feed-col-result]:[width:20%] [&_.feed-col-action]:[width:18%]",
+  "[&_.feed-col-agent]:[width:24%] [&_.feed-col-source]:[width:26%] [&_.feed-col-time]:[width:16%] [&_.feed-col-result]:[width:16%] [&_.feed-col-action]:[width:18%]",
   // .feed-head
   "[&_.feed-head]:[color:#555565] [&_.feed-head]:[background:#0b0b10] [&_.feed-head]:[font:7px_'JetBrains_Mono',monospace] [&_.feed-head]:[text-transform:uppercase]",
   "[&_.feed-head_th]:[padding:8px_12px] [&_.feed-head_th]:[font-weight:500] [&_.feed-head_th]:[text-align:left]",
@@ -221,7 +221,10 @@ export const dashboardStyles = [
   "[&_.feed-item_td]:[padding:7px_12px] [&_.feed-item_td]:[border-top:1px_solid_#1e1e27] [&_.feed-item_td]:[vertical-align:middle] [&_.feed-item]:[min-height:49px]",
   // .feed-id i
   "[&_.feed-id_i]:[width:4px] [&_.feed-id_i]:[height:22px] [&_.feed-id_i]:[flex:none] [&_.feed-id_i]:[border-radius:4px] [&_.feed-id_i]:[background:#5c36aa]",
-  "[&_.feed-id_b]:[min-width:0] [&_.feed-id_b]:[overflow-wrap:anywhere] [&_.feed-id_b]:[white-space:normal]",
+  // Labels wrap at word breaks to two lines at most; a very long word breaks only when it cannot fit, never one character per line.
+  "[&_.feed-id_b]:[min-width:0] [&_.feed-id_b]:[display:-webkit-box] [&_.feed-id_b]:[-webkit-line-clamp:2] [&_.feed-id_b]:[-webkit-box-orient:vertical] [&_.feed-id_b]:[overflow:hidden] [&_.feed-id_b]:[overflow-wrap:break-word] [&_.feed-id_b]:[white-space:normal] [&_.feed-id_b]:[line-height:1.35]",
+  "[&_.feed-source]:[color:#aaaab7] [&_.feed-source]:[font:9px_'JetBrains_Mono',monospace] [&_.feed-source_span]:[display:-webkit-box] [&_.feed-source_span]:[-webkit-line-clamp:2] [&_.feed-source_span]:[-webkit-box-orient:vertical] [&_.feed-source_span]:[overflow:hidden] [&_.feed-source_span]:[overflow-wrap:break-word] [&_.feed-source_span]:[white-space:normal] [&_.feed-source_span]:[line-height:1.35]",
+  "[&_.feed-time]:[white-space:nowrap] [&_.feed-item_.status]:[overflow:hidden] [&_.feed-item_.status]:[text-overflow:ellipsis] [&_.feed-item_.status]:[white-space:nowrap] [&_.report-link]:[overflow:hidden] [&_.report-link]:[white-space:nowrap]",
   "[&_.feed-item_td]:[max-width:0] [&_.feed-item_td]:[overflow:hidden]",
   // .feed-time b
   "[&_.feed-time_b]:[display:block] [&_.feed-time_b]:[color:#aaaab7] [&_.feed-time_b]:[font:8px_'JetBrains_Mono',monospace]",

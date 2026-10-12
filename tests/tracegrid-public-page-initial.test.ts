@@ -136,6 +136,23 @@ test('a search query uses Notte search then Search1API search and does not call 
   assert.equal(seen.some(item => item.url.endsWith('/news')), false);
 });
 
+test('a transport failure is a missed call with an honest reason, and the other base calls still run', async () => {
+  const first = SEARCH1_NEWS_OUTLETS[0].id, second = SEARCH1_NEWS_OUTLETS[1].id;
+  const { result, seen } = await run({ kind: 'news', query: 'public ferry notices' }, call => {
+    if (call.url.includes('notte')) throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    const service = JSON.parse(call.body!).search_service;
+    if (service === first) throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_SOCKET' } });
+    if (service === second) throw new DOMException('The operation timed out.', 'TimeoutError');
+    return Response.json({ results: [] });
+  });
+  assert.equal(seen.length, 1 + SEARCH1_NEWS_OUTLETS.length, 'every base call was still made');
+  assert.equal(result.calls[0].reason, 'failed', 'a refused connection never reached the provider');
+  const news = result.calls.filter(item => item.url.endsWith('/news'));
+  assert.equal(news[0].reason, 'dropped', 'a dropped connection may have been sent');
+  assert.equal(news[1].reason, 'timeout');
+  assert(news.slice(2).every(item => item.status === 200 && item.reason === undefined));
+});
+
 test('news asks every verified Search1API outlet and still continues', async () => {
   const { result, seen } = await run({ kind: 'news', query: 'public ferry notices' }, () => Response.json({ results: [{ title: 'Notice', link: page }] }));
   const news = seen.filter(item => item.url.endsWith('/news'));

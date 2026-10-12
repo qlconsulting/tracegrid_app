@@ -129,11 +129,16 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
       for(const retrieval of state.sourceRetrievals??[])if(owns(retrieval.caller))missionIds.add(retrieval.id);
       const visible = completed.filter(item => missionIds.has(item.invocation.missionId));
       const running = state.invocations.filter(item => item.status === "running" && missionIds.has(item.missionId));
+      // Calls a lapsed step settled (saved failed, with no completion row) and base reads are retrievals too, so they are listed with their outcomes.
+      const listed = new Set(visible.map(item => item.invocation.id));
+      const settled = state.invocations.filter(item => item.status !== "running" && item.finishedAt && missionIds.has(item.missionId) && !listed.has(item.id));
+      const baseCalls = (state.baseCalls ?? []).filter(item => missionIds.has(item.missionId)).map(item => ({ ...item }) as Invocation);
+      const baseEvidence = ownedRuns.filter(record => missionIds.has(record.run.id)).flatMap(record => (record.collection ?? []).filter(item => item.connectionId === 'base-api'));
       const registry = { activeMissionId:state.workspace.activeMissionId??null, connections: state.connections.map(publicConnection), tools: state.tools, grants: state.grants, providerAccess: providerAccessView(state), cognitiveRuns: (state.cognitiveRuns ?? []).filter(run => run.subject === actor.subject || conductorMissionIds.has(run.missionId)).slice(-100).reverse(), conductorRuns: ownedRuns.slice(-100).reverse().map(record => projectedRun(record, state)), sourceRetrievals: (state.sourceRetrievals??[]).filter(record=>owns(record.caller)).slice(-100).reverse().map(record=>projectedSource(state,record)),
         agents: state.agents.map(({ id, name, role }) => ({ id, name, role })),
         missions: state.missions.filter(item => missionIds.has(item.id)).map(({ id, name, specification }) => ({ id, name: specification?.name || name })),
         tasks: state.tasks.filter(item => missionIds.has(item.missionId)).map(({ id, missionId, agentId, connectionId, toolId, status }) => ({ id, missionId, agentId, connectionId, toolId, status })),
-        invocations: [...running, ...visible.map(item => item.invocation)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)), evidence: visible.flatMap(item => item.evidence).map(item=>reviewedEvidence(state,item)), handoffs: visible.map(item => item.handoff) };
+        invocations: [...running, ...settled, ...baseCalls, ...visible.map(item => item.invocation)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)), evidence: [...visible.flatMap(item => item.evidence), ...baseEvidence].map(item=>reviewedEvidence(state,item)), handoffs: visible.map(item => item.handoff) };
       return administrativeView(actor) ? registry : customerRegistry(registry);
     },
     async reviewLearning(expected, actor) {

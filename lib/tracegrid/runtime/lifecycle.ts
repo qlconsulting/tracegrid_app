@@ -4,7 +4,7 @@ import type { StoredRun, MissionLifecycleStatus } from '../conductor/contracts';
 import { RuntimeFailure } from './contracts';
 
 export function hasUnsettledWork(state:RuntimeState,record:StoredRun) {
-  return record.run.status==='indeterminate' || state.invocations.some(item=>item.missionId===record.run.id&&['running','indeterminate'].includes(item.status)) || state.cognitiveRuns?.some(item=>item.missionId===record.run.id&&item.status==='running') || Boolean(record.workflow?.activeCommand);
+  return record.run.status==='indeterminate' || state.invocations.some(item=>item.missionId===record.run.id&&['running','indeterminate'].includes(item.status)) || state.cognitiveRuns?.some(item=>item.missionId===record.run.id&&item.status==='running') || Boolean(state.baseCalls?.some(item=>item.missionId===record.run.id&&item.status==='running')) || Boolean(record.workflow?.activeCommand);
 }
 export function archiveWorkspace(state:RuntimeState,actor:string,reason:string,missionId?:string) {
   const workspace=state.workspace;

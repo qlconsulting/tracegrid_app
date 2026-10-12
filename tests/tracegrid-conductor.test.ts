@@ -709,3 +709,26 @@ test('learning stays off for the whole mission, then the ended mission saves rec
   assert.equal(saved?.status,'completed');assert.equal(saved?.afterMission,true);assert(saved!.outcomes!.success.some(entry=>entry.runId===mine.runId),'learning for all agents includes the saved intake outcome');
   assert(env.db.learning.entries.some(entry=>entry.agentId==='a1'&&entry.sourceAgentId!=='a1'&&entry.method.family.startsWith('assignment:')),'the Conductor’s tasking outcome for a specialist tool run is saved after the mission');
 });
+
+test('a collection wave the step window cannot fit waits for the next window, so every call gets its full budget',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const env=environment();const id=await beginLocal(env);const service=interactive(env);
+  let view=await service.view(localCaller,id);
+  const flow=()=>env.db.state.conductorRuns![0].workflow!;
+  for(let index=0;index<60&&!(flow().step==='collect'&&(flow().wave??[]).length);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(flow().step,'collect');const wave=structuredClone(flow().wave);assert(wave?.length);
+  const reserved=env.db.state.invocations.length,sent=env.calls;
+  const claim=env.db.store.conductorClaimStep;
+  // The claimed window has already used its renewals and has 30 s left: less than one call's 30 s plus the closing margin.
+  env.db.store.conductorClaimStep=async(...args)=>{const claimed=await claim(...args);env.db.state.conductorRuns![0].workflow!.activeCommand!.renewals=STEP_WINDOW_RENEWALS;t.mock.timers.tick(80000);return claimed;};
+  await service.advance(localCaller,id,randomUUID());env.db.store.conductorClaimStep=claim;
+  assert.equal(env.db.state.invocations.length,reserved,'nothing is reserved');assert.equal(env.calls,sent,'nothing is sent');
+  assert.deepEqual(flow().wave,wave);assert.equal(flow().step,'collect');
+  assert.match(env.db.state.conductorRuns![0].run.stages.find(stage=>stage.id==='collecting')!.detail??'',/fresh step window/);
+  await service.advance(localCaller,id,randomUUID());
+  assert(env.db.state.invocations.length>reserved,'the next window runs the same wave');
+  assert(env.db.state.invocations.filter(item=>wave!.some(slot=>slot.taskId===item.taskId)).every(item=>item.status!=='indeterminate'));
+});
