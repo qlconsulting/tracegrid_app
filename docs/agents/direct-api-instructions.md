@@ -713,3 +713,45 @@ A missing or incorrect key is unauthenticated. Confirm the key is active. Insuff
 Processing times the page states: YouTube 2–5 minutes, maximum 60 minutes. A web article 1–3 minutes. A podcast 3–7 minutes, maximum 120 minutes. A document 2–4 minutes, maximum 500 pages. Rumble 3–5 minutes, maximum 60 minutes. The documented `type` values remain `youtube`, `article`, `document`, and `rumble`.
 
 MCP is not this REST list. Its server is `https://app.tubeonai.com/mcp` and its token is separate. The page names the tools `summarize`, `query_content`, `manage_credits`, `search`, `manage_collections`, and `manage_channels`. The repo registers `summarize`, `query_content`, `search`, and `manage_credits`.
+
+## SocialClaw (publishing, not a collector)
+
+The repo does not assign SocialClaw to an agent. Do not attach it to a collector. It is a publishing backend.
+
+Official site `https://getsocialclaw.com`. The OpenAPI server is `https://getsocialclaw.com`. Auth on the public integration routes is `Authorization: Bearer` from `SOCIALCLAW_API_KEY`. Keys use the `sc_live_` prefix and are created in the dashboard. Do not store a key value. Do not put the key in a delivery URL.
+
+Hosted MCP `https://getsocialclaw.com/mcp` and the local client `npx -y socialclaw mcp` are not this REST list.
+
+Validate with `POST /v1/posts/validate` before `POST /v1/posts/apply`. Send `idempotencyKey` so a retry does not create a second run. The schedule body may be the object itself or `{ schedule }`. `POST /v1/campaigns/preview` requires `campaigns[]`. A flat `posts[]` schedule conflicts.
+
+Channels: X, Facebook Pages, Instagram business, Instagram standalone, Threads when enabled, Snapchat, TikTok, LinkedIn profile, LinkedIn page, Pinterest, YouTube, Reddit, Discord, Telegram, WordPress.
+
+### Mission calls
+
+- `GET /health`. No auth. Uptime only, not tenant health.
+- `POST /v1/keys/validate`. Checks the bearer token. Not a content call.
+- `GET /v1/me/usage` and `GET /v1/workspace/health`. Only when the mission asks for the workspace.
+- `GET /v1/jobs`. Filters are `status`, `provider`, `account`, `runId` or `run_id`, and `limit`.
+- `POST /v1/connections/start`, `GET /v1/connections`, `GET /v1/connections/health`, `GET /v1/connections/{connectionId}`. Telegram needs `botToken` and `chatId`. Discord needs `webhookUrl`. OAuth providers return an authorize URL. Do not call `GET /oauth/{provider}/callback`.
+- `GET /v1/accounts`, `GET /v1/accounts/capabilities`, `GET /v1/accounts/{accountId}/capabilities`, `GET /v1/accounts/{accountId}/settings`, `GET /v1/accounts/{accountId}/actions`, `POST /v1/accounts/{accountId}/actions/{actionId}`. `DELETE /v1/accounts/{accountId}` only when the mission asks to disconnect.
+- `GET /v1/posts`, `GET /v1/posts/{postId}`, `GET /v1/posts/{postId}/attempts`, `POST /v1/posts/{postId}/reconcile`, `POST /v1/posts/validate`, `POST /v1/posts/apply`, `POST /v1/posts/{postId}/retry`. `DELETE /v1/posts/{postId}` cancels a draft or scheduled post before publish. `POST /v1/posts/{postId}/delete` deletes the provider post. Do not use it to cancel.
+- `GET /v1/runs/{runId}`, `GET /v1/runs/{runId}/status`, `GET /v1/runs/{runId}/campaign`, `GET /v1/runs/{runId}/table`, `POST /v1/runs/{runId}/publish`.
+- `GET /v1/assets`. `POST /v1/assets/upload` for a small base64 file. `POST /v1/assets/import` for a direct file URL up to 1 GB. `201` is ready. `202` means poll `GET /v1/assets/{assetId}` until `ready`. `failed` is not retried as a new import of the same broken URL. `POST /v1/assets` registers an existing object. `DELETE /v1/assets/{assetId}` only when the mission asks to delete. Delivery URLs are `GET /media/{assetId}/{deliveryToken}/{filename}` and previews under `/previews/`.
+- `POST /v1/campaigns/preview`. Requires `campaigns[]`.
+- `POST /v1/analytics/refresh` before reading native stats. Then `GET /v1/analytics/posts/{postId}`, `GET /v1/analytics/accounts/{accountId}`, or `GET /v1/analytics/runs/{runId}`. Native stats: Instagram, TikTok, YouTube, Reddit, X, Pinterest, Snapchat. Other providers return null metrics. That is not a failed call.
+
+### Off a normal mission
+
+Do not call key create, list, revoke, or rotate: `GET /v1/keys`, `POST /v1/keys`, `DELETE /v1/keys/{keyId}`, `GET /v1/dashboard/keys`, `POST /v1/dashboard/keys`, `DELETE /v1/dashboard/keys/{keyId}`, `POST /v1/dashboard/keys/{keyId}/rotate`.
+
+Do not call dashboard session routes. That includes `GET /v1/dashboard/session` and the other `/v1/dashboard/` routes (accounts, assets, compose, connections, and posts).
+
+Do not call email sign-up or sign-in: `GET /v1/auth/config`, `POST /v1/auth/email/sign-up`, `POST /v1/auth/email/sign-in`, `POST /v1/auth/email/verify`, `POST /v1/auth/email/forgot-password`, `POST /v1/auth/email/reset-password`, `GET /auth/mobile/apple/start`, `POST /auth/mobile/apple/native`, `GET /auth/mobile/google/start`.
+
+Do not call billing, checkout, or App Store: `POST /v1/billing/checkout`, `POST /v1/billing/manage`, `GET /v1/billing/state`, `POST /v1/billing/cancel/offer`, `POST /v1/billing/cancel/portal`, `POST /v1/billing/webhook`, `GET /v1/billing/app-store/products`, `GET /v1/billing/app-store/account-token`, `POST /v1/billing/app-store/transactions/claim`, `POST /v1/billing/app-store/notifications`.
+
+Do not call support: `POST /v1/support/request`.
+
+Do not call provider webhooks: `POST /webhooks/meta/data-deletion`, `POST /webhooks/meta/deauthorize`.
+
+Those routes are browser, billing, or provider callbacks.
