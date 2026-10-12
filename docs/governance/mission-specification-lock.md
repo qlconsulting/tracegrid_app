@@ -28,6 +28,8 @@ This written request authorizes the scoped implementation, tests and correspondi
 
 ## Approval ledger
 
+**2026-10-11 — Quintin, lock the base-read rules:** Quintin wrote “I approve all recommended actions. You may proceed to include the lock mentioned.” `lib/tracegrid/conductor/base-calls.ts` and `lib/tracegrid/agents/missed-call.ts` are now governed by this lock and named in `.github/CODEOWNERS`. Their behavior is unchanged: a replica skips a base read the primary task already ran, and a missed base call is failed only when nothing was sent or the provider answered, otherwise it stays uncertain and is not repeated. No formula, gate, tool authority, replica cap, or stop changed. This entry records the fingerprint.
+
 **2026-10-10 — Owner approval (exact), self-configured agent specifications:** Quintin required this route on 2026-10-10. When the owner chooses to configure agent specifications, the already accepted mission stays locked in the in-app Axiom Forge and is not replaced or cleared. Accept Agent Specifications assigns the specification outputs to the agents and returns to mission execution. No formula, gate, tool authority, or stop changed. Files: `components/tracegrid/ConductorConfiguration.tsx`, `app/(analyst)/axiom-forge/page.tsx`, `app/(analyst)/axiom-forge/studio/page.tsx`, `app/(analyst)/axiom-forge/studio/studio.tsx`, `app/(analyst)/axiom-forge/studio/studio-frame.tsx`, `app/(analyst)/axiom-forge/studio/mission-lock.tsx`, `lib/tracegrid/axiom-forge-mission-lock.ts`, `vendor/axiom-forge/app/axiom/App.jsx`, `vendor/axiom-forge/app/axiom/components/RightPanel.jsx`, `vendor/axiom-forge/app/axiom/components/agent/AgentStep2_Mission.jsx`, `scripts/analyst-axiom-mission-return-repair.mjs`, `tests/tracegrid-axiom-forge-mission-return.test.ts`, `tests/tracegrid-manual-conductor.browser.cjs`, `tests/tracegrid-analyst-axiom.test.ts`, `package.json`, and this lock document.
 
 **2026-10-10 — Quintin, one SocialCrawl platform per signal run:** On 2026-10-10 Quintin wrote “I give you approval to make changes to locked governance.” `lib/tracegrid/conductor/interactive.ts` passes one signal task into SocialCrawl and a Pinterest board URL only when the task already has one. Apple Music is not on that post switch. The six-attempt cap, containment, command-tool authority, specification choice, and the optimizer formula are unchanged. This entry records the fingerprint.
@@ -73,6 +75,8 @@ This written request authorizes the scoped implementation, tests and correspondi
 - `lib/tracegrid/conductor/contracts.ts`
 - `lib/tracegrid/conductor/store.ts`
 - `lib/tracegrid/conductor/interactive.ts`
+- `lib/tracegrid/conductor/base-calls.ts`
+- `lib/tracegrid/agents/missed-call.ts`
 - `lib/tracegrid/conductor/clients.ts`
 - `lib/tracegrid/conductor/local-handler.ts`
 - `lib/tracegrid/runtime/customer-view.ts`
