@@ -75,9 +75,13 @@ export type Registry = {
   sourceRetrievals?: import('../source-retrieval/contracts').BrowserSourceResponse[];
 };
 
+/** The deferred learning receipts a tool call carries: its agent's and, for a delegated call, the Conductor's. */
+export type LearningReviews = { agent: LearningReview; conductor?: LearningReview; conductorMethodology?: Methodology };
 /** Must be backed by existing durable storage; production has no memory/local-file fallback.
  * reserveInvocation MUST atomically compare revision, enforce current grants and enabled flags,
  * claim the task once, and insert its running record using a unique task execution key.
+ * It may save the call's learning receipts in that same record and return them as `reviews`;
+ * a store that does not saves them through reviewLearning before dispatch.
  * finishInvocation MUST atomically persist the result, task outcome, evidence and QA/QC handoff.
  */
 export interface RuntimeStore {
@@ -85,11 +89,11 @@ export interface RuntimeStore {
   registry(identity: Identity): Promise<Registry>;
   getConnection(id: string): Promise<Connection | null>;
   deleteConnection(id: string, identity: Identity): Promise<void>;
-  reviewLearning(context: TaskContext, identity: Identity): Promise<{ agent: LearningReview; conductor?: LearningReview; conductorMethodology?: Methodology }>;
+  reviewLearning(context: TaskContext, identity: Identity): Promise<LearningReviews>;
   loadTask(taskId: string, identity: Identity): Promise<TaskContext | null>;
   /** Persist an enabled grant for the tool this call is about to use, unless a grant row already exists. */
   ensureCallGrant(taskId: string, identity: Identity): Promise<TaskContext | null>;
-  reserveInvocation(context: TaskContext, identity: Identity): Promise<{ acquired: true; invocation: Invocation } | { acquired: false; invocation: Invocation }>;
+  reserveInvocation(context: TaskContext, identity: Identity): Promise<{ acquired: true; invocation: Invocation; reviews?: LearningReviews } | { acquired: false; invocation: Invocation }>;
   finishInvocation(invocation: Invocation, evidence: Evidence[], handoff: QAHandoff): Promise<void>;
   recordRejectedAttempt(taskId: string, identity: Identity, error: NonNullable<Invocation["error"]>): Promise<void>;
   configureConnection(connection: Connection, identity: Identity): Promise<void>;
@@ -104,7 +108,8 @@ export interface IdentitySource { authenticate(request?: Request): Promise<Ident
 export type AdapterResult = { data: unknown; administratorOnly?: true; executedSchemaDigest?: string; externalRequestReference?: string; secretValues?: string[] };
 /** Coordination metadata for one invocation. `deadlineAt` is the epoch ms at which the task's own deadline elapses. */
 export type DispatchContext = { invocationId: string; missionId: string; taskId: string; agentId: string; ownerId: string; workspaceSessionId?: string; approvalRef?: string; deadlineAt: number };
-export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; administrator?: true; dispatch?: DispatchContext; beforeDispatch(): Promise<void> };
+/** `mcpSessions` lets the calls of one step share each MCP connection's tool list and reuse finished sessions. */
+export type ExecutionPermit = { signal: AbortSignal; learning?: LearningReview; administrator?: true; dispatch?: DispatchContext; mcpSessions?: import('./mcp-sessions').McpSessions; beforeDispatch(): Promise<void> };
 export interface ToolAdapter {
   check(connection: Connection, tools: ToolDefinition[]): Promise<{ tools: ToolDefinition[]; server?: { name: string; version: string } }>;
   execute(connection: Connection, tool: ToolDefinition, args: JsonObject, permit: ExecutionPermit): Promise<AdapterResult>;

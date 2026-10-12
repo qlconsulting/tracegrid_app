@@ -7,7 +7,7 @@ import {groundQualification} from '../lib/tracegrid/intake/qualification';
 import {normalizeIntakeReviewResponse} from '../lib/tracegrid/intake/generation-response';
 import {applyChatPrefill} from '../lib/tracegrid/intake/chat-prefill';
 import {humanDraftEdit} from '../lib/tracegrid/intake/prefill';
-import {missionReadinessErrors,parseMissionForRun} from '../lib/tracegrid/intake/draft';
+import {missionReadinessErrors,parseMissionForRun,unreadableSourceNotice} from '../lib/tracegrid/intake/draft';
 import {createIntakeService} from '../lib/tracegrid/intake/service';
 import {localMissionInput} from '../lib/tracegrid/conductor/local-input';
 import {planEnvironment,owner,ownerCaller,browserCommand,toReview,acceptReview} from './plan-review-fixtures';
@@ -65,8 +65,12 @@ test('chat-derived readiness reaches an approval plan with optional labels and o
  let view=await env.service.view(ownerCaller,started.run.id);for(let n=0;n<35&&view.execution!=='done';n++){if(view.execution==='approval'){const record=env.state.conductorRuns!.find(run=>run.run.id===started.run.id)!;await env.store.approveTask(owner,record.workflow!.taskId!);}view=await env.service.advance(ownerCaller,started.run.id,randomUUID());}
  assert.equal(env.calls,1);assert.equal(view.run.status,'completed',JSON.stringify(view.run.blockers));
 });
-test('failed URL is an explicit source choice; deferring it preserves the link and permits a grounded request',()=>{
- const mission=input();mission.intake!.qualification=deterministicReadiness(mission);mission.intake!.sourceDrafts={tab:'url',url,text:'',request:'',purpose:'source-material'};assert(missionReadinessErrors(mission).some(error=>error.includes('Retrieve the current URL')));
+test('an unread public link does not stop a grounded mission and is not used as source text',()=>{
+ const mission=input();mission.intake!.qualification=deterministicReadiness(mission);mission.intake!.sourceDrafts={tab:'url',url,text:'',request:'',purpose:'source-material'};
+ assert.equal(missionReadinessErrors(mission).some(error=>error.includes('Retrieve the current URL')),false);
+ const notice=unreadableSourceNotice(url);assert.match(notice,/was not accessible/);assert.match(notice,/was not used to construct the mission package/);assert.equal(notice.includes(url),true);
+ const serialized=localMissionInput(mission);assert.equal(serialized.contentSource.text.includes(url),false);assert.equal(serialized.contentSource.inputPurpose,'mission-request');assert.equal(serialized.missionRequest.text.includes(url),false);
+ const unqualified=input();unqualified.intake!.sourceDrafts={tab:'url',url,text:'',request:'',purpose:'source-material'};assert(missionReadinessErrors(unqualified).some(error=>error.includes('Retrieve the current URL')));
  mission.intake!.sourceDrafts.tab='text';mission.intake!.sourceDrafts.purpose='mission-request';assert.equal(mission.intake!.sourceDrafts.url,url);assert.deepEqual(missionReadinessErrors(mission),[]);
 });
 const source={name:'Readable supplied page',text:'Harbor Transit reports ferry maintenance in Vancouver today to improve passenger safety. The public report describes the current ferry service and alternative passenger routes.',url,resolvedUrl:url,retrievedAt:new Date().toISOString()};

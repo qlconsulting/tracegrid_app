@@ -33,4 +33,10 @@ export type RuntimeState = {
 export type Completion = { invocation: Invocation; evidence: Evidence[]; handoff: QAHandoff };
 export type WorkspaceAudit = { id:string; type:'persistence-failure'|'persistence-reconciled'|'workspace-reset'|'mission-finalized'; at:string; actor:string; missionId?:string; message:string };
 export type Commit = { version: number; commitId: string; state: RuntimeState; completion?: Completion; rejection?: { taskId: string; subject: string; error: Invocation["error"]; at: string } };
-export interface Journal { head(): Promise<Commit>; append(commit: Commit, operation: string, entityKey?: string): Promise<void>; completions(invocationId?: string): Promise<Completion[]> }
+/**
+ * Limits a completion read to one mission. A journal may ignore it, so callers still filter. `invocationIds` lists that
+ * mission's calls the caller saw saved with a completion; a journal that keeps completions in memory reads storage again
+ * when one of them is missing.
+ */
+export type CompletionScope = { missionId: string; invocationIds?: readonly string[] };
+export interface Journal { head(): Promise<Commit>; append(commit: Commit, operation: string, entityKey?: string): Promise<void>; completions(invocationId?: string, scope?: CompletionScope): Promise<Completion[]> }

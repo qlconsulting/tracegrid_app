@@ -80,3 +80,5 @@ async function authorize(){if(machineCaller())return;const {verifiedIdentity}=aw
 export async function readHeadRow(){await authorize();return records.head();}
 export async function appendCommitRow(version:number,operation:string,state:string,entityKey:string){await authorize();return records.append(version,operation,state,entityKey);}
 export async function readCompletionRows(invocationId?:string){await authorize();return records.completions(invocationId);}
+/** Saved completions with their revisions, newest first; with `after`, only those saved above that revision. */
+export async function readCompletionHistory(after?:number){await authorize();return records.completionRows(after);}

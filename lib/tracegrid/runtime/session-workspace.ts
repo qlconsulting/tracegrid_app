@@ -43,7 +43,7 @@ export function createSessionWorkspaceJournal(journal: Journal, currentSession: 
       }
       await journal.append(stored, operation, entityKey);
     },
-    completions: id => journal.completions(id),
+    completions: (id, scope) => journal.completions(id, scope),
   };
 }
 

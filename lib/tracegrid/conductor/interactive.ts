@@ -24,6 +24,8 @@ import { hasUnsettledWork } from '../runtime/lifecycle';
 import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, concluded, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview, type StoredRun } from './contracts';
 import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
+import { plannerCatalog } from './planner-catalog';
+import { createMcpSessions } from '../runtime/mcp-sessions';
 import { missionToolMap } from '../tool-map';
 import { missionIntake } from '../gridlock/mission';
 import { routingGaps, type MissionRouting } from '../gridlock/planner';
@@ -40,7 +42,7 @@ import { acceptedPlan, newPlanReview, reviewForRecord, validateReviewPlan } from
 import { planDiscussionSchema, type PlanDiscussionResolution } from './contracts';
 import { OWNER_PLAN_AUTHORITY, withOwnerRequirements } from './plan-requirements';
 import { pendingPlanDiscussion } from './plan-discussion-state';
-import { canReplan, continuableLapse, INTERRUPTED_EXECUTION, ownedRun, projectedRun, validGrant } from './store';
+import { canReplan, continuableLapse, INTERRUPTED_EXECUTION, LAPSE_GRACE_MS, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { widenCollectionPlan } from './wide-net';
@@ -106,7 +108,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
     lifecycle:record.lifecycle??null,
     cancellation:record.cancellation??null,
     canCancel:!record.lifecycle?.ended&&(!concluded(record.run.status)||hasUnsettledWork(state,record)),
-    canReconcile:!record.lifecycle?.ended&&(run.status==='indeterminate'||Boolean(record.cancellation&&flow?.activeCommand))&&(record.run.status!=='indeterminate'||canResumePlanning)&&Date.now()>=Date.parse(record.deadline)&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'),
+    canReconcile:!record.lifecycle?.ended&&(run.status==='indeterminate'||Boolean(record.cancellation&&flow?.activeCommand))&&(record.run.status!=='indeterminate'||canResumePlanning)&&Date.now()>=Date.parse(record.deadline)+LAPSE_GRACE_MS&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running'),
     canConclude:!record.cancellation&&!record.lifecycle?.ended&&!flow?.activeCommand&&run.status!=='indeterminate'&&!state.invocations.some(item=>item.missionId===id&&['running','indeterminate'].includes(item.status))&&!state.cognitiveRuns?.some(item=>item.missionId===id&&item.status==='running')&&!state.baseCalls?.some(item=>item.missionId===id&&item.status==='running'),
     approval:task&&tool&&connection?{taskId:task.id,agentId:task.agentId,toolName:tool.title,effect:tool.effect,arguments:task.arguments,digest:taskApprovalDigest(task,connection,tool)}:null,
   };
@@ -184,6 +186,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
     }
     function noteGap(text:string){const gaps=flow.plan?.gaps??flow.plannerDraft?.gaps;if(gaps&&!gaps.includes(text))gaps.push(text.slice(0,2000));}
     const missionQuery=()=>{const request=record.input.missionRequest,scope=request.searchScope;return [...(scope?.keywords??[]),...(scope?.targets??[]).map(target=>target.value)].join(' ').trim()||(request.objective??request.text);};
+    // The planner reads a capped tool list. Plan checks, coverage and tool exhaustion keep using the full catalog.
+    const plannerList=(catalog:Awaited<ReturnType<typeof boundCatalog>>,state:RuntimeState)=>plannerCatalog(catalog,state,`${requestText(record)}\n${missionQuery()}`);
     function markCollected(task:MissionPlan['tasks'][number]){const key=collectionKey(task);if(!(flow.collectedKeys??[]).includes(key))(flow.collectedKeys??=[]).push(key);}
     function nextCollectionStep(){
       if(flow.pipeline)prioritizeUnstartedCollector(flow.plan!,flow.index,flow.startedCollectors??[]);
@@ -279,7 +283,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const planningContext=flow.planningContext;
           const drafted=await cognitive('a2','plan',async context=>{
             const agentReference=await readAgentContractReference();
-            return planSchema.parse(await clients.generate('plan',{...catalog,agentReference,role:'planner-draft',frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context));
+            return planSchema.parse(await clients.generate('plan',{...plannerList(catalog,state),agentReference,role:'planner-draft',frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context));
           });
           flow.plannerDraft=drafted as MissionPlan;
           run.agents=run.agents.map(agent=>agent.id==='a2'?{...agent,status:'Draft saved for Conductor review'}:agent);
@@ -291,7 +295,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const agentReference = await readAgentContractReference();
           const scope=record.input.missionRequest.searchScope;
           const analyticDecision=decideAnalyticAgents(record.input.features,[],`${record.input.missionRequest.objective??''} ${record.input.missionRequest.text} ${record.input.missionRequest.expectedDeliverable?.specifics??''} ${record.mission?.focus?.includes('Images')?'images':''}`);flow.analyticAssignment=analyticDecision.assigned;
-          const result=planSchema.parse(await clients.generate('plan',{...catalog,agentReference,plannerDraft,frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context)) as MissionPlan;
+          const result=planSchema.parse(await clients.generate('plan',{...plannerList(catalog,state),agentReference,plannerDraft,frameOfReference:planningContext.frameOfReference,...(planningContext.commandSites.length?{commandSites:planningContext.commandSites}:{}),...(planningContext.countrySites.length?{countrySites:planningContext.countrySites}:{})},context)) as MissionPlan;
           if(plannerDraft&&!result.blockers.length){
             const adopted=adoptPlannerDraft(plannerDraft,result.tasks,[]);
             result.tasks=adopted.tasks;
@@ -444,14 +448,22 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const receivers=first.every(agentId=>flow.startedCollectors!.includes(agentId))?run.agents.filter(agent=>!first.includes(agent.id)&&!agent.artifacts&&!flow.receiverFailures?.[agent.id]):[];
           if(receivers.length)receiverPrep=Promise.all(receivers.map(receiver=>define(receiver.id).catch(error=>{const failure=safeFailure(error);(flow.receiverFailures??={})[receiver.id]=failure;run.agents=run.agents.map(agent=>agent.id===receiver.id?{...agent,status:'Preparation needs attention'}:agent);})));
         }
+        // The wave's calls share each MCP connection's tool list, and a call may reuse a session another call finished with.
+        const sessions=createMcpSessions();
+        const waveAdapters={...adapters,mcp:{check:adapters.mcp.check.bind(adapters.mcp),execute:(...args:Parameters<ToolAdapter['execute']>)=>adapters.mcp.execute(args[0],args[1],args[2],{...args[3],mcpSessions:sessions})}};
         const runs=await Promise.all(slots.map(async slot=>{
           const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:slot.taskId};
-          const runtime=createAgentRuntime({store,adapters,identity:{authenticate:async()=>actor},...callWindow()});
+          const runtime=createAgentRuntime({store,adapters:waveAdapters,identity:{authenticate:async()=>actor},...callWindow()});
           try{return {slot,executed:await runtime.execute(slot.taskId) as Invocation|undefined,executionFailure:'',deferred:false};}
           catch(error){return {slot,executed:undefined as Invocation|undefined,executionFailure:safeFailure(error).message,deferred:windowDeferred(error)};}
-        }));
+        })).finally(()=>sessions.close());
         await receiverPrep;
         const deferredSlots:typeof slots=[];
+        // Every call in the wave has returned and saved its outcome, and handling a result saves no completion, so one read
+        // of the saved calls and one of the evidence serve every result below.
+        let saved:ReturnType<typeof store.conductorSnapshot>|undefined,evidence:ReturnType<typeof store.conductorEvidence>|undefined;
+        const savedCalls=async()=>(await (saved??=store.conductorSnapshot(caller))).invocations;
+        const waveEvidence=()=>evidence??=store.conductorEvidence(caller,id);
         for(const result of runs){
           // Not started: the window could not give it 30 s. The same task runs in the next window.
           if(result.deferred){deferredSlots.push(result.slot);continue;}
@@ -459,7 +471,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           if(index<0)continue;
           flow.index=index;flow.taskId=result.slot.taskId;
           const task=flow.plan!.tasks[index];activeAgent=task.agentId;
-          const interrupted=(await store.conductorSnapshot(caller)).invocations.find(item=>item.taskId===result.slot.taskId&&item.status!=='running'&&item.status!=='succeeded');
+          const interrupted=(await savedCalls()).find(item=>item.taskId===result.slot.taskId&&item.status!=='running'&&item.status!=='succeeded');
           // Reserved, but the window ran short before dispatch, so nothing was sent. The slot prepares again with a new task; it is not a tool failure.
           if([result.executed,interrupted].some(item=>item?.status==='failed'&&item.dispatched===false&&item.error?.message===WINDOW_NOT_SENT)){
             flow.taskId=undefined;run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Waiting for a fresh step window'}:agent);continue;
@@ -468,11 +480,11 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           if(!executed||executed.status!=='succeeded'){
             const reason=!executed?executionFailure||'The task could not be executed.':executed.status==='indeterminate'||executed.status==='running'?`The outcome is uncertain${executed.error?.message?` (${executed.error.message})`:''}. The call is not repeated.`:executed.error?.message??'The tool returned a confirmed failure.';
             await exhaust(task,reason,executed?.id??interrupted?.id);
-            collection=await store.conductorEvidence(caller,id);
+            collection=await waveEvidence();
             continue;
           }
           const invocation=executed,switchedTool=false;
-          collection=await store.conductorEvidence(caller,id);
+          collection=await waveEvidence();
           const prior=collection.filter(item=>item.invocationId!==invocation.id);
           const returned=collection.filter(item=>item.invocationId===invocation.id);
           const decisions=returned.map(item=>collectionSearchDecision(prior,item));

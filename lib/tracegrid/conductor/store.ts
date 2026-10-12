@@ -42,6 +42,10 @@ export function ownedRun(state:RuntimeState,caller:Caller,id:string) {
 export function assertActive(record:StoredRun,token:string) {
   if(record.token!==token||terminal(record.run.status)||record.workflow&&!record.workflow.activeCommand||Date.now()>=Date.parse(record.deadline))throw new RuntimeFailure('timeout','This bounded submission has ended. Reconcile interrupted work; polling and retries cannot restart it.',409);
 }
+/** The same command may save a result it already produced for 15 seconds after the deadline. It cannot renew, assign, or start another call. */
+function assertSameCommandResult(record:StoredRun,token:string) {
+  if(record.token!==token||terminal(record.run.status)||record.workflow&&!record.workflow.activeCommand||Date.now()>=Date.parse(record.deadline)+LAPSE_GRACE_MS)throw new RuntimeFailure('timeout','This bounded submission has ended. Reconcile interrupted work; polling and retries cannot restart it.',409);
+}
 function lifecycleStatus(status:ConductorRun['status']):MissionLifecycleStatus { return status==='completed'?'Complete':status==='failed'?'Failed':status==='cancelled'?'Cancelled':status==='conditional'?'Conditional':status==='escalated'||status==='indeterminate'?'Escalated':'Blocked'; }
 function recordTerminal(state:RuntimeState,record:StoredRun) { if(terminal(record.run.status))finalizeMission(state,record,lifecycleStatus(record.run.status),settledMission(state,record,record.run.status)); }
 function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun['status']) {
@@ -50,7 +54,7 @@ function settledMission(state:RuntimeState,record:StoredRun,status:ConductorRun[
   if(recoverableDefinitions(state,record))return false;
   return !(record.workflow?.step==='plan'&&canReplan(state,{...record,run:{...record.run,status}}));
 }
-const LAPSE_GRACE_MS=15000;
+export const LAPSE_GRACE_MS=15000;
 export const INTERRUPTED_EXECUTION='Execution lease expired before a result was saved. The operation was interrupted and was not replayed.';
 function leaseOpen(record:StoredRun,now:number) {
   return Boolean(record.workflow?.activeCommand)&&!record.cancellation&&!record.lifecycle?.ended&&!terminal(record.run.status)&&now>=Date.parse(record.deadline)+LAPSE_GRACE_MS;
@@ -116,7 +120,7 @@ function releaseExpiredPlanDiscussion(state:Pick<RuntimeState,'invocations'|'cog
 export function projectedRun(record:StoredRun,state?:Pick<RuntimeState,'invocations'|'cognitiveRuns'|'baseCalls'>):ConductorRun {
   if(state&&continuableLapse(state,record))return {...structuredClone(record.run),stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,detail:'Continuing in a new step window.'}:stage)};
   if(record.workflow?.step==='plan-review'&&!record.lifecycle?.ended)return {...structuredClone(record.run),status:'planning',blockers:[],stages:record.run.stages.map(stage=>stage.id==='planning'?{...stage,status:'pending',detail:record.workflow.review&&pendingPlanDiscussion(record.workflow.review)?'Waiting to resolve the owner’s requested plan change in chat.':'Waiting for explicit owner plan acceptance.'}:stage)};
-  if(!terminal(record.run.status)&&(!record.workflow||record.workflow.activeCommand)&&Date.now()>=Date.parse(record.deadline))return {...record.run,status:'indeterminate',updatedAt:record.deadline,blockers:[...record.run.blockers,'Submission execution was interrupted or exceeded its bound. The saved operation must be reconciled before any new execution; background checks cannot replay it.'],stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,status:'blocked',detail:'Execution lease expired; outcome requires reconciliation.'}:stage)};
+  if(!terminal(record.run.status)&&(!record.workflow||record.workflow.activeCommand)&&Date.now()>=Date.parse(record.deadline)+LAPSE_GRACE_MS)return {...record.run,status:'indeterminate',updatedAt:record.deadline,blockers:[...record.run.blockers,'Submission execution was interrupted or exceeded its bound. The saved operation must be reconciled before any new execution; background checks cannot replay it.'],stages:record.run.stages.map(stage=>stage.status==='running'?{...stage,status:'blocked',detail:'Execution lease expired; outcome requires reconciliation.'}:stage)};
   return structuredClone(record.run);
 }
 export function runConfiguration(state:RuntimeState,agentId:string,missionId:string):Record<string,unknown> {
@@ -231,8 +235,8 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         const record=ownedRun(state,caller,id);
         // Terminalization is allowed after timeout; a late continuation cannot reopen a terminal run.
         if(record.token!==token||terminal(record.run.status)||checked.id!==id||checked.requestId!==record.run.requestId)throw new RuntimeFailure('permission_denied','The conductor execution reservation changed.',409);
-        if(!terminal(checked.status))assertActive(record,token);
-        if(checked.status==='completed')assertActive(record,token);
+        if(!terminal(checked.status))assertSameCommandResult(record,token);
+        if(checked.status==='completed')assertSameCommandResult(record,token);
         assertCompleted(state,record,checked);assertAgentSpecificationIntegrity(record,checked.agents);
         record.run={...checked,createdAt:record.run.createdAt,updatedAt:new Date().toISOString()};recordTerminal(state,record);return {value:record.run};
       });
@@ -343,7 +347,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       return atomic('conductor-checkpoint',state=>{
         const record=ownedRun(state,caller,id);
         if(record.token!==token||!record.workflow?.activeCommand||terminal(record.run.status)||checked.id!==id||checked.requestId!==record.run.requestId)throw new RuntimeFailure('permission_denied','The mission step reservation changed.',409);
-        if(!terminal(checked.status)||checked.status==='completed')assertActive(record,token);
+        if(!terminal(checked.status)||checked.status==='completed')assertSameCommandResult(record,token);
         assertCompleted(state,record,checked);assertAgentSpecificationIntegrity(record,checked.agents);
         record.run={...checked,createdAt:record.run.createdAt,updatedAt:new Date().toISOString()};
         if(JSON.stringify(next.workflow?.review?.accepted)!==JSON.stringify(record.workflow?.review?.accepted))throw new RuntimeFailure('permission_denied','Only the explicit owner acceptance command can accept a plan.',403);
@@ -392,8 +396,10 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
       });
     },
     async conductorEvidence(caller:Caller,id:string) {
-      const record=ownedRun((await journal.head()).state,caller,id);
-      const called=(await journal.completions()).filter(item=>item.invocation.missionId===id&&item.invocation.status==='succeeded').flatMap(item=>item.evidence);
+      const state=(await journal.head()).state,record=ownedRun(state,caller,id);
+      // Only this mission's completions are read. Its succeeded calls in the saved state must all be among them.
+      const invocationIds=state.invocations.filter(item=>item.missionId===id&&item.status==='succeeded').map(item=>item.id);
+      const called=(await journal.completions(undefined,{missionId:id,invocationIds})).filter(item=>item.invocation.missionId===id&&item.invocation.status==='succeeded').flatMap(item=>item.evidence);
       // Base reads are saved on the run, not as tool completions. Without them here, the next checkpoint dropped them before validation.
       const ids=new Set(called.map(item=>item.id));
       return [...called,...(record.collection??[]).filter(item=>item.connectionId===BASE_CONNECTION&&!ids.has(item.id))];

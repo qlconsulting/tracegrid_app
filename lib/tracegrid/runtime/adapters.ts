@@ -8,8 +8,10 @@ import { scholarlyXml } from './scholarly-response';
 import { researchApiProbe } from '../research-provider-contracts';
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { ErrorCode } from "@modelcontextprotocol/sdk/types.js";
+import { ErrorCode, McpError, type Tool as RawTool } from "@modelcontextprotocol/sdk/types.js";
 import { RuntimeFailure, type AdapterResult, type Connection, type CredentialVault, type JsonObject, type ToolAdapter, type ToolDefinition, type ExecutionPermit } from "./contracts";
+import { inSession, type McpSession, type SessionProgress } from "./mcp-sessions";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import { compileInputContract, digest, toolIdentity, validateArguments } from "./validation";
 import { createSafeTransport, type SafeTransport } from "./network";
 import { deadline, sanitize, sanitizeInputSchema } from "./sanitize";
@@ -20,6 +22,31 @@ import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
 
 type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
+type ResultChecks = { beforeCall(name: string): void; afterCall(name: string, result: { structuredContent?: unknown; isError?: unknown }): void };
+/**
+ * The checks an MCP SDK client applies to a tool call after it has read the tool list itself, built from the last page of a
+ * list another session read: a task-only tool is refused before sending, and a tool with an output schema must return
+ * structured content that matches it. The messages and error codes are the SDK's, so the failures map the same way.
+ */
+function resultChecks(tools: readonly RawTool[]): ResultChecks {
+  // A fresh validator for each list, as each SDK client has its own, so a schema that kept its $id but changed is compiled again.
+  const outputValidator = new AjvJsonSchemaValidator();
+  const validators = new Map(tools.filter(tool => tool.outputSchema).map(tool => [tool.name, outputValidator.getValidator(tool.outputSchema as never)]));
+  const taskOnly = new Set(tools.filter(tool => tool.execution?.taskSupport === 'required').map(tool => tool.name));
+  return {
+    beforeCall(name) { if (taskOnly.has(name)) throw new McpError(ErrorCode.InvalidRequest, `Tool "${name}" requires task-based execution. Use client.experimental.tasks.callToolStream() instead.`); },
+    afterCall(name, result) {
+      const validate = validators.get(name);
+      if (!validate) return;
+      if (!result.structuredContent && !result.isError) throw new McpError(ErrorCode.InvalidRequest, `Tool ${name} has an output schema but did not return structured content`);
+      if (!result.structuredContent) return;
+      let outcome: { valid: boolean; errorMessage?: string };
+      try { outcome = validate(result.structuredContent); }
+      catch (error) { throw new McpError(ErrorCode.InvalidParams, `Failed to validate structured content: ${error instanceof Error ? error.message : String(error)}`); }
+      if (!outcome.valid) throw new McpError(ErrorCode.InvalidParams, `Structured content does not match the tool's output schema: ${outcome.errorMessage}`);
+    },
+  };
+}
 export type VerifiedProviderTool = { catalogKey: string; toolSlug: string; provider: string; inputSchema: JsonObject; effect: "read" | "write"; safeCapabilityProbe: boolean };
 export type ManagedCall = (alias: string, input: { toolSlug: string; arguments: JsonObject }) => Promise<{ data: unknown; error: string | null; logId?: string }>;
 
@@ -43,11 +70,29 @@ export function createAdapters(options: {
     const origins=typeof options.allowedOrigins==='function'?await options.allowedOrigins():options.allowedOrigins;
     return connection.credential.kind==='worker'?createDirectProviderTransport(connection,headers,origins):createSafeTransport(connection.endpoint,origins,headers);
   });
-  async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal, operationMs = 30000): Promise<T> {
+  /** The connection an MCP call uses, after its transport and credential settings are checked. */
+  function mcpConnection(connection: Connection): Connection {
     connection=directProviderConnection(connection);
     if (connection.transport !== "streamable-http") throw new RuntimeFailure("unsupported_transport", "Use a remote MCP Streamable HTTP server URL.");
     if (!['oauth', 'worker'].includes(connection.credential.kind) || !('alias' in connection.credential) || !('audience' in connection.credential) || connection.credential.alias !== connection.id || connection.credential.audience !== connection.endpoint) throw new RuntimeFailure("authentication_required", "Configure this MCP server with its URL and OAuth access token.", 401);
-    const credential = await options.vault.resolve(connection.credential);
+    return connection;
+  }
+  /** What an MCP error means for the call: a timeout stays uncertain; an authentication or output-schema rejection is definite. */
+  function mcpFailure(connection: Connection, error: unknown, signal?: AbortSignal): RuntimeFailure {
+    if (error instanceof RuntimeFailure) return error;
+    if (equiblesConnection(connection)) { const failure = equiblesProtocolFailure(error); if (failure) return failure; }
+    if (worldMonitorConnection(connection)) { const failure = worldMonitorProtocolFailure(error); if (failure) return failure; }
+    const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
+    if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) return new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
+    // The SDK checks structured results against the tool's declared output schema. A provider whose output breaks its
+    // own schema has answered, so this is a definite provider failure the mission can route around, not a lost call.
+    if (status === ErrorCode.InvalidParams && error instanceof Error && /output schema/i.test(error.message)) return new RuntimeFailure("provider_error", "The provider returned a result that does not match its own declared output schema, so TraceGrid did not accept it. The task was not successful.", 502);
+    if (status === 401 || status === 403) return new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? keylessProvider(connection.credential.provider) ? 'This public MCP server now requires authentication. Its catalog entry must be reviewed before it can connect.' : 'The MCP provider rejected the TraceGrid secret or its permissions.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
+    return new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
+  }
+  /** Opens an MCP session on a checked connection. The caller closes it. */
+  async function openMcp(connection: Connection, signal?: AbortSignal, resolved?: Awaited<ReturnType<CredentialVault['resolve']>>): Promise<McpSession> {
+    const credential = resolved ?? await options.vault.resolve(connection.credential);
     const network = await transportFor(connection, credential.headers);
     const client = new Client({ name: "TraceGrid", version: "1.0.0" }, { capabilities: {} });
     const transport = new StreamableHTTPClientTransport(new URL(connection.endpoint), {
@@ -55,27 +100,31 @@ export function createAdapters(options: {
       reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 1000, maxReconnectionDelay: 1000, reconnectionDelayGrowFactor: 1 },
     });
     client.onerror = () => { /* Errors are returned through the execution record, never logged with transport data. */ };
+    const close = async () => { await client.close().catch(() => undefined); await network.close().catch(() => undefined); };
     try {
       await client.connect(transport, { timeout: 15000, signal });
       if (!client.getServerCapabilities()?.tools) throw new RuntimeFailure("tool_unavailable", "The MCP initialize response does not advertise tool capability.");
-      return await deadline(operation(client, credential.secretValues), operationMs);
+      return { client, secrets: credential.secretValues, close };
     } catch (error) {
-      if (error instanceof RuntimeFailure) throw error;
-      if (equiblesConnection(connection)) { const failure = equiblesProtocolFailure(error); if (failure) throw failure; }
-      if (worldMonitorConnection(connection)) { const failure = worldMonitorProtocolFailure(error); if (failure) throw failure; }
-      const status = error && typeof error === "object" && "code" in error ? error.code : undefined;
-      if (signal?.aborted || status === -32001 || (error instanceof Error && /abort|timeout/i.test(error.name))) throw new RuntimeFailure("timeout", "The MCP operation timed out. Reconcile its outcome before retrying.", 504);
-      // The SDK checks structured results against the tool's declared output schema. A provider whose output breaks its
-      // own schema has answered, so this is a definite provider failure the mission can route around, not a lost call.
-      if (status === ErrorCode.InvalidParams && error instanceof Error && /output schema/i.test(error.message)) throw new RuntimeFailure("provider_error", "The provider returned a result that does not match its own declared output schema, so TraceGrid did not accept it. The task was not successful.", 502);
-      if (status === 401 || status === 403) throw new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? keylessProvider(connection.credential.provider) ? 'This public MCP server now requires authentication. Its catalog entry must be reviewed before it can connect.' : 'The MCP provider rejected the TraceGrid secret or its permissions.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
-      throw new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
-    } finally {
-      await client.close().catch(() => undefined);
-      await network.close().catch(() => undefined);
+      // The failure is read before closing, as before, so an abort that arrives during the close does not change it.
+      const failure = mcpFailure(connection, error, signal);
+      await close();
+      throw failure;
     }
   }
-  async function discover(client: Client, connection: Connection, secrets: string[], signal?: AbortSignal): Promise<ToolDefinition[]> {
+  async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal, operationMs = 30000): Promise<T> {
+    connection=mcpConnection(connection);
+    const session = await openMcp(connection, signal);
+    try {
+      return await deadline(operation(session.client, session.secrets), operationMs);
+    } catch (error) {
+      throw mcpFailure(connection, error, signal);
+    } finally {
+      await session.close();
+    }
+  }
+  /** `onPage` sees each page's raw tools, so a step can check results the way the SDK client that read the list would. */
+  async function discover(client: Client, connection: Connection, secrets: string[], signal?: AbortSignal, onPage?: (tools: RawTool[]) => void): Promise<ToolDefinition[]> {
     const tools: ToolDefinition[] = [];
     const details = new Map<string, string>();
     const seen = new Set<string>();
@@ -84,6 +133,7 @@ export function createAdapters(options: {
     let catalogBytes = 0;
     for (let page = 0; page < 20; page++) {
       const result = await client.listTools(cursor ? { cursor } : {}, { timeout: 25000, signal });
+      onPage?.(result.tools);
       for (const tool of result.tools) {
         catalogBytes += Buffer.byteLength(JSON.stringify(tool));
         if (catalogBytes > 1024 * 1024 || tool.name.length > 128 || !tool.name.length) throw new RuntimeFailure("tool_unavailable", "The MCP catalog or tool identifiers exceed the supported bounds.");
@@ -143,25 +193,49 @@ export function createAdapters(options: {
       const definition = providerDefinition(mcpCatalogProvider(connection) ?? reviewedResearchProvider(connection) ?? '');
       if (definition?.blockedRemoteNames?.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This provider tool is not registered in TraceGrid.', 409);
       if (definition?.blockedArguments?.some(name => Object.hasOwn(args, name))) throw new RuntimeFailure('invalid_arguments', 'This provider argument could redirect the request or its credential and is refused.', 400);
-      return withMcp(connection, async (client, secrets) => {
-      // Re-discover the server's current contract; stale schemas may not silently authorize a changed tool.
-      const allowed = definition?.allowedRemoteNames;
-      if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
-      if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed tools.', 409);
-      const actual = selectProviderTools(mcpCatalogProvider(connection) ?? reviewedResearchProvider(connection), await discover(client, connection, secrets, permit.signal)).find(item => item.remoteName === tool.remoteName);
-      if (actual && providerAccountTool(actual) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
-      const reviewedUpdate = actual && reviewedPublicPageRead(connection,tool,args) && reviewedPublicPageRead(connection,actual,args);
-      if (!actual?.available || actual.id !== tool.id || actual.schemaDigest !== tool.schemaDigest && !reviewedUpdate) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
-      validateArguments(actual.inputSchema, args);
-      // Discovery may take time; re-check both the app credential and task grant at dispatch.
-      await options.vault.resolve(directProviderConnection(connection).credential);
-      await permit.beforeDispatch();
-      const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
-      if (equiblesConnection(connection)) assertEquiblesResult(result);
-      if (worldMonitorConnection(connection)) assertWorldMonitorResult(result);
-      if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
-      return { data: redactResearchAccountData(connection, result, permit.administrator === true), secretValues: secrets, executedSchemaDigest: actual.schemaDigest, ...(providerAccountTool(actual) ? {administratorOnly:true as const} : {}) };
-      }, permit.signal, reviewedPublicPageRead(connection,tool,args) ? 60000 : 30000);
+      const operationMs = reviewedPublicPageRead(connection,tool,args) ? 60000 : 30000;
+      // `listed` is the server's current contract, read for this call or once for the step; a stale schema may not silently authorize a
+      // changed tool. A step's list also carries the result checks the SDK client applies after reading the list itself.
+      const call = async (client: Client, secrets: string[], listed: () => Promise<{ tools: ToolDefinition[]; checks?: ResultChecks }>, progress: SessionProgress = {}): Promise<AdapterResult> => {
+        const { tools, checks } = await listed();
+        const allowed = definition?.allowedRemoteNames;
+        if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
+        if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed tools.', 409);
+        const actual = selectProviderTools(mcpCatalogProvider(connection) ?? reviewedResearchProvider(connection), tools).find(item => item.remoteName === tool.remoteName);
+        if (actual && providerAccountTool(actual) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
+        const reviewedUpdate = actual && reviewedPublicPageRead(connection,tool,args) && reviewedPublicPageRead(connection,actual,args);
+        if (!actual?.available || actual.id !== tool.id || actual.schemaDigest !== tool.schemaDigest && !reviewedUpdate) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
+        validateArguments(actual.inputSchema, args);
+        // Discovery may take time; re-check both the app credential and task grant at dispatch.
+        await options.vault.resolve(directProviderConnection(connection).credential);
+        await permit.beforeDispatch();
+        // A call its step already gave up on must not send once its dispatch check returns.
+        if (progress.stopped) throw new RuntimeFailure("timeout", "The MCP operation stopped before the tool call was sent.", 504);
+        checks?.beforeCall(tool.remoteName);
+        progress.sent = true;
+        const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
+        progress.answered = true;
+        checks?.afterCall(tool.remoteName, result as { structuredContent?: unknown; isError?: unknown });
+        if (equiblesConnection(connection)) assertEquiblesResult(result);
+        if (worldMonitorConnection(connection)) assertWorldMonitorResult(result);
+        if (result.isError) throw new RuntimeFailure("mcp_error", "The MCP tool returned isError=true. The task was not successful.", 502);
+        return { data: redactResearchAccountData(connection, result, permit.administrator === true), secretValues: secrets, executedSchemaDigest: actual.schemaDigest, ...(providerAccountTool(actual) ? {administratorOnly:true as const} : {}) };
+      };
+      const sessions = permit.mcpSessions;
+      if (!sessions) return withMcp(connection, (client, secrets) => call(client, secrets, async () => ({ tools: await discover(client, connection, secrets, permit.signal) })), permit.signal, operationMs);
+      // Within a step: the connection's tool list is read once, and a session another call finished with is reused.
+      const checked = mcpConnection(connection);
+      const credential = await options.vault.resolve(checked.credential);
+      const key = `${checked.id}\u0000${checked.revision}\u0000${digest(credential.headers)}`;
+      const read = async (client: Client, secrets: string[]) => { let last: RawTool[] = []; const tools = await discover(client, connection, secrets, permit.signal, page => { last = page; }); return { tools, checks: resultChecks(last) }; };
+      try {
+        return await inSession(sessions, key, () => openMcp(checked, permit.signal, credential), (session, progress) => call(session.client, session.secrets, () =>
+          sessions.tools(key, () => read(session.client, session.secrets))
+            // Another call's read failed or was cut off; this call reads the list itself, as it would without the step's sessions.
+            .catch(error => { if (permit.signal.aborted) throw error; return read(session.client, session.secrets); }), progress), operationMs);
+      } catch (error) {
+        throw mcpFailure(checked, error, permit.signal);
+      }
     },
   };
 

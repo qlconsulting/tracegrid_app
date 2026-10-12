@@ -21,7 +21,7 @@ export function createRecoverableJournal(base:Journal,config=deploymentConfigura
     const pending={id:commit.commitId,at:new Date().toISOString(),operation,entityKey,commit:structuredClone(commit),digest:fingerprint(commit)};
     memory.set(pending.id,pending);const settings=config();if(settings.degraded==='local-queue'){await mkdir(settings.directory!,{recursive:true,mode:0o700});await writeFile(join(settings.directory!,`${pending.id}.json`),JSON.stringify(pending),{mode:0o600,flag:'wx'}).catch(error=>{if(error.code!=='EEXIST')throw error;});}
   }
-  const journal:Journal={head:()=>base.head(),completions:id=>base.completions(id),async append(commit,operation,entityKey){
+  const journal:Journal={head:()=>base.head(),completions:(id,scope)=>base.completions(id,scope),async append(commit,operation,entityKey){
     if((await list()).length)throw new RuntimeFailure('storage_unavailable','A result is pending persistence reconciliation. External work and reset are blocked until its saved outcome is reconciled.',503);
     try{await base.append(commit,operation,entityKey);}catch(error){
       let head:Commit|undefined;try{head=await base.head();}catch{/* Uncertain commit acknowledgement: retain the exact candidate. */}

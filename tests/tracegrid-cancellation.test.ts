@@ -75,7 +75,7 @@ test('a dispatched collection is not aborted or replayed; its saved evidence sur
 
 test('uncertain outcomes remain pending; only an expired proven-settled operation can be reconciled and cancelled',async()=>{
  for(const uncertain of [false,true]){
-  const env=planEnvironment(),id=await beginReview(env);await env.store.conductorClaimStep(ownerCaller,id,randomUUID());const record=env.state.conductorRuns![0];record.deadline=new Date(Date.now()-1000).toISOString();if(uncertain)record.run.status='indeterminate';
+  const env=planEnvironment(),id=await beginReview(env);await env.store.conductorClaimStep(ownerCaller,id,randomUUID());const record=env.state.conductorRuns![0];record.deadline=new Date(Date.now()-20000).toISOString();if(uncertain)record.run.status='indeterminate';
   await env.store.conductorCancel(ownerCaller,id,owner);const view=await env.service.view(ownerCaller,id);assert.equal(view.execution,'cancelling');assert.equal(view.canReconcile,!uncertain);assert.equal(env.state.workspace.activeMissionId,id);
   if(uncertain)await assert.rejects(()=>env.store.conductorReconcile(ownerCaller,id,'The model outcome is still unconfirmed.',owner),{status:409});
   else{await env.store.conductorReconcile(ownerCaller,id,'All operations settled before the execution lease expired.',owner);assert.equal((await env.service.view(ownerCaller,id)).run.status,'cancelled');assert.equal(env.state.workspace.activeMissionId,null);}
@@ -94,7 +94,7 @@ test('cancellation wins the final-report checkpoint without losing reviewed arti
 test('an expired settled plan discussion exposes reconciliation for its saved cancellation',async()=>{
  const env=planEnvironment(),id=await beginReview(env),review=(await toReview(env,id)).planReview!;
  await env.store.conductorBeginPlanDiscussion(ownerCaller,id,randomUUID(),review.revision,review.digest,'Explain the proposal.',owner);
- env.state.conductorRuns![0].deadline=new Date(Date.now()-1000).toISOString();await env.store.conductorCancel(ownerCaller,id,owner);
+  env.state.conductorRuns![0].deadline=new Date(Date.now()-20000).toISOString();await env.store.conductorCancel(ownerCaller,id,owner);
  const view=await env.service.view(ownerCaller,id);assert.equal(view.execution,'cancelling');assert.equal(view.canReconcile,true);
  await env.store.conductorReconcile(ownerCaller,id,'The discussion lease expired before generation was reserved.',owner);
  assert.equal((await env.service.view(ownerCaller,id)).run.status,'cancelled');assert.equal(env.state.workspace.activeMissionId,null);

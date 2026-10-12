@@ -129,6 +129,22 @@ test('an expired specification reservation is closed as interrupted and is not g
   assert.equal(env.state.cognitiveRuns![0].status, 'failed');
 });
 
+test('the 15 seconds after a deadline still show the live step, and that step can save its result but cannot start another call', async () => {
+  const { env, id } = await claimedRun();
+  const saved = record(env, id);
+  saved.deadline = new Date(Date.now() - 5000).toISOString();
+  saved.workflow!.activeCommand = { ...saved.workflow!.activeCommand!, until: saved.deadline };
+  const within = projectedRun(saved, env.state);
+  assert.notEqual(within.status, 'indeterminate');
+  assert.ok(!within.blockers.some(item => item.includes('exceeded its bound')));
+  const kept = await env.store.conductorSave(ownerCaller, id, saved.token, structuredClone(saved.run));
+  assert.equal(kept.status, saved.run.status);
+  await assert.rejects(() => env.store.conductorRenewStep(ownerCaller, id, saved.token, kept), /bounded submission has ended/);
+  await assert.rejects(() => env.store.conductorTask(ownerCaller, id, saved.token, 'a3', 'tool', {}), /bounded submission has ended/);
+  record(env, id).deadline = new Date(Date.now() - 20000).toISOString();
+  await assert.rejects(() => env.store.conductorSave(ownerCaller, id, saved.token, kept), /bounded submission has ended/);
+});
+
 test('a continuing step reads as continuing, never as an expired lease awaiting reconciliation', async () => {
   const { env, id } = await claimedRun();
   const saved = structuredClone(record(env, id));
