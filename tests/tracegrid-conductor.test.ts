@@ -9,7 +9,7 @@ import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { digest, toolIdentity } from '../lib/tracegrid/runtime/validation';
-import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
+import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, terminal, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { runConfiguration } from '../lib/tracegrid/conductor/store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, savedPlannerSpecification } from '../lib/tracegrid/conductor/planning-recovery';
@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { applyConductorFoundation, foundationMetadata, foundationPackage, verifyFoundationPackage } from '../lib/tracegrid/governance/foundation';
 import { createFoundationHandler } from '../lib/tracegrid/governance/handler';
 import { axiomAuthentication, createAxiomTransport } from '../lib/tracegrid/conductor/axiom-auth';
-import { createInteractiveConductor, assertMissionCoverage, type BaseReaders } from '../lib/tracegrid/conductor/interactive';
+import { createInteractiveConductor, assertMissionCoverage, INTERRUPTED_STEPS_IN_A_ROW, stepStore, type BaseReaders } from '../lib/tracegrid/conductor/interactive';
 import { createMissionHandlers } from '../lib/tracegrid/conductor/local-handler';
 import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { localMissionInput, missionDateBoundary } from '../lib/tracegrid/conductor/local-input';
@@ -172,8 +172,90 @@ test('an invented assignment is kept for agent assignment and malformed tool arg
   assert(specialist.db.state.tasks.every(task=>typeof task.arguments.query==='string'&&!('unexpected' in task.arguments)));
 });
 
-test('a timed-out generation is indeterminate and never restarted by submit or polling',async()=>{
-  const env=environment({phase:phase=>{if(phase==='plan')throw new RuntimeFailure('timeout','Controlled ambiguous upstream generation.',504);}});const id=randomUUID();const run=await env.service.submit(caller,id,'timeout',input);assert.equal(run.status,'indeterminate');const count=env.generations.length;await env.service.status(caller,run.id);await env.service.submit(caller,id,'timeout',input);assert.equal(env.generations.length,count);assert.equal(env.calls,0);
+test('a timed-out generation ends its step like an interrupted one and is never restarted by submit or polling',async()=>{
+  const env=environment({phase:phase=>{if(phase==='plan')throw new RuntimeFailure('timeout','Controlled ambiguous upstream generation.',504);}});const id=randomUUID();const run=await env.service.submit(caller,id,'timeout',input);assert.notEqual(run.status,'indeterminate');
+  const saved=env.db.state.conductorRuns!.find(item=>item.run.id===run.id)!;assert.equal(terminal(saved.run.status),false);assert(saved.workflow?.activeCommand,'the step keeps its lease until it lapses');
+  const count=env.generations.length;await env.service.status(caller,run.id);await env.service.submit(caller,id,'timeout',input);assert.equal(env.generations.length,count);assert.equal(env.calls,0);
+});
+
+test('a step that ends on a storage error continues from its last save once its lease lapses',async()=>{
+  let failures=1;const env=environment({phase:phase=>{if(phase==='plan'&&failures-->0)throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}});
+  const requestId=randomUUID();const reservation=await env.store.conductorBegin(localCaller,requestId,'interrupted',input,{...localMission,features:input.features});const id=reservation.record.run.id;
+  await env.store.conductorConfigure(localCaller,id,requestId,0,{action:'choose-conductor',mode:'standard'},administrator);
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await driveLocal(env,id);assert.equal(view.execution,'running');assert.equal(terminal(saved().run.status),false);assert(saved().workflow?.activeCommand,'the step keeps its lease until it lapses');
+  saved().deadline=new Date(Date.now()-20000).toISOString();view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed');assert.equal(saved().workflow?.lapsedCommands?.length,1);
+  // Only the interrupted planning generation ran again, with its own record; the earlier one stays saved as failed.
+  const clean=environment();await runAcceptedMission(clean,randomUUID(),'clean',input);
+  assert.equal(env.generations.filter(item=>item.phase==='plan').length,clean.generations.filter(item=>item.phase==='plan').length+1);
+  assert.equal(env.db.state.cognitiveRuns!.filter(item=>item.missionId===id&&item.status==='failed').length,1);
+});
+
+test('a storage error in the final review ends the step as interrupted instead of concluding the mission',async()=>{
+  let failures=1;const env=environment({phase:phase=>{if(phase==='report'&&failures-->0)throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}});
+  const requestId=randomUUID();const reservation=await env.store.conductorBegin(localCaller,requestId,'review-interrupted',input,{...localMission,features:input.features});const id=reservation.record.run.id;
+  await env.store.conductorConfigure(localCaller,id,requestId,0,{action:'choose-conductor',mode:'standard'},administrator);
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await driveLocal(env,id);assert.equal(saved().workflow?.step,'report');assert.equal(terminal(saved().run.status),false);assert(saved().workflow?.activeCommand);
+  saved().deadline=new Date(Date.now()-20000).toISOString();view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed');assert.equal(view.run.result?.qa?.status,'passed');
+});
+
+test('a receiver whose preparation hit a storage error is prepared again before the mission continues',async()=>{
+  const env=environment();const id=await beginLocal(env);let armed=false,failed=0;
+  // The receiver's status save fails once while collection runs, as one unanswered NoCodeBackend request would.
+  const store=new Proxy(env.db.store,{get(target,property,receiver){const value=Reflect.get(target,property,receiver);if(property!=='conductorSave')return value;return async(...args:unknown[])=>{const run=args[3] as {agents:{id:string;status:string}[]};if(armed&&!failed&&run.agents.find(agent=>agent.id==='a6')?.status==='Generating AxiomForge specification'){failed++;throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}return (value as (...input:unknown[])=>unknown).apply(target,args);};}});
+  const service=createInteractiveConductor({store,clients:env.clients,adapters:env.adapters});
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await service.view(localCaller,id);armed=true;
+  for(let index=0;index<60&&!saved().workflow?.receiverFailures?.a6&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(failed,1);assert.equal(saved().workflow?.receiverFailures?.a6?.code,'storage_unavailable');
+  view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed');assert.equal(saved().workflow?.receiverFailures?.a6,undefined);assert.equal(saved().workflow?.lapsedCommands?.length??0,0);
+});
+
+test('once a step has ended as interrupted, its other branches start nothing new but still save outcomes of work already sent',async()=>{
+  const called:string[]=[];let ended=false;
+  const fake=new Proxy({},{get:(_target,property)=>async(..._args:unknown[])=>{called.push(String(property));return property;}}) as unknown as Parameters<typeof stepStore>[0];
+  const store=stepStore(fake,()=>ended) as unknown as Record<string,(...args:unknown[])=>Promise<unknown>>;
+  const starts=['runCognitive','conductorTask','conductorSave','conductorRefill','conductorRenewStep','conductorAssign','reserveInvocation','ensureCallGrant'];
+  for(const name of starts)assert.equal(await store[name](),name);
+  assert.equal(await store.conductorBaseCalls(caller,'id','token',{start:{}}),'conductorBaseCalls');
+  ended=true;
+  for(const name of starts)await assert.rejects(async()=>store[name](),{code:'timeout'},name);
+  await assert.rejects(async()=>store.conductorBaseCalls(caller,'id','token',{start:{}}),{code:'timeout'});
+  for(const name of ['finishInvocation','recordRejectedAttempt','conductorSnapshot','conductorEvidence','conductorCheckpoint'])assert.equal(await store[name](),name);
+  assert.equal(await store.conductorBaseCalls(caller,'id','token',{finish:{}}),'conductorBaseCalls');
+});
+
+test('a storage error while saving a prepared task ends the step as interrupted instead of exhausting the tool',async()=>{
+  const env=environment();const id=await beginLocal(env);let failures=1;
+  const store=new Proxy(env.db.store,{get(target,property,receiver){const value=Reflect.get(target,property,receiver);if(property!=='conductorTask')return value;return async(...args:unknown[])=>{if(failures>0){failures--;throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}return (value as (...input:unknown[])=>unknown).apply(target,args);};}});
+  const service=createInteractiveConductor({store,clients:env.clients,adapters:env.adapters});
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(failures,0);assert.equal(view.execution,'running');assert(saved().workflow?.activeCommand);
+  assert.equal(JSON.stringify(saved()).includes('journal storage rejected'),false,'the storage error is not saved as a tool failure or gap');
+  saved().deadline=new Date(Date.now()-20000).toISOString();view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed');assert.equal(env.calls,1);
+});
+
+test('after three interrupted steps in a row, a fourth storage error or timeout stops the mission as blocked',async()=>{
+  const env=environment({phase:phase=>{if(phase==='plan')throw new RuntimeFailure('timeout','Controlled ambiguous upstream generation.',504);}});
+  const requestId=randomUUID();const reservation=await env.store.conductorBegin(localCaller,requestId,'stuck',input,{...localMission,features:input.features});const id=reservation.record.run.id;
+  await env.store.conductorConfigure(localCaller,id,requestId,0,{action:'choose-conductor',mode:'standard'},administrator);
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  for(let step=1;step<=INTERRUPTED_STEPS_IN_A_ROW;step++){await driveLocal(env,id);assert.equal(terminal(saved().run.status),false,`step ${step}`);assert(saved().workflow?.activeCommand,`step ${step}`);saved().deadline=new Date(Date.now()-20000).toISOString();}
+  await driveLocal(env,id);assert.equal(saved().run.status,'blocked');assert.match(saved().run.blockers.join(' '),/The mission stopped: the 3 steps before this one ended before saving/);
+  assert.equal(saved().workflow?.lapsedCommands?.length,INTERRUPTED_STEPS_IN_A_ROW);assert.equal(saved().workflow?.activeCommand,undefined);
 });
 
 test('input source text and successful account metadata cannot substitute for actual collected evidence',async()=>{

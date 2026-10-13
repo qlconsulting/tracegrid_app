@@ -94,7 +94,8 @@ export function createAgentRuntime(dependencies: {
       context = loaded;
       authorizeTask(context, actor);
     } catch (error) {
-      await store.recordRejectedAttempt(taskId, actor, safeFailure(error));
+      // Storage that did not answer, or a step that ended, is not a refusal of the task, so no rejected attempt is recorded.
+      if (!["storage_unavailable", "audit_unavailable", "timeout"].includes(safeFailure(error).code)) await store.recordRejectedAttempt(taskId, actor, safeFailure(error));
       throw error;
     }
     // The durable adapter must atomically re-check the registry revision and claims.
