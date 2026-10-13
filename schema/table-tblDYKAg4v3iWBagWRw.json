@@ -1,0 +1,71 @@
+{
+  "id": "tblDYKAg4v3iWBagWRw",
+  "name": "GRIDICON Maintenance Artifacts",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblDYKAg4v3iWBagWRw\"",
+  "fields": [
+    {
+      "id": "fldsQAOJTWrVpd4Bpbj",
+      "name": "Run",
+      "dbFieldName": "Run",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldP1FWqVO2vBBqK8A8",
+      "name": "Summary",
+      "dbFieldName": "Summary",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzXgetIpzFmz3O19y",
+      "name": "Receipt",
+      "dbFieldName": "Receipt",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldHbJ83knZDxq9gTlv",
+      "name": "Archive",
+      "dbFieldName": "Archive",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldu4c933GYiokCSZaI",
+      "name": "Result",
+      "dbFieldName": "Result",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "PASS",
+        "FAILED"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

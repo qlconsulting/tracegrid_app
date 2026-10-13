@@ -27,17 +27,6 @@ test('the country in a conflict request supplies a quoted subject and location w
  assert.deepEqual(intakeInputDescriptors(input),result.descriptors);assert.equal(input.startDate,'');assert.equal(input.endDate,'');
  assert.equal(READINESS_METHOD,'grounded-intake/5');
 });
-test('a labeled mission-cues line fills Who, What, Where and When and leaves an unsupplied Why empty',()=>{
- const description='Produce an executive briefing on the latest news about the war in Ukraine from social media and traditional media, clearly distinguishing sourced reporting from unverified claims as of the execution date.\n\nMission cues: Who—Ukraine; What—latest news about the war in Ukraine; When—latest, as of today at execution; Where—Ukraine / Global; Why—unknown, not supplied. Do not infer an additional purpose.';
- const input=mission();input.description=description;
- const cues=intakeInputDescriptors(input);
- assert.equal(cues.who?.value,'Ukraine');
- assert.equal(cues.what?.value,'latest news about the war in Ukraine');
- assert.equal(cues.where?.value,'Ukraine / Global');
- assert.equal(cues.when?.value,'today');
- assert.equal(cues.why,null);
- assert.equal(Object.values(cues).filter(Boolean).length,4);
-});
 test('same-day timing and the Iran subject are inferred across authored descriptions and request chat',()=>{
  for(const time of ['same-day','same day','same‑day','same–day']){
   const description=`Provide ${time} updates on the war in Iran from mainstream media and publicly accessible social media.`;

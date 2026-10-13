@@ -42,9 +42,9 @@ import { acceptedPlan, newPlanReview, reviewForRecord, validateReviewPlan } from
 import { planDiscussionSchema, type PlanDiscussionResolution } from './contracts';
 import { OWNER_PLAN_AUTHORITY, withOwnerRequirements } from './plan-requirements';
 import { pendingPlanDiscussion } from './plan-discussion-state';
-import { canReplan, continuableLapse, expiredExecutionLease, INTERRUPTED_EXECUTION, LAPSE_GRACE_MS, ownedRun, projectedRun, validGrant, type BaseReadsFinish } from './store';
+import { canReplan, continuableLapse, INTERRUPTED_EXECUTION, LAPSE_GRACE_MS, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from './planning-recovery';
-import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, reportsNoCredibleSource, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
+import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { widenCollectionPlan } from './wide-net';
 import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
 import { agentToolNeeds, recordedSplitOps } from './tool-needs';
@@ -96,7 +96,7 @@ export function missionView(state:RuntimeState,caller:Caller,id:string) {
     gapDecisions:record.workflow?.gapDecisions??[],
     run,name:record.mission?.name??record.input.missionRequest.objective??'Mission',origin:'TraceGrid',
     specificationSetup:specificationSetupView(record),agentSpecifications:missionAgentSpecifications(record),
-    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:record.conductorSpecification&&!record.lifecycle?.ended&&!terminal(run.status)&&record.conductorSpecification.status!=='accepted'?(flow?.activeCommand?'running' as const:'conductor-configuration' as const):flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand&&!continuableLapse(state,record)&&!expiredExecutionLease(state,record)?'running' as const:'ready' as const,
+    execution:record.cancellation&&!record.lifecycle?.ended?'cancelling' as const:record.conductorSpecification&&!record.lifecycle?.ended&&!terminal(run.status)&&record.conductorSpecification.status!=='accepted'?(flow?.activeCommand?'running' as const:'conductor-configuration' as const):flow?.step==='plan-review'?(flow.activeCommand?'running' as const:'plan-review' as const):flow?.awaitingApproval?'approval' as const:terminal(run.status)?'terminal' as const:flow?.activeCommand&&!continuableLapse(state,record)?'running' as const:'ready' as const,
     planReview:review?{...review,messages:review.messages.map(message=>message.role==='conductor'?{...message,text:publicPlanText(message.text,state)}:message)}:null,
     missionScope:{sourceScope:record.input.missionRequest.searchScope,features:record.input.features,deliverable:record.input.missionRequest.expectedDeliverable,focus:record.mission?.focus??[]},
     canResumeDefinitions:!record.cancellation&&recoverableDefinitions(state,record),workspaceRevision:state.workspace.revision,definitionResumptions:record.definitionResumptions??[],
@@ -119,42 +119,10 @@ export type MissionView=Omit<ReturnType<typeof missionView>, 'approval'> & { adm
 /** One authorized command claims one durable step. Approved work is scheduled server-side; GET and replay do no work. */
 /** The provider calls behind base reads. Tests may pass their own; production uses the provider APIs. */
 export type BaseReaders={publicPage:typeof runPublicPageInitial;signalMonitor:typeof runSignalMonitorBase};
-/** Failures that end a step as an interrupted one ends, so the mission continues from its last save. */
-const INTERRUPTING_FAILURES=['timeout','audit_unavailable','storage_unavailable'];
-const interrupting=(error:unknown)=>INTERRUPTING_FAILURES.includes(safeFailure(error).code);
-/** Store calls that start new work or save a step's progress. Saving the outcome of work already sent is always allowed. */
-const STEP_STARTS=new Set(['runCognitive','conductorTask','conductorSave','conductorRefill','conductorRenewStep','conductorAssign','reserveInvocation','ensureCallGrant']);
-const STEP_ENDED='This step ended as an interrupted step; its remaining work waits for the next step.';
-/** A step's store: once the step has ended as interrupted, its other branches start nothing new and save no progress. */
-export function stepStore(store:Store,ended:()=>boolean):Store{
-  return new Proxy(store,{get(target,property){
-    const value=Reflect.get(target,property);
-    if(typeof value!=='function'||typeof property!=='string')return value;
-    return (...args:unknown[])=>{
-      if(ended()&&(STEP_STARTS.has(property)||property==='conductorBaseCalls'&&Boolean((args[3] as {start?:unknown}|undefined)?.start)))throw new RuntimeFailure('timeout',STEP_ENDED,409);
-      return value.apply(target,args);
-    };
-  }});
-}
-/** At most this many steps in a row end that way; the next such failure stops the mission as blocked. */
-export const INTERRUPTED_STEPS_IN_A_ROW=3;
-/** How many steps in a row lapsed just before the current one: each was continued by the step after it. */
-export function lapsedInARow(flow:Pick<NonNullable<StoredRun['workflow']>,'commands'|'lapsedCommands'>){
-  const lapsed=new Set((flow.lapsedCommands??[]).map(item=>item.id));let count=0;
-  for(let index=flow.commands.length-2;index>=0&&lapsed.has(flow.commands[index]);index--)count++;
-  return count;
-}
 export function createInteractiveConductor({store,clients,adapters,credentialReady=()=>true,baseReaders={}}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage;credentialReady?:CredentialReady;baseReaders?:Partial<BaseReaders>}) {
   const readers:BaseReaders={publicPage:runPublicPageInitial,signalMonitor:runSignalMonitorBase,...baseReaders};
   const view=async(caller:Caller,id:string)=>missionView(await store.conductorSnapshot(caller),caller,id);
-  const sharedStore=store;
   async function advance(caller:Caller,id:string,commandId:string) {
-    // Once this step ends as interrupted, its other branches start nothing new and save no progress.
-    let ended=false;const store=stepStore(sharedStore,()=>ended);
-    // Finished base reads whose own save failed. The step's checkpoint saves them with the evidence the step kept.
-    const unsavedBaseReads:BaseReadsFinish[]=[];
-    // Base reads still running. They end before the step's window does; the checkpoint waits for them.
-    const openBaseReads=new Set<Promise<void>>();
     const claimed=await store.conductorClaimStep(caller,id,commandId);
     if(!claimed.acquired)return view(caller,id);
     const record:StoredRun=claimed.record;const flow=structuredClone(record.workflow!);let run=record.run;
@@ -273,29 +241,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           return;
         }
       }
-      // No other planned task continues a task that reads one source.
-      const continuing=!task.sourceRef&&flow.plan!.tasks.some((item,index)=>index>flow.index&&item.agentId===task.agentId&&item.sources.some(source=>task.sources.includes(source)));
-      // A replica that ends in a gap takes the next source waiting for its collector, as one that collected does. It goes back
-      // to the agent and tool it began this source with, the tools exhaustion moved it to having failed, and only when that tool
-      // is the agent's own: one the accepted plan gave it, or the tool its search runs on now. Exhaustion does not offer a tool
-      // while other replicas use it, so a replica that began on a borrowed tool would record each source it took as not
-      // collected without the agent's own tool.
-      const origin=attempts[0]??{agentId:task.agentId,toolId:task.toolId};
-      const home=(flow.review?.plan??flow.plan!).tasks.some(item=>item.agentId===origin.agentId&&item.toolId===origin.toolId)
-        ||flow.plan!.tasks.some(item=>item.agentId===origin.agentId&&item.duty!=='extract'&&item.toolId===origin.toolId);
-      const waiting=task.duty==='extract'&&home?flow.pendingSources?.[origin.agentId]??[]:[];
-      const sourceRef=waiting.find(source=>!(flow.claimedSources??[]).includes(source));
+      const continuing=flow.plan!.tasks.some((item,index)=>index>flow.index&&item.agentId===task.agentId&&item.sources.some(source=>task.sources.includes(source)));
       flow.plan!.gaps.push(exhaustionGap(task,attempts,toolName,continuing));
-      const unread='No tool that tool exhaustion may use could read this source in this run.';
-      (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:sourceRef?`${unread} The replica takes the next source waiting for its collector.`:task.sourceRef?`${unread} It is reported as not collected, and the mission continues with its remaining tasks.`:continuing?'This collector’s remaining planned source routes continue the same collection.':'No accessible source route can perform this task in this run. Its intelligence is reported as not collected, and the mission continues with its remaining tasks.'});
-      if(sourceRef){
-        flow.pendingSources![origin.agentId]=waiting.filter(source=>source!==sourceRef);
-        flow.claimedSources=[...new Set([...(flow.claimedSources??[]),sourceRef])];
-        Object.assign(task,retaskReplica({...task,agentId:origin.agentId,toolId:origin.toolId},sourceRef,(flow.pageLinkSources??[]).includes(sourceRef)));
-        run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap recorded. Taking the next waiting source.'}:agent);
-        if(!flow.awaitingApproval){flow.taskId=undefined;flow.step='prepare-task';}
-        return;
-      }
+      (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:continuing?'This collector’s remaining planned source routes continue the same collection.':'No accessible source route can perform this task in this run. Its intelligence is reported as not collected, and the mission continues with its remaining tasks.'});
       run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap recorded; continuing with remaining assignments'}:agent);
       markCollected(task);
       if(!flow.awaitingApproval){flow.taskId=undefined;nextCollectionStep();}
@@ -319,15 +267,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
     /**
      * Runs a primary task's base reads, once. The running record and the slot's marker are saved before any base call is
      * sent, so an interrupted step does not repeat them. `returned` takes their evidence when they return, before it is saved.
-     * The step's checkpoint waits for base reads still running, so it saves their records with the evidence it keeps.
      */
-    function baseReads(task:PlanTask,reason:string,returned:(evidence:Evidence[])=>void){
-      const reading=readBase(task,reason,returned);
-      openBaseReads.add(reading);
-      void reading.then(()=>openBaseReads.delete(reading),()=>openBaseReads.delete(reading));
-      return reading;
-    }
-    async function readBase(task:PlanTask,reason:string,returned:(evidence:Evidence[])=>void){
+    async function baseReads(task:PlanTask,reason:string,returned:(evidence:Evidence[])=>void){
       const markerKey=baseKey(task);
       const marker=[{toolId:`${task.agentId}-base`,agentId:task.agentId,reason}];
       const running=runningBaseCall({missionId:id,agentId:task.agentId,slot:markerKey,taskId:`base:${id}:${slotReference(task)}`});
@@ -347,9 +288,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
       }catch{/* Stopped without results: recorded as an uncertain outcome, never repeated. The task's assigned tool still runs. */}
       finally{
         returned(recorded.evidence);
-        // Saved as they return. If this save fails, the step's checkpoint saves these records with the evidence the step kept.
-        const finish={runningId:running.id,...recorded};
-        try{await store.conductorBaseCalls(caller,id,record.token,{finish});}catch{unsavedBaseReads.push(finish);}
+        // Saved as they return. If this save is refused, the step checkpoint saves the evidence and closes the running record.
+        try{await store.conductorBaseCalls(caller,id,record.token,{finish:{runningId:running.id,...recorded}});}catch{/* see above */}
       }
     }
     try {
@@ -448,8 +388,6 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         await Promise.all(pending.map(agent=>define(agent.id)));
         if(first.every(id=>run.agents.find(item=>item.id===id)?.artifacts)){finish('specifying',flow.pipeline?'Collection agents are ready. Receiving agents prepare as collection begins.':'Every selected agent has its own applied system, doctrine and specification.');flow.step='prepare-task';flow.index=0;}
       } else if(flow.step==='define-receivers') {
-        // A receiver whose preparation ended on a storage error or timeout is prepared again; any other failure stops the mission.
-        for(const [agentId,failure] of Object.entries(flow.receiverFailures??{}))if(INTERRUPTING_FAILURES.includes(failure.code))delete flow.receiverFailures![agentId];
         const pending=run.agents.filter(agent=>!agent.artifacts);
         const blocked=pending.find(agent=>flow.receiverFailures?.[agent.id]);
         if(blocked)throw new RuntimeFailure(flow.receiverFailures![blocked.id].code,flow.receiverFailures![blocked.id].message,409);
@@ -498,11 +436,10 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
                 const proposed=z.object({arguments:z.record(z.unknown())}).strict().parse(await clients.generate('arguments',{task,tool:{name:tool.title,inputSchema:tool.inputSchema},priorEvidence:[]},context)).arguments;
                 validateArguments(tool.inputSchema,proposed);return proposed as JsonObject;
               });}
-              catch(error){if(interrupting(error))throw error;failure=`Arguments could not be prepared: ${safeFailure(error).message}`;}
+              catch(error){failure=`Arguments could not be prepared: ${safeFailure(error).message}`;}
             }
             let taskId:string|undefined;
-            // A storage error or timeout is not a failure of the tool: the step ends as interrupted and prepares the task again.
-            if(tool&&args){try{taskId=await store.conductorTask(caller,id,record.token,task.agentId,tool.id,args);}catch(error){if(interrupting(error))throw error;failure=safeFailure(error).message;args=undefined;}}
+            if(tool&&args){try{taskId=await store.conductorTask(caller,id,record.token,task.agentId,tool.id,args);}catch(error){failure=safeFailure(error).message;args=undefined;}}
             // A primary task whose tool cannot be prepared still runs its base reads, once, before tool exhaustion moves it on.
             // The window is checked now, in its own turn, because writing the arguments may have used most of it.
             if((!tool||!args||!taskId)&&needsBase(task)){
@@ -566,11 +503,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             const actor:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:slot.taskId};
             const runtime=createAgentRuntime({store,adapters:waveAdapters,identity:{authenticate:async()=>actor},...callWindow()});
             return {executed:await runtime.execute(slot.taskId) as Invocation|undefined,executionFailure:'',deferred:false};
-          }catch(error){
-            // A storage error or timeout before the call was reserved, or while its outcome was saved, ends the step as interrupted.
-            if(interrupting(error))throw error;
-            return {executed:undefined as Invocation|undefined,executionFailure:safeFailure(error).message,deferred:windowDeferred(error)};
-          }
+          }catch(error){return {executed:undefined as Invocation|undefined,executionFailure:safeFailure(error).message,deferred:windowDeferred(error)};}
         };
         // Slots that share base reads run them once in this step, and each of their results waits for them.
         const baseRuns=new Map<string,Promise<void>>();
@@ -628,7 +561,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             flow.pendingSources[task.agentId]=[...waiting,...queued.waiting.filter(source=>!waiting.includes(source))];
             if(queued.added+queued.waiting.length===0){
               const empties=(flow.emptySearches??= {})[task.agentId]??0;
-              if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>reportsNoCredibleSource(item.data))){
+              if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>item.data&&typeof item.data==='object'&&(item.data as {outcome?:string}).outcome===NO_CREDIBLE_SOURCE)){
                 flow.emptySearches[task.agentId]=empties+1;repeatSearch=true;flow.taskId=undefined;flow.step='prepare-task';
                 run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'No new source. Searching again.'}:agent);
               }
@@ -646,9 +579,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             const fromPage=new Set(flow.pageLinkSources??[]);
             if(!expanded.has(task.sourceRef)&&!fromPage.has(task.sourceRef)){
               expanded.add(task.sourceRef);flow.expandedPages=[...expanded];
-              const links=returned.flatMap(item=>pageLinks(item.data,task.sourceRef));
-              // Links already waiting for this agent are not counted again against the page's cap.
-              const claimed=new Set([...(flow.claimedSources??[]),...(flow.pendingSources?.[task.agentId]??[])]);
+              const links=returned.flatMap(item=>pageLinks(item.data));
+              const claimed=new Set(flow.claimedSources??[]);
               const queued=queuePageLinks(flow.plan!.tasks,flow.index,links,claimed,recordedSplitOps(run.agents.find(agent=>agent.id===task.agentId)?.splitOps));
               flow.plan!.tasks=queued.tasks;
               flow.claimedSources=[...new Set([...(flow.claimedSources??[]),...queued.opened])];
@@ -793,7 +725,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         }
         activeAgent=task.agentId;
         let executed:Invocation|undefined,executionFailure='',deferred=false;
-        try{executed=await collecting;}catch(error){if(interrupting(error))throw error;executionFailure=safeFailure(error).message;deferred=windowDeferred(error);}
+        try{executed=await collecting;}catch(error){executionFailure=safeFailure(error).message;deferred=windowDeferred(error);}
         if(deferred){/* Not started: the same task runs in the next window. */}
         else if(executed?.status==='failed'&&executed.dispatched===false&&executed.error?.message===WINDOW_NOT_SENT){
           // Reserved, but not sent before the window ran short. The slot prepares again with a new task; it is not a tool failure.
@@ -822,7 +754,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           flow.pendingSources[task.agentId]=[...waiting,...queued.waiting.filter(id=>!waiting.includes(id))];
           if(queued.added+queued.waiting.length===0){
             const empties=(flow.emptySearches??= {})[task.agentId]??0;
-            if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>reportsNoCredibleSource(item.data))){
+            if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>item.data&&typeof item.data==='object'&&(item.data as {outcome?:string}).outcome===NO_CREDIBLE_SOURCE)){
               flow.emptySearches[task.agentId]=empties+1;repeatSearch=true;flow.taskId=undefined;flow.step='prepare-task';
               run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'No new source. Searching again.'}:agent);
             }
@@ -840,9 +772,8 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const fromPage=new Set(flow.pageLinkSources??[]);
           if(!expanded.has(task.sourceRef)&&!fromPage.has(task.sourceRef)){
             expanded.add(task.sourceRef);flow.expandedPages=[...expanded];
-            const links=returned.flatMap(item=>pageLinks(item.data,task.sourceRef));
-            // Links already waiting for this agent are not counted again against the page's cap.
-            const claimed=new Set([...(flow.claimedSources??[]),...(flow.pendingSources?.[task.agentId]??[])]);
+            const links=returned.flatMap(item=>pageLinks(item.data));
+            const claimed=new Set(flow.claimedSources??[]);
             const queued=queuePageLinks(flow.plan!.tasks,flow.index,links,claimed,recordedSplitOps(run.agents.find(agent=>agent.id===task.agentId)?.splitOps));
             flow.plan!.tasks=queued.tasks;
             flow.claimedSources=[...new Set([...(flow.claimedSources??[]),...queued.opened])];
@@ -900,8 +831,6 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             const reviewed=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1',false);return parsed;});
             return {findings:reviewed.findings,excluded:undefined as string|undefined,note:undefined as string|undefined};
           }catch(error){
-            // A storage error or timeout is not a validation result: the step ends as interrupted and validates again.
-            if(interrupting(error))throw error;
             return {findings:[],excluded:item.id,note:`Excluded source ${item.sourceUrl||item.id}: it did not pass validation (${safeFailure(error).message.slice(0,300)}).`};
           }
         }));
@@ -970,11 +899,11 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             const analysts=selected.filter(agent=>agent.agentId!==EXTRACTION_AGENT_ID);
             await Promise.all(analysts.map(async agent=>{
               try{analysisReports.push(await cognitive(agent.agentId,'analyze',async context=>clients.generate('analyze',{evidence:reviewedEvidence,mission:record.input.missionRequest},context)));}
-              catch(error){if(interrupting(error))throw error;noteGap(`${agent.name} could not complete its analysis (${safeFailure(error).message.slice(0,300)}). The mission continues with the validated sources.`);}
+              catch(error){noteGap(`${agent.name} could not complete its analysis (${safeFailure(error).message.slice(0,300)}). The mission continues with the validated sources.`);}
             }));
             if(extraction){
               const packets=validationReplicaQueue(extractionPackets(reviewedEvidence,analysisReports)),index=flow.extractionIndex??0,batch=packets.slice(index,index+VALIDATION_REPLICA_LIMIT);
-              const produced=await Promise.all(batch.map(async packet=>{try{return await cognitive(extraction.agentId,'analyze',async context=>clients.generate('analyze',{originalSource:packet.originalSource,analysis:packet.analysis,directive:EXTRACTION_DIRECTIVE,mission:record.input.missionRequest},context));}catch(error){if(interrupting(error))throw error;noteGap(`${extraction.name} could not complete its analysis (${safeFailure(error).message.slice(0,300)}). The mission continues with the validated sources.`);return undefined;}}));
+              const produced=await Promise.all(batch.map(async packet=>{try{return await cognitive(extraction.agentId,'analyze',async context=>clients.generate('analyze',{originalSource:packet.originalSource,analysis:packet.analysis,directive:EXTRACTION_DIRECTIVE,mission:record.input.missionRequest},context));}catch(error){noteGap(`${extraction.name} could not complete its analysis (${safeFailure(error).message.slice(0,300)}). The mission continues with the validated sources.`);return undefined;}}));
               for(const report of produced)if(report)analysisReports.push(report);
               flow.extractionIndex=index+batch.length;
               if(flow.extractionIndex<packets.length){flow.supportAgents=[EXTRACTION_AGENT_ID];flow.analysisIndex=0;}
@@ -993,7 +922,6 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           run.agents=run.agents.map(agent=>agent.id==='a11'?{...agent,status:'Intelligence consolidated and packaged'}:agent);
           finish('consolidating','QA consolidated the intelligence. Requirements review is next.');
         }catch(error){
-          if(interrupting(error))throw error;
           // The validated findings already form the report; a consolidation that cannot finish does not discard them.
           flow.consolidationGap=`QA could not consolidate the package (${safeFailure(error).message.slice(0,300)}). The validated findings are reported as collected.`;
           noteGap(flow.consolidationGap);
@@ -1036,28 +964,20 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             if(!review.passed||review.issues.length||review.evidenceIds.some(evidenceId=>!evidence.some(item=>item.id===evidenceId)))throw new RuntimeFailure('unavailable','The conductor did not accept the QA package. '+(review.issues.length?review.issues.join(' '):review.passed?'The report review cites evidence outside this package.':'The package was rejected.').slice(0,2500),409);
             return review;
           });
-        }catch(error){if(interrupting(error))throw error;objections=[safeFailure(error).message.slice(0,1500)];}
+        }catch(error){objections=[safeFailure(error).message.slice(0,1500)];}
         if(objections.length)concludeConditional('The Mission Conductor',objections);
         // Completion requires QA's consolidated package; findings reported as collected are delivered with that condition.
         else if(flow.consolidationGap)concludeConditional('QA',[flow.consolidationGap]);
         else {run.result!.qa={status:'passed',reviewedAt:new Date().toISOString()};run.status='completed';run.agents=run.agents.map(agent=>({...agent,status:'Completed'}));finish('qa','QA sent the package to the conductor, and the conductor accepted it for reporting.');flow.step='done';}
       }
     } catch(error) {
-      // Whatever the outcome, the step's other branches start nothing new from here.
-      ended=true;
-      const failure=safeFailure(error),interruption=INTERRUPTING_FAILURES.includes(failure.code);
-      // A storage error or timeout ends the step as an interrupted one ends: no progress is saved, its lease lapses, and the
-      // next step continues from the last save, where unsaved operations are settled as interrupted and never repeated.
-      if(interruption&&lapsedInARow(flow)<INTERRUPTED_STEPS_IN_A_ROW)return view(caller,id);
-      run.status=failure.code==='provider_error'?'failed':'blocked';
-      run.blockers=[...run.blockers,((interruption?`The mission stopped: the ${INTERRUPTED_STEPS_IN_A_ROW} steps before this one ended before saving, and this one ended on a storage error or timeout. `:'')+failure.message).slice(0,4000)];flow.awaitingApproval=false;
+      const failure=safeFailure(error);run.status=['timeout','audit_unavailable','storage_unavailable'].includes(failure.code)?'indeterminate':failure.code==='provider_error'?'failed':'blocked';
+      run.blockers=[...run.blockers,failure.message.slice(0,4000)];flow.awaitingApproval=false;
       run.agents=run.agents.map(agent=>agent.id===activeAgent?{...agent,status:run.status}:agent);
       run.stages=run.stages.map(stage=>stage.id===activeStage||stage.status==='running'?{...stage,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:stage);
     }
     try {
-      // A step that failed may still have base reads running, as a task's error does not wait for the other tasks.
-      await Promise.allSettled([...openBaseReads]);
-      run=(await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection},unsavedBaseReads)).run;
+      run=(await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection})).run;
       if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,record.input,collection.map(item=>({id:item.id,text:typeof item.data==='string'?item.data:JSON.stringify(item.data??'')}))));}catch{/* A missed repository write does not erase the saved mission. */}}
     } finally {
       await learnAfterMission(store,caller,id);

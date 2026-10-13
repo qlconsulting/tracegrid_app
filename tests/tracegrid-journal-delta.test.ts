@@ -135,13 +135,3 @@ test('a lost acknowledgement is confirmed by reading the change record back, wit
  const store=createDurableStore(db.journalFor(),controlledLearning());await store.saveAgentConfiguration('agent-1','prompt','p',administrator);
  assert(lost);assert.equal(db.rows.filter(row=>row.Commit_Key==='runtime:3').length,1);assert.equal((await db.journalFor().head()).state.agents[0].configuration.prompt,'p');
 });
-
-test('the commit saved at a revision is named by that revision\'s own row, under later commits', async () => {
- const {db,first}=await seeded();const second=next(first,state=>{state.agents[0].name='Second';});await db.journal.append(second,'second');
- const third=next(second,state=>{state.agents[0].name='Third';});await db.journal.append(third,'third');
- assert(isJournalDelta(String(db.runtime(second.version).State)));
- const reader=createJournalRecords(db.io);
- assert.equal(await reader.committedAt(first.version),first.commitId);assert.equal(await reader.committedAt(second.version),second.commitId);assert.equal(await reader.committedAt(third.version),third.commitId);assert.equal(await reader.committedAt(third.version+1),null);
- const plain=database(false),small=seedCommit();await plain.journal.append(small,'seed');
- assert.equal(await createJournalRecords(plain.io).committedAt(small.version),small.commitId);
-});

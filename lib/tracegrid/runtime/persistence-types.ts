@@ -39,10 +39,4 @@ export type Commit = { version: number; commitId: string; state: RuntimeState; c
  * when one of them is missing.
  */
 export type CompletionScope = { missionId: string; invocationIds?: readonly string[] };
-export interface Journal {
-  head(): Promise<Commit>; append(commit: Commit, operation: string, entityKey?: string): Promise<void>; completions(invocationId?: string, scope?: CompletionScope): Promise<Completion[]>;
-  /** Saves results held back after an unanswered save, while nothing was saved after them. Called before a save reads the head. */
-  settle?(): Promise<void>;
-  /** The id of the commit saved at one version, or null when none is. That version's own row answers, so later commits do not hide it. */
-  committed?(version: number): Promise<string | null>;
-}
+export interface Journal { head(): Promise<Commit>; append(commit: Commit, operation: string, entityKey?: string): Promise<void>; completions(invocationId?: string, scope?: CompletionScope): Promise<Completion[]> }

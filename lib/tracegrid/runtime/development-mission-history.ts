@@ -10,7 +10,6 @@ export function clearMissionHistory(state: RuntimeState) {
   const retrievals = new Set((state.sourceRetrievals ?? []).map(item => item.id));
   state.conductorRuns = [];
   state.missions = [];
-  state.baseCalls = [];
   state.tasks = state.tasks.filter(task => retrievals.has(task.missionId));
   state.invocations = state.invocations.filter(item => retrievals.has(item.missionId));
   state.cognitiveRuns = (state.cognitiveRuns ?? []).filter(run => intakeScoped(run.missionId));
@@ -26,7 +25,7 @@ export function clearMissionHistory(state: RuntimeState) {
 function historyPresent(state: RuntimeState) {
   const blankDraft = JSON.stringify(state.workspace.draft) === JSON.stringify(initialWorkspace.draft);
   const retrievals = new Set((state.sourceRetrievals ?? []).map(item => item.id));
-  return Boolean(state.conductorRuns?.length || state.missions.length || state.baseCalls?.length || state.workspace.activeMissionId || state.workspace.plan || state.workspace.briefing || !blankDraft || state.workspaceHistory?.length || Object.keys(state.sessionWorkspaces ?? {}).length || state.tasks.some(task => !retrievals.has(task.missionId)) || state.agents.some(agent => agent.missionIds.length) || (state.pendingLearning ?? []).some(entry => !intakeScoped(entry.missionId)) || (state.cognitiveRuns ?? []).some(run => !intakeScoped(run.missionId)));
+  return Boolean(state.conductorRuns?.length || state.missions.length || state.workspace.activeMissionId || state.workspace.plan || state.workspace.briefing || !blankDraft || state.workspaceHistory?.length || Object.keys(state.sessionWorkspaces ?? {}).length || state.tasks.some(task => !retrievals.has(task.missionId)) || state.agents.some(agent => agent.missionIds.length) || (state.pendingLearning ?? []).some(entry => !intakeScoped(entry.missionId)) || (state.cognitiveRuns ?? []).some(run => !intakeScoped(run.missionId)));
 }
 
 async function commitClear(journal: Journal) {

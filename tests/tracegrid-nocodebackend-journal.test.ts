@@ -6,7 +6,7 @@ import { createNocodebackendClient } from '../lib/tracegrid/runtime/nocodebacken
 import { createNocodebackendJournal, NCB_JOURNAL_UNAVAILABLE, splitJournalCell } from '../lib/tracegrid/runtime/nocodebackend-journal';
 import { resetNativeStorageForTests } from '../lib/tracegrid/runtime/native-data';
 import { seedCommit } from './storage-fixtures';
-import { journalDatabase, NCB_TEST_SECRET, ncbTestConfig, openedJournal, seedJournal } from './nocodebackend-fixtures';
+import { journalDatabase, NCB_TEST_SECRET, ncbTestConfig, openedJournal } from './nocodebackend-fixtures';
 import { administrator } from './runtime-fixtures';
 
 const SECRET = NCB_TEST_SECRET;
@@ -140,100 +140,5 @@ test('the workspace journal uses NoCodeBackend and copies an empty head from Tea
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-  }
-});
-
-/** The fixture's table behind a gate that decides each request's fate: answered, a status instead, or applied with its answer lost. */
-function gated(database: ReturnType<typeof journalDatabase>, fate: (request: { method: string; path: string; records: Record<string, unknown>[] }) => 'answer' | 'lose' | number) {
-  const fetch: typeof globalThis.fetch = async (input, init) => {
-    const url = new URL(String(input));
-    const records = init?.body ? (JSON.parse(String(init.body)).records ?? []) as Record<string, unknown>[] : [];
-    const decided = fate({ method: init?.method ?? 'GET', path: url.pathname, records });
-    if (typeof decided === 'number') return Response.json({ error: 'Storage is not available right now.' }, { status: decided });
-    const response = await database.fetch(input, init);
-    if (decided === 'lose') throw new TypeError('The connection closed before the answer arrived.');
-    return response;
-  };
-  return createNocodebackendJournal(createNocodebackendClient(config, { fetch }), { retryPauseMs: 1 });
-}
-const headSql = `SELECT "State", "Revision" FROM ${tableSql} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`;
-const headRow = (request: { records: Record<string, unknown>[] }) => request.records.length === 1 && request.records[0].part_index === 0;
-const saving = (state: string) => ({ [journalFields.key]: 'runtime:3', [journalFields.revision]: 3, [journalFields.operation]: 'save', [journalFields.state]: state, [journalFields.entity]: 'runtime:3' });
-
-test('a journal read that storage did not answer is asked again, twice at most', async () => {
-  const database = journalDatabase();
-  await opened(database).journal.create(saving('saved'));
-  let reads = 0;
-  const flaky = gated(database, request => request.method === 'GET' && ++reads <= 2 ? (reads === 1 ? 503 : 'lose') : 'answer');
-  assert.equal((await flaky.query(headSql)).rows[0]?.State, 'saved');
-  assert.equal(reads, 3);
-  let silent = 0;
-  await assert.rejects(gated(database, request => request.method === 'GET' && ++silent ? 502 : 'answer').query(headSql), (error: { message: string; unanswered?: boolean }) => /rejected the request/.test(error.message) && error.unanswered === true);
-  assert.equal(silent, 3);
-});
-
-test('a missing table and a refused read are not asked again', async () => {
-  const database = journalDatabase();
-  database.setMissing(true);
-  await assert.rejects(gated(database, () => 'answer').query(headSql), { message: NCB_JOURNAL_UNAVAILABLE });
-  assert.equal(database.requests.length, 1);
-  database.setMissing(false);
-  let reads = 0;
-  await assert.rejects(gated(database, () => { reads++; return 400; }).query(headSql), (error: { message: string; unanswered?: boolean }) => /rejected the request/.test(error.message) && error.unanswered === undefined);
-  assert.equal(reads, 1);
-});
-
-test('a refused row stays a refusal when the read that follows it gets no answer', async () => {
-  const database = journalDatabase();
-  let heads = 0;
-  const journal = gated(database, request => headRow(request) ? (heads++, 400) : request.method === 'GET' ? 502 : 'answer');
-  await assert.rejects(journal.create(saving('kept')), (error: { message: string; unanswered?: boolean }) => /rejected the request/.test(error.message) && error.unanswered === undefined);
-  assert.equal(heads, 1);
-});
-
-test('a request is sent again only within its retry window, so a timed-out request is not sent a third time', async () => {
-  const database = journalDatabase();
-  let reads = 0;
-  const slow: typeof globalThis.fetch = async () => { reads++; await new Promise(resolve => setTimeout(resolve, 40)); return Response.json({ error: 'Gateway timeout' }, { status: 504 }); };
-  const journal = createNocodebackendJournal(createNocodebackendClient(config, { fetch: slow }), { retryPauseMs: 1, retryWindowMs: 60 });
-  await assert.rejects(journal.query(headSql), /rejected the request/);
-  assert.equal(reads, 2);
-  assert.equal(database.requests.length, 0);
-});
-
-test('the commit saved at one revision is read from the row of that revision', async () => {
-  const database = journalDatabase();
-  const first = seedCommit();
-  await seedJournal(database, first);
-  const second = { ...structuredClone(first), version: first.version + 1, commitId: 'second-commit' };
-  await openedJournal(database).records().append(second.version, 'save', JSON.stringify(second), second.commitId);
-  const reader = openedJournal(database).records();
-  assert.equal(await reader.committedAt(first.version), first.commitId);
-  assert.equal(await reader.committedAt(second.version), 'second-commit');
-  assert.equal(await reader.committedAt(second.version + 1), null);
-  await assert.rejects(openedJournal(database).journal.query(`SELECT "State" FROM ${tableSql} WHERE "Commit_Key" = 'runtime:x' LIMIT 2`), /not supported/);
-});
-
-test('a head row whose answer was lost is sent again, answers as a conflict and is saved once', async () => {
-  const database = journalDatabase();
-  const state = 'p'.repeat(240 * 3);
-  let heads = 0;
-  const journal = gated(database, request => headRow(request) && ++heads === 1 ? 'lose' : 'answer');
-  await journal.create(saving(state));
-  assert.equal(heads, 2);
-  assert.equal(database.rows.filter(row => row.record_key === 'runtime:3').length, 1);
-  assert.equal((await opened(database).journal.query(headSql)).rows[0]?.State, state);
-});
-
-test('a row refused by storage is not sent again; a gateway error or rate limit is, twice at most', async () => {
-  for (const [status, sends, saved] of [[400, 1, false], [500, 1, false], [429, 2, true], [503, 2, true], [502, 3, false]] as const) {
-    const database = journalDatabase();
-    let heads = 0;
-    const journal = gated(database, request => headRow(request) && (++heads === 1 || status === 502) ? status : 'answer');
-    if (saved) await journal.create(saving('kept'));
-    // Only storage that never answered marks the failure, so a caller may send the same commit again.
-    else await assert.rejects(journal.create(saving('kept')), (error: { message: string; unanswered?: boolean }) => /rejected the request/.test(error.message) && error.unanswered === (status === 502 ? true : undefined));
-    assert.equal(heads, sends, `HTTP ${status}`);
-    assert.equal(database.rows.some(row => row.record_key === 'runtime:3'), saved, `HTTP ${status}`);
   }
 });

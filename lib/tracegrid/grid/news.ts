@@ -2,6 +2,7 @@ import 'server-only';
 import { coordinatedFetch } from '../runtime/api-call';
 import { XMLParser } from 'fast-xml-parser';
 import { GRID_COMMANDS, gridUrl, type GridArticle } from './contracts';
+import { gridReferenceNews } from './reference-news';
 
 const cache = new Map<string, { expires: number; value: GridArticle[] }>();
 const pending = new Map<string, Promise<GridArticle[]>>();
@@ -35,11 +36,15 @@ async function commandNews(command: typeof GRID_COMMANDS[number]): Promise<GridA
   return request;
 }
 export async function gridNews() {
-  const results = await Promise.allSettled(GRID_COMMANDS.map(commandNews));
+  const results = await Promise.allSettled([...GRID_COMMANDS.map(commandNews), gridReferenceNews()]);
   const articles = new Map<string, GridArticle>(), unavailable: string[] = [];
-  results.forEach((result, index) => {
+  results.slice(0, GRID_COMMANDS.length).forEach((result, index) => {
     if (result.status === 'rejected') { unavailable.push(GRID_COMMANDS[index].id); return; }
     result.value.forEach(item => { const previous = articles.get(item.url); if (previous) previous.commands = [...new Set([...previous.commands, ...item.commands])]; else articles.set(item.url, { ...item, commands: [...item.commands] }); });
   });
-  return { articles: [...articles.values()].sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')), unavailable, checkedAt: new Date().toISOString() };
+  const references = results[GRID_COMMANDS.length];
+  return {
+    articles: [...articles.values(), ...(references.status === 'fulfilled' ? references.value : [])].sort((a, b) => (b.publishedAt ?? b.collectedAt).localeCompare(a.publishedAt ?? a.collectedAt)),
+    unavailable, referenceUnavailable: references.status === 'rejected', checkedAt: new Date().toISOString(),
+  };
 }

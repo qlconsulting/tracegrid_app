@@ -97,15 +97,6 @@ export function createJournalRecords(io:IO){
   }
  }
  return {
-  /** The id of the commit saved at one revision, or null when none is. That revision's own row answers, so commits saved on top of it do not hide it. */
-  async committedAt(revision:number):Promise<string|null>{
-   if(!Number.isSafeInteger(revision)||revision<1||revision>1000000)return null;
-   const value=(await io.query(`SELECT "State" FROM ${table} WHERE "Commit_Key" = 'runtime:${revision}' LIMIT 2`)).rows.find(intact)?.State;
-   if(typeof value!=='string')return null;
-   if(isJournalDelta(value))return decodeJournalDelta(value,revision).commit.commitId;
-   const manifest=journalManifest(value);if(manifest)return manifest.commitId;
-   return snapshot(revision,value,await open(value,revision)).commitId;
-  },
   async head(){
    let {rows}=await io.query(runtimeRows(latest?` AND "Revision" >= ${latest.revision}`:''));let row=rows.find(intact);
    if(latest&&(!row||Number(row.Revision)<latest.revision)){latest=undefined;({rows}=await io.query(runtimeRows()));row=rows.find(intact);}

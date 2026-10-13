@@ -31,12 +31,9 @@ const kept = () => new RuntimeFailure('storage_unavailable', 'Durable storage di
 const invalid = () => new RuntimeFailure('storage_unavailable', 'The saved runtime state is invalid. Restore its last intact commit before execution.', 503);
 const missingParts = () => new RuntimeFailure('storage_unavailable', 'A journal snapshot has missing or duplicate parts.', 503);
 
-/** `unanswered` marks a failure that was no answer rather than a refusal, so a caller may send the same commit again. */
-function fail(error: string, unanswered = false): never {
+function fail(error: string): never {
   if (/doesn't exist/i.test(error)) throw new RuntimeFailure('storage_unavailable', NCB_JOURNAL_UNAVAILABLE, 503);
-  const failure = new RuntimeFailure('storage_unavailable', 'NoCodeBackend journal storage rejected the request.', 503);
-  if (unanswered) failure.unanswered = true;
-  throw failure;
+  throw new RuntimeFailure('storage_unavailable', 'NoCodeBackend journal storage rejected the request.', 503);
 }
 
 /** Splits a cell without cutting a surrogate pair, so each piece fits a 255-character column. */
@@ -70,53 +67,17 @@ async function inTurns<T, R>(items: readonly T[], work: (item: T) => Promise<R>)
 }
 
 /**
- * How many times a journal request is sent again when storage did not answer, rate-limited it or failed with a server
- * error. A read changes nothing. Every row has a unique key: a row that already landed answers as a conflict, and a
- * commit's head row is read back before the commit counts as saved, so sending a row again cannot save anything twice.
- * No request is sent again six seconds or more after its first send, so a timed-out request is sent once more at most.
- */
-export const JOURNAL_RETRIES = 2;
-const JOURNAL_RETRY_PAUSE_MS = 400;
-const JOURNAL_RETRY_WINDOW_MS = 6000;
-/** A read worth asking again: nothing answered (0), rate limiting or a server error. A missing table is not passing. */
-const passingRead = (status: number, error: string) => (status === 0 || status === 429 || status >= 500) && !/doesn't exist/i.test(error);
-/** A row write worth sending again: nothing answered, rate limiting or a gateway error. A conflict or a missing parent is an
- * answer, and a 500 is not sent again, since a refused row and a missing table answer with it too. */
-const passingWrite = (written: NocodebackendWrite) => !written.ok && written.reason !== 'conflict' && written.reason !== 'missing_parent'
-  && (written.status === undefined ? written.reason === 'unavailable' : written.status === 0 || written.status === 429 || written.status >= 502);
-
-/**
  * Translates the runtime journal's existing SQL into NoCodeBackend equality reads.
  * The journal still sees one State cell; this adapter splits and reassembles it.
  */
-export function createNocodebackendJournal(client: NocodebackendClient, options: { retryPauseMs?: number; retryWindowMs?: number } = {}) {
+export function createNocodebackendJournal(client: NocodebackendClient) {
   bindTelemetryReplay(async record => {
     const written = await client.insert(JOURNAL_TABLE, record);
     return written.ok || written.reason === 'conflict';
   });
-  const wait = (attempt: number) => (options.retryPauseMs ?? JOURNAL_RETRY_PAUSE_MS) * (attempt + 1);
-  const pause = (attempt: number) => new Promise<void>(resolve => { setTimeout(resolve, wait(attempt)); });
-  /** The next send would start at or past the window. */
-  const late = (started: number, attempt: number) => Date.now() + wait(attempt) - started >= (options.retryWindowMs ?? JOURNAL_RETRY_WINDOW_MS);
-  async function readRows(filters: Record<string, string>, read: { limit: number; page?: number; sort?: string; order?: 'asc' | 'desc' }) {
-    const started = Date.now();
-    for (let attempt = 0; ; attempt++) {
-      const result = await client.readRows(JOURNAL_TABLE, filters, { ...read, fresh: true });
-      if (result.ok === true || attempt >= JOURNAL_RETRIES || late(started, attempt) || !passingRead(result.status, result.error)) return result;
-      await pause(attempt);
-    }
-  }
-  async function insert(record: Record<string, unknown>): Promise<NocodebackendWrite> {
-    const started = Date.now();
-    for (let attempt = 0; ; attempt++) {
-      const written = await client.insert(JOURNAL_TABLE, record);
-      if (attempt >= JOURNAL_RETRIES || late(started, attempt) || !passingWrite(written)) return written;
-      await pause(attempt);
-    }
-  }
   async function read(filters: Record<string, string>, options: { limit: number; page?: number; sort?: string; order?: 'asc' | 'desc' }) {
-    const result = await readRows(filters, options);
-    if (result.ok === false) fail(result.error, passingRead(result.status, result.error));
+    const result = await client.readRows(JOURNAL_TABLE, filters, { ...options, fresh: true });
+    if (!result.ok) fail(result.error);
     return result.rows;
   }
 
@@ -221,8 +182,7 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
       }
       const marker = markerSql.exec(sql);
       if (marker) {
-        // A format marker, or the head row of one revision (`committedAt`).
-        if (!/^(?:journal-format:[a-z0-9-]{1,40}|runtime:\d{1,7})$/.test(marker[1])) throw unsupported();
+        if (!/^journal-format:[a-z0-9-]{1,40}$/.test(marker[1])) throw unsupported();
         const row = await byKey(marker[1]);
         if (!row) return { rows: [] };
         return { rows: [{ State: (await assembled(row)).state }] };
@@ -286,10 +246,9 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
       }));
       const refused = async (record: (typeof records)[number], written: NocodebackendWrite): Promise<never> => {
         if (written.reason === 'unavailable') stageTelemetryDeadLetter({ recordKey: record.record_key, tenantId: TRACEGRID_TENANT_ID, operation, record });
-        const probe = await readRows({ record_key: record.record_key }, { limit: 1 });
-        // Only the write's own failure says whether storage answered it.
-        if (probe.ok === false) fail(probe.error, passingWrite(written));
-        fail('', passingWrite(written));
+        const probe = await client.readRows(JOURNAL_TABLE, { record_key: record.record_key }, { fresh: true, limit: 1 });
+        if (!probe.ok) fail(probe.error);
+        throw new RuntimeFailure('storage_unavailable', 'NoCodeBackend journal storage rejected the request.', 503);
       };
       // Pieces belong only to this attempt's group, so they can land in any order. The head row goes last; it alone makes the commit visible.
       let refusal: { record: (typeof records)[number]; written: NocodebackendWrite } | undefined;
@@ -302,11 +261,11 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
       }
       await inTurns(unsent, async record => {
         if (refusal) return;
-        const written = await insert(record);
+        const written = await client.insert(JOURNAL_TABLE, record);
         if (!written.ok && written.reason !== 'conflict') refusal ??= { record, written };
       });
       if (refusal) await refused(refusal.record, refusal.written);
-      const headWritten = await insert(records[0]);
+      const headWritten = await client.insert(JOURNAL_TABLE, records[0]);
       if (!headWritten.ok && headWritten.reason !== 'conflict') await refused(records[0], headWritten);
       const row = await byKey(key);
       if (!row) throw kept();

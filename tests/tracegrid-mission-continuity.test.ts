@@ -55,9 +55,7 @@ test('background work stays in the approving workspace after the owner signs in 
 
 test('the scheduler finds only accepted idle missions and rechecks the current owner before advancing',async()=>{
  const env=planEnvironment(),id=await beginReview(env);await toReview(env,id);assert.deepEqual(await runner(env).pending(),[]);
- await acceptReview(env,id);assert.deepEqual(await runner(env).pending(),[id]);
- // The `next dev` sweep lists only missions its own server has run.
- assert.deepEqual(await runner(env).pending(new Set()),[]);assert.deepEqual(await runner(env).pending(new Set([id])),[id]);const before=structuredClone(env.state);
+ await acceptReview(env,id);assert.deepEqual(await runner(env).pending(),[id]);const before=structuredClone(env.state);
  const revoked=createMissionRunner({store:env.store,service:env.service,lookupOwner:async()=>null});assert.equal(await revoked.step(id,randomUUID()),false);assert.deepEqual(env.state,before);
  const wrong=createMissionRunner({store:env.store,service:env.service,lookupOwner:async()=>({id:'another-owner',email:owner.email,role:'Administrator'})});assert.equal(await wrong.step(id,randomUUID()),false);assert.deepEqual(env.state,before);
  env.state.conductorRuns![0].workflow!.activeCommand={id:randomUUID(),until:new Date(Date.now()-1000).toISOString()};assert.deepEqual(await runner(env).pending(),[]);assert.equal(await runner(env).step(id,randomUUID()),false);assert.equal(env.calls,0);

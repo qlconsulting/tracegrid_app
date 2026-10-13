@@ -53,10 +53,7 @@ test('an expired execution lease becomes a settled interrupted outcome and a new
   saved.run.agents = [{ id: 'a1', name: 'Mission Conductor', task: 'Prepare the mission', expertise: [], status: 'Generating AxiomForge specification', toolIds: [] }];
   env.state.cognitiveRuns = [{ id: cognitiveId, subject: ownerCaller.subject, agentId: 'a1', missionId: id, status: 'running', startedAt, method: { family: 'conductor:specify' }, review: {} } as never];
   assert.equal(preparationEligible(saved, env.state), true);
-  // The next claim settles the running reservation and continues, so the lapsed step is shown as continuing, not as needing reconciliation.
-  const projected = projectedRun(saved, env.state);
-  assert.equal(projected.status, saved.run.status);
-  assert.ok(!projected.blockers.some(item => item.includes('reconciled')));
+  assert.equal(projectedRun(saved, env.state).status, 'indeterminate');
   const claimed = await env.store.conductorClaimStep(ownerCaller, id, randomUUID());
   assert.equal(claimed.acquired, true);
   const settled = env.state.cognitiveRuns!.find(item => item.id === cognitiveId)!;

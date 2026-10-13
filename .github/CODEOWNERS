@@ -132,7 +132,6 @@
 /lib/tracegrid/conductor/scheduled-handoffs.ts @qlconsulting
 /workers/cloudflare-worker.ts @qlconsulting
 /scripts/build-mission-worker.mjs @qlconsulting
-/instrumentation.ts @qlconsulting
 /netlify.toml @qlconsulting
 /tests/tracegrid-mission-continuity.test.ts @qlconsulting
 /tests/tracegrid-mission-continuity.browser.cjs @qlconsulting
