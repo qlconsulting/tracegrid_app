@@ -44,7 +44,7 @@ import { OWNER_PLAN_AUTHORITY, withOwnerRequirements } from './plan-requirements
 import { pendingPlanDiscussion } from './plan-discussion-state';
 import { canReplan, continuableLapse, INTERRUPTED_EXECUTION, LAPSE_GRACE_MS, ownedRun, projectedRun, validGrant } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from './planning-recovery';
-import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
+import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, reportsNoCredibleSource, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { widenCollectionPlan } from './wide-net';
 import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
 import { agentToolNeeds, recordedSplitOps } from './tool-needs';
@@ -561,7 +561,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             flow.pendingSources[task.agentId]=[...waiting,...queued.waiting.filter(source=>!waiting.includes(source))];
             if(queued.added+queued.waiting.length===0){
               const empties=(flow.emptySearches??= {})[task.agentId]??0;
-              if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>item.data&&typeof item.data==='object'&&(item.data as {outcome?:string}).outcome===NO_CREDIBLE_SOURCE)){
+              if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>reportsNoCredibleSource(item.data))){
                 flow.emptySearches[task.agentId]=empties+1;repeatSearch=true;flow.taskId=undefined;flow.step='prepare-task';
                 run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'No new source. Searching again.'}:agent);
               }
@@ -579,8 +579,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             const fromPage=new Set(flow.pageLinkSources??[]);
             if(!expanded.has(task.sourceRef)&&!fromPage.has(task.sourceRef)){
               expanded.add(task.sourceRef);flow.expandedPages=[...expanded];
-              const links=returned.flatMap(item=>pageLinks(item.data));
-              const claimed=new Set(flow.claimedSources??[]);
+              const links=returned.flatMap(item=>pageLinks(item.data,task.sourceRef));
+              // Links already waiting for this agent are not counted again against the page's cap.
+              const claimed=new Set([...(flow.claimedSources??[]),...(flow.pendingSources?.[task.agentId]??[])]);
               const queued=queuePageLinks(flow.plan!.tasks,flow.index,links,claimed,recordedSplitOps(run.agents.find(agent=>agent.id===task.agentId)?.splitOps));
               flow.plan!.tasks=queued.tasks;
               flow.claimedSources=[...new Set([...(flow.claimedSources??[]),...queued.opened])];
@@ -754,7 +755,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           flow.pendingSources[task.agentId]=[...waiting,...queued.waiting.filter(id=>!waiting.includes(id))];
           if(queued.added+queued.waiting.length===0){
             const empties=(flow.emptySearches??= {})[task.agentId]??0;
-            if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>item.data&&typeof item.data==='object'&&(item.data as {outcome?:string}).outcome===NO_CREDIBLE_SOURCE)){
+            if(empties<SEARCH_AGAIN_LIMIT&&!returned.some(item=>reportsNoCredibleSource(item.data))){
               flow.emptySearches[task.agentId]=empties+1;repeatSearch=true;flow.taskId=undefined;flow.step='prepare-task';
               run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'No new source. Searching again.'}:agent);
             }
@@ -772,8 +773,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const fromPage=new Set(flow.pageLinkSources??[]);
           if(!expanded.has(task.sourceRef)&&!fromPage.has(task.sourceRef)){
             expanded.add(task.sourceRef);flow.expandedPages=[...expanded];
-            const links=returned.flatMap(item=>pageLinks(item.data));
-            const claimed=new Set(flow.claimedSources??[]);
+            const links=returned.flatMap(item=>pageLinks(item.data,task.sourceRef));
+            // Links already waiting for this agent are not counted again against the page's cap.
+            const claimed=new Set([...(flow.claimedSources??[]),...(flow.pendingSources?.[task.agentId]??[])]);
             const queued=queuePageLinks(flow.plan!.tasks,flow.index,links,claimed,recordedSplitOps(run.agents.find(agent=>agent.id===task.agentId)?.splitOps));
             flow.plan!.tasks=queued.tasks;
             flow.claimedSources=[...new Set([...(flow.claimedSources??[]),...queued.opened])];

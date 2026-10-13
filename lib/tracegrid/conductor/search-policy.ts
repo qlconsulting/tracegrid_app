@@ -34,8 +34,21 @@ export function sourceIdentity(item: Pick<Evidence, 'data' | 'governance'>): str
   return publisher ? `publisher:${publisher.toLowerCase()}` : null;
 }
 
-function reportsNoCredibleSource(data: unknown) {
-  return Boolean(data && typeof data === 'object' && (data as Record<string, unknown>).outcome === NO_CREDIBLE_SOURCE);
+/**
+ * The result reports that no credible source remains: at its top level, or inside an MCP result's structured content or
+ * JSON text. Kept here rather than read through the source handoff, which this module must not import (agent contracts
+ * load this module, and the handoff reads them).
+ */
+export function reportsNoCredibleSource(data: unknown) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  const record = data as Record<string, unknown>;
+  const bodies: unknown[] = [record, record.structuredContent];
+  for (const block of Array.isArray(record.content) ? record.content : []) {
+    const text = block && typeof block === 'object' && (block as Record<string, unknown>).type === 'text' ? (block as Record<string, unknown>).text : undefined;
+    if (typeof text === 'string' && /^\s*\{/.test(text)) { try { bodies.push(JSON.parse(text)); } catch { /* Not JSON. */ } }
+  }
+  const outcome = bodies.map(body => body && typeof body === 'object' ? (body as Record<string, unknown>).outcome : undefined).find(value => value !== undefined);
+  return outcome === NO_CREDIBLE_SOURCE;
 }
 
 /** Another agent's source sends this agent back out. A different source is kept. Failure is only the explicit no-credible-source report. */

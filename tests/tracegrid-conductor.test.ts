@@ -303,6 +303,26 @@ test('an external collector queues a replica extract for each source it finds',a
   assert.equal(tasks.filter(task=>task.duty==='extract').every(task=>task.agentId==='a3'&&task.toolId===env.db.state.tools[0].id),true);
 });
 
+test('a search answered as an MCP result queues a replica for each source and opens the page each one cites',async()=>{
+  // Validation cites the address each page names for itself, as a reviewer quoting the collected text would.
+  const pageFindings=(payload:{evidence:{id:string;text:string}[]})=>{const review=sourceFindings(payload);return {...review,findings:review.findings.map((finding,index)=>{const text=payload.evidence[index].text;const own=/URL Source: (https:\/\/\S+)/.exec(text)?.[1]??/https:\/\/evidence\.example\.org\/[a-z]+/.exec(text)?.[0]??finding.sourceUrl;return {...finding,sourceUrl:own,quote:text.includes(source.text)?source.text:own};})};};
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?pageFindings(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  // Real MCP servers answer with content blocks: the search lists its results as JSON text and each page comes back as markdown.
+  const flow=()=>env.db.state.conductorRuns![0].workflow!;
+  let searches=0,pages=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();
+    const slot=savedSlot(env,permit.dispatch!.taskId);
+    if(slot?.key.includes(':search:')){searches++;return {data:{content:[{type:'text',text:JSON.stringify({results:[{title:'Public research program report',url:'https://evidence.example.org/a',snippet:source.text},{title:'Public research program filing',url:'https://evidence.example.org/b',snippet:source.text}]})}]}};}
+    pages++;const page=flow().plan!.tasks.find(task=>collectionKey(task)===slot?.key)?.sourceRef??'';
+    // The cited link is relative: it resolves against the address the task fetched.
+    return {data:{content:[{type:'text',text:`URL Source: ${page}\n\n# Report\n\n${source.text}\n\nSee the [cited filing](/cited).`}]}};}};
+  const view=await driveLocal(env,await beginLocal(env));
+  assert.equal(view.run.status,'completed');assert.equal(searches,1);assert.equal(pages,3);
+  const tasks=flow().plan!.tasks;
+  assert.deepEqual(tasks.filter(task=>task.duty==='extract').map(task=>task.sourceRef).sort(),['https://evidence.example.org/a','https://evidence.example.org/b','https://evidence.example.org/cited']);
+  assert.equal(flow().emptySearches?.a3,undefined);
+});
+
 test('a source already tasked on the mission is not sent to another replica',async()=>{
   const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
   enableCollector(env,'a3','Browser Collector');
