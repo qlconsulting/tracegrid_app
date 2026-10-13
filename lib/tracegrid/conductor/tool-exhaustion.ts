@@ -2,6 +2,7 @@ import { directProviderAuth, keylessProvider, providerDefinition, providerSecret
 import type { Credential } from '../runtime/contracts';
 import { directProviderConnection } from '../runtime/direct-provider-transport';
 import type { RuntimeState } from '../runtime/persistence-types';
+import { extractTaskText } from './source-handoff';
 
 /**
  * Owner-governed Tool Exhaustion rule. See docs/governance/tool-exhaustion-lock.md.
@@ -108,8 +109,12 @@ export function exhaustionCandidates(input: {
 }
 
 /** What could not be collected, with every tool tried and why. */
-export function exhaustionGap(task: Pick<ExhaustionTask, 'task' | 'sources'>, attempts: readonly ExhaustionAttempt[], toolName: (toolId: string) => string, continuing = false) {
+export function exhaustionGap(task: Pick<ExhaustionTask, 'task' | 'sources' | 'sourceRef'>, attempts: readonly ExhaustionAttempt[], toolName: (toolId: string) => string, continuing = false) {
   const tried = attempts.map(item => `${toolName(item.toolId)} (${item.reason.replace(/\s+/g, ' ').slice(0, 160)})`).join('; ');
-  const outcome = continuing ? 'The collector’s remaining planned tools continue this collection.' : 'No other accessible tool can perform this task in this run.';
-  return `Not collected: ${task.task.replace(/\s+/g, ' ').slice(0, 300)} Sources: ${task.sources.join(', ') || 'none listed'}. Tried ${attempts.length} accessible tool${attempts.length === 1 ? '' : 's'}: ${tried}. ${outcome}`.slice(0, 2000);
+  const outcome = continuing ? 'The collector’s remaining planned tools continue this collection.' : task.sourceRef ? 'No other tool that tool exhaustion may use could read this source in this run.' : 'No other accessible tool can perform this task in this run.';
+  // A replica is named by its source alone: its task text is the same for every source. Other text that reads one source is kept.
+  const text = task.task.replace(/\s+/g, ' ').slice(0, 300);
+  const replica = task.sourceRef !== undefined && [false, true].some(fromPage => task.task === extractTaskText(task.sourceRef!, fromPage));
+  const subject = !task.sourceRef ? text : replica ? `${task.sourceRef}.` : `${task.sourceRef}: ${text}`;
+  return `Not collected: ${subject} Sources: ${task.sources.join(', ') || 'none listed'}. Tried ${attempts.length} accessible tool${attempts.length === 1 ? '' : 's'}: ${tried}. ${outcome}`.slice(0, 2000);
 }

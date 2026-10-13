@@ -44,6 +44,8 @@ export function createSessionWorkspaceJournal(journal: Journal, currentSession: 
       await journal.append(stored, operation, entityKey);
     },
     completions: (id, scope) => journal.completions(id, scope),
+    settle: async () => { await journal.settle?.(); },
+    ...(journal.committed ? { committed: (version: number) => journal.committed!(version) } : {}),
   };
 }
 

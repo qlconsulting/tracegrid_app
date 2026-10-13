@@ -160,6 +160,49 @@ test('reconciling an expired step saves its running base reads as uncertain, so 
   assert.equal(Boolean(record().lifecycle?.ended), true);
 });
 
+test('finished base reads whose own save failed are saved by the step checkpoint with their evidence, once, and not once the step is closed', async () => {
+  const env = planEnvironment();
+  const id = await beginReview(env);
+  const claim = async () => (await env.store.conductorClaimStep(ownerCaller, id, randomUUID())).record.token;
+  const record = () => env.state.conductorRuns!.find(item => item.run.id === id)!;
+  const kept: InitialCall = { provider: 'notte', method: 'POST', url: 'https://api.notte.cc/search', status: 200, collected: true, kept: { results: [{ url: 'https://example.org/notice' }] } };
+  const begin = async (token: string, slot: string) => {
+    const running = runningBaseCall({ missionId: id, agentId: 'a3', slot, taskId: `base:${id}:${slot}` });
+    await env.store.conductorBaseCalls(ownerCaller, id, token, { start: { call: running, markerKey: slot, marker: [{ toolId: 'a3-base', agentId: 'a3', reason: 'Base tools ran first.' }] } });
+    return { runningId: running.id, ...publicPageBaseCalls(running, [kept]) };
+  };
+  // The finished reads' own save failed; the step kept their evidence and checkpoints with them.
+  let token = await claim();
+  const unsaved = await begin(token, 'base:slot-1');
+  // The step's collection: the saved evidence and what its base reads returned.
+  const checkpoint = (finishes: typeof unsaved[]) => {
+    const collection = [...new Map([...(record().collection ?? []), ...finishes.flatMap(item => item.evidence)].map(item => [item.id, item])).values()];
+    return env.store.conductorCheckpoint(ownerCaller, id, token, structuredClone({ run: record().run, workflow: record().workflow, collection }), finishes);
+  };
+  await checkpoint([unsaved]);
+  const saved = env.state.baseCalls!.filter(item => item.missionId === id);
+  assert.deepEqual(saved.map(item => [item.id, item.status]), [[unsaved.calls[0].id, 'succeeded']], 'the running record is replaced by the finished one, not cut off');
+  assert.deepEqual(saved[0].evidenceIds, [unsaved.evidence[0].id]);
+  assert.deepEqual(record().collection!.map(item => item.id), [unsaved.evidence[0].id], 'the evidence is saved once, with the base read that collected it');
+  // A save that storage did not answer may have landed after all: the next step's checkpoint carrying it again adds nothing.
+  token = await claim();
+  const landed = await begin(token, 'base:slot-2');
+  await env.store.conductorBaseCalls(ownerCaller, id, token, { finish: landed });
+  await checkpoint([unsaved, landed]);
+  assert.deepEqual(env.state.baseCalls!.filter(item => item.missionId === id).map(item => item.status), ['succeeded', 'succeeded']);
+  assert.equal(record().collection!.length, 2);
+  // A step a reconciliation closed cannot checkpoint: its reads keep the cut-off outcome, and their late results are not saved.
+  token = await claim();
+  const late = await begin(token, 'base:slot-3');
+  record().deadline = new Date(Date.now() - 60000).toISOString();
+  record().workflow!.activeCommand = { ...record().workflow!.activeCommand!, until: record().deadline };
+  await env.store.conductorReconcile(ownerCaller, id, 'Owner closes the expired step.', owner);
+  const closed = env.state.baseCalls!.find(item => item.id === late.runningId)!;
+  assert.equal(closed.status, 'indeterminate');
+  await assert.rejects(checkpoint([late]), { code: 'permission_denied' }, 'the closed step cannot checkpoint');
+  assert.equal(env.state.baseCalls!.some(item => item.id === late.calls[0].id), false);
+});
+
 test('base reads still running when their step checkpoints are settled as uncertain and do not hold the mission open', async () => {
   const env = planEnvironment();
   const id = await beginReview(env);

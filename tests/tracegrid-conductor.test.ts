@@ -9,15 +9,16 @@ import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
 import type { Commit, Journal } from '../lib/tracegrid/runtime/persistence-types';
 import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contracts';
 import { digest, toolIdentity } from '../lib/tracegrid/runtime/validation';
-import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
+import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, terminal, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
-import { runConfiguration } from '../lib/tracegrid/conductor/store';
+import { collectedBy, runConfiguration } from '../lib/tracegrid/conductor/store';
+import { SOURCE_REPLICA_LIMIT } from '../lib/tracegrid/conductor/source-handoff';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, savedPlannerSpecification } from '../lib/tracegrid/conductor/planning-recovery';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applyConductorFoundation, foundationMetadata, foundationPackage, verifyFoundationPackage } from '../lib/tracegrid/governance/foundation';
 import { createFoundationHandler } from '../lib/tracegrid/governance/handler';
 import { axiomAuthentication, createAxiomTransport } from '../lib/tracegrid/conductor/axiom-auth';
-import { createInteractiveConductor, assertMissionCoverage, type BaseReaders } from '../lib/tracegrid/conductor/interactive';
+import { createInteractiveConductor, assertMissionCoverage, INTERRUPTED_STEPS_IN_A_ROW, stepStore, type BaseReaders } from '../lib/tracegrid/conductor/interactive';
 import { createMissionHandlers } from '../lib/tracegrid/conductor/local-handler';
 import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { localMissionInput, missionDateBoundary } from '../lib/tracegrid/conductor/local-input';
@@ -172,8 +173,90 @@ test('an invented assignment is kept for agent assignment and malformed tool arg
   assert(specialist.db.state.tasks.every(task=>typeof task.arguments.query==='string'&&!('unexpected' in task.arguments)));
 });
 
-test('a timed-out generation is indeterminate and never restarted by submit or polling',async()=>{
-  const env=environment({phase:phase=>{if(phase==='plan')throw new RuntimeFailure('timeout','Controlled ambiguous upstream generation.',504);}});const id=randomUUID();const run=await env.service.submit(caller,id,'timeout',input);assert.equal(run.status,'indeterminate');const count=env.generations.length;await env.service.status(caller,run.id);await env.service.submit(caller,id,'timeout',input);assert.equal(env.generations.length,count);assert.equal(env.calls,0);
+test('a timed-out generation ends its step like an interrupted one and is never restarted by submit or polling',async()=>{
+  const env=environment({phase:phase=>{if(phase==='plan')throw new RuntimeFailure('timeout','Controlled ambiguous upstream generation.',504);}});const id=randomUUID();const run=await env.service.submit(caller,id,'timeout',input);assert.notEqual(run.status,'indeterminate');
+  const saved=env.db.state.conductorRuns!.find(item=>item.run.id===run.id)!;assert.equal(terminal(saved.run.status),false);assert(saved.workflow?.activeCommand,'the step keeps its lease until it lapses');
+  const count=env.generations.length;await env.service.status(caller,run.id);await env.service.submit(caller,id,'timeout',input);assert.equal(env.generations.length,count);assert.equal(env.calls,0);
+});
+
+test('a step that ends on a storage error continues from its last save once its lease lapses',async()=>{
+  let failures=1;const env=environment({phase:phase=>{if(phase==='plan'&&failures-->0)throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}});
+  const requestId=randomUUID();const reservation=await env.store.conductorBegin(localCaller,requestId,'interrupted',input,{...localMission,features:input.features});const id=reservation.record.run.id;
+  await env.store.conductorConfigure(localCaller,id,requestId,0,{action:'choose-conductor',mode:'standard'},administrator);
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await driveLocal(env,id);assert.equal(view.execution,'running');assert.equal(terminal(saved().run.status),false);assert(saved().workflow?.activeCommand,'the step keeps its lease until it lapses');
+  saved().deadline=new Date(Date.now()-20000).toISOString();view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed');assert.equal(saved().workflow?.lapsedCommands?.length,1);
+  // Only the interrupted planning generation ran again, with its own record; the earlier one stays saved as failed.
+  const clean=environment();await runAcceptedMission(clean,randomUUID(),'clean',input);
+  assert.equal(env.generations.filter(item=>item.phase==='plan').length,clean.generations.filter(item=>item.phase==='plan').length+1);
+  assert.equal(env.db.state.cognitiveRuns!.filter(item=>item.missionId===id&&item.status==='failed').length,1);
+});
+
+test('a storage error in the final review ends the step as interrupted instead of concluding the mission',async()=>{
+  let failures=1;const env=environment({phase:phase=>{if(phase==='report'&&failures-->0)throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}});
+  const requestId=randomUUID();const reservation=await env.store.conductorBegin(localCaller,requestId,'review-interrupted',input,{...localMission,features:input.features});const id=reservation.record.run.id;
+  await env.store.conductorConfigure(localCaller,id,requestId,0,{action:'choose-conductor',mode:'standard'},administrator);
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await driveLocal(env,id);assert.equal(saved().workflow?.step,'report');assert.equal(terminal(saved().run.status),false);assert(saved().workflow?.activeCommand);
+  saved().deadline=new Date(Date.now()-20000).toISOString();view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed');assert.equal(view.run.result?.qa?.status,'passed');
+});
+
+test('a receiver whose preparation hit a storage error is prepared again before the mission continues',async()=>{
+  const env=environment();const id=await beginLocal(env);let armed=false,failed=0;
+  // The receiver's status save fails once while collection runs, as one unanswered NoCodeBackend request would.
+  const store=new Proxy(env.db.store,{get(target,property,receiver){const value=Reflect.get(target,property,receiver);if(property!=='conductorSave')return value;return async(...args:unknown[])=>{const run=args[3] as {agents:{id:string;status:string}[]};if(armed&&!failed&&run.agents.find(agent=>agent.id==='a6')?.status==='Generating AxiomForge specification'){failed++;throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}return (value as (...input:unknown[])=>unknown).apply(target,args);};}});
+  const service=createInteractiveConductor({store,clients:env.clients,adapters:env.adapters});
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await service.view(localCaller,id);armed=true;
+  for(let index=0;index<60&&!saved().workflow?.receiverFailures?.a6&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(failed,1);assert.equal(saved().workflow?.receiverFailures?.a6?.code,'storage_unavailable');
+  view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed');assert.equal(saved().workflow?.receiverFailures?.a6,undefined);assert.equal(saved().workflow?.lapsedCommands?.length??0,0);
+});
+
+test('once a step has ended as interrupted, its other branches start nothing new but still save outcomes of work already sent',async()=>{
+  const called:string[]=[];let ended=false;
+  const fake=new Proxy({},{get:(_target,property)=>async(..._args:unknown[])=>{called.push(String(property));return property;}}) as unknown as Parameters<typeof stepStore>[0];
+  const store=stepStore(fake,()=>ended) as unknown as Record<string,(...args:unknown[])=>Promise<unknown>>;
+  const starts=['runCognitive','conductorTask','conductorSave','conductorRefill','conductorRenewStep','conductorAssign','reserveInvocation','ensureCallGrant'];
+  for(const name of starts)assert.equal(await store[name](),name);
+  assert.equal(await store.conductorBaseCalls(caller,'id','token',{start:{}}),'conductorBaseCalls');
+  ended=true;
+  for(const name of starts)await assert.rejects(async()=>store[name](),{code:'timeout'},name);
+  await assert.rejects(async()=>store.conductorBaseCalls(caller,'id','token',{start:{}}),{code:'timeout'});
+  for(const name of ['finishInvocation','recordRejectedAttempt','conductorSnapshot','conductorEvidence','conductorCheckpoint'])assert.equal(await store[name](),name);
+  assert.equal(await store.conductorBaseCalls(caller,'id','token',{finish:{}}),'conductorBaseCalls');
+});
+
+test('a storage error while saving a prepared task ends the step as interrupted instead of exhausting the tool',async()=>{
+  const env=environment();const id=await beginLocal(env);let failures=1;
+  const store=new Proxy(env.db.store,{get(target,property,receiver){const value=Reflect.get(target,property,receiver);if(property!=='conductorTask')return value;return async(...args:unknown[])=>{if(failures>0){failures--;throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}return (value as (...input:unknown[])=>unknown).apply(target,args);};}});
+  const service=createInteractiveConductor({store,clients:env.clients,adapters:env.adapters});
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(failures,0);assert.equal(view.execution,'running');assert(saved().workflow?.activeCommand);
+  assert.equal(JSON.stringify(saved()).includes('journal storage rejected'),false,'the storage error is not saved as a tool failure or gap');
+  saved().deadline=new Date(Date.now()-20000).toISOString();view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed');assert.equal(env.calls,1);
+});
+
+test('after three interrupted steps in a row, a fourth storage error or timeout stops the mission as blocked',async()=>{
+  const env=environment({phase:phase=>{if(phase==='plan')throw new RuntimeFailure('timeout','Controlled ambiguous upstream generation.',504);}});
+  const requestId=randomUUID();const reservation=await env.store.conductorBegin(localCaller,requestId,'stuck',input,{...localMission,features:input.features});const id=reservation.record.run.id;
+  await env.store.conductorConfigure(localCaller,id,requestId,0,{action:'choose-conductor',mode:'standard'},administrator);
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  for(let step=1;step<=INTERRUPTED_STEPS_IN_A_ROW;step++){await driveLocal(env,id);assert.equal(terminal(saved().run.status),false,`step ${step}`);assert(saved().workflow?.activeCommand,`step ${step}`);saved().deadline=new Date(Date.now()-20000).toISOString();}
+  await driveLocal(env,id);assert.equal(saved().run.status,'blocked');assert.match(saved().run.blockers.join(' '),/The mission stopped: the 3 steps before this one ended before saving/);
+  assert.equal(saved().workflow?.lapsedCommands?.length,INTERRUPTED_STEPS_IN_A_ROW);assert.equal(saved().workflow?.activeCommand,undefined);
 });
 
 test('input source text and successful account metadata cannot substitute for actual collected evidence',async()=>{
@@ -301,6 +384,26 @@ test('an external collector queues a replica extract for each source it finds',a
   const tasks=env.db.state.conductorRuns![0].workflow!.plan!.tasks;
   assert.deepEqual(tasks.filter(task=>task.duty==='extract').map(task=>task.sourceRef),['https://evidence.example.org/a','https://evidence.example.org/b']);
   assert.equal(tasks.filter(task=>task.duty==='extract').every(task=>task.agentId==='a3'&&task.toolId===env.db.state.tools[0].id),true);
+});
+
+test('a search answered as an MCP result queues a replica for each source and opens the page each one cites',async()=>{
+  // Validation cites the address each page names for itself, as a reviewer quoting the collected text would.
+  const pageFindings=(payload:{evidence:{id:string;text:string}[]})=>{const review=sourceFindings(payload);return {...review,findings:review.findings.map((finding,index)=>{const text=payload.evidence[index].text;const own=/URL Source: (https:\/\/\S+)/.exec(text)?.[1]??/https:\/\/evidence\.example\.org\/[a-z]+/.exec(text)?.[0]??finding.sourceUrl;return {...finding,sourceUrl:own,quote:text.includes(source.text)?source.text:own};})};};
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Search the public web for source leads only.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?pageFindings(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  // Real MCP servers answer with content blocks: the search lists its results as JSON text and each page comes back as markdown.
+  const flow=()=>env.db.state.conductorRuns![0].workflow!;
+  let searches=0,pages=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();
+    const slot=savedSlot(env,permit.dispatch!.taskId);
+    if(slot?.key.includes(':search:')){searches++;return {data:{content:[{type:'text',text:JSON.stringify({results:[{title:'Public research program report',url:'https://evidence.example.org/a',snippet:source.text},{title:'Public research program filing',url:'https://evidence.example.org/b',snippet:source.text}]})}]}};}
+    pages++;const page=flow().plan!.tasks.find(task=>collectionKey(task)===slot?.key)?.sourceRef??'';
+    // The cited link is relative: it resolves against the address the task fetched.
+    return {data:{content:[{type:'text',text:`URL Source: ${page}\n\n# Report\n\n${source.text}\n\nSee the [cited filing](/cited).`}]}};}};
+  const view=await driveLocal(env,await beginLocal(env));
+  assert.equal(view.run.status,'completed');assert.equal(searches,1);assert.equal(pages,3);
+  const tasks=flow().plan!.tasks;
+  assert.deepEqual(tasks.filter(task=>task.duty==='extract').map(task=>task.sourceRef).sort(),['https://evidence.example.org/a','https://evidence.example.org/b','https://evidence.example.org/cited']);
+  assert.equal(flow().emptySearches?.a3,undefined);
 });
 
 test('a source already tasked on the mission is not sent to another replica',async()=>{
@@ -856,6 +959,106 @@ test('a freed slot takes the next waiting source in the same step while a slow c
   assert.equal(sent.length,4);
 });
 
+test('a replica that ends in a gap takes the next waiting source, so sources waiting when every replica fails are read or recorded as gaps',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a5','Entity Discovery');
+  // The search finds two sources more than the agent's 32 replicas, and every page read fails, as in a provider outage.
+  const found=Array.from({length:SOURCE_REPLICA_LIMIT+2},(_,index)=>`https://evidence.example.org/source-${index}/`);
+  const read:string[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){
+    await permit.beforeDispatch();
+    const key=savedSlot(env,permit.dispatch!.taskId)?.key??'';
+    if(key.includes(':search:'))return {data:{signals:found,note:'Public research program leads.'}};
+    read.push(found.find(url=>key.includes(`:${url}:`))??key);
+    throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+  }};
+  const id=await beginLocal(env);await driveLocal(env,id);
+  assert.deepEqual([...read].sort(),[...found].sort(),'each source was read once, also the two that waited for a replica');
+  const flow=env.db.state.conductorRuns!.find(item=>item.run.id===id)!.workflow!;
+  const claimed=new Set(flow.claimedSources??[]);
+  assert.equal(flow.step,'done','collection ended');
+  assert.deepEqual((flow.pendingSources?.a5??[]).filter(source=>!claimed.has(source)),[],'no source is left waiting unread');
+  for(const url of found)assert(flow.plan!.gaps.some(gap=>gap.startsWith(`Not collected: ${url}.`)),`a gap names ${url}`);
+  const taken=flow.recoveryActions!.filter(item=>item.nextAction.includes('takes the next source waiting'));
+  assert.equal(taken.length,2,'two replicas that ended in a gap took a waiting source');
+});
+
+test('a replica that ends in a gap reads the next waiting source with the tool it began with, not the tool that failed',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a5','Entity Discovery');
+  // Tool coverage plans 15 of the agent's 16 tools, so exhaustion moves a failed read to the one it did not plan.
+  const planned=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...planned,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});
+  // Every page read fails, on every tool, and most sources wait for a replica. A replica begins each source on its search's tool.
+  // Enough sources wait that a replica moved to the unplanned tool still finds one when it ends in a gap.
+  const found=Array.from({length:SOURCE_REPLICA_LIMIT*4},(_,index)=>`https://evidence.example.org/source-${index}/`);
+  const reads:{url:string;toolId:string}[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){
+    await permit.beforeDispatch();
+    const key=savedSlot(env,permit.dispatch!.taskId)?.key??'';
+    if(key.includes(':search:'))return {data:{signals:found,note:'Public research program leads.'}};
+    reads.push({url:found.find(item=>key.includes(`:${item}:`))??key,toolId:tool.id});
+    throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+  }};
+  const id=await beginLocal(env);await driveLocal(env,id);
+  const first=new Map<string,string>();for(const item of reads)if(!first.has(item.url))first.set(item.url,item.toolId);
+  assert.deepEqual([...first.keys()].sort(),[...found].sort(),'every source was read');
+  assert(reads.some(item=>item.toolId==='alternate-15'),'exhaustion moved failed reads to the tool the plan had not run');
+  assert(![...first.values()].includes('alternate-15'),'no source, also one a moved replica took, was first read with the tool a failed read was moved to');
+  const flow=env.db.state.conductorRuns!.find(item=>item.run.id===id)!.workflow!;
+  const claimed=new Set(flow.claimedSources??[]);
+  assert.equal(flow.step,'done');assert.deepEqual((flow.pendingSources?.a5??[]).filter(source=>!claimed.has(source)),[],'no source is left waiting unread');
+});
+
+test('a replica on a tool the plan did not give its agent takes no waiting source after a gap there',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a5','Entity Discovery');
+  // Tool coverage plans 15 of the agent's 16 tools. Exhaustion moves the first source to the unplanned one, the only tool that
+  // reads it; that replica then takes a waiting source there, which only the planned tool reads.
+  const planned=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...planned,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});
+  const found=Array.from({length:SOURCE_REPLICA_LIMIT*4},(_,index)=>`https://evidence.example.org/source-${index}/`);
+  const reads:{url:string;toolId:string}[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){
+    await permit.beforeDispatch();
+    const key=savedSlot(env,permit.dispatch!.taskId)?.key??'';
+    if(key.includes(':search:'))return {data:tool.id===planned.id?{signals:found,note:'Public research program leads.'}:{signals:[],note:'No new leads.'}};
+    const url=found.find(item=>key.includes(`:${item}:`))??key;reads.push({url,toolId:tool.id});
+    if(tool.id===planned.id?url===found[0]:url!==found[0])throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+    // Reads take time, so step windows end with sources still waiting.
+    t.mock.timers.tick(2500);
+    return {data:{url,publishedAt:source.publishedAt,text:`${source.text} Read from ${url}`}};
+  }};
+  const id=await beginLocal(env);await driveLocal(env,id);
+  assert(reads.some(item=>item.url===found[0]&&item.toolId==='alternate-15'),'the first source was read with the unplanned tool');
+  const borrowed=new Set(reads.filter(item=>item.toolId!==planned.id&&item.url!==found[0]).map(item=>item.url));
+  assert(borrowed.size<=1,`after its gap there the replica took no waiting source: ${[...borrowed].join(', ')}`);
+});
+
+test('when the search itself moved to a tool the plan did not give, its replicas still take the waiting sources after a gap',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a5','Entity Discovery');
+  // The planned search tool is down, so exhaustion moves the search to the one tool coverage did not plan. It finds sources
+  // there, its replicas begin on that tool, and every page read fails.
+  const planned=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...planned,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});
+  const found=Array.from({length:SOURCE_REPLICA_LIMIT+8},(_,index)=>`https://evidence.example.org/source-${index}/`);
+  const read:string[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){
+    await permit.beforeDispatch();
+    const key=savedSlot(env,permit.dispatch!.taskId)?.key??'';
+    if(key.includes(':search:')){
+      if(tool.id===planned.id)throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+      return {data:key.includes('GRIDLOCK tool coverage')?{signals:[],note:'No new leads.'}:{signals:found,note:'Public research program leads.'}};
+    }
+    read.push(found.find(item=>key.includes(`:${item}:`))??key);
+    throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+  }};
+  const id=await beginLocal(env);await driveLocal(env,id);
+  const flow=env.db.state.conductorRuns!.find(item=>item.run.id===id)!.workflow!;
+  assert.equal(flow.plan!.tasks.find(task=>task.agentId==='a5'&&task.duty==='search'&&!task.task.startsWith('GRIDLOCK tool coverage'))?.toolId,'alternate-15','the search ran on the tool exhaustion moved it to');
+  assert.deepEqual([...new Set(read)].sort(),[...found].sort(),'every source the search found was read');
+  for(const url of found)assert(flow.plan!.gaps.some(gap=>gap.startsWith(`Not collected: ${url}.`)),`a gap names ${url}`);
+});
+
 test('a step that dies after starting tasks in freed slots runs them again from its saved progress and sends nothing twice',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.now()});
   const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
@@ -949,6 +1152,92 @@ test("a primary task's base reads start beside its assigned tool, and their resu
   assert.match(marker?.[0]?.reason??'',/beside the assigned tool/,'the slot marker says where its base reads ran');
   assert(env.db.state.baseCalls!.some(call=>call.status==='succeeded'&&call.agentId==='a3'),'the base read is saved with its outcome');
   assert((env.db.state.conductorRuns![0].collection??[]).some(item=>item.connectionId==='base-api'),'the base evidence is kept for validation');
+});
+
+test('a mission whose validation keeps a base read page completes with that evidence',async()=>{
+  // The base read returns the mission's own subject, and the validator keeps it with its own address.
+  const page={url:'https://evidence.example.org/base',title:'Public research program',text:source.text};
+  const publicPage:BaseReaders['publicPage']=async()=>({calls:[{provider:'notte',method:'POST',url:'https://api.notte.cc/search',status:200,collected:true,kept:{results:[page]},exhausted:false}],mcpToolIds:[],findings:true,exhausted:false,noFindings:false,followOn:true});
+  const kept=(payload:{evidence:{id:string;text:string}[]})=>({passed:true,issues:[],findings:payload.evidence.map(item=>{const finding=sourceFindings({evidence:[item]}).findings[0];return item.text.includes(page.url)?{...finding,sourceUrl:page.url}:finding;})});
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?kept(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  const service=createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters,baseReaders:{publicPage}});
+  const id=await beginLocal(env);let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(view.run.status,'completed',view.run.blockers.join(' '));
+  const baseEvidence=view.run.result!.evidence.find(item=>item.sourceUrl===page.url);
+  assert(baseEvidence,'the base page is part of the completed result');
+  assert(!env.db.state.invocations.some(invocation=>invocation.id===baseEvidence.invocationId),'a base read has no tool invocation');
+  assert(env.db.state.baseCalls!.some(call=>call.id===baseEvidence.invocationId&&call.missionId===id&&call.status==='succeeded'&&call.evidenceIds?.includes(baseEvidence.id)),'its succeeded base read recorded it');
+});
+
+test('a base read whose own save failed is saved with its step, and the mission completes with its evidence',async()=>{
+  const page={url:'https://evidence.example.org/base',title:'Public research program',text:source.text};
+  const publicPage:BaseReaders['publicPage']=async()=>({calls:[{provider:'notte',method:'POST',url:'https://api.notte.cc/search',status:200,collected:true,kept:{results:[page]},exhausted:false}],mcpToolIds:[],findings:true,exhausted:false,noFindings:false,followOn:true});
+  const kept=(payload:{evidence:{id:string;text:string}[]})=>({passed:true,issues:[],findings:payload.evidence.map(item=>{const finding=sourceFindings({evidence:[item]}).findings[0];return item.text.includes(page.url)?{...finding,sourceUrl:page.url}:finding;})});
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?kept(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  // Storage refuses the save of the finished base reads once.
+  let refused=0;const save=env.db.store.conductorBaseCalls;
+  env.db.store.conductorBaseCalls=async(...args)=>{if(args[3].finish&&!refused++)throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);return save(...args);};
+  const service=createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters,baseReaders:{publicPage}});
+  const id=await beginLocal(env);let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(refused,1,'the finished base reads were refused once');
+  assert.equal(view.run.status,'completed',view.run.blockers.join(' '));
+  const baseEvidence=view.run.result!.evidence.find(item=>item.sourceUrl===page.url);
+  assert(baseEvidence,'the base page is part of the completed result');
+  const reads=env.db.state.baseCalls!.filter(call=>call.missionId===id);
+  assert.deepEqual(reads.map(call=>[call.id,call.status]),[[baseEvidence.invocationId,'succeeded']],'the step saved the finished base read, not a cut-off one');
+  assert.deepEqual(reads[0].evidenceIds,[baseEvidence.id]);
+});
+
+test('a step that fails while a base read runs waits for it, so the read is saved with its evidence',async()=>{
+  const page={url:'https://evidence.example.org/base',title:'Public research program',text:source.text};
+  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
+  const publicPage:BaseReaders['publicPage']=async()=>{await gate;return {calls:[{provider:'notte',method:'POST',url:'https://api.notte.cc/search',status:200,collected:true,kept:{results:[page]},exhausted:false}],mcpToolIds:[],findings:true,exhausted:false,noFindings:false,followOn:true};};
+  // The Browser Collector's tool waits for exact approval, so its base reads run in the prepare step, beside another agent's task.
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']},{agentId:'agent-1',toolId:env.db.state.tools[0].id,task:'Collect the public program announcement for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');env.db.state.tools[0].effect='unknown';
+  // While the base read runs, the other task's read of the saved state is refused, which fails the step.
+  let starts=0,refused=0;const begin=env.db.store.conductorBaseCalls,snapshot=env.db.store.conductorSnapshot;
+  env.db.store.conductorBaseCalls=async(...args)=>{if(args[3].start)starts++;return begin(...args);};
+  env.db.store.conductorSnapshot=async(...args)=>{if(starts===1&&!refused){refused++;setTimeout(release,30);throw new RuntimeFailure('permission_denied','The saved mission state could not be read.',403);}return snapshot(...args);};
+  const service=createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters,baseReaders:{publicPage}});
+  const id=await beginLocal(env);let view=await service.view(localCaller,id);
+  const fallback=setTimeout(release,5000);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  clearTimeout(fallback);
+  assert.equal(refused,1,'the step failed while the base read ran');
+  assert.equal(view.run.status,'blocked');
+  assert.match(view.run.blockers.join(' '),/could not be read/);
+  const reads=env.db.state.baseCalls!.filter(call=>call.missionId===id);
+  assert.deepEqual(reads.map(call=>call.status),['succeeded'],'the base read finished and was saved before the step closed, not cut off');
+  const saved=env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  assert.deepEqual((saved.collection??[]).filter(item=>item.connectionId==='base-api').map(item=>item.id),reads[0].evidenceIds,'its evidence is saved with it');
+});
+
+test('completion still refuses evidence that no succeeded call of this mission recorded',()=>{
+  const env=environment();const state=env.db.state;
+  const call={id:'base-1',missionId:'mission-1',agentId:'a3',taskId:'base:mission-1:slot',status:'succeeded',evidenceIds:['evidence-1']} as NonNullable<typeof state.baseCalls>[number];
+  state.baseCalls=[call];
+  const item={id:'evidence-1',invocationId:'base-1',agentId:'a3',taskId:'base:mission-1:slot'};
+  assert.equal(collectedBy(state,'mission-1',item),true,'a succeeded base read that recorded the evidence');
+  assert.equal(collectedBy(state,'mission-2',item),false,'another mission');
+  assert.equal(collectedBy(state,'mission-1',{...item,id:'evidence-2'}),false,'evidence the base read did not record');
+  assert.equal(collectedBy(state,'mission-1',{...item,id:undefined}),false,'evidence without an identity');
+  assert.equal(collectedBy(state,'mission-1',{...item,agentId:'a4'}),false,'another agent');
+  assert.equal(collectedBy(state,'mission-1',{...item,taskId:'base:mission-1:other'}),false,'another slot');
+  for(const status of ['running','failed','blocked','indeterminate'] as const){state.baseCalls=[{...call,status}];assert.equal(collectedBy(state,'mission-1',item),false,`a base read that is ${status}`);}
 });
 
 test('a primary task whose tool needs exact approval still runs its base reads before the prompt',async()=>{
