@@ -273,9 +273,29 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           return;
         }
       }
-      const continuing=flow.plan!.tasks.some((item,index)=>index>flow.index&&item.agentId===task.agentId&&item.sources.some(source=>task.sources.includes(source)));
+      // No other planned task continues a task that reads one source.
+      const continuing=!task.sourceRef&&flow.plan!.tasks.some((item,index)=>index>flow.index&&item.agentId===task.agentId&&item.sources.some(source=>task.sources.includes(source)));
+      // A replica that ends in a gap takes the next source waiting for its collector, as one that collected does. It goes back
+      // to the agent and tool it began this source with, the tools exhaustion moved it to having failed, and only when that tool
+      // is the agent's own: one the accepted plan gave it, or the tool its search runs on now. Exhaustion does not offer a tool
+      // while other replicas use it, so a replica that began on a borrowed tool would record each source it took as not
+      // collected without the agent's own tool.
+      const origin=attempts[0]??{agentId:task.agentId,toolId:task.toolId};
+      const home=(flow.review?.plan??flow.plan!).tasks.some(item=>item.agentId===origin.agentId&&item.toolId===origin.toolId)
+        ||flow.plan!.tasks.some(item=>item.agentId===origin.agentId&&item.duty!=='extract'&&item.toolId===origin.toolId);
+      const waiting=task.duty==='extract'&&home?flow.pendingSources?.[origin.agentId]??[]:[];
+      const sourceRef=waiting.find(source=>!(flow.claimedSources??[]).includes(source));
       flow.plan!.gaps.push(exhaustionGap(task,attempts,toolName,continuing));
-      (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:continuing?'This collector’s remaining planned source routes continue the same collection.':'No accessible source route can perform this task in this run. Its intelligence is reported as not collected, and the mission continues with its remaining tasks.'});
+      const unread='No tool that tool exhaustion may use could read this source in this run.';
+      (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:sourceRef?`${unread} The replica takes the next source waiting for its collector.`:task.sourceRef?`${unread} It is reported as not collected, and the mission continues with its remaining tasks.`:continuing?'This collector’s remaining planned source routes continue the same collection.':'No accessible source route can perform this task in this run. Its intelligence is reported as not collected, and the mission continues with its remaining tasks.'});
+      if(sourceRef){
+        flow.pendingSources![origin.agentId]=waiting.filter(source=>source!==sourceRef);
+        flow.claimedSources=[...new Set([...(flow.claimedSources??[]),sourceRef])];
+        Object.assign(task,retaskReplica({...task,agentId:origin.agentId,toolId:origin.toolId},sourceRef,(flow.pageLinkSources??[]).includes(sourceRef)));
+        run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap recorded. Taking the next waiting source.'}:agent);
+        if(!flow.awaitingApproval){flow.taskId=undefined;flow.step='prepare-task';}
+        return;
+      }
       run.agents=run.agents.map(agent=>agent.id===task.agentId?{...agent,status:'Collection gap recorded; continuing with remaining assignments'}:agent);
       markCollected(task);
       if(!flow.awaitingApproval){flow.taskId=undefined;nextCollectionStep();}

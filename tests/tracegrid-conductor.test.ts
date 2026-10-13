@@ -12,6 +12,7 @@ import { digest, toolIdentity } from '../lib/tracegrid/runtime/validation';
 import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, terminal, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
 import { collectedBy, runConfiguration } from '../lib/tracegrid/conductor/store';
+import { SOURCE_REPLICA_LIMIT } from '../lib/tracegrid/conductor/source-handoff';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, savedPlannerSpecification } from '../lib/tracegrid/conductor/planning-recovery';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applyConductorFoundation, foundationMetadata, foundationPackage, verifyFoundationPackage } from '../lib/tracegrid/governance/foundation';
@@ -956,6 +957,106 @@ test('a freed slot takes the next waiting source in the same step while a slow c
   assert(extracts.every(item=>item.slowRunning),'both extracts were sent in the step whose slow call was still running');
   assert(extracts.every(item=>item.saved),"each extract's task and its slot were saved before its call was sent");
   assert.equal(sent.length,4);
+});
+
+test('a replica that ends in a gap takes the next waiting source, so sources waiting when every replica fails are read or recorded as gaps',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a5','Entity Discovery');
+  // The search finds two sources more than the agent's 32 replicas, and every page read fails, as in a provider outage.
+  const found=Array.from({length:SOURCE_REPLICA_LIMIT+2},(_,index)=>`https://evidence.example.org/source-${index}/`);
+  const read:string[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){
+    await permit.beforeDispatch();
+    const key=savedSlot(env,permit.dispatch!.taskId)?.key??'';
+    if(key.includes(':search:'))return {data:{signals:found,note:'Public research program leads.'}};
+    read.push(found.find(url=>key.includes(`:${url}:`))??key);
+    throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+  }};
+  const id=await beginLocal(env);await driveLocal(env,id);
+  assert.deepEqual([...read].sort(),[...found].sort(),'each source was read once, also the two that waited for a replica');
+  const flow=env.db.state.conductorRuns!.find(item=>item.run.id===id)!.workflow!;
+  const claimed=new Set(flow.claimedSources??[]);
+  assert.equal(flow.step,'done','collection ended');
+  assert.deepEqual((flow.pendingSources?.a5??[]).filter(source=>!claimed.has(source)),[],'no source is left waiting unread');
+  for(const url of found)assert(flow.plan!.gaps.some(gap=>gap.startsWith(`Not collected: ${url}.`)),`a gap names ${url}`);
+  const taken=flow.recoveryActions!.filter(item=>item.nextAction.includes('takes the next source waiting'));
+  assert.equal(taken.length,2,'two replicas that ended in a gap took a waiting source');
+});
+
+test('a replica that ends in a gap reads the next waiting source with the tool it began with, not the tool that failed',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a5','Entity Discovery');
+  // Tool coverage plans 15 of the agent's 16 tools, so exhaustion moves a failed read to the one it did not plan.
+  const planned=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...planned,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});
+  // Every page read fails, on every tool, and most sources wait for a replica. A replica begins each source on its search's tool.
+  // Enough sources wait that a replica moved to the unplanned tool still finds one when it ends in a gap.
+  const found=Array.from({length:SOURCE_REPLICA_LIMIT*4},(_,index)=>`https://evidence.example.org/source-${index}/`);
+  const reads:{url:string;toolId:string}[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){
+    await permit.beforeDispatch();
+    const key=savedSlot(env,permit.dispatch!.taskId)?.key??'';
+    if(key.includes(':search:'))return {data:{signals:found,note:'Public research program leads.'}};
+    reads.push({url:found.find(item=>key.includes(`:${item}:`))??key,toolId:tool.id});
+    throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+  }};
+  const id=await beginLocal(env);await driveLocal(env,id);
+  const first=new Map<string,string>();for(const item of reads)if(!first.has(item.url))first.set(item.url,item.toolId);
+  assert.deepEqual([...first.keys()].sort(),[...found].sort(),'every source was read');
+  assert(reads.some(item=>item.toolId==='alternate-15'),'exhaustion moved failed reads to the tool the plan had not run');
+  assert(![...first.values()].includes('alternate-15'),'no source, also one a moved replica took, was first read with the tool a failed read was moved to');
+  const flow=env.db.state.conductorRuns!.find(item=>item.run.id===id)!.workflow!;
+  const claimed=new Set(flow.claimedSources??[]);
+  assert.equal(flow.step,'done');assert.deepEqual((flow.pendingSources?.a5??[]).filter(source=>!claimed.has(source)),[],'no source is left waiting unread');
+});
+
+test('a replica on a tool the plan did not give its agent takes no waiting source after a gap there',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.now()});
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a5','Entity Discovery');
+  // Tool coverage plans 15 of the agent's 16 tools. Exhaustion moves the first source to the unplanned one, the only tool that
+  // reads it; that replica then takes a waiting source there, which only the planned tool reads.
+  const planned=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...planned,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});
+  const found=Array.from({length:SOURCE_REPLICA_LIMIT*4},(_,index)=>`https://evidence.example.org/source-${index}/`);
+  const reads:{url:string;toolId:string}[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){
+    await permit.beforeDispatch();
+    const key=savedSlot(env,permit.dispatch!.taskId)?.key??'';
+    if(key.includes(':search:'))return {data:tool.id===planned.id?{signals:found,note:'Public research program leads.'}:{signals:[],note:'No new leads.'}};
+    const url=found.find(item=>key.includes(`:${item}:`))??key;reads.push({url,toolId:tool.id});
+    if(tool.id===planned.id?url===found[0]:url!==found[0])throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+    // Reads take time, so step windows end with sources still waiting.
+    t.mock.timers.tick(2500);
+    return {data:{url,publishedAt:source.publishedAt,text:`${source.text} Read from ${url}`}};
+  }};
+  const id=await beginLocal(env);await driveLocal(env,id);
+  assert(reads.some(item=>item.url===found[0]&&item.toolId==='alternate-15'),'the first source was read with the unplanned tool');
+  const borrowed=new Set(reads.filter(item=>item.toolId!==planned.id&&item.url!==found[0]).map(item=>item.url));
+  assert(borrowed.size<=1,`after its gap there the replica took no waiting source: ${[...borrowed].join(', ')}`);
+});
+
+test('when the search itself moved to a tool the plan did not give, its replicas still take the waiting sources after a gap',async()=>{
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a5','Entity Discovery');
+  // The planned search tool is down, so exhaustion moves the search to the one tool coverage did not plan. It finds sources
+  // there, its replicas begin on that tool, and every page read fails.
+  const planned=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...planned,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});
+  const found=Array.from({length:SOURCE_REPLICA_LIMIT+8},(_,index)=>`https://evidence.example.org/source-${index}/`);
+  const read:string[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){
+    await permit.beforeDispatch();
+    const key=savedSlot(env,permit.dispatch!.taskId)?.key??'';
+    if(key.includes(':search:')){
+      if(tool.id===planned.id)throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+      return {data:key.includes('GRIDLOCK tool coverage')?{signals:[],note:'No new leads.'}:{signals:found,note:'Public research program leads.'}};
+    }
+    read.push(found.find(item=>key.includes(`:${item}:`))??key);
+    throw new RuntimeFailure('provider_error','The provider answered HTTP 502. The call is not repeated.',502);
+  }};
+  const id=await beginLocal(env);await driveLocal(env,id);
+  const flow=env.db.state.conductorRuns!.find(item=>item.run.id===id)!.workflow!;
+  assert.equal(flow.plan!.tasks.find(task=>task.agentId==='a5'&&task.duty==='search'&&!task.task.startsWith('GRIDLOCK tool coverage'))?.toolId,'alternate-15','the search ran on the tool exhaustion moved it to');
+  assert.deepEqual([...new Set(read)].sort(),[...found].sort(),'every source the search found was read');
+  for(const url of found)assert(flow.plan!.gaps.some(gap=>gap.startsWith(`Not collected: ${url}.`)),`a gap names ${url}`);
 });
 
 test('a step that dies after starting tasks in freed slots runs them again from its saved progress and sends nothing twice',async t=>{
