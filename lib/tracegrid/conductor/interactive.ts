@@ -567,8 +567,15 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             const runtime=createAgentRuntime({store,adapters:waveAdapters,identity:{authenticate:async()=>actor},...callWindow()});
             return {executed:await runtime.execute(slot.taskId) as Invocation|undefined,executionFailure:'',deferred:false};
           }catch(error){
-            // A storage error or timeout before the call was reserved, or while its outcome was saved, ends the step as interrupted.
-            if(interrupting(error))throw error;
+            if(interrupting(error)){
+              // A call this slot already finished without success keeps its saved outcome, as a call an earlier step left
+              // unsettled does once this step's claim has settled it: its reservation has no outcome record, so it answers with
+              // an audit failure. A succeeded call is handled only with its outcome record, which holds its evidence. Any other
+              // storage error or timeout before the call was reserved, or while its outcome was saved, ends the step as interrupted.
+              const saved=(await store.conductorSnapshot(caller)).invocations.find(item=>item.taskId===slot.taskId&&item.status!=='running'&&item.status!=='succeeded');
+              if(!saved)throw error;
+              return {executed:saved,executionFailure:'',deferred:false};
+            }
             return {executed:undefined as Invocation|undefined,executionFailure:safeFailure(error).message,deferred:windowDeferred(error)};
           }
         };
