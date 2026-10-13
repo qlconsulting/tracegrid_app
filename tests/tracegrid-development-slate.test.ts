@@ -30,6 +30,7 @@ test('clearing mission history keeps intake, connections, and agent configuratio
     workspace: { ...structuredClone(initialWorkspace), activeMissionId: 'mission-1', revision: 4 },
     approvedOrigins: ['https://example.test'],
     conductorRuns: [{ run: { id: 'mission-1' } }],
+    baseCalls: [{ id: 'base-1', missionId: 'mission-1', status: 'succeeded' }],
     sourceRetrievals: [{ id: 'retrieval-1' }],
     cognitiveRuns: [{ id: 'mission-run', missionId: 'mission-1', status: 'succeeded' }, { id: 'intake-run', missionId: 'intake:draft', status: 'succeeded' }],
     agentHandoffs: [{ id: 'mission-handoff', missionId: 'mission-1' }, { id: 'intake-handoff', missionId: 'intake:draft' }],
@@ -41,6 +42,7 @@ test('clearing mission history keeps intake, connections, and agent configuratio
   } as unknown as RuntimeState;
   clearMissionHistory(state);
   assert.deepEqual(state.conductorRuns, []);
+  assert.deepEqual(state.baseCalls, []);
   assert.deepEqual(state.missions, []);
   assert.deepEqual(state.tasks.map(task => task.id), ['retrieval-task']);
   assert.deepEqual(state.invocations.map(item => item.id), ['retrieval-invocation']);
