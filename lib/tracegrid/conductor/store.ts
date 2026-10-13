@@ -85,6 +85,23 @@ function settleBaseReads(state:RuntimeState,missionId:string,at:string,message:s
   }
 }
 export const BASE_READS_CUT_OFF='The step ended before these base reads were saved. Their outcome is not confirmed, and they are not repeated.';
+/** A step's finished base reads: the running record they replace, one record per call, and the evidence they collected. */
+export type BaseReadsFinish={runningId:string;calls:BaseCall[];evidence:Evidence[]};
+/**
+ * Replaces the running record with the finished records and adds their evidence to the run, each once, so saving the same
+ * finish again changes nothing. False when the running record was already closed, as a lease settlement closes it: late
+ * results are not saved over it.
+ */
+function finishBaseReads(state:RuntimeState,record:StoredRun,finish:BaseReadsFinish) {
+  const calls=state.baseCalls??=[];
+  const settled=calls.find(item=>item.id===finish.runningId);
+  if(settled&&settled.status!=='running')return false;
+  // The running record is replaced, also by an interrupted record that keeps its id. Records already saved are not added twice.
+  state.baseCalls=[...calls.filter(item=>item.id!==finish.runningId),...finish.calls.filter(item=>item.id===finish.runningId||!calls.some(saved=>saved.id===item.id))];
+  const known=new Set((record.collection??[]).map(item=>item.id));
+  record.collection=[...(record.collection??[]),...finish.evidence.filter(item=>!known.has(item.id))];
+  return true;
+}
 /** Saves a dead running reservation as a known interrupted outcome. The same cognitive run or provider call is not executed again. */
 export function settleExpiredExecutionLease(state:RuntimeState,record:StoredRun,now=Date.now()) {
   if(!expiredExecutionLease(state,record,now))return false;
@@ -180,6 +197,11 @@ export function validGrant(state:RuntimeState,agentId:string,toolId:string,missi
   }
   return granted();
 }
+/** Evidence counts as collected when the mission's succeeded tool call, or its succeeded base read that recorded it, returned it. */
+export function collectedBy(state:RuntimeState,missionId:string,item:{id?:string;invocationId?:string;agentId?:string;taskId?:string}) {
+  return state.invocations.some(invocation=>invocation.id===item.invocationId&&invocation.missionId===missionId&&invocation.agentId===item.agentId&&invocation.taskId===item.taskId&&invocation.status==='succeeded')
+    ||(state.baseCalls??[]).some(call=>call.id===item.invocationId&&call.missionId===missionId&&call.agentId===item.agentId&&call.taskId===item.taskId&&call.status==='succeeded'&&Boolean(item.id&&call.evidenceIds?.includes(item.id)));
+}
 export function assertCompleted(state:RuntimeState,record:StoredRun,checked:ConductorRun) {
   if(checked.status!=='completed')return;
   assertAcceptedPlan(record);
@@ -194,7 +216,7 @@ export function assertCompleted(state:RuntimeState,record:StoredRun,checked:Cond
   };
   if(!passing(report,'a1')||current.indexOf(report!)<current.indexOf(qa.at(-1)!))throw new RuntimeFailure('permission_denied','Completion requires the Mission Conductor to accept the QA package.',409);
   const reviewed=new Set(qa.flatMap(item=>(item.output as {evidenceIds?:string[]}|undefined)?.evidenceIds??[]));
-  if(consolidated<0||!checked.result?.summary.trim()||Object.entries(record.input.features).some(([feature,enabled])=>feature!=='export'&&enabled)&&!checked.result.sections.length||!qa.length||qa.some(item=>!passing(item,'a11'))||!checked.result.evidence.length||checked.result.evidence.some(item=>!reviewed.has(item.id)||!state.invocations.some(invocation=>invocation.id===item.invocationId&&invocation.missionId===id&&invocation.agentId===item.agentId&&invocation.taskId===item.taskId&&invocation.status==='succeeded'))||checked.agents.some(agent=>!agent.artifacts))throw new RuntimeFailure('permission_denied','Completion requires nonempty intelligence, applied definitions, recorded collection and the assigned QA agent’s passing review.',409);
+  if(consolidated<0||!checked.result?.summary.trim()||Object.entries(record.input.features).some(([feature,enabled])=>feature!=='export'&&enabled)&&!checked.result.sections.length||!qa.length||qa.some(item=>!passing(item,'a11'))||!checked.result.evidence.length||checked.result.evidence.some(item=>!reviewed.has(item.id)||!collectedBy(state,id,item))||checked.agents.some(agent=>!agent.artifacts))throw new RuntimeFailure('permission_denied','Completion requires nonempty intelligence, applied definitions, recorded collection and the assigned QA agent’s passing review.',409);
 }
 export function canReplan(state:RuntimeState,record:StoredRun) {
   return !record.cancellation&&Boolean(recoverablePlanningDraft(state,record)||!record.lifecycle?.ended&&record.mission&&record.workflow?.step==='plan'&&!record.workflow.activeCommand&&record.run.status==='blocked'&&record.run.agents.some(agent=>agent.id==='a1'&&agent.artifacts)&&!record.taskIds.length&&!record.collection?.length&&!state.tasks.some(task=>task.missionId===record.run.id)&&!state.invocations.some(invocation=>invocation.missionId===record.run.id)&&!state.cognitiveRuns?.some(run=>run.missionId===record.run.id&&run.status==='running'));
@@ -379,11 +401,16 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
         return {value:{acquired:true,record}};
       });
     },
-    async conductorCheckpoint(caller:Caller,id:string,token:string,next:Pick<StoredRun,'run'|'workflow'|'collection'>) {
+    /**
+     * Saves the step's outcome. `baseReads` are the step's finished base reads whose own save failed: they are saved first, as
+     * that save would have saved them, so evidence the step kept is saved with the base read that collected it.
+     */
+    async conductorCheckpoint(caller:Caller,id:string,token:string,next:Pick<StoredRun,'run'|'workflow'|'collection'>,baseReads:readonly BaseReadsFinish[]=[]) {
       const checked=runSchema.parse(next.run);
       return atomic('conductor-checkpoint',state=>{
         const record=ownedRun(state,caller,id);
         if(record.token!==token||!record.workflow?.activeCommand||terminal(record.run.status)||checked.id!==id||checked.requestId!==record.run.requestId)throw new RuntimeFailure('permission_denied','The mission step reservation changed.',409);
+        for(const finish of baseReads)finishBaseReads(state,record,finish);
         if(!terminal(checked.status)||checked.status==='completed')assertSameCommandResult(record,token);
         assertCompleted(state,record,checked);assertAgentSpecificationIntegrity(record,checked.agents);
         record.run={...checked,createdAt:record.run.createdAt,updatedAt:new Date().toISOString()};
@@ -446,7 +473,7 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
      * interrupted step never runs them again; `finish` replaces that record with one record per call and adds the evidence they
      * collected. It needs the step's token, not an open window: saving a returned result does not advance the mission.
      */
-    async conductorBaseCalls(caller:Caller,id:string,token:string,change:{start?:{call:BaseCall;markerKey:string;marker:{toolId:string;agentId:string;reason:string}[]};finish?:{runningId:string;calls:BaseCall[];evidence:Evidence[]}}) {
+    async conductorBaseCalls(caller:Caller,id:string,token:string,change:{start?:{call:BaseCall;markerKey:string;marker:{toolId:string;agentId:string;reason:string}[]};finish?:BaseReadsFinish}) {
       return atomic('conductor-base-calls',state=>{
         const record=ownedRun(state,caller,id);
         if(record.token!==token||terminal(record.run.status)||!record.workflow)throw new RuntimeFailure('permission_denied','The mission step reservation changed. The base reads were not saved.',409);
@@ -455,15 +482,8 @@ export function createConductorStore(journal:Journal,atomic:AtomicStore) {
           if(!calls.some(item=>item.id===change.start!.call.id))calls.push(change.start.call);
           (record.workflow.toolAttempts??={})[change.start.markerKey]=change.start.marker;
         }
-        if(change.finish){
-          const settled=calls.find(item=>item.id===change.finish!.runningId);
-          // A lease settlement already closed these reads as interrupted. Their late results are not saved over it.
-          if(settled&&settled.status!=='running')return {changed:false,value:false};
-          // The running record is replaced, also by an interrupted record that keeps its id. Records already saved are not added twice.
-          state.baseCalls=[...calls.filter(item=>item.id!==change.finish!.runningId),...change.finish.calls.filter(item=>item.id===change.finish!.runningId||!calls.some(saved=>saved.id===item.id))];
-          const known=new Set((record.collection??[]).map(item=>item.id));
-          record.collection=[...(record.collection??[]),...change.finish.evidence.filter(item=>!known.has(item.id))];
-        }
+        // A lease settlement already closed these reads as interrupted. Their late results are not saved over it.
+        if(change.finish&&!finishBaseReads(state,record,change.finish))return {changed:false,value:false};
         return {value:true};
       });
     },

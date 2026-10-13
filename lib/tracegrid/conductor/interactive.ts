@@ -42,7 +42,7 @@ import { acceptedPlan, newPlanReview, reviewForRecord, validateReviewPlan } from
 import { planDiscussionSchema, type PlanDiscussionResolution } from './contracts';
 import { OWNER_PLAN_AUTHORITY, withOwnerRequirements } from './plan-requirements';
 import { pendingPlanDiscussion } from './plan-discussion-state';
-import { canReplan, continuableLapse, expiredExecutionLease, INTERRUPTED_EXECUTION, LAPSE_GRACE_MS, ownedRun, projectedRun, validGrant } from './store';
+import { canReplan, continuableLapse, expiredExecutionLease, INTERRUPTED_EXECUTION, LAPSE_GRACE_MS, ownedRun, projectedRun, validGrant, type BaseReadsFinish } from './store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, reportsNoCredibleSource, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { widenCollectionPlan } from './wide-net';
@@ -151,6 +151,10 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
   async function advance(caller:Caller,id:string,commandId:string) {
     // Once this step ends as interrupted, its other branches start nothing new and save no progress.
     let ended=false;const store=stepStore(sharedStore,()=>ended);
+    // Finished base reads whose own save failed. The step's checkpoint saves them with the evidence the step kept.
+    const unsavedBaseReads:BaseReadsFinish[]=[];
+    // Base reads still running. They end before the step's window does; the checkpoint waits for them.
+    const openBaseReads=new Set<Promise<void>>();
     const claimed=await store.conductorClaimStep(caller,id,commandId);
     if(!claimed.acquired)return view(caller,id);
     const record:StoredRun=claimed.record;const flow=structuredClone(record.workflow!);let run=record.run;
@@ -295,8 +299,15 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
     /**
      * Runs a primary task's base reads, once. The running record and the slot's marker are saved before any base call is
      * sent, so an interrupted step does not repeat them. `returned` takes their evidence when they return, before it is saved.
+     * The step's checkpoint waits for base reads still running, so it saves their records with the evidence it keeps.
      */
-    async function baseReads(task:PlanTask,reason:string,returned:(evidence:Evidence[])=>void){
+    function baseReads(task:PlanTask,reason:string,returned:(evidence:Evidence[])=>void){
+      const reading=readBase(task,reason,returned);
+      openBaseReads.add(reading);
+      void reading.then(()=>openBaseReads.delete(reading),()=>openBaseReads.delete(reading));
+      return reading;
+    }
+    async function readBase(task:PlanTask,reason:string,returned:(evidence:Evidence[])=>void){
       const markerKey=baseKey(task);
       const marker=[{toolId:`${task.agentId}-base`,agentId:task.agentId,reason}];
       const running=runningBaseCall({missionId:id,agentId:task.agentId,slot:markerKey,taskId:`base:${id}:${slotReference(task)}`});
@@ -316,8 +327,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
       }catch{/* Stopped without results: recorded as an uncertain outcome, never repeated. The task's assigned tool still runs. */}
       finally{
         returned(recorded.evidence);
-        // Saved as they return. If this save is refused, the step checkpoint saves the evidence and closes the running record.
-        try{await store.conductorBaseCalls(caller,id,record.token,{finish:{runningId:running.id,...recorded}});}catch{/* see above */}
+        // Saved as they return. If this save fails, the step's checkpoint saves these records with the evidence the step kept.
+        const finish={runningId:running.id,...recorded};
+        try{await store.conductorBaseCalls(caller,id,record.token,{finish});}catch{unsavedBaseReads.push(finish);}
       }
     }
     try {
@@ -1023,7 +1035,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
       run.stages=run.stages.map(stage=>stage.id===activeStage||stage.status==='running'?{...stage,status:run.status==='failed'?'failed':'blocked',detail:failure.message.slice(0,4000)}:stage);
     }
     try {
-      run=(await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection})).run;
+      // A step that failed may still have base reads running, as a task's error does not wait for the other tasks.
+      await Promise.allSettled([...openBaseReads]);
+      run=(await store.conductorCheckpoint(caller,id,record.token,{run,workflow:flow,collection},unsavedBaseReads)).run;
       if(terminal(run.status)){try{await publishMissionRepository(repositoryFromRun(run,record.input,collection.map(item=>({id:item.id,text:typeof item.data==='string'?item.data:JSON.stringify(item.data??'')}))));}catch{/* A missed repository write does not erase the saved mission. */}}
     } finally {
       await learnAfterMission(store,caller,id);

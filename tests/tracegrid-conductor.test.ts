@@ -11,7 +11,7 @@ import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contr
 import { digest, toolIdentity } from '../lib/tracegrid/runtime/validation';
 import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, terminal, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
-import { runConfiguration } from '../lib/tracegrid/conductor/store';
+import { collectedBy, runConfiguration } from '../lib/tracegrid/conductor/store';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, savedPlannerSpecification } from '../lib/tracegrid/conductor/planning-recovery';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { applyConductorFoundation, foundationMetadata, foundationPackage, verifyFoundationPackage } from '../lib/tracegrid/governance/foundation';
@@ -1051,6 +1051,92 @@ test("a primary task's base reads start beside its assigned tool, and their resu
   assert.match(marker?.[0]?.reason??'',/beside the assigned tool/,'the slot marker says where its base reads ran');
   assert(env.db.state.baseCalls!.some(call=>call.status==='succeeded'&&call.agentId==='a3'),'the base read is saved with its outcome');
   assert((env.db.state.conductorRuns![0].collection??[]).some(item=>item.connectionId==='base-api'),'the base evidence is kept for validation');
+});
+
+test('a mission whose validation keeps a base read page completes with that evidence',async()=>{
+  // The base read returns the mission's own subject, and the validator keeps it with its own address.
+  const page={url:'https://evidence.example.org/base',title:'Public research program',text:source.text};
+  const publicPage:BaseReaders['publicPage']=async()=>({calls:[{provider:'notte',method:'POST',url:'https://api.notte.cc/search',status:200,collected:true,kept:{results:[page]},exhausted:false}],mcpToolIds:[],findings:true,exhausted:false,noFindings:false,followOn:true});
+  const kept=(payload:{evidence:{id:string;text:string}[]})=>({passed:true,issues:[],findings:payload.evidence.map(item=>{const finding=sourceFindings({evidence:[item]}).findings[0];return item.text.includes(page.url)?{...finding,sourceUrl:page.url}:finding;})});
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?kept(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  const service=createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters,baseReaders:{publicPage}});
+  const id=await beginLocal(env);let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(view.run.status,'completed',view.run.blockers.join(' '));
+  const baseEvidence=view.run.result!.evidence.find(item=>item.sourceUrl===page.url);
+  assert(baseEvidence,'the base page is part of the completed result');
+  assert(!env.db.state.invocations.some(invocation=>invocation.id===baseEvidence.invocationId),'a base read has no tool invocation');
+  assert(env.db.state.baseCalls!.some(call=>call.id===baseEvidence.invocationId&&call.missionId===id&&call.status==='succeeded'&&call.evidenceIds?.includes(baseEvidence.id)),'its succeeded base read recorded it');
+});
+
+test('a base read whose own save failed is saved with its step, and the mission completes with its evidence',async()=>{
+  const page={url:'https://evidence.example.org/base',title:'Public research program',text:source.text};
+  const publicPage:BaseReaders['publicPage']=async()=>({calls:[{provider:'notte',method:'POST',url:'https://api.notte.cc/search',status:200,collected:true,kept:{results:[page]},exhausted:false}],mcpToolIds:[],findings:true,exhausted:false,noFindings:false,followOn:true});
+  const kept=(payload:{evidence:{id:string;text:string}[]})=>({passed:true,issues:[],findings:payload.evidence.map(item=>{const finding=sourceFindings({evidence:[item]}).findings[0];return item.text.includes(page.url)?{...finding,sourceUrl:page.url}:finding;})});
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?kept(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  // Storage refuses the save of the finished base reads once.
+  let refused=0;const save=env.db.store.conductorBaseCalls;
+  env.db.store.conductorBaseCalls=async(...args)=>{if(args[3].finish&&!refused++)throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);return save(...args);};
+  const service=createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters,baseReaders:{publicPage}});
+  const id=await beginLocal(env);let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(refused,1,'the finished base reads were refused once');
+  assert.equal(view.run.status,'completed',view.run.blockers.join(' '));
+  const baseEvidence=view.run.result!.evidence.find(item=>item.sourceUrl===page.url);
+  assert(baseEvidence,'the base page is part of the completed result');
+  const reads=env.db.state.baseCalls!.filter(call=>call.missionId===id);
+  assert.deepEqual(reads.map(call=>[call.id,call.status]),[[baseEvidence.invocationId,'succeeded']],'the step saved the finished base read, not a cut-off one');
+  assert.deepEqual(reads[0].evidenceIds,[baseEvidence.id]);
+});
+
+test('a step that fails while a base read runs waits for it, so the read is saved with its evidence',async()=>{
+  const page={url:'https://evidence.example.org/base',title:'Public research program',text:source.text};
+  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
+  const publicPage:BaseReaders['publicPage']=async()=>{await gate;return {calls:[{provider:'notte',method:'POST',url:'https://api.notte.cc/search',status:200,collected:true,kept:{results:[page]},exhausted:false}],mcpToolIds:[],findings:true,exhausted:false,noFindings:false,followOn:true};};
+  // The Browser Collector's tool waits for exact approval, so its base reads run in the prepare step, beside another agent's task.
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']},{agentId:'agent-1',toolId:env.db.state.tools[0].id,task:'Collect the public program announcement for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');env.db.state.tools[0].effect='unknown';
+  // While the base read runs, the other task's read of the saved state is refused, which fails the step.
+  let starts=0,refused=0;const begin=env.db.store.conductorBaseCalls,snapshot=env.db.store.conductorSnapshot;
+  env.db.store.conductorBaseCalls=async(...args)=>{if(args[3].start)starts++;return begin(...args);};
+  env.db.store.conductorSnapshot=async(...args)=>{if(starts===1&&!refused){refused++;setTimeout(release,30);throw new RuntimeFailure('permission_denied','The saved mission state could not be read.',403);}return snapshot(...args);};
+  const service=createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters,baseReaders:{publicPage}});
+  const id=await beginLocal(env);let view=await service.view(localCaller,id);
+  const fallback=setTimeout(release,5000);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  clearTimeout(fallback);
+  assert.equal(refused,1,'the step failed while the base read ran');
+  assert.equal(view.run.status,'blocked');
+  assert.match(view.run.blockers.join(' '),/could not be read/);
+  const reads=env.db.state.baseCalls!.filter(call=>call.missionId===id);
+  assert.deepEqual(reads.map(call=>call.status),['succeeded'],'the base read finished and was saved before the step closed, not cut off');
+  const saved=env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  assert.deepEqual((saved.collection??[]).filter(item=>item.connectionId==='base-api').map(item=>item.id),reads[0].evidenceIds,'its evidence is saved with it');
+});
+
+test('completion still refuses evidence that no succeeded call of this mission recorded',()=>{
+  const env=environment();const state=env.db.state;
+  const call={id:'base-1',missionId:'mission-1',agentId:'a3',taskId:'base:mission-1:slot',status:'succeeded',evidenceIds:['evidence-1']} as NonNullable<typeof state.baseCalls>[number];
+  state.baseCalls=[call];
+  const item={id:'evidence-1',invocationId:'base-1',agentId:'a3',taskId:'base:mission-1:slot'};
+  assert.equal(collectedBy(state,'mission-1',item),true,'a succeeded base read that recorded the evidence');
+  assert.equal(collectedBy(state,'mission-2',item),false,'another mission');
+  assert.equal(collectedBy(state,'mission-1',{...item,id:'evidence-2'}),false,'evidence the base read did not record');
+  assert.equal(collectedBy(state,'mission-1',{...item,id:undefined}),false,'evidence without an identity');
+  assert.equal(collectedBy(state,'mission-1',{...item,agentId:'a4'}),false,'another agent');
+  assert.equal(collectedBy(state,'mission-1',{...item,taskId:'base:mission-1:other'}),false,'another slot');
+  for(const status of ['running','failed','blocked','indeterminate'] as const){state.baseCalls=[{...call,status}];assert.equal(collectedBy(state,'mission-1',item),false,`a base read that is ${status}`);}
 });
 
 test('a primary task whose tool needs exact approval still runs its base reads before the prompt',async()=>{
