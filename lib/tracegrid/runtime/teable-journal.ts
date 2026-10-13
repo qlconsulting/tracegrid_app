@@ -1,5 +1,5 @@
 import "server-only";
-import { readHeadRow, appendCommitRow, readCompletionRows, readCompletionHistory } from "./teable-io";
+import { readHeadRow, appendCommitRow, readCommitIdAt, readCompletionRows, readCompletionHistory } from "./teable-io";
 import { parseCommit,parseCompletion } from "./journal-format";
 import type { Commit,Journal } from "./persistence-types";
 import { createHeadCache } from './head-cache';
@@ -18,6 +18,7 @@ const backend:Journal={
   head:()=>readHead(),
   async append(commit,operation,entityKey=''){assertPersistenceEnabled();const raw=JSON.stringify(commit);await heads.write(()=>appendCommitRow(commit.version,operation,raw,entityKey),()=>parseCommit(raw));},
   async completions(invocationId,scope){assertPersistenceEnabled();return history.completions(invocationId,scope);},
+  async committed(version){assertPersistenceEnabled();return readCommitIdAt(version);},
 };
 export const persistenceRecovery=createRecoverableJournal(backend);
 export const teableJournal:Journal=persistenceRecovery.journal;

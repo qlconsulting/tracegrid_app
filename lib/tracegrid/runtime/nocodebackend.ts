@@ -10,10 +10,11 @@ const DATA_HOSTS = new Set(['data.tracegrid.ai', 'app.nocodebackend.com', 'opena
 
 export type NocodebackendConfiguration = { instance: string; dataUrl: string; secret: string };
 export type NocodebackendRow = Record<string, unknown> & { id: number };
-/** `conflict` names the unique key that refused the row; only the bulk route reports it. */
+/** `conflict` names the unique key that refused the row; only the bulk route reports it. `status` is the HTTP status of a
+ * refused bulk write (0 when nothing answered), so a caller can tell a passing outage from a refusal. */
 export type NocodebackendWrite =
-  | { ok: true; id?: number; reason?: undefined; constraint?: undefined }
-  | { ok: false; id?: undefined; reason: 'conflict' | 'missing_parent' | 'rejected' | 'unavailable'; constraint?: string };
+  | { ok: true; id?: number; reason?: undefined; constraint?: undefined; status?: undefined }
+  | { ok: false; id?: undefined; reason: 'conflict' | 'missing_parent' | 'rejected' | 'unavailable'; constraint?: string; status?: number };
 
 export function nocodebackendConfiguration(env: Record<string, string | undefined> = process.env): NocodebackendConfiguration | null {
   const secret = NOCODEBACKEND_SECRET_ALIASES.map(alias => env[alias]?.trim()).find(value => value && !/\s/.test(value));
@@ -82,7 +83,7 @@ export function createNocodebackendClient(config: NocodebackendConfiguration, op
       const duplicate = /Duplicate entry .* for key '([A-Za-z0-9_]+)'/.exec(error);
       if (duplicate) return { ok: false, reason: 'conflict', constraint: duplicate[1] };
       if (/foreign key constraint fails/i.test(error)) return { ok: false, reason: 'missing_parent' };
-      return { ok: false, reason: unavailable(status) ? 'unavailable' : 'rejected' };
+      return { ok: false, reason: unavailable(status) ? 'unavailable' : 'rejected', status };
     },
     /** Many rows in one bulk call. Only a reply confirming every row counts; anything else is `false`, and some rows may have landed. */
     async insertMany(table: string, records: readonly Record<string, unknown>[]): Promise<boolean> {
