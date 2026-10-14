@@ -64,7 +64,7 @@ const sourceText='The supplied analyst note describes reported developments conc
    if(mode==='uncertain'){assert.equal(operations.filter(x=>x.operation==='review').length,1);assert(operations.some(x=>x.method==='GET'&&x.id===operations.find(x=>x.operation==='review').id));}
    if(mode==='source-denied'){
     await page.getByRole('button',{name:'Paste source text instead',exact:true}).click();await page.getByLabel('Direct entry content').fill(sourceText);
-    await page.getByText(/Source reviewed · 0 \/ 5 descriptors found/).first().waitFor();assert.equal(sourceCalls,1);
+    await page.getByText(/Source reviewed · 0 \/ 5 descriptors with source excerpts/).first().waitFor();assert.equal(sourceCalls,1);
     assert.equal(await page.evaluate(()=>window.currentWorkspace.draft.intake.sourceDrafts.url),'https://www.timesofisrael.com/example-article/');
     assert.equal(await page.evaluate(()=>window.currentWorkspace.draft.supportingMaterial),sourceText);
    }
