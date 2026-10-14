@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(publicUrl(req, "/login?error=google_failed"));
   }
   const result = await exchangeOAuthCode(code);
-  if (result.success === false) {
+  if (!result.success) {
     const url = publicUrl(req, "/login");
     url.searchParams.set("error", "google_failed");
     url.searchParams.set("message", result.error);

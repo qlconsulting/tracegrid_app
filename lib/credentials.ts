@@ -25,10 +25,8 @@ export class ConnectionError extends Error {
   }
 }
 
-type ErrorBody = { message?: string; code?: string; data?: { code?: string } };
-
 /** Where Teable puts a business error code: `data.code` on a validation error, else the top-level code. */
-function serverCodeOf(body: ErrorBody): string | undefined {
+function serverCodeOf(body: { code?: string; data?: { code?: string } }): string | undefined {
   return body.data?.code ?? body.code;
 }
 
@@ -53,7 +51,11 @@ export async function getConnectionToken(alias: string): Promise<ConnectionToken
     }
   );
   if (response.ok) return (await response.json()) as ConnectionToken;
-  const body = (await response.json().catch(() => ({}))) as ErrorBody;
+  const body = (await response.json().catch(() => ({}))) as {
+    message?: string;
+    code?: string;
+    data?: { code?: string };
+  };
   const serverCode = serverCodeOf(body);
   const code =
     response.status === 404
@@ -110,7 +112,7 @@ export async function callConnection<T = unknown>(
     }
   );
   if (response.ok) return (await response.json()) as ConnectionCallResult<T>;
-  const body = (await response.json().catch(() => ({}))) as ErrorBody;
+  const body = (await response.json().catch(() => ({}))) as { message?: string };
   throw new ConnectionError(
     body.message ?? `Connection ${alias}: HTTP ${response.status}`,
     response.status === 404 ? 'not_granted' : 'unknown',

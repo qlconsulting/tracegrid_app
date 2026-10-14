@@ -49,6 +49,18 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fld52bd1469cd2c0563",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": "Country code associated with the official document, for example US, AFG or UKR.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldd3e3406cb070e117",
       "name": "Reference URL / Source Link",
       "dbFieldName": "Reference_URL_Source_Link",
@@ -101,18 +113,6 @@
         "Superseded",
         "Under Review"
       ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld52bd1469cd2c0563",
-      "name": "Country Code",
-      "dbFieldName": "Country_Code",
-      "type": "singleLineText",
-      "description": "GENC 3-letter country code (the U.S. Government profile of ISO 3166, maintained by NGA), for example USA, AFG, UKR or XKS. A 2-letter GENC code or a country name is converted to the 3-letter code.",
-      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

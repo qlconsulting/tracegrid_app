@@ -7,7 +7,8 @@ import { once } from "node:events";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
-import { createAdapters } from "../lib/tracegrid/runtime/adapters";
+import { createAdapters, MCP_CALL_MS } from "../lib/tracegrid/runtime/adapters";
+import { CALL_BUDGET_MS } from "../lib/tracegrid/conductor/base-calls";
 import { createMcpSessions, inSession, MCP_SESSION_IDLE_MS, type McpSession } from "../lib/tracegrid/runtime/mcp-sessions";
 import { RuntimeFailure, type Connection, type CredentialVault, type ToolDefinition } from "../lib/tracegrid/runtime/contracts";
 import { createAgentRuntime } from "../lib/tracegrid/runtime/engine";
@@ -19,7 +20,7 @@ import { singlePageArguments } from '../lib/tracegrid/source-retrieval/public-re
 import currentReaderSchema from './fixtures/rtrvr-public-reader-schema.json';
 
 async function controlledMcp() {
-  const state = { readerSchema: undefined as ToolDefinition['inputSchema'] | undefined, lastArguments: undefined as unknown, calls: 0, discoveries: 0, methods: [] as string[], authorization: [] as (string | undefined)[], expectedToken: '', authStatus: 401, isError: false, outputMismatch: false, schemaChanged: false, plainHttp: false, echoSecret: false, credentialFields: false, onDiscovery: undefined as (() => Promise<void>) | undefined };
+  const state = { readerSchema: undefined as ToolDefinition['inputSchema'] | undefined, lastArguments: undefined as unknown, calls: 0, discoveries: 0, methods: [] as string[], authorization: [] as (string | undefined)[], expectedToken: '', authStatus: 401, isError: false, outputMismatch: false, schemaChanged: false, plainHttp: false, echoSecret: false, credentialFields: false, onDiscovery: undefined as (() => Promise<void>) | undefined, onCall: undefined as (() => Promise<void>) | undefined };
   const transports = new Map<string, StreamableHTTPServerTransport>();
   const servers: Server[] = [];
   const http = createServer(async (request, response) => {
@@ -45,6 +46,7 @@ async function controlledMcp() {
         server.setRequestHandler(CallToolRequestSchema, async input => {
           state.calls++;
           state.lastArguments = input.params.arguments;
+          await state.onCall?.();
           return { content: [{ type: "text", text: `Actual controlled result for ${input.params.arguments?.query}` }], structuredContent: { source: "controlled-server", query: input.params.arguments?.query, ...(state.outputMismatch ? { from: '2022' } : {}) }, isError: state.isError };
         });
         const created = new StreamableHTTPServerTransport({ sessionIdGenerator: () => randomUUID(), enableJsonResponse: true, onsessioninitialized: id => transports.set(id, created) });
@@ -250,6 +252,65 @@ test("calls with different credentials never share a session or a tool list", as
   } finally { await sessions.close(); }
   assert.equal(count("initialize"), 2, "one session per credential");
   assert.equal(count("tools/list"), 4, "one two-page list read per credential");
+});
+
+test("an MCP tool call has the 30-second call budget from its dispatch check, after a slow list read, with or without the step's sessions", async t => {
+  const fixture = await controlledMcp(); t.after(() => fixture.close());
+  // Each request is timed as the production transport times it: with the limit the adapter asks for, else its 15-second default.
+  const limits: (number | undefined)[] = [];
+  const adapters = createAdapters({ vault: noCredential, allowedOrigins: [], providerCatalog: [], managedCall: async () => { throw new Error("No managed provider expected"); },
+    transportFactory: (_connection, headers, timeoutMs) => {
+      limits.push(timeoutMs);
+      return { fetch: (input, init) => {
+        const timer = new AbortController(); const handle = setTimeout(() => timer.abort(new DOMException("The request timed out.", "TimeoutError")), timeoutMs ?? 15000);
+        return fetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init?.headers)), ...headers }, redirect: "error", signal: AbortSignal.any([timer.signal, ...(init?.signal ? [init.signal] : [])]) }).finally(() => clearTimeout(handle));
+      }, close: async () => undefined };
+    },
+  });
+  const context = taskContext(); pointAt(context.connection, fixture.endpoint);
+  const tool = { ...(await adapters.mcp.check(context.connection, [])).tools[0], effect: "read" as const };
+  assert.equal(MCP_CALL_MS, CALL_BUDGET_MS, "the same budget as every tool call");
+  // The limits' clock is moved by hand: each of the two list pages takes `page` milliseconds, and the call 29 seconds.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    let page = 0;
+    fixture.state.onDiscovery = async () => { t.mock.timers.tick(page); };
+    let arrived!: () => void; let answer!: () => void;
+    fixture.state.onCall = async () => { arrived(); await new Promise<void>(resolve => { answer = resolve; }); };
+    for (const [listPage, shared] of [[0, false], [0, true], [10_000, false], [10_000, true]] as const) {
+      page = listPage;
+      const sessions = shared ? createMcpSessions() : undefined;
+      const reached = new Promise<void>(resolve => { arrived = resolve; });
+      const query = `list ${listPage} shared ${shared}`;
+      const result = adapters.mcp.execute(context.connection, tool, { query }, { ...testPermit(), ...(sessions ? { mcpSessions: sessions } : {}) });
+      await reached;
+      t.mock.timers.tick(MCP_CALL_MS - 1_000);
+      answer();
+      const output = await result.finally(() => sessions?.close());
+      assert.equal((output.data as { structuredContent?: { query?: string } }).structuredContent?.query, query);
+    }
+  } finally { t.mock.timers.reset(); }
+  assert.equal(fixture.state.calls, 4, "each call was sent once");
+  assert.deepEqual(limits, [undefined, MCP_CALL_MS, MCP_CALL_MS, MCP_CALL_MS, MCP_CALL_MS], "a connection check keeps the transport's default; a tool call's session gets the call budget");
+});
+
+test("on a connection with an access token, a tool call's session times each request at the call budget and a connection check keeps the transport's default", async () => {
+  const timers: number[] = [];
+  const timeout = AbortSignal.timeout;
+  // Each request stops before it is sent: the timer it asks for has already run out. Nothing reaches the network.
+  AbortSignal.timeout = ((milliseconds: number) => { timers.push(milliseconds); return AbortSignal.abort(new DOMException("Stopped before sending.", "TimeoutError")); }) as typeof AbortSignal.timeout;
+  try {
+    const context = taskContext();
+    const adapters = createAdapters({ vault: noCredential, allowedOrigins: [new URL(context.connection.endpoint).origin], providerCatalog: [], managedCall: async () => { throw new Error("No managed provider expected"); } });
+    const permit = () => ({ signal: new AbortController().signal, beforeDispatch: async () => undefined });
+    const seen: Record<string, number[]> = {};
+    for (const [name, run] of [
+      ["check", () => adapters.mcp.check(context.connection, [])],
+      ["call", () => adapters.mcp.execute(context.connection, context.tool, { query: "x" }, permit())],
+      ["call in a step", () => adapters.mcp.execute(context.connection, context.tool, { query: "x" }, { ...permit(), mcpSessions: createMcpSessions() })],
+    ] as const) { timers.length = 0; await assert.rejects(run()); seen[name] = [...timers]; }
+    assert.deepEqual(seen, { check: [15000], call: [MCP_CALL_MS], "call in a step": [MCP_CALL_MS] });
+  } finally { AbortSignal.timeout = timeout; }
 });
 
 test("when the step's tool list read fails, a call reads the list itself", async t => {

@@ -79,6 +79,8 @@ const records = createJournalRecords({
 async function authorize(){if(machineCaller())return;const {verifiedIdentity}=await import('./identity');if(!await verifiedIdentity())throw new RuntimeFailure('authentication_required','Sign in with the authorized administrator account.',401);}
 export async function readHeadRow(){await authorize();return records.head();}
 export async function appendCommitRow(version:number,operation:string,state:string,entityKey:string){await authorize();return records.append(version,operation,state,entityKey);}
+/** The id of the commit saved at one revision, or null when none is. */
+export async function readCommitIdAt(version:number){await authorize();return records.committedAt(version);}
 export async function readCompletionRows(invocationId?:string){await authorize();return records.completions(invocationId);}
 /** Saved completions with their revisions, newest first; with `after`, only those saved above that revision. */
 export async function readCompletionHistory(after?:number){await authorize();return records.completionRows(after);}

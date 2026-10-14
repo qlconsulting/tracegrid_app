@@ -12,7 +12,7 @@ export const GRID_COMMANDS = [
   { id: 'USTRANSCOM', name: 'Transportation', query: 'transportation command military logistics', terms: ['transportation command', 'military logistics', 'strategic airlift'] },
 ] as const;
 export type GridKind = 'image' | 'audio' | 'video';
-export type GridArticle = { id: string; title: string; url: string; outlet: string; summary: string; publishedAt: string | null; collectedAt: string; commands: string[]; origin: 'live' | 'mission' | 'reference'; countries?: string[]; missionId?: string; missionName?: string };
+export type GridArticle = { id: string; title: string; url: string; outlet: string; summary: string; publishedAt: string | null; collectedAt: string; commands: string[]; origin: 'live' | 'mission'; missionId?: string; missionName?: string };
 export type GridAnalysis = { text: string; generatedAt: string; basis: string };
 export type GridAsset = { id: string; kind: GridKind; title: string; url?: string; sourceUrl?: string; mime?: string; collectedAt: string; origin: 'mission' | 'upload' | 'link'; missionId?: string; missionName?: string; transcript?: string; notes?: string; analysis?: GridAnalysis; file?: Blob; fileName?: string };
 export type GridLibrary = { assets: GridAsset[]; articles: GridArticle[]; missions: { id: string; name: string }[] };

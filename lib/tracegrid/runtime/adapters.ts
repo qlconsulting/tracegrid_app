@@ -21,7 +21,18 @@ import { NATIVE_FACT_CHECK, NATIVE_FACT_CHECK_PROBE } from '../native-fact-check
 import { PROVIDER_APP_BLOCK, providerAppToolBlocked } from '../result-access';
 import { reviewedPublicPageRead } from '../source-retrieval/public-read-contract';
 
-type TransportFactory = (connection: Connection, headers: Record<string, string>) => SafeTransport;
+/** `timeoutMs` bounds each request the transport sends; without it, the transport's own default applies. */
+type TransportFactory = (connection: Connection, headers: Record<string, string>, timeoutMs?: number) => SafeTransport;
+/**
+ * An MCP tool call's own limit: the 30-second call budget every tool call gets from its dispatch check (`CALL_BUDGET_MS`).
+ * Each request on a tool call's session may take as long, so the transport does not cut the call short.
+ */
+export const MCP_CALL_MS = 30000;
+/**
+ * The limit on one call's work on its session: reading the tool list when the step has not read it, the dispatch check, and
+ * the call. It leaves the call its full `MCP_CALL_MS` after a list read and dispatch check that took up to 30 seconds.
+ */
+export const MCP_OPERATION_MS = 60000;
 type ResultChecks = { beforeCall(name: string): void; afterCall(name: string, result: { structuredContent?: unknown; isError?: unknown }): void };
 /**
  * The checks an MCP SDK client applies to a tool call after it has read the tool list itself, built from the last page of a
@@ -66,9 +77,9 @@ export function createAdapters(options: {
   transportFactory?: TransportFactory;
 }): Record<"mcp" | "api" | "managed", ToolAdapter> {
   const approvedOrigins = async () => typeof options.allowedOrigins === 'function' ? await options.allowedOrigins() : options.allowedOrigins;
-  const transportFor = options.transportFactory ?? (async (connection, headers) => {
+  const transportFor = options.transportFactory ?? (async (connection: Connection, headers: Record<string, string>, timeoutMs?: number) => {
     const origins=typeof options.allowedOrigins==='function'?await options.allowedOrigins():options.allowedOrigins;
-    return connection.credential.kind==='worker'?createDirectProviderTransport(connection,headers,origins):createSafeTransport(connection.endpoint,origins,headers);
+    return connection.credential.kind==='worker'?createDirectProviderTransport(connection,headers,origins):createSafeTransport(connection.endpoint,origins,headers,timeoutMs);
   });
   /** The connection an MCP call uses, after its transport and credential settings are checked. */
   function mcpConnection(connection: Connection): Connection {
@@ -90,10 +101,10 @@ export function createAdapters(options: {
     if (status === 401 || status === 403) return new RuntimeFailure("authentication_required", connection.credential.kind === 'worker' ? keylessProvider(connection.credential.provider) ? 'This public MCP server now requires authentication. Its catalog entry must be reviewed before it can connect.' : 'The MCP provider rejected the TraceGrid secret or its permissions.' : "The MCP server rejected the OAuth access token or its permissions. Replace the token in connection settings and check its scopes.", 401);
     return new RuntimeFailure("mcp_error", "The MCP handshake or protocol operation failed. Check the Streamable HTTP endpoint, authentication, and tool support.", 502);
   }
-  /** Opens an MCP session on a checked connection. The caller closes it. */
-  async function openMcp(connection: Connection, signal?: AbortSignal, resolved?: Awaited<ReturnType<CredentialVault['resolve']>>): Promise<McpSession> {
+  /** Opens an MCP session on a checked connection, whose requests may each take `requestMs`. The caller closes it. */
+  async function openMcp(connection: Connection, signal?: AbortSignal, resolved?: Awaited<ReturnType<CredentialVault['resolve']>>, requestMs?: number): Promise<McpSession> {
     const credential = resolved ?? await options.vault.resolve(connection.credential);
-    const network = await transportFor(connection, credential.headers);
+    const network = await transportFor(connection, credential.headers, requestMs);
     const client = new Client({ name: "TraceGrid", version: "1.0.0" }, { capabilities: {} });
     const transport = new StreamableHTTPClientTransport(new URL(connection.endpoint), {
       fetch: network.fetch,
@@ -112,9 +123,9 @@ export function createAdapters(options: {
       throw failure;
     }
   }
-  async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal, operationMs = 30000): Promise<T> {
+  async function withMcp<T>(connection: Connection, operation: (client: Client, secrets: string[]) => Promise<T>, signal?: AbortSignal, operationMs = 30000, requestMs?: number): Promise<T> {
     connection=mcpConnection(connection);
-    const session = await openMcp(connection, signal);
+    const session = await openMcp(connection, signal, undefined, requestMs);
     try {
       return await deadline(operation(session.client, session.secrets), operationMs);
     } catch (error) {
@@ -193,7 +204,6 @@ export function createAdapters(options: {
       const definition = providerDefinition(mcpCatalogProvider(connection) ?? reviewedResearchProvider(connection) ?? '');
       if (definition?.blockedRemoteNames?.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This provider tool is not registered in TraceGrid.', 409);
       if (definition?.blockedArguments?.some(name => Object.hasOwn(args, name))) throw new RuntimeFailure('invalid_arguments', 'This provider argument could redirect the request or its credential and is refused.', 400);
-      const operationMs = reviewedPublicPageRead(connection,tool,args) ? 60000 : 30000;
       // `listed` is the server's current contract, read for this call or once for the step; a stale schema may not silently authorize a
       // changed tool. A step's list also carries the result checks the SDK client applies after reading the list itself.
       const call = async (client: Client, secrets: string[], listed: () => Promise<{ tools: ToolDefinition[]; checks?: ResultChecks }>, progress: SessionProgress = {}): Promise<AdapterResult> => {
@@ -213,7 +223,7 @@ export function createAdapters(options: {
         if (progress.stopped) throw new RuntimeFailure("timeout", "The MCP operation stopped before the tool call was sent.", 504);
         checks?.beforeCall(tool.remoteName);
         progress.sent = true;
-        const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: reviewedPublicPageRead(connection, actual, args) ? 30000 : 15000, signal: permit.signal });
+        const result = await client.callTool({ name: tool.remoteName, arguments: args }, undefined, { timeout: MCP_CALL_MS, signal: permit.signal });
         progress.answered = true;
         checks?.afterCall(tool.remoteName, result as { structuredContent?: unknown; isError?: unknown });
         if (equiblesConnection(connection)) assertEquiblesResult(result);
@@ -222,17 +232,17 @@ export function createAdapters(options: {
         return { data: redactResearchAccountData(connection, result, permit.administrator === true), secretValues: secrets, executedSchemaDigest: actual.schemaDigest, ...(providerAccountTool(actual) ? {administratorOnly:true as const} : {}) };
       };
       const sessions = permit.mcpSessions;
-      if (!sessions) return withMcp(connection, (client, secrets) => call(client, secrets, async () => ({ tools: await discover(client, connection, secrets, permit.signal) })), permit.signal, operationMs);
+      if (!sessions) return withMcp(connection, (client, secrets) => call(client, secrets, async () => ({ tools: await discover(client, connection, secrets, permit.signal) })), permit.signal, MCP_OPERATION_MS, MCP_CALL_MS);
       // Within a step: the connection's tool list is read once, and a session another call finished with is reused.
       const checked = mcpConnection(connection);
       const credential = await options.vault.resolve(checked.credential);
       const key = `${checked.id}\u0000${checked.revision}\u0000${digest(credential.headers)}`;
       const read = async (client: Client, secrets: string[]) => { let last: RawTool[] = []; const tools = await discover(client, connection, secrets, permit.signal, page => { last = page; }); return { tools, checks: resultChecks(last) }; };
       try {
-        return await inSession(sessions, key, () => openMcp(checked, permit.signal, credential), (session, progress) => call(session.client, session.secrets, () =>
+        return await inSession(sessions, key, () => openMcp(checked, permit.signal, credential, MCP_CALL_MS), (session, progress) => call(session.client, session.secrets, () =>
           sessions.tools(key, () => read(session.client, session.secrets))
             // Another call's read failed or was cut off; this call reads the list itself, as it would without the step's sessions.
-            .catch(error => { if (permit.signal.aborted) throw error; return read(session.client, session.secrets); }), progress), operationMs);
+            .catch(error => { if (permit.signal.aborted) throw error; return read(session.client, session.secrets); }), progress), MCP_OPERATION_MS);
       } catch (error) {
         throw mcpFailure(checked, error, permit.signal);
       }

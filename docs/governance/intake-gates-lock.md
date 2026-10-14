@@ -151,6 +151,12 @@ Quintin reported that ingesting `https://www.cbsnews.com/live-updates/trump-iran
 
 **2026-10-10 — Owner approval (exact), Teable source review:** Quintin wrote on 2026-10-10: "Make teable the source review provider. i approve this change." Source review now uses Teable directly. Qolaba is no longer the source-review provider. TubeOn remains the display-only summary for an ingested public link. Intake gates are unchanged. No governed file in this lock was edited, and the SHA-256 values in `tests/tracegrid-intake-gates-lock.test.ts` stay as they are. `lib/tracegrid/intake/ingestion-analysis.ts` and `lib/tracegrid/intake/progressive.ts` were left unchanged so a TubeOn summary cannot become source analysis or a provisional suggestion.
 
+## Owner-reported labeled mission cues — 2026-10-12
+
+Quintin used an Axiom Forge optimized description that states `Mission cues: Who—Ukraine; What—latest news about the war in Ukraine; When—latest, as of today at execution; Where—Ukraine / Global; Why—unknown, not supplied` and the intake showed 1 of 5 cues, When only. The natural-language reader does not treat “Produce an executive briefing …” as an information request, so it never reached those labels and kept only the word “today.”
+
+`quotedQuestionCues` now reads one labeled `Mission cues:` line. Who, What, Where and a coherent When are kept as quotations from that line. A When phrase that is not itself a usable cue still keeps its quoted relative time, such as “today.” A cue that begins with unknown, not supplied, or the same withheld wording stays empty, so Why is not invented. The three-of-five rule, human locks, and the refusal to infer a purpose are unchanged. The `question-cues.ts` hash is updated with this request.
+
 ## Non-goals
 
 The lock does not:

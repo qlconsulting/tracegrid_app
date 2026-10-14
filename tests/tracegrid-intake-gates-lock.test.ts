@@ -12,7 +12,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // explicit owner approval per the same document.
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/human-intent.ts':'917810f1695b93b73b5fdc583397da55e538a091e4aebec3d483cc2de3cc7e15',
-  'lib/tracegrid/intake/question-cues.ts':'2e9b0c4f4ea3d3ff6c2cbdaef65799d5146c628bc743dc9eaf16b8dddddbe554',
+  'lib/tracegrid/intake/question-cues.ts':'56e7fe07125462f864c8015f366ba87d0982d35197bf1b80b0d1f2509457a9b0',
   'lib/tracegrid/intake/readiness.ts':'329ab58b33524ba16ebdd097e9e3f7a24f9b8a71bdcd045596a8fa446557bc2f',
   'lib/tracegrid/intake/progressive.ts':'87afc5ca12d2c15c31d1ba23c363f4c64902e440149901a9086fc044c9abc600',
   'lib/tracegrid/intake/suggestion-labels.ts':'2c32d6a76576bf87e80b3756ed76a90ffd34e0c24cda731152de4c32e9eaef51',

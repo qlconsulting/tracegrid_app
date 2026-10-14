@@ -8,6 +8,12 @@ import { createMissionRunner, driveSteps } from './background-runner';
 import { runtimeCredentialReady } from './tool-exhaustion';
 import { MISSION_RUNNER_PATH, missionRunnerOrigin, runnerSignature } from './runner-auth';
 
+const LOCAL_RUNS = Symbol.for('tracegrid.local-mission-runs');
+/** Missions this server has woken, stepped or driven. The `next dev` sweep continues only these, never a mission started elsewhere. */
+export function localMissionRuns(): Set<string> {
+  const holder = globalThis as typeof globalThis & { [LOCAL_RUNS]?: Set<string> };
+  return holder[LOCAL_RUNS] ??= new Set();
+}
 export const missionRunner = createMissionRunner({ store: durableStore, service: createInteractiveConductor({ store: durableStore, clients: conductorClients, adapters: externalAdapters, credentialReady: runtimeCredentialReady() }), lookupOwner: findEnabledListedUser, lookupOwnerById: findEnabledListedUserById, ready:()=>conductorClients.blockers().length===0 });
 // Cloudflare ends waitUntil work 30 s after a response, mid model call, so there the minute sweep drives steps in connected requests instead.
 export const onCloudflareWorkers = () => typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
@@ -25,11 +31,13 @@ export async function requestMissionDrive(runId: string) {
   if (response.status !== 204) throw new Error('Mission drive was not completed.');
 }
 export async function driveMission(runId: string) {
+  localMissionRuns().add(runId);
   try { await driveSteps(commandId => missionRunner.step(runId, commandId)); }
   catch { console.error('[TraceGrid mission runner] Step needs a saved-status check.'); }
 }
 export async function queueMissionStep(runId: string) {
   if (onCloudflareWorkers()) return;
+  localMissionRuns().add(runId);
   const secret = process.env.TEABLE_APP_TOKEN;
   if (!secret) throw new Error('Mission runner credential is unavailable.');
   const body = JSON.stringify({ action: 'step', runId, commandId: randomUUID() }), timestamp = String(Date.now());
@@ -41,6 +49,7 @@ export async function queueMissionStep(runId: string) {
   if (response.status !== 202) throw new Error('Mission continuation was not acknowledged.');
 }
 export async function continueMission(runId: string, commandId: string) {
+  localMissionRuns().add(runId);
   try { if (await missionRunner.step(runId, commandId)) await queueMissionStep(runId); }
   catch { console.error('[TraceGrid mission runner] Step or handoff needs a saved-status check.'); }
   // The schedule can reclaim an idle step after a lost handoff. Active or uncertain operations stay fenced.

@@ -70,10 +70,11 @@ export function createMissionRunner({ store, service, lookupOwner, lookupOwnerBy
 }) {
   const snapshot = () => withConductorScope<RuntimeState>(scanner, () => withWorkspaceSession<RuntimeState>(null, () => store.conductorSnapshot(scanner)));
   return {
-    async pending() {
+    /** `only` limits the list to these missions: the `next dev` sweep continues only missions its own server has run. */
+    async pending(only?: ReadonlySet<string>) {
       if(!ready())return [];
       const state = await snapshot();
-      return (state.conductorRuns ?? []).filter(record => backgroundEligible(record, state) || preparationEligible(record, state) || discussionReleaseEligible(record, state) || specificationReleaseEligible(record, state))
+      return (state.conductorRuns ?? []).filter(record => (!only || only.has(record.run.id)) && (backgroundEligible(record, state) || preparationEligible(record, state) || discussionReleaseEligible(record, state) || specificationReleaseEligible(record, state)))
         .sort((a, b) => a.run.updatedAt.localeCompare(b.run.updatedAt)).slice(0, 8).map(record => record.run.id);
     },
     async step(id: string, commandId: string) {
