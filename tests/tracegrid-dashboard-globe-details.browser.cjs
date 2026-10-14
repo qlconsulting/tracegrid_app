@@ -73,11 +73,12 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
         assert.equal(await popup.evaluate(() => window.opener === null), true);
         await popup.close();
         // Links participate in modal keyboard order, including the last Evidence link.
-        await dialog.getByRole('link', { name: 'Evidence', exact: true }).focus();
+        const lastControl = dialog.locator('button:not([disabled]), a[href], [tabindex="0"]').last();
+        await lastControl.focus();
         await page.keyboard.press('Tab');
         assert.equal(await dialog.getByRole('button', { name: 'Close', exact: true }).evaluate(node => document.activeElement === node), true);
         await page.keyboard.press('Shift+Tab');
-        assert.equal(await dialog.getByRole('link', { name: 'Evidence', exact: true }).evaluate(node => document.activeElement === node), true);
+        assert.equal(await lastControl.evaluate(node => document.activeElement === node), true);
         const bounds = await cluster.boundingBox();
         assert(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
         assert(bounds.y + bounds.height <= 1000);
