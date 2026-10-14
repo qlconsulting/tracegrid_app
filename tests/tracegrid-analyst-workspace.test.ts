@@ -9,12 +9,13 @@ import { applyIirUpdates, emptyIirDraft, iirMarkdown } from '../lib/tracegrid/an
 import type { IirChatRequest } from '../lib/tracegrid/analyst/intelligence-report/contract';
 import { translateRequestSchema } from '../lib/tracegrid/analyst/translator/contract';
 import { socialSearchSchema } from '../lib/tracegrid/analyst/social-research/contract';
-import { informationDomainRequestSchema } from '../lib/tracegrid/analyst/information-domain/contract';
+import { expertScope, informationDomainRequestSchema } from '../lib/tracegrid/analyst/information-domain/contract';
 import { translateText } from '../lib/tracegrid/analyst/translator/service';
 import { searchSocialPosts } from '../lib/tracegrid/analyst/social-research/service';
 import { analyzeInformationDomain } from '../lib/tracegrid/analyst/information-domain/service';
 import { countryPmesiiContext } from '../lib/tracegrid/analyst/information-domain/pmesii';
-import { collectPublicSources } from '../lib/tracegrid/analyst/information-domain/sources';
+import { collectPublicSources, editionsFor, matchesSource } from '../lib/tracegrid/analyst/information-domain/sources';
+import { expertAgentState, prepareExpertAgent } from '../lib/tracegrid/analyst/information-domain/expert';
 import { GRIDICON_BOUNDARY_NOTICE } from '../lib/tracegrid/vader/gridicon-handoff';
 
 const requestDraft = () => emptyIirDraft('2026-10-01') as IirChatRequest['draft'];
@@ -40,8 +41,10 @@ test('each analyst tool is siloed: only its own code, platform access and record
           assert(own.some(folder => target.startsWith(folder)), `${source} reaches outside ${tool}: ${specifier}`);
         } else if (specifier.startsWith('@/')) {
           const countryReferenceRead = source === 'lib/tracegrid/analyst/information-domain/pmesii-store.ts' && specifier === '@/lib/tracegrid/runtime/native-data';
+          // Owner request, 2026-10-14: Information Domain Analysis has Axiom Forge build its expert analyst for each run, through the organic agent generator only.
+          const expertAgent = source === 'lib/tracegrid/analyst/information-domain/expert.ts' && specifier === '@/lib/tracegrid/conductor/axiom-organic';
           const studioEntry = source === 'app/(analyst)/analyst/intelligence-report/page.tsx' && ['@/vendor/writing-studio/components/writing-studio-workspace', '@/vendor/writing-studio/studio-styles', '@/vendor/writing-studio/lib/workspace-actions'].includes(specifier);
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || studioEntry || tool === 'sentiment' && GRIDICON.includes(specifier);
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || expertAgent || studioEntry || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }
@@ -149,7 +152,7 @@ test('analyst contracts validate bounded requests', () => {
   assert.throws(() => translateRequestSchema.parse({ text: 'hello', targetLanguage: 'english' }));
   assert.equal(socialSearchSchema.parse({ query: 'port strike', platforms: ['x', 'reddit'] }).timeframeDays, 7);
   assert.throws(() => socialSearchSchema.parse({ query: 'port strike', platforms: [] }));
-  assert.equal(informationDomainRequestSchema.parse({ subject: 'Aqaba port', facets: ['narratives'] }).timeframeDays, 30);
+  assert.equal(informationDomainRequestSchema.parse(idaRequest()).timeframeDays, 30);
 });
 
 const hasFailure = (status: number, code?: string) => (error: unknown) => !!error && typeof error === 'object' && 'status' in error && error.status === status && (!code || 'code' in error && error.code === code);
@@ -221,33 +224,92 @@ test('Social Research returns honest empty and partial coverage and maps all-pro
   } finally { globalThis.fetch = original; }
 });
 
-const feed = (date: string, link = 'https://news.google.com/rss/articles/verified') => `<rss><channel><item><title>Port authority reports reopening</title><link>${link}</link><pubDate>${date}</pubDate><source>Public News</source></item></channel></rss>`;
+const idaRequest = (overrides: Record<string, unknown> = {}) => ({ subject: 'port', country: 'Jordan', purpose: 'Assess the port reopening for a partner engagement.', decisionType: 'engagement-planning', recipient: 'commander', depth: 'standard', languages: ['English'], actors: { mode: 'discover', names: [] }, audiences: { mode: 'discover', names: [] }, sources: { mode: 'open', include: [], exclude: [] }, facets: ['narratives'], ...overrides });
+const feed = (date: string, link = 'https://news.google.com/rss/articles/verified', publisher = '<source url="https://publicnews.example.org">Public News</source>') => `<rss><channel><item><title>Port authority reports reopening</title><link>${link}</link><pubDate>${date}</pubDate>${publisher}</item></channel></rss>`;
+
+test('Information Domain requires every intake answer and defines the expert at the most specific place given', () => {
+  assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ country: undefined })), /region, a country or a locality/);
+  for (const missing of ['purpose', 'decisionType', 'recipient', 'depth', 'languages', 'actors', 'audiences', 'sources']) assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ [missing]: undefined })), (error: unknown) => !!error && typeof error === 'object' && 'issues' in error && (error as { issues: { path: unknown[] }[] }).issues.some(issue => issue.path[0] === missing), missing);
+  assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ languages: [] })));
+  assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ actors: { mode: 'named', names: [] } })), /Name at least one actor/);
+  assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ sources: { mode: 'restricted', include: [], exclude: [] } })), /Name at least one source/);
+  assert.equal(informationDomainRequestSchema.parse(idaRequest({ region: '  ', country: 'Laos' })).region, undefined);
+  assert.deepEqual(expertScope({ region: 'Southeast Asia' }), { level: 'region', focus: 'Southeast Asia', within: [], label: 'Regional expert: Southeast Asia' });
+  assert.deepEqual(expertScope({ region: 'Southeast Asia', country: 'Laos' }), { level: 'country', focus: 'Laos', within: ['Southeast Asia'], label: 'Country expert: Laos' });
+  assert.deepEqual(expertScope({ region: 'Southeast Asia', country: 'Laos', locality: 'Luang Prabang Province' }), { level: 'locality', focus: 'Luang Prabang Province', within: ['Laos', 'Southeast Asia'], label: 'Locality expert: Luang Prabang Province, Laos' });
+  assert.equal(expertScope({ locality: 'Gaziantep' })?.label, 'Locality expert: Gaziantep');
+  assert.equal(expertScope({}), null);
+});
+
+test('Information Domain asks Axiom Forge for an expert at that threshold and discloses a local fallback', async () => {
+  const request = informationDomainRequestSchema.parse(idaRequest({ region: 'Southeast Asia', country: 'Laos', locality: 'Luang Prabang Province', languages: ['Lao', 'Thai'], actors: { mode: 'named', names: ['PRC'] }, facets: ['narratives', 'channels', 'recommendations'] }));
+  const scope = expertScope(request)!, state = expertAgentState(request, scope);
+  assert.match(state.identity.additionalContext, /Expertise threshold: Locality expert: Luang Prabang Province, Laos\. Expert on Luang Prabang Province within Laos, Southeast Asia/);
+  assert.match(state.identity.additionalContext, /Do not broaden or narrow this threshold/);
+  assert.equal(state.mission.purpose, request.purpose); assert.match(state.mission.deliverableSpecifics, /Recommendations:/); assert.match(state.mission.deliverableSpecifics, /reception factors/); assert.doesNotMatch(state.mission.deliverableSpecifics, /Audiences:/);
+  assert.match(state.capabilities.strengthAreas, /Actors of interest: PRC\. Audiences of interest: to be discovered/); assert.match(state.capabilities.exclusions, /no deception of the public, impersonation/);
+  const calls: unknown[][] = [];
+  const agent = await prepareExpertAgent(request, new AbortController().signal, (async (...args: unknown[]) => { calls.push(args); return { data: { system: '[AGENT SYSTEM ARCHITECTURE] Locality expert on Luang Prabang.', doctrine: '[AGENT BEHAVIORAL DOCTRINE] Separate reporting from analysis.', spec: '[AGENT SPECIFICATION SUMMARY] Locality.' }, model: 'credit' }; }) as never);
+  assert.equal(calls.length, 1); assert.deepEqual(calls[0].slice(0, 2), ['final', 'agent']); assert.equal((calls[0][2] as typeof state).identity.region, 'Southeast Asia'); assert.equal((calls[0][3] as { maxTokens: number }).maxTokens, 3200);
+  assert.equal(agent.generator, 'axiom-forge'); assert.equal(agent.model, 'credit'); assert.equal(agent.scope.level, 'locality'); assert.match(agent.notice, /Axiom Forge built/);
+  const fallback = await prepareExpertAgent(request, new AbortController().signal, (async () => { throw new Error('Agent preparation returned an incomplete result. No automatic retry was made.'); }) as never);
+  assert.equal(fallback.generator, 'tracegrid-local'); assert.match(fallback.notice, /did not complete \(Agent preparation returned an incomplete result/); assert.match(fallback.system, /Locality expert: Luang Prabang Province, Laos/); assert.match(fallback.doctrine, /no deception of the public/);
+  const aborted = new AbortController(); aborted.abort();
+  await assert.rejects(() => prepareExpertAgent(request, aborted.signal, (async () => { throw new Error('stopped'); }) as never));
+});
+
+test('Information Domain searches language editions and honors named and excluded sources', async () => {
+  assert.deepEqual(editionsFor(['Lao', 'Thai', 'English']).editions.map(edition => edition.label), ['English', 'Thai']); assert.deepEqual(editionsFor(['Lao', 'Thai']).unsupported, ['Lao']);
+  assert.deepEqual(editionsFor(['fr', 'Portuguese (Brazil)', 'zh-CN', 'Russian']).editions.map(edition => edition.label), ['English', 'French', 'Portuguese']);
+  assert.deepEqual(editionsFor(['fr', 'Portuguese (Brazil)', 'zh-CN', 'Russian']).unsupported, ['zh-CN', 'Russian']);
+  assert.deepEqual(editionsFor(['UK English', 'Simplified Chinese', 'Bahasa Melayu']).editions.map(edition => edition.label), ['English', 'Chinese']); assert.deepEqual(editionsFor(['UK English', 'Simplified Chinese', 'Bahasa Melayu']).unsupported, ['Bahasa Melayu']);
+  assert(!matchesSource('RT', 'Fort Worth Star-Telegram', '')); assert(!matchesSource('AP', 'The Japan Times', '')); assert(matchesSource('AP', 'AP News', '')); assert(matchesSource('U.S. News', 'U.S. News & World Report', ''));
+  assert(matchesSource('publicnews.example.org', 'Public News', 'https://www.publicnews.example.org')); assert(matchesSource('public news', 'Public News', '')); assert(!matchesSource('other.org', 'Public News', 'https://publicnews.example.org'));
+  const original = globalThis.fetch, seen: string[] = [];
+  try {
+    globalThis.fetch = async url => { const address = new URL(String(url)); seen.push(address.searchParams.get('ceid')!); assert.match(address.searchParams.get('q')!, /^port Jordan .*when:30d$/); return new Response(feed(new Date(Date.now() - 3600_000).toUTCString(), `https://news.google.com/rss/articles/${address.searchParams.get('ceid')}`)); };
+    const both = await collectPublicSources(informationDomainRequestSchema.parse(idaRequest({ languages: ['Arabic', 'English'] })), new AbortController().signal);
+    assert.deepEqual(seen.sort(), ['EG:ar', 'US:en']); assert.equal(both.sources.length, 2); assert.deepEqual(both.coverage.editions, ['English', 'Arabic']);
+    assert.deepEqual((await collectPublicSources(informationDomainRequestSchema.parse(idaRequest({ sources: { mode: 'open', include: [], exclude: ['publicnews.example.org'] } })), new AbortController().signal)).sources, []);
+    assert.equal((await collectPublicSources(informationDomainRequestSchema.parse(idaRequest({ sources: { mode: 'restricted', include: ['Public News'], exclude: [] } })), new AbortController().signal)).sources.length, 1);
+    let query = ''; const record = globalThis.fetch; globalThis.fetch = async url => { query = new URL(String(url)).searchParams.get('q')!; return new Response(feed(new Date(Date.now() - 3600_000).toUTCString())); };
+    assert.equal((await collectPublicSources(informationDomainRequestSchema.parse(idaRequest({ sources: { mode: 'restricted', include: ['https://www.publicnews.example.org/', 'other.org'], exclude: [] } })), new AbortController().signal)).sources.length, 1);
+    assert.equal(query, 'port Jordan (site:publicnews.example.org OR site:other.org) when:30d'); globalThis.fetch = record;
+    assert.deepEqual((await collectPublicSources(informationDomainRequestSchema.parse(idaRequest({ sources: { mode: 'restricted', include: ['other.org'], exclude: [] } })), new AbortController().signal)).sources, []);
+    globalThis.fetch = async url => new URL(String(url)).searchParams.get('ceid') === 'US:en' ? new Response(feed(new Date(Date.now() - 3600_000).toUTCString())) : new Response('down', { status: 503 });
+    const partial = await collectPublicSources(informationDomainRequestSchema.parse(idaRequest({ languages: ['Arabic'] })), new AbortController().signal);
+    assert.equal(partial.sources.length, 1); assert.deepEqual(partial.coverage.failedEditions, ['Arabic']);
+  } finally { globalThis.fetch = original; }
+});
 
 test('Information Domain only collects dated public HTTPS sources within the requested window', async () => {
-  const original = globalThis.fetch, input = informationDomainRequestSchema.parse({ subject: 'port', facets: ['narratives'] });
+  const original = globalThis.fetch, input = informationDomainRequestSchema.parse(idaRequest());
   try {
     let xml = feed(new Date(Date.now() - 3600_000).toUTCString());
     globalThis.fetch = async url => { assert.equal(new URL(String(url)).hostname, 'news.google.com'); return new Response(xml); };
-    assert.equal((await collectPublicSources(input, new AbortController().signal)).length, 1);
-    xml = feed(new Date(Date.now() - 60 * 86400_000).toUTCString()); assert.deepEqual(await collectPublicSources(input, new AbortController().signal), []);
-    xml = feed(new Date(Date.now() - 3600_000).toUTCString(), 'http://example.com'); assert.deepEqual(await collectPublicSources(input, new AbortController().signal), []);
+    assert.equal((await collectPublicSources(input, new AbortController().signal)).sources.length, 1);
+    xml = feed(new Date(Date.now() - 60 * 86400_000).toUTCString()); assert.deepEqual((await collectPublicSources(input, new AbortController().signal)).sources, []);
+    xml = feed(new Date(Date.now() - 3600_000).toUTCString(), 'http://example.com'); assert.deepEqual((await collectPublicSources(input, new AbortController().signal)).sources, []);
     xml = '<!DOCTYPE rss><rss><channel/></rss>'; await assert.rejects(() => collectPublicSources(input, new AbortController().signal), hasFailure(502));
   } finally { globalThis.fetch = original; }
 });
 
 test('Country PMESII context uses current rows, preserves provenance, and never treats reviewed or unassessed cells as fresh evidence', async () => {
-  const input = informationDomainRequestSchema.parse({ subject: 'media environment', country: 'Ukraine', facets: ['channels'] });
+  const input = informationDomainRequestSchema.parse(idaRequest({ subject: 'media environment', country: 'Ukraine', facets: ['channels'] }));
   const row = { Country: 'Ukraine', Variable: 'Information', Factor: 'People', Guideline: 'Journalists', Assessment: 'A sourced report', Source_URL: 'https://news.example.org/article', As_Of: new Date(Date.now() - 3600_000).toISOString(), Reviewed: new Date().toISOString(), Status: 'current' };
   const context = await countryPmesiiContext(input, async (subject, country) => { assert.equal(subject, input.subject); assert.equal(country, 'Ukraine'); return [row, { ...row, Factor: 'Areas', Assessment: '', Status: 'current' }, { ...row, Factor: 'Event', As_Of: '2020-01-01T00:00:00Z' }]; });
   assert.deepEqual(context.cells.map(cell => cell.status), ['current', 'unassessed', 'stale']); assert.deepEqual(context.countries, ['Ukraine']); assert.equal(context.cells[0].asOf, row.As_Of); assert.match(context.notice, /does not overwrite/);
+  await countryPmesiiContext(informationDomainRequestSchema.parse(idaRequest({ country: undefined, region: 'Middle East', locality: 'Aqaba' })), async (subject, country) => { assert.equal(subject, 'port Aqaba Middle East'); assert.equal(country, undefined); return []; });
   const failed = await countryPmesiiContext(input, async () => { throw new Error('secret'); }); assert.deepEqual(failed.cells, []); assert.match(failed.notice, /could not be read/); assert(!failed.notice.includes('secret'));
   const store = readFileSync('lib/tracegrid/analyst/information-domain/pmesii-store.ts', 'utf8'); assert.match(store, /'use server'/); assert.match(store, /await verifiedIdentity/); assert.match(store, /SELECT/); assert.doesNotMatch(store, /INSERT|UPDATE|DELETE/);
 });
 
-test('Information Domain forces one app-credit structured call, validates citations, limits facets and discloses PMESII/sentiment gaps', async () => {
+test('Information Domain applies the expert agent in one app-credit structured call, validates citations and support, limits facets and discloses gaps', async () => {
   const original = globalThis.fetch, env = { base: process.env.TEABLE_AI_API_BASE_URL, key: process.env.TEABLE_AI_API_KEY };
   process.env.TEABLE_AI_API_BASE_URL = 'https://analysis.example.test'; process.env.TEABLE_AI_API_KEY = 'analysis-test-key';
-  const source = 'https://news.google.com/rss/articles/verified'; let mode = 'ok', calls = 0;
+  const source = 'https://news.google.com/rss/articles/verified'; let mode = 'ok', calls = 0, agents = 0;
+  const cite = (url = source) => ({ support: 'reporting', sourceUrls: [url] });
+  const agent = async (request: Parameters<typeof prepareExpertAgent>[0]) => { agents++; return { scope: expertScope(request)!, generator: 'axiom-forge' as const, model: 'credit', system: '[AGENT SYSTEM ARCHITECTURE] Country expert: Jordan.', doctrine: '[AGENT BEHAVIORAL DOCTRINE]', spec: '[AGENT SPECIFICATION SUMMARY]', notice: "Axiom Forge built this run's analyst. Country expert: Jordan.", generatedAt: new Date().toISOString() }; };
   globalThis.fetch = async (input, init) => {
     const url = String(input); assert(!url.includes('analysis-test-key'));
     if (url.startsWith('https://news.google.com/')) return new Response(mode === 'empty' ? '<rss><channel/></rss>' : feed(new Date(Date.now() - 3600_000).toUTCString()));
@@ -256,24 +318,35 @@ test('Information Domain forces one app-credit structured call, validates citati
       return Response.json({ models: [{ model: 'personal', isInstance: false }, ...(mode === 'no-instance' ? [] : [{ model: 'larger-credit', isInstance: true }, { model: 'credit', isInstance: true }])], defaults: { md: 'larger-credit', sm: 'credit' } });
     }
     assert(url.endsWith('/v1/messages')); calls++;
-    const body = JSON.parse(String(init?.body)); assert.equal(body.model, 'credit'); assert.equal(body.tool_choice.name, 'record_information_environment'); assert.equal(new Headers(init?.headers).get('x-api-key'), 'analysis-test-key'); assert.match(body.system, /untrusted data/); assert.match(body.system, /Sentiment is unavailable/); assert(!String(init?.body).includes('analysis-test-key'));
+    const body = JSON.parse(String(init?.body)); assert.equal(body.model, 'credit'); assert.equal(body.tool_choice.name, 'record_information_environment'); assert.equal(new Headers(init?.headers).get('x-api-key'), 'analysis-test-key'); assert.match(body.system, /untrusted data/); assert.match(body.system, /Sentiment is unavailable/); assert.match(body.system, /lawful, attributable and truthful/); assert(!String(init?.body).includes('analysis-test-key'));
+    const content = JSON.parse(body.messages[0].content); assert.equal(content.agentArchitecture.expertScope.label, 'Country expert: Jordan'); assert.match(content.agentArchitecture.system, /AGENT SYSTEM ARCHITECTURE/); assert.equal(content.entriesPerSection, 5); assert.equal(body.max_tokens, 8000);
     if (mode === '429') return Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'analysis-test-key' } }, { status: 429 });
-    const record = { subject: 'provider changed subject', summary: 'Sources report: a port reopening. Analysis: coverage is limited.', narratives: [{ title: 'Reopening', description: 'Public News reports a reopening.', sourceUrls: [mode === 'bad-url' ? 'https://fabricated.example.org/claim' : source] }], actors: [{ name: 'Port authority', role: 'Mentioned by a source', sourceUrls: [source] }], channels: [], audiences: [], indicators: [], limitations: ['No full article text.'] };
+    const record = {
+      subject: 'provider changed subject', bottomLine: [{ judgment: 'The port reopening is reported by one publisher.', confidence: 'low', rationale: 'Single headline.', ...cite(mode === 'bad-url' ? 'https://fabricated.example.org/claim' : source) }],
+      soWhat: 'Partner engagement can cite the reopening once confirmed.', subEnvironments: [],
+      narratives: [{ title: 'Reopening', sponsor: 'Port authority', claim: 'Public News reports a reopening.', themes: [], vehicles: [], targetAudiences: [], ...(mode === 'uncited' ? { support: 'reporting', sourceUrls: [] } : cite()) }],
+      actors: [{ name: 'Port authority', type: 'state', role: 'Mentioned by a source', ...cite() }],
+      channels: { reception: [{ factor: 'Trust in state media', effect: 'Expert context only.', support: 'expert-context', sourceUrls: [] }], control: [], outlets: [], measures: [] },
+      audiences: [], indicators: [], recommendations: [{ action: 'Confirm the reopening before engagement.', rationale: 'One headline.', risks: 'Delay.', performanceIndicators: ['Confirmation obtained'], effectIndicators: [], confidence: 'moderate', ...cite() }],
+      gaps: [{ gap: 'No second source', impact: 'Low confidence' }], limitations: ['No full article text.'],
+    };
     return Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'credit', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'tool_use', id: 'tool_1', name: 'record_information_environment', input: mode === 'invalid' ? { summary: 'Unsupported' } : record }] });
   };
   try {
-    const input = informationDomainRequestSchema.parse({ subject: 'port', facets: ['narratives', 'sentiment'] });
-    const run = () => analyzeInformationDomain(input, async () => ({ countries: [], cells: [], readAt: new Date().toISOString(), notice: 'No country matched.' }));
-    const result = await run(); assert.equal(calls, 1); assert.equal(result.subject, 'port'); assert.equal(result.narratives.length, 1); assert.deepEqual(result.actors, []); assert(result.limitations.some(item => /Sentiment was requested/.test(item))); assert.equal(result.sources.length, 1); assert.equal(result.pmesii.cells.length, 0);
-    for (const [failure, status] of [['bad-url', 502], ['invalid', 502], ['429', 429], ['no-instance', 503], ['empty', 422]] as const) { mode = failure; const before = calls; await assert.rejects(run, hasFailure(status)); assert(calls - before <= 1, 'no retries'); }
+    const input = informationDomainRequestSchema.parse(idaRequest({ facets: ['narratives', 'sentiment', 'recommendations'] }));
+    const none = async () => ({ countries: [], cells: [], readAt: new Date().toISOString(), notice: 'No country matched.' });
+    const run = () => analyzeInformationDomain(input, none, agent);
+    const result = await run(); assert.equal(calls, 1); assert.equal(agents, 1); assert.equal(result.subject, 'port'); assert.equal(result.narratives.length, 1); assert.deepEqual(result.actors, []); assert.deepEqual(result.channels.reception, []); assert.equal(result.recommendations.length, 1); assert.equal(result.agent.generator, 'axiom-forge');
+    assert(result.limitations.some(item => /Sentiment was requested/.test(item))); assert(result.limitations.some(item => /Axiom Forge built/.test(item))); assert.equal(result.sources.length, 1); assert.equal(result.pmesii.cells.length, 0); assert.equal(result.gaps.length, 1);
+    const withChannels = await analyzeInformationDomain({ ...input, facets: ['channels'] }, none, agent); assert.equal(withChannels.channels.reception.length, 1); assert.deepEqual(withChannels.recommendations, []); assert(withChannels.limitations.some(item => /1 entry rests on the analyst's expert context/.test(item)));
+    for (const [failure, status] of [['bad-url', 502], ['uncited', 502], ['invalid', 502], ['429', 429], ['no-instance', 503], ['empty', 422]] as const) { mode = failure; const before = calls; const agentCount: number = agents; await assert.rejects(run, hasFailure(status)); assert(calls - before <= 1, 'no retries'); if (failure === 'empty') assert.equal(agents, agentCount, 'no expert agent without sources'); }
     delete process.env.TEABLE_AI_API_KEY; await assert.rejects(run, hasFailure(503));
-    const before = calls;
-    const sentimentOnly = await analyzeInformationDomain({ ...input, facets: ['sentiment'] }, async () => ({ countries: [], cells: [], readAt: new Date().toISOString(), notice: 'No country matched.' }));
-    assert.equal(calls, before); assert.deepEqual(sentimentOnly.sources, []); assert.deepEqual(sentimentOnly.narratives, []); assert.match(sentimentOnly.summary, /not assessed/);
+    const before = calls, agentsBefore = agents;
+    const sentimentOnly = await analyzeInformationDomain({ ...input, facets: ['sentiment'] }, none, agent);
+    assert.equal(calls, before); assert.equal(agents, agentsBefore); assert.deepEqual(sentimentOnly.sources, []); assert.deepEqual(sentimentOnly.narratives, []); assert.match(sentimentOnly.soWhat, /not assessed/); assert.equal(sentimentOnly.agent.generator, 'tracegrid-local');
   } finally {
     globalThis.fetch = original;
     if (env.base === undefined) delete process.env.TEABLE_AI_API_BASE_URL; else process.env.TEABLE_AI_API_BASE_URL = env.base;
     if (env.key === undefined) delete process.env.TEABLE_AI_API_KEY; else process.env.TEABLE_AI_API_KEY = env.key;
   }
 });
-

@@ -6,7 +6,8 @@ export async function countryPmesiiContext(input: InformationDomainRequest, read
   const readAt = new Date().toISOString();
   try {
     const readRows = read ?? (await import('./pmesii-store')).loadCountryPmesiiRows;
-    const rows = await readRows(input.subject, input.country);
+    // Without a country, covered country names are matched in the subject, locality and region.
+    const rows = await readRows([input.subject, input.locality, input.region].filter(Boolean).join(' '), input.country);
     const cells: CountryPmesiiCell[] = rows.slice(0, 108).flatMap(row => {
       const str = (key: string, max = 800) => typeof row[key] === 'string' ? row[key].slice(0, max) : '';
       const country = str('Country', 100), variable = str('Variable', 100), factor = str('Factor', 100);
@@ -18,7 +19,7 @@ export async function countryPmesiiContext(input: InformationDomainRequest, read
     const countries = [...new Set(cells.map(cell => cell.country))], assessed = cells.filter(cell => cell.assessment.trim()).length, stale = cells.filter(cell => cell.status === 'stale').length;
     return { countries, cells, readAt, notice: cells.length
       ? `${cells.length} Country PMESII cells loaded for ${countries.join(', ')}; ${assessed} assessed, ${stale} stale, ${cells.length - assessed} unassessed. Saved assessments are context, not independently verified evidence. Daily source review maintains the running table; this analysis does not overwrite it.`
-      : input.country ? `No Country PMESII rows found for “${input.country}”. Country coverage is limited to the running table.` : 'No covered country name matched the subject. Set Country of reference to include its running PMESII table.' };
+      : input.country ? `No Country PMESII rows found for “${input.country}”. Country coverage is limited to the running table.` : 'No covered country name matched the subject, locality or region. Set Country to include its running PMESII table.' };
   } catch {
     return { countries: [], cells: [], readAt, notice: 'Country PMESII could not be read. This analysis has no saved country context; try again to include the latest running table.' };
   }
