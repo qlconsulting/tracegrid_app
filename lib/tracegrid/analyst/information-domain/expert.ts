@@ -1,0 +1,108 @@
+import 'server-only';
+import { z } from 'zod';
+import { runOrganicAxiom } from '@/lib/tracegrid/conductor/axiom-organic';
+import { withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
+import { DECISION_TYPES, DEPTHS, RECIPIENTS, expertScope, type ExpertAgent, type ExpertScope, type InformationDomainRequest, type InformationFacet } from './contract';
+
+export const EXPERT_AGENT_TIMEOUT_MS = 75_000;
+export const EXPERT_AGENT_MAX_TOKENS = 3200;
+export const LOCAL_EXPERT_MODEL = 'tracegrid-information-domain-local/1';
+const ARTIFACT_MAX = 12_000;
+
+const FACET_SECTIONS: Record<InformationFacet, string> = {
+  narratives: 'Narratives: sponsor, master claim, themes, vehicles, target audiences and the counter-narratives already in circulation',
+  actors: 'Actors: state and institutional actors (mandate, reporting line, authorities, oversight, record) and non-state actors, influencers and key communicators',
+  channels: 'Channels: reception factors (culture, worldview, religion, symbols, trust), control and access (ownership, state control, legal regime, privileged foreign access), outlet cards and dated reach measures',
+  audiences: 'Audiences: defining traits, size, access (channels, devices, languages), attitudes, grievances, susceptibility, vulnerabilities and influencers',
+  sentiment: 'Sentiment: not assessed in this workspace; state the gap',
+  'information-integrity': 'Information integrity: evidence of coordinated or inauthentic activity, with the cautions that amplification alone is not attribution and coherence is not proof of coordination',
+  recommendations: 'Recommendations: actions that answer the stated purpose, each with rationale, audience, channel, risks, performance and effect indicators kept separate, and confidence',
+};
+const METHOD = 'Apply U.S. joint and Army information-environment analysis: define the information environment (physical, informational and cognitive dimensions) and its sub-environments; describe its effects through terrain and infrastructure, populace, societal structures, government and civilian communications, media and third parties; evaluate how threat and foreign actors collect, protect and project information; and close with the "so what" for the requester. Separate what sources report from analysis, separate facts from assumptions, state confidence and its basis, consider alternative explanations, and do not mirror-image.';
+const GUARDRAILS = 'Use only the supplied collected sources as reporting. Label regional knowledge as expert context. Never invent sources, figures, quotations or reach. Recommendations are lawful, attributable and truthful: no deception of the public, impersonation, fabricated personas, harassment or targeting of private individuals.';
+
+function geography(scope: ExpertScope) {
+  const within = scope.within.length ? ` within ${scope.within.join(', ')}` : '';
+  const levels: Record<ExpertScope['level'], string> = {
+    locality: `Expert on ${scope.focus}${within}: its local communities, languages and dialects, local outlets, community and religious leaders, local grievances and how information reaches people there. Broader national and regional knowledge is context only.`,
+    country: `Country expert on ${scope.focus}${within}: its national institutions, media system, platforms, languages, ethnic and religious groups, political actors and foreign influence. Account for differences between its regions without narrowing to one.`,
+    region: `Regional expert on ${scope.focus}: the countries in it, cross-border media and diasporas, regional powers and their influence. Account for differences between countries; do not assume one language, culture or jurisdiction for the whole region.`,
+  };
+  return `Expertise threshold: ${scope.label}. ${levels[scope.level]} Do not broaden or narrow this threshold.`;
+}
+
+const list = (values: string[]) => values.length ? values.join(', ') : 'none named';
+const interest = (value: InformationDomainRequest['actors']) => value.mode === 'discover' ? 'to be discovered from the collected reporting' : list(value.names);
+
+/** The Axiom Forge agent architecture state for one run, built only from the analyst's request. */
+export function expertAgentState(request: InformationDomainRequest, scope: ExpertScope) {
+  const sections = request.facets.map(facet => FACET_SECTIONS[facet]);
+  const depth = { brief: 'Standard', standard: 'Deep (Thorough analysis)', full: 'Exhaustive (Maximum rigor)' }[request.depth];
+  const sourcePolicy = request.sources.mode === 'restricted' ? `Only these sources: ${list(request.sources.include)}` : 'Open coverage of the public news index';
+  const exclusions = request.sources.exclude.length ? `; excluded: ${list(request.sources.exclude)}` : '';
+  return {
+    identity: {
+      role: 'Information Environment Analyst', seniority: 'World-class expert', domain: 'Information environment and information operations analysis',
+      archetype: 'Intelligence Analyst', authorityLevel: 'Advisory', riskProfile: 'Conservative',
+      operationalAuthority: 'Open-source analysis under U.S. joint and Army information doctrine (JP 3-04, ADP 3-13, ATP 3-13.1, ATP 2-01.3)',
+      region: request.region ?? '', country: request.country ?? '', targetAudience: RECIPIENTS[request.recipient], operationalContext: DECISION_TYPES[request.decisionType],
+      additionalContext: `${geography(scope)} Reads: ${list(request.languages)}.${request.locality ? ` Locality: ${request.locality}.` : ''}`,
+    },
+    mission: {
+      domainOfOperation: 'Information', departmentParent: '', supportedEchelon: RECIPIENTS[request.recipient], missionFunction: 'Intelligence',
+      purpose: request.purpose,
+      primaryObjective: `Analyze the information environment around "${request.subject}" for ${scope.focus} over the past ${request.timeframeDays} days, answering the stated purpose.`,
+      deliverableType: 'Information Domain Analysis',
+      deliverableSpecifics: `Bottom line with confidence, the "so what", sub-environments, then: ${sections.join('; ')}; intelligence gaps; limitations.`,
+      additionalContext: `Decision supported: ${DECISION_TYPES[request.decisionType]}. Depth: ${DEPTHS[request.depth]}.`,
+    },
+    capabilities: {
+      core: ['Research', 'Strategic Analysis', 'Systems Thinking', 'Risk Assessment', 'Communication'],
+      secondary: ['Technical Writing', 'Quality Assurance'],
+      exclusions: GUARDRAILS,
+      strengthAreas: `${scope.label}. Actors of interest: ${interest(request.actors)}. Audiences of interest: ${interest(request.audiences)}.`,
+      additionalContext: METHOD,
+    },
+    reasoning: { style: 'Analytical', depth, justificationLevel: 'Comprehensive with citations', reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: 'State assumptions and the information that would change each judgment.' },
+    collaboration: { workingMode: 'Independent', collaborationRole: 'Analyst', teamCommunicationStyle: 'Bottom line up front', additionalContext: '' },
+    doctrine: { executionStyle: 'Methodical', constraintHandling: 'Strictly enforce', ambiguityResponse: 'Provide multiple options', errorTolerance: 'Low', escalationBehavior: 'Notify and recommend', assumptionPolicy: 'State explicitly', additionalContext: METHOD },
+    context: { scenario: request.purpose, inScope: `${request.subject}; ${scope.label}; past ${request.timeframeDays} days`, outScope: 'Private channels, collection outside the supplied sources, and areas outside the expertise threshold except as context', constraints: `${sourcePolicy}${exclusions}. ${GUARDRAILS}` },
+    references: { materials: 'JP 3-04 Information in Joint Operations; ADP 3-13 Information; ATP 3-13.1 The Conduct of Information Operations; ATP 2-01.3 Intelligence Preparation of the Battlefield', urls: '', keep: 'Source attribution, dates, confidence', avoid: 'Unsupported claims, generic regional filler' },
+    style: { tone: 'Professional', voice: 'Analytical', rhythm: 'Concise', formality: 'Formal', avoidWords: '' },
+    output: { generate: ['system', 'doctrine', 'spec'], structure: 'Axiom Forge agent system architecture, behavioral doctrine and specification summary', length: 'Target at most 700 tokens per artifact and return all three fields as complete JSON. Keep the expertise threshold, purpose, guardrails and section list exactly.' },
+  };
+}
+
+const block = (...lines: string[]) => lines.filter(line => line !== undefined).join('\n');
+/** The same layered architecture, built without a model when Axiom Forge does not complete. */
+export function localExpertArtifacts(request: InformationDomainRequest, scope: ExpertScope) {
+  const state = expertAgentState(request, scope);
+  return {
+    system: block('[AGENT SYSTEM ARCHITECTURE]', '', '[LAYER 1: CORE IDENTITY]', `Agent Role: ${state.identity.role}`, `Expertise Level: ${state.identity.seniority}`, `Domain: ${state.identity.domain}`, state.identity.additionalContext, '',
+      '[LAYER 2: MISSION DIRECTIVE]', `Purpose: ${request.purpose}`, `Primary Objective: ${state.mission.primaryObjective}`, `Recipient: ${state.identity.targetAudience}`, `Decision supported: ${state.identity.operationalContext}`, '',
+      '[LAYER 3: SCOPE AND SOURCES]', `In scope: ${state.context.inScope}`, `Sources: ${state.context.constraints}`, '',
+      '[LAYER 4: OUTPUT CONTRACT]', state.mission.deliverableSpecifics),
+    doctrine: block('[AGENT BEHAVIORAL DOCTRINE]', '', '[SECTION 1: METHOD]', METHOD, '', '[SECTION 2: EVIDENCE DISCIPLINE]', GUARDRAILS, '', '[SECTION 3: OPERATIONAL DOCTRINE]', 'Execution Style: Methodical', 'Assumption Policy: State explicitly', 'Ambiguity: Provide multiple options with the evidence for each'),
+    spec: block('[AGENT SPECIFICATION SUMMARY]', '', `Agent Type: ${state.identity.role}`, `Expertise: ${scope.label}`, `Languages: ${list(request.languages)}`, `Actors of interest: ${interest(request.actors)}`, `Audiences of interest: ${interest(request.audiences)}`, `Depth: ${DEPTHS[request.depth]}`),
+  };
+}
+
+const artifactsSchema = z.object({ data: z.object({ system: z.string().trim().min(40), doctrine: z.string().trim().min(40), spec: z.string().trim().min(20) }).passthrough(), model: z.string().min(1) }).passthrough();
+type Generate = typeof runOrganicAxiom;
+
+/** Axiom Forge builds this run's expert analyst from the analyst's request. Its output is guidance for the analysis, never evidence. */
+export async function prepareExpertAgent(request: InformationDomainRequest, signal: AbortSignal, generate: Generate = runOrganicAxiom): Promise<ExpertAgent> {
+  const scope = expertScope(request);
+  if (!scope) throw new Error('A region, country or locality is required.');
+  const generatedAt = new Date().toISOString();
+  try {
+    const state = expertAgentState(request, scope);
+    const raw = await withApiCoordination('tracegrid-intelligence', 'information-domain-agent', () => generate('final', 'agent', state, { signal, timeoutMs: EXPERT_AGENT_TIMEOUT_MS, maxTokens: EXPERT_AGENT_MAX_TOKENS }), { signal });
+    const { data, model } = artifactsSchema.parse(raw);
+    return { scope, generator: 'axiom-forge', model, system: data.system.slice(0, ARTIFACT_MAX), doctrine: data.doctrine.slice(0, ARTIFACT_MAX), spec: data.spec.slice(0, ARTIFACT_MAX), generatedAt, notice: `Axiom Forge built this run's analyst. ${scope.label}.` };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    const reason = error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' && /deadline|incomplete|not configured|rejected|failed|oversized/i.test(error.message) ? ` (${error.message.replace(/\s+/g, ' ').slice(0, 160)})` : '';
+    return { scope, generator: 'tracegrid-local', model: LOCAL_EXPERT_MODEL, ...localExpertArtifacts(request, scope), generatedAt, notice: `Axiom Forge did not complete${reason}. TraceGrid built the specification from your inputs without a model. ${scope.label}.` };
+  }
+}

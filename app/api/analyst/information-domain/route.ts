@@ -19,7 +19,7 @@ export const POST = withIdentityScope(async (request: Request) => {
     requireAccount(actor);
     assertSameOriginBrowserRequest(request);
     const body = await request.text();
-    if (body.length > 8_000) throw new RuntimeFailure('invalid_arguments', 'This request is too large.', 413);
+    if (body.length > 16_000) throw new RuntimeFailure('invalid_arguments', 'This request is too large.', 413);
     const input = informationDomainRequestSchema.parse(JSON.parse(body));
     return Response.json(await analyzeInformationDomain(input), { headers });
   } catch (error) {
