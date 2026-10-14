@@ -1,19 +1,25 @@
 'use client';
 
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { ExternalLink, Loader2, Radio } from 'lucide-react';
-import { DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_RULES, INFORMATION_FACETS, RECIPIENTS, expertScope, type InformationDomainResult, type InformationFacet } from '@/lib/tracegrid/analyst/information-domain/contract';
+import { CONDUITS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_RULES, INFORMATION_FACETS, RECIPIENTS, expertScope, type InformationDomainResult, type InformationFacet } from '@/lib/tracegrid/analyst/information-domain/contract';
 
 const FACET_LABELS: Record<InformationFacet, string> = { narratives: 'Narratives', actors: 'Actors', channels: 'Channels', audiences: 'Audiences', sentiment: 'Sentiment', 'information-integrity': 'Information integrity', recommendations: 'Recommendations' };
+const OUTCOMES = { collected: 'Collected', empty: 'Answered, nothing usable', failed: 'Failed', 'timed-out': 'No confirmed answer in time', 'not-configured': 'No credential, not sent', 'not-sent': 'Not sent (window closed)' } as const;
 const TIMEFRAMES = [[7, 'Past week'], [30, 'Past 30 days'], [90, 'Past 90 days'], [365, 'Past year']] as const;
 const input = 'mt-2 w-full rounded-xl border border-slate-700/60 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-400/50';
 const select = 'mt-2 block w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200';
 const heading = 'text-xs font-semibold uppercase tracking-wider text-violet-200';
 const split = (value: string) => value.split(/[,;\n]/).map(item => item.trim()).filter(Boolean).slice(0, 12);
 
-type Support = { support: 'reporting' | 'expert-context'; sourceUrls: string[] };
-const Sources = ({ urls }: { urls: string[] }) => urls.length ? <span className="ml-1 inline-flex flex-wrap gap-1">{urls.map((url, index) => <a key={`${index}-${url}`} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-violet-300 hover:underline">[{index + 1}]<ExternalLink className="h-3 w-3" /></a>)}</span> : null;
-const Basis = ({ item }: { item: Support }) => <>{item.support === 'expert-context' && <span className="ml-1 rounded border border-amber-400/30 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-200">Expert context</span>}<Sources urls={item.sourceUrls} /></>;
+type Support = { support?: 'reporting' | 'expert-context'; sourceUrls?: string[] };
+/** Citation labels match the ids in the collected-sources list (S1, S2 …). */
+const SourceIds = createContext<ReadonlyMap<string, string>>(new Map());
+function Sources({ urls }: { urls: string[] }) {
+  const ids = useContext(SourceIds);
+  return urls.length ? <span className="ml-1 inline-flex flex-wrap gap-1">{urls.map((url, index) => <a key={`${index}-${url}`} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-violet-300 hover:underline">[{ids.get(url) ?? index + 1}]<ExternalLink className="h-3 w-3" /></a>)}</span> : null;
+}
+const Basis = ({ item }: { item: Support }) => <>{item.support === 'expert-context' && <span className="ml-1 rounded border border-amber-400/30 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-200">Expert context</span>}<Sources urls={item.sourceUrls ?? []} /></>;
 const Confidence = ({ level }: { level: string }) => <span className="ml-1 rounded border border-violet-400/30 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-200">{level} confidence</span>;
 const Section = ({ title, show, children }: { title: string; show: boolean; children: ReactNode }) => show ? <div><h3 className={heading}>{title}</h3><div className="mt-2">{children}</div></div> : null;
 const Detail = ({ label, value }: { label: string; value?: string | string[] }) => {
@@ -61,11 +67,11 @@ export function InformationDomain() {
   const missing = [
     subject.trim().length < 2 && 'a subject',
     !scope && 'a region, country or locality',
+    !!locality.trim() && !country.trim() && 'the country the locality is in',
     [region, country, locality].some(value => value.trim().length === 1) && 'place names of at least two characters',
     split(languages).some(value => value.length < 2 || value.length > 60) && 'languages of 2 to 60 characters',
     [actorNames, audienceNames, include, exclude].some(value => split(value).some(name => name.length > 160)) && 'names of at most 160 characters',
     purpose.trim().length < 10 && 'the purpose and desired output',
-    !split(languages).length && 'at least one language',
     actorMode === 'named' && !split(actorNames).length && 'the actors of interest',
     audienceMode === 'named' && !split(audienceNames).length && 'the audiences of interest',
     sourceMode === 'restricted' && !split(include).length && 'the sources to use',
@@ -95,6 +101,7 @@ export function InformationDomain() {
   }
 
   const channels = result?.channels;
+  const sourceIds = useMemo(() => new Map((result?.sources ?? []).map(source => [source.url, source.id])), [result]);
   return (
     <div className="space-y-6">
       <header>
@@ -115,7 +122,7 @@ export function InformationDomain() {
             <label className="block text-xs text-slate-400">Country<input value={country} onChange={event => setCountry(event.target.value)} maxLength={100} placeholder="e.g. Laos" className={input} /></label>
             <label className="block text-xs text-slate-400">Locality<input value={locality} onChange={event => setLocality(event.target.value)} maxLength={160} placeholder="e.g. Luang Prabang Province" className={input} /></label>
           </div>
-          <p className="mt-2 text-xs leading-5 text-slate-400">{scope ? <>The analyst will be a <span className="text-violet-200">{scope.label.toLowerCase().replace(/:.*/, '')}</span> on <span className="text-violet-200">{scope.focus}</span>{scope.within.length ? <> (context: {scope.within.join(', ')})</> : null}.</> : 'Enter at least one. The analyst is an expert at the most specific level you give.'} A named country also loads its latest Country PMESII table.</p>
+          <p className="mt-2 text-xs leading-5 text-slate-400">{scope ? <>The analyst will be a <span className="text-violet-200">{scope.label.toLowerCase().replace(/:.*/, '')}</span> on <span className="text-violet-200">{scope.focus}</span>{scope.within.length ? <> (context: {scope.within.join(', ')})</> : null}.</> : 'Enter at least one. The analyst is an expert at the most specific level you give.'} A locality needs its country, and a named country also loads its latest Country PMESII table.</p>
         </fieldset>
 
         <label className="block text-xs font-semibold text-slate-300">Purpose and desired output
@@ -129,9 +136,9 @@ export function InformationDomain() {
           <label className="block text-xs font-semibold text-slate-300">Time window<select value={timeframeDays} onChange={event => setTimeframeDays(Number(event.target.value))} className={select}>{TIMEFRAMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         </div>
 
-        <label className="block text-xs font-semibold text-slate-300">Languages
+        <label className="block text-xs font-semibold text-slate-300">Languages (optional)
           <input value={languages} onChange={event => setLanguages(event.target.value)} placeholder="e.g. Lao, Thai, English" className={input} />
-          <span className="mt-2 block font-normal leading-5 text-slate-400">The analyst reads these. English plus up to two more are searched where the public news index has an edition; others are listed as not searched.</span>
+          <span className="mt-2 block font-normal leading-5 text-slate-400">Leave blank and the analyst reads the languages used where you set its expertise. English plus up to two languages you name are searched where the public news index has an edition; others are listed as not searched.</span>
         </label>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -160,13 +167,14 @@ export function InformationDomain() {
         </fieldset>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-xs text-slate-500">{busy ? 'Axiom Forge is preparing the expert analyst while sources are collected. This can take two to three minutes.' : missing.length ? `Still needed: ${missing.join(', ')}.` : 'Ready.'}</p>
+          <p className="text-xs text-slate-500">{busy ? 'Collectors are gathering sources, then Axiom Forge prepares the expert analyst and TraceGrid intelligence writes the analysis. This can take up to four minutes.' : missing.length ? `Still needed: ${missing.join(', ')}.` : 'Ready.'}</p>
           <button type="submit" disabled={busy || missing.length > 0} className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radio className="h-4 w-4" />}Analyze</button>
         </div>
       </form>
 
       {notice && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-amber-200">{notice}</p>}
       {result && channels && (
+        <SourceIds.Provider value={sourceIds}>
         <section aria-label="Information domain analysis" className="space-y-5 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5">
           <div>
             <h2 className="text-sm font-semibold text-white">{result.subject}</h2>
@@ -210,7 +218,7 @@ export function InformationDomain() {
 
           <details className="rounded-xl border border-slate-700/50 p-4">
             <summary className="cursor-pointer text-sm text-violet-200">Expert analyst specification ({result.agent.generator === 'axiom-forge' ? `Axiom Forge, ${result.agent.model}` : result.agent.model})</summary>
-            <p className="mt-2 text-xs text-slate-400">{result.agent.notice}</p>
+            <p className="mt-2 text-xs text-slate-400">{result.agent.notice}{result.analysisModel ? ` The analysis was written by the Teable AI app model ${result.analysisModel}.` : ''}</p>
             {(['system', 'doctrine', 'spec'] as const).map(key => <pre key={key} className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-black/30 p-3 text-xs leading-5 text-slate-300">{result.agent[key]}</pre>)}
           </details>
 
@@ -220,9 +228,15 @@ export function InformationDomain() {
             <p className="mt-1 text-xs text-slate-500">Read {new Date(result.pmesii.readAt).toLocaleString()}</p>
             {result.pmesii.cells.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-sm text-violet-200">Review country cells and source dates</summary><ul className="mt-3 max-h-96 space-y-3 overflow-auto">{result.pmesii.cells.map(cell => <li key={`${cell.country}-${cell.variable}-${cell.factor}`} className="rounded-lg border border-slate-700/50 p-3 text-xs leading-5 text-slate-300"><strong className="text-slate-100">{cell.country} · {cell.variable} / {cell.factor}</strong><span className="ml-2 text-amber-200">{cell.status}</span><p>{cell.assessment || 'No assessment recorded.'}</p><p className="text-slate-500">Guideline: {cell.guideline}</p><p className="text-slate-400">Source date: {cell.asOf || 'Not recorded'} · Reviewed: {cell.reviewed || 'Not recorded'}</p>{cell.sourceUrl && <a href={cell.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-violet-300 hover:underline">{cell.assessment ? 'Recorded source' : 'Starting reference (unassessed)'}</a>}</li>)}</ul></details>}
           </div>
-          <div><h3 className={heading}>Collected public sources</h3><p className="mt-1 text-xs text-slate-500">Headlines only · collected {new Date(result.collectedAt).toLocaleString()}{result.coverage.editions.length ? ` · editions: ${result.coverage.editions.join(', ')}` : ''}</p><ol className="mt-2 space-y-2">{result.sources.map(source => <li key={source.url} className="text-xs leading-5"><a href={source.url} target="_blank" rel="noopener noreferrer" className="text-violet-300 hover:underline">{source.title}</a><p className="text-slate-500">{source.publisher} · {source.edition} · {new Date(source.publishedAt).toLocaleString()}</p></li>)}</ol></div>
+          <div>
+            <h3 className={heading}>Collected sources</h3>
+            <p className="mt-1 text-xs text-slate-500">Results, headlines and snippets, not full articles · collected {new Date(result.collectedAt).toLocaleString()}{result.coverage.editions.length ? ` · news index editions: ${result.coverage.editions.join(', ')}` : ''}</p>
+            <ol className="mt-2 space-y-2">{result.sources.map(source => <li key={source.id} className="text-xs leading-5"><span className="mr-1 font-mono text-slate-500">{source.id}</span><a href={source.url} target="_blank" rel="noopener noreferrer" className="break-words text-violet-300 hover:underline">{source.title}</a><p className="text-slate-500">{source.publisher} · {CONDUITS[source.conduit]} ({source.provider}{source.edition ? `, ${source.edition}` : ''}) · {source.publishedAt ? new Date(source.publishedAt).toLocaleString() : 'Undated'}</p>{source.snippet && <p className="break-words text-slate-400">{source.snippet}</p>}</li>)}</ol>
+            {result.coverage.calls.length > 0 && <details className="mt-3"><summary className="cursor-pointer text-sm text-violet-200">Collector calls ({result.coverage.calls.length})</summary><ul className="mt-2 space-y-1">{result.coverage.calls.map((call, index) => <li key={`${index}-${call.operation}`} className="text-xs text-slate-400">{CONDUITS[call.conduit]} · {call.provider} · {call.operation} · <span className={call.outcome === 'collected' ? 'text-emerald-300' : call.outcome === 'empty' ? 'text-slate-300' : 'text-amber-200'}>{OUTCOMES[call.outcome]}</span>{call.returned ? ` · ${call.returned} returned, ${call.kept} kept` : ''}</li>)}</ul></details>}
+          </div>
           {result.limitations.length > 0 && <div><h3 className="text-xs font-semibold uppercase tracking-wider text-amber-200">Limitations</h3><ul className="mt-2 space-y-1">{result.limitations.map((item, index) => <li key={`${index}-${item}`} className="text-sm text-slate-400">• {item}</li>)}</ul></div>}
         </section>
+        </SourceIds.Provider>
       )}
 
       <ul className="space-y-1 text-xs leading-5 text-slate-500">{INFORMATION_DOMAIN_RULES.map(rule => <li key={rule}>• {rule}</li>)}</ul>
