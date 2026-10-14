@@ -171,6 +171,76 @@ test('revised cue and source methods explicitly address the two observed failure
   const result=await service.prepare(administrator,randomUUID(),phase,input);assert.equal(result.status,'completed',result.error);const method=env.state.cognitiveRuns![0].method;assert(method.addressesFailures.includes(key));assert.notEqual(methodKey(method),key);assert.equal((method.contract as Record<string,unknown>).referenceAccounting,INTAKE_REFERENCE_RESPONSE_CONTRACT);assert.match(method.revisionReason,/historic payload was not retained/);assert.equal(env.state.invocations.length,0);
  }
 });
+test('quantified information requests are the human objective and keep their quoted cues',()=>{
+ // Quintin's run on 2026-10-14 used the first wording. "all" before "recent updates" hid the request, so the attached
+ // article set the mission and the run stopped as nonsense.
+ const cases=[
+  ['I want all recent updates surrounding the war in iran from traditional and social media news outlets as of today','war in Iran','Iran / Global','today'],
+  ['I want all the latest news about the war in Iran.','war in Iran','Iran / Global','latest'],
+  ['Give me all updates on the war in Iran today.','war in Iran','Iran / Global','today'],
+  ['I need every update about the conflict in Ukraine this week.','conflict in Ukraine','Ukraine / Global','this week'],
+  ['Show me the most recent updates regarding the war in Iran.','war in Iran','Iran / Global','recent'],
+  ['I want all of the latest developments related to the war in Israel.','war in Israel','Israel / Global','latest'],
+  ['We need all coverage pertaining to the conflict in Canada this week.','conflict in Canada','Canada / Global','this week'],
+  ['Tell me the latest headlines about the war in Sudan.','war in Sudan','Sudan / Global','latest'],
+ ] as const;
+ for(const [request,what,where,when] of cases){
+  const inputs:Mission[]=[{...structuredClone(emptyMission),intake:{axiomEnabled:false,draft:request}},{...structuredClone(emptyMission),intake:{axiomEnabled:false,messages:[{role:'user',content:request}]}}];
+  for(const input of inputs){
+   const result=deterministicReadiness(input);
+   assert.equal(result.ready,true,request+JSON.stringify(result.clarifications));
+   assert.equal(result.objective,request);
+   assert.equal(result.descriptors.what?.value,what,request);
+   assert.equal(result.descriptors.where?.value,where,request);
+   assert.equal(result.descriptors.when?.value,when,request);
+   assert.ok(result.descriptors.who,request);
+   assert.equal(result.descriptors.why,null,request);
+  }
+ }
+});
+test('a coherent human request is not called nonsense because of how the model worded its objective',()=>{
+ const request='I want all recent updates surrounding the war in iran from traditional and social media news outlets as of today';
+ const conversation=(...turns:string[]):Mission=>({...structuredClone(emptyMission),intake:{axiomEnabled:false,messages:turns.flatMap(content=>[{role:'user' as const,content},{role:'assistant' as const,content:'Noted.'}])}});
+ const terse=(input:Mission,objective:string,objectiveQuote:string)=>groundQualification({descriptors:none,objective,objectiveQuote,answer:'',chatUpdates:{suggestions:{}}},input);
+ const nonsense=(result:ReturnType<typeof terse>)=>result.clarifications.some(item=>/Nonsense cannot start a run/.test(item));
+ const kept=terse(conversation(request),'Iran war updates','iran');
+ assert.equal(kept.objective,request);assert.equal(kept.objectiveQuote,request);assert.equal(kept.ready,true,JSON.stringify(kept.clarifications));assert.equal(nonsense(kept),false);
+ // Only a recognized request that holds the model's quotation replaces it. A statement, a greeting, a question about the
+ // intake and an older request that does not hold the quotation never become the objective this way.
+ for(const [input,objective,quote] of [
+  [conversation('Our team needs a current picture of Houthi attacks against Saudi infrastructure.'),'Track Houthi attacks against Saudi infrastructure','Houthi attacks against Saudi infrastructure'],
+  [conversation('Hello there, how are you doing today?'),'Hello there','Hello there'],
+  [conversation('I want all updates on the war in Iran today.','Actually, our team needs a current picture of Houthi attacks against Saudi infrastructure instead.'),'Track Houthi attacks against Saudi infrastructure','Houthi attacks against Saudi infrastructure'],
+  [conversation('zorblat quexing frimble daxot'),'zorblat quexing','zorblat quexing'],
+ ] as const){const result=terse(input,objective,quote);assert.notEqual(result.objective?.startsWith('I want all updates'),true);assert.equal(result.ready,false,JSON.stringify(result.objective));assert.ok(nonsense(result),JSON.stringify(result.clarifications));}
+ // The new request words withdraw a request as the old ones do, and a question about the intake is still not an objective.
+ for(const withdrawal of ['Stop the headlines on the war in Iran.',"Don't send any more coverage of the war in Iran."]){
+  const input=conversation('I want all headlines on the war in Iran today.',withdrawal);const result=deterministicReadiness(input);
+  assert.equal(result.ready,false,withdrawal);assert.equal(result.objective,null,withdrawal);
+ }
+ for(const question of ['Tell me the details of the mission settings.','I need more information about how this app works.','Help me understand the required inputs.'])assert.equal(deterministicReadiness(conversation(question)).objective,null,question);
+});
+test("a stated request's own cues outrank cues quoted from an attached article",()=>{
+ const article='Live updates: Iran-backed Houthi rebels in Yemen launched a new drone and missile attack on Saudi Arabia on Tuesday, Saudi officials said. The Houthi movement warned that attacks on Saudi airports and oil infrastructure would continue as the Mideast war spreads. Saudi air defenses intercepted several drones over Riyadh, the Saudi Press Agency reported. Houthi spokesman Yahya Saree described the attacks as a response to Saudi aggression.';
+ const cue=(value:string)=>({value,quote:value,origin:'source' as const});
+ const sourced:Mission={...structuredClone(emptyMission),supportingMaterial:article};
+ const review=groundSourceReview({summary:'Houthi attacks on Saudi Arabia.',descriptors:{who:cue('Houthi movement'),what:cue('drone and missile attack on Saudi Arabia'),when:cue('Tuesday'),where:cue('Saudi Arabia'),why:cue('a response to Saudi aggression')},suggestions:Object.fromEntries(prefillFields.map(field=>[field,null]))} as never,sourced);
+ const request='I want all recent updates surrounding the war in iran from traditional and social media news outlets as of today';
+ const input:Mission={...sourced,intake:{axiomEnabled:false,sourceReview:review,messages:[{role:'user',content:request}]}};
+ const result=groundQualification({descriptors:{who:cue('Houthi movement'),what:cue('drone and missile attack on Saudi Arabia'),when:cue('Tuesday'),where:cue('Saudi Arabia'),why:null},objective:request,objectiveQuote:request,answer:'',chatUpdates:{suggestions:{}}},input);
+ assert.equal(result.ready,true);assert.equal(result.objective,request);
+ assert.equal(result.descriptors.what?.value,'war in Iran');assert.equal(result.descriptors.what?.origin,'request');
+ assert.equal(result.descriptors.where?.value,'Iran / Global');assert.equal(result.descriptors.when?.value,'today');
+ assert.equal(result.descriptors.who?.origin,'request');
+ // Without the request, the article's grounded cues stay. A typed mission name is a label, not the request, so it does not
+ // replace them either.
+ const named=groundQualification({descriptors:{who:null,what:null,when:cue('Tuesday'),where:cue('Saudi Arabia'),why:null},objective:null,objectiveQuote:null,answer:'',chatUpdates:{suggestions:{}}},{...sourced,name:'Monitor the war in Iran today',intake:{axiomEnabled:false,humanFields:['name']}});
+ assert.equal(named.descriptors.where?.value,'Saudi Arabia');assert.equal(named.descriptors.when?.value,'Tuesday');
+ // A cue the request leaves empty may still come from the article, and a person's own cue edit stays final.
+ const locked:Mission={...input,intake:{...input.intake!,details:{where:'Riyadh'},humanCues:['where']}};
+ const lockedResult=groundQualification({descriptors:none,objective:request,objectiveQuote:request,answer:'',chatUpdates:{suggestions:{}}},locked);
+ assert.equal(lockedResult.descriptors.where?.value,'Riyadh');
+});
 test('the request workspace shows TraceGrid readiness wording instead of a source preparation error',()=>{
  const clarification='Rewrite the objective as a meaningful request. Nonsense cannot start a run.';
  assert.equal(publicIntakeError(new IntakeNotice(clarification)),clarification);

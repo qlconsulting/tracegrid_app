@@ -10,15 +10,21 @@ const escape=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const location=new RegExp(`\\b(?:in|across|within|throughout|near|involving)\\s+(?:the\\s+)?(${countryNames.sort((a,b)=>b.length-a.length).map(escape).join('|')})(?=$|[\\s,;:.!?])`,'iu');
 const relative='(?:same[\\s\\u2010-\\u2014-]+day|today|yesterday|tomorrow|(?:this|next|last)\\s+(?:week|month|year))';
 // "as of today" is timing. Its "of" must not become the topic boundary when the real topic follows.
-const topicPreposition='on|about|regarding|concerning|surrounding|(?<!\\bas\\s+)of';
-const question=new RegExp(`^(?:what|which)\\s+(?:is|are|was|were)\\s+(?:the\\s+)?(?:(?:latest|recent|current)\\s+)?(?:updates?|news|developments?|status|situation|progress|impact|effects?)\\b[^.!?]*?\\s+(?:${topicPreposition})\\s+(.+?)[?.!]*$`,'iu');
-const request=new RegExp(`^(?:(?:i|we)\\s+(?:want|need|would like)(?:\\s+to\\s+(?:know|get|see|find|hear|receive|have))?\\s+|(?:(?:please\\s+)?(?:provide|prepare|produce|compile|give|show|send|get)\\s+(?:(?:me|us)\\s+)?)|(?:(?:please\\s+)?(?:summari[sz]e|review|find|monitor|track)\\s+))(?:(?:an?|the|some|any|new|latest|recent|current|${relative})\\s+)*(?:updates?|news|information|details|overview|briefing|summary|reports?)\\b[^.!?]*?\\s+(?:${topicPreposition})\\s+(.+?)[?.!]*$`,'iu');
+const topicWords='on|about|regarding|concerning|surrounding|related\\s+to|relating\\s+to|pertaining\\s+to';
+const topicPreposition=`${topicWords}|(?<!\\bas\\s+)of`;
+/** Words between a request and what it asks for: articles, quantifiers and recency, as in "all recent updates", "every update",
+ * "the most recent news" and "all of the latest reports". Shared with human-intent.ts so both read the same request shapes. */
+export const REQUEST_LEADING=`(?:(?:an?|the|some|any|all|every|each|more|most|other|additional|further|new|newest|latest|recent|current|ongoing|breaking|daily|key|major|relevant|important|available|${relative})\\s+|(?:all|any|some|each|most|more)\\s+of\\s+)*`;
+/** What an information request asks for. */
+export const REQUESTED_INFORMATION='(?:updates?|news|information|details|overview|briefing|summary|reports?|developments?|coverage|reporting|headlines)';
+const question=new RegExp(`^(?:what|which)\\s+(?:is|are|was|were)\\s+${REQUEST_LEADING}(?:updates?|news|developments?|status|situation|progress|impact|effects?|coverage|reporting|headlines)\\b[^.!?]*?\\s+(?:${topicPreposition})\\s+(.+?)[?.!]*$`,'iu');
+const request=new RegExp(`^(?:(?:i|we)\\s+(?:want|need|would like)(?:\\s+to\\s+(?:know|get|see|find|hear|receive|have|read))?\\s+|(?:(?:please\\s+)?(?:provide|prepare|produce|compile|give|show|send|get|tell)\\s+(?:(?:me|us)\\s+)?)|(?:(?:please\\s+)?(?:summari[sz]e|review|find|monitor|track)\\s+))${REQUEST_LEADING}${REQUESTED_INFORMATION}\\b[^.!?]*?\\s+(?:${topicPreposition})\\s+(.+?)[?.!]*$`,'iu');
 const topicRequest=/^(?:please\s+)?(?:summari[sz]e|review|research|investigate|assess|analy[sz]e|examine|monitor|track)\s+(.+?)[?.!]*$/iu;
 const timing=new RegExp(`\\b${relative}\\b`,'i');
 export function quotedTiming(text:string){return text.match(timing)?.[0]??text.match(/\b(?:latest|recent|current)\b/i)?.[0];}
 const countrySubject=/\b(?:war|conflict|diplomacy|diplomatic|sanctions|government|elections?|foreign policy)\b/i;
 const trailingTiming=new RegExp(`\\s+(?:(?:as of|during|for|over)\\s+)?${relative}[?.!]*$`,'i');
-const leadingTiming=new RegExp(`^(?:(?:as\\s+of|during|for|over)\\s+)?${relative}\\s+(?:on|about|regarding|concerning|surrounding|of)\\s+`,'i');
+const leadingTiming=new RegExp(`^(?:(?:as\\s+of|during|for|over)\\s+)?${relative}\\s+(?:${topicWords}|of)\\s+`,'i');
 const sourceTail=/\s+(?:from|using|drawing on|across|via)\s+(?:[\p{L}\p{N}'’-]+(?:[ -/]+[\p{L}\p{N}'’-]+){0,14}\s+)?(?:media|sources?|reporting|reports?|posts?|coverage|material)\b.*$/iu;
 const spillsBeyondBorders=/\b(?:war|conflict)\b/i;
 
@@ -54,8 +60,9 @@ export function quotedQuestionCues(corpus:string):Qualification['descriptors']{
   // A named country can be both the requested political subject and geography.
   // This identifies the search subject, never a verified combatant or government action.
   if(!found.who&&place&&countrySubject.test(topic)&&found.where)found.who={...found.where};
-  // A war or conflict is not confined to the named border. The quote stays the country words in the request.
-  if(found.where&&!found.where.value.endsWith(' / Global')&&spillsBeyondBorders.test(topic)){const wider=`${found.where.value} / Global`;if(coherentCue(wider))found.where={value:wider,quote:found.where.quote,origin:'request'};}
+  // A war or conflict is not confined to the named border. The quote stays the country words in the request. A country typed
+  // in lower case widens under its recognized name, as it already does in What.
+  if(found.where&&!found.where.value.endsWith(' / Global')&&spillsBeyondBorders.test(topic)){const wider=[`${found.where.value} / Global`,canonical?`${canonical} / Global`:''].find(value=>value&&coherentCue(value));if(wider)found.where={value:wider,quote:found.where.quote,origin:'request'};}
   const time=quotedTiming(text);
   if(!found.when&&time)found.when={value:time,quote:time,origin:'request'};
   return found;
