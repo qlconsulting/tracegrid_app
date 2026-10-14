@@ -1569,6 +1569,70 @@ Contact creation and sequence changes stay off a normal mission, matching the MC
 - `POST /emailer_campaigns/{sequence_id}/abort`. Deactivate a sequence
 - `POST /emailer_campaigns/{sequence_id}/archive`. Archive a sequence
 
+## Reach MCP LinkedIn reads
+
+This is not the Reap video connection. Reap stays `https://public.reap.video` and `https://mcp.reap.video/mcp`, with `REAP_AI_API_KEY` for REST and OAuth for MCP. Reap's Automation OpenAPI has no LinkedIn route. The reads below are the operations published by Reach MCP.
+
+Host `https://app.reachmcp.com`. OpenAPI `https://app.reachmcp.com/openapi.json`. Auth on these reads is the header `X-API-Key` from `REACH_MCP_API_KEY`. Do not send `REAP_AI_API_KEY` to this host. Do not put the key in the URL or in a browser page.
+
+`account_id` is the Reach id of a connected LinkedIn account. `GET /api/linkedin-accounts` lists those accounts with the same header. Do not invent an account id.
+
+`GET /api/linkedin/{account_id}/scrape-profile`
+
+- `account_id` is a required path integer.
+- `linkedin_id_or_url` is a required query string. Accepted forms are a standard profile URL (`https://www.linkedin.com/in/john-doe`), a vanity name (`john-doe`), a Sales Navigator lead URL, or an internal member ID (`ACw…`).
+
+A Sales Navigator URL or an internal member ID uses the Sales Navigator profile read when that account has Sales Navigator. A vanity name or a standard `/in/` URL does not. Sales Navigator cannot take a vanity name. Those reads use the multi-call Voyager profile read.
+
+A 200 body is `LinkedInScrapedUserOut`. `linkedin_id` is required. The other published fields may be null when that search type does not return them. `company_specialties` is null in the published schema. A 422 body is `HTTPValidationError`.
+
+`GET /api/linkedin/{account_id}/scrape-search`
+
+One page of a LinkedIn, Sales Navigator, or Recruiter search. The search type comes from `url`: `linkedin.com/talent` is Recruiter, `linkedin.com/sales` is Sales Navigator, and any other URL is standard LinkedIn.
+
+- `account_id` is a required path integer.
+- `url` is a required query string. It is a LinkedIn, Sales Navigator, or Recruiter search URL.
+- `start` is an optional query integer. The default is 0 and the minimum is 0.
+- `count` is an optional query string. The published maximum is 25 and the default is 25. Sales Navigator and Recruiter honor it. Standard LinkedIn ignores it and returns about 10 rows per call, so the next page uses `start` plus 10.
+
+A 200 body is `LinkedInScrapeSearchPageOut`. `start`, `count`, and `items` are required. Each item is a `LinkedInScrapedUserOut`. `next_start`, when present, is the `start` for the next page. `total` is the total LinkedIn reported, and it may be null. A 422 body is `HTTPValidationError`.
+
+`GET /api/linkedin/{account_id}/scrape-post`
+
+Likers and commenters of one LinkedIn post. The published limit is 1,000 likers and 799 comments. At least one of `liked` or `comments` must be true.
+
+- `account_id` is a required path integer.
+- `post_id_or_url` is a required query string. Accepted forms are a full post URL, a feed update URL, an activity URN (`urn:li:activity:…`), a bare numeric id, or a post slug.
+- `liked` is an optional query boolean. The default is false. True includes people who liked the post.
+- `comments` is an optional query boolean. The default is false. True includes people who commented.
+
+A 200 body is `LinkedInScrapePostOut`. `post_id` and `items` are required. `total_likes` and `total_comments` default to 0. Each item is a `LinkedInPostEngagerOut`. `type` is required and is `like` or `comment`. Comment items include `comment_id` and `comment_text`. The published description marks a nested reply with `is_reply` true. The item schema also includes `reply_to_comment_id`, the parent comment URN. A 422 body is `HTTPValidationError`.
+
+`GET /api/linkedin/{account_id}/scrape-my-posts`
+
+Likers and commenters of recent posts published by the connected LinkedIn account. The published source is that account's `MY_POSTS_ALL` notification feed. At least one of `liked` or `comments` must be true.
+
+- `account_id` is a required path integer.
+- `liked` is an optional query boolean. The default is false. True includes people who liked each post.
+- `comments` is an optional query boolean. The default is false. True includes people who commented on each post.
+- `since_hours` is an optional query integer. The default is 24, the minimum is 1, and the maximum is 720. Only posts published within that many hours are considered.
+- `max_posts` is an optional query integer. The default is 10, the minimum is 1, and the maximum is 20.
+
+A 200 body is `LinkedInScrapeMyPostsOut`. `posts` and `total_posts` are required. Each post is a `LinkedInMyPostOut`. `post_urn`, `post_url`, and `items` are required. `post_text` is an excerpt and may be null. `published_at`, `total_likes`, and `total_comments` may be null. Each item is a `LinkedInPostEngagerOut`, the same like or comment record as `scrape-post`. A 422 body is `HTTPValidationError`.
+
+`GET /api/linkedin/{account_id}/user-posts`
+
+Recent posts published by another LinkedIn member. The next page uses `start` plus the `count` already requested.
+
+- `account_id` is a required path integer.
+- `linkedin_id_or_url` is a required query string. Accepted forms are an internal member ID (`ACo…`), a vanity name (`john-doe`), or a profile URL (`https://www.linkedin.com/in/john-doe`).
+- `count` is an optional query integer. The default is 10, the minimum is 1, and the maximum is 50.
+- `start` is an optional query integer. The default is 0 and the minimum is 0.
+
+A 200 body is `LinkedInUserPostsOut`. `posts` and `total_posts` are required. Each post is a `LinkedInUserPostOut`. `post_urn` and `post_url` are required. `post_text`, `published_at_relative`, `total_likes`, and `total_comments` may be null. `published_at_relative` is a relative phrase such as "3 days ago", not a timestamp. A 422 body is `HTTPValidationError`.
+
+These reads are not registered on a collector. Messages, invitations, posts, and profile visits stay off a normal mission.
+
 ## Teable (not a collector)
 
 The repo does not assign Teable to a collector. It holds TraceGrid’s granted secrets. Do not guess a collector. Do not put a token or a secret value in the repo.
