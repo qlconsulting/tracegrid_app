@@ -3,6 +3,7 @@ import { humanDraftEdit } from './prefill';
 import { executionRequestText,fieldsBeyondTheRunRule,intakeSnapshot,meetsThreeOfFive } from './qualification';
 import { missionWindow } from './window';
 import { currentSearchHintsSchema } from '../search-hints';
+import { IntakeNotice } from './public-status';
 export const intakeFingerprint=(mission:Mission)=>JSON.stringify(intakeSnapshot(mission));
 const draftBookkeeping=new Set(['axiomEnabled','autoFields','chatFields','requestSuggestions','sourceRequest','sourcePreview','sourceReview','sourceReviewId','qualificationId','qualification','prompt','optimization','refinementAcceptance','descriptionOrigin']);
 function substantive(value:unknown):unknown{
@@ -29,7 +30,7 @@ export function recoverableDraft(copy:Mission,saved?:Mission){
 export function submittedDraft(mission:Mission):Mission{
  const messages=[...(mission.intake?.messages??[])];const draft=mission.intake?.draft?.trim();
  if(draft)messages.push({role:'user',content:draft});
- while(messages.length>29){const index=messages.findIndex(message=>message.role==='assistant');if(index<0)throw new Error('The conversation is full. Save your draft and consolidate your request before adding another message.');messages.splice(index,1);}
+ while(messages.length>29){const index=messages.findIndex(message=>message.role==='assistant');if(index<0)throw new IntakeNotice('The conversation is full. Save your draft and consolidate your request before adding another message.');messages.splice(index,1);}
  if(!draft&&JSON.stringify(messages)===JSON.stringify(mission.intake?.messages??[]))return mission;
  return humanDraftEdit(mission,{...mission,intake:{...mission.intake,axiomEnabled:mission.intake?.axiomEnabled??false,draft:'',messages}});
 }

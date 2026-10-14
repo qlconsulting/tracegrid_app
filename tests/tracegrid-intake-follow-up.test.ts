@@ -14,6 +14,8 @@ import {intakeContext,contextReviewSchema,intakeContextIndex,assertContextReview
 import {methodKey} from '../lib/tracegrid/runtime/learning';
 import {nativeIntakeFixture} from './native-intake-fixtures';
 import {administrator} from './runtime-fixtures';
+import {readFileSync} from 'node:fs';
+import {IntakeNotice,publicIntakeError} from '../lib/tracegrid/intake/public-status';
 
 const question='What are the latest updates surrounding the war in ukraine as of today?';
 const mission=():Mission=>({...structuredClone(emptyMission),description:question,intake:{axiomEnabled:true,humanFields:['description']}});
@@ -168,4 +170,16 @@ test('revised cue and source methods explicitly address the two observed failure
   const service=createIntakeService(env.store,{review:async value=>deterministicReadiness(value),prompt:async()=>prompt,sourceReview:async value=>groundSourceReview({summary:'The supplied ferry reference remains unverified.',descriptors:none,suggestions:Object.fromEntries(prefillFields.map(field=>[field,null]))},value)});
   const result=await service.prepare(administrator,randomUUID(),phase,input);assert.equal(result.status,'completed',result.error);const method=env.state.cognitiveRuns![0].method;assert(method.addressesFailures.includes(key));assert.notEqual(methodKey(method),key);assert.equal((method.contract as Record<string,unknown>).referenceAccounting,INTAKE_REFERENCE_RESPONSE_CONTRACT);assert.match(method.revisionReason,/historic payload was not retained/);assert.equal(env.state.invocations.length,0);
  }
+});
+test('the request workspace shows TraceGrid readiness wording instead of a source preparation error',()=>{
+ const clarification='Rewrite the objective as a meaningful request. Nonsense cannot start a run.';
+ assert.equal(publicIntakeError(new IntakeNotice(clarification)),clarification);
+ assert.equal(publicIntakeError(new IntakeNotice('This review ended without a confirmed result. Your inputs are retained. Retry the request to start a new review.')),'This review ended without a confirmed result. Your inputs are retained. Retry the request to start a new review.');
+ // Upstream text is still never shown.
+ assert.equal(publicIntakeError(new Error('debug-provider-marker: upstream body'),'fallback'),'fallback');
+ assert.equal(publicIntakeError(Object.assign(new Error('debug-provider-marker: upstream body'),{name:'IntakeNotice'}),'fallback'),'fallback');
+ const component=readFileSync('components/tracegrid/GroundedRequest.tsx','utf8');
+ assert.match(component,/throw new IntakeNotice\(result\.qualification\.clarifications\.join/);
+ assert.match(component,/setRequestError\(requestFailure\(error\)\)/);
+ assert.doesNotMatch(component,/throw new Error\(/);
 });
