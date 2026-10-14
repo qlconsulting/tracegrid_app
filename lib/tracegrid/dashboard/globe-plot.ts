@@ -1,5 +1,5 @@
-export type GlobePoint = { lat: number; lng: number; volume?: number; type?: string; sourceGroup?: string };
-export type GlobeZone = { lat: number; lng: number; volume: number; count: number; type: string; intensity: number };
+export type GlobePoint = { id?: string; lat: number; lng: number; volume?: number; type?: string; sourceGroup?: string };
+export type GlobeZone = { lat: number; lng: number; volume: number; count: number; type: string; intensity: number; memberIds?: string[] };
 export type HeldGlobePlot<TPoint, TZone, TArc> = {
   revision: number | null;
   filterKey: string;
@@ -11,7 +11,7 @@ export type HeldGlobePlot<TPoint, TZone, TArc> = {
 /** Nearby recorded coordinates become one heat zone. The dashboard projection does this before the browser paints. */
 export function clusterGlobePoints(items: GlobePoint[]): GlobeZone[] {
   if (!items.length) return [];
-  const zones: { lat: number; lng: number; volume: number; count: number; type: string }[] = [];
+  const zones: Omit<GlobeZone, 'intensity'>[] = [];
   for (const signal of items) {
     const volume = Math.max(1, Number(signal.volume) || 1);
     const zone = zones.find(candidate => Math.abs(candidate.lat - signal.lat) <= 8 && Math.abs(candidate.lng - signal.lng) <= 8);
@@ -21,7 +21,8 @@ export function clusterGlobePoints(items: GlobePoint[]): GlobeZone[] {
       zone.lng = (zone.lng * zone.volume + signal.lng * volume) / nextVolume;
       zone.volume = nextVolume;
       zone.count += 1;
-    } else zones.push({ lat: signal.lat, lng: signal.lng, volume, count: 1, type: signal.type || 'web' });
+      if (signal.id) (zone.memberIds ??= []).push(signal.id);
+    } else zones.push({ lat: signal.lat, lng: signal.lng, volume, count: 1, type: signal.type || 'web', ...(signal.id ? { memberIds: [signal.id] } : {}) });
   }
   const maximum = Math.max(...zones.map(zone => zone.volume), 1);
   return zones.map(zone => ({ ...zone, intensity: zone.volume / maximum }));

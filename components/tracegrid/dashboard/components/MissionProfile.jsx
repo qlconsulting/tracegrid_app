@@ -40,7 +40,7 @@ function MissionProfile({
       <div className="mission-meta">
         <div><span>Conductor</span><b>{hasActiveMission ? displayMission.conductor : '--'}</b></div>
         <div><span>Active Phase</span><b className="phase"><SafeIcon icon={FiActivity} /> {hasActiveMission ? displayMission.phase : '--'}</b></div>
-        <div><span>Date &amp; Time Range</span><b><SafeIcon icon={FiCalendar} /> {hasActiveMission ? displayMission.timeRange : '--'}</b></div>
+        <div><span>Run Date &amp; Time Range</span><b><SafeIcon icon={FiCalendar} /> {hasActiveMission ? displayMission.timeRange : '--'}</b></div>
       </div>
       <div className="metric-grid">
         {(hasActiveMission?mission.metrics:emptyMetrics).map(({label,value,suffix,trend}) => <div className="metric" key={label}>

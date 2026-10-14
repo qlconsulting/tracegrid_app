@@ -11,11 +11,13 @@ import { publicToolRef } from '../intelligence/invert';
 import { TRACEGRID_ORGANIZATION_ID, TRACEGRID_TENANT_ID } from '../intelligence/tenant';
 import { agentContracts } from '../agent-contracts';
 import { BASE_CONNECTION } from '../conductor/base-calls';
+import { dashboardSourceGroup, dashboardSourceUrl } from './source-category';
+import { dashboardRunTimeRange } from './run-time';
 const text=(value:unknown)=>typeof value==='string'?customerText(value):'';
 const date=(value:string|null|undefined)=>value&&Number.isFinite(Date.parse(value))?value:null;
 const label=(value:string)=>value.replaceAll('-',' ').replaceAll('_',' ');
 const displayTime=(value:string|null)=>value?new Date(value).toISOString().slice(11,19)+' UTC':'—';
-const safeUrl=(value:unknown)=>{try{const url=new URL(String(value));return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}};
+const safeUrl=dashboardSourceUrl;
 const object=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 /** Running work in the current step: tool calls and base reads, then model generations, then calls left unfinished by an earlier step. */
 const executionTrend=(calls:{status:string;startedAt:string}[],generations:{status:string}[],commandStarted?:string)=>{
@@ -26,7 +28,6 @@ const executionTrend=(calls:{status:string;startedAt:string}[],generations:{stat
 };
 const catalog:SourceCatalog[]=COMBATANT_MEDIA.map(item=>({domain:item.domain,outlet:item.outlet,country:item.country}));
 const publicName=(value:string)=>value&&!/hidden|private|secret|token|password|do_not_expose|^tool_/i.test(value)?value:'';
-const group=(category:string)=>['x','facebook','instagram','tiktok','youtube','linkedin','reddit','threads','bluesky','mastodon','pinterest','twitch','snapchat','weibo'].includes(category)?'social':category.includes('government')?'official':['academic','think-tanks','intelligence','media-journals'].includes(category)?'research':category.includes('media')||category.includes('local')?'media':'other';
 /** No fallback to history, a draft, a reference or another session's run. */
 export function currentDashboardRun(state:RuntimeState,actor:Identity){
  if(!actor.workspaceSessionId||!state.workspace.activeMissionId)return null;
@@ -43,8 +44,8 @@ export function emptyDashboard(){return {
  observedAt:null as string|null,performanceSeries:[] as {time:string;value:number}[],collected24h:0,sourceCount:0,sourceCategories:0,
  agentRows:[] as {id:string;name:string;jobs:number;status:string;task:string;mission:string;completed:number;total:number;started:string;active:boolean}[],
  feedEvents:[] as {id:string;label:string;agent:string;source:string;kind:'task'|'evidence'|'agent';timestamp:string|null;time:string;date:string;status:string;action:string;href:string;agentId:string}[],
- mapSignals:[] as {id:string;lat:number;lng:number;type:string;sourceGroup:string;label:string;source:string;timestamp:string;volume:number}[],
- mapZones:[] as {lat:number;lng:number;volume:number;count:number;type:string;intensity:number}[],mapArcs:[],
+ mapSignals:[] as {id:string;lat:number;lng:number;type:string;sourceGroup:string;label:string;source:string;sourceUrl:string;timestamp:string;volume:number}[],
+ mapZones:[] as {lat:number;lng:number;volume:number;count:number;type:string;intensity:number;memberIds?:string[]}[],mapArcs:[],
  chatLogs:[] as {id:string;role:string;text:string}[],
  timelineEvents:[] as {id:string;phase:string;title:string;description:string;time:string;status:string;details:string[];progress:number|null}[],
  alerts:{gaps:0,failures:0,executions:0,pendingValidation:0,unmappedEvidence:0},
@@ -70,7 +71,7 @@ export function dashboardSnapshot(state:RuntimeState,actor:Identity,completions:
  const sourceUrl=(item:Evidence)=>safeUrl(record.workflow?.validation?.findings.find(finding=>finding.evidenceId===item.id)?.sourceUrl)??safeUrl(object(item.data).sourceUrl)??safeUrl(object(item.data).url);
  const phase=record.workflow?.step==='plan-review'?'Awaiting plan approval':record.workflow?.awaitingApproval?'Awaiting task approval':label(run.status);
  const briefing=commanderSynopsis(text(mission?.description)||text(record.input.missionRequest.objective));
- output.mission={id,code:id.replace(/^conductor_/,'').slice(0,8).toUpperCase(),name:text(mission?.name)||'Current mission',description:briefing,conductor:run.agents.find(agent=>agent.id==='a1')?'Mission Conductor':'—',phase,status:run.status,timeRange:mission?.startDate||mission?.endDate?`${mission.startDate||'Open start'} — ${mission.endDate||'Open end'}${mission.timeZone?' · '+mission.timeZone:''}`:'—',region:(mission?.searchTargets??[]).filter(target=>target.kind==='place').map(target=>text(target.value)).join(', ')||'—',language:mission?.outputLanguage?.mode==='translated'?mission.outputLanguage.language:mission?.outputLanguage?.mode==='original'?'Original':'—',entityTypesAssessed:'—',metrics:[
+ output.mission={id,code:id.replace(/^conductor_/,'').slice(0,8).toUpperCase(),name:text(mission?.name)||'Current mission',description:briefing,conductor:run.agents.find(agent=>agent.id==='a1')?'Mission Conductor':'—',phase,status:run.status,timeRange:dashboardRunTimeRange(record),region:(mission?.searchTargets??[]).filter(target=>target.kind==='place').map(target=>text(target.value)).join(', ')||'—',language:mission?.outputLanguage?.mode==='translated'?mission.outputLanguage.language:mission?.outputLanguage?.mode==='original'?'Original':'—',entityTypesAssessed:'—',metrics:[
  {label:'Average Confidence',value:'—',suffix:'',trend:'No measured numeric score'},
  {label:'Evidence Count',value:String(evidence.length),suffix:'',trend:`${evidence.filter(item=>item.governance?.reviewedAt).length} reviewed`},
  {label:'Active Missions',value:['accepted','planning','specifying','collecting','validating','consolidating'].includes(run.status)?'1':'0',suffix:'',trend:'Current session only'},
@@ -80,10 +81,12 @@ export function dashboardSnapshot(state:RuntimeState,actor:Identity,completions:
  output.performanceSeries=Array.from({length:24},(_,index)=>({time:new Date(start+index*3600000).toISOString().slice(11,16),value:0}));
  for(const item of evidence){const at=Date.parse(item.collectedAt);if(at>=start&&at<=now){output.collected24h++;output.performanceSeries[Math.floor((at-start)/3600000)].value++;}}
  const commandStarted=record.workflow?.activeCommand?.startedAt??'';
- const sourcesOf=(item:Evidence)=>evidenceSources(item.data,catalog);
+ const sourceLists=new Map(evidence.map(item=>[item.id,evidenceSources(item.data,catalog)]));
+ const sourcesOf=(item:Evidence)=>sourceLists.get(item.id)??[];
  const sourceLabel=(sources:ReturnType<typeof evidenceSources>)=>sources.find(source=>source.label)?.label??'';
+ const sourceGroup=(item:Evidence,url:string|null)=>dashboardSourceGroup(url,item.governance?.sourceCategory,catalog);
  const urls=new Set(evidence.flatMap(item=>[sourceUrl(item),...sourcesOf(item).map(source=>source.url)]).filter((value):value is string=>Boolean(value)));
- output.sourceCategories=new Set(evidence.map(item=>item.governance?.sourceCategory).filter(Boolean)).size;
+ output.sourceCategories=new Set(evidence.flatMap(item=>{const sources=sourcesOf(item);return sources.length?sources.map(source=>sourceGroup(item,source.url??sourceUrl(item))):[sourceGroup(item,sourceUrl(item))];})).size;
  output.sourceCount=urls.size;
  output.agentRows=run.agents.map(agent=>{
  const assigned=tasks.filter(task=>task.agentId===agent.id),agentCalls=calls.filter(item=>item.agentId===agent.id),thinking=cognition.filter(item=>item.agentId===agent.id);
@@ -103,7 +106,7 @@ export function dashboardSnapshot(state:RuntimeState,actor:Identity,completions:
  output.feedEvents=[...tasks.map(task=>{const latest=invocations.filter(item=>item.taskId===task.id).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];const source=conduit(task.connectionId)||toolLabel(task.toolId)||sourceLabel(evidence.filter(item=>item.taskId===task.id).flatMap(item=>sourcesOf(item)));return feed('task:'+task.id,'task',agentName(task.agentId),source,'',date(latest?.finishedAt??latest?.startedAt),latest?.status??task.status,task.agentId);}),...baseCalls.map(item=>feed('base:'+item.id,'task',agentName(item.agentId),baseSource(item.toolId),'',date(item.finishedAt??item.startedAt),item.status,item.agentId)),...evidence.map(item=>feed('evidence:'+item.id,'evidence',agentName(item.agentId),sourceLabel(sourcesOf(item))||(item.connectionId===BASE_CONNECTION?baseSource(item.toolId):''),' · evidence',date(item.collectedAt),item.governance?.validationStatus??'Pending validation',item.agentId)),...cognition.map(item=>feed('agent:'+item.id,'agent',agentName(item.agentId),'Model generation',' · preparation',date(item.finishedAt??item.startedAt),item.status,item.agentId)),...handoffs.map(item=>feed('handoff:'+item.id,'agent',`Signal with ${agentName(item.agentId)}`,conduit(item.conduits?.[0]),'',date(item.at),'Handed on',item.agentId))].sort((a,b)=>(b.timestamp??'').localeCompare(a.timestamp??''));
  let plottedEvidence=0;
  for(const item of evidence){const page=sourceUrl(item),plotted=sourcesOf(item).filter(source=>source.lat!==null&&source.lng!==null&&(source.url||page));if(!plotted.length)continue;plottedEvidence++;
- for(const [index,source] of plotted.entries()){const href=source.url||page;if(!href)continue;const host=source.host||new URL(href).hostname;output.mapSignals.push({id:index?`${item.id}:${index}`:item.id,lat:source.lat!,lng:source.lng!,type:'web',sourceGroup:group(item.governance?.sourceCategory??''),label:`${source.label} · ${source.place}`,source:host,timestamp:item.collectedAt,volume:1});}}
+ for(const [index,source] of plotted.entries()){const href=source.url||page;if(!href)continue;const host=source.host||new URL(href).hostname;output.mapSignals.push({id:index?`${item.id}:${index}`:item.id,lat:source.lat!,lng:source.lng!,type:'web',sourceGroup:sourceGroup(item,href),label:`${source.label} · ${source.place}`,source:host,sourceUrl:href,timestamp:item.collectedAt,volume:1});}}
  output.mapZones=clusterGlobePoints(output.mapSignals);
  output.timelineEvents=run.stages.map((stage,index)=>({id:stage.id,phase:`Phase ${String(index+1).padStart(2,'0')}`,title:stage.id==='collecting'?'Source collection':text(stage.label),description:text(stage.detail)||label(stage.status),time:'—',status:stage.status==='completed'?'complete':stage.status==='running'?'active':stage.status,details:[`Recorded status: ${label(stage.status)}`,...(stage.detail?[text(stage.detail)]:[])],progress:stage.status==='completed'?100:stage.status==='pending'?0:null}));
  output.chatLogs=(record.workflow?.review?.messages??[]).map(message=>({id:message.commandId+':'+message.role,role:message.role==='user'?'operator':'conductor',text:text(message.text)}));

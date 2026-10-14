@@ -1,3 +1,5 @@
+import { dashboardSourceUrl } from './source-category';
+
 /** Published administrative centroids. A point is used only when the source's own text names that place. */
 const PLACES: { name: string; lat: number; lng: number }[] = [
   { name: 'United States', lat: 39.83, lng: -98.58 },
@@ -87,13 +89,10 @@ function coordinates(record: Record<string, unknown>) {
 
 function pageUrl(record: Record<string, unknown>) {
   for (const key of ['url', 'sourceUrl', 'link', 'permalink']) {
-    const value = record[key];
-    if (typeof value !== 'string' || !/^https:\/\//i.test(value)) continue;
-    try {
-      const url = new URL(value);
-      if (url.username || url.password || CDN.test(url.hostname)) continue;
-      return url;
-    } catch { /* Unreadable addresses are not sources. */ }
+    const value = dashboardSourceUrl(record[key]);
+    if (!value) continue;
+    const url = new URL(value);
+    if (!CDN.test(url.hostname)) return url;
   }
   return null;
 }
@@ -164,7 +163,8 @@ export function evidenceSources(data: unknown, catalog: readonly SourceCatalog[]
     const lng = explicit?.lng ?? named?.lng ?? null;
     const label = outlet || host || '';
     if (!label && !place) return;
-    const key = `${host ?? ''}|${label.toLowerCase()}|${place ?? ''}`;
+    // Keep distinct articles/posts at the same place, so every retained source has its own review link.
+    const key = `${url?.href ?? host ?? ''}|${label.toLowerCase()}|${place ?? ''}`;
     if (seen.has(key)) return;
     seen.add(key);
     sources.push({ label: label || place || 'source', url: url?.href ?? null, host, place, lat, lng });

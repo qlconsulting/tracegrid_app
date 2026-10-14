@@ -11,7 +11,7 @@ export default function GlobeViewport({ expanded, onClose, children }) {
     const close = event => {
       if (event.key === 'Escape') onClose();
       if (event.key !== 'Tab') return;
-      const buttons = [...(dialogRef.current?.querySelectorAll('button:not([disabled])') || [])]
+      const buttons = [...(dialogRef.current?.querySelectorAll('button:not([disabled]), a[href], [tabindex="0"]') || [])]
         .filter(button => button.getClientRects().length);
       const first = buttons[0], last = buttons.at(-1);
       if (event.shiftKey && document.activeElement === first) {
