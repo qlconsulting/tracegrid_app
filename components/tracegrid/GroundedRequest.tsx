@@ -80,6 +80,10 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  async function prepare(operation:StoredIntakeOperation['operation'],snapshot:Mission,newAttempt=false){
   return preparer.current.prepare(preparationKey(operation,snapshot),operation,snapshot,newAttempt);
  }
+ // A source review already under way finishes, and its fields land, before Prompt Improvement reads the inputs. Otherwise the
+ // review's own fields changed the inputs mid-generation and the person was told to send again. Optimization needs no wait:
+ // it pauses automatic work, which sets a running review aside.
+ async function sourceReviewSettled(){for(let lane=sourceQueue.current;;lane=sourceQueue.current){await lane.catch(()=>{});if(lane===sourceQueue.current)return;}}
  useEffect(()=>{
   if(!ready||disabled||pauseAutomatic||busy||confirmed)return;
   const timer=setTimeout(()=>updateDraft(current=>progressiveIntake(cleanGeneratedFields(current)),'system'),150);return()=>clearTimeout(timer);
@@ -93,7 +97,8 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    void enqueue(async()=>{
     if(cancelled||sourceKey(latest.current)!==key)return;const snapshot=latest.current;const result=await prepare('source-review',snapshot,reviewRetry>0);if(cancelled)return;
     if(result.status!=='completed'||!result.sourceReview){setSourceState({status:'error',key,operation:result,error:publicIntakeError(result.error,result.status==='running'?'Source review is still running. Check it again; no additional generation will be started.':result.status==='blocked'?'Source review stopped before completing. Your source is retained. Retry source review.':'Source review ended without a confirmed result. Your source is retained. Retry source review to start a new review.')});return;}
-    updateDraft(current=>applySourcePrefill(current,result.sourceReview!,result.id),'system');setSourceState({status:'complete',key,operation:result});
+    // The reviewed fields reach this component at once, so a prompt that waited for this review reads them.
+    const reviewed=result.sourceReview;latest.current=applySourcePrefill(latest.current,reviewed,result.id);updateDraft(current=>applySourcePrefill(current,reviewed,result.id),'system');setSourceState({status:'complete',key,operation:result});
    },sourceQueue).catch(error=>{if(!cancelled)setSourceState({status:'error',key,error:errorMessage(error)});});
   },250);
   return()=>{cancelled=true;clearTimeout(timer);};
@@ -115,6 +120,7 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  },[cueKey,ready,disabled,busy,sourceBusy,ingesting,confirmed,cueRetry,pauseAutomatic]);
  async function send(operation:'review'|'prompt'='review',forLaunch=false,provided?:Mission,checking=false):Promise<Mission>{
   if(sending.current||!ready||!forLaunch&&disabled)throw new IntakeNotice('Wait for the current request preparation.');
+  if(operation==='prompt'&&!forLaunch&&!checking&&!provided){sending.current=true;setBusy(operation);if(sourceState.status==='loading')setPromptNotice({kind:'working',message:'Finishing the source review first, so the prompt reads it. Your intake is retained while this runs.'});await sourceReviewSettled();}
   const before=checking&&lastRequest.current?lastRequest.current.snapshot:provided??latest.current;if(provided)latest.current=provided;
   if(forLaunch&&before.intake?.optimization&&before.intake.refinementAcceptance?.digest===refinementDigest(before))return before;
   if(forLaunch&&before.intake?.qualificationId&&before.intake.qualification?.ready&&!before.intake.draft?.trim()&&(!before.intake.axiomEnabled||before.intake.prompt))return before;
