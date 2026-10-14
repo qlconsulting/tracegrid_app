@@ -34,9 +34,31 @@ export function WorkspaceProvider({children,sessionId}:{children:ReactNode;sessi
     const controller=new AbortController();let sequence=0;let retryTimer:ReturnType<typeof setTimeout>|undefined;
     const drop=()=>{try{sessionStorage.removeItem(recoveryKey);}catch{/* Storage is optional. */}};
     try{const saved=sessionStorage.getItem(recoveryKey);if(saved){const parsed=workspaceSchema.safeParse(JSON.parse(saved));if(parsed.success){if(recoverableDraft(parsed.data.draft))offer(parsed.data);else drop();}}}catch{/* Malformed local drafts never replace durable state. */}
-    async function load(){const ticket=++sequence;try{const response=await fetch('/api/workspace',{cache:'no-store',signal:controller.signal});const next=workspaceSchema.parse(await readApiJson(response,'Saved workspace is unavailable. Local edits are retained; refresh to retry loading.'));if(ticket!==sequence)return;if(dirty.current&&next.revision!==current.current.revision){reportError('Saved workspace changed. Download your local draft, then reload to review the latest saved state.');return;}if(!dirty.current){current.current=next;setWorkspace(next);if(offered.current&&!recoverableDraft(offered.current.draft,next.draft)){drop();offer(null);}}setReady(true);setError(current=>isStorageRateLimitMessage(current)?'':current);}catch(failure){if(controller.signal.aborted||ticket!==sequence)return;const message=failure instanceof Error?failure.message:'Workspace unavailable.';reportError(message);if(isStorageRateLimitMessage(message)){clearTimeout(retryTimer);retryTimer=setTimeout(()=>{void load();},8000);}}}
+    function releaseClearedMission(next:Workspace){if(!current.current.activeMissionId||next.activeMissionId)return false;const released={...current.current,activeMissionId:null,activeMissionStartedAt:null,revision:next.revision};current.current=released;setWorkspace(released);return true;}
+    async function load(){const ticket=++sequence;try{const response=await fetch('/api/workspace',{cache:'no-store',signal:controller.signal});const next=workspaceSchema.parse(await readApiJson(response,'Saved workspace is unavailable. Local edits are retained; refresh to retry loading.'));if(ticket!==sequence)return;if(dirty.current&&next.revision!==current.current.revision){if(releaseClearedMission(next)){setReady(true);return;}reportError('Saved workspace changed. Download your local draft, then reload to review the latest saved state.');return;}if(!dirty.current){current.current=next;setWorkspace(next);if(offered.current&&!recoverableDraft(offered.current.draft,next.draft)){drop();offer(null);}}else releaseClearedMission(next);setReady(true);setError(current=>isStorageRateLimitMessage(current)?'':current);}catch(failure){if(controller.signal.aborted||ticket!==sequence)return;const message=failure instanceof Error?failure.message:'Workspace unavailable.';reportError(message);if(isStorageRateLimitMessage(message)){clearTimeout(retryTimer);retryTimer=setTimeout(()=>{void load();},8000);}}}
     void load();const reload=()=>{void load();};window.addEventListener('tracegrid-workspace-updated',reload);return()=>{controller.abort();clearTimeout(retryTimer);window.removeEventListener('tracegrid-workspace-updated',reload);};
   },[recoveryKey]);
+  useEffect(()=>{
+    const id=workspace.activeMissionId??new URL(window.location.href).searchParams.get('run');
+    if(!ready||!id)return;
+    const controller=new AbortController();let cancelled=false;
+    void (async()=>{
+      try{
+        const mission=await fetch(`/api/missions?runId=${encodeURIComponent(id)}`,{cache:'no-store',signal:controller.signal});
+        if(cancelled||mission.ok)return;
+        const body=await mission.json().catch(()=>null) as {error?:{message?:string}|string}|null;
+        const message=typeof body?.error==='string'?body.error:body?.error?.message;
+        if(message!=='The requested mission is unavailable to this caller.')return;
+        const response=await fetch('/api/workspace',{cache:'no-store',signal:controller.signal});
+        const next=workspaceSchema.parse(await readApiJson(response,'Saved workspace is unavailable. Local edits are retained; refresh to retry loading.'));
+        if(cancelled||next.activeMissionId===id)return;
+        if(!dirty.current){current.current=next;setWorkspace(next);}
+        else if(current.current.activeMissionId){const released={...current.current,activeMissionId:null,activeMissionStartedAt:null,revision:next.revision};current.current=released;setWorkspace(released);}
+        if(new URL(window.location.href).searchParams.get('run')===id)window.location.assign('/mission');
+      }catch{/* A failed status check leaves the open mission in place. */}
+    })();
+    return()=>{cancelled=true;controller.abort();};
+  },[ready,workspace.activeMissionId]);
   async function persist(patch:Partial<Workspace>,reset=false):Promise<Workspace>{
     if(!ready)throw new Error('Wait for the saved workspace to load.');if(busy.current)throw new Error('A workspace save is already in progress.');busy.current=true;setSaving(true);const before=current.current;remember(before);
     try{const response=await fetch('/api/workspace',{method:reset?'POST':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(reset?{action:'reset',revision:before.revision}:{patch,revision:before.revision})});const result=await readApiJson(response,'The workspace could not be saved.');const next=workspaceSchema.parse(result);dirty.current=false;current.current=next;setWorkspace(next);setError('');offer(null);forget();window.dispatchEvent(new Event('tracegrid-runtime-updated'));return next;}catch(failure){reportError(`${failure instanceof Error?failure.message:'Save could not be confirmed.'} The local draft was retained. Retry saving after persistence is restored; no mission operations will be replayed.`);throw failure;}finally{busy.current=false;setSaving(false);}
