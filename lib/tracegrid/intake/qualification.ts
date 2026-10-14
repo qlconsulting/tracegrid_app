@@ -4,7 +4,7 @@ import { quotedQuestionCues, quotedTiming } from './question-cues';
 import { descriptorKeys, qualificationModelSchema, type Qualification } from './contracts';
 import type { Mission } from '../intelligence-types';
 import { missionWindow } from './window';
-import { groundChatUpdates,isChatField,requestSuggestionText } from './chat-prefill';
+import { groundChatUpdates,isChatField,latestChatText,requestSuggestionText } from './chat-prefill';
 import { absorbReportedSubject, completeCoreSuggestions, completeSupportedIntake } from './suggestion-completion';
 import { coherentCue, coherentSpan } from './coherence';
 import { cueIsHumanLocked,currentSourceReview,isAutoField,sourceMaterial,unknownDetail as unknown } from './prefill';
@@ -60,6 +60,11 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  const explicit=new Set(descriptorKeys.filter(key=>cueIsHumanLocked(mission,key)));
  const review=currentSourceReview(mission);
  if(review){for(const key of descriptorKeys){if(!explicit.has(key)&&!descriptors[key]&&review.descriptors[key])descriptors[key]=review.descriptors[key];}}
+ // A stated request is the mission and an attached reference supplements it: the request's own literal Who, What, When and
+ // Where replace cues quoted from the source, which still fills what the request leaves empty. Human cue locks stay final.
+ // Only the request itself counts: the latest chat request or direct request, and a description the person wrote.
+ const stated=quotedQuestionCues([latestChatText(mission),!isAutoField(mission,'description')&&!isChatField(mission,'description')?authoredDescription(mission):''].filter(Boolean).join('\n'));
+ for(const key of descriptorKeys){const own=stated[key];if(!explicit.has(key)&&own&&descriptors[key]?.origin==='source')descriptors[key]=own;}
  const suggestionSource=requestSuggestionText(mission);
  const canSuggest=coherentSpan(suggestionSource);
  const suggestions=canSuggest?groundChatUpdates(parsed.chatUpdates,mission)??{suggestions:{}}:{suggestions:{}};
@@ -70,6 +75,10 @@ export function groundQualification(value:unknown,mission:Mission):Qualification
  let objective=!intent.withdrawn&&parsed.objective&&parsed.objectiveQuote&&hasQuote(request,parsed.objectiveQuote)&&!unknown.test(parsed.objective)?parsed.objective:null;
  let objectiveQuote=objective?parsed.objectiveQuote:null;
  if(!objective&&intent.quote){objective=intent.quote;objectiveQuote=intent.quote;}
+ // The model's wording can fail the coherence gate when the person's request does not, for example "Iran war updates" quoting
+ // "iran". When the person's recognized request holds that quotation, their request is the objective. Otherwise nothing changes:
+ // nonsense, a non-request and an older request that does not hold the quotation never become the objective this way.
+ if(objective&&!coherentSpan(objective)&&!coherentSpan(objectiveQuote??'')&&intent.quote&&hasQuote(intent.quote,objectiveQuote??objective)){objective=intent.quote;objectiveQuote=intent.quote;}
  const objectiveCoherent=Boolean(objective)&&(coherentSpan(objective)||coherentSpan(objectiveQuote??''));
  const count=descriptorKeys.filter(key=>descriptors[key]).length;const missing=descriptorKeys.filter(key=>!descriptors[key]);const ready=objectiveCoherent&&count>=3;
  const questions:Record<typeof descriptorKeys[number],string>={who:'Who should this mission examine?',what:'What activity, issue or change should be examined?',when:'What time period matters?',where:'Which location or market should the mission cover?',why:'Which decision or outcome should this inform?'};

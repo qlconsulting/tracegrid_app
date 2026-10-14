@@ -157,6 +157,35 @@ Quintin used an Axiom Forge optimized description that states `Mission cues: Who
 
 `quotedQuestionCues` now reads one labeled `Mission cues:` line. Who, What, Where and a coherent When are kept as quotations from that line. A When phrase that is not itself a usable cue still keeps its quoted relative time, such as “today.” A cue that begins with unknown, not supplied, or the same withheld wording stays empty, so Why is not invented. The three-of-five rule, human locks, and the refusal to infer a purpose are unchanged. The `question-cues.ts` hash is updated with this request.
 
+## Owner-reported quantified request wording — 2026-10-14
+
+Quintin wrote: "Determine why I am getting the following errors when trying to run a mission and fix the issues to ensure it or similar future issues do not occur." He then approved this exact change in writing. His screenshots show the request “I want all recent updates surrounding the war in iran from traditional and social media news outlets as of today”, with a live-updates article about Houthi attacks on Saudi Arabia attached. Run mission stopped with “Rewrite the objective as a meaningful request. Nonsense cannot start a run.” The request workspace showed “TraceGrid could not complete source preparation.”
+
+The request shape allowed only a, an, the, some, any, new, latest, recent and current before “updates”. The word “all” hid the request, so `humanIntent` found no objective and `quotedQuestionCues` found no cue. Every cue came from the attached article, and the conductor answered for a Houthi–Saudi mission. At launch, deterministic readiness had no objective, so readiness fell back to the model's wording of it. A terse wording such as “Iran war updates”, quoting only “iran”, fails `coherentSpan`, so the run was refused as nonsense although the person's request is coherent.
+
+This approval covers the following governed changes:
+
+- `question-cues.ts` exports one request vocabulary, `REQUEST_LEADING` and `REQUESTED_INFORMATION`, and `human-intent.ts` uses the same vocabulary.
+  - Articles, quantifiers and recency words may come before what is requested: “all recent updates”, “every update”, “the most recent news”, “all of the latest developments”.
+  - “tell me” is read the same way as “give me” and “show me”.
+  - Developments, coverage, reporting and headlines are read the same way as updates and news.
+  - The topic words related to, relating to and pertaining to are read the same way as on and about.
+- A withdrawal names the same words, so “Stop the headlines on …” withdraws the request as “Stop the updates on …” does. The intake-question check (required inputs, intake form, mission settings, how TraceGrid or this app works) now applies to every request shape, so “Help me understand the required inputs.” is not an objective either.
+- A country typed in lower case widens to “Country / Global” under its recognized name, as What already did.
+- `qualification.ts`:
+  - When both the model's wording of the objective and its quotation fail `coherentSpan`, and the person's recognized request holds that quotation, the request is the objective. A statement, a greeting, nonsense, or an older request that does not hold the quotation never becomes the objective this way.
+  - A stated request's own literal Who, What, When and Where replace cues quoted from an attached source. Only the request counts: the latest chat or direct request and a description the person wrote, not a typed mission name or other fields. The source still fills what the request leaves empty, and human cue edits stay final.
+
+What stays the same:
+
+- `coherentSpan` and `coherentCue`, exact quotations, the three-of-five rule, human locks and deliberate blanks, and the mission anchor and source gates.
+- Nonsense the person wrote still cannot start a run.
+- No dates, Who or evidence are invented.
+
+One change sits outside this lock. The request workspace now shows TraceGrid's own readiness wording (`IntakeNotice` in `lib/tracegrid/intake/public-status.ts`) instead of the source preparation message. Upstream errors are still never shown.
+
+The human-intent, question-cue and qualification hashes are updated with this request. The tests are in `tests/tracegrid-intake-follow-up.test.ts`.
+
 ## Non-goals
 
 The lock does not:

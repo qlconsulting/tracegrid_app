@@ -29,6 +29,7 @@
     "test:intake-repair": "node --conditions=react-server --import tsx --test tests/tracegrid-intake-repair.test.ts",
     "test:intake-editing-ui": "node --conditions=react-server tests/tracegrid-intake-editing.browser.cjs",
     "test:intake-concurrency-ui": "node --conditions=react-server tests/tracegrid-intake-concurrency.browser.cjs",
+    "test:prompt-source-review-ui": "node --conditions=react-server tests/tracegrid-prompt-source-review.browser.cjs",
     "test:newzai": "node --conditions=react-server --import tsx --test tests/tracegrid-newzai.test.ts",
     "test:equibles": "node --conditions=react-server --import tsx --test tests/tracegrid-equibles.test.ts",
     "test:worldmonitor": "node --conditions=react-server --import tsx --test tests/tracegrid-worldmonitor.test.ts",

@@ -21,7 +21,7 @@ import { defaultMissionFeatures } from '@/lib/tracegrid/conductor/local-input';
 import { SourceInput } from './intake/SourceInput';
 import { createIntakePreparer } from '@/lib/tracegrid/intake/request-client';
 import { SOURCE_TEXT_LIMIT } from '@/lib/tracegrid/intake/source-content';
-import { publicIntakeError } from '@/lib/tracegrid/intake/public-status';
+import { IntakeNotice, publicIntakeError } from '@/lib/tracegrid/intake/public-status';
 import { IntakeRecoveryHelp, needsIntakeRecovery } from './intake/IntakeRecoveryHelp';
 import { OFFLINE_INTAKE_METHOD } from '@/lib/tracegrid/intake/offline-intake';
 import { SourceReviewEvidence } from './intake/SourceReviewEvidence';
@@ -37,6 +37,8 @@ function promptFailure(error:unknown){
  return publicIntakeError(error,'Prompt preparation could not be confirmed. Your intake is retained. Check the saved preparation before requesting another generation.');
 }
 const errorMessage=(value:unknown)=>publicIntakeError(value);
+// A request review is not source preparation. TraceGrid's own notices pass through unchanged; an unknown upstream failure gets this.
+const requestFailure=(value:unknown)=>publicIntakeError(value,'TraceGrid could not complete the request review. Your input is retained. Check the saved result before retrying.');
 export function SourceFieldHint({mission,field,updateDraft}:{mission:Mission;field:PrefillField;updateDraft?:DraftUpdate}) {
  const fromRequest=isChatField(mission,field),fromSource=isAutoField(mission,field);
  if(!fromRequest&&!fromSource)return null;
@@ -78,6 +80,10 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
  async function prepare(operation:StoredIntakeOperation['operation'],snapshot:Mission,newAttempt=false){
   return preparer.current.prepare(preparationKey(operation,snapshot),operation,snapshot,newAttempt);
  }
+ // A source review already under way finishes, and its fields land, before Prompt Improvement reads the inputs. Otherwise the
+ // review's own fields changed the inputs mid-generation and the person was told to send again. Optimization needs no wait:
+ // it pauses automatic work, which sets a running review aside.
+ async function sourceReviewSettled(){for(let lane=sourceQueue.current;;lane=sourceQueue.current){await lane.catch(()=>{});if(lane===sourceQueue.current)return;}}
  useEffect(()=>{
   if(!ready||disabled||pauseAutomatic||busy||confirmed)return;
   const timer=setTimeout(()=>updateDraft(current=>progressiveIntake(cleanGeneratedFields(current)),'system'),150);return()=>clearTimeout(timer);
@@ -91,7 +97,8 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    void enqueue(async()=>{
     if(cancelled||sourceKey(latest.current)!==key)return;const snapshot=latest.current;const result=await prepare('source-review',snapshot,reviewRetry>0);if(cancelled)return;
     if(result.status!=='completed'||!result.sourceReview){setSourceState({status:'error',key,operation:result,error:publicIntakeError(result.error,result.status==='running'?'Source review is still running. Check it again; no additional generation will be started.':result.status==='blocked'?'Source review stopped before completing. Your source is retained. Retry source review.':'Source review ended without a confirmed result. Your source is retained. Retry source review to start a new review.')});return;}
-    updateDraft(current=>applySourcePrefill(current,result.sourceReview!,result.id),'system');setSourceState({status:'complete',key,operation:result});
+    // The reviewed fields reach this component at once, so a prompt that waited for this review reads them.
+    const reviewed=result.sourceReview;latest.current=applySourcePrefill(latest.current,reviewed,result.id);updateDraft(current=>applySourcePrefill(current,reviewed,result.id),'system');setSourceState({status:'complete',key,operation:result});
    },sourceQueue).catch(error=>{if(!cancelled)setSourceState({status:'error',key,error:errorMessage(error)});});
   },250);
   return()=>{cancelled=true;clearTimeout(timer);};
@@ -107,12 +114,13 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    if(fingerprint(latest.current)!==expected)return;
    const next=applyChatPrefill(latest.current,result.qualification.chatUpdates);latest.current=next;if(next!==snapshot)updateDraft(next,'system');
    setContextState({status:'complete',key:cueFingerprint(next),result:result.qualification});
-  }).catch(error=>{if(!cancelled)setContextState({status:'error',key:cueKey,error:errorMessage(error)});});},1000);
+  }).catch(error=>{if(!cancelled)setContextState({status:'error',key:cueKey,error:requestFailure(error)});});},1000);
   return()=>{cancelled=true;clearTimeout(timer);};
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[cueKey,ready,disabled,busy,sourceBusy,ingesting,confirmed,cueRetry,pauseAutomatic]);
  async function send(operation:'review'|'prompt'='review',forLaunch=false,provided?:Mission,checking=false):Promise<Mission>{
-  if(sending.current||!ready||!forLaunch&&disabled)throw new Error('Wait for the current request preparation.');
+  if(sending.current||!ready||!forLaunch&&disabled)throw new IntakeNotice('Wait for the current request preparation.');
+  if(operation==='prompt'&&!forLaunch&&!checking&&!provided){sending.current=true;setBusy(operation);if(sourceState.status==='loading')setPromptNotice({kind:'working',message:'Finishing the source review first, so the prompt reads it. Your intake is retained while this runs.'});await sourceReviewSettled();}
   const before=checking&&lastRequest.current?lastRequest.current.snapshot:provided??latest.current;if(provided)latest.current=provided;
   if(forLaunch&&before.intake?.optimization&&before.intake.refinementAcceptance?.digest===refinementDigest(before))return before;
   if(forLaunch&&before.intake?.qualificationId&&before.intake.qualification?.ready&&!before.intake.draft?.trim()&&(!before.intake.axiomEnabled||before.intake.prompt))return before;
@@ -121,9 +129,9 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
   if(operation==='prompt'){setPendingPrompt(null);setPromptRequest(executionRequestText(before));setPromptNotice({kind:'working',message:'Reviewing your objective and context, then generating the prompt. Your intake is retained while this runs.'});}
   try{
    const request=executionRequestText(before);
-   if(!forLaunch&&operation==='review'&&!latestChatText(before).trim())throw new Error('Type a message for the Mission Conductor.');
-   if((forLaunch||operation==='prompt')&&request.trim().length<10)throw new Error(operation==='prompt'?'Describe your intended outcome in the request box or Mission Description before generating a prompt. Chat is optional.':'Describe your request in at least 10 characters.');
-   if(request.length>16000)throw new Error('Keep the combined request under 16,000 characters.');
+   if(!forLaunch&&operation==='review'&&!latestChatText(before).trim())throw new IntakeNotice('Type a message for the Mission Conductor.');
+   if((forLaunch||operation==='prompt')&&request.trim().length<10)throw new IntakeNotice(operation==='prompt'?'Describe your intended outcome in the request box or Mission Description before generating a prompt. Chat is optional.':'Describe your request in at least 10 characters.');
+   if(request.length>16000)throw new IntakeNotice('Keep the combined request under 16,000 characters.');
    const submitted=submittedDraft(before);
    const snapshot:Mission={...submitted,intake:{...submitted.intake,axiomEnabled:operation==='prompt',qualification:undefined,qualificationId:undefined,prompt:undefined}};
    if(!checking){latest.current=snapshot;updateDraft(snapshot,'system');}const expected=fingerprint(snapshot);
@@ -135,12 +143,12 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
     const fallback=pending?'This review is still running. Check the saved review; no additional generation will be started.':unconfirmed?'This review ended without a confirmed result. Your inputs are retained. Retry the request to start a new review.':'Intake preparation stopped before completing. Your inputs are retained. Send the current request to try again.';
     const message=publicIntakeError(result.error,operation==='prompt'?(pending?'Prompt preparation is still running. Click Generate again to check it; no additional generation will be started.':unconfirmed?'Prompt preparation ended without a confirmed result. Your inputs are retained. Click Generate again to start a new attempt.':'Prompt preparation stopped before completion. Your inputs are retained. Review the current request before trying again.'):fallback);
     if(operation==='prompt')promptOutcome={kind:pending?'pending':'error',message};
-    throw new Error(message);
+    throw new IntakeNotice(message);
    }
    if(fingerprint(latest.current)!==expected){
     // Source analysis and the person's edits keep flowing during a chat turn, so the reply merges into the current draft. Readiness is checked again before launch.
     if(operation==='review'&&!forLaunch){const merged=applyChatReply(latest.current,snapshot,result.qualification.chatUpdates);const kept={...merged,intake:{...merged.intake!,qualification:undefined,qualificationId:undefined,messages:[...(merged.intake?.messages??[]),{role:'assistant' as const,content:result.qualification.answer}]}};latest.current=kept;updateDraft(kept,'system');return kept;}
-    throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');
+    throw new IntakeNotice('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');
    }
    if(operation==='prompt'&&result.qualification.ready&&result.prompt){
     latest.current=before;updateDraft(before,'system');
@@ -152,20 +160,20 @@ export const GroundedRequest=forwardRef<GroundedRequestHandle,{disabled?:boolean
    if(operation==='prompt'&&result.prompt)prepared=missionWithGeneratedPrompt(prepared,result.prompt);
    const next:Mission={...prepared,intake:{...prepared.intake,axiomEnabled:operation==='prompt',qualificationId:result.id,qualification:result.qualification,prompt:result.prompt,messages:[...(snapshot.intake?.messages??[]),{role:'assistant',content:result.qualification.answer}]}};
    latest.current=next;updateDraft(next,'system');
-   if(forLaunch&&!result.qualification.ready)throw new Error(result.qualification.clarifications.join(' ')||'Confirm a clear objective and at least three grounded descriptors.');
+   if(forLaunch&&!result.qualification.ready)throw new IntakeNotice(result.qualification.clarifications.join(' ')||'Confirm a clear objective and at least three grounded descriptors.');
    if(operation==='prompt'&&!result.qualification.ready){
     const missingObjective=!result.qualification.objective;
     const message=`Prompt not generated. ${result.qualification.count} of 5 context cues are grounded. ${missingObjective?'Confirm what TraceGrid should investigate or produce in Mission Description.':result.qualification.clarifications.join(' ')||'Add enough grounded context to confirm at least three of Who, What, When, Where and Why.'}`;
-    promptOutcome={kind:'needs-input',message,suggestedObjective:missingObjective&&(isAutoField(next,'description')||isChatField(next,'description'))};throw new Error(message);
+    promptOutcome={kind:'needs-input',message,suggestedObjective:missingObjective&&(isAutoField(next,'description')||isChatField(next,'description'))};throw new IntakeNotice(message);
    }
-   if(operation==='prompt'&&result.qualification.ready&&!result.prompt)throw new Error('AxiomForge did not return a prompt artifact. Your request and edits are retained.');
+   if(operation==='prompt'&&result.qualification.ready&&!result.prompt)throw new IntakeNotice('AxiomForge did not return a prompt artifact. Your request and edits are retained.');
    return next;
-  }catch(error){if(operation==='prompt')setPromptNotice(promptOutcome??{kind:'error',message:promptFailure(error)});else {setRequestError(errorMessage(error));if(lastRequest.current){const outcome=preparer.current.outcome(lastRequest.current.key);setRequestRecovery(outcome==='completed'?null:outcome==='running'||outcome==='unconfirmed'?'check':'retry');}}throw error;}finally{sending.current=false;setBusy('');}
+  }catch(error){if(operation==='prompt')setPromptNotice(promptOutcome??{kind:'error',message:promptFailure(error)});else {setRequestError(requestFailure(error));if(lastRequest.current){const outcome=preparer.current.outcome(lastRequest.current.key);setRequestRecovery(outcome==='completed'?null:outcome==='running'||outcome==='unconfirmed'?'check':'retry');}}throw error;}finally{sending.current=false;setBusy('');}
  }
  async function propose(){
-  if(sending.current||!ready||disabled)throw new Error('Wait for the current request preparation.');
+  if(sending.current||!ready||disabled)throw new IntakeNotice('Wait for the current request preparation.');
   const before=latest.current,expected=fingerprint(before),snapshot=submittedDraft(before);sending.current=true;setBusy('optimize');setRequestError('');
-  try{const result=await enqueue(()=>{if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed before review began. Send the current request when you are ready.');return prepare('optimize',snapshot,true);});if(fingerprint(latest.current)!==expected)throw new Error('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');const candidate=acceptedRefinementDraft(snapshot,proposedRefinement(snapshot,result));return {before:expected,mission:{...candidate,intake:{...candidate.intake!,qualificationId:result.id,qualification:result.qualification}},operation:result};}finally{sending.current=false;setBusy('');}
+  try{const result=await enqueue(()=>{if(fingerprint(latest.current)!==expected)throw new IntakeNotice('Your inputs changed before review began. Send the current request when you are ready.');return prepare('optimize',snapshot,true);});if(fingerprint(latest.current)!==expected)throw new IntakeNotice('Your inputs changed during review. Your edits were kept; send the updated request to confirm it.');const candidate=acceptedRefinementDraft(snapshot,proposedRefinement(snapshot,result));return {before:expected,mission:{...candidate,intake:{...candidate.intake!,qualificationId:result.id,qualification:result.qualification}},operation:result};}finally{sending.current=false;setBusy('');}
  }
  useImperativeHandle(ref,()=>({prepare:mission=>send('review',true,mission),propose}));
  useEffect(()=>{

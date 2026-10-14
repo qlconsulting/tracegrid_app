@@ -1,8 +1,12 @@
 import { INTAKE_RECOVERY_NOTICE, INTAKE_RELEASED_NOTICE } from './generation-lifecycle';
 import { ApiResponseError, SESSION_REQUIRED_MESSAGE } from '../api-response';
+/** TraceGrid's own intake wording, such as a readiness question or a request check, shown exactly as written. Upstream
+ * provider errors and response bodies never use this class, so they still pass through the mapping below. */
+export class IntakeNotice extends Error{constructor(message:string){super(message);this.name='IntakeNotice';}}
 /** Never display upstream provider errors or response bodies in intake. */
 export function publicIntakeError(error:unknown,fallback='TraceGrid could not complete source preparation. Your input is retained. Check the saved result before retrying.'):string{
  if(error instanceof ApiResponseError&&error.status===401)return SESSION_REQUIRED_MESSAGE;
+ if(error instanceof IntakeNotice&&error.message.trim())return error.message;
  const text=error instanceof Error?error.message:typeof error==='string'?error:'';
  if(text===SESSION_REQUIRED_MESSAGE)return text;
  if(text.startsWith('TraceGrid intelligence is unavailable right now. Your input is retained')||text.startsWith('TraceGrid intelligence rejected its credential. Your input is retained')||text.startsWith('TraceGrid could not complete source preparation.'))return text;
