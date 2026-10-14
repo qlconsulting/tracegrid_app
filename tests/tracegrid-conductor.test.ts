@@ -11,7 +11,7 @@ import { RuntimeFailure, type ToolAdapter } from '../lib/tracegrid/runtime/contr
 import { digest, toolIdentity } from '../lib/tracegrid/runtime/validation';
 import { PROTOCOL, STEP_WINDOW_RENEWALS, inputSchema, runSchema, terminal, type ConductorInput } from '../lib/tracegrid/conductor/contracts';
 import { createConductorService, planningCatalog, type ConductorClients, type CognitiveContext, type Phase } from '../lib/tracegrid/conductor/service';
-import { collectedBy, runConfiguration } from '../lib/tracegrid/conductor/store';
+import { collectedBy, runConfiguration, INTERRUPTED_EXECUTION } from '../lib/tracegrid/conductor/store';
 import { SOURCE_REPLICA_LIMIT } from '../lib/tracegrid/conductor/source-handoff';
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft, savedPlannerSpecification } from '../lib/tracegrid/conductor/planning-recovery';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -1057,6 +1057,84 @@ test('when the search itself moved to a tool the plan did not give, its replicas
   assert.equal(flow.plan!.tasks.find(task=>task.agentId==='a5'&&task.duty==='search'&&!task.task.startsWith('GRIDLOCK tool coverage'))?.toolId,'alternate-15','the search ran on the tool exhaustion moved it to');
   assert.deepEqual([...new Set(read)].sort(),[...found].sort(),'every source the search found was read');
   for(const url of found)assert(flow.plan!.gaps.some(gap=>gap.startsWith(`Not collected: ${url}.`)),`a gap names ${url}`);
+});
+
+test('a collection wave that runs again after its step died keeps the outcome the claim settled for a call it cut off',async()=>{
+  const env=environment();
+  const first=env.db.state.tools[0];env.db.state.tools.push({...first,id:'alternate-tool',remoteName:'alternate_lookup',title:'Alternate public lookup'});
+  const calls:string[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);return {data:source};}};
+  const id=await beginLocal(env);const service=interactive(env);
+  const record=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution)&&!(record().workflow?.step==='collect'&&record().workflow?.wave?.length);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  const [cut]=record().workflow!.wave!;
+  assert.equal(env.db.state.tasks.find(item=>item.id===cut?.taskId)?.toolId,first.id,'the saved wave holds the planned call');
+  // That step sent its first call and died; the next claim settled the call as interrupted, so it has no outcome record.
+  const task=env.db.state.tasks.find(item=>item.id===cut.taskId)!;task.status='finished';
+  const at=new Date().toISOString();
+  env.db.state.invocations.push({id:randomUUID(),taskId:task.id,missionId:id,agentId:task.agentId,connectionId:task.connectionId,toolId:task.toolId,startedAt:at,finishedAt:at,durationMs:null,status:'failed',externalRequestReference:null,error:{code:'unavailable',message:INTERRUPTED_EXECUTION}} as (typeof env.db.state.invocations)[number]);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++)view=await service.advance(localCaller,id,randomUUID());
+  assert.equal(view.run.status,'completed',view.run.blockers.join(' '));
+  assert.deepEqual(calls,['alternate-tool'],'the call that was cut off was not sent again; the planned alternate ran once');
+  assert(view.recoveryActions.some(item=>item.reason===INTERRUPTED_EXECUTION),'the cut-off call went to tool exhaustion with its saved outcome');
+});
+
+test('a collection wave that runs again does not take a call saved as succeeded without its outcome record as collected',async()=>{
+  const env=environment();
+  const calls:string[]=[];
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){await permit.beforeDispatch();calls.push(tool.id);return {data:source};}};
+  const id=await beginLocal(env);const service=interactive(env);
+  const record=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution)&&!(record().workflow?.step==='collect'&&record().workflow?.wave?.length);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  const [cut]=record().workflow!.wave!;
+  // The call is saved as succeeded, but its outcome record, which holds its evidence, is missing.
+  const task=env.db.state.tasks.find(item=>item.id===cut.taskId)!;task.status='finished';
+  const at=new Date().toISOString();
+  env.db.state.invocations.push({id:randomUUID(),taskId:task.id,missionId:id,agentId:task.agentId,connectionId:task.connectionId,toolId:task.toolId,startedAt:at,finishedAt:at,durationMs:0,status:'succeeded',externalRequestReference:null,error:null} as (typeof env.db.state.invocations)[number]);
+  for(let step=1;step<=INTERRUPTED_STEPS_IN_A_ROW;step++){
+    view=await service.advance(localCaller,id,randomUUID());
+    assert.equal(terminal(record().run.status),false,`step ${step}`);
+    assert(record().workflow?.activeCommand,`step ${step} ended as interrupted`);
+    assert.equal((record().workflow?.collectedKeys??[]).includes(cut.key),false,`step ${step} did not take the call as collected without its evidence`);
+    record().deadline=new Date(Date.now()-20000).toISOString();
+  }
+  view=await service.advance(localCaller,id,randomUUID());
+  assert.equal(record().run.status,'blocked');
+  assert.match(record().run.blockers.join(' '),/audit record is missing/);
+  assert.deepEqual(calls,[],'the call is not sent again');
+});
+
+test('a storage error while tool exhaustion saves a reassignment ends the step as interrupted instead of recording a gap',async()=>{
+  const env=environment();
+  // Tool coverage plans 15 of the agent's 16 tools, so exhaustion moves the failed call to the one it did not plan.
+  const first=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...first,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});
+  const calls:string[]=[];let armed=false,refused=0;
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){
+    await permit.beforeDispatch();calls.push(tool.id);
+    if(tool.id==='alternate-14'){armed=true;throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);}
+    return {data:source};
+  }};
+  const assign=env.db.store.conductorAssign.bind(env.db.store);
+  env.db.store.conductorAssign=async(...args)=>{if(armed&&!refused){refused++;throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}return assign(...args);};
+  const id=await beginLocal(env);
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await driveLocal(env,id);
+  assert.equal(refused,1);assert.equal(terminal(saved().run.status),false);assert(saved().workflow?.activeCommand,'the step ended as interrupted');
+  assert.equal(JSON.stringify(saved()).includes('journal storage rejected'),false,'the storage error is not saved as a gap or recovery action');
+  assert.equal((saved().workflow?.plan?.gaps??[]).some(gap=>gap.includes('Confirmed unavailable')),false,'the task is not recorded as not collected');
+  saved().deadline=new Date(Date.now()-20000).toISOString();view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed',view.run.blockers.join(' '));
+  assert.equal(calls.filter(toolId=>toolId==='alternate-14').length,1,'the failed call was not sent again');
+  assert.equal(calls.filter(toolId=>toolId==='alternate-15').length,1,'the next step moved the task to the tool the plan did not run');
+  assert.equal(view.recoveryActions.find(item=>item.reason==='Confirmed unavailable public source.')?.nextAction,'Continuing this task with another accessible source route.');
 });
 
 test('a step that dies after starting tasks in freed slots runs them again from its saved progress and sends nothing twice',async t=>{

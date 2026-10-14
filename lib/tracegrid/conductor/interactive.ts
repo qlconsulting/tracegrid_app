@@ -261,7 +261,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           if(!holder||!reassigned.every(item=>item.agentId!==candidate.agentId||allocation.toolIds.includes(item.toolId)))continue;
           const directive=allocation.splitOps&&!holder.splitOps?splitOpsDirective(holder.name,allocation.splitOps):'';
           const assignments=run.agents.map(agent=>agent.id===candidate.agentId?{...agent,task:directive?`${agent.task}\n${directive}`:agent.task,toolIds:allocation.toolIds,splitOps:allocation.splitOps,status:'Continuing with another accessible source route'}:agent);
-          try{run=await store.conductorAssign(caller,id,record.token,assignments,gridlockRoutedIds(catalog));}catch{continue;}
+          // A refused reassignment tries the next tool. A storage error or timeout ends the step as interrupted, so the task is
+          // not recorded as not collected; the next step runs tool exhaustion again from the last save.
+          try{run=await store.conductorAssign(caller,id,record.token,assignments,gridlockRoutedIds(catalog));}catch(error){if(interrupting(error))throw error;continue;}
           (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:`Continuing this task with another accessible source route${candidate.agentId!==task.agentId?` through ${holder.name}`:''}.`});
           const before=slotKey(task);task.agentId=candidate.agentId;task.toolId=candidate.tool.id;const after=slotKey(task);
           // The slot's tried tools and its search counters move with it, so their limits do not restart on a new tool.
@@ -567,8 +569,15 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
             const runtime=createAgentRuntime({store,adapters:waveAdapters,identity:{authenticate:async()=>actor},...callWindow()});
             return {executed:await runtime.execute(slot.taskId) as Invocation|undefined,executionFailure:'',deferred:false};
           }catch(error){
-            // A storage error or timeout before the call was reserved, or while its outcome was saved, ends the step as interrupted.
-            if(interrupting(error))throw error;
+            if(interrupting(error)){
+              // A call this slot already finished without success keeps its saved outcome, as a call an earlier step left
+              // unsettled does once this step's claim has settled it: its reservation has no outcome record, so it answers with
+              // an audit failure. A succeeded call is handled only with its outcome record, which holds its evidence. Any other
+              // storage error or timeout before the call was reserved, or while its outcome was saved, ends the step as interrupted.
+              const saved=(await store.conductorSnapshot(caller)).invocations.find(item=>item.taskId===slot.taskId&&item.status!=='running'&&item.status!=='succeeded');
+              if(!saved)throw error;
+              return {executed:saved,executionFailure:'',deferred:false};
+            }
             return {executed:undefined as Invocation|undefined,executionFailure:safeFailure(error).message,deferred:windowDeferred(error)};
           }
         };
