@@ -1112,6 +1112,31 @@ test('a collection wave that runs again does not take a call saved as succeeded 
   assert.deepEqual(calls,[],'the call is not sent again');
 });
 
+test('a storage error while tool exhaustion saves a reassignment ends the step as interrupted instead of recording a gap',async()=>{
+  const env=environment();
+  // Tool coverage plans 15 of the agent's 16 tools, so exhaustion moves the failed call to the one it did not plan.
+  const first=env.db.state.tools[0];for(let index=1;index<=15;index++)env.db.state.tools.push({...first,id:`alternate-${String(index).padStart(2,'0')}`,remoteName:`alternate_lookup_${index}`,title:'Alternate public lookup'});
+  const calls:string[]=[];let armed=false,refused=0;
+  env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,tool,_args,permit){
+    await permit.beforeDispatch();calls.push(tool.id);
+    if(tool.id==='alternate-14'){armed=true;throw new RuntimeFailure('provider_error','Confirmed unavailable public source.',502);}
+    return {data:source};
+  }};
+  const assign=env.db.store.conductorAssign.bind(env.db.store);
+  env.db.store.conductorAssign=async(...args)=>{if(armed&&!refused){refused++;throw new RuntimeFailure('storage_unavailable','NoCodeBackend journal storage rejected the request.',503);}return assign(...args);};
+  const id=await beginLocal(env);
+  const saved=()=>env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  let view=await driveLocal(env,id);
+  assert.equal(refused,1);assert.equal(terminal(saved().run.status),false);assert(saved().workflow?.activeCommand,'the step ended as interrupted');
+  assert.equal(JSON.stringify(saved()).includes('journal storage rejected'),false,'the storage error is not saved as a gap or recovery action');
+  assert.equal((saved().workflow?.plan?.gaps??[]).some(gap=>gap.includes('Confirmed unavailable')),false,'the task is not recorded as not collected');
+  saved().deadline=new Date(Date.now()-20000).toISOString();view=await driveLocal(env,id);
+  assert.equal(view.run.status,'completed',view.run.blockers.join(' '));
+  assert.equal(calls.filter(toolId=>toolId==='alternate-14').length,1,'the failed call was not sent again');
+  assert.equal(calls.filter(toolId=>toolId==='alternate-15').length,1,'the next step moved the task to the tool the plan did not run');
+  assert.equal(view.recoveryActions.find(item=>item.reason==='Confirmed unavailable public source.')?.nextAction,'Continuing this task with another accessible source route.');
+});
+
 test('a step that dies after starting tasks in freed slots runs them again from its saved progress and sends nothing twice',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.now()});
   const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a5',toolId:env.db.state.tools[0].id,task:leadSearch,sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?sourceFindings(payload):undefined});

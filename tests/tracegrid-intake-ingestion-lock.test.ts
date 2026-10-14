@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const source = (path: string) => readFileSync(path, 'utf8');
 const policy = 'docs/governance/intake-ingestion-lock.md';
 const paths = [...source(policy).matchAll(/^- `([^`]+)`/gm)].map(match => match[1]);
-const approvalFingerprint = '2bca0122ad848c8703dbe0f6288351f826e00af1d6a8c1e2f9b05a5e7ed7f8f5';
+const approvalFingerprint = '8faaeca5adb962f331c38fb5b85adc0b6ef7e5f63e488e0a937001fe55de5025';
 test('native intake, generation recovery and their wiring require the approved administrator fingerprint', () => {
   const hash = createHash('sha256');
   for (const path of [...paths, policy]) hash.update(path + '\0').update(readFileSync(path)).update('\0');

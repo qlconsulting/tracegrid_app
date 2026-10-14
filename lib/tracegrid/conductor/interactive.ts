@@ -261,7 +261,9 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           if(!holder||!reassigned.every(item=>item.agentId!==candidate.agentId||allocation.toolIds.includes(item.toolId)))continue;
           const directive=allocation.splitOps&&!holder.splitOps?splitOpsDirective(holder.name,allocation.splitOps):'';
           const assignments=run.agents.map(agent=>agent.id===candidate.agentId?{...agent,task:directive?`${agent.task}\n${directive}`:agent.task,toolIds:allocation.toolIds,splitOps:allocation.splitOps,status:'Continuing with another accessible source route'}:agent);
-          try{run=await store.conductorAssign(caller,id,record.token,assignments,gridlockRoutedIds(catalog));}catch{continue;}
+          // A refused reassignment tries the next tool. A storage error or timeout ends the step as interrupted, so the task is
+          // not recorded as not collected; the next step runs tool exhaustion again from the last save.
+          try{run=await store.conductorAssign(caller,id,record.token,assignments,gridlockRoutedIds(catalog));}catch(error){if(interrupting(error))throw error;continue;}
           (flow.recoveryActions??=[]).push({taskId:reference,invocationId:invocationId??`${reference}:${attempts.length}`,at:new Date().toISOString(),reason,nextAction:`Continuing this task with another accessible source route${candidate.agentId!==task.agentId?` through ${holder.name}`:''}.`});
           const before=slotKey(task);task.agentId=candidate.agentId;task.toolId=candidate.tool.id;const after=slotKey(task);
           // The slot's tried tools and its search counters move with it, so their limits do not restart on a new tool.
