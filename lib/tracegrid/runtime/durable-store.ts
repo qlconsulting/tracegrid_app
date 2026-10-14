@@ -23,6 +23,7 @@ import { createSourceStore, projectedSource } from '../source-retrieval/store';
 import { createIntakeStore, savedIntakeReview, serverReadiness } from '../intake/store';
 import { intakeCapabilityReview } from '../intake/capabilities';
 import { savedSessionWorkspaces } from './session-workspace';
+import { commitStanding } from './reconciliation';
 import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace } from './lifecycle';
 import { reviewedEvidence } from './evidence-governance';
 import { agentHandoff } from './agent-handoff';
@@ -89,6 +90,12 @@ function releaseIntakeRun(state:RuntimeState,run:CognitiveRun){
   (state.agentHandoffs??=[]).push(agentHandoff({id:run.id,missionId:run.missionId,taskId:run.id,agentId:run.agentId,phase:run.method.family,status:run.status,error:run.error,learningQueued:false}));
 }
 const permanentCommitFailure = (message: string) => /larger than durable storage|exceeds supported storage bounds|not valid JSON|integrity check|text-cell bound/.test(message);
+/** Storage gave no answer to a commit's writes, even after the journal's own retries; a refusal is not sent again. */
+const unansweredCommit = (error: unknown) => error instanceof RuntimeFailure && error.code === 'storage_unavailable' && error.unanswered === true;
+/** An unanswered commit is sent again after 0.25, 0.5 and 0.75 s while nothing is saved at its version; no send starts 10 s or more after its first. */
+const UNANSWERED_COMMIT_RETRIES = 3;
+const UNANSWERED_COMMIT_PAUSE_MS = 250;
+const UNANSWERED_COMMIT_WINDOW_MS = 10_000;
 export function createDurableStore(journal: Journal, learning?: LearningRepository) {
   let queued: Promise<unknown> = Promise.resolve();
   const alone = <T>(work: () => Promise<T>) => { const run = queued.then(work, work); queued = run.then(() => undefined, () => undefined); return run; };
@@ -104,10 +111,13 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     const keys = new Set(pending.map(entry => `${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`));
     await atomic('learning-recorded', state => { state.pendingLearning = (state.pendingLearning ?? []).filter(entry => !keys.has(`${entry.agentId}:${entry.outcome}:${entry.key}:${entry.runId}`)); return { value: undefined }; });
   }
-  async function atomic<T>(operation: string, change: (state: RuntimeState) => AtomicMutation<T>): Promise<T> {
+  /** `settle: false` leaves results held back after an unanswered save held, for a save that reports another save's failure. */
+  async function atomic<T>(operation: string, change: (state: RuntimeState) => AtomicMutation<T>, options: { settle?: boolean } = {}): Promise<T> {
     return alone(async () => {
       const commitId = randomUUID();
-      let reason = 'The journal did not accept the commit.';
+      let reason = 'The journal did not accept the commit.', unanswered = 0;
+      // Results held back after an unanswered save are saved first, so this change reads them.
+      if (options.settle !== false) await journal.settle?.();
       for (let attempt = 0; attempt < 8; attempt++) {
         const current = await journal.head();
         const state = structuredClone(current.state);
@@ -115,15 +125,24 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
         if (result.changed === false) return result.value;
         retainHistory(state);
         const commit: Commit = { version: current.version + 1, commitId, state, ...(result.completion ? { completion: result.completion } : {}), ...(result.rejection ? { rejection: result.rejection } : {}) };
-        try { await journal.append(commit, operation, result.entityKey); return result.value; }
-        catch (error) {
-          const next = await journal.head();
-          if (next.commitId === commitId) return result.value;
-          reason = error instanceof Error && error.message ? error.message : reason;
-          const lostRace = /newer runtime commit is already saved|Unique key conflict|did not keep this runtime commit/i.test(reason);
-          if (next.version > current.version || (lostRace && attempt < 7)) continue;
-          if (error instanceof RuntimeFailure) throw error;
-          if (permanentCommitFailure(reason) || attempt === 7) throw new RuntimeFailure('storage_unavailable', `The durable commit failed (${reason}). No uncommitted state was accepted.`, 503);
+        const firstSent = Date.now();
+        let rebuild = false;
+        while (!rebuild) {
+          try { await journal.append(commit, operation, result.entityKey); return result.value; }
+          catch (error) {
+            // Saved after all? The row at this commit's version answers, even when later commits sit on top of it.
+            const standing = await commitStanding(journal, commit);
+            if (standing === 'saved') return result.value;
+            reason = error instanceof Error && error.message ? error.message : reason;
+            // Nothing is saved at this commit's version, so sending the same commit again cannot apply its change twice.
+            const pause = UNANSWERED_COMMIT_PAUSE_MS * (unanswered + 1);
+            if (standing === 'open' && unansweredCommit(error) && unanswered < UNANSWERED_COMMIT_RETRIES && Date.now() + pause - firstSent < UNANSWERED_COMMIT_WINDOW_MS) { unanswered++; await new Promise(resolve => setTimeout(resolve, pause)); continue; }
+            const lostRace = /newer runtime commit is already saved|Unique key conflict|did not keep this runtime commit/i.test(reason);
+            if (standing === 'taken' || (lostRace && attempt < 7)) { rebuild = true; continue; }
+            if (error instanceof RuntimeFailure) throw error;
+            if (permanentCommitFailure(reason) || attempt === 7) throw new RuntimeFailure('storage_unavailable', `The durable commit failed (${reason}). No uncommitted state was accepted.`, 503);
+            rebuild = true;
+          }
         }
       }
       throw new RuntimeFailure('storage_unavailable', `The durable commit failed (${reason}). No uncommitted state was accepted.`, 503);
@@ -382,7 +401,8 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
           return { value: workspace };
         });
       } catch(error) {
-        const failure=safeFailure(error);if(['storage_unavailable','audit_unavailable'].includes(failure.code)){try{await atomic('workspace-persistence-failure',state=>{(state.workspaceAudits??=[]).push({id:randomUUID(),type:'persistence-failure',at:new Date().toISOString(),actor:actor.email,missionId:state.workspace.activeMissionId??undefined,message:failure.message.slice(0,2000)});return {value:undefined};});}catch{/* The journal may be unavailable; the caller still retains its recoverable draft. */}throw new RuntimeFailure('storage_unavailable','TraceGrid could not persist the workspace change. The active mission was not reset or closed; keep the recoverable draft and reconcile persistence before continuing.',503);}throw error;
+        // The failure is recorded without saving a held-back copy of this change, since the caller is told it was not saved.
+        const failure=safeFailure(error);if(['storage_unavailable','audit_unavailable'].includes(failure.code)){try{await atomic('workspace-persistence-failure',state=>{(state.workspaceAudits??=[]).push({id:randomUUID(),type:'persistence-failure',at:new Date().toISOString(),actor:actor.email,missionId:state.workspace.activeMissionId??undefined,message:failure.message.slice(0,2000)});return {value:undefined};},{settle:false});}catch{/* The journal may be unavailable; the caller still retains its recoverable draft. */}throw new RuntimeFailure('storage_unavailable','TraceGrid could not persist the workspace change. The active mission was not reset or closed; keep the recoverable draft and reconcile persistence before continuing.',503);}throw error;
       }
     },
     async approvedOrigins() { return (await journal.head()).state.approvedOrigins; },

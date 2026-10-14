@@ -10,6 +10,9 @@ import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { localMissionInput } from '../lib/tracegrid/conductor/local-input';
 import { createMissionHandlers } from '../lib/tracegrid/conductor/local-handler';
 import { createInteractiveConductor } from '../lib/tracegrid/conductor/interactive';
+import { createRecoverableJournal } from '../lib/tracegrid/runtime/reconciliation';
+import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
+import { deploymentConfiguration } from '../lib/tracegrid/runtime/deployment';
 import { seedCommit } from './storage-fixtures';
 import type { Mission } from '../lib/tracegrid/intelligence-types';
 import { administrator } from './runtime-fixtures';
@@ -138,4 +141,48 @@ test('saved session workspaces list only sessions with real work, regardless of 
   const edited = workspaceSchema.parse({ ...structuredClone(initialWorkspace), draft: { ...structuredClone(initialWorkspace.draft), name: 'Harbor watch' } });
   const state = { sessionWorkspaces: { blank: { workspace: blank, updatedAt: '2026-10-03T19:13:02.540Z' }, edited: { workspace: edited, updatedAt: '2026-10-03T19:14:00.000Z' } } } as unknown as RuntimeState;
   assert.deepEqual(savedSessionWorkspaces(state).map(record => record.id), ['session-edited']);
+});
+
+test('a result held back during a sign-in session is saved, in that session, by its next save', async () => {
+  const db = database();
+  const recovery = createRecoverableJournal(db.journal, () => deploymentConfiguration({ TRACEGRID_TEABLE_MODE: 'TEABLE_CLOUD', TRACEGRID_DEGRADED_PERSISTENCE: 'retain-memory' }));
+  const store = createDurableStore(createSessionWorkspaceJournal(recovery.journal, async () => 'session-a'));
+  const first = await start(store);
+  db.fail = true;
+  await assert.rejects(() => store.conductorCancel(caller, first.record.run.id, administrator));
+  assert.equal((await recovery.status()).pending.length, 1);
+  db.fail = false;
+  // The held cancellation is saved before the next change reads state, so a revision read before it is refused, not overwritten.
+  await assert.rejects(() => start(store), { status: 409 });
+  assert.equal(db.state.conductorRuns?.find(item => item.run.id === first.record.run.id)?.run.status, 'cancelled');
+  assert.equal(db.state.sessionWorkspaces?.['session-a']?.workspace.activeMissionId, null);
+  const second = await start(store);
+  assert.equal(db.state.sessionWorkspaces?.['session-a']?.workspace.activeMissionId, second.record.run.id);
+  assert.equal((await recovery.status()).pending.length, 0);
+});
+
+test('a save that storage did not answer is sent again through a sign-in session and lands once', async () => {
+  for (const landed of [false, true]) {
+    const rows: Commit[] = [seedCommit()], sent: Commit[] = [];
+    let silent = 1;
+    const journal: Journal = {
+      async head() { return structuredClone(rows.at(-1)!); },
+      async committed(version) { return rows.find(row => row.version === version)?.commitId ?? null; },
+      async append(commit) {
+        sent.push(structuredClone(commit));
+        // Unanswered: either nothing was applied, or the commit landed and only its answer was lost.
+        if (silent-- > 0) { if (landed) rows.push(structuredClone(commit)); throw Object.assign(new RuntimeFailure('storage_unavailable', 'NoCodeBackend journal storage rejected the request.', 503), { unanswered: true }); }
+        if (commit.version !== rows.at(-1)!.version + 1) throw new Error('Controlled append failure');
+        rows.push(structuredClone(commit));
+      },
+      async completions() { return []; },
+    };
+    const store = createDurableStore(createSessionWorkspaceJournal(journal, async () => 'session-a'));
+    await store.saveWorkspace({ draft: { ...mission, name: 'Saved once in its session' } }, administrator);
+    assert.equal(sent.length, landed ? 1 : 2, `landed ${landed}`);
+    assert(sent.every(commit => commit.commitId === sent[0].commitId));
+    assert.equal(rows.length, 2, `landed ${landed}`);
+    assert.equal(rows[1].state.sessionWorkspaces?.['session-a']?.workspace.draft.name, 'Saved once in its session');
+    assert.equal(rows[1].state.workspace.draft.name, rows[0].state.workspace.draft.name);
+  }
 });
