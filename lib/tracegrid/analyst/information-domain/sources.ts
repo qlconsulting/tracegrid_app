@@ -1,8 +1,9 @@
 import 'server-only';
 import { coordinatedFetch } from '@/lib/tracegrid/runtime/api-call';
 import { XMLParser } from 'fast-xml-parser';
-import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { expertScope, publicHttps, type InformationDomainRequest, type InformationSource, type SourceCoverage } from './contract';
+
+type Draft = Omit<InformationSource, 'id'>;
 
 type Edition = { hl: string; gl: string; ceid: string; label: string };
 const ENGLISH: Edition = { hl: 'en-US', gl: 'US', ceid: 'US:en', label: 'English' };
@@ -83,7 +84,7 @@ export function searchQuery(input: InformationDomainRequest) {
   return `${subject}${place}${sites} when:${input.timeframeDays}d`;
 }
 
-async function readEdition(input: InformationDomainRequest, edition: Edition, signal: AbortSignal): Promise<InformationSource[]> {
+async function readEdition(input: InformationDomainRequest, edition: Edition, signal: AbortSignal): Promise<Draft[]> {
   const url = new URL('https://news.google.com/rss/search');
   url.searchParams.set('q', searchQuery(input));
   url.searchParams.set('hl', edition.hl); url.searchParams.set('gl', edition.gl); url.searchParams.set('ceid', edition.ceid);
@@ -112,18 +113,15 @@ async function readEdition(input: InformationDomainRequest, edition: Edition, si
     const { include, exclude, mode } = input.sources;
     if (exclude.some(entry => matchesSource(entry, publisher, publisherUrl))) return [];
     if (mode === 'restricted' && !include.some(entry => matchesSource(entry, publisher, publisherUrl))) return [];
-    return [{ url: link, title: title.slice(0, 1000), publisher: publisher.slice(0, 200), publishedAt: new Date(date).toISOString(), edition: edition.label }];
+    return [{ url: link, title: title.slice(0, 1000), publisher: publisher.slice(0, 200), publishedAt: new Date(date).toISOString(), conduit: 'news-index' as const, provider: 'google-news', edition: edition.label }];
   }).slice(0, PER_EDITION);
 }
 
-/** Headlines are source reporting, not full articles or independent verification. */
-export async function collectPublicSources(input: InformationDomainRequest, signal: AbortSignal): Promise<{ sources: InformationSource[]; coverage: SourceCoverage }> {
+/** Headlines are source reporting, not full articles or independent verification. A failed edition is reported, never fatal. */
+export async function collectPublicSources(input: InformationDomainRequest, signal: AbortSignal): Promise<{ sources: Draft[]; coverage: Pick<SourceCoverage, 'editions' | 'failedEditions' | 'unsupportedLanguages'> }> {
   const { editions, unsupported } = editionsFor(input.languages);
   const results = await Promise.allSettled(editions.map(edition => readEdition(input, edition, signal)));
-  if (results.every(result => result.status === 'rejected')) {
-    throw new RuntimeFailure(signal.aborted ? 'timeout' : 'provider_error', signal.aborted ? 'The public news search did not answer in time. Try again.' : 'The public news search is unavailable. No sources were invented.', signal.aborted ? 504 : 502);
-  }
-  const seen = new Set<string>(), sources: InformationSource[] = [];
+  const seen = new Set<string>(), sources: Draft[] = [];
   const lists = results.map(result => result.status === 'fulfilled' ? result.value : []);
   for (let index = 0; sources.length < MAX_SOURCES && lists.some(list => index < list.length); index++) {
     for (const list of lists) {

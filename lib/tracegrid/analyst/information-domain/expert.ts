@@ -46,7 +46,7 @@ export function expertAgentState(request: InformationDomainRequest, scope: Exper
       archetype: 'Intelligence Analyst', authorityLevel: 'Advisory', riskProfile: 'Conservative',
       operationalAuthority: 'Open-source analysis under U.S. joint and Army information doctrine (JP 3-04, ADP 3-13, ATP 3-13.1, ATP 2-01.3)',
       region: request.region ?? '', country: request.country ?? '', targetAudience: RECIPIENTS[request.recipient], operationalContext: DECISION_TYPES[request.decisionType],
-      additionalContext: `${geography(scope)} Reads: ${list(request.languages)}.${request.locality ? ` Locality: ${request.locality}.` : ''}`,
+      additionalContext: `${geography(scope)} ${request.languages.length ? `Reads: ${list(request.languages)}.` : `Reads the languages used in ${scope.focus}.`}${request.locality ? ` Locality: ${request.locality}.` : ''}`,
     },
     mission: {
       domainOfOperation: 'Information', departmentParent: '', supportedEchelon: RECIPIENTS[request.recipient], missionFunction: 'Intelligence',
@@ -83,7 +83,7 @@ export function localExpertArtifacts(request: InformationDomainRequest, scope: E
       '[LAYER 3: SCOPE AND SOURCES]', `In scope: ${state.context.inScope}`, `Sources: ${state.context.constraints}`, '',
       '[LAYER 4: OUTPUT CONTRACT]', state.mission.deliverableSpecifics),
     doctrine: block('[AGENT BEHAVIORAL DOCTRINE]', '', '[SECTION 1: METHOD]', METHOD, '', '[SECTION 2: EVIDENCE DISCIPLINE]', GUARDRAILS, '', '[SECTION 3: OPERATIONAL DOCTRINE]', 'Execution Style: Methodical', 'Assumption Policy: State explicitly', 'Ambiguity: Provide multiple options with the evidence for each'),
-    spec: block('[AGENT SPECIFICATION SUMMARY]', '', `Agent Type: ${state.identity.role}`, `Expertise: ${scope.label}`, `Languages: ${list(request.languages)}`, `Actors of interest: ${interest(request.actors)}`, `Audiences of interest: ${interest(request.audiences)}`, `Depth: ${DEPTHS[request.depth]}`),
+    spec: block('[AGENT SPECIFICATION SUMMARY]', '', `Agent Type: ${state.identity.role}`, `Expertise: ${scope.label}`, `Languages: ${request.languages.length ? list(request.languages) : `those used in ${scope.focus}`}`, `Actors of interest: ${interest(request.actors)}`, `Audiences of interest: ${interest(request.audiences)}`, `Depth: ${DEPTHS[request.depth]}`),
   };
 }
 
