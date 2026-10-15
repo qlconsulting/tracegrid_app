@@ -34,11 +34,11 @@ export const DEPTHS = { brief: 'Brief', standard: 'Standard', full: 'Full' } as 
  * Entries per section the analysis may return at each depth. The report itself has no page or length limit (owner
  * direction, 2026-10-14): these bound only how many entries one analysis call writes, so a run fits its time ceiling.
  */
-export const DEPTH_LIMITS = { brief: 3, standard: 6, full: 12 } as const;
+export const DEPTH_LIMITS = { brief: 3, standard: 10, full: 18 } as const;
 /** Reported but unconfirmed claims each depth may carry; circumstantial reporting is always accounted for. */
-export const CLAIM_LIMITS = { brief: 6, standard: 12, full: 20 } as const;
+export const CLAIM_LIMITS = { brief: 6, standard: 20, full: 36 } as const;
 /** Core areas with their own allowance: a cultural overview's aspects, the dated relations history and the cyberspace layers. */
-export const AREA_LIMITS = { culture: { brief: 6, standard: 8, full: 12 }, relations: { brief: 4, standard: 8, full: 12 }, cyber: { brief: 5, standard: 5, full: 10 } } as const;
+export const AREA_LIMITS = { culture: { brief: 6, standard: 14, full: 24 }, relations: { brief: 4, standard: 14, full: 24 }, cyber: { brief: 5, standard: 5, full: 10 } } as const;
 
 const keys = <T extends Record<string, string>>(record: T) => Object.keys(record) as [keyof T & string, ...(keyof T & string)[]];
 const blankToUndefined = (value: unknown) => typeof value === 'string' && !value.trim() ? undefined : value;

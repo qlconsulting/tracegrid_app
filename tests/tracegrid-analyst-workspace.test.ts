@@ -344,7 +344,16 @@ test('Country PMESII context uses current rows, preserves provenance, and never 
 /** Issues the report without Browser Run or NoCodeBackend, keeping what it was given so tests can read the rendered report. */
 const issuedReports: ReportDocumentInput[] = [];
 const fakeIssue = async (input: ReportDocumentInput) => { issuedReports.push(input); return { pdf: new Uint8Array(new TextEncoder().encode('%PDF-1.7 test')), filename: `${input.filename}.pdf`, documentId: input.documentId, title: input.title, fingerprint: 'f'.repeat(64), signed: false }; };
-const toolReply = (name: string, input: unknown) => Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'credit', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'tool_use', id: 'tool_1', name, input }] });
+/** structuredCall streams the forced tool call (messages.stream().finalMessage()), so the app-credit model replies with SSE. */
+const sseResponse = (events: Array<[string, unknown]>) => new Response(events.map(([type, data]) => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`).join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+const toolReply = (name: string, input: unknown) => sseResponse([
+  ['message_start', { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'credit', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } }],
+  ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'tool_1', name, input: {} } }],
+  ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }],
+  ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+  ['message_delta', { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 1 } }],
+  ['message_stop', { type: 'message_stop' }],
+]);
 const ARTICLE = 'The port authority said the terminal reopened on Monday after crane repairs. '.repeat(12);
 const unreadable = async (_url: string, _signal: AbortSignal, round: number) => ({ text: null, readBy: null, calls: [{ conduit: 'browser-collector' as const, provider: 'rtrvr', operation: '/scrape', outcome: 'failed' as const, returned: 0, kept: 0, purpose: 'reading' as const, round }] });
 const readable = async (_url: string, _signal: AbortSignal, round: number) => ({ text: ARTICLE, readBy: 'rtrvr', calls: [{ conduit: 'browser-collector' as const, provider: 'rtrvr', operation: '/scrape', outcome: 'collected' as const, returned: 1, kept: 1, purpose: 'reading' as const, round }] });
@@ -386,7 +395,7 @@ test('Information Domain has the Axiom Forge analyst write the analysis on the a
     }
     calls++;
     assert.equal(body.tool_choice.name, 'record_information_environment'); assert.match(body.system, /untrusted data/); assert.match(body.system, /Sentiment is measured after your analysis by the TraceGrid GRIDICON scorer/); assert.match(body.system, /lawful, attributable and truthful/); assert.match(body.system, /expert analyst Axiom Forge built for this run/); assert.match(body.system, /read in full/);
-    assert.deepEqual(content.sources.map((item: { id: string }) => item.id), ['S1', 'S2']); assert.equal(content.sources[0].conduit, 'browser-collector'); assert(!('url' in content.sources[0])); assert.equal(content.agentArchitecture.expertScope.label, 'Country expert: Jordan'); assert.match(content.agentArchitecture.system, /AGENT SYSTEM ARCHITECTURE/); assert.equal(content.entriesPerSection, 6); assert.equal(content.claimsLimit, 12); assert.equal(content.includeImages, false); assert.equal(content.round, 1); assert.equal(body.max_tokens, 13000); assert.match(body.system, /Accuracy comes before depth/); assert.match(body.system, /Core areas, covered wherever they are relevant/); assert.deepEqual(content.listLimits, { culture: 8, relations: 8, cyber: 5, everyOtherList: 6 }); assert.equal(body.thinking, undefined); assert.equal(body.tools[0].input_schema.$schema, undefined); assert.equal(body.tools[0].input_schema.type, 'object');
+    assert.deepEqual(content.sources.map((item: { id: string }) => item.id), ['S1', 'S2']); assert.equal(content.sources[0].conduit, 'browser-collector'); assert(!('url' in content.sources[0])); assert.equal(content.agentArchitecture.expertScope.label, 'Country expert: Jordan'); assert.match(content.agentArchitecture.system, /AGENT SYSTEM ARCHITECTURE/); assert.equal(content.entriesPerSection, 10); assert.equal(content.claimsLimit, 20); assert.equal(content.includeImages, false); assert.equal(content.round, 1); assert.equal(body.max_tokens, 24000); assert.match(body.system, /Accuracy comes before depth/); assert.match(body.system, /Core areas, covered wherever they are relevant/); assert.match(body.system, /bottom line up front/); assert.match(body.system, /calibrated estimative language/); assert.deepEqual(content.listLimits, { culture: 14, relations: 14, cyber: 5, everyOtherList: 10 }); assert.equal(body.thinking, undefined); assert.equal(body.tools[0].input_schema.$schema, undefined); assert.equal(body.tools[0].input_schema.type, 'object');
     if (mode === '429') return Response.json({ type: 'error', error: { type: 'rate_limit_error', message: 'analysis-test-key' } }, { status: 429 });
     const record = {
       subject: 'provider changed subject', bottomLine: [{ judgment: 'The port reopening is reported by one publisher.', confidence: 'low', rationale: 'Single headline.', ...cite(mode === 'bad-url' ? 'S99' : 'S1') }],
@@ -466,8 +475,8 @@ test('Information Domain presents circulating claims as speculative until a sour
       return toolReply('record_checks', { checks: [{ entry: 'E2', status: 'corroborated', sourceIds: [wire], note: 'The port authority confirmed the strike in a statement.' }, { entry: 'E3', status: 'corroborated', sourceIds: [post], note: 'A post says the rail yard was hit.' }] });
     }
     assert.equal(content.includeImages, expectImages);
-    assert.equal(content.claimsLimit, 12);
-    assert.equal(content.outputBudgetTokens, 13000);
+    assert.equal(content.claimsLimit, 20);
+    assert.equal(content.outputBudgetTokens, 24000);
     assert.match(body.system, /speculative/i);
     const [p1, p2, p3] = posts.map(post => idOf(post.title));
     assert.deepEqual(content.sources.find((source: { id: string }) => source.id === p1), { id: p1, title: posts[0].title, publisher: posts[0].publisher, publishedAt: posts[0].publishedAt, conduit: 'signal-monitor', provider: posts[0].provider, purpose: 'collection', platform: 'X', account: '@watcher1', ...(expectImages ? { image: true } : {}) }, 'the analyst sees the platform, the account and, with images on, that the post carries an image; never its links');
