@@ -71,6 +71,8 @@ export const informationDomainRequestSchema = z.object({
   verifyExpertContext: z.boolean().default(true),
   /** Off by default (owner decision, 2026-10-14): images, including social media images of events, appear only when the analyst turns them on. */
   includeImages: z.boolean().default(false),
+  /** Off by default (owner approval, 2026-10-15): when on, the finished run also issues a TraceGrid briefing deck to download. */
+  briefingDeck: z.boolean().default(false),
 }).strict().refine(value => value.region || value.country || value.locality, { message: 'Enter a region, a country or a locality. The analyst is an expert at the most specific level you give.', path: ['country'] })
   // A locality is placed in its country, so the expert, the searches and the Country PMESII table name the same place.
   .refine(value => !value.locality || value.country, { message: 'Enter the country the locality is in.', path: ['country'] });
@@ -344,17 +346,17 @@ export type SentimentAssessment = { method: string; floor: string; boundaryNotic
 /** The issued report: a protected PDF (base64) with its identity, as TraceGrid issued and fingerprinted it. */
 export type IssuedReportFile = { base64: string; filename: string; documentId: string; title: string; signed: boolean };
 /** The run's full result, kept on the server: the analysis it wrote, what it read, and the report it issued. */
-export type InformationDomainResult = InformationDomainAnalysis & { sources: InformationSource[]; coverage: SourceCoverage; pmesii: CountryPmesiiContext; agent: ExpertAgent; analysisModel: string | null; run: RunSummary; sentiment?: SentimentAssessment | null; collectedAt: string; report: IssuedReportFile };
+export type InformationDomainResult = InformationDomainAnalysis & { sources: InformationSource[]; coverage: SourceCoverage; pmesii: CountryPmesiiContext; agent: ExpertAgent; analysisModel: string | null; run: RunSummary; sentiment?: SentimentAssessment | null; collectedAt: string; report: IssuedReportFile; deck?: IssuedReportFile };
 /**
  * What the page receives when a run finishes: the issued PDF and how the run went (TraceGrid Report Standard, owner
  * direction 2026-10-14). The report's content reaches the browser only inside the protected PDF, never as markup.
  */
-export type InformationDomainOutcome = { report: IssuedReportFile; run: RunSummary; sources: number; readInFull: number; collectedAt: string };
+export type InformationDomainOutcome = { report: IssuedReportFile; run: RunSummary; sources: number; readInFull: number; collectedAt: string; deck?: IssuedReportFile };
 export function outcomeOf(result: InformationDomainResult): InformationDomainOutcome {
   // The run summary carries counts only: the searches the analyst wrote stay inside the report.
   const { rounds, stop, verification, claims, readInFull, durationMs, ceilingMs } = result.run;
   return {
-    report: result.report, sources: result.sources.length, readInFull, collectedAt: result.collectedAt,
+    report: result.report, sources: result.sources.length, readInFull, collectedAt: result.collectedAt, ...(result.deck ? { deck: result.deck } : {}),
     run: { rounds: rounds.map(round => ({ ...round, searches: [] })), stop, verification, ...(claims ? { claims } : {}), readInFull, durationMs, ceilingMs },
   };
 }
