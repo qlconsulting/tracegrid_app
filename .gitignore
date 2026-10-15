@@ -63,3 +63,7 @@ __pycache__/
 /data/models/all-MiniLM-L6-v2/model_quantized.onnx.part-6
 /data/models/all-MiniLM-L6-v2/tokenizer_config.json
 /data/models/all-MiniLM-L6-v2/tokenizer.json
+
+# Source gzip files are restored from tracked, checksum-verified ASCII archives.
+/src/mission_router/lexicon/english-words.txt.gz
+/vendor/writing-studio-original.tar.gz

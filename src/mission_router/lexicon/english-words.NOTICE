@@ -1,6 +1,9 @@
 english-words.txt.gz: the lowercase entries of three or more letters of the hunspell en_US dictionary (Debian package
 hunspell-en-us 1:2020.12.07-2, /usr/share/hunspell/en_US.dic), with affix flags dropped, sorted, one per line, gzipped
-with mtime 0. The learner (learning.py) records a word from owner text only when it is an English word, so personal
+with mtime 0. Its exact gzip bytes are tracked as english-words.txt.gz.base64; data/research-archives.json records
+both checksums. Installation or `pnpm data:restore` recreates the ignored .gz file. The Python learner reads and
+verifies the text archive directly, so it also works without a Node installation step.
+The learner (learning.py) records a word from owner text only when it is an English word, so personal
 names, handles and place names outside the gazetteer are never written to the ledger. Proper nouns are left out
 because the dictionary lists them capitalized.
 

@@ -17,9 +17,10 @@ import { documentPictures, picturesAreLocked, preservePictureReferences } from '
 import { comparableReportMetrics, parseGovernedReport } from '@/vendor/writing-studio/lib/writing-report';
 import * as teableModel from '@/lib/tracegrid/runtime/teable-model';
 import { transplant } from '../scripts/import-writing-studio.mjs';
+import { readArchivedInput } from '../scripts/restore-research-data.mjs';
 
 const reference = mkdtempSync(resolve(tmpdir(), 'tracegrid-studio-source-'));
-execFileSync('tar', ['-xzf', resolve('vendor/writing-studio-original.tar.gz'), '-C', reference]);
+execFileSync('tar', ['-xzf', '-', '-C', reference], { input: readArchivedInput('vendor/writing-studio-original.tar.gz') });
 after(() => rmSync(reference, { recursive: true, force: true }));
 const paths = new Set(['components','lib'].flatMap(dir => readdirSync(resolve(reference,dir)).map(name => `${dir}/${name}`)));
 const source = (path: string) => readFileSync(resolve(reference,path),'utf8');

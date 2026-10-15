@@ -15,6 +15,7 @@ for review, until people decide.
 """
 from __future__ import annotations
 
+import base64
 import functools
 import gzip
 import hashlib
@@ -134,7 +135,8 @@ class Observation:
 
 # English words (lowercase dictionary entries; see english-words.NOTICE). Only these are ever recorded, so a personal
 # name, a handle or a place outside the gazetteer typed in lowercase never reaches the ledger.
-WORDS_PATH = Path(__file__).with_name("english-words.txt.gz")
+WORDS_PATH = Path(__file__).with_name("english-words.txt.gz.base64")
+WORDS_MANIFEST_PATH = Path(__file__).resolve().parents[3] / "data" / "research-archives.json"
 SUFFIXES = (("ies", "y"), ("ied", "y"), ("es", ""), ("s", ""), ("ed", ""), ("ed", "e"), ("d", ""), ("ing", ""), ("ing", "e"),
             ("ers", ""), ("er", ""), ("ly", ""))
 # Whole whitespace tokens that are never words: @handles, #hashtags, links, domains and paths (x.com/amaserwaa), emails.
@@ -143,8 +145,19 @@ NOT_A_WORD = re.compile(r"^[@#]|[@/\\]|://|^www\.|[a-z0-9]\.[a-z]{2,}|\d", re.IG
 
 @functools.lru_cache(maxsize=1)
 def english_words() -> frozenset[str]:
-    with gzip.open(WORDS_PATH, "rt", encoding="utf-8") as handle:
-        return frozenset(handle.read().split())
+    # Read the tracked ASCII representation directly: no Node install or restored binary is required.
+    manifest = json.loads(WORDS_MANIFEST_PATH.read_text(encoding="utf-8"))
+    entries = [entry for entry in manifest["files"] if entry["path"] == "src/mission_router/lexicon/english-words.txt.gz"]
+    if manifest.get("version") != 1 or len(entries) != 1 or entries[0].get("compression") != "none":
+        raise ValueError("Invalid English dictionary archive manifest.")
+    entry = entries[0]
+    encoded = WORDS_PATH.read_bytes()
+    if hashlib.sha256(encoded).hexdigest() != entry["archiveSha256"]:
+        raise ValueError("English dictionary archive integrity check failed.")
+    original = base64.b64decode(encoded.strip(), validate=True)
+    if len(original) != entry["bytes"] or hashlib.sha256(original).hexdigest() != entry["sha256"]:
+        raise ValueError("English dictionary integrity check failed.")
+    return frozenset(gzip.decompress(original).decode("utf-8").split())
 
 
 def english(word: str) -> bool:

@@ -144,6 +144,26 @@
       "compressedBytes": 154069,
       "archiveBytes": 205429,
       "archiveSha256": "24b1cfc9314f9ffac8c4d454c9dd52312c7315f83c1e8c62df1188cafdabc596"
+    },
+    {
+      "path": "src/mission_router/lexicon/english-words.txt.gz",
+      "archive": "src/mission_router/lexicon/english-words.txt.gz.base64",
+      "compression": "none",
+      "bytes": 192412,
+      "sha256": "2af26282d9f8c133d455ead24d3f9f1cc15fc365c46dbf16b82f27cd56f8e12c",
+      "compressedBytes": 192412,
+      "archiveBytes": 256553,
+      "archiveSha256": "c428d6095faa23a1e5dfea90b62651e43593a577948e0feb2ab0f260d0353be5"
+    },
+    {
+      "path": "vendor/writing-studio-original.tar.gz",
+      "archive": "vendor/writing-studio-original.tar.gz.base64",
+      "compression": "none",
+      "bytes": 764404,
+      "sha256": "6b670af8d4f1ac0fa984b6681cdf64840d568fcff94362c7de54ac2a539c4bec",
+      "compressedBytes": 764404,
+      "archiveBytes": 1019209,
+      "archiveSha256": "df3402e4032ad72d7a6bcb029afe26279635d516750051e96302e298dd112885"
     }
   ]
 }

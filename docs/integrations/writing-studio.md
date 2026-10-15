@@ -6,14 +6,14 @@ The Intelligence Information Report tab hosts the Writing Studio supplied by the
 
 - Supplied Markdown SHA-256: `44bb158713cfd0db61277e5cc00d5ff8d9da6dd46657ccdf7132406d0058b43d`.
 - All 238 embedded source files were extracted and verified against the supplied checksums before integration.
-- `vendor/writing-studio-original.tar.gz` preserves that extraction. Its SHA-256 is `6b670af8d4f1ac0fa984b6681cdf64840d568fcff94362c7de54ac2a539c4bec`.
+- `vendor/writing-studio-original.tar.gz.base64` preserves that extraction as ASCII text so managed source synchronization cannot reinterpret gzip bytes as UTF-8. Decoding it yields the exact original gzip, SHA-256 `6b670af8d4f1ac0fa984b6681cdf64840d568fcff94362c7de54ac2a539c4bec`. The checksum manifest is `data/research-archives.json`; installation or `pnpm data:restore` materializes the ignored `vendor/writing-studio-original.tar.gz` locally. `readArchivedInput()` in `scripts/restore-research-data.mjs` can also read and verify the original directly without an installation step.
 - `vendor/writing-studio-source.json` records source and final transplant hashes, source revision, destination ports, and integration exceptions.
 - `scripts/import-writing-studio.mjs` applies the name, color, URL, credential-alias and import substitutions to a verified extraction. It refuses to overwrite an existing transplant.
 - `vendor/writing-studio-presentation.json` records the owner's subsequent live-preview presentation changes, reapplied by `scripts/writing-studio-presentation.mjs`: graphite/violet gradient canvas and header, readable header text, and a transparent TraceGrid signature on the right above the date and divider. The header reserves space for the mark on desktop and mobile. Content panels, appearance controls, saved report values and export layout retain their original behavior.
 - `scripts/build-writing-studio-styles.mjs` scopes the supplied stylesheet to the studio and its dialog, avoiding changes to other TraceGrid screens.
 - Original skill files remain intact. The copied generation scripts verify the full assistant-skill and content-governance bundles; the studio retains the supplied 15-section writing prompt.
 
-The component-parity test extracts the committed original archive and compares every transplanted component to the source after the declared substitutions. It also compares the document renderer, export layout, appearance and picture contracts, draft parser, conversation context and writing prompt. Source files must not be shortened into substitute implementations during later maintenance.
+The component-parity test decodes and verifies the committed text archive, extracts the original gzip, and compares every transplanted component to the source after the declared substitutions. It also compares the document renderer, export layout, appearance and picture contracts, draft parser, conversation context and writing prompt. Source files must not be shortened into substitute implementations during later maintenance.
 
 ## Destination wiring
 
