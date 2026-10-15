@@ -414,6 +414,10 @@ High-frequency staging only. A staged row waits in the NoCodeBackend queue, and 
 
 The exception criterion, tenant, organization, tenant isolation hash and document reference version stay on the app's in-memory staging record. They are not Teable columns.
 
+#### IDA STIX Observations and IDA STIX Knowledge
+
+Learning from Information Domain Analysis (owner approval, 2026-10-15). Teable builds both tables from the owner's prompt, `docs/integrations/ida-stix-learning-teable-prompt.md`; TraceGrid never creates them, and they are not yet in `schema/`. Each completed run's STIX 2.1 observations, one row per object, wait in the deferred queue, and the minute drain appends them to `IDA STIX Observations`. The app finds that table by its exact name and its fields by name, and every row arrives staged (`Pending Review` or `Owner Review`). Teable's review consolidates the rows into `IDA STIX Knowledge` and promotes only what is established. No run reads either table. A later run may be offered `Promoted` items as leads only once the owner approves that read path. Both tables are separate from the reference catalogs, the baselines and `Operational Contradictions`, and hold nothing about who ran an analysis or why, and no social accounts. The development hold (`docs/governance/run-publication-hold.md`) drops every observation until the owner lifts it. See `docs/integrations/ida-stix-learning.md`.
+
 #### Country feeds and advertising context
 
 The Grid is TraceGrid's native feed reader for the latest country reporting grouped by geographic combatant command, and a consumer of the contextual intelligence used by PMESII, relevant agents and products. See `docs/architecture/contextual-intelligence.md` for the product requirements, evidence boundaries and current integration gaps.
