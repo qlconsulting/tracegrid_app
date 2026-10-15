@@ -16,6 +16,7 @@ import { accountOf, isPost, nameOfLink, platformOf, sightingsOf } from './social
 import type { ConfidenceLevel } from './contract';
 import { printDocument } from '@/lib/tracegrid/deliverable-export';
 import { issueReportPdf, pdfBase64, reportIssuingProblem, type IssuedReport, type ReportDocumentInput } from '@/lib/tracegrid/report-pdf';
+import { queueInformationDomainLearning } from '@/lib/tracegrid/intelligence/stix-learning';
 
 export { sourceIdsIn } from './rounds';
 
@@ -327,7 +328,9 @@ export async function assertInformationDomainConfigured(_request: InformationDom
  * One Information Domain Analysis run, independent of the Mission Workspace. Collectors gather sources; Axiom Forge
  * builds the analyst from the intake; that analyst writes the analysis in rounds, reading sources in full until each
  * judgment is high confidence, the sources it needs are exhausted, or the ceiling is reached; then it checks its expert
- * context against public sources. Nothing is written back to Teable and nothing is learned from the run.
+ * context against public sources. It writes no mission or runtime record. Once its report is issued, what the run
+ * established goes to the learning layer as STIX 2.1 observations (owner approval, 2026-10-15), staged for review and
+ * held while the owner's development hold is on; learning never changes the result (lib/tracegrid/intelligence/stix-learning.ts).
  */
 export async function analyzeInformationDomain(input: InformationDomainRequest, options: RunOptions = {}): Promise<InformationDomainResult> {
   const request = informationDomainRequestSchema.parse(input);
@@ -708,7 +711,11 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
       throw new RuntimeFailure(error.code, `The analysis finished, but its report could not be issued as a protected PDF, so nothing was kept. ${error.message}`, error.status);
     }
     emit('done', `Done in ${plural(roundCount, 'round')}: ${stop!.detail} Report ${issued.documentId} issued as a protected PDF.`);
-    return { ...draft, report: { base64: pdfBase64(issued.pdf), filename: issued.filename, documentId: issued.documentId, title: issued.title, signed: issued.signed } };
+    const finished: InformationDomainResult = { ...draft, report: { base64: pdfBase64(issued.pdf), filename: issued.filename, documentId: issued.documentId, title: issued.title, signed: issued.signed } };
+    // Owner approval, 2026-10-15: every completed run feeds the learning layer. The boundary returns at once, and the
+    // owner's development hold keeps it closed.
+    queueInformationDomainLearning(finished, request);
+    return finished;
   } catch (error) {
     if (error instanceof RuntimeFailure) throw error;
     if (client?.aborted) throw stopped();

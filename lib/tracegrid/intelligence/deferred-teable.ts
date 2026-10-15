@@ -13,7 +13,8 @@ const DRAIN_LIMIT = 20;
 const memory: DeferredJob[] = [];
 let repositorySnapshot: { at: number; rows: Record<string, string>[] } | undefined;
 
-export type DeferredKind = 'learning' | 'repository' | 'tool-map' | 'contradiction';
+/** stix: a batch of an Information Domain Analysis run's STIX observations (lib/tracegrid/intelligence/stix-learning.ts). */
+export type DeferredKind = 'learning' | 'repository' | 'tool-map' | 'contradiction' | 'stix';
 export type DeferredJob = { id: string; kind: DeferredKind; payload: string; tenantId: string };
 
 export function resetDeferredTeableForTests() {
@@ -77,6 +78,11 @@ async function applyDeferred(job: DeferredJob) {
   if (job.kind === 'contradiction') {
     const { writeStagedContradiction } = await import('./contradictions');
     await writeStagedContradiction(JSON.parse(job.payload));
+    return;
+  }
+  if (job.kind === 'stix') {
+    const { writeStixObservations } = await import('./stix-learning');
+    await writeStixObservations(JSON.parse(job.payload));
     return;
   }
   if (job.kind === 'learning') {

@@ -80,7 +80,10 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // Information Domain route through the runtime store; the route reaches the store for that and nothing else.
           const dailyCap = DAILY_CAP_ROUTES.includes(source) && specifier === '@/lib/tracegrid/runtime/bootstrap'
             && (readFileSync(source, 'utf8').match(/^import .* from '@\/lib\/tracegrid\/runtime\/bootstrap';$/gm) ?? []).join() === "import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';";
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || tool === 'sentiment' && GRIDICON.includes(specifier);
+          // Owner approval, 2026-10-15: "Agreed on the learning aspect. We can have it on for all Information Domain Analysis
+          // run." A finished run hands its STIX 2.1 observations to the learning boundary, which the development hold keeps closed.
+          const stixLearning = source === 'lib/tracegrid/analyst/information-domain/service.ts' && specifier === '@/lib/tracegrid/intelligence/stix-learning';
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || stixLearning || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }
@@ -751,9 +754,19 @@ test('Information Domain offers the Doctrinal Reference Directory read-only, onl
   const store = readFileSync('lib/tracegrid/analyst/information-domain/pmesii-store.ts', 'utf8'); assert.match(store, /tblcZ5JjMcMn2H2aXBS/); assert.match(store, /'Active Baseline'/); assert.doesNotMatch(store, /INSERT|UPDATE|DELETE|createRecord|createLearningRecord/);
 });
 
-test('Information Domain writes nothing back: no learning, no Teable writes, no mission records', () => {
+test('Information Domain writes no mission or runtime records, and reaches the learning layer only through the held STIX boundary', () => {
   const sources = folders('information-domain').flatMap(files);
-  for (const path of sources) assert.doesNotMatch(readFileSync(path, 'utf8'), /createLearningRecord|createRuntimeRecord|stageOperationalContradiction|learningReceipt|missionId:|durable-store/, path);
+  for (const path of sources) assert.doesNotMatch(readFileSync(path, 'utf8'), /createLearningRecord|createRuntimeRecord|createRecords?\(|stageOperationalContradiction|enqueueDeferredTeable|learningReceipt|missionId:|durable-store/, path);
+  // Owner approval, 2026-10-15: every completed run feeds the learning layer, once, after its report is issued.
+  const learners = sources.filter(path => readFileSync(path, 'utf8').includes('queueInformationDomainLearning'));
+  assert.deepEqual(learners, ['lib/tracegrid/analyst/information-domain/service.ts']);
+  const service = readFileSync('lib/tracegrid/analyst/information-domain/service.ts', 'utf8');
+  assert.equal(service.match(/queueInformationDomainLearning\(/g)?.length, 1);
+  assert(service.indexOf('queueInformationDomainLearning(finished, request);') > service.indexOf('issued = await deps.issue(issueInput, signal);'), 'learning starts only after the report is issued');
+  // The encoder only builds: it imports nothing outside the tool, and reads and writes nothing.
+  const encoder = readFileSync('lib/tracegrid/analyst/information-domain/stix.ts', 'utf8');
+  assert.deepEqual(imports('lib/tracegrid/analyst/information-domain/stix.ts'), ['node:crypto', './contract', './social']);
+  assert.doesNotMatch(encoder, /fetch\(|request\(|queryRuntimeRows|process\.env/);
 });
 
 test('Information Domain measures sentiment with GRIDICON on what the run read, and only assesses a target with enough independent sources', () => {
