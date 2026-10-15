@@ -64,7 +64,7 @@ export type EmailOutcome = {
 export type DeliveryStatus = 'queued' | 'running' | 'sending' | 'sent' | 'failed' | 'cancelled';
 export type DeliveryView = {
   id: string;
-  kind: 'information-domain';
+  kind: 'information-domain' | 'entity-search';
   title: string;
   status: DeliveryStatus;
   recipients: string[];

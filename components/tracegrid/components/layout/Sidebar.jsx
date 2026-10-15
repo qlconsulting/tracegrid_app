@@ -32,6 +32,7 @@ const NAV_SECTIONS = [
       { path: '/analyst/translator', label: 'Translator', icon: 'Globe' },
       { path: '/analyst/social-research', label: 'Social Research', icon: 'Users' },
       { path: '/analyst/information-domain', label: 'Information Domain Analysis', icon: 'Radio' },
+      { path: '/analyst/entity-search', label: 'Entity Search', icon: 'Search' },
     ],
   },
   { label: 'Settings', items: [{ path: '/admin', label: 'Admin', icon: 'Settings' }] },

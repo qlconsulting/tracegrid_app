@@ -26,18 +26,18 @@ import type { ReportDocumentInput } from '../lib/tracegrid/report-pdf';
 import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
 
 const requestDraft = () => emptyIirDraft('2026-10-01') as IirChatRequest['draft'];
-const TOOLS = ['fact-checker', 'sentiment', 'intelligence-report', 'translator', 'social-research', 'information-domain'] as const;
+const TOOLS = ['fact-checker', 'sentiment', 'intelligence-report', 'translator', 'social-research', 'information-domain', 'entity-search'] as const;
 const PLATFORM = ['@/lib/tracegrid/runtime/contracts', '@/lib/tracegrid/runtime/engine', '@/lib/tracegrid/runtime/identity', '@/lib/tracegrid/runtime/identity-scope', '@/lib/tracegrid/runtime/request-policy', '@/lib/tracegrid/runtime/api-call'];
 const GRIDICON = ['@/lib/tracegrid/vader/score', '@/lib/tracegrid/vader/gridicon-handoff', '@/lib/tracegrid/vader/gridicon-lexicon', '@/components/tracegrid/GridiconBadge'];
 const files = (folder: string): string[] => !existsSync(folder) ? [] : readdirSync(folder).flatMap(name => {
-  const path = join(folder, name);
+  const path = join(folder, name).split('\\').join('/');
   return statSync(path).isDirectory() ? files(path) : /\.(ts|tsx)$/.test(name) ? [path] : [];
 });
 const folders = (tool: string) => [`lib/tracegrid/analyst/${tool}`, `app/api/analyst/${tool}`, `app/(analyst)/analyst/${tool}`];
 const imports = (path: string) => [...readFileSync(path, 'utf8').matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map(match => match[1]);
 
-/** The route that applies the owner-only daily cap on Information Domain Analysis. */
-const DAILY_CAP_ROUTE = 'app/api/analyst/information-domain/route.ts';
+/** The routes that apply an owner-only daily cap through the runtime store: Information Domain Analysis and Entity Search. */
+const DAILY_CAP_ROUTES = ['app/api/analyst/information-domain/route.ts', 'app/api/analyst/entity-search/route.ts'];
 test('each analyst tool is siloed: only its own code, platform access and recorded API calls', () => {
   for (const tool of TOOLS) {
     const own = folders(tool);
@@ -46,41 +46,52 @@ test('each analyst tool is siloed: only its own code, platform access and record
     for (const source of sources) {
       for (const specifier of imports(source)) {
         if (specifier.startsWith('.')) {
-          const target = normalize(join(dirname(source), specifier));
+          const target = normalize(join(dirname(source), specifier)).split('\\').join('/');
           assert(own.some(folder => target.startsWith(folder)), `${source} reaches outside ${tool}: ${specifier}`);
         } else if (specifier.startsWith('@/')) {
           // Owner request, 2026-10-14: the analyst also reads the Doctrinal Reference Directory, read-only, matched by GENC country code.
           const countryReferenceRead = source === 'lib/tracegrid/analyst/information-domain/pmesii-store.ts' && ['@/lib/tracegrid/runtime/native-data', '@/lib/tracegrid/intelligence/country-codes'].includes(specifier);
           // Owner request, 2026-10-14: Information Domain Analysis has Axiom Forge build its expert analyst for each run, through the organic agent generator only.
-          const expertAgent = source === 'lib/tracegrid/analyst/information-domain/expert.ts' && specifier === '@/lib/tracegrid/conductor/axiom-organic';
+          // Owner approval, 2026-10-15: Entity Search builds its expert analyst the same way, through the organic agent generator only.
+          const expertAgent = ['lib/tracegrid/analyst/information-domain/expert.ts', 'lib/tracegrid/analyst/entity-search/expert.ts'].includes(source) && specifier === '@/lib/tracegrid/conductor/axiom-organic';
           // Owner request, 2026-10-14: it collects through the Browser Collector and Signal Monitor base reads a mission uses, in the same order.
-          const collectorBase = source === 'lib/tracegrid/analyst/information-domain/collectors.ts' && ['@/lib/tracegrid/agents/public-page-initial', '@/lib/tracegrid/agents/signal-monitor-base', '@/lib/tracegrid/provider-catalog'].includes(specifier);
+          // Owner approval, 2026-10-15: Entity Search collects through the same Browser Collector and Signal Monitor bases.
+          const collectorBase = ['lib/tracegrid/analyst/information-domain/collectors.ts', 'lib/tracegrid/analyst/entity-search/collectors.ts'].includes(source) && ['@/lib/tracegrid/agents/public-page-initial', '@/lib/tracegrid/agents/signal-monitor-base', '@/lib/tracegrid/provider-catalog'].includes(specifier);
           const studioEntry = source === 'app/(analyst)/analyst/intelligence-report/page.tsx' && ['@/vendor/writing-studio/components/writing-studio-workspace', '@/vendor/writing-studio/studio-styles', '@/vendor/writing-studio/lib/workspace-actions'].includes(specifier);
           // Owner approval, 2026-10-14: Information Domain Analysis measures sentiment with GRIDICON through its sanctioned
           // handoff entry point (sentiment.ts); the report presents the measurements.
-          const domainSentiment = source === 'lib/tracegrid/analyst/information-domain/sentiment.ts' && ['@/lib/tracegrid/vader/gridicon-handoff', '@/lib/tracegrid/vader/gridicon-lexicon'].includes(specifier);
+          // Owner approval, 2026-10-15: Entity Search measures sentiment with GRIDICON through the same sanctioned handoff.
+          const domainSentiment = ['lib/tracegrid/analyst/information-domain/sentiment.ts', 'lib/tracegrid/analyst/entity-search/sentiment.ts'].includes(source) && ['@/lib/tracegrid/vader/gridicon-handoff', '@/lib/tracegrid/vader/gridicon-lexicon'].includes(specifier);
           // Owner approval, 2026-10-14: every TraceGrid document is issued as a protected PDF in the TraceGrid Report Standard.
           // The IDA lays its report out with the locked renderer and issues it on the server; analyst pages show and save
           // only the server's PDF, through the standard viewer and export path.
           const reportStandard = (source === 'lib/tracegrid/analyst/information-domain/report.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/deliverables'].includes(specifier))
             || (source === 'lib/tracegrid/analyst/information-domain/service.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/report-pdf'].includes(specifier))
             || (source === 'app/(analyst)/analyst/information-domain/InformationDomain.tsx' && specifier === '@/components/tracegrid/ReportDocument')
-            || (source === 'app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx' && specifier === '@/lib/tracegrid/report-file');
+            || (source === 'app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx' && specifier === '@/lib/tracegrid/report-file')
+            // Owner approval, 2026-10-15: Entity Search lays its report out with the locked renderer and shows the server's PDF.
+            || (source === 'lib/tracegrid/analyst/entity-search/report.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/deliverables'].includes(specifier))
+            || (source === 'lib/tracegrid/analyst/entity-search/service.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/report-pdf'].includes(specifier))
+            || (source === 'app/(analyst)/analyst/entity-search/EntitySearch.tsx' && specifier === '@/components/tracegrid/ReportDocument');
           // Owner request, 2026-10-15: every TraceGrid report can be emailed, and an Information Domain Analysis can run on
           // TraceGrid's servers and email its report when complete. The tools reach email delivery only through these modules.
           const reportDelivery = (['app/(analyst)/analyst/information-domain/InformationDomain.tsx', 'app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx'].includes(source) && specifier === '@/components/tracegrid/EmailReport')
             || (['app/(analyst)/analyst/information-domain/InformationDomain.tsx', 'app/(analyst)/analyst/information-domain/run-store.ts'].includes(source) && specifier === '@/lib/tracegrid/report-delivery/contract')
-            || (source === 'lib/tracegrid/analyst/information-domain/delivery.ts' && ['@/lib/tracegrid/report-pdf', '@/lib/tracegrid/report-delivery/contract', '@/lib/tracegrid/report-delivery/email', '@/lib/tracegrid/report-delivery/runner'].includes(specifier));
+            || (source === 'lib/tracegrid/analyst/information-domain/delivery.ts' && ['@/lib/tracegrid/report-pdf', '@/lib/tracegrid/report-delivery/contract', '@/lib/tracegrid/report-delivery/email', '@/lib/tracegrid/report-delivery/runner'].includes(specifier))
+            // Owner approval, 2026-10-15: Entity Search reaches email delivery through the same modules.
+            || (source === 'app/(analyst)/analyst/entity-search/EntitySearch.tsx' && specifier === '@/components/tracegrid/EmailReport')
+            || (['app/(analyst)/analyst/entity-search/EntitySearch.tsx', 'app/(analyst)/analyst/entity-search/run-store.ts'].includes(source) && specifier === '@/lib/tracegrid/report-delivery/contract')
+            || (source === 'lib/tracegrid/analyst/entity-search/delivery.ts' && ['@/lib/tracegrid/report-pdf', '@/lib/tracegrid/report-delivery/contract', '@/lib/tracegrid/report-delivery/email', '@/lib/tracegrid/report-delivery/runner'].includes(specifier));
           // Owner approval, 2026-10-15: the owner-only daily cap (docs/governance/usage-limits-lock.md) is applied in the
           // Information Domain route through the runtime store; the route reaches the store for that and nothing else.
-          const dailyCap = source === DAILY_CAP_ROUTE && specifier === '@/lib/tracegrid/runtime/bootstrap'
+          const dailyCap = DAILY_CAP_ROUTES.includes(source) && specifier === '@/lib/tracegrid/runtime/bootstrap'
             && (readFileSync(source, 'utf8').match(/^import .* from '@\/lib\/tracegrid\/runtime\/bootstrap';$/gm) ?? []).join() === "import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';";
           const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || expertAgent || collectorBase || studioEntry || domainSentiment || reportStandard || reportDelivery || dailyCap || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }
       const text = readFileSync(source, 'utf8');
-      assert.doesNotMatch(source === DAILY_CAP_ROUTE ? text.replace("import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';", '').replace(/durableStore\.(?:reserve|settle)InformationDomainRun\(/g, '') : text, /WorkspaceProvider|useWorkspace|missionCommand|runtimeCommand|durableStore/, source);
+      assert.doesNotMatch(DAILY_CAP_ROUTES.includes(source) ? text.replace("import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';", '').replace(/durableStore\.(?:reserve|settle)(?:InformationDomain|EntitySearch)Run\(/g, '') : text, /WorkspaceProvider|useWorkspace|missionCommand|runtimeCommand|durableStore/, source);
     }
   }
   const frame = readFileSync('app/(analyst)/analyst/layout.tsx', 'utf8');
@@ -91,7 +102,7 @@ test('each analyst tool is siloed: only its own code, platform access and record
 test('Analyst Workspace lists every tool, and each has a page and an API route', () => {
   const sidebar = readFileSync('components/tracegrid/components/layout/Sidebar.jsx', 'utf8');
   const section = sidebar.slice(sidebar.indexOf("label: 'Analyst Workspace'"), sidebar.indexOf("label: 'Settings'"));
-  for (const [tool, label] of [['fact-checker', 'Fact Checker'], ['sentiment', 'Sentiment Analysis'], ['intelligence-report', 'Intelligence Information Report'], ['translator', 'Translator'], ['social-research', 'Social Research'], ['information-domain', 'Information Domain Analysis']]) {
+  for (const [tool, label] of [['fact-checker', 'Fact Checker'], ['sentiment', 'Sentiment Analysis'], ['intelligence-report', 'Intelligence Information Report'], ['translator', 'Translator'], ['social-research', 'Social Research'], ['information-domain', 'Information Domain Analysis'], ['entity-search', 'Entity Search']]) {
     assert(section.includes(`{ path: '/analyst/${tool}', label: '${label}'`), label);
     assert(existsSync(`app/(analyst)/analyst/${tool}/page.tsx`), `${tool} page`);
     assert(existsSync(`app/api/analyst/${tool}/route.ts`), `${tool} route`);
