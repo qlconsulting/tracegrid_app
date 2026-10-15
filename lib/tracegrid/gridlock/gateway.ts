@@ -1618,6 +1618,31 @@ const CLAUSE_VERBS = new Set(['is', 'are', 'was', 'were', 'be', 'been', 'being',
   'think', 'thinks', 'know', 'knows', 'expect', 'expects', 'intend', 'intends', 'wish', 'wishes', 'requires']);
 // After a comma, these say what is wanted instead ("no social media for this one, just the shareholder register").
 const RESTRICTIONS = new Set(['just', 'only']);
+// Words after which a subject pronoun starts a clause of its own rather than a relative clause, in a run-on (see runOnSubject): a time, a filler, a
+// particle, a word of thanks or a pronoun object ("skip the forums for now we need the court filings"; "drop it we have it already"). Compared as written.
+const RUN_ON_HOSTLESS = new Set(['now', 'today', 'tonight', 'though', 'anyway', 'anyways', 'instead', 'too', 'either', 'again', 'please', 'pls', 'plz', 'thanks', 'thx',
+  'cheers', 'first', 'then', 'here', 'yet', 'already', 'ok', 'okay', 'right', 'yeah', 'yes', 'so', 'well', 'also', 'up', 'out', 'off', 'um', 'uh', 'er', 'erm', 'ah', 'oh',
+  'actually', 'honestly', 'basically', 'sorry', 'it', 'them']);
+// The verb or auxiliary a subject that starts such a clause has right after it. Compared as written.
+const RUN_ON_VERBS = new Set(['re', 'are', 'm', 'am', 've', 'have', 'll', 'will', 'd', 'would', 'was', 'were', 'had', 'can', 'could', 'should', 'need', 'needs', 'want',
+  'wants', 'don', 'didn', 'do', 'did', 'just', 'already', 'really', 'got', 'think', 'know', 'see', 'only', 'still', 'also', 'must', 'require', 'requires', 'never', 'always',
+  'usually', 'often', 'rarely', 'sometimes', 'won', 'aren', 'isn', 'wasn', 'weren', 'haven', 'hasn', 'couldn', 'shouldn', 'wouldn', 'keep', 'tend']);
+// Words before "to" that take it themselves, so the verb after it is no purpose of the request ("everything relating to search engine rankings"; "the
+// efforts to trace the funds"; "any reference to research on the trials"). Compared as written.
+const TO_TAKERS = new Set(['need', 'needs', 'want', 'wants', 'have', 'has', 'try', 'trying', 'bother', 'going', 'able', 'ought', 'used', 'like', 'how', 'where', 'what',
+  'whether', 'when', 'relating', 'related', 'relation', 'relevant', 'reference', 'references', 'referring', 'refers', 'due', 'according', 'prior', 'next', 'close',
+  'similar', 'linked', 'tied', 'connected', 'devoted', 'dedicated', 'regard', 'respect', 'exposure', 'access', 'attention', 'response', 'responses', 'reply', 'replies',
+  'contribution', 'contributions', 'subject', 'owing', 'thanks', 'compared', 'addition', 'contrary', 'prone', 'opposed', 'link', 'links', 'ties', 'connection',
+  'connections', 'approach', 'attempt', 'attempts', 'effort', 'efforts', 'commitment', 'pledge', 'plan', 'plans', 'bid', 'bids', 'move', 'moves', 'push', 'order',
+  'orders', 'decision', 'decisions', 'right', 'rights', 'ability', 'permission', 'licence', 'license', 'authority', 'power', 'powers', 'refusal', 'failure',
+  'reluctance', 'willingness', 'intention', 'intentions', 'way', 'ways', 'chance', 'opportunity', 'request', 'requests', 'call', 'calls', 'invitation', 'deadline']);
+// Particles a verb of the work takes before its object ("comb through", "zero in on", "stick to"), and verbs outside the instruction lists that take one
+// (see particleVerb). Compared as written.
+const VERB_PARTICLES = new Set(['through', 'into', 'in', 'on', 'over', 'up', 'out', 'down', 'at', 'after', 'around', 'back', 'for', 'to']);
+const WORK_PARTICLE_VERBS = new Set(['zero', 'home', 'hone', 'drill', 'wade', 'delve', 'sift', 'trawl', 'comb', 'dig', 'branch', 'circle', 'zoom', 'pivot', 'turn',
+  'switch', 'shift', 'lean', 'crack']);
+// The auxiliaries a question opens with after its question word ("what do we know"; "who is behind the port concession"). Compared as written.
+const QUESTION_AUXILIARIES = new Set(['do', 'does', 'did', 'is', 'are', 'was', 'were', 'can', 'could', 'should', 'would', 'will', 'has', 'have', 'had', 's', 're']);
 // Words that end what a negation covers: a condition or a reason starts ("don't escalate unless the live feed shows troops").
 const SCOPE_ENDS = new Set(['unless', 'because', 'until', 'since', 'although', 'though', 'if', 'when', 'whenever', 'once']);
 // A verb with a subject before it also ends what a negation covers: the subject's predicate starts ("any source other than
@@ -1725,7 +1750,9 @@ const CONDUCT = new Set(['contact', 'contacting', 'approach', 'approaching', 'in
   'misattribute', 'misattributing',
   // Hiding what is found, which a negation keeps in view ("Don't redact the share price in the report"; "please do not anonymise the police reports").
   'redact', 'redacting', 'anonymise', 'anonymize', 'anonymising', 'anonymizing', 'blur', 'blurring', 'mask', 'masking', 'pseudonymise', 'pseudonymize', 'censor',
-  'censoring', 'obscure', 'obscuring']);
+  'censoring', 'obscure', 'obscuring',
+  // Attending an event ("no need for anyone from the office to attend the trade fair").
+  'attend', 'attending']);
 // A question's words that state an exclusion it asks to confirm (see confirming). Matched on the words joined, with a space on each side.
 // ("crypto is out?"; "Is the crypto angle out?"; "Are the forums still excluded?")
 const CONFIRMING = /(?: (?:is|are|s|stays|stay|remains|remain|still|now)|^ (?:is|are)(?: [a-z]+){1,4}) (?:still |now |definitely |also )?(?:out|excluded|dropped|removed|gone|cut|scrapped|descoped|skipped|binned|parked|off the table|off limits|not needed|not required|not wanted|no longer needed) /;
@@ -2342,7 +2369,9 @@ const TERM_WORDS = phoneticIndex(SPEC.capabilities.flatMap(capability => capabil
 // English words that a correction would otherwise turn into doctrine ("warming", "influenza"). Built offline from a
 // dictionary by scripts/gridlock-real-words.ts.
 const REAL_WORDS = new Set((realWords as { words: string[] }).words);
-const NEGATION_REACH = 8;
+// How far a few heuristics look around a phrase: an object read whole, a held verb, "not ... either", "drop ... here". A negation's own
+// span is not counted in words; it runs to the end of its clause (see clauseEnd in parseDoctrine).
+const LOOKAROUND = 8;
 
 /** Whether a word is someone who asks or a document that carries the request (see TASKERS). */
 // Verbs of having, holding or having done something, after "already" in a statement of what the team or someone else already
@@ -4256,7 +4285,7 @@ export function parseDoctrine(text: string): Parsed {
       continue;
     }
     // A span is what a negation or narrowing covers: the words after its phrase (which ends at phraseEnd) up to negatedUntil,
-    // the next NEGATION_REACH tokens. A narrowing sets those words aside without excluding anything; one that opens a phrase
+    // the end of its clause (see clauseEnd). A narrowing sets those words aside without excluding anything; one that opens a phrase
     // ends at the next comma (`fronted`). Inside a span, commas, "and" and "or" separate list items: `lastItem` counts the
     // words of the item before the last separator, `lastWord` is its last word, and `verbs` says the items are verbs.
     // `awaiting` says an aside after the phrase still holds back the verb it negates ("do not, under any circumstances,
@@ -4267,6 +4296,9 @@ export function parseDoctrine(text: string): Parsed {
     // Whether the list item being read is qualified on its own (see qualified), which sets its words aside without narrowing the rest of
     // the span ("avoid investor decks or anything the company itself published since 2024").
     let itemNarrowing = false;
+    // Whether the piece being read only names more of a qualified item before it, so its items keep that qualifier ("leave out anything older than 2015,
+    // police reports and court records included").
+    let elaborating = false;
     // In the list item being read, where a topic after its head starts and ends ("the Telegram angle on the Lviv think tank"), and the
     // categories of the cues that only qualify a kind of source in it ("gang propaganda videos"): both are set aside, not excluded (see
     // itemShape).
@@ -4327,6 +4359,10 @@ export function parseDoctrine(text: string): Parsed {
     // Where each word's piece ends, worked out once so a long piece costs no more than its length.
     const pieceEnds: number[] = new Array(words.length).fill(0);
     for (let at = words.length - 1; at >= 0; at -= 1) pieceEnds[at] = at + 1 < words.length && !clause.opens[at + 1] ? pieceEnds[at + 1] : at + 1;
+    // Where a negation's span ends when nothing ends it sooner: the end of its clause. The clause is the parser's own (a sentence, or
+    // the part of one before a colon or "but", "however", "while", "whereas", "then", "also" or "plus"); inside it the rules below end
+    // the span at another order, a new clause, a contrast, a reason or what is wanted instead.
+    const clauseEnd = words.length - 1;
     // A sentence that opens by carrying the one before it over to more ("The same goes for the breaking-news alerts"; "Same for the Telegram
     // channels"; "Ditto the share price"), where that one left something out, leaves out what it names too; not one that carries a time limit or a
     // condition ("The same goes for the bank account tracing: nothing on either until we hear from the prosecutor's office").
@@ -4636,7 +4672,7 @@ export function parseDoctrine(text: string): Parsed {
     const limiting = (index: number, reliance = false) => {
       const [first = '', second = ''] = clause.words.slice(index, index + 2);
       let end = index;
-      while (end < Math.min(words.length, index + 2 * NEGATION_REACH) && (end === index || !clause.opens[end])) end += 1;
+      while (end < Math.min(words.length, index + 2 * LOOKAROUND) && (end === index || !clause.opens[end])) end += 1;
       const piece = clause.words.slice(index, end);
       // (Not across a bracket or a comma: "crypto (only pre-2018)" qualifies its item.)
       return (!reliance && ((first === 'be' && LIMITED.has(second)) || ALONE.has(first) || (ALONE.has(second) && !clause.opens[index + 1]) || LIMITS.has(first)))
@@ -5721,7 +5757,7 @@ export function parseDoctrine(text: string): Parsed {
       let lead = 0;
       // (And a word of extent: "and the whole mackerel economic section, GDP, inflation, all that".)
       while (lead < 2 && (DETERMINERS.has(words[from + lead] ?? '') || ['whole', 'entire', 'full', 'complete'].includes(words[from + lead] ?? '') || (ITEM_PREPOSITIONS.has(words[from + lead] ?? '')
-        && words.slice(Math.max(0, separator - NEGATION_REACH), separator).includes(words[from + lead])))) lead += 1;
+        && words.slice(Math.max(0, separator - LOOKAROUND), separator).includes(words[from + lead])))) lead += 1;
       return lead;
     };
     // Whether a term, alias or cue starts at index ("think tank").
@@ -5813,7 +5849,9 @@ export function parseDoctrine(text: string): Parsed {
       return opens(at) || RUN_ON_FILLERS.has(words[index - 1]);
     };
     // (Not one before "of", which names a piece of work: "Out of scope: review of mining law"; "analysis of the filings".)
-    const instruction = (index: number) => INSTRUCTIONS.has(words[index]) && clause.words[index] === words[index] && clause.words[index + 1] !== 'of';
+    // (A British spelling is the same verb, though its token is the American one: "summarise", "analyse", "prioritise".)
+    const asWritten = (index: number) => clause.words[index] === words[index] || INSTRUCTIONS.has(clause.words[index] ?? '');
+    const instruction = (index: number) => INSTRUCTIONS.has(words[index]) && asWritten(index) && clause.words[index + 1] !== 'of';
     // A word of a verb's shape before an object, which may open a request of its own though GRIDLOCK does not know the verb ("..., and reconstruct the
     // shareholder chain"): lower-case, not a gerund, a past tense or an adverb, no word GRIDLOCK reads as material, and no word that may stand between
     // the items of a list ("and especially the forums"; "and maybe the blogs"; "and anything the client sends").
@@ -5856,7 +5894,7 @@ export function parseDoctrine(text: string): Parsed {
     // In a run-on without commas, a verb of the work right after the noun that ends the object, before an object of its own, opens a new
     // request ("skip the forums check the filings instead"; "drop the blogs track the vessels"; "skip blogs map the directors"), unlike a verb in
     // a noun ("the vessel watch list") or one that a causative frame holds ("have the team review the filings").
-    const runOnInstruction = (index: number) => INSTRUCTIONS.has(words[index]) && clause.words[index] === words[index] && index >= 2
+    const runOnInstruction = (index: number) => INSTRUCTIONS.has(words[index]) && asWritten(index) && index >= 2
       && /^[a-z]{3,}$/.test(clause.words[index - 1] ?? '') && !DETERMINERS.has(words[index - 1] ?? '') && !QUANTIFIERS.has(words[index - 1] ?? '')
       && !INSTRUCTIONS.has(words[index - 1] ?? '')
       && !FILLERS.has(words[index - 1] ?? '') && !SUBJECTS.has(words[index - 1] ?? '') && !MODALS.has(clause.words[index - 1] ?? '') && !/(?:ly|ing)$/.test(clause.words[index - 1] ?? '')
@@ -5873,6 +5911,55 @@ export function parseDoctrine(text: string): Parsed {
     const spokenMark = (index: number) => SPOKEN_MARKS.has(clause.words[index] ?? '') && index > 0 && !DETERMINERS.has(words[index - 1] ?? '')
       && !QUANTIFIERS.has(words[index - 1] ?? '') && !/^\d/.test(words[index - 1] ?? '') && !['every', 'each', 'and', 'or', 'nor', 'in', 'at', 'on', 'the'].includes(clause.words[index - 1] ?? '')
       && (DETERMINERS.has(words[index + 1] ?? '') || ['thing', 'point', 'item', 'up', 'off', 'please', 'pls', 'um', 'uh', 'er', 'erm', 'we', 'i', 'you', 'on', 'for', 'can', 'could'].includes(clause.words[index + 1] ?? ''));
+    // A subject and a verb of its own, with no comma before them, start a clause after a word that no relative clause follows (a time, a filler, a
+    // particle: "skip the forums for now we need the court filings"; "drop the blogs too we don't need them"), and a team that needs something starts one
+    // after any word ("drop the news angle we need the shareholder register"); "skip anything we already have" is a relative clause on its object.
+    const runOnSubject = (index: number) => {
+      if (clause.opens[index] || !['we', 'i', 'they', 'he', 'she', 'you'].includes(clause.words[index] ?? '')) return false;
+      let verb = index + 1;
+      while (verb < index + 3 && ['really', 'just', 'only', 'still', 'also', 'definitely', 'do', 'actually', 'absolutely', 'certainly', 'mainly', 'mostly'].includes(clause.words[verb] ?? '')) verb += 1;
+      if (['need', 'needs', 'want', 'wants', 'require', 'requires'].includes(clause.words[verb] ?? '') && (DETERMINERS.has(words[verb + 1] ?? '') || QUANTIFIERS.has(words[verb + 1] ?? ''))) return true;
+      return RUN_ON_HOSTLESS.has(clause.words[index - 1] ?? '') && RUN_ON_VERBS.has(clause.words[index + 1] ?? '');
+    };
+    // So does someone who asks with a verb of saying or having, after such a word ("skip the share price chatter pls client says it's all bots anyway").
+    const runOnTasker = (index: number) => !clause.opens[index] && RUN_ON_HOSTLESS.has(clause.words[index - 1] ?? '') && ['says', 'said', 'thinks', 'reckons', 'believes',
+      'feels', 'has', 'have', 'gets', 'already', 'knows', 'wants', 'needs'].includes(clause.words[index + 1] ?? '') && isTasker(clause.words[index] ?? '', words[index] ?? '', 'the');
+    // A speaker's correction ("sorry", "wait", "hang on", "I mean", "actually no", "scratch that", "or rather") ends what came before it when a request of its
+    // own follows ("drop the director profiles actually no hang on I mean keep the director profiles"), not when only the object is put right ("leave out
+    // the stock prices sorry I mean the exchange rate exposure stuff").
+    const correction = (index: number) => {
+      const word = clause.words[index] ?? '', next = clause.words[index + 1] ?? '', prior = clause.words[index - 1] ?? '';
+      const marked = (word === 'sorry' && !DETERMINERS.has(words[index - 1] ?? '') && !['whole', 'such', 'very', 'rather', 'pretty', 'this', 'that'].includes(prior)) || (word === 'hang' && next === 'on') || (word === 'i' && next === 'mean') || (word === 'or' && next === 'rather')
+        || (word === 'scratch' && ['that', 'this'].includes(next))
+        || (word === 'wait' && !DETERMINERS.has(words[index - 1] ?? '') && !['to', 'long', 'short', 'can', 'will', 'should', 'must', 'don', 'not', 'll'].includes(prior)
+          && !['times', 'time', 'list', 'lists', 'for', 'until', 'till', 'on', 'and', 'or'].includes(next))
+        || (word === 'actually' && ['no', 'wait', 'scratch', 'forget', 'sorry', 'hang', 'i', 'we', 'let', 'leave', 'keep', 'include', 'make'].includes(next));
+      if (!marked) return false;
+      let after = index;
+      while (after < words.length && ['sorry', 'wait', 'hang', 'on', 'i', 'mean', 'or', 'rather', 'scratch', 'that', 'this', 'actually', 'no', 'oh', 'um', 'uh', 'er', 'erm', 'ok', 'okay'].includes(clause.words[after] ?? '')) after += 1;
+      return !(DETERMINERS.has(words[after] ?? '') || QUANTIFIERS.has(words[after] ?? '') || ['their', 'its', 'our', 'your', 'my', 'his', 'her'].includes(clause.words[after] ?? ''));
+    };
+    // A known verb of the work with its particle and an object after it opens a request of its own after "and" ("and comb through the opposition's
+    // Telegram channels"; "and zero in on who financed the port"), unlike a noun ("and reports on the trial").
+    const particleVerb = (at: number) => {
+      const verb = clause.words[at] ?? '';
+      if (!(instruction(at) || MORE_INSTRUCTIONS.has(verb) || WORK_PARTICLE_VERBS.has(verb)) || clause.opens[at + 1] || !VERB_PARTICLES.has(clause.words[at + 1] ?? '')) return false;
+      const object = VERB_PARTICLES.has(clause.words[at + 2] ?? '') && !clause.opens[at + 2] ? at + 3 : at + 2;
+      if (clause.opens[object]) return false;
+      return DETERMINERS.has(words[object] ?? '') || QUANTIFIERS.has(words[object] ?? '') || WH.has(words[object] ?? '') || Boolean(clause.capitals[object])
+        || Boolean(clause.possessives?.[object]) || phrasesAt(words, object, clause).some(entry => entry.kind === 'cue');
+    };
+    // A question after a comma: its auxiliary before its subject ("Minus politics, what do we know about the port?"), "which of" in a question ("Forget the
+    // shipping angle, which of the directors sit on the audit committee?"), or who did it, with a question mark ("Minus the election angle, who owns the
+    // port operator?"); unlike a relative clause ("the stock prices, which are noisy, and the forums").
+    const whQuestion = (index: number) => {
+      if (!WH.has(words[index] ?? '')) return false;
+      const aux = ['much', 'many', 'long', 'far', 'often'].includes(clause.words[index + 1] ?? '') ? index + 2 : index + 1;
+      if (QUESTION_AUXILIARIES.has(clause.words[aux] ?? '') && !clause.opens[aux] && (SUBJECTS.has(words[aux + 1] ?? '') || DETERMINERS.has(words[aux + 1] ?? ''))) return true;
+      const verb = clause.words[index + 1] ?? '';
+      return clause.question && !clause.opens[index + 1] && ((['which', 'who', 'what', 'how'].includes(words[index] ?? '') && verb === 'of')
+        || (['who', 'what'].includes(words[index] ?? '') && (/^[a-z]+[^s]s$|^[a-z]{2,}ed$/.test(verb) || IRREGULAR_PAST.has(verb))));
+    };
     // Whether the words from index start a clause with a subject or a verb of its own ("the client wants ...", "we need ...").
     // A subject pronoun after a noun starts a relative clause instead ("the bank stuff we already have"), and a verb that starts
     // a phrase GRIDLOCK reads is part of a noun ("think tank literature").
@@ -5882,6 +5969,12 @@ export function parseDoctrine(text: string): Parsed {
     const reasonOpens = (index: number) => {
       const word = clause.words[index] ?? '';
       if (['cos', 'cause', 'cuz', 'coz', 'whereas'].includes(word)) return index > 0;
+      // ("drop the election forecasting, now that the senate has passed the budget bill"; "skip the forums, too unreliable to cite".)
+      if (word === 'now' && clause.words[index + 1] === 'that') return index > 0;
+      if ((word === 'too' || (['way', 'far', 'much'].includes(word) && clause.words[index + 1] === 'too')) && index > 0 && clause.opens[index]) {
+        const next = clause.words[index + (word === 'too' ? 1 : 2)] ?? '';
+        return /^[a-z]{3,}$/.test(next) && !clause.opens[index + (word === 'too' ? 1 : 2)] && !DETERMINERS.has(next) && !QUANTIFIERS.has(next);
+      }
       if (['given', 'seeing', 'considering'].includes(word)) return index > 0 && ['that', 'as', 'the', 'their', 'our', 'its', 'his', 'her', 'how', 'what', 'we', 'they'].includes(clause.words[index + 1] ?? '');
       if (word !== 'as' || index === 0 || ['such', 'well', 'just', 'so', 'same'].includes(clause.words[index - 1] ?? '') || ['well', 'to', 'of', 'per', 'for', 'if'].includes(clause.words[index + 1] ?? '')
         // (Nor a phrase GRIDLOCK reads: "as-it-happens alerts".)
@@ -5942,11 +6035,12 @@ export function parseDoctrine(text: string): Parsed {
     };
     // Whether the words from index are one more item before a predicate the list shares ("no blogs or forums are to be cited"; "no
     // social media or Telegram material should be used"): a noun phrase, then "is", "are" or a modal.
+    // (Not one that welcomes what it names, after a determiner: "skip the Telegram channels and the forums are fine".)
     const sharedPredicate = (index: number) => {
       for (let at = index; at < Math.min(words.length, index + 4); at += 1) {
         if (at > index && clause.opens[at]) return false;
         if (SUBJECTS.has(words[at])) return false;
-        if (PREDICATES.has(clause.words[at])) return at > index;
+        if (PREDICATES.has(clause.words[at])) return at > index && !(DETERMINERS.has(words[index] ?? '') && WELCOME.has(clause.words[at + 1] ?? '') && !['allowed', 'permitted'].includes(clause.words[at + 1] ?? ''));
         if (CLAUSE_VERBS.has(clause.words[at])) return false;
       }
       return false;
@@ -5964,7 +6058,7 @@ export function parseDoctrine(text: string): Parsed {
       // deliverable of the speaker's ("the junta says no elections under this plan").
       if (words.slice(index, Math.min(pieceEnds[index] ?? index, index + 12)).some((word, offset, list) => word === 'this' && list[offset - 1] === 'for'
         && (list[offset + 1] === 'one' || DELIVERABLES.has(list[offset + 1] ?? '')))) return false;
-      for (let at = index - 1; at >= Math.max(0, index - NEGATION_REACH); at -= 1) {
+      for (let at = index - 1; at >= Math.max(0, index - LOOKAROUND); at -= 1) {
         // A negation that opens a piece, or a verb negation after "and", starts words of its own ("collect what the spokesman
         // said yesterday, no social media"; "track what the junta says and skip the news coverage").
         if (clause.opens[at + 1] || (words[at] === 'and' && at === index - 1 && LEADS.has(words[index]))) return false;
@@ -6039,6 +6133,8 @@ export function parseDoctrine(text: string): Parsed {
       if (['using', 'use'].includes(clause.words[at] ?? '') && clause.words.slice(at + 1, at + 4).some(word => STYLE_WORDS.has(word))) return true;
       // Using one's own identity, account or device ("Do not:" over "- Use your real name on forums"; "don't use your personal email for the
       // registry requests").
+      // (One's own account: "don't use your own LinkedIn".)
+      if (['using', 'use'].includes(clause.words[at] ?? '') && ['your', 'our', 'my'].includes(clause.words[at + 1] ?? '') && clause.words[at + 2] === 'own') return true;
       if (['using', 'use'].includes(clause.words[at] ?? '') && (['your', 'our', 'my', 'their', 'real', 'own', 'personal', 'work'].includes(clause.words[at + 1] ?? '')
         || (DETERMINERS.has(clause.words[at + 1] ?? '') && clause.possessives?.[at + 2]))
         && clause.words.slice(at + 1, at + 5).some(word => NAME_WORDS.has(word) || PERSONAL_DETAILS.has(word) || ['account', 'accounts', 'device', 'devices', 'laptop', 'laptops',
@@ -6098,6 +6194,14 @@ export function parseDoctrine(text: string): Parsed {
       // ChatGPT").
       if (!afterNo && word === 'feed' && verbCue(words, at)) return true;
       if (word === 'feeding' && (['of', 'into', 'anything', 'any', 'data', 'information', 'the', 'our', 'their', 'client'].includes(rest[0] ?? '')) && rest.includes('into')) return true;
+      // Making or filing a request, a query or a complaint ("don't make any FOI requests about the police files"; "don't file complaints with the
+      // regulator").
+      if (['make', 'making', 'file', 'filing', 'lodge', 'lodging', 'submit', 'submitting', 'raise', 'raising', 'send', 'sending', 'put', 'putting'].includes(word)) {
+        let object = at + 1;
+        while (object < at + 4 && (DETERMINERS.has(words[object] ?? '') || QUANTIFIERS.has(words[object] ?? '') || ['formal', 'official', 'written', 'further', 'new'].includes(clause.words[object] ?? ''))) object += 1;
+        if (['request', 'requests', 'enquiry', 'enquiries', 'inquiry', 'inquiries', 'application', 'applications', 'complaint', 'complaints', 'submission', 'submissions',
+          'representations', 'demand', 'demands', 'query', 'queries', 'approach', 'approaches', 'foi', 'foia'].includes(clause.words[object] ?? '')) return true;
+      }
       // Acting on or replying to a message ("Do not act on payment instructions received by email without calling us first").
       if (['act', 'acting', 'respond', 'responding', 'reply', 'replying'].includes(word) && ['on', 'to'].includes(rest[0] ?? '')) return true;
       // Boarding a vessel or an aircraft ("Don't board the vessel or approach the crew in Piraeus"), not "the board".
@@ -6314,6 +6418,9 @@ export function parseDoctrine(text: string): Parsed {
       return CLEAN_RESULT.test(said) || / (?:found|matched|flagged|showed|returned|produced|yielded|surfaced) (?:nothing|no (?:hits?|matches|results|issues|flags))\b/.test(said)
         || (['no', 'nothing', 'zero'].includes(piece[0] ?? '') && (FEEDBACK_NOUNS.has(piece[1] ?? '') || FEEDBACK_NOUNS.has(piece[2] ?? '') || REPORTED_NOUNS.has(piece[1] ?? '')))
         || PRAISE_OPENERS.has(piece[0] ?? '') || / (?:after that|after this|afterwards|next|later on|later|first|then) $/.test(said)
+        // (A report that something was checked or done: "no shell companies in the chain, both registries checked twice".)
+        || (/ (?:checked|double checked|rechecked|done|verified|covered|reviewed|screened|cleared|searched|confirmed|completed|finished|sorted)(?: (?:twice|again|already|thoroughly|today|yesterday|too|both))? $/.test(said)
+          && piece.length >= 3 && !piece.some(word => CLAUSE_VERBS.has(word) || SUBJECTS.has(word) || NEGATION_FIRSTS.has(word)))
         || (after.length >= 1 && after.length <= 2 && Boolean(clause.asides[end]) && STATUS_WORDS.has(after[0] ?? ''));
     };
     // The head of the noun phrase after a phrase that ends at `end`: its last word before a preposition, "and", "or", a relative pronoun
@@ -6590,6 +6697,28 @@ export function parseDoctrine(text: string): Parsed {
       if (clause.words.slice(index + entry.words.length, index + entry.words.length + 4).some(word => ['note', 'notes', 'message', 'messages', 'msg', 'email', 'emails',
         'instruction', 'instructions', 'request', 'comment', 'comments', 'ask', 'mail', 'text'].includes(word))
         && /^(disregard|ignore|forget|scratch|drop|skip)/.test(entry.phrase)) return false;
+      // ("drop the profiles actually no hang on ..."; "sorry no wait, we do need them": a "no" that answers or corrects.)
+      if (entry.phrase === 'no' && ['wait', 'sorry', 'hang', 'actually', 'scratch', 'forget', 'i', 'we', 'let', 'lets'].includes(clause.words[index + 1] ?? '')) return false;
+      // "Drop someone a note" asks for the note ("Drop the company secretary a short note about the overdue accounts"); "ignore the bit about ..." takes
+      // back a part of the message ("Ignore the bit about the port"; "Ignore that last bit of the email about the port authority"); and a "No" with a
+      // capital before another capital, inside a piece, starts a name ("Track the No Kings protests in Chicago").
+      if (entry.phrase === 'drop' && /^(?:[a-z0-9]+ ){1,3}an? (?:quick |short |brief |little )?(?:note|line|message|email|mail|text|reminder|word)\b/.test(clause.words.slice(index + 1, index + 9).join(' '))) return false;
+      if (/^(disregard|ignore|forget|scratch)/.test(entry.phrase)) {
+        let at = index + entry.words.length;
+        while (at < index + entry.words.length + 3 && ['the', 'that', 'this', 'my', 'your', 'our', 'last', 'first', 'earlier', 'previous', 'other', 'second', 'final', 'little'].includes(clause.words[at] ?? '')) at += 1;
+        // (Only a part of the message it points at: "that last bit of the email", "the bit at the bottom"; "ignore the bit about the vessel seizures" still
+        // leaves them out.)
+        const located = clause.words.slice(index + entry.words.length, at).some(word => ['last', 'first', 'earlier', 'previous', 'other', 'second', 'final'].includes(word))
+          || /^(?:(?:at|near) the (?:bottom|top|end|start)|above|below|i (?:wrote|sent|added|mentioned)|of (?:the|my|your|our|this|that) (?:brief|email|e mail|mail|message|note|notes|list|request|instructions|text|memo|draft|doc|document|thread|tasking))\b/.test(clause.words.slice(at + 1, at + 6).join(' '));
+        if (located && ['bit', 'bits', 'part', 'parts', 'paragraph', 'paragraphs', 'line', 'lines', 'sentence', 'point'].includes(clause.words[at] ?? '')
+          && ['about', 'on', 'regarding', 'at', 'of', 'in', 'where', 'that', 'which', 'above', 'below', 're', 'i'].includes(clause.words[at + 1] ?? '')) return false;
+      }
+      if (['no', 'not'].includes(entry.phrase) && index > 0 && !clause.opens[index] && !clause.caseless && clause.capitals[index] && clause.capitals[index + 1]
+        && clause.words[index + 1] !== 'i' && clause.capitals.filter(Boolean).length * 2 < clause.capitals.length
+        && (DETERMINERS.has(words[index - 1] ?? '') || Boolean(clause.possessives?.[index - 1])) && (() => {
+          for (let at = index + 1; at < words.length && clause.capitals[at]; at += 1) if (phrasesAt(words, at, clause).some(entry => entry.kind === 'cue')) return false;
+          return true;
+        })()) return false;
       // A guess, an open question or a choice left to the reader is no request ("probably don't need the regional economic outlook? not
       // sure"; "maybe skip the think-tank stuff?"; "Probably no need for the regulatory angle? TBC"), unless the question asks politely
       // ("can you skip the news?"; "could we not do the flight tracking?").
@@ -6802,7 +6931,7 @@ export function parseDoctrine(text: string): Parsed {
         "we're ditching", 'we are ditching'].includes(entry.phrase)) {
         // (Read over its whole piece, so a long object does not push "down to the key figures" out of sight. What is cut "from" the product
         // need not be a section: "cut the police data from the Cúcuta aid report".)
-        const object = clause.words.slice(index + entry.words.length, Math.min(pieceEnds[index] ?? words.length, index + entry.words.length + 2 * NEGATION_REACH));
+        const object = clause.words.slice(index + entry.words.length, Math.min(pieceEnds[index] ?? words.length, index + entry.words.length + 2 * LOOKAROUND));
         // (A part named after "and" heads the whole list: "strike the aircraft and flight-history work".)
         const firstStop = object.findIndex(word => ['of', 'on', 'about', 'from', 'and', 'or', 'before', 'so', 'for', 'in'].includes(word));
         const lastStop = object.findIndex(word => ['of', 'on', 'about', 'from', 'before', 'so', 'for', 'in'].includes(word));
@@ -7121,7 +7250,7 @@ export function parseDoctrine(text: string): Parsed {
         // What it acts on: up to "and" or "or", a relative pronoun, another instruction or the end of its piece.
         const objectAtFirst = index + entry.words.length;
         const span: string[] = [];
-        for (let at = index + entry.words.length; at < Math.min(words.length, index + entry.words.length + NEGATION_REACH); at += 1) {
+        for (let at = index + entry.words.length; at < Math.min(words.length, index + entry.words.length + LOOKAROUND); at += 1) {
           // ("you can drop the police angle too nobody's been charged": the object ends before a new subject.)
           if ((at > index + entry.words.length && (clause.opens[at] || instruction(at))) || ['and', 'or'].includes(words[at]) || RELATIVE_HEADS.has(words[at])
             || (at > index + entry.words.length && (SUBJECTS.has(words[at]) || ['nobody', 'noone', 'everyone', 'someone', 'too', 'please', 'pls', 'thanks', 'thx'].includes(words[at])))) break;
@@ -7199,7 +7328,7 @@ export function parseDoctrine(text: string): Parsed {
         // "Drop ... into", "here", "below" or "in" a shared place puts something there ("drop the seizures into the shared timeline";
         // "drop the latest headlines here as they come in"; "drop any breaking news in the Slack channel").
         if (entry.phrase === 'drop' && (span.some(word => word === 'into' || word === 'onto')
-          || words.slice(index + 1, Math.min(pieceEnds[index], index + 1 + NEGATION_REACH)).some((word, offset, after) => word === 'here' || word === 'below'
+          || words.slice(index + 1, Math.min(pieceEnds[index], index + 1 + LOOKAROUND)).some((word, offset, after) => word === 'here' || word === 'below'
             || ((word === 'in' || word === 'on') && after.slice(offset + 1, offset + 4).some(next => CONTAINERS.has(next)))))) return false;
         // ("We want nothing about the airline's leadership": what the team or the client wants is nothing on it.)
         const wantedNothing = entry.words[0] === 'nothing' && ['want', 'wants', 'need', 'needs', 'require', 'requires'].includes(clause.words[index - 1] ?? '')
@@ -7260,7 +7389,7 @@ export function parseDoctrine(text: string): Parsed {
       // A list of nouns after a label's colon is covered whole, however long its items ("Out of scope: individual board member
       // profiles, the political/country risk section, share price and investor sentiment").
       const nounList = (clause.afterColon || listContinued) && listItems;
-      negatedUntil = nounList ? itemEnd - 1 : NEGATION_REACH - 1;
+      negatedUntil = nounList ? itemEnd - 1 : clauseEnd;
       listCarry = nounList && clauseIndex + 1 < all.length && Boolean(all[clauseIndex + 1].afterSemicolon);
       listCarryShort = listContinued && listCarryShort;
       // Under "Do not:" or "Never:", a line that opens with "forget", "miss", "skip" or "overlook" asks ("Do not:" over "- forget the port
@@ -7439,8 +7568,17 @@ export function parseDoctrine(text: string): Parsed {
       if ((index <= negatedUntil || edge) && index > phraseEnd) {
         const comma = index > 0 && clause.opens[index];
         if (comma && item) { lastItem = item; lastReach = item - heldVerb; lastWord = words[index - 1]; lastHead = itemHead ? itemHead - heldVerb : 0; item = 0; heldVerb = 0; itemHead = 0; }
+        // (A relative clause after a comma describes what it follows, so its words are set aside: neither left out nor asked for.)
+        if (comma && ['who', 'whose', 'whom', 'which'].includes(clause.words[index] ?? '') && !whQuestion(index)) {
+          for (let at = index; at < (pieceEnds[index] ?? words.length); at += 1) { neutral[at] = true; reasonAside[at] = true; }
+        }
         if (comma) {
-          itemNarrowing = qualified(index, itemEndFrom(index), 'item') || fieldItem(index, itemEndFrom(index)) || conductItem(index);
+          // (A piece that only names more of a qualified item keeps its qualifier: "leave out anything older than 2015, police reports included".)
+          const elaborates = ['including', 'incl', 'especially', 'particularly', 'notably', 'namely'].includes(clause.words[index] ?? '')
+            || ((pieceEnds[index] ?? words.length) - index <= 7 && clause.words[(pieceEnds[index] ?? words.length) - 1] === 'included'
+              && !clause.words.slice(index, pieceEnds[index] ?? words.length).some(word => CLAUSE_VERBS.has(word) || SUBJECTS.has(word)));
+          itemNarrowing = (elaborates && itemNarrowing) || qualified(index, itemEndFrom(index), 'item') || fieldItem(index, itemEndFrom(index)) || conductItem(index);
+          elaborating = elaborates && itemNarrowing;
           itemShape(index, itemEndFrom(index));
         }
         // Only a list of short items goes on past the reach: after a longer phrase, "and" or a comma joins words inside it ("the
@@ -7490,7 +7628,11 @@ export function parseDoctrine(text: string): Parsed {
         const excepting = ((['beyond', 'besides', 'outside', 'save', 'bar'].includes(clause.words[index]) || (['apart', 'aside'].includes(clause.words[index]) && clause.words[index + 1] === 'from')
           || (words[index] === 'not' && ['in', 'on', 'from', 'part', 'related', 'linked', 'tied', 'covered'].includes(clause.words[index + 1] ?? ''))
           || (words[index] === 'that' && NEGATED_AUXILIARIES.has(clause.words[index + 1] ?? '') && clause.words[index + 2] === 't'))
-          && words.slice(Math.max(phraseEnd + 1, index - 3), index).some(word => ['anything', 'everything', 'all', 'nothing', 'none', 'stuff', 'material', 'sources', 'whatever'].includes(word)))
+          // (However far back that word stands in the item: "skip everything on the port case bar the court filings"; a "bar" or "save" after a determiner,
+          // or before no noun phrase of its own, is a noun: "the bar association", "the karaoke bar footage".)
+          && !(['save', 'bar'].includes(clause.words[index]) && (DETERMINERS.has(words[index - 1] ?? '') || !(DETERMINERS.has(words[index + 1] ?? '') || QUANTIFIERS.has(words[index + 1] ?? '')
+            || Boolean(clause.capitals[index + 1]) || phrasesAt(words, index + 1, clause).some(entry => entry.kind === 'cue'))))
+          && words.slice(phraseEnd + 1, index).some(word => ['anything', 'everything', 'all', 'nothing', 'none', 'stuff', 'material', 'sources', 'whatever'].includes(word)))
           || (words[index] === 'except' && ['where', 'when', 'if', 'unless', 'insofar', 'to'].includes(words[index + 1] ?? ''));
         if ((comma && fronted) || wanted || adds || wantedAside || excepting || (comma && parenthetical && clause.asides[index]) || SCOPE_ENDS.has(words[index]) || reasonOpens(index)
           // ("nothing about their children, even where it's on social media": where it may turn up, which is no second thing left out.)
@@ -7519,11 +7661,36 @@ export function parseDoctrine(text: string): Parsed {
           || (words[index - 1] === 'and' && RESTRICTIONS.has(words[index]) && index > phraseEnd + 2 && !instruction(index + 1) && !verbShaped(index + 1) && !MORE_INSTRUCTIONS.has(clause.words[index + 1] ?? ''))
           || (comma && (newClause(index) || (RESTRICTIONS.has(words[index]) && !(clause.asides[index] && timeOnly(asideTail(index))))))
           || (words[index] === 'etc' && !['and', 'or'].includes(words[index + 1] ?? '') && !clause.opens[index + 1])
-          || (words[index] === 'from' && (FROM_PLACES.has(words[index + 1] ?? '') || (DETERMINERS.has(words[index + 1] ?? '') && words.slice(index + 2, index + 5).some(next => FROM_PLACES.has(next)))))
+          // (The product is read to the end of its noun phrase: "cut the share price section from the West African rice smuggling brief".)
+          || (words[index] === 'from' && (FROM_PLACES.has(words[index + 1] ?? '') || (DETERMINERS.has(words[index + 1] ?? '') && (() => {
+            for (let at = index + 2; at < Math.min(pieceEnds[index] ?? words.length, index + 8); at += 1) {
+              if (FROM_PLACES.has(words[at])) return true;
+              if (OBJECT_PREPOSITIONS.has(clause.words[at]) || ['and', 'or', 'nor'].includes(words[at])) return false;
+            }
+            return false;
+          })())))
           // ("we're not looking at coup risk in the Panama think tank piece": the deliverable it is left out of.)
           || (words[index] === 'in' && index > phraseEnd + 1 && DETERMINERS.has(words[index + 1] ?? '') && words.slice(index + 2, index + 7).some(next => OUT_OF_PLACES.has(next)))
           // ("client doesn't want any credit or banking history pulled, HR policy": a participle closed the request before the comma.)
           || (comma && closedRequest(index - 1))
+          // (A clause of its own in a run-on, a correction, a filler before a clause, a request opened by "please" and a question after a comma: "skip the
+          // forums for now we need the court filings"; "no one needs to travel uh the director will meet them"; "no stock data, and please don't send the
+          // police reports to the client"; "Minus politics, what do we know about the port?".)
+          || (index > phraseEnd + 1 && (runOnSubject(index) || runOnTasker(index) || correction(index)))
+          // (A purpose: "skip the stock charts so that the team can concentrate on the shell companies"; "so as to"; "in order to".)
+          || (index > phraseEnd + 1 && ((clause.words[index] === 'so' && ['that', 'as'].includes(clause.words[index + 1] ?? ''))
+            || (clause.words[index] === 'in' && clause.words[index + 1] === 'order' && clause.words[index + 2] === 'to')))
+          || (index > phraseEnd + 1 && ['uh', 'um', 'er', 'erm', 'ah', 'hmm', 'oh', 'ok', 'okay', 'anyway', 'anyways', 'right', 'well', 'so'].includes(clause.words[index] ?? '') && newClause(index + 1))
+          || (index > phraseEnd + 1 && ['please', 'pls', 'plz', 'kindly'].includes(clause.words[index] ?? '') && opens(index) && index + 1 < words.length
+            && !DETERMINERS.has(words[index + 1] ?? '') && !QUANTIFIERS.has(words[index + 1] ?? '') && !clause.opens[index + 1])
+          || (comma && whQuestion(index))
+          // (What the request is for: "to" and a verb after its object, "don't use your LinkedIn to look at their staff".)
+          // (Not after a word that takes "to" itself, "everything relating to search engine rankings", "the efforts to trace the funds", and only before
+          // what the verb acts on.)
+          || (words[index] === 'to' && index > phraseEnd + 2 && !narrowing && (instruction(index + 1) || MORE_INSTRUCTIONS.has(clause.words[index + 1] ?? '') || CONDUCT.has(clause.words[index + 1] ?? ''))
+            && !TO_TAKERS.has(clause.words[index - 1] ?? '') && !DETERMINERS.has(words[index - 1] ?? '')
+            && (index + 2 >= words.length || Boolean(clause.opens[index + 2]) || VERB_OBJECTS.has(clause.words[index + 2] ?? '') || VERB_PARTICLES.has(clause.words[index + 2] ?? '')
+              || WH.has(words[index + 2] ?? '') || ['them', 'it', 'him', 'us', 'whether', 'if'].includes(clause.words[index + 2] ?? '') || Boolean(clause.capitals[index + 2])))
           || (index > phraseEnd + 1 && !awaiting && PREDICATES.has(clause.words[index]) && !before(index, 2).some(next => RELATIVE_HEADS.has(next))
             && !words.slice(phraseEnd + 1, index).some(next => QUESTIONS.has(next) || WH.has(next)))
           || (words[index] === 'for' && index > phraseEnd + 1 && !awaiting && !forTime(index) && !COLLECTION_VERBS.has(word)
@@ -7556,10 +7723,10 @@ export function parseDoctrine(text: string): Parsed {
             negatedUntil = Math.max(negatedUntil, topicTo);
           }
           else {
-            itemNarrowing = qualified(index + 1, itemEndFrom(index + 1), 'item') || fieldItem(index + 1, itemEndFrom(index + 1)) || conductItem(index + 1);
+            itemNarrowing = elaborating || qualified(index + 1, itemEndFrom(index + 1), 'item') || fieldItem(index + 1, itemEndFrom(index + 1)) || conductItem(index + 1);
             itemShape(index + 1, itemEndFrom(index + 1));
           }
-          if ((newClause(index + 1) && !sharedPredicate(index + 1)) || (without && words[index + 1] === 'with')) negatedUntil = index - 1;
+          if ((newClause(index + 1) && !sharedPredicate(index + 1)) || particleVerb(index + 1) || (without && words[index + 1] === 'with')) negatedUntil = index - 1;
           // (Not after a clause of its own in a run-on: "we really don't want them knowing we're looking ok and um the share price thing hold off on
           // that till they list".)
           else if (lastItem && (lastReach <= LIST_ITEM_REACH + 1 || topicItemNext(index + 1)) && !pronounObject && !runOnClause(phraseEnd + 1, index)) {
@@ -7585,7 +7752,7 @@ export function parseDoctrine(text: string): Parsed {
           // The verb an aside held back: the negation reaches on from it ("do not, under any circumstances, pull anything from
           // the dark web").
           awaiting = false;
-          negatedUntil = Math.max(negatedUntil, index - 1 + NEGATION_REACH);
+          negatedUntil = clauseEnd;
           item = 1;
           lastItem = 0;
           heldVerb = 1;
@@ -7666,11 +7833,11 @@ export function parseDoctrine(text: string): Parsed {
           // after a comma ("skip the stock prices, not the owners"). "And not", "or not", "never", "not ... either" and a
           // list of "not"s go on with the exclusion and take none of its reach ("avoid the blogs and never pull stock prices").
           const commaNot = special.words[0] === 'not' && clause.opens[index];
-          const goesOn = special.opening && (!commaNot || notList || words.slice(index + 1, index + 1 + NEGATION_REACH).some(word => ['either', 'neither', 'nor', 'not'].includes(word)));
+          const goesOn = special.opening && (!commaNot || notList || words.slice(index + 1, index + 1 + LOOKAROUND).some(word => ['either', 'neither', 'nor', 'not'].includes(word)));
           if (goesOn && commaNot) notList = true;
           negatedUntil = goesOn ? negatedUntil + special.words.length : index - 1;
         } else {
-          negatedUntil = index + special.words.length - 1 + NEGATION_REACH;
+          negatedUntil = clauseEnd;
           phraseEnd = index + special.words.length - 1;
           // (Not where an earlier field leaves something out too, which makes the line a list of choices: "no coup stuff | no regional outlook |
           // troop data no".)
@@ -7696,7 +7863,7 @@ export function parseDoctrine(text: string): Parsed {
                   ends = ['on', 'with'].includes(next) ? at + 1 : next === 'looking' && ['at', 'into'].includes(clause.words[at + 2] ?? '') ? at + 2 : /^[a-z]{3,}ing$/.test(next) ? at + 1 : -1;
                 }
               }
-              if (ends > 0) { phraseEnd = ends; negatedUntil = phraseEnd + NEGATION_REACH; }
+              if (ends > 0) { phraseEnd = ends; negatedUntil = clauseEnd; }
             }
           }
           // A rule of conduct sets what follows aside without excluding a category: it limits how the team works, not what it
@@ -7706,8 +7873,13 @@ export function parseDoctrine(text: string): Parsed {
           const included = DUMMY_VERBS.has(clause.words[phraseEnd + 1] ?? '') ? phraseEnd + (DETERMINERS.has(words[phraseEnd + 2] ?? '') || QUANTIFIERS.has(words[phraseEnd + 2] ?? '') ? 3 : 2) : -1;
           // (Logistics too: "no need online meeting, phone call is ok"; "no need of the visit to the port".)
           // (After a wish for the team to do it: "the client does not want us to contact any congress members' offices".)
-          const wishedAt = /(?:want|wants|need|needs)$/.test(special.phrase) && ['us', 'me', 'you', 'anyone', 'anybody', 'them', 'u'].includes(clause.words[phraseEnd + 1] ?? '')
-            && clause.words[phraseEnd + 2] === 'to' ? phraseEnd + 3 : -1;
+          // (Also after who they are: "no need for anyone from the office to visit the port authority".)
+          const wishedAt = (() => {
+            if (!/(?:want|wants|need|needs|need for)$/.test(special.phrase) || !['us', 'me', 'you', 'anyone', 'anybody', 'them', 'u', 'someone', 'somebody'].includes(clause.words[phraseEnd + 1] ?? '')) return -1;
+            let to = phraseEnd + 2;
+            if (['from', 'of', 'at', 'in', 'on'].includes(clause.words[to] ?? '')) while (to < phraseEnd + 7 && clause.words[to] !== 'to' && !clause.opens[to]) to += 1;
+            return clause.words[to] === 'to' && !clause.opens[to] ? to + 1 : -1;
+          })();
           // (Or for someone doing it, after the verb of wanting: "I don't want anyone contacting their staff"; "we don't want you posting on the
           // forums"; "what I don't want is anyone reaching out to their staff". "I don't want anyone pulling the bank statements" still leaves
           // the statements out.)
@@ -7752,12 +7924,18 @@ export function parseDoctrine(text: string): Parsed {
           const tally = (COUNT_QUALIFIERS.has(special.phrase) && ['weekends', 'weekend', 'holidays', 'weekdays', 'nights', 'sundays', 'saturdays', 'fridays', 'overnight'].includes(clause.words[phraseEnd + 1] ?? ''))
             || COUNT_QUALIFIERS.has(special.phrase) && counted(index)
             && !clause.words.slice(phraseEnd + 1, Math.min(pieceEnds[index], phraseEnd + 5)).some(word => SOURCE_WORDS.has(word) || DATA_WORDS.has(word));
-          narrowing = Boolean(special.narrowing) || conduct || conditional || tally || qualified(phraseEnd + 1, Math.min(pieceEnds[index] - 1, negatedUntil + 3), 'clause')
+          // (The check of the whole clause reads as far as it did with a reach of eight words: a manner phrase further on qualifies another request, "so
+          // that the team can look at the port contracts in more detail".)
+          narrowing = Boolean(special.narrowing) || conduct || conditional || tally || qualified(phraseEnd + 1, Math.min(pieceEnds[index] - 1, phraseEnd + LOOKAROUND + 3), 'clause')
             || (['ignore', 'disregard', 'forget', 'forget about', 'drop', 'ditch', 'scrap', 'nix'].includes(special.phrase) && ideaOnly(phraseEnd))
             || (['drop', 'cut', "we're dropping", 'we are dropping', "we're cutting", 'we are cutting', "i'm dropping", 'i am dropping'].includes(special.phrase) && priceOnly(phraseEnd))
             || (special.phrase === 'drop' && delivered(phraseEnd)) || eventHead(phraseEnd)
-            || gerundVerdict(index, phraseEnd) || amountOnly(phraseEnd);
+            || gerundVerdict(index, phraseEnd) || amountOnly(phraseEnd)
+            // (What is to be avoided happening again is how the work goes: "the one thing we don't want is a repeat of last year's mess".)
+            || (() => { let at = phraseEnd + 1; while (at < phraseEnd + 6 && ['want', 'wants', 'need', 'needs', 'is', 's', 'was', 'a', 'an', 'another', 'any'].includes(clause.words[at] ?? '')) at += 1;
+              return ['repeat', 'repeats', 'recurrence', 'repetition', 'rerun', 'replay'].includes(clause.words[at] ?? '') && clause.words[at + 1] === 'of'; })();
           itemNarrowing = qualified(phraseEnd + 1, Math.min(itemEndFrom(phraseEnd + 1), negatedUntil + 3), 'item') || fieldItem(phraseEnd + 1, Math.min(itemEndFrom(phraseEnd + 1), negatedUntil + 3));
+          elaborating = false;
           itemShape(phraseEnd + 1, Math.min(itemEndFrom(phraseEnd + 1), negatedUntil + 3));
           // "Anything older than 2018" heads the list that follows it after a dash ("skip anything older than 2018 — social media posts, bank
           // records, the lot"), so its qualifier narrows all of it; "anything older than 2019 and the bot analysis" lists two items.
@@ -7776,13 +7954,13 @@ export function parseDoctrine(text: string): Parsed {
           const intensified = STANCE_ADVERBS.has(clause.words[phraseEnd + 1] ?? '') && ['want', 'need', 'require'].includes(clause.words[phraseEnd + 2] ?? '') ? 1 : 0;
           if (special.verbs && ['want', 'need', 'require', 'wanna'].includes(clause.words[phraseEnd + 1 + intensified] ?? '') && !['to'].includes(clause.words[phraseEnd + 2 + intensified] ?? '')) {
             phraseEnd += 1 + intensified;
-            negatedUntil = phraseEnd + NEGATION_REACH;
+            negatedUntil = clauseEnd;
           }
           // "I don't think we need the economic context or the regulatory history": the exclusion reaches from "need".
           if (special.verbs && ['think', 'believe', 'reckon', 'suppose'].includes(clause.words[phraseEnd + 1] ?? '') && ['we', 'you', 'i', 'they'].includes(clause.words[phraseEnd + 2] ?? '')
             && ['need', 'want', 'require'].includes(clause.words[phraseEnd + 3] ?? '')) {
             phraseEnd += 3;
-            negatedUntil = phraseEnd + NEGATION_REACH;
+            negatedUntil = clauseEnd;
           }
           parenthetical = Boolean(clause.asides[pieceStarts[index]]);
           verbs = Boolean(special.verbs);

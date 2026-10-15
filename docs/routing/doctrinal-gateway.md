@@ -78,11 +78,23 @@ carries the request comes right before them (Client brief (verbatim): "Keep this
 assessment, please."). The longest phrase wins. `doctrinal-capabilities.json` holds the phrase lists:
 
 - **Negations** (`negations`: "do not", "skip", "no", "without", "excl", "should not", "not including" and the rest)
-  cover their own words and the next 8 tokens. Doctrine in that span does not score, and a cue in it excludes its
-  category unless another cue for that category was affirmed anywhere in the text. In a list of short items, every item
+  cover their own words and what follows them to the end of their clause, however long their object; no count of words
+  limits them. Inside the clause the span ends where its object does, near the negation or far from it: at a condition
+  or a reason ("unless", "because", "now that", ", too unreliable to cite"; a reason that only states asks for nothing
+  either), a new instruction or a clause of its own, with or without a comma ("and summarise what the bill says"; "for
+  now we need the court filings"; "uh the director will meet them"; ", and please don't send ..."), a question after a
+  comma ("Minus politics, what do we know about the port?"), a speaker's correction that asks again ("actually no hang
+  on I mean keep the director profiles"; one that only puts the object right, "sorry I mean the exchange rate exposure
+  stuff", keeps the exclusion), what the request is for ("don't use your LinkedIn to look at their staff"), the product
+  something is left out of, read to the end of its noun phrase ("from the West African rice smuggling brief"), an
+  exception after a word that covers everything ("skip everything on the port case bar the court filings"), a report of
+  work done (", both registries checked twice") and what is wanted instead. A piece that only names more of a qualified
+  item keeps its qualifier ("leave out anything older than 2015, police reports included"). Doctrine in that span does
+  not score, and a cue in it excludes its category unless another cue for that category was affirmed anywhere in the
+  text. In a list of short items, every item
   after a comma, "and" or "or" is covered for up to three more words ("ignore press coverage, social media, forums and
   the dark web"); after an item of more than four words, "and" or a comma joins words inside it and reaches no further.
-  When an aside follows "do not" ("do not, under any circumstances, pull ..."), the 8 tokens count from the verb it held
+  When an aside follows "do not" ("do not, under any circumstances, pull ..."), the span goes on from the verb it held
   back; a negation inside an aside ends with it ("and — please do not include any police reporting — the latest WHO
   situation reports"). "Should not" and "must not" exclude only before a verb of collecting or citing ("the report
   shouldn't cite forums"; not "should not exceed two pages" or "must not look like a news summary"), and no negation

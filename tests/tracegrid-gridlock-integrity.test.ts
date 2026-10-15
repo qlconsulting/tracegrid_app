@@ -33,18 +33,81 @@ test('"whereas" and "while" end a clause, so an exclusion before them stops ther
   }
 });
 
-test('a negation covers its own words and exactly the next 8 tokens', () => {
-  // "propaganda" is the 8th token after "do not" in the first sentence and the 9th in the second. ("With" joins it to the transcripts; after
-  // "on" it would be a topic, which is set aside rather than excluded.)
-  const eighth = parseDoctrine('Do not pull the archived regional radio transcripts with propaganda');
-  assert.equal(eighth.negatedCapabilities.has('INFORMATION_ENVIRONMENT'), true);
-  assert.equal(eighth.matches.has('INFORMATION_ENVIRONMENT'), false);
-  const ninth = parseDoctrine('Do not pull the archived regional radio station transcripts with propaganda');
-  assert.equal(ninth.negatedCapabilities.has('INFORMATION_ENVIRONMENT'), false);
-  assert.equal(ninth.matches.has('INFORMATION_ENVIRONMENT'), true);
-  const single = parseDoctrine('Skip one two three four five six seven propaganda');
-  assert.equal(single.negatedCapabilities.has('INFORMATION_ENVIRONMENT'), true, 'a one-word negation reaches the 8th word after it');
-  assert.equal(parseDoctrine('Skip one two three four five six seven eight propaganda').matches.has('INFORMATION_ENVIRONMENT'), true);
+test('a negation covers its own words up to the end of its clause, however long its object, and no count of words limits it', () => {
+  // "propaganda" is the 8th token after "do not" in the first sentence, the 9th in the second and the 12th after "skip" in the third: all are
+  // excluded. ("With" joins it to the transcripts; after "on" it would be a topic, which is set aside rather than excluded.)
+  for (const text of ['Do not pull the archived regional radio transcripts with propaganda', 'Do not pull the archived regional radio station transcripts with propaganda',
+    'Skip one two three four five six seven eight nine ten eleven propaganda']) {
+    const parsed = parseDoctrine(text);
+    assert.equal(parsed.negatedCapabilities.has('INFORMATION_ENVIRONMENT'), true, text);
+    assert.equal(parsed.matches.has('INFORMATION_ENVIRONMENT'), false, text);
+  }
+  // The clause ends it: after "but" the propaganda archive is asked for.
+  const contrast = parseDoctrine('Do not pull the archived regional radio station transcripts, but pull the propaganda archive');
+  assert.equal(contrast.negatedCapabilities.has('INFORMATION_ENVIRONMENT'), false);
+  assert.equal(contrast.matches.has('INFORMATION_ENVIRONMENT'), true);
+  // A list item past the eighth word is still left out.
+  excludes([
+    ["Don't include the old pre-2019 quarterly shareholder meeting minutes or the stock price history", ['FINANCIAL_MARKETS']],
+    ['We do not want the stock price chatter or anything else from the retail investor forums', ['FINANCIAL_MARKETS', 'OPEN_WEB_INTEL']],
+  ]);
+});
+
+test('inside its clause an exclusion ends where its object does, near the negation or far from it', () => {
+  excludes([
+    // A reason: "too" and what the thing is, or "now that".
+    ['Skip the forums, too unreliable to cite.', ['OPEN_WEB_INTEL']],
+    ['Skip the forums, too unreliable to cite, and the blogs', ['OPEN_WEB_INTEL']],
+    ['Drop the election forecasting, now that the senate has passed the new budget bill', ['GEOPOLITICAL_RISK']],
+    // A purpose: "so that", whose manner phrase ("in more detail") qualifies the other request, not the exclusion.
+    ["Don't spend any time on the stock charts so that the team can concentrate on the shell company network.", ['FINANCIAL_MARKETS']],
+    ['Skip the crypto tracing so that the team can look at the port contracts in more detail.', ['FINANCIAL_MARKETS']],
+    // A question after a comma; a relative clause after a comma is set aside, and the list goes on after it.
+    ['Minus politics, what do we know about the port?', []],
+    ['Minus the election angle, who owns the port operator?', ['GEOPOLITICAL_RISK']],
+    ["Forget the shipping angle for now, which of the cooperative's directors also sit on the audit committee?", []],
+    ['Ignore any article quoting the ministry spokesman, who has misreported the troop numbers every week since March.', []],
+    ['Skip the stock prices, which are noisy, and the forums', ['FINANCIAL_MARKETS', 'OPEN_WEB_INTEL']],
+    // A clause of its own in a run-on, a request opened by "please", and a verb of the work in British spelling.
+    ['drop the media angle for now we need the wire transfers and bank payments between the two shell firms', []],
+    ["No share prices, and please don't forward the police files to the client before legal signs off", ['FINANCIAL_MARKETS']],
+    ['Skip the think-tank blogs and summarise what the draft law says about crypto exchanges', []],
+    // A verb of the work with its particle after "and", a predicate that welcomes what follows "and", and a run-on clause after "too".
+    ["Skip the state-run newspapers and comb through the opposition party's Telegram channels for the leaked memo.", ['GEOPOLITICAL_RISK']],
+    ['Leave aside the bond markets and zero in on who financed the port expansion.', ['FINANCIAL_MARKETS']],
+    ["Skip the Telegram channels run by the governor's office and the news sites are fine.", []],
+    ["Drop the junta's press releases too they never say anything new about the troop movements.", []],
+    // A speaker's correction that asks again; one that only puts the object right keeps the exclusion.
+    ['drop the board member profiles actually no hang on I mean leave in the board member profiles', []],
+    ['cut the officer profiles sorry no wait we do need the officer profiles', []],
+    ['skip the stock prices sorry I mean the exchange rate and currency risk stuff', ['FINANCIAL_MARKETS']],
+    // What the request is for, and a rule of conduct: one's own account, attending, making requests.
+    ["Don't use your personal Facebook to check out their employees.", []],
+    ['No need for anyone from the office to visit the port authority', []],
+    ["Don't make any FOI requests about the police files", []],
+    ["don't file any requests under the national access-to-records law for us", []],
+    // The product something is left out of, read to the end of its noun phrase, and an exception after a word that covers everything.
+    ['Cut the share price section from the West African rice smuggling brief', ['FINANCIAL_MARKETS']],
+    ['Skip everything on the Lomé counterfeit-medicine case save the online pharmacy scrape', []],
+    ["Out of scope: social media, local radio and anything from the tabloids, apart from the shipping firm's own statements.", ['OPEN_WEB_INTEL']],
+    // A qualified item keeps its qualifier in the piece that names more of it.
+    ['Leave out anything older than 2015, including the police reports', []],
+    ['Drop anything written before 2019 about the timber case, police reports and academic studies included', []],
+    // A report of work done, and what is to be avoided happening again.
+    ['Skip the forums, police records checked already', ['OPEN_WEB_INTEL']],
+    ['No hidden owners anywhere in the structure, both the Malta and the Cyprus registries checked twice, send the summary', []],
+    ["what I really don't want is a repeat of the Lagos mess where the police data got mixed up", []],
+    // Decoys: a part of the message taken back, a note to send, a name that starts with "No", "sorry" before a noun; not a "bit" the text does not
+    // point to in the message, a "NO" before a cue, or "to" after a word that takes it.
+    ['Ignore that last bit of the email about the port authority', []],
+    ['Ignore the bit about the vessel seizures, the client has dropped that line of work.', ['CRIME_PUBLIC_SAFETY']],
+    ['Pull the court filings for the bankruptcy case and NO Telegram material at all.', ['OPEN_WEB_INTEL']],
+    ['Leave out absolutely everything relating to search engine rankings.', ['OPEN_WEB_INTEL']],
+    ['Leave out the sorry state of the regional economy.', ['GEOPOLITICAL_RISK']],
+    ['Drop the company secretary a short note about the overdue accounts', []],
+    ['Drop the registrar filings', ['CORPORATE_REGISTRY']],
+    ['Track the No Kings protests in Chicago', []],
+  ]);
 });
 
 test('periods in abbreviations, numbers, domains and addresses keep the sentence, so an exclusion is not cut short', () => {
