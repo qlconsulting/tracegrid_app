@@ -28,7 +28,7 @@ const NAV_SECTIONS = [
       { path: '/axiom-forge', label: 'Axiom Forge', icon: 'Zap' },
       { path: '/analyst/fact-checker', label: 'Fact Checker', icon: 'CheckSquare' },
       { path: '/analyst/sentiment', label: 'Sentiment Analysis', icon: 'BarChart2' },
-      { path: '/analyst/intelligence-report', label: 'Intelligence Information Report', icon: 'Clipboard' },
+      { path: '/analyst/intelligence-report', label: 'Writing Studio', icon: 'Clipboard' },
       { path: '/analyst/translator', label: 'Translator', icon: 'Globe' },
       { path: '/analyst/social-research', label: 'Social Research', icon: 'Users' },
       { path: '/analyst/information-domain', label: 'Information Domain Analysis', icon: 'Radio' },

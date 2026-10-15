@@ -4,9 +4,6 @@ import { dirname, join, normalize, relative } from 'node:path';
 import { test } from 'node:test';
 import { searchFactChecks } from '../lib/tracegrid/analyst/fact-checker/service';
 import { analyzeSentiment } from '../lib/tracegrid/analyst/sentiment/service';
-import { draftIntelligenceReport } from '../lib/tracegrid/analyst/intelligence-report/service';
-import { applyIirUpdates, emptyIirDraft, iirMarkdown } from '../lib/tracegrid/analyst/intelligence-report/template';
-import type { IirChatRequest } from '../lib/tracegrid/analyst/intelligence-report/contract';
 import { translateRequestSchema } from '../lib/tracegrid/analyst/translator/contract';
 import { socialSearchSchema } from '../lib/tracegrid/analyst/social-research/contract';
 import { AREA_LIMITS, CLAIM_LIMITS, DEPTH_LIMITS, expertScope, informationDomainRequestSchema, splitEntries, type InformationDomainOutcome, type ProgressEvent } from '../lib/tracegrid/analyst/information-domain/contract';
@@ -25,8 +22,7 @@ import { GRIDICON_BOUNDARY_NOTICE } from '../lib/tracegrid/vader/gridicon-handof
 import type { ReportDocumentInput } from '../lib/tracegrid/report-pdf';
 import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
 
-const requestDraft = () => emptyIirDraft('2026-10-01') as IirChatRequest['draft'];
-const TOOLS = ['fact-checker', 'sentiment', 'intelligence-report', 'translator', 'social-research', 'information-domain', 'entity-search'] as const;
+const TOOLS = ['fact-checker', 'sentiment', 'translator', 'social-research', 'information-domain', 'entity-search'] as const;
 const PLATFORM = ['@/lib/tracegrid/runtime/contracts', '@/lib/tracegrid/runtime/engine', '@/lib/tracegrid/runtime/identity', '@/lib/tracegrid/runtime/identity-scope', '@/lib/tracegrid/runtime/request-policy', '@/lib/tracegrid/runtime/api-call'];
 const GRIDICON = ['@/lib/tracegrid/vader/score', '@/lib/tracegrid/vader/gridicon-handoff', '@/lib/tracegrid/vader/gridicon-lexicon', '@/components/tracegrid/GridiconBadge'];
 const files = (folder: string): string[] => !existsSync(folder) ? [] : readdirSync(folder).flatMap(name => {
@@ -57,7 +53,6 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // Owner request, 2026-10-14: it collects through the Browser Collector and Signal Monitor base reads a mission uses, in the same order.
           // Owner approval, 2026-10-15: Entity Search collects through the same Browser Collector and Signal Monitor bases.
           const collectorBase = ['lib/tracegrid/analyst/information-domain/collectors.ts', 'lib/tracegrid/analyst/entity-search/collectors.ts'].includes(source) && ['@/lib/tracegrid/agents/public-page-initial', '@/lib/tracegrid/agents/signal-monitor-base', '@/lib/tracegrid/provider-catalog'].includes(specifier);
-          const studioEntry = source === 'app/(analyst)/analyst/intelligence-report/page.tsx' && ['@/vendor/writing-studio/components/writing-studio-workspace', '@/vendor/writing-studio/studio-styles', '@/vendor/writing-studio/lib/workspace-actions'].includes(specifier);
           // Owner approval, 2026-10-14: Information Domain Analysis measures sentiment with GRIDICON through its sanctioned
           // handoff entry point (sentiment.ts); the report presents the measurements.
           // Owner approval, 2026-10-15: Entity Search measures sentiment with GRIDICON through the same sanctioned handoff.
@@ -68,14 +63,13 @@ test('each analyst tool is siloed: only its own code, platform access and record
           const reportStandard = (source === 'lib/tracegrid/analyst/information-domain/report.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/deliverables'].includes(specifier))
             || (source === 'lib/tracegrid/analyst/information-domain/service.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/report-pdf'].includes(specifier))
             || (source === 'app/(analyst)/analyst/information-domain/InformationDomain.tsx' && specifier === '@/components/tracegrid/ReportDocument')
-            || (source === 'app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx' && specifier === '@/lib/tracegrid/report-file')
             // Owner approval, 2026-10-15: Entity Search lays its report out with the locked renderer and shows the server's PDF.
             || (source === 'lib/tracegrid/analyst/entity-search/report.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/deliverables'].includes(specifier))
             || (source === 'lib/tracegrid/analyst/entity-search/service.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/report-pdf'].includes(specifier))
             || (source === 'app/(analyst)/analyst/entity-search/EntitySearch.tsx' && specifier === '@/components/tracegrid/ReportDocument');
           // Owner request, 2026-10-15: every TraceGrid report can be emailed, and an Information Domain Analysis can run on
           // TraceGrid's servers and email its report when complete. The tools reach email delivery only through these modules.
-          const reportDelivery = (['app/(analyst)/analyst/information-domain/InformationDomain.tsx', 'app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx'].includes(source) && specifier === '@/components/tracegrid/EmailReport')
+          const reportDelivery = (['app/(analyst)/analyst/information-domain/InformationDomain.tsx'].includes(source) && specifier === '@/components/tracegrid/EmailReport')
             || (['app/(analyst)/analyst/information-domain/InformationDomain.tsx', 'app/(analyst)/analyst/information-domain/run-store.ts'].includes(source) && specifier === '@/lib/tracegrid/report-delivery/contract')
             || (source === 'lib/tracegrid/analyst/information-domain/delivery.ts' && ['@/lib/tracegrid/report-pdf', '@/lib/tracegrid/report-delivery/contract', '@/lib/tracegrid/report-delivery/email', '@/lib/tracegrid/report-delivery/runner'].includes(specifier))
             // Owner approval, 2026-10-15: Entity Search reaches email delivery through the same modules.
@@ -86,7 +80,7 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // Information Domain route through the runtime store; the route reaches the store for that and nothing else.
           const dailyCap = DAILY_CAP_ROUTES.includes(source) && specifier === '@/lib/tracegrid/runtime/bootstrap'
             && (readFileSync(source, 'utf8').match(/^import .* from '@\/lib\/tracegrid\/runtime\/bootstrap';$/gm) ?? []).join() === "import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';";
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || expertAgent || collectorBase || studioEntry || domainSentiment || reportStandard || reportDelivery || dailyCap || tool === 'sentiment' && GRIDICON.includes(specifier);
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }
@@ -102,7 +96,7 @@ test('each analyst tool is siloed: only its own code, platform access and record
 test('Analyst Workspace lists every tool, and each has a page and an API route', () => {
   const sidebar = readFileSync('components/tracegrid/components/layout/Sidebar.jsx', 'utf8');
   const section = sidebar.slice(sidebar.indexOf("label: 'Analyst Workspace'"), sidebar.indexOf("label: 'Settings'"));
-  for (const [tool, label] of [['fact-checker', 'Fact Checker'], ['sentiment', 'Sentiment Analysis'], ['intelligence-report', 'Intelligence Information Report'], ['translator', 'Translator'], ['social-research', 'Social Research'], ['information-domain', 'Information Domain Analysis'], ['entity-search', 'Entity Search']]) {
+  for (const [tool, label] of [['fact-checker', 'Fact Checker'], ['sentiment', 'Sentiment Analysis'], ['translator', 'Translator'], ['social-research', 'Social Research'], ['information-domain', 'Information Domain Analysis'], ['entity-search', 'Entity Search']]) {
     assert(section.includes(`{ path: '/analyst/${tool}', label: '${label}'`), label);
     assert(existsSync(`app/(analyst)/analyst/${tool}/page.tsx`), `${tool} page`);
     assert(existsSync(`app/api/analyst/${tool}/route.ts`), `${tool} route`);
@@ -144,50 +138,6 @@ test('Sentiment Analysis scores the text and each sentence and attaches GRIDICON
   assert.equal(result.gridicon?.boundary_notice, GRIDICON_BOUNDARY_NOTICE);
   assert.equal(result.gridicon?.english_regression_certified, true);
   assert.match(result.notice, /not evidence/);
-});
-
-test('the IIR draft keeps analyst edits, rejects invalid grades and renders the unclassified report format', () => {
-  const draft = { ...emptyIirDraft('2026-10-01'), subject: 'Analyst subject' };
-  const { draft: next, applied } = applyIirUpdates(draft, { subject: 'Assistant subject', country: 'Jordan', sourceReliability: 'Z', informationCredibility: '2', text: [' First paragraph. ', ''] }, new Set(['subject'] as const));
-  assert.equal(next.subject, 'Analyst subject');
-  assert.equal(next.country, 'Jordan');
-  assert.equal(next.sourceReliability, '');
-  assert.deepEqual(next.text, ['First paragraph.']);
-  assert.deepEqual(applied.sort(), ['country', 'informationCredibility', 'text']);
-  const report = iirMarkdown(next);
-  assert.match(report, /^UNCLASSIFIED\n\nINTELLIGENCE INFORMATION REPORT\nTHIS IS UNEVALUATED INFORMATION/);
-  assert.match(report, /TEXT:\n1\. First paragraph\./);
-  assert.match(report, /UNCLASSIFIED$/);
-});
-
-test('the IIR assistant uses the app credit model, sends only the analyst conversation and validates its reply', async () => {
-  const original = globalThis.fetch, base = process.env.TEABLE_AI_API_BASE_URL, key = process.env.TEABLE_AI_API_KEY;
-  const calls: { url: string; body?: { model?: string; system?: string; messages?: unknown[]; tool_choice?: unknown } }[] = [];
-  process.env.TEABLE_AI_API_BASE_URL = 'https://analyst-ai.example.test';
-  process.env.TEABLE_AI_API_KEY = 'controlled-credit-key';
-  globalThis.fetch = async (input, options) => {
-    const url = String(input instanceof Request ? input.url : input);
-    calls.push({ url, body: options?.body ? JSON.parse(String(options.body)) : undefined });
-    if (url.endsWith('/models')) return Response.json({ models: [{ model: 'byok-model', isInstance: false }, { model: 'credit-model', isInstance: true }], defaults: { md: 'credit-model' } });
-    return Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'credit-model', stop_reason: 'tool_use', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'tool_use', id: 'tool_1', name: 'propose_iir_update', input: { reply: 'I filled the subject and country.', updates: { subject: 'Port closure', country: 'Jordan' }, questions: ['When did it happen?'] } }] });
-  };
-  try {
-    const reply = await draftIntelligenceReport({ messages: [{ role: 'user', content: 'The port in Aqaba, Jordan closed for repairs.' }], draft: requestDraft() });
-    assert.deepEqual(reply.updates, { subject: 'Port closure', country: 'Jordan' });
-    const message = calls.find(call => call.url.endsWith('/v1/messages'));
-    assert.equal(message?.body?.model, 'credit-model');
-    assert.deepEqual(message?.body?.messages, [{ role: 'user', content: 'The port in Aqaba, Jordan closed for repairs.' }]);
-    assert.match(message?.body?.system ?? '', /classification line is fixed at UNCLASSIFIED/);
-    assert.match(message?.body?.system ?? '', /TraceGrid report format/);
-    assert.doesNotMatch(message?.body?.system ?? '', /\b(?:CIA|Google)\b/);
-    assert.match(message?.body?.system ?? '', /Never invent facts/);
-    delete process.env.TEABLE_AI_API_KEY;
-    await assert.rejects(() => draftIntelligenceReport({ messages: [{ role: 'user', content: 'Hello' }], draft: requestDraft() }), (error: { status?: number }) => error.status === 503);
-  } finally {
-    globalThis.fetch = original;
-    if (base === undefined) delete process.env.TEABLE_AI_API_BASE_URL; else process.env.TEABLE_AI_API_BASE_URL = base;
-    if (key === undefined) delete process.env.TEABLE_AI_API_KEY; else process.env.TEABLE_AI_API_KEY = key;
-  }
 });
 
 test('analyst contracts validate bounded requests', () => {
