@@ -1,15 +1,17 @@
 import 'server-only';
 import { withApiCoordination } from './runtime/api-call';
 import { RuntimeFailure } from './runtime/contracts';
-import { createNocodebackendClient, nocodebackendConfiguration, type NocodebackendClient } from './runtime/nocodebackend';
-import { loadReportSigner, PdfProtectionError, protectPdf, sha256Hex, type ReportSigner } from './pdf-protection';
+import { createNocodebackendClient, nocodebackendConfiguration, type NocodebackendClient, type NocodebackendWrite } from './runtime/nocodebackend';
+import { loadReportSigner, PdfProtectionError, protectPdf, sha256Hex, signerFromChain, timestampQuery, type ReportSigner, type Timestamp } from './pdf-protection';
 
 /*
  * The one way TraceGrid issues a document (TraceGrid Report Standard, hard-locked; owner direction and approval,
- * 2026-10-14). The server prints the finished markup to PDF with Cloudflare Browser Run, protects it (AES-256
+ * 2026-10-14). The server prints the finished markup to PDF with Cloudflare Browser Run (CustomJS where Browser Run is
+ * not configured, owner approval 2026-10-15), protects it (AES-256
  * permissions: printing and copying text allowed; editing, annotations, form filling and page assembly not), certifies
- * it with the TraceGrid signing certificate when one is configured, and records its fingerprint before the file leaves
- * the server. No report markup reaches the browser: the PDF is both the preview and the download.
+ * it with the TraceGrid signing certificate when one is configured (a remote signing service's, or one in the Worker's
+ * secrets), time-stamps the signature when a time-stamping authority is configured, and records its fingerprint before
+ * the file leaves the server. No report markup reaches the browser: the PDF is both the preview and the download.
  */
 
 export const REPORT_SURFACES = ['mission-report', 'workspace-briefing', 'information-domain', 'intelligence-information-report', 'grid-media-review', 'writing-studio'] as const;
@@ -25,16 +27,31 @@ export const SURFACE_LABELS: Record<ReportSurface, string> = {
  * issued_by (a SHA-256 digest of the issuing account, never the account itself); never content.
  */
 export const FINGERPRINT_TABLE = 'report_fingerprints';
-/** A complete HTML document to print, with the identity TraceGrid records for it and the account it is issued to. */
-export type ReportDocumentInput = { document: string; filename: string; documentId: string; title: string; subject?: string; issuedBy: string };
+/** A page in millimetres, for a printer that does not read a document's own CSS page size (CustomJS). */
+export type PageSize = { widthMm: number; heightMm: number };
+/**
+ * The paper a document is printed on: US Letter, as TraceGrid lays its documents out, when Browser Run prints; A4 when
+ * CustomJS prints (owner direction, 2026-10-15), with the layout set for A4. A slide deck keeps its own page on either.
+ */
+export type Paper = 'letter' | 'a4';
+export const PAPER: Record<Paper, PageSize> = { letter: { widthMm: 215.9, heightMm: 279.4 }, a4: { widthMm: 210, heightMm: 297 } };
+/**
+ * A complete HTML document to print, with the identity TraceGrid records for it and the account it is issued to.
+ * `page` is a page of its own (a slide deck); a document without one is printed on the printer's paper.
+ */
+export type ReportDocumentInput = { document: string; filename: string; documentId: string; title: string; subject?: string; issuedBy: string; page?: PageSize };
 export type IssuedReport = { pdf: Uint8Array<ArrayBuffer>; filename: string; documentId: string; title: string; fingerprint: string; signed: boolean };
 
 type BrowserBinding = { quickAction(action: 'pdf', options: Record<string, unknown>): Promise<Response> };
 export type ReportPdfOptions = {
   signal?: AbortSignal;
-  /** Prints a complete HTML document to PDF. Defaults to Cloudflare Browser Run. */
-  render?: (document: string, signal: AbortSignal) => Promise<Uint8Array<ArrayBuffer>>;
+  /** Prints a complete HTML document to PDF on `page`. Defaults to Cloudflare Browser Run, or CustomJS where Browser Run is not configured. */
+  render?: (document: string, signal: AbortSignal, page: PageSize) => Promise<Uint8Array<ArrayBuffer>>;
+  /** The paper `render` prints documents on; US Letter when left out. The default printer chooses its own. */
+  paper?: Paper;
   signer?: () => Promise<ReportSigner | null>;
+  /** The time-stamping authority; TRACEGRID_REPORT_TIMESTAMP_URL when left out, none when null. */
+  timestamp?: Timestamp | null;
   registry?: () => Pick<NocodebackendClient, 'create' | 'rows'> | null;
   now?: () => Date;
 };
@@ -111,13 +128,19 @@ export function userWrittenNotice(surface: ReportSurface, documentId: string, is
 /** A CSS string: quotes, backslashes and anything that could end the style element are escaped. */
 const cssString = (value: string) => `"${value.replace(/[\\"]/g, '\\$&').replace(/[\r\n\f]+/g, ' ').replace(/[<>&]/g, char => `\\${char.charCodeAt(0).toString(16)} `)}"`;
 /**
- * The same statement, short, at the foot of every page. A Writing Studio cover is printed full bleed, with no margin to
- * carry it, so the cover carries it near the foot of its first page, wherever its own content ends.
+ * At the foot of every page of every document: its document ID and where to check it, and for a document its user
+ * composed, that it is theirs. A Writing Studio cover is printed full bleed, with no margin to carry it, so the cover
+ * carries the note near the foot of its first page, wherever its own content ends. On A4 the document's pages and its
+ * cover are set for A4; `paper` null leaves a document with a page of its own (a slide deck) as it is.
  */
-export function userWrittenPageNote(): string {
-  const note = cssString(`Composed by a TraceGrid user. TraceGrid certifies only that this file is unchanged. Verify at ${verifyUrl().replace(/^https?:\/\//, '')}`);
+export function pageNote(surface: ReportSurface, documentId: string, paper: Paper | null = 'letter'): string {
+  const where = `Verify at ${verifyUrl().replace(/^https?:\/\//, '')}`;
+  const note = cssString(USER_WRITTEN_SURFACES.includes(surface)
+    ? `TraceGrid document ${documentId} · Composed by a TraceGrid user; TraceGrid certifies only that this file is unchanged · ${where}`
+    : `TraceGrid document ${documentId} · ${where}`);
   const look = 'font-family:Arial,Helvetica,sans-serif;font-size:6.5pt;font-weight:normal;line-height:1.4;color:#333;background:#fff;text-align:center';
-  return `<style>@page{@bottom-center{content:${note};${look};vertical-align:middle}}.export-cover{position:relative}.export-cover::after{content:${note};position:absolute;left:12mm;right:12mm;top:266mm;padding:3pt 8pt;${look}}</style>`;
+  const a4 = paper === 'a4' ? '@page{size:A4}@media print{.export-cover{width:210mm!important;min-height:297mm!important}}' : '';
+  return `<style>${a4}@page{@bottom-center{content:${note};${look};vertical-align:middle}}.export-cover{position:relative}.export-cover::after{content:${note};position:absolute;left:12mm;right:12mm;top:${paper === 'a4' ? 284 : 266}mm;padding:3pt 8pt;${look}}</style>`;
 }
 function withNotice(document: string, notice: string, pageNote: string) {
   const head = document.search(/<\/head\s*>/i);
@@ -155,6 +178,8 @@ class PrintRefused extends RuntimeFailure {
   constructor(public httpStatus: number) { super('provider_error', `The document could not be printed to PDF (HTTP ${httpStatus}). No document was issued.`, 502); }
 }
 const isAbort = (error: unknown) => error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name);
+/** `signal`, ended after `ms` at the latest. */
+const withTimeout = (signal: AbortSignal | undefined, ms: number) => AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(ms)]);
 
 /**
  * Cloudflare Browser Run prints the document: through the BROWSER binding in the deployed Worker, or the REST API with
@@ -203,9 +228,10 @@ export async function renderWithBrowserRun(document: string, signal: AbortSignal
 
 /**
  * Prints with CustomJS HTML-to-PDF when Cloudflare Browser Run is not configured (the Teable preview). The PDF is still
- * protected, certified and fingerprinted afterwards. The key stays in the `x-api-key` header.
+ * protected, certified and fingerprinted afterwards. The key stays in the `x-api-key` header. CustomJS prints on the
+ * page it is given (A4 when it is given none), not the document's CSS page size, so each document's page is passed.
  */
-async function renderWithCustomJs(document: string, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+async function renderWithCustomJs(document: string, signal: AbortSignal, page: PageSize): Promise<Uint8Array<ArrayBuffer>> {
   const key = customJsKey();
   if (!key) throw new RuntimeFailure('not_configured', 'CustomJS, which prints TraceGrid documents here, is not configured. No document was issued.', 503);
   return withApiCoordination('customjs-api', 'report-pdf', async () => {
@@ -214,7 +240,7 @@ async function renderWithCustomJs(document: string, signal: AbortSignal): Promis
       const response = await fetch('https://e.customjs.io/html2pdf', {
         method: 'POST', cache: 'no-store', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
         headers: { 'x-api-key': key, 'Content-Type': 'application/json', Accept: 'application/pdf' },
-        body: JSON.stringify({ input: { html: document } }),
+        body: JSON.stringify({ input: { html: document, config: { pdfWidthMm: page.widthMm, pdfHeightMm: page.heightMm } } }),
       });
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);
@@ -233,21 +259,185 @@ async function renderWithCustomJs(document: string, signal: AbortSignal): Promis
   }, { signal });
 }
 
-/** Browser Run when this host has it; otherwise CustomJS. Protection and the fingerprint still follow the print. */
-async function renderIssuedPdf(document: string, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
-  if (await browserBinding() || restCredentials()) return renderWithBrowserRun(document, signal);
-  if (customJsKey()) return renderWithCustomJs(document, signal);
+/**
+ * Browser Run when this host has it, on US Letter; otherwise CustomJS, on A4. Protection and the fingerprint still
+ * follow the print.
+ */
+async function defaultPrinter(): Promise<{ paper: Paper; render: NonNullable<ReportPdfOptions['render']> }> {
+  if (await browserBinding() || restCredentials()) return { paper: 'letter', render: renderWithBrowserRun };
+  if (customJsKey()) return { paper: 'a4', render: renderWithCustomJs };
   throw new RuntimeFailure('not_configured', 'TraceGrid documents are issued as PDFs printed by Cloudflare Browser Run, which is not configured here. No document was issued.', 503);
+}
+
+/* ---------- the signing key: a remote signing service, or the Worker's secrets ---------- */
+
+const SIGNING_SERVICE = 'report-signing-service', TIMESTAMP_AUTHORITY = 'report-timestamp-authority';
+/** The name of a remote signing setting. Messages name settings, never their values. */
+const SIGNING = (name: string) => `TRACEGRID_REPORT_SIGNING_${name}`;
+type Bytes = Uint8Array<ArrayBuffer>;
+type RemoteSigning = { id: string; service: string; tokenUrl: string; clientId: string; clientSecret: string; credentialId: string; username?: string; password?: string; otpSecret?: Bytes; pin?: string; scope: string };
+/** Algorithm identifiers of the Cloud Signature Consortium API: SHA-256, and SHA-256 with RSA or ECDSA. */
+const CSC = { sha256: '2.16.840.1.101.3.4.2.1', rsa: '1.2.840.113549.1.1.1', rsaSha256: '1.2.840.113549.1.1.11', ec: '1.2.840.10045.2.1', ecdsaSha256: '1.2.840.10045.4.3.2' };
+
+const httpsAddress = (value?: string) => { try { const url = new URL(value ?? ''); return url.protocol === 'https:' && !url.username && !url.password && !url.hash ? url.href.replace(/\/+$/, '') : null; } catch { return null; } };
+const fromBase64 = (value: string): Bytes | null => { try { return Uint8Array.from(atob(value.replace(/\s+/g, '')), char => char.charCodeAt(0)); } catch { return null; } };
+const fields = (value: unknown): Record<string, unknown> => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {});
+/** A base32 secret (RFC 4648) as authenticator apps show it, or null. */
+function base32(value: string): Bytes | null {
+  const text = value.replace(/[\s=-]/g, '').toUpperCase();
+  if (!/^[A-Z2-7]{16,}$/.test(text)) return null;
+  const out: number[] = [];
+  let buffer = 0, bits = 0;
+  for (const char of text) {
+    buffer = ((buffer << 5) | 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(char)) & 0x1fff;
+    bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((buffer >> bits) & 0xff); }
+  }
+  return Uint8Array.from(out);
+}
+/** The current one-time password (RFC 6238: HMAC-SHA-1, 30 seconds, 6 digits), as an authenticator app shows it. */
+async function oneTimePassword(secret: Bytes, at = Date.now()) {
+  const counter = new Uint8Array(8);
+  for (let value = Math.floor(at / 30_000), index = 7; index >= 0; index--, value = Math.floor(value / 256)) counter[index] = value & 0xff;
+  const key = await globalThis.crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const mac = new Uint8Array(await globalThis.crypto.subtle.sign('HMAC', key, counter)), offset = mac[19] & 0x0f;
+  const code = (((mac[offset] & 0x7f) << 24) | (mac[offset + 1] << 16) | (mac[offset + 2] << 8) | mac[offset + 3]) % 1_000_000;
+  return String(code).padStart(6, '0');
+}
+
+/**
+ * The remote signing service, when any of its settings is present: a Cloud Signature Consortium API v1 service (such
+ * as SSL.com eSigner) that holds the key of a certificate from a CA on the Adobe Approved Trust List. TraceGrid signs in
+ * with OAuth 2.0 (its client, and the account's username and password when they are set), reads the credential's
+ * certificate chain, and has each signature authorized, with the credential's PIN or one-time password when it needs
+ * one. A setting that is missing or malformed stops issuing, so a document is never silently left uncertified.
+ */
+function remoteSigningSettings(env: Record<string, string | undefined>): RemoteSigning | null {
+  const value = (name: string) => env[SIGNING(name)]?.trim() || undefined;
+  if (!['SERVICE_URL', 'TOKEN_URL', 'CLIENT_ID', 'CLIENT_SECRET', 'CREDENTIAL_ID', 'USERNAME', 'PASSWORD', 'OTP_SECRET', 'PIN', 'SCOPE'].some(name => value(name))) return null;
+  const missing = ['SERVICE_URL', 'TOKEN_URL', 'CLIENT_ID', 'CLIENT_SECRET', 'CREDENTIAL_ID'].filter(name => !value(name));
+  if (value('USERNAME') && !value('PASSWORD')) missing.push('PASSWORD');
+  if (value('PASSWORD') && !value('USERNAME')) missing.push('USERNAME');
+  if (missing.length) throw new RuntimeFailure('not_configured', `Remote signing is set up without ${missing.map(SIGNING).join(', ')}. No document was issued.`, 503);
+  const service = httpsAddress(value('SERVICE_URL')), tokenUrl = httpsAddress(value('TOKEN_URL'));
+  if (!service || !tokenUrl) throw new RuntimeFailure('not_configured', `${SIGNING('SERVICE_URL')} and ${SIGNING('TOKEN_URL')} must be https addresses. No document was issued.`, 503);
+  const otp = value('OTP_SECRET'), otpSecret = otp ? base32(otp) : null;
+  if (otp && !otpSecret) throw new RuntimeFailure('not_configured', `${SIGNING('OTP_SECRET')} must be the base32 secret of the credential's one-time passwords. No document was issued.`, 503);
+  const clientId = value('CLIENT_ID')!, credentialId = value('CREDENTIAL_ID')!, username = value('USERNAME');
+  return { id: [service, tokenUrl, clientId, credentialId, username ?? ''].join('\n'), service, tokenUrl, clientId, clientSecret: value('CLIENT_SECRET')!, credentialId, username, password: value('PASSWORD'), otpSecret: otpSecret ?? undefined, pin: value('PIN'), scope: value('SCOPE') ?? 'service' };
+}
+
+/** A refusal from the signing service: its HTTP status, and the error code it named. */
+class SigningRefused extends RuntimeFailure {
+  constructor(public httpStatus: number, public operation: string, code: string, hint: string) {
+    super('not_configured', `The TraceGrid signing service refused ${operation} (HTTP ${httpStatus}${code ? `: ${code}` : ''}). ${hint} No document was issued.`, 503);
+  }
+}
+const credentialUnusable = (reason: string) => new RuntimeFailure('not_configured', `The TraceGrid signing credential cannot be used: ${reason}. No document was issued.`, 503);
+/**
+ * One call to the signing service, recorded in api_jobs before it is sent. A call the service does not answer, or
+ * answers with a rate limit or server error, may succeed later; any other answer but 200 is a refusal to correct.
+ */
+function signingCall(operation: string, url: string, request: { headers: Record<string, string>; body: string }, hint: string, signal?: AbortSignal) {
+  return withApiCoordination(SIGNING_SERVICE, operation, async () => {
+    const stop = withTimeout(signal, 20_000);
+    const unanswered = (error: unknown) => passing(new RuntimeFailure(isAbort(error) ? 'timeout' : 'provider_error', `The TraceGrid signing service did not answer (${operation}). No document was issued.`, isAbort(error) ? 504 : 502));
+    let response: Response;
+    try { response = await fetch(url, { method: 'POST', cache: 'no-store', redirect: 'manual', signal: stop, headers: { Accept: 'application/json', ...request.headers }, body: request.body }); }
+    catch (error) { throw unanswered(error); }
+    let body: Record<string, unknown> | null = null;
+    try { const bytes = await readCapped(response.body, 256 * 1024, { signal: stop, length: declaredLength(response.headers) }); body = bytes?.length ? fields(JSON.parse(new TextDecoder().decode(bytes))) : null; }
+    catch (error) { if (isAbort(error)) throw unanswered(error); body = null; }
+    if (response.status === 429 || response.status >= 500) throw passing(new RuntimeFailure('provider_error', `The TraceGrid signing service is not available (${operation}, HTTP ${response.status}). No document was issued.`, 502));
+    if (response.status !== 200) throw new SigningRefused(response.status, operation, typeof body?.error === 'string' && /^[\w.-]{1,64}$/.test(body.error) ? body.error : '', hint);
+    if (!body) throw new RuntimeFailure('provider_error', `The TraceGrid signing service returned an unreadable answer (${operation}). No document was issued.`, 502);
+    return body;
+  }, { signal });
+}
+const asJson = (token: string, body: Record<string, unknown>) => ({ headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+let signingToken: { id: string; value: string; until: number } | null = null;
+/** An OAuth 2.0 access token for the signing service, kept until shortly before it expires. */
+async function accessToken(settings: RemoteSigning, signal?: AbortSignal) {
+  if (signingToken?.id === settings.id && signingToken.until > Date.now()) return signingToken.value;
+  const form = new URLSearchParams(settings.username ? { grant_type: 'password', username: settings.username, password: settings.password ?? '' } : { grant_type: 'client_credentials' });
+  form.set('client_id', settings.clientId); form.set('client_secret', settings.clientSecret); form.set('scope', settings.scope);
+  const answer = await signingCall('sign-in', settings.tokenUrl, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() }, `Check ${[SIGNING('TOKEN_URL'), SIGNING('CLIENT_ID'), SIGNING('CLIENT_SECRET'), ...(settings.username ? [SIGNING('USERNAME'), SIGNING('PASSWORD')] : [])].join(', ')}.`, signal);
+  const value = answer.access_token, lifetime = Number(answer.expires_in);
+  if (typeof value !== 'string' || !/^[\x21-\x7e]{1,8192}$/.test(value) || (answer.token_type !== undefined && String(answer.token_type).toLowerCase() !== 'bearer')) throw new RuntimeFailure('provider_error', 'The TraceGrid signing service returned an unusable sign-in. No document was issued.', 502);
+  signingToken = { id: settings.id, value, until: Date.now() + (Number.isFinite(lifetime) && lifetime > 120 ? lifetime - 60 : 60) * 1000 };
+  return value;
+}
+/** Runs calls with an access token; a token the service no longer accepts (HTTP 401) is replaced once. */
+async function signedIn<T>(settings: RemoteSigning, signal: AbortSignal | undefined, run: (token: string) => Promise<T>): Promise<T> {
+  try { return await run(await accessToken(settings, signal)); }
+  catch (error) {
+    if (!(error instanceof SigningRefused) || error.httpStatus !== 401 || error.operation === 'sign-in') throw error;
+    signingToken = null;
+    return run(await accessToken(settings, signal));
+  }
+}
+
+type SigningPlan = { pin: boolean; otp: boolean; signAlgo: string; hashAlgo?: string };
+/** One signature from the signing service: the SHA-256 of the signed attributes, authorized and then signed. */
+async function remoteSignature(settings: RemoteSigning, plan: SigningPlan, data: Bytes, signal?: AbortSignal): Promise<Bytes> {
+  const hash = pdfBase64(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', data)));
+  return signedIn(settings, signal, async token => {
+    const secrets = { ...(plan.pin ? { PIN: settings.pin } : {}), ...(plan.otp && settings.otpSecret ? { OTP: await oneTimePassword(settings.otpSecret) } : {}) };
+    const authorized = await signingCall('credentials/authorize', `${settings.service}/credentials/authorize`, asJson(token, { credentialID: settings.credentialId, numSignatures: 1, hash: [hash], ...secrets }), `Check ${[SIGNING('CREDENTIAL_ID'), ...(plan.pin ? [SIGNING('PIN')] : []), ...(plan.otp ? [SIGNING('OTP_SECRET')] : [])].join(', ')}.`, signal);
+    if (typeof authorized.SAD !== 'string' || !authorized.SAD || authorized.SAD.length > 65_536) throw new RuntimeFailure('provider_error', 'The TraceGrid signing service did not authorize the signature. No document was issued.', 502);
+    const signed = await signingCall('signatures/signHash', `${settings.service}/signatures/signHash`, asJson(token, { credentialID: settings.credentialId, SAD: authorized.SAD, hash: [hash], signAlgo: plan.signAlgo, ...(plan.hashAlgo ? { hashAlgo: plan.hashAlgo } : {}) }), `Check ${SIGNING('CREDENTIAL_ID')}.`, signal);
+    const [value] = Array.isArray(signed.signatures) ? signed.signatures : [];
+    const signature = typeof value === 'string' ? fromBase64(value) : null;
+    if (!signature?.length) throw new RuntimeFailure('provider_error', 'The TraceGrid signing service returned no signature. No document was issued.', 502);
+    return signature;
+  });
+}
+
+let remote: { id: string; signer: ReportSigner; until: number } | null = null;
+/**
+ * The signer the remote signing service provides: the credential's certificate chain, read once every ten minutes,
+ * and a signature authorized for each document. The credential must sign SHA-256 with RSA or ECDSA, without an
+ * interactive sign-in for each signature.
+ */
+async function remoteReportSigner(settings: RemoteSigning, signal?: AbortSignal): Promise<ReportSigner> {
+  if (remote?.id === settings.id && remote.until > Date.now()) return remote.signer;
+  const info = await signedIn(settings, signal, token => signingCall('credentials/info', `${settings.service}/credentials/info`, asJson(token, { credentialID: settings.credentialId, certificates: 'chain', certInfo: true, authInfo: true }), `Check ${SIGNING('CREDENTIAL_ID')}.`, signal));
+  const key = fields(info.key), cert = fields(info.cert), mode = String(info.authMode ?? 'explicit');
+  if (key.status !== undefined && key.status !== 'enabled') throw credentialUnusable('its key is not enabled');
+  if (cert.status !== undefined && cert.status !== 'valid') throw credentialUnusable('the service reports its certificate as not valid');
+  if (mode === 'oauth2code') throw credentialUnusable('the service authorizes its signatures only through an interactive sign-in (oauth2code), which TraceGrid cannot complete on its own; use a credential authorized by PIN, one-time password or neither, such as an eSeal');
+  const listed = Array.isArray(cert.certificates) ? cert.certificates : [];
+  const chain = listed.flatMap(value => (typeof value === 'string' ? [fromBase64(value)].filter((item): item is Bytes => Boolean(item?.length)) : []));
+  if (!chain.length || chain.length !== listed.length) throw credentialUnusable('the service returned no readable certificate chain');
+  const required = (setting: unknown) => mode === 'explicit' && ['true', true].includes(fields(setting).presence as string | boolean);
+  const plan: SigningPlan = { pin: required(info.PIN), otp: required(info.OTP), signAlgo: '' };
+  if (plan.pin && !settings.pin) throw credentialUnusable(`it needs its PIN for each signature; set ${SIGNING('PIN')}`);
+  if (plan.otp && !settings.otpSecret) throw credentialUnusable(`it needs a one-time password for each signature; set ${SIGNING('OTP_SECRET')}, or use a credential that needs none, such as an eSeal`);
+  let signer: ReportSigner;
+  try { signer = signerFromChain(chain, (data, callSignal) => remoteSignature(settings, plan, data, callSignal)); }
+  catch (error) { throw error instanceof PdfProtectionError ? credentialUnusable(error.message.replace(/\.$/, '')) : error; }
+  // The algorithms the credential offers, by the CSC identifiers; a service that lists none is asked for SHA-256 with its key's own.
+  const offered = Array.isArray(key.algo) ? key.algo.filter((item): item is string => typeof item === 'string') : [];
+  const [combined, plain] = signer.algorithm === 'rsa' ? [CSC.rsaSha256, CSC.rsa] : [CSC.ecdsaSha256, CSC.ec];
+  if (!offered.length || offered.includes(combined)) plan.signAlgo = combined;
+  else if (offered.includes(plain)) Object.assign(plan, { signAlgo: plain, hashAlgo: CSC.sha256 });
+  else throw credentialUnusable(`it does not offer SHA-256 ${signer.algorithm === 'rsa' ? 'RSA' : 'ECDSA'} signatures`);
+  remote = { id: settings.id, signer, until: Date.now() + 10 * 60_000 };
+  return signer;
 }
 
 let loaded: { key: string; signer: ReportSigner } | null = null;
 /**
- * The TraceGrid signing certificate: TRACEGRID_REPORT_SIGNING_CERTIFICATE (PEM: the certificate, with its chain in any
- * order) and TRACEGRID_REPORT_SIGNING_KEY (unencrypted PKCS#8 PEM). Without both, documents are issued locked and
- * fingerprinted but not certified. When they are set but cannot be used, nothing is issued until they are corrected,
- * so a document is never silently left uncertified.
+ * The TraceGrid signing certificate. A remote signing service, when one is set up (remoteSigningSettings), signs every
+ * document, and its key never leaves the service. Otherwise TRACEGRID_REPORT_SIGNING_CERTIFICATE (PEM: the
+ * certificate, with its chain in any order) and TRACEGRID_REPORT_SIGNING_KEY (unencrypted PKCS#8 PEM) sign. Without
+ * either, documents are issued locked and fingerprinted but not certified. When the settings are present but cannot be
+ * used, nothing is issued until they are corrected, so a document is never silently left uncertified.
  */
-export async function configuredReportSigner(env: Record<string, string | undefined> = process.env): Promise<ReportSigner | null> {
+export async function configuredReportSigner(env: Record<string, string | undefined> = process.env, signal?: AbortSignal): Promise<ReportSigner | null> {
+  const service = remoteSigningSettings(env);
+  if (service) return remoteReportSigner(service, signal);
   const pem = (value?: string) => value?.trim().replace(/\\n/g, '\n');
   const certificate = pem(env.TRACEGRID_REPORT_SIGNING_CERTIFICATE), key = pem(env.TRACEGRID_REPORT_SIGNING_KEY);
   if (!certificate && !key) return null;
@@ -264,6 +454,42 @@ export async function configuredReportSigner(env: Record<string, string | undefi
     console.error('[report-pdf] the TraceGrid signing certificate could not be used:', reason);
     throw new RuntimeFailure('not_configured', `The TraceGrid signing certificate is configured but could not be used. ${reason} No document was issued.`, 503);
   }
+}
+
+/**
+ * The RFC 3161 time-stamping authority, when TRACEGRID_REPORT_TIMESTAMP_URL is set: every certification signature then
+ * carries the authority's time-stamp, so a reader can show when it was made from a clock other than TraceGrid's.
+ */
+export function configuredTimestamp(env: Record<string, string | undefined> = process.env): Timestamp | null {
+  const value = env.TRACEGRID_REPORT_TIMESTAMP_URL?.trim();
+  if (!value) return null;
+  let url: URL | null;
+  try { url = new URL(value); } catch { url = null; }
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new RuntimeFailure('not_configured', 'TRACEGRID_REPORT_TIMESTAMP_URL must be the http or https address of an RFC 3161 time-stamping authority. No document was issued.', 503);
+  const address = url.href;
+  return (signature, signal) => requestTimestamp(address, signature, signal);
+}
+/** One time-stamp, recorded in api_jobs before it is asked for; the reply must be granted, for this signature and nonce. */
+async function requestTimestamp(address: string, signature: Bytes, signal?: AbortSignal): Promise<Bytes> {
+  const { query, token } = await timestampQuery(signature);
+  return withApiCoordination(TIMESTAMP_AUTHORITY, 'timestamp', async () => {
+    const stop = withTimeout(signal, 20_000);
+    const unanswered = (error: unknown) => passing(new RuntimeFailure(isAbort(error) ? 'timeout' : 'provider_error', 'The time-stamping authority did not answer. No document was issued.', isAbort(error) ? 504 : 502));
+    let response: Response;
+    try { response = await fetch(address, { method: 'POST', cache: 'no-store', redirect: 'manual', signal: stop, headers: { 'Content-Type': 'application/timestamp-query', Accept: 'application/timestamp-reply' }, body: query }); }
+    catch (error) { throw unanswered(error); }
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      if (response.status === 429 || response.status >= 500) throw passing(new RuntimeFailure('provider_error', `The time-stamping authority is not available (HTTP ${response.status}). No document was issued.`, 502));
+      throw new RuntimeFailure('not_configured', `The time-stamping authority refused the request (HTTP ${response.status}). Check TRACEGRID_REPORT_TIMESTAMP_URL. No document was issued.`, 503);
+    }
+    let reply: Bytes | null;
+    try { reply = await readCapped(response.body, 64 * 1024, { signal: stop, length: declaredLength(response.headers) }); }
+    catch (error) { throw unanswered(error); }
+    if (!reply) throw new RuntimeFailure('provider_error', 'The time-stamping authority returned more than a time-stamp reply. No document was issued.', 502);
+    try { return token(reply); }
+    catch (error) { throw new RuntimeFailure('provider_error', `${error instanceof PdfProtectionError ? error.message : 'The time-stamping authority returned an unreadable reply.'} No document was issued.`, 502); }
+  }, { signal });
 }
 
 function defaultRegistry() {
@@ -286,6 +512,7 @@ export async function reportIssuingProblem(options: { now?: Date; until?: Date; 
   if (!restCredentials() && !(await browserBinding()) && !customJsKey()) return 'Cloudflare Browser Run, which prints TraceGrid documents, is not configured here.';
   let signer: ReportSigner | null;
   try { signer = await (options.signer ?? configuredReportSigner)(); } catch (error) { return error instanceof RuntimeFailure ? error.message.replace(/ No document was issued\.$/, '') : 'The TraceGrid signing certificate could not be loaded.'; }
+  try { configuredTimestamp(); } catch (error) { return error instanceof RuntimeFailure ? error.message.replace(/ No document was issued\.$/, '') : 'The time-stamping authority setting could not be read.'; }
   const now = options.now ?? new Date();
   if (!signer) return null;
   const invalid = outsideValidity(signer, now);
@@ -302,26 +529,35 @@ export async function issueReportPdf(input: ReportDocumentInput, surface: Report
   const registry = (options.registry ?? defaultRegistry)();
   if (!registry) throw new RuntimeFailure('unavailable', 'NoCodeBackend is not configured, so the document fingerprint cannot be recorded. No document was issued.', 503);
   const now = (options.now ?? (() => new Date()))();
-  const signer = await (options.signer ?? configuredReportSigner)();
+  const signer = options.signer ? await options.signer() : await configuredReportSigner(process.env, withTimeout(options.signal, 30_000));
   const invalid = signer && outsideValidity(signer, now);
   if (invalid) throw new RuntimeFailure('not_configured', `${invalid} No document was issued.`, 503);
+  const timestamp = signer ? (options.timestamp === undefined ? configuredTimestamp() : options.timestamp) : null;
   const userWritten = USER_WRITTEN_SURFACES.includes(surface);
-  let document = printable(userWritten ? withNotice(input.document, userWrittenNotice(surface, input.documentId, now), userWrittenPageNote()) : input.document);
-  const signal = AbortSignal.any([...(options.signal ? [options.signal] : []), AbortSignal.timeout(90_000)]);
-  const printed = await (options.render ?? renderIssuedPdf)(document, signal);
+  const printer = options.render ? { paper: options.paper ?? 'letter', render: options.render } : await defaultPrinter();
+  let document = printable(withNotice(input.document, userWritten ? userWrittenNotice(surface, input.documentId, now) : '', pageNote(surface, input.documentId, input.page ? null : printer.paper)));
+  const printed = await printer.render(document, withTimeout(options.signal, 90_000), input.page ?? PAPER[printer.paper]);
   // The markup is not needed once it is printed; a large document is not held while its PDF is protected.
   document = '';
   const subject = input.subject ?? (userWritten ? `${SURFACE_LABELS[surface]} composed by a TraceGrid user; TraceGrid certifies only that the file is unchanged` : undefined);
-  const pdf = await protectPdf(printed, { info: { title: input.title, subject, keywords: input.documentId }, signer, now });
+  const pdf = await protectPdf(printed, { info: { title: input.title, subject, keywords: input.documentId }, signer, timestamp, now, signal: withTimeout(options.signal, 60_000) })
+    .catch(error => { throw error instanceof PdfProtectionError ? new RuntimeFailure('provider_error', `${error.message} No document was issued.`, 502) : error; });
   // Every issued document can be checked at /verify, which takes files up to MAX_PDF_BYTES.
   if (pdf.length > MAX_PDF_BYTES) throw new RuntimeFailure('provider_error', `The protected PDF is larger than the ${MAX_PDF_BYTES / 1024 / 1024} MB TraceGrid issues. No document was issued.`, 502);
   const fingerprint = await sha256Hex(pdf);
-  const issuedBy = await sha256Hex(new TextEncoder().encode(`tracegrid-account:${input.issuedBy}`));
+  const issuedBy = await accountDigest(input.issuedBy);
   const recorded = await registry.create(FINGERPRINT_TABLE, { fingerprint, document_id: input.documentId, surface, signed: signer ? 1 : 0, byte_length: pdf.length, issued_at: sqlTime(now), issued_by: issuedBy });
-  if (!recorded.ok) throw recorded.reason === 'unavailable'
+  if (!recorded.ok) throw unrecorded(recorded);
+  return { pdf, filename: `${input.filename.replace(/\.pdf$/i, '')}.pdf`, documentId: input.documentId, title: input.title, fingerprint, signed: Boolean(signer) };
+}
+
+/** Why a fingerprint was not recorded, as the failure that stops its document from being issued. */
+function unrecorded(recorded: NocodebackendWrite): RuntimeFailure {
+  // A refused credential is a setting to correct, not an outage: it is named, and a run does not try again.
+  if (recorded.status === 401 || recorded.status === 403) return new RuntimeFailure('not_configured', `NoCodeBackend refused TraceGrid's credential (HTTP ${recorded.status}), so this document's fingerprint could not be recorded and it was not issued. Check the NoCodeBackend secret in the Worker.`, 503);
+  return recorded.reason === 'unavailable'
     ? passing(new RuntimeFailure('unavailable', 'TraceGrid could not record this document\'s fingerprint, so it was not issued. Try again shortly.', 503))
     : new RuntimeFailure('not_configured', `NoCodeBackend refused this document's fingerprint record; check that the ${FINGERPRINT_TABLE} table has the columns fingerprint, document_id, surface, signed, byte_length, issued_at and issued_by. The document was not issued.`, 503);
-  return { pdf, filename: `${input.filename.replace(/\.pdf$/i, '')}.pdf`, documentId: input.documentId, title: input.title, fingerprint, signed: Boolean(signer) };
 }
 
 export type Verification = { genuine: true; fingerprint: string; documentId: string; surface: string; issuedAt: string; signed: boolean; userWritten: boolean } | { genuine: false; fingerprint: string };
@@ -346,17 +582,34 @@ export function issuedStructure(bytes: Uint8Array): boolean {
 }
 
 /** Whether a file is a TraceGrid document exactly as issued: its SHA-256 must match a recorded fingerprint. */
-export async function verifyReportPdf(bytes: Uint8Array<ArrayBuffer>, options: Pick<ReportPdfOptions, 'registry'> = {}): Promise<Verification> {
+/** The account a document is issued to, as its fingerprint record names it: a digest, never the account itself. */
+const accountDigest = (account: string) => sha256Hex(new TextEncoder().encode(`tracegrid-account:${account}`));
+/** A file's fingerprint and its record, or no record: not in the structure TraceGrid issues, or not on record. */
+async function issuedRecord(bytes: Uint8Array<ArrayBuffer>, options: Pick<ReportPdfOptions, 'registry'>) {
   const fingerprint = await sha256Hex(bytes);
-  if (!issuedStructure(bytes)) return { genuine: false, fingerprint };
+  if (!issuedStructure(bytes)) return { fingerprint, row: null };
   const registry = (options.registry ?? defaultRegistry)();
   if (!registry) throw new RuntimeFailure('unavailable', 'The fingerprint registry is not configured. Try again later.', 503);
   const rows = await registry.rows(FINGERPRINT_TABLE, { fingerprint }, { fresh: true, limit: 2 });
   if (rows === null) throw new RuntimeFailure('unavailable', 'The fingerprint registry could not be read. Try again shortly.', 503);
-  const row = rows.find(item => item.fingerprint === fingerprint);
-  if (!row) return { genuine: false, fingerprint };
+  return { fingerprint, row: rows.find(item => item.fingerprint === fingerprint) ?? null };
+}
+function genuine(fingerprint: string, row: Record<string, unknown>): Verification {
   const surface = String(row.surface ?? '');
   return { genuine: true, fingerprint, documentId: String(row.document_id ?? ''), surface, issuedAt: String(row.issued_at ?? ''), signed: Number(row.signed) === 1, userWritten: (USER_WRITTEN_SURFACES as readonly string[]).includes(surface) };
+}
+export async function verifyReportPdf(bytes: Uint8Array<ArrayBuffer>, options: Pick<ReportPdfOptions, 'registry'> = {}): Promise<Verification> {
+  const { fingerprint, row } = await issuedRecord(bytes, options);
+  return row ? genuine(fingerprint, row) : { genuine: false, fingerprint };
+}
+/**
+ * Whether TraceGrid issued this exact file to this account (owner request, 2026-10-15: TraceGrid emails a report only
+ * for the account it was issued to). The record's account digest is compared here and never returned.
+ */
+export async function verifyReportIssuedTo(bytes: Uint8Array<ArrayBuffer>, account: string, options: Pick<ReportPdfOptions, 'registry'> = {}): Promise<Verification & { issuedToAccount: boolean }> {
+  const { fingerprint, row } = await issuedRecord(bytes, options);
+  if (!row) return { genuine: false, fingerprint, issuedToAccount: false };
+  return { ...genuine(fingerprint, row), issuedToAccount: String(row.issued_by ?? '') === await accountDigest(account) };
 }
 
 /** Response headers for an issued PDF: shown inline, never cached, with its identity for the viewer. */

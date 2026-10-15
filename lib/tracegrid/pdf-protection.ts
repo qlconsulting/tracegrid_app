@@ -8,7 +8,8 @@ import 'server-only';
  *     password that is never kept. Anyone can open, print and copy text; editing, annotating, form filling and page
  *     assembly are not permitted.
  *   - A certification signature (DocMDP, no changes permitted) with the TraceGrid signing certificate, when one is
- *     configured. Any change to the file afterwards invalidates it.
+ *     configured: a key in the Worker's secrets, or one a remote signing service holds. Any change to the file
+ *     afterwards invalidates it. With a time-stamping authority, the signature carries an RFC 3161 time-stamp token.
  *   - TraceGrid document information: title, author, subject and the document ID.
  * Owner direction, 2026-10-14: every TraceGrid document is issued only as a protected PDF, so a rendering cannot be
  * edited and presented as TraceGrid native.
@@ -382,9 +383,17 @@ const OID = {
   data: '1.2.840.113549.1.7.1', signedData: '1.2.840.113549.1.7.2', sha256: '2.16.840.1.101.3.4.2.1',
   rsa: '1.2.840.113549.1.1.1', ecPublicKey: '1.2.840.10045.2.1', ecdsaSha256: '1.2.840.10045.4.3.2', p256: '1.2.840.10045.3.1.7', p384: '1.3.132.0.34',
   contentType: '1.2.840.113549.1.9.3', messageDigest: '1.2.840.113549.1.9.4', signingTime: '1.2.840.113549.1.9.5', signingCertificateV2: '1.2.840.113549.1.9.16.2.47',
+  timeStampToken: '1.2.840.113549.1.9.16.2.14', tstInfo: '1.2.840.113549.1.9.16.1.4',
 };
 
-export type ReportSigner = { certificates: Bytes[]; key: CryptoKey; algorithm: 'rsa' | 'ecdsa'; issuer: Bytes; serial: Bytes; subject: string; notBefore: Date; notAfter: Date };
+/**
+ * A signing certificate, its chain, and the key that signs with it: one from the Worker's secrets (loadReportSigner)
+ * or one a remote signing service holds (signerFromChain). `sign` returns the signature of the DER-encoded signed
+ * attributes: SHA-256 with RSA (PKCS#1 v1.5), or ECDSA with SHA-256 as a DER sequence.
+ */
+export type ReportSigner = { certificates: Bytes[]; algorithm: 'rsa' | 'ecdsa'; issuer: Bytes; serial: Bytes; subject: string; notBefore: Date; notAfter: Date; sign: (signedAttributes: Bytes, signal?: AbortSignal) => Promise<Bytes> };
+/** An RFC 3161 time-stamp token for a signature value, from a time-stamping authority. */
+export type Timestamp = (signature: Bytes, signal?: AbortSignal) => Promise<Bytes>;
 type Certificate = { der: Bytes; serial: Bytes; issuer: Bytes; subject: string; spki: Bytes; notBefore: Date; notAfter: Date; keyUsage: number | null };
 
 function certificateTime(data: Bytes, item: Tlv): Date {
@@ -454,7 +463,110 @@ export async function loadReportSigner(certificatePem: string, privateKeyPem: st
   }
   if (!leaf) throw new PdfProtectionError('The signing certificate does not match its private key.');
   if (leaf.keyUsage !== null && !(leaf.keyUsage & 0xc0)) throw new PdfProtectionError('The signing certificate does not allow document signing (key usage).');
-  return { certificates: [leaf.der, ...certificates.filter(certificate => certificate !== leaf).map(certificate => certificate.der)], key, algorithm: kind, issuer: leaf.issuer, serial: leaf.serial, subject: leaf.subject, notBefore: leaf.notBefore, notAfter: leaf.notAfter };
+  const sign = async (data: Bytes) => { const value = new Uint8Array(await subtle.sign(signAs, key, data)); return kind === 'rsa' ? value : ecdsaDer(value); };
+  return { certificates: [leaf.der, ...certificates.filter(certificate => certificate !== leaf).map(certificate => certificate.der)], algorithm: kind, issuer: leaf.issuer, serial: leaf.serial, subject: leaf.subject, notBefore: leaf.notBefore, notAfter: leaf.notAfter, sign };
+}
+
+/** The key a certificate carries, as Web Crypto imports it to verify: RSA, or ECDSA on P-256 or P-384. */
+function certificateKey(spki: Bytes): { kind: 'rsa'; importAs: RsaHashedImportParams } | { kind: 'ecdsa'; importAs: EcKeyImportParams; size: number } {
+  try {
+    const [algorithm] = children(spki, readTlv(spki, 0));
+    const [id, parameters] = children(spki, algorithm);
+    const type = decodeOid(spki, id), curve = parameters?.tag === 0x06 ? decodeOid(spki, parameters) : '';
+    if (type === OID.rsa) return { kind: 'rsa', importAs: { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' } };
+    if (type === OID.ecPublicKey && curve === OID.p256) return { kind: 'ecdsa', importAs: { name: 'ECDSA', namedCurve: 'P-256' }, size: 32 };
+    if (type === OID.ecPublicKey && curve === OID.p384) return { kind: 'ecdsa', importAs: { name: 'ECDSA', namedCurve: 'P-384' }, size: 48 };
+  } catch { /* reported below */ }
+  throw new PdfProtectionError('The signing certificate must carry an RSA key or an ECDSA key on P-256 or P-384.');
+}
+/** An ECDSA signature as CMS carries it, a DER sequence of r and s, whether it came as DER or as r and s side by side. */
+function ecdsaDer(signature: Bytes): Bytes {
+  try {
+    const sequence = readTlv(signature, 0), parts = children(signature, sequence);
+    if (sequence.tag === 0x30 && sequence.end === signature.length && parts.length === 2 && parts.every(part => part.tag === 0x02)) return signature;
+  } catch { /* not DER: r and s side by side */ }
+  if (signature.length !== 64 && signature.length !== 96) throw new PdfProtectionError('The signing service returned an ECDSA signature in an unknown form.');
+  const half = signature.length / 2;
+  return seq(integer(signature.slice(0, half)), integer(signature.slice(half)));
+}
+/** r and s side by side, each `size` bytes, as Web Crypto verifies an ECDSA signature. */
+function ecdsaPlain(der: Bytes, size: number): Bytes {
+  const out = new Uint8Array(size * 2);
+  children(der, readTlv(der, 0)).forEach((part, index) => {
+    const value = der.subarray(part.start, part.end).subarray(Math.max(0, part.end - part.start - size));
+    out.set(value, index * size + size - value.length);
+  });
+  return out;
+}
+
+/**
+ * A signer whose key a remote signing service holds, from the certificate chain the service returns (the signing
+ * certificate first). Every signature the service returns is checked with that certificate before it is used, so a
+ * signature that does not belong to it is never embedded. The certificate's validity is checked at each issue.
+ */
+export function signerFromChain(chain: readonly Bytes[], sign: ReportSigner['sign']): ReportSigner {
+  const certificates = chain.map(parseCertificate);
+  const leaf = certificates[0];
+  if (!leaf) throw new PdfProtectionError('The signing service returned no certificate.');
+  if (leaf.keyUsage !== null && !(leaf.keyUsage & 0xc0)) throw new PdfProtectionError('The signing certificate does not allow document signing (key usage).');
+  const key = certificateKey(leaf.spki);
+  let verifier: Promise<CryptoKey> | null = null;
+  const checked = async (data: Bytes, signal?: AbortSignal) => {
+    const returned = await sign(data, signal), signature = key.kind === 'ecdsa' ? ecdsaDer(returned) : returned;
+    verifier ??= subtle.importKey('spki', leaf.spki, key.importAs, false, ['verify']);
+    const valid = key.kind === 'rsa'
+      ? await subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, await verifier, signature, data)
+      : await subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await verifier, ecdsaPlain(signature, key.size), data);
+    if (!valid) throw new PdfProtectionError('The signing service returned a signature that does not verify with its certificate.');
+    return signature;
+  };
+  return { certificates: certificates.map(certificate => certificate.der), algorithm: key.kind, issuer: leaf.issuer, serial: leaf.serial, subject: leaf.subject, notBefore: leaf.notBefore, notAfter: leaf.notAfter, sign: checked };
+}
+
+/* ---------- RFC 3161 time-stamps ---------- */
+
+const sameBytes = (a: Bytes, b: Bytes) => a.length === b.length && a.every((value, index) => value === b[index]);
+/**
+ * An RFC 3161 time-stamp query for a signature value: its SHA-256 imprint, a random nonce, and the authority's
+ * certificate asked for. `token` checks the authority's reply (granted, for this imprint and this nonce) and returns
+ * the time-stamp token, which the signature carries as an unsigned attribute. A reader verifies the authority's own
+ * signature on it.
+ */
+export async function timestampQuery(signature: Bytes): Promise<{ query: Bytes; token: (reply: Bytes) => Bytes }> {
+  const imprint = seq(seq(oid(OID.sha256), NULL), octets(new Uint8Array(await subtle.digest('SHA-256', signature))));
+  const value = random(8);
+  value[0] = (value[0] & 0x7f) | 0x01;
+  const nonce = integer(value);
+  return { query: seq(small(1), imprint, nonce, Uint8Array.of(0x01, 0x01, 0xff)), token: reply => timestampToken(reply, imprint, nonce) };
+}
+function timestampToken(reply: Bytes, imprint: Bytes, nonce: Bytes): Bytes {
+  let token: Tlv | undefined, status = -1;
+  try {
+    const response = readTlv(reply, 0);
+    if (response.tag !== 0x30 || response.end !== reply.length) throw new PdfProtectionError('');
+    const [info, found] = children(reply, response);
+    const [code] = children(reply, info);
+    if (code?.tag === 0x02 && code.end - code.start === 1) status = reply[code.start];
+    token = found;
+  } catch { throw new PdfProtectionError('The time-stamping authority returned an unreadable reply.'); }
+  if (status !== 0 && status !== 1) throw new PdfProtectionError(`The time-stamping authority did not grant a time-stamp (status ${status < 0 ? 'unreadable' : status}).`);
+  try {
+    // TimeStampToken: ContentInfo with SignedData whose content is the TSTInfo: version, policy, messageImprint,
+    // serialNumber, genTime, then optional accuracy, ordering and nonce.
+    const [type, wrapped] = children(reply, token!);
+    if (decodeOid(reply, type) !== OID.signedData) throw new Error();
+    const signedData = children(reply, children(reply, wrapped)[0]);
+    const [contentType, content] = children(reply, signedData[2]);
+    if (decodeOid(reply, contentType) !== OID.tstInfo) throw new Error();
+    const octetString = children(reply, content)[0];
+    const fields = children(reply, readTlv(reply, octetString.start));
+    const matches = sameBytes(raw(reply, fields[2]), imprint) && fields.slice(5).some(field => field.tag === 0x02 && sameBytes(raw(reply, field), nonce));
+    if (!matches) throw new PdfProtectionError('The time-stamp token is not for this signature.');
+    return raw(reply, token!);
+  } catch (error) {
+    if (error instanceof PdfProtectionError) throw error;
+    throw new PdfProtectionError('The time-stamping authority returned an unreadable time-stamp token.');
+  }
 }
 function commonName(data: Bytes, name: Tlv): string | null {
   for (const rdn of children(data, name)) for (const attribute of children(data, rdn)) {
@@ -464,8 +576,11 @@ function commonName(data: Bytes, name: Tlv): string | null {
   return null;
 }
 
-/** A detached CMS SignedData over the signed byte ranges, with content type, signing time, digest and the signing certificate. */
-async function cmsSignature(signer: ReportSigner, digest: Bytes, signedAt: Date) {
+/**
+ * A detached CMS SignedData over the signed byte ranges, with content type, signing time, digest and the signing
+ * certificate, and the time-stamp token for its signature value when a time-stamping authority is given.
+ */
+async function cmsSignature(signer: ReportSigner, digest: Bytes, signedAt: Date, timestamp?: Timestamp | null, signal?: AbortSignal) {
   const certificateHash = new Uint8Array(await subtle.digest('SHA-256', signer.certificates[0]));
   const attributes = [
     seq(oid(OID.contentType), setOf(oid(OID.data))),
@@ -474,16 +589,11 @@ async function cmsSignature(signer: ReportSigner, digest: Bytes, signedAt: Date)
     seq(oid(OID.signingCertificateV2), setOf(seq(seq(seq(octets(certificateHash)))))),
   ].sort(compareDer);
   const signedAttributes = concat(attributes);
-  const toSign = tlv(0x31, signedAttributes);
-  let signature: Bytes;
-  if (signer.algorithm === 'rsa') signature = new Uint8Array(await subtle.sign({ name: 'RSASSA-PKCS1-v1_5' }, signer.key, toSign));
-  else {
-    const raw = new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signer.key, toSign)), half = raw.length / 2;
-    signature = seq(integer(raw.slice(0, half)), integer(raw.slice(half)));
-  }
+  const signature = await signer.sign(tlv(0x31, signedAttributes), signal);
+  const unsigned = timestamp ? [tlv(0xa1, seq(oid(OID.timeStampToken), setOf(await timestamp(signature, signal))))] : [];
   const digestAlgorithm = seq(oid(OID.sha256), NULL);
   const signatureAlgorithm = signer.algorithm === 'rsa' ? seq(oid(OID.rsa), NULL) : seq(oid(OID.ecdsaSha256));
-  const signerInfo = seq(small(1), seq(signer.issuer, signer.serial), digestAlgorithm, tlv(0xa0, signedAttributes), signatureAlgorithm, octets(signature));
+  const signerInfo = seq(small(1), seq(signer.issuer, signer.serial), digestAlgorithm, tlv(0xa0, signedAttributes), signatureAlgorithm, octets(signature), ...unsigned);
   const signedData = seq(small(1), setOf(digestAlgorithm), seq(oid(OID.data)), tlv(0xa0, concat(signer.certificates)), setOf(signerInfo));
   return seq(oid(OID.signedData), tlv(0xa0, signedData));
 }
@@ -505,9 +615,10 @@ const pdfDate = (date: Date) => `D:${date.toISOString().replace(/[-:T]/g, '').sl
 
 /**
  * Issues a Chromium-printed PDF as a protected TraceGrid document: encrypted with the report permissions, with
- * TraceGrid document information, and certified when a signer is given. Returns the final bytes.
+ * TraceGrid document information, and certified when a signer is given, with a time-stamp when an authority is given.
+ * `signal` ends a remote signature or time-stamp still being waited for. Returns the final bytes.
  */
-export async function protectPdf(input: Bytes, options: { info: DocumentInformation; signer?: ReportSigner | null; now?: Date }): Promise<Bytes> {
+export async function protectPdf(input: Bytes, options: { info: DocumentInformation; signer?: ReportSigner | null; timestamp?: Timestamp | null; now?: Date; signal?: AbortSignal }): Promise<Bytes> {
   const now = options.now ?? new Date();
   const { offsets: sourceOffsets, trailer, read } = parsePdf(input);
   // The objects TraceGrid changes or adds are kept; every other object is read, encrypted and written one at a time.
@@ -575,7 +686,8 @@ export async function protectPdf(input: Bytes, options: { info: DocumentInformat
   const bytes = (value: Bytes) => { flush(); parts.push(value); length += value.length; };
   const written = new Map<number, { offset: number; gen: number }>();
   const placeholder = { byteRange: -1, contents: -1, contentsLength: 0 };
-  const contentsBytes = options.signer ? Math.max(8_192, options.signer.certificates.reduce((total, certificate) => total + certificate.length, 0) + 4_096) : 0;
+  // Room for the signature: its certificates, the signed attributes and value, and a time-stamp token with the authority's chain.
+  const contentsBytes = options.signer ? Math.max(8_192, options.signer.certificates.reduce((total, certificate) => total + certificate.length, 0) + 4_096 + (options.timestamp ? 16_384 : 0)) : 0;
   const BYTE_RANGE = '[0 0000000000 0000000000 0000000000]';
   const blank = () => `<${'0'.repeat(contentsBytes * 2)}>`;
 
@@ -631,7 +743,7 @@ export async function protectPdf(input: Bytes, options: { info: DocumentInformat
   const digest = new Uint8Array(await subtle.digest('SHA-256', output.subarray(0, placeholder.contents + tail)));
   output.copyWithin(contentsEnd, placeholder.contents, placeholder.contents + tail);
   output.set(ascii(blank()), placeholder.contents);
-  const signature = await cmsSignature(options.signer, digest, now);
+  const signature = await cmsSignature(options.signer, digest, now, options.timestamp, options.signal);
   if (signature.length > contentsBytes) throw new PdfProtectionError('The signature does not fit its reserved space.');
   output.set(ascii(toHex(signature).toUpperCase()), placeholder.contents + 1);
   return output;

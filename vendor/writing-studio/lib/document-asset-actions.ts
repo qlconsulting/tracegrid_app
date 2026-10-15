@@ -5,16 +5,18 @@ import { readAssistantDocument, type AssistantDocument } from "@/vendor/writing-
 import { storedEditableDocument } from "@/vendor/writing-studio/lib/assistant-document-draft";
 import type { GovernedReportInput } from "@/vendor/writing-studio/lib/writing-report";
 
+/** Keeps a PDF TraceGrid issued in Assets; any other file is refused (archiveDocumentFile). */
 export async function archiveDocumentAssetAction(form: FormData): Promise<DocumentAssetResult> {
   const file = form.get("file");
   if (!(file instanceof File)) return { success: false, message: "The document file is missing." };
   return archiveDocumentFile({ file, title: String(form.get("title") || file.name), source: String(form.get("source") || "Document export") });
 }
 
-export async function archiveReportAssetAction(input: { report: GovernedReportInput; variant: "writing" | "research" }): Promise<DocumentAssetResult> {
+/** Keeps a document's content in the saved documents list; no rendering of it is stored. */
+export async function archiveReportAssetAction(input: { report: GovernedReportInput }): Promise<DocumentAssetResult> {
   const valid = storedEditableDocument({ id: "asset-validation", origin: "assistant", updatedAt: new Date().toISOString(), report: input?.report });
-  if (!valid || !["writing", "research"].includes(input.variant)) return { success: false, message: "The document could not be saved to Assets. Check its title and content." };
-  return archiveReportDocument(input.report, input.variant);
+  if (!valid) return { success: false, message: "The document could not be saved to Assets. Check its title and content." };
+  return archiveReportDocument(input.report);
 }
 
 export async function archiveAssistantPdfAction(document: AssistantDocument): Promise<DocumentAssetResult> {

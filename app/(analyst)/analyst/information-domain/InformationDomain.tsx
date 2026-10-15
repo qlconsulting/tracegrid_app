@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Loader2, Radio, Square } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Loader2, Mail, Radio, Square } from 'lucide-react';
 import { ReportDocument } from '@/components/tracegrid/ReportDocument';
-import { CORE_AREAS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_RULES, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, expertScope, splitEntries, type InformationDomainEvent, type InformationDomainOutcome, type OptionalFacet, type ProgressEvent } from '@/lib/tracegrid/analyst/information-domain/contract';
+import { RecipientsField, emailSummary } from '@/components/tracegrid/EmailReport';
+import { CORE_AREAS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_RULES, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, expertScope, splitEntries, type OptionalFacet } from '@/lib/tracegrid/analyst/information-domain/contract';
+import { EMAILED_RUN_CEILING_MS, MAX_EMAILED_PDF_BYTES, recipientsProblem, splitRecipients, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
+import { cancelEmailedRun, dismissEmailedRun, queueEmailedRun, startRun, stopRun, updateDraft, useFollowDeliveries, useInformationDomainRun, useOpenDeliveries, type Draft } from './run-store';
 
 const FACET_LABELS: Record<OptionalFacet, string> = { sentiment: 'Sentiment (GRIDICON)', 'information-integrity': 'Information integrity', recommendations: 'Recommendations' };
 const TIMEFRAMES = [[7, 'Past week'], [30, 'Past 30 days'], [90, 'Past 90 days'], [365, 'Past year']] as const;
-const CEILING_MINUTES = Math.round(RUN_CEILING_MS / 60_000);
+const CEILING_MINUTES = Math.round(RUN_CEILING_MS / 60_000), EMAILED_MINUTES = Math.round(EMAILED_RUN_CEILING_MS / 60_000);
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const input = 'mt-2 w-full rounded-xl border border-slate-700/60 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-400/50';
 const select = 'mt-2 block w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200';
@@ -27,41 +30,82 @@ function Interest({ legend, name, mode, setMode, names, setNames, placeholder }:
   );
 }
 
-export function InformationDomain() {
-  const [subject, setSubject] = useState('');
-  const [region, setRegion] = useState('');
-  const [country, setCountry] = useState('');
-  const [locality, setLocality] = useState('');
-  const [purpose, setPurpose] = useState('');
-  const [decisionType, setDecisionType] = useState<keyof typeof DECISION_TYPES>('situational-awareness');
-  const [recipient, setRecipient] = useState<keyof typeof RECIPIENTS>('analyst');
-  const [depth, setDepth] = useState<keyof typeof DEPTHS>('standard');
-  const [languages, setLanguages] = useState('');
-  const [actorMode, setActorMode] = useState<'named' | 'discover'>('discover');
-  const [actorNames, setActorNames] = useState('');
-  const [audienceMode, setAudienceMode] = useState<'named' | 'discover'>('discover');
-  const [audienceNames, setAudienceNames] = useState('');
-  const [sourceMode, setSourceMode] = useState<'open' | 'restricted'>('open');
-  const [include, setInclude] = useState('');
-  const [exclude, setExclude] = useState('');
-  const [facets, setFacets] = useState<OptionalFacet[]>(['recommendations']);
-  const [timeframeDays, setTimeframeDays] = useState(30);
-  const [verifyExpertContext, setVerifyExpertContext] = useState(true);
-  const [includeImages, setIncludeImages] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<ProgressEvent[]>([]);
+/** One emailed run: where it stands, and what reached its recipients. */
+function EmailedRun({ delivery }: { delivery: DeliveryView }) {
+  const [now, setNow] = useState(() => Date.now());
+  const [problem, setProblem] = useState('');
+  const ticking = delivery.status === 'running' || delivery.status === 'queued';
+  useEffect(() => {
+    if (!ticking) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [ticking]);
+  const to = delivery.recipients.join(', ');
+  const waited = now - Date.parse(delivery.createdAt);
+  const line = delivery.status === 'queued' ? (waited > 180_000 ? 'Waiting for TraceGrid\'s scheduler to start it. If it has not started within two hours, the recipients are told.' : 'Queued on TraceGrid\'s servers. It starts within a minute.')
+    : delivery.status === 'running' ? `${delivery.cancelRequested ? 'Cancelling' : 'Running on TraceGrid\'s servers'} · ${clock(Math.max(0, now - Date.parse(delivery.startedAt ?? delivery.createdAt)))} of up to ${EMAILED_MINUTES}:00${delivery.attempts > 1 ? ' · second attempt' : ''}`
+    : delivery.status === 'sending' ? 'The report is issued and being emailed.'
+    : delivery.status === 'sent' ? (delivery.email ? emailSummary(delivery.email) : `Emailed to ${to}.`)
+    : delivery.status === 'cancelled' ? (delivery.error ?? 'Cancelled. Nothing was sent.')
+    : delivery.error ?? 'The run did not finish. Nothing was sent.';
+  const done = ['sent', 'failed', 'cancelled'].includes(delivery.status);
+  return (
+    <li className="rounded-xl border border-slate-700/50 bg-slate-950/40 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <p className="break-words text-sm font-semibold text-white">{delivery.document?.title || delivery.title}</p>
+          <p aria-live="polite" className={`flex items-start gap-2 text-xs leading-5 ${delivery.status === 'failed' ? 'text-amber-200' : delivery.status === 'sent' ? 'text-emerald-200' : 'text-violet-100'}`}>{!done && <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin" />}<span className="break-words">{line}</span></p>
+          <p className="break-words text-xs text-slate-500">To {to}{delivery.document ? ` · Document ${delivery.document.documentId}` : ''}</p>
+        </div>
+        {!done && delivery.status !== 'sending' && !delivery.cancelRequested
+          ? <button type="button" onClick={() => { setProblem(''); cancelEmailedRun(delivery.id).catch(failure => setProblem(failure instanceof Error ? failure.message : 'The run could not be cancelled.')); }} className="flex items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-400"><Square className="h-3 w-3" />Cancel</button>
+          : done && <button type="button" onClick={() => dismissEmailedRun(delivery.id)} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-400 hover:text-white">Dismiss</button>}
+      </div>
+      {problem && <p role="status" className="mt-2 text-xs text-amber-200">{problem}</p>}
+    </li>
+  );
+}
+
+export function InformationDomain({ session, email }: { session: string; email: string }) {
+  // The run and the form live outside the page, so leaving it for another part of TraceGrid keeps both.
+  const run = useInformationDomainRun(session, email);
+  const { draft, busy, progress, notice, result, deliveries } = run;
+  const field = <K extends keyof Draft>(key: K) => [draft[key], (value: Draft[K]) => updateDraft({ [key]: value } as Partial<Draft>)] as const;
+  const [subject, setSubject] = field('subject');
+  const [region, setRegion] = field('region');
+  const [country, setCountry] = field('country');
+  const [locality, setLocality] = field('locality');
+  const [purpose, setPurpose] = field('purpose');
+  const [decisionType, setDecisionType] = field('decisionType');
+  const [recipient, setRecipient] = field('recipient');
+  const [depth, setDepth] = field('depth');
+  const [languages, setLanguages] = field('languages');
+  const [actorMode, setActorMode] = field('actorMode');
+  const [actorNames, setActorNames] = field('actorNames');
+  const [audienceMode, setAudienceMode] = field('audienceMode');
+  const [audienceNames, setAudienceNames] = field('audienceNames');
+  const [sourceMode, setSourceMode] = field('sourceMode');
+  const [include, setInclude] = field('include');
+  const [exclude, setExclude] = field('exclude');
+  const [facets, setFacets] = field('facets');
+  const [timeframeDays, setTimeframeDays] = field('timeframeDays');
+  const [verifyExpertContext, setVerifyExpertContext] = field('verifyExpertContext');
+  const [includeImages, setIncludeImages] = field('includeImages');
+  const [emailWhenDone, setEmailWhenDone] = field('emailWhenDone');
+  const [emailTo, setEmailTo] = field('emailTo');
+  const [queueing, setQueueing] = useState(false);
+  const [queueNotice, setQueueNotice] = useState('');
   const [elapsed, setElapsed] = useState(0);
-  const started = useRef(0);
-  const run = useRef<AbortController | null>(null);
   useEffect(() => {
     if (!busy) return;
-    const timer = setInterval(() => setElapsed(Date.now() - started.current), 1000);
+    const tick = () => setElapsed(Date.now() - run.startedAt);
+    tick();
+    const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
-  }, [busy]);
-  useEffect(() => () => run.current?.abort(), []);
-  const [notice, setNotice] = useState('');
-  const [result, setResult] = useState<InformationDomainOutcome | null>(null);
-  const toggle = (facet: OptionalFacet) => setFacets(current => current.includes(facet) ? current.filter(item => item !== facet) : [...current, facet]);
+  }, [busy, run.startedAt]);
+  useOpenDeliveries(session);
+  useFollowDeliveries(deliveries);
+  const toggle = (facet: OptionalFacet) => setFacets(facets.includes(facet) ? facets.filter(item => item !== facet) : [...facets, facet]);
   const scope = useMemo(() => expertScope({ region, country, locality }), [region, country, locality]);
   const missing = [
     subject.trim().length < 2 && 'a subject',
@@ -75,55 +119,27 @@ export function InformationDomain() {
     actorMode === 'named' && !split(actorNames).length && 'the actors of interest',
     audienceMode === 'named' && !split(audienceNames).length && 'the audiences of interest',
     sourceMode === 'restricted' && !split(include).length && 'the sources to use',
+    emailWhenDone && recipientsProblem(emailTo) && 'valid email addresses for the report',
   ].filter(Boolean) as string[];
 
   async function analyze(event: FormEvent) {
     event.preventDefault();
-    if (busy || missing.length) return;
-    const controller = new AbortController();
-    run.current = controller; started.current = Date.now();
-    setBusy(true); setNotice(''); setResult(null); setProgress([]); setElapsed(0);
-    try {
-      const body = {
-        subject: subject.trim(), region: region.trim() || undefined, country: country.trim() || undefined, locality: locality.trim() || undefined,
-        purpose: purpose.trim(), decisionType, recipient, depth, languages: split(languages).slice(0, 6),
-        actors: { mode: actorMode, names: actorMode === 'named' ? split(actorNames) : [] },
-        audiences: { mode: audienceMode, names: audienceMode === 'named' ? split(audienceNames) : [] },
-        sources: { mode: sourceMode, include: sourceMode === 'restricted' ? split(include) : [], exclude: split(exclude) },
-        facets, timeframeDays, verifyExpertContext, includeImages,
-      };
-      const response = await fetch('/api/analyst/information-domain', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson, application/json' }, body: JSON.stringify(body), signal: controller.signal });
-      // Request errors answer as JSON; a started run streams progress lines, then one result or error line.
-      if (!(response.headers.get('content-type') ?? '').includes('ndjson') || !response.body) {
-        const data = await response.json().catch(() => null);
-        if (!response.ok || !data || data.error) throw new Error(data?.error?.message ?? 'The analysis could not be completed.');
-        setResult(data as InformationDomainOutcome);
-        return;
-      }
-      const outcome: { result: InformationDomainOutcome | null; error: string } = { result: null, error: '' };
-      const handle = (line: string) => {
-        let event: InformationDomainEvent;
-        try { event = JSON.parse(line) as InformationDomainEvent; } catch { return; }
-        if (event.type === 'progress') setProgress(list => list.length && list[list.length - 1].message === event.message ? [...list.slice(0, -1), event] : [...list, event].slice(-16));
-        else if (event.type === 'result') outcome.result = event.result;
-        else if (event.type === 'error') outcome.error = event.error?.message || 'The analysis could not be completed.';
-      };
-      const reader = response.body.getReader(), decoder = new TextDecoder();
-      let buffer = '';
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        for (let index = buffer.indexOf('\n'); index >= 0; index = buffer.indexOf('\n')) { const line = buffer.slice(0, index).trim(); buffer = buffer.slice(index + 1); if (line) handle(line); }
-      }
-      buffer += decoder.decode();
-      if (buffer.trim()) handle(buffer.trim());
-      if (outcome.error) throw new Error(outcome.error);
-      if (!outcome.result) throw new Error('The connection closed before the analysis finished. Keep this tab open while a run works.');
-      setResult(outcome.result);
-    } catch (failure) {
-      setNotice(controller.signal.aborted ? 'The run was stopped. Nothing was kept, and credits already used are not returned.' : failure instanceof Error ? failure.message : 'The analysis could not be completed.');
-    } finally { setBusy(false); run.current = null; }
+    if (busy || queueing || missing.length) return;
+    setQueueNotice('');
+    const body = {
+      subject: subject.trim(), region: region.trim() || undefined, country: country.trim() || undefined, locality: locality.trim() || undefined,
+      purpose: purpose.trim(), decisionType, recipient, depth, languages: split(languages).slice(0, 6),
+      actors: { mode: actorMode, names: actorMode === 'named' ? split(actorNames) : [] },
+      audiences: { mode: audienceMode, names: audienceMode === 'named' ? split(audienceNames) : [] },
+      sources: { mode: sourceMode, include: sourceMode === 'restricted' ? split(include) : [], exclude: split(exclude) },
+      facets, timeframeDays, verifyExpertContext, includeImages,
+    };
+    if (!emailWhenDone) { void startRun(body, subject.trim()); return; }
+    // Email delivery: TraceGrid runs it on its servers, so this page, the tab and the sign-in may all close.
+    setQueueing(true);
+    try { await queueEmailedRun(body, splitRecipients(emailTo)); }
+    catch (failure) { setQueueNotice(failure instanceof Error ? failure.message : 'The analysis could not be queued for email delivery.'); }
+    finally { setQueueing(false); }
   }
 
   return (
@@ -206,9 +222,21 @@ export function InformationDomain() {
           <span><span className="font-semibold">Include images</span><span className="mt-1 block leading-5 text-slate-400">Off by default. When on, the report can show images the cited sources carry, including social media images of events, labelled as unverified. An image is never treated as confirmation.</span></span>
         </label>
 
+        <fieldset className="rounded-xl border border-slate-700/50 bg-white/[0.02] p-4">
+          <legend className="px-1 text-xs font-semibold text-slate-300">Delivery</legend>
+          <label className="flex items-start gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={emailWhenDone} onChange={event => setEmailWhenDone(event.target.checked)} className="mt-0.5" />
+            <span><span className="font-semibold">Email the report when it is complete</span><span className="mt-1 block leading-5 text-slate-400">TraceGrid runs the analysis on its servers and emails the protected PDF when it is complete, so you can close this tab, use the rest of TraceGrid or sign out. An emailed run has up to {EMAILED_MINUTES} minutes, and its report goes by email only: it is not shown here.</span></span>
+          </label>
+          {emailWhenDone && <div className="mt-3 space-y-2 pl-5">
+            <RecipientsField value={emailTo} onChange={setEmailTo} disabled={queueing} />
+            {includeImages && <p className="text-xs leading-5 text-amber-200/90">With images on, a report can grow past the {(MAX_EMAILED_PDF_BYTES / 1024 / 1024).toFixed(1)} MB an email can carry; the recipients are then told it was issued, without the PDF.</p>}
+          </div>}
+        </fieldset>
+
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-xs text-slate-500">{busy ? `The analyst reads in rounds for up to ${CEILING_MINUTES} minutes. Keep this tab open.` : missing.length ? `Still needed: ${missing.join(', ')}.` : `Ready. A run reads in rounds for up to ${CEILING_MINUTES} minutes with this tab open.`}</p>
-          <button type="submit" disabled={busy || missing.length > 0} className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radio className="h-4 w-4" />}Analyze</button>
+          <p className="text-xs text-slate-500">{busy ? `The analyst reads in rounds for up to ${CEILING_MINUTES} minutes. You can use the rest of TraceGrid meanwhile; the run ends if you reload the page or sign out.` : missing.length ? `Still needed: ${missing.join(', ')}.` : emailWhenDone ? `Ready. TraceGrid runs it for up to ${EMAILED_MINUTES} minutes and emails the report.` : `Ready. A run reads in rounds for up to ${CEILING_MINUTES} minutes; you can use the rest of TraceGrid meanwhile.`}</p>
+          <button type="submit" disabled={busy || queueing || missing.length > 0} className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{busy || queueing ? <Loader2 className="h-4 w-4 animate-spin" /> : emailWhenDone ? <Mail className="h-4 w-4" /> : <Radio className="h-4 w-4" />}{emailWhenDone ? 'Analyze and email' : 'Analyze'}</button>
         </div>
       </form>
 
@@ -216,10 +244,18 @@ export function InformationDomain() {
         <section aria-label="Run progress" className="rounded-2xl border border-violet-400/20 bg-violet-500/5 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p aria-live="polite" className="flex min-w-0 items-start gap-2 text-sm text-violet-100"><Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" /><span className="break-words">{progress[progress.length - 1]?.message ?? 'Starting the run'}</span></p>
-            <button type="button" onClick={() => run.current?.abort()} className="flex items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-400"><Square className="h-3 w-3" />Stop</button>
+            <button type="button" onClick={stopRun} className="flex items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-400"><Square className="h-3 w-3" />Stop</button>
           </div>
-          <p className="mt-1 text-xs text-slate-400">{clock(elapsed)} of up to {CEILING_MINUTES}:00 · closing this tab or pressing Stop ends the run; credits already used are not returned.</p>
+          <p className="mt-1 text-xs text-slate-400">{clock(elapsed)} of up to {CEILING_MINUTES}:00 · {run.subject ? `${run.subject} · ` : ''}it keeps going while you use the rest of TraceGrid. Reloading the page, signing out or pressing Stop ends it; credits already used are not returned.</p>
           {progress.length > 1 && <ol className="mt-3 space-y-1 text-xs text-slate-400">{progress.slice(0, -1).map((event, index) => <li key={`${index}-${event.message}`} className="break-words">✓ {event.message}</li>)}</ol>}
+        </section>
+      )}
+      {queueNotice && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-amber-200">{queueNotice}</p>}
+      {deliveries.length > 0 && (
+        <section aria-label="Emailed runs" className="space-y-2">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Emailed runs</h2>
+          <ul className="space-y-2">{deliveries.map(delivery => <EmailedRun key={delivery.id} delivery={delivery} />)}</ul>
+          <p className="text-xs text-slate-500">These run on TraceGrid&apos;s servers and are emailed when complete, whether or not this page stays open.</p>
         </section>
       )}
       {notice && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-amber-200">{notice}</p>}

@@ -6,6 +6,7 @@ import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { assertSameOriginBrowserRequest } from '@/lib/tracegrid/runtime/request-policy';
 import { informationDomainRequestSchema, outcomeOf } from '@/lib/tracegrid/analyst/information-domain/contract';
 import { analyzeInformationDomain, assertInformationDomainConfigured } from '@/lib/tracegrid/analyst/information-domain/service';
+import { assertEmailedAnalysisReady, parseDelivery, queueEmailedAnalysis } from '@/lib/tracegrid/analyst/information-domain/delivery';
 import { streamRun } from '@/lib/tracegrid/analyst/information-domain/stream';
 import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';
 
@@ -21,7 +22,9 @@ function failureOf(error: unknown) {
 }
 
 // Authentication and origin checks precede public collection and analysis. Request errors answer as JSON; once the
-// run starts, its progress, result or error stream on one connection for up to the run's 15-minute ceiling.
+// run starts, its progress, result or error stream on one connection for up to the run's ceiling. A request with email
+// delivery (owner request, 2026-10-15) is queued instead and runs on TraceGrid's servers: its answer is the queued
+// delivery, and the run goes on whether or not this page stays open or its analyst stays signed in.
 export const POST = withIdentityScope(async (request: Request) => {
   try {
     const actor = await verifiedIdentity();
@@ -30,11 +33,19 @@ export const POST = withIdentityScope(async (request: Request) => {
     assertSameOriginBrowserRequest(request);
     const body = await request.text();
     if (body.length > 16_000) throw new RuntimeFailure('invalid_arguments', 'This request is too large.', 413);
-    const input = informationDomainRequestSchema.parse(JSON.parse(body));
-    await assertInformationDomainConfigured(input);
+    const parsed: unknown = JSON.parse(body);
+    const { delivery, ...fields } = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+    const input = informationDomainRequestSchema.parse(fields);
+    const emailed = delivery === undefined ? null : parseDelivery(delivery);
+    if (emailed) await assertEmailedAnalysisReady(input); else await assertInformationDomainConfigured(input);
     // Owner-only daily cap: reserve a slot before the run starts. Over the cap this throws rate_limited (429),
     // answered as JSON below; a failed run is released so it never counts. Admins and non-production builds are exempt.
     const reservation = await durableStore.reserveInformationDomainRun(actor);
+    // An emailed run holds the same slot while it waits and runs on TraceGrid's servers, which settle it when it ends.
+    if (emailed) {
+      try { return Response.json({ delivery: await queueEmailedAnalysis(input, emailed, actor, reservation) }, { status: 202, headers }); }
+      catch (error) { await durableStore.settleInformationDomainRun(reservation, 'failed').catch(() => console.error('[TraceGrid Information Domain] A daily slot was not given back; it lapses on its own.')); throw error; }
+    }
     // The page receives the issued, protected PDF and how the run went; the report's content travels only inside that PDF.
     return new Response(streamRun(async (emit, signal) => {
       try {

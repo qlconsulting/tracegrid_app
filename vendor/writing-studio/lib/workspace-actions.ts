@@ -13,7 +13,6 @@ import { createAssistantPdf, type AssistantDocument } from "@/vendor/writing-stu
 import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
 import { requestsPresentation } from "@/vendor/writing-studio/lib/presentation-intent";
 import { createAssistantPresentation, PresentationError } from "@/vendor/writing-studio/lib/assistant-presentations";
-import { requestsAlternatePresentation, submitAlternatePresentation } from "@/vendor/writing-studio/lib/autoscaled-presentations";
 import { runPlutusDocAssistant } from "@/vendor/writing-studio/lib/plutusdoc-assistant";
 import { extractWorkspaceDocument } from "@/vendor/writing-studio/lib/plutusdoc-document";
 import { governAssistantToolDocument, governAssistantPrompt } from "@/vendor/writing-studio/lib/assistant-document-governance";
@@ -336,14 +335,13 @@ async function generalChatWithProfile(input: GeneralChatInput): Promise<GeneralC
     if (input.activeDocument && !activeDocument) throw new Error("INVALID_ACTIVE_DOCUMENT");
     const inWritingStudio = input.writingStudio === true || Boolean(activeDocument);
     const presentationMode = requestsPresentation(question, history);
-    const alternatePresentationMode = presentationMode && requestsAlternatePresentation(question);
     const documentMode = presentationMode || inWritingStudio || requestsEditableDocument(question, history);
     const documentReference = activeDocument ? documentConversationReference(activeDocument) : "";
     const { userId, email, context } = await chatScopeContext(persona, conversation.resolvedQuestion);
-    if (presentationMode && /\b(?:do not|don't|without|no)\s+(?:use\s+|using\s+)?external (?:tools|services|providers|apis)\b/i.test(question)) return { success: true, content: "Creating the PowerPoint uses an external slide renderer. Your restriction is respected; no presentation has been rendered and your document is unchanged." };
+    if (presentationMode && /\b(?:do not|don't|without|no)\s+(?:use\s+|using\s+)?external (?:tools|services|providers|apis)\b/i.test(question)) return { success: true, content: "Creating a presentation can use an external slide renderer. Your restriction is respected; no presentation has been made and your document is unchanged." };
     if (!presentationMode && activeDocument && assistantWebIntent(question).pdf && /\b(?:export|download|save|as (?:a )?pdf|to pdf)\b/i.test(question)) {
       if (!activeDocument.report.content.trim()) return { success: true, content: "Add some document content before exporting a PDF." };
-      if (/\b(?:do not|don't|without|no)\s+(?:use\s+|using\s+)?external (?:tools|services|providers|apis)\b/i.test(question)) return { success: true, content: "TraceGrid exports documents only as protected PDFs, printed on TraceGrid's own hosting (Cloudflare) and sent to no other service. Use Download protected PDF in the editor to export this version." };
+      if (/\b(?:do not|don't|without|no)\s+(?:use\s+|using\s+)?external (?:tools|services|providers|apis)\b/i.test(question)) return { success: true, content: "TraceGrid exports documents only as protected PDFs, printed by its PDF printer: Cloudflare Browser Run, or the CustomJS PDF service where Browser Run is not set up. No PDF was made, because you asked for no external tools. Use Download protected PDF in the editor to export this version." };
       let document: AssistantDocument;
       // Issuing can be refused (the printer, the fingerprint record or the signing certificate); say why instead of failing the reply.
       try { document = await createAssistantPdf([], activeDocument.report.content, userId, { allowPublicFallback: false, report: activeDocument.report }); }
@@ -397,17 +395,14 @@ async function generalChatWithProfile(input: GeneralChatInput): Promise<GeneralC
     if (presentationMode) {
       try {
         const presentationInput = { question, resolvedQuestion: conversation.resolvedQuestion, userId, persona, writingStudio: inWritingStudio, history, report: activeDocument?.report, sources, research: { attempted, unavailable, partial } };
-        if (alternatePresentationMode) {
-          const submission = await submitAlternatePresentation(presentationInput);
-          return { success: true, content: `Your ${submission.slideCount}-slide presentation brief was submitted to the alternate presentation workflow. It will be generated with the connected template.`, ...(attempted ? { sources } : {}) };
-        }
+        // Decks leave TraceGrid as protected PDFs only, like every TraceGrid document.
         const document = await createAssistantPresentation(presentationInput);
-        return { success: true, content: `Your ${document.slideCount}-slide PowerPoint is ready, with editable text and speaker notes.${document.assetSaved ? " Saved to Assets as a Document." : " Saving to Assets did not finish; the download is available and will retry saving the same file."}`, document, ...(attempted ? { sources } : {}) };
+        return { success: true, content: `Your ${document.slideCount}-slide presentation is ready as a protected PDF; its speaker notes follow the slides.${document.assetSaved ? " Saved to Assets as a Document." : " Saving to Assets did not finish; the download is available and will retry saving the same file."}`, document, ...(attempted ? { sources } : {}) };
       } catch (error) {
         const message = error instanceof PresentationError && error.code === "input"
-          ? "The presentation was not rendered because this request restricts external tools or includes credentials. Remove those details or restrictions to create the file. Your document is unchanged."
-          : alternatePresentationMode
-            ? "The alternate presentation workflow could not accept this presentation. Your document is unchanged; no outline has been substituted for the deck."
+          ? "The presentation was not made because this request restricts external tools or includes credentials. Remove those details or restrictions to create the file. Your document is unchanged."
+          : error instanceof RuntimeFailure
+            ? `${error.message} Your document is unchanged.`
             : "The presentation file could not be completed. Your document is unchanged; no outline has been substituted for the deck.";
         return { success: false, message };
       }

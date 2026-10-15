@@ -3,6 +3,9 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { archiveDocumentAssetAction, archiveReportAssetAction } from "@/vendor/writing-studio/lib/document-asset-actions";
 import type { GovernedReportInput } from "@/vendor/writing-studio/lib/writing-report";
+import type { ReportPdf } from "@/lib/tracegrid/report-file";
+
+// Assets keep a document's content and the PDFs TraceGrid issued for it, exactly as issued; never a rendering.
 
 export async function archiveBrowserDocument(blob: Blob, filename: string, title: string, source = "Document export"): Promise<boolean> {
   try {
@@ -18,26 +21,32 @@ export async function archiveBrowserDocument(blob: Blob, filename: string, title
   }
 }
 
-export async function archiveBrowserReport(report: GovernedReportInput, variant: "writing" | "research"): Promise<boolean> {
+export async function archiveBrowserReport(report: GovernedReportInput): Promise<boolean> {
   if (!report.content.trim()) return true;
   try {
-    const result = await archiveReportAssetAction({ report, variant });
+    const result = await archiveReportAssetAction({ report });
     if (result.success === false) throw Error(result.message);
     if (result.status === "deleted") { toast.message("This version was previously removed from Assets; it has not been recreated."); return false; }
     return true;
   } catch {
-    toast.error("Your document is available, but saving it to Assets failed.", { action: { label: "Retry save", onClick: () => { void archiveBrowserReport(report, variant); } } });
+    toast.error("Your document is available, but saving it to Assets failed.", { action: { label: "Retry save", onClick: () => { void archiveBrowserReport(report); } } });
     return false;
   }
 }
 
+/** An exported document: its content, and the PDF exactly as TraceGrid issued and the browser saved it. */
+export async function archiveExport(report: GovernedReportInput, pdf: ReportPdf): Promise<boolean> {
+  const [content, issued] = await Promise.all([archiveBrowserReport(report), archiveBrowserDocument(pdf.blob, pdf.filename, pdf.title || report.title, "Writing Studio export")]);
+  return content && issued;
+}
+
 // Archive completed/opened source documents. Keystrokes stay in the working
 // copy; Save, Close and Export archive the current edited version explicitly.
-export function useArchiveReportOnOpen(open: boolean, report: GovernedReportInput, variant: "writing" | "research") {
+export function useArchiveReportOnOpen(open: boolean, report: GovernedReportInput) {
   const snapshot = JSON.stringify(report);
   useEffect(() => {
-    if (open) void archiveBrowserReport(JSON.parse(snapshot), variant);
-  }, [open, snapshot, variant]);
+    if (open) void archiveBrowserReport(JSON.parse(snapshot));
+  }, [open, snapshot]);
 }
 
 export async function downloadDocumentWithArchive(blob: Blob, filename: string, title: string, source = "Document export"): Promise<boolean> {

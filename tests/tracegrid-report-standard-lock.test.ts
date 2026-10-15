@@ -14,17 +14,17 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/deliverables.ts': '3686112e1f614a8b018873e455f0572be9b9ccb7176d95dca5b5a64fe3abe306',
   'lib/tracegrid/deliverable-structure.ts': 'd3162ca3ad86d7ba2f265b59e53e30b8fe5523b8b6d9d29a5b1e45bcf15c24ff',
   'lib/tracegrid/deliverable-templates.ts': '7a594e1e45ab1e7e69d1d0e4b5804e6678d19bd47a5e9a387ca98defad73ad17',
-  'lib/tracegrid/deliverable-export.ts': '2266681987d7589603e8d72ce00c9d3a498f6f4e705229274334de1b492a38b2',
+  'lib/tracegrid/deliverable-export.ts': 'd48de6b4d0b66f0522bfc32cf928e3fede4f3811072b20e3e232671f3307ee1a',
   'lib/tracegrid/report-logo.ts': 'a1ccbae25be61af05666c5568cde9c5d9b2df663aed71986776552d2915c80ef',
-  'lib/tracegrid/report-pdf.ts': 'f64d6b29acbee2664aef2eaf916226225682db1fa902f566c86cb7fafa457cea',
-  'lib/tracegrid/pdf-protection.ts': 'fb8fcafe03ce5ac325375323bba3193ec17e7b080a9697d44e4644d09667469f',
+  'lib/tracegrid/report-pdf.ts': '02c5028663a1474e40973d27b0a4265d207bdb461ea708d550bf404d651dc952',
+  'lib/tracegrid/pdf-protection.ts': '3594c68538c2698e5e26b59e9517e59ec9b4b870609de7ce7dcd2dba0b69055d',
   'lib/tracegrid/report-compose.ts': 'e7b2804ad4bbc044bb62a997467770ea450c9c452c5954799e2a2a39299545d4',
   'lib/tracegrid/report-file.ts': '66a036d2f3cf4e3d2c9fdba3be2b9205e7caf9ad152a20cc18efe4e2094f69e4',
   'app/api/reports/document/route.ts': '6f4af71ee3c2098afe02c742c1438e1e6b73d6d9815c83fbcf5f22e6bb960378',
   'app/api/reports/pdf/route.ts': '0799585e3a1c54b3a1077ca9ea72c6002675b4104ad2b46ee5a78da919cc77e0',
-  'components/tracegrid/ReportDocument.tsx': '2cf5ba823a906a3a0270bb5a6e421f2e89325d7a108ae511a6bc97504b096a2d',
-  'tests/tracegrid-deliverables.test.ts': '0283a42108530c7c2fd2cdd8e96ed05e44e39601f53e292f6b11f626793e0c99',
-  'docs/governance/report-standard-lock.md': '4cd825359428e189acd6de14d387bbc99a52bb943958a947c303429bc5e1605f',
+  'components/tracegrid/ReportDocument.tsx': 'fe95c658546a6cbac939f5a227775f7072c23502418436b56765429d4613c5a9',
+  'tests/tracegrid-deliverables.test.ts': '88da45bbea6b06cf24d07197dafbb1b1f7572a22412bdd5e71f6603c113548f7',
+  'docs/governance/report-standard-lock.md': 'fe795b17e0efa1e7ee6286528ec766c2cc83088e27089073e23895896dbaeca6',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');

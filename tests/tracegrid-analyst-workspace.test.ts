@@ -9,7 +9,7 @@ import { applyIirUpdates, emptyIirDraft, iirMarkdown } from '../lib/tracegrid/an
 import type { IirChatRequest } from '../lib/tracegrid/analyst/intelligence-report/contract';
 import { translateRequestSchema } from '../lib/tracegrid/analyst/translator/contract';
 import { socialSearchSchema } from '../lib/tracegrid/analyst/social-research/contract';
-import { expertScope, informationDomainRequestSchema, splitEntries, type InformationDomainOutcome, type ProgressEvent } from '../lib/tracegrid/analyst/information-domain/contract';
+import { AREA_LIMITS, CLAIM_LIMITS, DEPTH_LIMITS, expertScope, informationDomainRequestSchema, splitEntries, type InformationDomainOutcome, type ProgressEvent } from '../lib/tracegrid/analyst/information-domain/contract';
 import { translateText } from '../lib/tracegrid/analyst/translator/service';
 import { searchSocialPosts } from '../lib/tracegrid/analyst/social-research/service';
 import { analyzeInformationDomain } from '../lib/tracegrid/analyst/information-domain/service';
@@ -36,6 +36,8 @@ const files = (folder: string): string[] => !existsSync(folder) ? [] : readdirSy
 const folders = (tool: string) => [`lib/tracegrid/analyst/${tool}`, `app/api/analyst/${tool}`, `app/(analyst)/analyst/${tool}`];
 const imports = (path: string) => [...readFileSync(path, 'utf8').matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map(match => match[1]);
 
+/** The route that applies the owner-only daily cap on Information Domain Analysis. */
+const DAILY_CAP_ROUTE = 'app/api/analyst/information-domain/route.ts';
 test('each analyst tool is siloed: only its own code, platform access and recorded API calls', () => {
   for (const tool of TOOLS) {
     const own = folders(tool);
@@ -64,11 +66,21 @@ test('each analyst tool is siloed: only its own code, platform access and record
             || (source === 'lib/tracegrid/analyst/information-domain/service.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/report-pdf'].includes(specifier))
             || (source === 'app/(analyst)/analyst/information-domain/InformationDomain.tsx' && specifier === '@/components/tracegrid/ReportDocument')
             || (source === 'app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx' && specifier === '@/lib/tracegrid/report-file');
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || expertAgent || collectorBase || studioEntry || domainSentiment || reportStandard || tool === 'sentiment' && GRIDICON.includes(specifier);
+          // Owner request, 2026-10-15: every TraceGrid report can be emailed, and an Information Domain Analysis can run on
+          // TraceGrid's servers and email its report when complete. The tools reach email delivery only through these modules.
+          const reportDelivery = (['app/(analyst)/analyst/information-domain/InformationDomain.tsx', 'app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx'].includes(source) && specifier === '@/components/tracegrid/EmailReport')
+            || (['app/(analyst)/analyst/information-domain/InformationDomain.tsx', 'app/(analyst)/analyst/information-domain/run-store.ts'].includes(source) && specifier === '@/lib/tracegrid/report-delivery/contract')
+            || (source === 'lib/tracegrid/analyst/information-domain/delivery.ts' && ['@/lib/tracegrid/report-pdf', '@/lib/tracegrid/report-delivery/contract', '@/lib/tracegrid/report-delivery/email', '@/lib/tracegrid/report-delivery/runner'].includes(specifier));
+          // Owner approval, 2026-10-15: the owner-only daily cap (docs/governance/usage-limits-lock.md) is applied in the
+          // Information Domain route through the runtime store; the route reaches the store for that and nothing else.
+          const dailyCap = source === DAILY_CAP_ROUTE && specifier === '@/lib/tracegrid/runtime/bootstrap'
+            && (readFileSync(source, 'utf8').match(/^import .* from '@\/lib\/tracegrid\/runtime\/bootstrap';$/gm) ?? []).join() === "import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';";
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || expertAgent || collectorBase || studioEntry || domainSentiment || reportStandard || reportDelivery || dailyCap || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }
-      assert.doesNotMatch(readFileSync(source, 'utf8'), /WorkspaceProvider|useWorkspace|missionCommand|runtimeCommand|durableStore/, source);
+      const text = readFileSync(source, 'utf8');
+      assert.doesNotMatch(source === DAILY_CAP_ROUTE ? text.replace("import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';", '').replace(/durableStore\.(?:reserve|settle)InformationDomainRun\(/g, '') : text, /WorkspaceProvider|useWorkspace|missionCommand|runtimeCommand|durableStore/, source);
     }
   }
   const frame = readFileSync('app/(analyst)/analyst/layout.tsx', 'utf8');
@@ -354,6 +366,15 @@ const toolReply = (name: string, input: unknown) => sseResponse([
   ['message_delta', { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 1 } }],
   ['message_stop', { type: 'message_stop' }],
 ]);
+/** A streamed tool call cut off at its length limit (stop_reason max_tokens). */
+const cutOffReply = (name: string, input: unknown) => sseResponse([
+  ['message_start', { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'credit', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } }],
+  ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'tool_1', name, input: {} } }],
+  ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } }],
+  ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+  ['message_delta', { type: 'message_delta', delta: { stop_reason: 'max_tokens', stop_sequence: null }, usage: { output_tokens: 13000 } }],
+  ['message_stop', { type: 'message_stop' }],
+]);
 const ARTICLE = 'The port authority said the terminal reopened on Monday after crane repairs. '.repeat(12);
 const unreadable = async (_url: string, _signal: AbortSignal, round: number) => ({ text: null, readBy: null, calls: [{ conduit: 'browser-collector' as const, provider: 'rtrvr', operation: '/scrape', outcome: 'failed' as const, returned: 0, kept: 0, purpose: 'reading' as const, round }] });
 const readable = async (_url: string, _signal: AbortSignal, round: number) => ({ text: ARTICLE, readBy: 'rtrvr', calls: [{ conduit: 'browser-collector' as const, provider: 'rtrvr', operation: '/scrape', outcome: 'collected' as const, returned: 1, kept: 1, purpose: 'reading' as const, round }] });
@@ -437,6 +458,42 @@ test('Information Domain has the Axiom Forge analyst write the analysis on the a
   const sentimentOnly = await analyzeInformationDomain({ ...input, facets: ['sentiment'] }, options);
   assert.equal(calls, before + 1); assert.equal(agents, agentsBefore + 1); assert.equal(sentimentOnly.narratives.length, 1, 'narratives are core'); assert.deepEqual(sentimentOnly.recommendations, [], 'recommendations only when added'); assert(sentimentOnly.sentiment); assert.equal(sentimentOnly.bottomLine.length, 1);
   delete process.env.TEABLE_AI_API_KEY; await assert.rejects(run, hasFailure(503)); await assert.rejects(() => analyzeInformationDomain({ ...input, facets: ['sentiment'] }, options), hasFailure(503));
+}));
+
+test('an analysis cut off at its length limit is written again once with half the entries, and malformed entries are counted', () => withAnalysisModel(async () => {
+  const asked: Record<string, unknown>[] = [];
+  let cutEvery = false;
+  const reply = { subject: 'port', bottomLine: [{ judgment: 'The port reopening is reported by one publisher.', confidence: 'low', rationale: 'Single headline.', support: 'reporting', sourceIds: ['S1'] }], soWhat: 'Partner engagement can cite it once confirmed.', subEnvironments: [], narratives: [],
+    actors: [{ name: 'Port authority', type: 'state', role: 'Operates the terminal', confidence: 'moderate', support: 'reporting', sourceIds: ['S1'] }, { name: 'An actor without a role', type: 'state', support: 'reporting', sourceIds: ['S1'] }],
+    channels: { reception: [], control: [], outlets: [], measures: [] }, audiences: [], indicators: [], recommendations: [], gaps: [], limitations: [] };
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    if (url.startsWith('https://news.google.com/')) return new Response(feed(new Date(Date.now() - 3600_000).toUTCString()));
+    if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }] });
+    const body = JSON.parse(String(init?.body));
+    asked.push(JSON.parse(body.messages[0].content));
+    if (asked.length === 1 || cutEvery) return cutOffReply('record_information_environment', { subject: 'cut off' });
+    return toolReply('record_information_environment', reply);
+  };
+  const input = informationDomainRequestSchema.parse(idaRequest());
+  const options = { readPmesii: noPmesii, prepareAgent: idaAgent, collect: oneStory, readReferences: noReferences, read: unreadable, search: async () => ({ sources: [], calls: [] }), issue: fakeIssue };
+  const result = await analyzeInformationDomain(input, options);
+  assert.equal(asked.length, 2, 'asked once more, not again and again');
+  const half = (value: number) => Math.max(2, Math.ceil(value / 2));
+  assert.equal(asked[0].entriesPerSection, DEPTH_LIMITS.standard); assert(!('retry' in asked[0]));
+  assert.equal(asked[1].entriesPerSection, half(DEPTH_LIMITS.standard)); assert.equal(asked[1].claimsLimit, half(CLAIM_LIMITS.standard));
+  assert.deepEqual(asked[1].listLimits, { culture: half(AREA_LIMITS.culture.standard), relations: half(AREA_LIMITS.relations.standard), cyber: half(AREA_LIMITS.cyber.standard), everyOtherList: half(DEPTH_LIMITS.standard) });
+  assert.match(String(asked[1].retry), /ran past outputBudgetTokens and was cut off/);
+  assert.equal(result.run.rounds[0].rewritten, true); assert.equal(result.run.rounds[0].malformed, 1);
+  assert.deepEqual(result.actors.map(actor => actor.name), ['Port authority'], 'the malformed entry is left out');
+  assert(result.limitations.some(item => /^The final analysis was written again at half the usual number of entries per area, because its first reply ran past its length limit/.test(item)));
+  assert(result.limitations.some(item => item === '1 entry of the final analysis was left out because it was malformed.'));
+  const method = issuedReports.at(-1)!.document;
+  assert.match(method, /The analyst&#39;s first reply in round 1 ran past its length limit and was written again with half as many entries per area\. 1 malformed entry in the analyst&#39;s replies was left out\./);
+  // A reply cut off again is not asked for a third time: the run stops with the cut-off named.
+  asked.length = 0; cutEvery = true;
+  await assert.rejects(analyzeInformationDomain(input, options), (error: unknown) => error instanceof RuntimeFailure && /returned an incomplete analysis/.test(error.message));
+  assert.equal(asked.length, 2);
 }));
 
 test('Information Domain presents circulating claims as speculative until a source read in full outside social media settles them', () => withAnalysisModel(async () => {

@@ -5,7 +5,9 @@ name = "tracegrid"
 account_id = "c7db2d5973bc1d91a709efef461c862b"
 main = "workers/cloudflare-worker.ts"
 compatibility_date = "2026-10-01"
-compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public"]
+# enable_request_signal: request.signal aborts when the client goes away, so a long run (an Information Domain
+# Analysis streams for many minutes) stops sending provider calls once its tab is closed.
+compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public", "enable_request_signal"]
 minify = true
 workers_dev = true
 

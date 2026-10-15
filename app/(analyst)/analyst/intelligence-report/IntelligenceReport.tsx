@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, FileText, Loader2, Plus, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { applyIirUpdates, emptyIirDraft, IIR_CAVEAT, IIR_CLASSIFICATION, IIR_FIELDS, IIR_TITLE, iirMarkdown, type IirDraft, type IirFieldKey, type IirUpdates } from '@/lib/tracegrid/analyst/intelligence-report/template';
 import { composeReportPdf, saveReportPdf } from '@/lib/tracegrid/report-file';
+import { EmailReport } from '@/components/tracegrid/EmailReport';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 const INTRODUCTION = 'Tell me what you are reporting: the subject, the country, when it happened, and who or what the source is. You can paste source text. I fill only what you give me and leave the rest for you.';
@@ -68,10 +69,10 @@ export function IntelligenceReport() {
     setCopied(true); setTimeout(() => setCopied(false), 1500);
   }
   // Generated reports leave TraceGrid as protected PDFs only: the server lays out the message exactly as previewed,
-  // locks it against editing, certifies and fingerprints it; the browser saves that file.
+  // locks it against editing, certifies and fingerprints it; the browser saves that file, or TraceGrid emails it.
+  const issue = () => composeReportPdf({ kind: 'intelligence-information-report', title: IIR_TITLE, text: preview, filename: `IIR-${(draft.reportNumber || draft.subject || 'draft').replace(/[^\w-]+/g, '-').slice(0, 60)}` });
   async function download() {
-    const filename = `IIR-${(draft.reportNumber || draft.subject || 'draft').replace(/[^\w-]+/g, '-').slice(0, 60)}`;
-    try { saveReportPdf(await composeReportPdf({ kind: 'intelligence-information-report', title: IIR_TITLE, text: preview, filename })); }
+    try { saveReportPdf(await issue()); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'The PDF could not be prepared. Your draft is kept.'); }
   }
 
@@ -114,6 +115,7 @@ export function IntelligenceReport() {
             <div className="flex gap-2">
               <button type="button" onClick={copy} className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white">{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copied ? 'Copied' : 'Copy'}</button>
               <button type="button" onClick={() => { void download(); }} className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"><Download className="h-3.5 w-3.5" />Download PDF</button>
+              <EmailReport prepare={issue} align="right" buttonClassName="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white disabled:opacity-50" />
             </div>
           </div>
 

@@ -6,4 +6,3 @@ export const PRESENTATION_DESIGNS = {
   steps: process.env.TRACEGRID_IIR_SLIDE_STEPS_ID?.trim() || "",
 } as const;
 export type PresentationDesign = keyof typeof PRESENTATION_DESIGNS;
-export const POWERPOINT_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation" as const;

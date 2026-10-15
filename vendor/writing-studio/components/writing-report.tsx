@@ -4,8 +4,9 @@ import type { CSSProperties, ReactNode, RefObject } from "react";
 import Image from "next/image";
 import { documentPictures, pictureMarkdown, picturesAreLocked, MAX_DOCUMENT_PICTURES } from "@/vendor/writing-studio/lib/document-pictures";
 import { pastedDocumentPicture } from "@/vendor/writing-studio/lib/document-picture-clipboard";
-import { composeReportPdf, saveReportPdf } from "@/lib/tracegrid/report-file";
-import { archiveBrowserReport, useArchiveReportOnOpen } from "@/vendor/writing-studio/lib/document-asset-client";
+import { composeReportPdf, saveReportPdf, type ReportPdf } from "@/lib/tracegrid/report-file";
+import { archiveBrowserReport, archiveExport, useArchiveReportOnOpen } from "@/vendor/writing-studio/lib/document-asset-client";
+import { EmailReport } from "@/components/tracegrid/EmailReport";
 import { DocumentBrandingControls } from "@/vendor/writing-studio/components/document-branding-controls";
 import { documentAppearance, documentCssVariables, type DocumentAppearance } from "@/vendor/writing-studio/lib/document-appearance";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -298,7 +299,7 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
   useAutosizeTextarea(subtitleRef, draft.subtitle || "", 58);
   useAutosizeTextarea(sourceRef, sourceText, 58);
 
-  useArchiveReportOnOpen(open, report, "writing");
+  useArchiveReportOnOpen(open, report);
   const sourceLines = useMemo(() => sourceText.split("\n").map((source) => source.trim()).filter(Boolean), [sourceText]);
   const invalidSources = useMemo(() => sourceLines.filter((source) => !safeExternalReportUrl(source)), [sourceLines]);
   const preview = useMemo<GovernedReportInput>(() => ({ ...draft, sources: sourceLines.filter((source) => safeExternalReportUrl(source)) }), [draft, sourceLines]);
@@ -328,15 +329,26 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
     } catch (error) { toast.error(error instanceof Error ? error.message : "The picture could not be pasted."); }
   }
 
+  // Exports leave TraceGrid as protected PDFs only: the server lays the document out, locks, certifies and fingerprints it.
+  // Assets then keep the content and that PDF, exactly as issued.
+  const issue = () => composeReportPdf({ kind: "writing-studio", report: preview });
   async function printReport() {
     if (invalidSources.length) {
       toast.error("Remove or correct invalid source URLs before printing.");
       return;
     }
-    await archiveBrowserReport(preview, "writing");
-    // Exports leave TraceGrid as protected PDFs only: the server lays the document out, locks, certifies and fingerprints it.
-    try { saveReportPdf(await composeReportPdf({ kind: "writing-studio", report: preview })); }
-    catch (failure) { toast.error(failure instanceof Error ? failure.message : "The PDF could not be prepared. Please try again."); }
+    let pdf: ReportPdf;
+    try { pdf = await issue(); }
+    catch (failure) { await archiveBrowserReport(preview); toast.error(failure instanceof Error ? failure.message : "The PDF could not be prepared. Please try again."); return; }
+    saveReportPdf(pdf);
+    await archiveExport(preview, pdf);
+  }
+  /** Email a copy (owner request, 2026-10-15): the same protected PDF, issued now and kept in Assets like an export. */
+  async function emailedCopy(): Promise<ReportPdf> {
+    if (invalidSources.length) throw new Error("Remove or correct invalid source URLs before emailing.");
+    const pdf = await issue();
+    void archiveExport(preview, pdf);
+    return pdf;
   }
 
   async function saveReport() {
@@ -352,7 +364,7 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
     setSaving(true);
     try {
       const result = await onSave(preview);
-      const archived = await archiveBrowserReport(preview, "writing");
+      const archived = await archiveBrowserReport(preview);
       if (result !== false && archived) toast.success("Document saved to Assets.");
     } catch {
       toast.error("The document could not be saved.");
@@ -369,7 +381,7 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
     try {
       const locallySaved = onSave ? await onSave(preview) : undefined;
       if (onSave && locallySaved === false) return;
-      const archived = await archiveBrowserReport(preview, "writing");
+      const archived = await archiveBrowserReport(preview);
       if (archived || onSave) onOpenChange(false);
       else setCloseWarning(true);
     }
@@ -391,6 +403,7 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
           {!focusMode && <div role="tablist" aria-label="Report view" className={cn("hidden h-9 overflow-hidden rounded-[5px] border md:flex", chrome.tabs)}>{viewModes.map((view) => <button key={view} type="button" role="tab" aria-selected={mode === view} onClick={() => setMode(view)} className={cn("min-w-[62px] px-2 text-[10px] font-semibold capitalize", chrome.tab, mode === view && "bg-[#5b21b6] text-white")}>{view}</button>)}</div>}
           <button type="button" onClick={() => setFocusMode((value) => !value)} aria-label={focusMode ? "Exit document focus" : "Focus on document"} title={focusMode ? "Exit document focus" : "Focus on document"} className={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)}>{focusMode ? <Minimize2 className="size-4" /> : <Expand className="size-4" />}</button>
           <button type="button" onClick={printReport} aria-label="Download protected PDF" title="Download protected PDF" className={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)}><Printer className="size-4" /></button>
+          <EmailReport prepare={emailedCopy} iconOnly align="right" buttonClassName={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)} />
           {onSave && <button type="button" onClick={saveReport} disabled={saving || !draft.title.trim() || invalidSources.length > 0} className="hidden h-9 shrink-0 items-center gap-2 rounded-[5px] bg-[#5b21b6] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#6d28d9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895] disabled:cursor-not-allowed disabled:bg-[#A5AFBA] sm:inline-flex"><Save className="size-3.5" />{saving ? "Saving" : saveLabel}</button>}
         </div>
       </header>

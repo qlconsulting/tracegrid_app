@@ -105,7 +105,7 @@ test('the client names the refusing key, and the secret travels only in the Auth
   const client = createNocodebackendClient(config, { fetch: database.fetch });
   const job = await client.create('api_jobs', { job_id: 'j', idempotency_key: 'k' });
   assert.deepEqual(job, { ok: true, id: 1 });
-  assert.deepEqual(await client.create('api_jobs', { job_id: 'j', idempotency_key: 'k2' }), { ok: false, reason: 'rejected' });
+  assert.deepEqual(await client.create('api_jobs', { job_id: 'j', idempotency_key: 'k2' }), { ok: false, reason: 'rejected', status: 500 });
   assert.deepEqual(await client.insert('dispatch_leases', { lease_id: 'a', connection_id: 'c', slot: 0, job_id: 1 }), { ok: true });
   assert.deepEqual(await client.insert('dispatch_leases', { lease_id: 'b', connection_id: 'c', slot: 0, job_id: 1 }), { ok: false, reason: 'conflict', constraint: 'uq_dispatch_leases_job' });
   assert.deepEqual(await client.insert('dispatch_leases', { lease_id: 'c', connection_id: 'c', slot: 1, job_id: 42 }), { ok: false, reason: 'missing_parent' });
@@ -116,7 +116,8 @@ test('the client names the refusing key, and the secret travels only in the Auth
     assert.equal(new URL(request.url).searchParams.get('Instance'), '777726_tracegrid_1');
   }
   const wrongKey = createNocodebackendClient({ ...config, secret: 'revoked' }, { fetch: database.fetch });
-  assert.deepEqual(await wrongKey.create('api_jobs', { job_id: 'x' }), { ok: false, reason: 'unavailable' });
+  // A refused key still reads as unavailable to the dispatcher; the status lets a caller name the refusal.
+  assert.deepEqual(await wrongKey.create('api_jobs', { job_id: 'x' }), { ok: false, reason: 'unavailable', status: 403 });
 });
 
 test('a connection without an enabled limit is recorded but never held back', async () => {

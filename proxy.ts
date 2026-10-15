@@ -8,11 +8,12 @@ import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSes
 import { findEnabledListedUser, sessionMatchesListedUser } from "./lib/tracegrid/runtime/listed-user";
 import { MISSION_RUNNER_PATH } from "./lib/tracegrid/conductor/runner-auth";
 import { TEABLE_BUDGET_PATH } from "./lib/tracegrid/intelligence/teable-budget-auth";
+import { REPORT_DELIVERY_PATH } from "./lib/tracegrid/report-delivery/runner-auth";
 
 const SESSION_COOKIE = "app_session";
 
 // Each route verifies its own body-bound signature, so no browser session applies.
-const SIGNED_MACHINE_PATHS = new Set([MISSION_RUNNER_PATH, TEABLE_BUDGET_PATH]);
+const SIGNED_MACHINE_PATHS = new Set([MISSION_RUNNER_PATH, TEABLE_BUDGET_PATH, REPORT_DELIVERY_PATH]);
 
 const PUBLIC_PATHS = [
   "/login",

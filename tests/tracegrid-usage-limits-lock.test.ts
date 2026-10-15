@@ -38,6 +38,10 @@ test('usage limits governance is hash-locked, wired, and documented with owner a
   assert.match(source('app/api/missions/route.ts'), /assertMissionExecutionWithinDailyLimit/);
   assert.match(source('app/api/analyst/information-domain/route.ts'), /reserveInformationDomainRun/);
   assert.match(source('app/api/analyst/information-domain/route.ts'), /settleInformationDomainRun/);
+  // An emailed Information Domain Analysis holds, renews and settles its slot through the same store.
+  assert.match(source('app/api/analyst/information-domain/route.ts'), /queueEmailedAnalysis\(input, emailed, actor, reservation\)/);
+  assert.match(source('lib/tracegrid/report-delivery/runner.ts'), /durableStore\.reserveInformationDomainRun\(actor\)/);
+  assert.match(source('lib/tracegrid/report-delivery/runner.ts'), /durableStore\.settleInformationDomainRun\(reservation, outcome\)/);
   assert.match(source('lib/tracegrid/runtime/durable-store.ts'), /createUsageLimitStore\(journal,atomic\)/);
   const doc = source('docs/governance/usage-limits-lock.md');
   assert.ok(doc.includes('lib/tracegrid/governance/usage-limits.ts'), 'the lock document must name the governed file');

@@ -1,8 +1,9 @@
 import { TEABLE_BUDGET_PATH, teableBudgetSignature } from '../intelligence/teable-budget-auth';
+import { REPORT_DELIVERY_PATH, deliverySignature } from '../report-delivery/runner-auth';
 import { MISSION_RUNNER_PATH, missionRunnerOrigin, runnerSignature } from './runner-auth';
 
 type ScheduledHandoff = {
-  name: 'mission-sweep' | 'teable-budget-drain';
+  name: 'mission-sweep' | 'teable-budget-drain' | 'report-delivery-sweep';
   path: string;
   body: string;
   accepted: number;
@@ -14,6 +15,8 @@ export type ScheduledHandoffResult = { name: ScheduledHandoff['name']; outcome: 
 export const SCHEDULED_HANDOFFS: readonly ScheduledHandoff[] = [
   { name: 'mission-sweep', path: MISSION_RUNNER_PATH, body: JSON.stringify({ action: 'sweep' }), accepted: 202, sign: runnerSignature },
   { name: 'teable-budget-drain', path: TEABLE_BUDGET_PATH, body: '{"action":"drain"}', accepted: 204, sign: teableBudgetSignature },
+  // Reports TraceGrid emails when complete (owner request, 2026-10-15): the sweep answers once its drives finish.
+  { name: 'report-delivery-sweep', path: REPORT_DELIVERY_PATH, body: '{"action":"sweep"}', accepted: 202, sign: deliverySignature },
 ];
 
 export function scheduledHandoffRequest(handoff: ScheduledHandoff, origin: string, secret: string, now = Date.now()): Request {
@@ -39,6 +42,30 @@ export async function runScheduledHandoffs(send: (request: Request) => Promise<R
       return { name: handoff.name, outcome: 'failed' };
     }
   }));
+}
+
+const LOCAL_DELIVERY_SWEEP = Symbol.for('tracegrid.local-report-delivery-sweep');
+/**
+ * `next dev` drives the reports it queued for email the same way (scope local): never a delivery queued elsewhere.
+ * Started once per server from `instrumentation.ts`; missing configuration sends nothing.
+ */
+export function startLocalDeliverySweep(options: { send?: (request: Request) => Promise<Response>; every?: number; env?: { TEABLE_APP_TOKEN?: string } } = {}) {
+  const holder = globalThis as typeof globalThis & { [LOCAL_DELIVERY_SWEEP]?: ReturnType<typeof setInterval> };
+  if (holder[LOCAL_DELIVERY_SWEEP]) return holder[LOCAL_DELIVERY_SWEEP];
+  const send = options.send ?? (request => fetch(request, { signal: AbortSignal.timeout(900_000) }));
+  const sweep = { ...SCHEDULED_HANDOFFS.find(handoff => handoff.name === 'report-delivery-sweep')!, body: JSON.stringify({ action: 'sweep', scope: 'local' }) };
+  let sweeping = false;
+  const timer = setInterval(async () => {
+    const secret = (options.env ?? process.env).TEABLE_APP_TOKEN;
+    if (sweeping || !secret) return;
+    let origin: string;
+    try { origin = missionRunnerOrigin(); } catch { return; }
+    sweeping = true;
+    try { await send(scheduledHandoffRequest(sweep, origin, secret)); } catch { /* The next minute sweeps again. */ } finally { sweeping = false; }
+  }, options.every ?? LOCAL_SWEEP_MS);
+  timer.unref?.();
+  holder[LOCAL_DELIVERY_SWEEP] = timer;
+  return timer;
 }
 
 /** How often `next dev` sends itself the mission sweep, as the Worker's minute trigger does. */

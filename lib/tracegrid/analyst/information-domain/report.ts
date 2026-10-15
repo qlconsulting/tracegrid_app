@@ -47,47 +47,22 @@ export const HEADLINES_ONLY = 'From headlines and snippets only; none of its sou
 export const line = (value?: string | null) => (value ?? '').replace(/\s*\n+\s*/g, ' ').replace(/\[/g, '(').replace(/\]/g, ')').replace(/\*{2,}/g, '').replace(/[ \t]{2,}/g, ' ').trim();
 /** A line with every link reduced to its host, for text built before links were removed. */
 const plain = (value?: string | null) => line(delink(value ?? ''));
-/**
- * How wide a character prints in a report table, in widths of a typical lowercase letter (13px Inter: a lowercase
- * letter about 7px, a capital about 9px, W, M or @ about 13px).
- */
-const widthOf = (char: string) => /[WM@%]/.test(char) ? 1.9 : /[.,:;'|!ijl]/.test(char) ? 0.5 : /\p{Lu}/u.test(char) ? 1.3 : /\d/.test(char) ? 1.1 : 1;
-/** The widest word a table cell keeps exactly as written, and the widest stretch a longer word is wrapped into; see breakable. */
-const WIDE_WORD = 36, WRAP_AT = 24;
-/** Scripts the browser already wraps inside a word. */
-const WRAPS_WITHIN = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
-/**
- * A word too wide for a table column (a 60-character hashtag, handle or path) given places to wrap. The locked renderer
- * sizes a table by its widest words, and in print a table wider than the page is cut off, so one wide word could hide
- * part of a table. A wrap goes only between two letters: at a camel-case hump or after _ . / : once a stretch is 8
- * letters wide, otherwise once it is WRAP_AT wide, never beside a digit, so no number is split or made. Words up to
- * WIDE_WORD wide, which covers nearly every real handle and hashtag, are left exactly as written; a wider one is copied
- * with its invisible wrap marks.
- */
-export function breakable(value: string) {
-  return value.replace(/[^\s​-]{20,}/gu, word => {
-    const chars = [...word];
-    if (WRAPS_WITHIN.test(word) || chars.reduce((sum, char) => sum + widthOf(char), 0) <= WIDE_WORD) return word;
-    let out = '', run = 0;
-    chars.forEach((char, index) => {
-      const next = chars[index + 1] ?? '';
-      out += char; run += widthOf(char);
-      if (!next || !/\p{L}/u.test(next)) return;
-      const hump = /[_./:]/.test(char) || (/\p{Ll}/u.test(char) && /\p{Lu}/u.test(next));
-      if ((hump && run >= 8) || (run >= WRAP_AT && /\p{L}/u.test(char))) { out += '​'; run = 0; }
-    });
-    return out;
-  });
-}
 const paragraphs = (value?: string | null) => (value ?? '').split(/\n\s*\n/).map(line).filter(Boolean);
+/** Rounds whose first reply ran past its length limit and was written again, and malformed entries left out, for the method. */
+function rewrittenLine(rounds: readonly { round: number; rewritten?: boolean; malformed?: number }[]) {
+  const rewritten = rounds.filter(round => round.rewritten).map(round => round.round), malformed = rounds.reduce((total, round) => total + (round.malformed ?? 0), 0);
+  const which = rewritten.length === 1 ? `round ${rewritten[0]}` : `rounds ${rewritten.slice(0, -1).join(', ')} and ${rewritten.at(-1)}`;
+  return `${rewritten.length ? ` The analyst's first reply in ${which} ran past its length limit and was written again with half as many entries per area.` : ''}${malformed ? ` ${malformed} malformed ${malformed === 1 ? 'entry' : 'entries'} in the analyst's replies ${malformed === 1 ? 'was' : 'were'} left out.` : ''}`;
+}
 /**
- * Citations in groups of four. The renderer prints a group as one unbroken run, so a long list in one group could be
- * wider than a table column or the page; groups joined by a zero-width space print as one list and wrap between groups.
+ * Citations as adjacent brackets of at most 100 IDs, each well inside the 2,400 characters the renderer reads as one
+ * citation. Adjacent brackets print as one list, which wraps between citations; the renderer also gives a word too long
+ * for its table column places to break, so the analysis adds no marks of its own.
  */
 const citeList = (ids: readonly string[]) => {
   const unique = [...new Set(ids)], groups: string[] = [];
-  for (let at = 0; at < unique.length; at += 4) groups.push(`[${unique.slice(at, at + 4).join(', ')}]`);
-  return groups.join('​');
+  for (let at = 0; at < unique.length; at += 100) groups.push(`[${unique.slice(at, at + 100).join(', ')}]`);
+  return groups.join('');
 };
 const cite = (ids: readonly string[]) => ids.length ? ` ${citeList(ids)}` : '';
 const sentence = (value: string) => value && !/[.!?…:;)"”]$/.test(value) ? `${value}.` : value;
@@ -638,7 +613,7 @@ export function informationDomainReport(input: { result: ReportDraft; request: I
       CORE_AREAS_LINE,
       `**Analyst:** ${line(agent.scope.label)}, built for this run ${agent.generator === 'axiom-forge' ? 'by Axiom Forge' : 'by TraceGrid from the same specification, because Axiom Forge did not finish'}; analysis written by ${result.analysisModel ? line(result.analysisModel) : 'the app model'}.`,
       `**Collection:** the last ${request.timeframeDays} ${request.timeframeDays === 1 ? 'day' : 'days'} to ${stamp(result.collectedAt)}; ${result.sources.length} sources (${(Object.keys(CONDUITS) as (keyof typeof CONDUITS)[]).map(conduit => `${CONDUITS[conduit]} ${conduitCount(conduit)}`).join(', ')}); ${run.readInFull} read in full. News index editions: ${coverage.editions.join(', ') || 'none'}${coverage.unsupportedLanguages.length ? `; not searched: ${coverage.unsupportedLanguages.join(', ')}` : ''}.`,
-      `**Reading:** ${run.rounds.filter(round => round.analysed !== false).length} analysis ${run.rounds.filter(round => round.analysed !== false).length === 1 ? 'round' : 'rounds'} in ${Math.round(run.durationMs / 1000)} seconds. ${sentence(line(run.stop?.detail))}`,
+      `**Reading:** ${run.rounds.filter(round => round.analysed !== false).length} analysis ${run.rounds.filter(round => round.analysed !== false).length === 1 ? 'round' : 'rounds'} in ${Math.round(run.durationMs / 1000)} seconds. ${sentence(line(run.stop?.detail))}${rewrittenLine(run.rounds)}`,
       `**Checks:** expert context ${run.verification.enabled ? `${run.verification.corroborated} corroborated, ${run.verification.contradicted} contradicted, ${run.verification.unverified} unverified, ${run.verification.notChecked} not checked` : 'not checked (turned off)'}; circulating claims ${result.claims.filter(claim => claim.status === 'confirmed').length} confirmed, ${result.claims.filter(claim => claim.status === 'contradicted').length} refuted, ${result.claims.filter(claim => claim.status === 'unconfirmed').length} unconfirmed.`,
       `**Images:** ${request.includeImages ? 'included where a cited source carries one and the analyst placed it' : 'not included; turn images on in the intake to include them'}.`,
     ].join('\n'),
@@ -675,8 +650,6 @@ export function informationDomainReport(input: { result: ReportDraft; request: I
   const covered = present.filter(area => analysed.has(area)), counted = present.filter(area => !analysed.has(area)), uncovered = CORE_AREAS.filter(area => !present.includes(area));
   const coverageLine = `**Core areas:** ${covered.length ? `covered: ${covered.join(', ')}` : 'none had enough support to analyse'}${counted.length ? `; counted by TraceGrid only, not analysed: ${counted.join(', ')}` : ''}${uncovered.length ? `; not covered, because they did not bear on the purpose or the evidence did not support them: ${uncovered.join(', ')}` : ''}. Accuracy comes before depth: each entry carries the confidence its support allows.`;
   for (const section of checked) if (section.title === 'Method and coverage') section.content = section.content.replace(CORE_AREAS_LINE, coverageLine);
-  // Once the checks have read every cell as written, a word too long for its column is given places to wrap (breakable).
-  for (const section of checked) section.visuals = section.visuals?.map(visual => visual.type === 'table' && visual.rows ? { ...visual, rows: visual.rows.map(row => row.map(breakable)) } : visual);
 
   // The header and executive summary pass the same checks: a name claiming official authorship falls back to the
   // TraceGrid name, and each bottom-line judgment stands only as the checks allow it.
