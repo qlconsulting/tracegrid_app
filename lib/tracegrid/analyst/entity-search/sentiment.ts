@@ -93,7 +93,7 @@ export function assessSentiment(sources: readonly EntitySource[], texts: Readonl
     ...(analysis.network ?? []).map(entry => target('associate', entry.name ?? 'Associate', cited(entry))),
   ].filter(item => item.kind !== 'associate' || item.items > 0);
   return {
-    method: 'GRIDICON measurements (VADER polarity) through the sanctioned handoff entry point, on English social posts and English articles read in full, sentence by sentence. Tone counts use the standard ±0.05 compound cut-offs; the mean is of item means. The subject target reads the audience\'s reception of the subject (reach is not favorability), not tone toward it.',
+    method: 'GRIDICON measurements of English social posts and English articles read in full, sentence by sentence. Tone counts use the standard ±0.05 compound cut-offs; the mean is of item means. The subject target reads the audience\'s reception of the subject (reach is not favorability), not tone toward it.',
     floor: `A tone is assessed only on at least ${SENTIMENT_MIN_ITEMS} measured items from at least ${SENTIMENT_MIN_PUBLISHERS} independent publishers or authors; below that it is insufficient for a defensible assessment.`,
     boundaryNotice: GRIDICON_BOUNDARY_NOTICE, scored: scored.length, notMeasured, languages: scored.length ? ['eng'] : [], targets,
   };

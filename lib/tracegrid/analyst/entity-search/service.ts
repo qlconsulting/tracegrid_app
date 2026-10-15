@@ -55,6 +55,7 @@ const SYSTEM = [
   'deliverableName: what this report delivers for its reader, a few words (for example "Due-diligence Subject Profile"); never an office, seal, approval or official product name. title: the subject in a few words. focus: one line naming the reader\'s decision. confidenceBasis: one or two sentences on what is corroborated and what remains uncertain.',
   "Writing style, the U.S. intelligence-community analytic standard: bottom line up front, the judgment first then its support. Plain, precise, active-voice English. Keep fact and assessment distinct, mark every judgment as a judgment with calibrated estimative language that matches its confidence, give the key assumptions, and note a credible alternative where the evidence is divided. This is an unclassified open-source product: never add classification or control markings or an official product name.",
   'Write every entry as fully as the evidence supports: the report has no length limit. outputBudgetTokens is a generous ceiling the reply is streamed against, not a target. Only if a complete analysis would still exceed it, keep the most decision-relevant entries complete and name in limitations what was left out.',
+  'limitations: the coverage, language, sampling and uncertainty limits a reader needs to weigh the analysis; write them about the evidence and its coverage, never about your tools, this reply, the run or how sources were fetched. reportingCutoff is when this analysis is current to; the time window is the request\'s timeframeDays before it, so date judgments against it and never call the current date unknown.',
 ].join(' ');
 
 type Draft = Omit<EntitySource, 'id'>;
@@ -351,7 +352,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
         let reply: unknown;
         const parsed = await structuredCall(model, {
           tool: TOOL, description: 'Record a sourced entity analysis for the selected layers.', schema: entitySearchModelSchema, system: SYSTEM, label: 'analysis',
-          content: { request: intake, round, entriesPerSection: most(DEPTH_LIMITS[request.depth]), listLimits: { everyList: most(DEPTH_LIMITS[request.depth]) }, optionalAnalyses: OPTIONAL_FACETS.filter(facet => request.facets.includes(facet)), layers: eligibility, minor, claimsLimit: most(CLAIM_LIMITS[request.depth]), includeImages: request.includeImages, outputBudgetTokens: ANALYSIS_MAX_TOKENS[request.depth], ...(retry ? { retry } : {}), agentArchitecture: agentSummary(analyst), sources: sources.filter(citable).map(describe), searchesRun },
+          content: { request: intake, reportingCutoff: `${new Date(started).toISOString().slice(0, 16).replace('T', ' ')} UTC`, round, entriesPerSection: most(DEPTH_LIMITS[request.depth]), listLimits: { everyList: most(DEPTH_LIMITS[request.depth]) }, optionalAnalyses: OPTIONAL_FACETS.filter(facet => request.facets.includes(facet)), layers: eligibility, minor, claimsLimit: most(CLAIM_LIMITS[request.depth]), includeImages: request.includeImages, outputBudgetTokens: ANALYSIS_MAX_TOKENS[request.depth], ...(retry ? { retry } : {}), agentArchitecture: agentSummary(analyst), sources: sources.filter(citable).map(describe), searchesRun },
           maxTokens: ANALYSIS_MAX_TOKENS[request.depth], timeoutMs: Math.floor(Math.min(ANALYSIS_CALL_MS[request.depth], Math.max(30_000, left()))), signal, inspect: value => { reply = value; },
         });
         return { parsed, malformed: malformedEntries(reply) };
@@ -506,7 +507,6 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
     const figuresChecked = checkStatedFigures(result, sources, texts);
     // The resolution cap applies after confidence settles, so an unresolved identity never carries a high-confidence profile.
     const capped = resolutionOutcome.resolved ? 0 : applyResolutionCap(entries(result), resolutionOutcome.cap);
-    const listed = (items: readonly string[]) => `${items.slice(0, 20).join('; ')}${items.length > 20 ? `; and ${items.length - 20} more` : ''}`;
     const open: OpenCollection = [...openJudgments, ...(result.claims as EntityClaim[]).filter(claim => claim.status === 'unconfirmed').map(claim => {
       const query = claimQuery(claim as { claim?: string; attribution?: string; verifyQuery?: string }), tried = claim.verification && claim.verification.status !== 'not-checked';
       return tried ? { subject: `Confirm or refute: ${claim.claim}`, read: [], search: [], note: `The check searched “${query}” and found nothing read in full outside social media that settles it; look for a source that can be read in full` }
@@ -515,48 +515,41 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
     for (const entry of entries(result) as (Entry & { verifyQuery?: unknown; evidenceNeeded?: unknown })[]) { delete entry.verifyQuery; delete entry.evidenceNeeded; }
     const sentiment = request.facets.includes('sentiment') ? assessSentiment(sources, texts, result.resolution.canonicalName || request.subject, { network: result.network }) : null;
     if (sentiment) emit('sentiment', `Sentiment: ${sentiment.scored} item${sentiment.scored === 1 ? '' : 's'} measured; ${sentiment.targets.filter(target => target.status === 'assessed').length} of ${sentiment.targets.length} target${sentiment.targets.length === 1 ? '' : 's'} met the floor`);
-    const unlinked = stripLinks(result);
-    const readInFull = sources.filter(source => source.read === 'full').length, followUps = sources.filter(source => source.purpose === 'follow-up').length;
+    // Links written into the analysis text are removed; only cited collected sources link out.
+    stripLinks(result);
+    const readInFull = sources.filter(source => source.read === 'full').length;
     const expertEntries = entries(result).filter(entry => entry.support === 'expert-context').length;
-    const collection = calls.filter(call => !call.purpose || call.purpose === 'collection');
     const roundCount = analysedRounds(), finalRound = [...rounds].reverse().find(round => round.analysed !== false);
-    const imagesShown = result.claims.reduce((total, claim) => total + claim.imageSourceUrls.length, 0) + result.figures.filter(figure => figure.visual.type === 'image').length;
+    // The report's notes carry what a reader needs to weigh the analysis: how evidence limits its confidence, what the
+    // integrity checks withheld, and what the subject's posture keeps out. How the run went (collector calls and their
+    // outcomes, rounds, rewrites, routing, providers, the tool that built the investigator) never appears in a report
+    // (owner direction, 2026-10-15); the run result keeps it for the Mission Commander.
+    /** Where withheld or left-out entries sit: the sections they belong to, not their text. */
+    const inSections = (items: readonly string[]) => [...new Set(items.map(item => item.split(/[:,]/)[0].trim()).filter(Boolean))].join(', ');
     result.limitations = [...new Set([
-      `Coverage: ${collected} collected source${collected === 1 ? '' : 's'} (${namedCount ? `${namedCount} named by you, ` : ''}${(['browser-collector', 'signal-monitor', 'news-index'] as const).map(conduit => `${CONDUITS[conduit]} ${sources.filter(source => source.conduit === conduit && source.purpose === 'collection' && source.provider !== 'named by analyst').length}`).join(', ')})${followUps ? `, ${followUps} from follow-up searches` : ''}; ${readInFull} read in full, the rest are headlines, results and snippets. The news index searched the ${coverage.editions.join(', ') || 'no'} edition${coverage.editions.length === 1 ? '' : 's'}.`,
-      `Reading: ${roundCount} round${roundCount === 1 ? '' : 's'}. ${stop!.detail}`,
       ...(resolutionOutcome.note ? [resolutionOutcome.note] : []),
       ...(capped ? [`${capped} entr${capped === 1 ? 'y was' : 'ies were'} capped at ${resolutionOutcome.cap} confidence because the subject's identity did not fully resolve.`] : []),
       ...posture.withheld,
-      ...(finalRound?.rewritten ? ['The final analysis was written again at half the usual number of entries per area, because its first reply ran past its length limit.'] : []),
-      ...(finalRound?.malformed ? [`${finalRound.malformed} entr${finalRound.malformed === 1 ? 'y' : 'ies'} of the final analysis ${finalRound.malformed === 1 ? 'was' : 'were'} left out because ${finalRound.malformed === 1 ? 'it was' : 'they were'} malformed.`] : []),
+      ...(finalRound?.rewritten || finalRound?.malformed ? ['Some areas may hold fewer entries than the evidence supports.'] : []),
       ...(lowered ? [`${lowered} judgment${lowered === 1 ? '' : 's'} lowered from high confidence: high confidence needs a cited source, other than a social post, that the final analysis had in full.`] : []),
       ...(contradicted ? [`${contradicted} judgment${contradicted === 1 ? '' : 's'} lowered to low confidence because a source found in the expert-context check contradicts ${contradicted === 1 ? 'it' : 'them'}.`] : []),
       ...(unconfirmed ? [`${unconfirmed} judgment${unconfirmed === 1 ? '' : 's'} lowered to low confidence because ${unconfirmed === 1 ? 'it rests' : 'they rest'} on expert context that no public source found by the check confirms.`] : []),
       ...(settledLevels.expert ? [`${settledLevels.expert} entr${settledLevels.expert === 1 ? 'y that rests' : 'ies that rest'} on expert context no public source confirmed ${settledLevels.expert === 1 ? 'is' : 'are'} low confidence.`] : []),
       ...(settledLevels.posts ? [`${settledLevels.posts} entr${settledLevels.posts === 1 ? 'y' : 'ies'} that ${settledLevels.posts === 1 ? 'rests' : 'rest'} only on social posts ${settledLevels.posts === 1 ? 'was' : 'were'} lowered: to low for facts, to moderate for inferential layers.`] : []),
-      ...(figuresChecked.redacted.length ? [`${figuresChecked.redacted.length} entr${figuresChecked.redacted.length === 1 ? 'y keeps its' : 'ies keep their'} place with figures their cited sources do not state withheld, marked ${FIGURE_WITHHELD}: ${listed(figuresChecked.redacted)}.`] : []),
-      ...(figuresChecked.dropped.length ? [`${figuresChecked.dropped.length} entr${figuresChecked.dropped.length === 1 ? 'y was' : 'ies were'} left out because their cited sources do not state a figure or date: ${listed(figuresChecked.dropped)}.`] : []),
+      ...(figuresChecked.redacted.length ? [`${figuresChecked.redacted.length} entr${figuresChecked.redacted.length === 1 ? 'y keeps its' : 'ies keep their'} place with figures their cited sources do not state withheld, marked ${FIGURE_WITHHELD}, in ${inSections(figuresChecked.redacted)}.`] : []),
+      ...(figuresChecked.dropped.length ? [`${figuresChecked.dropped.length} entr${figuresChecked.dropped.length === 1 ? 'y was' : 'ies were'} left out because their cited sources do not state a figure or date, in ${inSections(figuresChecked.dropped)}.`] : []),
       ...(figuresChecked.lowered ? [`${figuresChecked.lowered} expert-context entr${figuresChecked.lowered === 1 ? 'y' : 'ies'} lowered to low confidence because the sources that corroborated ${figuresChecked.lowered === 1 ? 'it do' : 'them do'} not state ${figuresChecked.lowered === 1 ? 'its' : 'their'} figures.`] : []),
       ...(settledLevels.unread ? [`${settledLevels.unread} entr${settledLevels.unread === 1 ? 'y' : 'ies'} ${settledLevels.unread === 1 ? 'was' : 'were'} lowered to moderate because none of ${settledLevels.unread === 1 ? 'its' : 'their'} sources was read in full for the final analysis.`] : []),
-      ...(result.claims.length ? [`Circulating claims: ${result.claims.length} claim${result.claims.length === 1 ? '' : 's'}, ${result.claims.filter(claim => claim.status === 'confirmed').length} confirmed, ${result.claims.filter(claim => claim.status === 'contradicted').length} refuted and ${result.claims.filter(claim => claim.status === 'unconfirmed').length} unconfirmed. Counts describe this run's sample, not platform-wide volume.`] : []),
       ...(claims.held ? [`${claims.held} claim${claims.held === 1 ? '' : 's'} the investigator marked confirmed or refuted ${claims.held === 1 ? 'stays' : 'stay'} unconfirmed: no cited source read in full outside social media settles ${claims.held === 1 ? 'it' : 'them'}.`] : []),
       ...(claims.dropped ? [`${claims.dropped} claim${claims.dropped === 1 ? '' : 's'} cited no collected source and ${claims.dropped === 1 ? 'was' : 'were'} left out.`] : []),
       ...(claimsCut ? [`${claimsCut} further circulating claim${claimsCut === 1 ? '' : 's'}, less widely seen, ${claimsCut === 1 ? 'is' : 'are'} not shown at ${request.depth} depth (up to ${CLAIM_LIMITS[request.depth]}); choose full depth to see up to ${CLAIM_LIMITS.full}.`] : []),
-      ...(figures.dropped ? [`${figures.dropped} proposed figure${figures.dropped === 1 ? '' : 's'} ${figures.dropped === 1 ? 'was' : 'were'} left out: a figure must cite collected sources and every chart number must be stated in them${request.includeImages ? '' : ', and images are off for this run'}.`] : []),
-      ...(request.includeImages ? [`Images: ${imagesShown ? `${imagesShown} image${imagesShown === 1 ? '' : 's'} from cited sources, shown as the sources present them; an image is not confirmation.` : 'turned on, but no cited source carried an image the analysis placed.'}`] : []),
-      ...collectorGaps(collection, coverage.failedEditions),
-      ...(unlinked ? ['Links written into the analysis text were removed; only cited collected sources link out.'] : []),
       ...(dropped ? [`${dropped} entr${dropped === 1 ? 'y was' : 'ies were'} removed because ${dropped === 1 ? 'it' : 'they'} cited no collected source.`] : []),
-      ...coverage.notes,
-      ...(coverage.unsupportedLanguages.length ? [`Not searched: ${coverage.unsupportedLanguages.join(', ')}. The public news index has no edition for ${coverage.unsupportedLanguages.length > 1 ? 'these languages' : 'this language'} here, or the two-language limit was reached.`] : []),
       ...(expertEntries ? [verification.enabled
         ? `${expertEntries} entr${expertEntries === 1 ? 'y rests' : 'ies rest'} on the investigator's expert context: ${verification.corroborated} corroborated, ${verification.contradicted} contradicted, ${verification.unverified} unverified and ${verification.notChecked} not checked against public sources.`
         : `${expertEntries} entr${expertEntries === 1 ? 'y rests' : 'ies rest'} on the investigator's expert context. Checking was turned off for this run; verify before relying on ${expertEntries === 1 ? 'it' : 'them'}.`] : []),
       ...(refused.length ? [`Not used: ${refused.join(', ')}. A named link must be a public https page without credential or session parameters.`] : []),
       ...(sources.some(source => source.provider === 'named by analyst' && source.read !== 'full') ? [`Pages you named that could not be read in full were not offered to the investigator: ${sources.filter(source => source.provider === 'named by analyst' && source.read !== 'full').map(source => source.title).join(', ')}.`] : []),
       'Analysis is a reading aid. Reach, coordination and authenticity have not been independently verified.',
-      agent.notice,
-      ...(sentiment ? [`Sentiment: ${sentiment.scored} item${sentiment.scored === 1 ? '' : 's'} measured with GRIDICON (${sentiment.languages.join(', ') || 'no language'}); ${sentiment.notMeasured} in languages it does not cover were not measured. Measurements are not evidence or intent.`] : []),
       ...result.limitations,
     ])];
 

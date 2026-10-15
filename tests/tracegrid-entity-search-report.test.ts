@@ -10,6 +10,10 @@ import {
 import { ANALYSIS_MAX_TOKENS } from '../lib/tracegrid/analyst/entity-search/service';
 import { screenCoursesOfAction, screenDecisionProfile } from '../lib/tracegrid/analyst/entity-search/decision';
 import { MAGRUDER_NOTE, screenConduits, screenInfluence } from '../lib/tracegrid/analyst/entity-search/influence';
+import { entitySearchReport, readerNotice, renderEntitySearchReport, sourceStatus, type ReportDraft } from '../lib/tracegrid/analyst/entity-search/report';
+import { assessSentiment } from '../lib/tracegrid/analyst/entity-search/sentiment';
+import type { EntitySource } from '../lib/tracegrid/analyst/entity-search/contract';
+import { GRIDICON_BOUNDARY_NOTICE } from '../lib/tracegrid/vader/gridicon-handoff';
 
 /** A complete, valid request for a non-status-scoped subject; tests vary a field from here. */
 const orgRequest = {
@@ -162,4 +166,77 @@ test('the governing rules state the safety doctrine the report is built on', () 
   const scope = entityScope({ entityType: 'person', subject: 'Jane Q. Public', disambiguators: 'CFO of Acme', locationContext: 'Denver' });
   assert.match(scope.label, /Subject Profile specialist: Jane Q\. Public/);
   assert.deepEqual(scope.context, ['CFO of Acme', 'Denver']);
+});
+
+/** How a run went, and the internal names of TraceGrid's tools, agents and vendors: never in a report (owner direction, 2026-10-15). */
+const RUN_MECHANICS = [/collector calls?/i, /reading rounds?/i, /analysis rounds?/i, /\bround \d/i, /source register/i, /returned \/ kept/i, /signal monitor/i, /browser collector/i, /found by a (?:check|round)/i, /found while resolving/i,
+  /\b(?:socialcrawl|scrapecreators|search1api|notte|rtrvr|creator insights)\b/i, /\bVADER\b/i, /sanctioned handoff/i, /\ba(?:12|6)\b/, /axiom[ -]?forge/i, /written by/i, /length limit/i, /malformed/i, /\bin \d+ seconds\b/i, /post text/i, /could not be read; headline/i];
+
+test('an Entity Search report never shows how the run went, the vendors that collected for it or the internal names of its tools', () => {
+  const NOW = '2026-10-14T12:00:00.000Z';
+  const sources: EntitySource[] = [
+    { id: 'S1', url: 'https://x.com/acmewatch/status/1', title: 'Acme &amp; partners sign a port deal #Acme', publisher: '@acmewatch (x)', publishedAt: '2026-10-14T06:00:00.000Z', conduit: 'signal-monitor', provider: 'socialcrawl · x', purpose: 'collection' },
+    { id: 'S2', url: 'https://wire.example.com/acme', title: 'Acme Corporation signs a port deal', publisher: 'Wire Service', publishedAt: '2026-10-14T08:00:00.000Z', conduit: 'browser-collector', provider: 'notte', purpose: 'verification', read: 'full', readBy: 'rtrvr' },
+    { id: 'S3', url: 'https://movies.example.com/trailer', title: 'An unrelated trailer', publisher: 'Movie Desk', publishedAt: '2026-10-13T08:00:00.000Z', conduit: 'news-index', provider: 'Google News', edition: 'en-US', purpose: 'collection', read: 'unreadable' },
+  ];
+  const texts = new Map([['S2', 'Acme Corporation signed a port deal on Tuesday. Partners welcomed the agreement and praised the new terminal.']]);
+  const cited = (...ids: string[]) => ({ support: 'reporting' as const, sourceUrls: ids.map(id => sources.find(source => source.id === id)!.url) });
+  const sentiment = assessSentiment(sources, texts, 'Acme Corporation', { network: [] });
+  const result = {
+    subject: 'Acme Corporation', deliverableName: 'Organization Profile', title: 'Acme Corporation', focus: 'Due diligence ahead of a partnership', confidenceBasis: 'One wire story read in full.',
+    bottomLine: [{ judgment: 'Acme signed a port deal', confidence: 'moderate', rationale: 'A wire story read in full says so', basis: 'exhausted', ...cited('S2') }],
+    soWhat: 'The deal widens its footprint.',
+    resolution: { canonicalName: 'Acme Corporation', summary: 'A logistics company', identifiers: [], aliases: [], disambiguation: '', confidence: 'moderate', ...cited('S2') },
+    profile: [], currentReporting: [{ headline: 'Acme signs a port deal', date: '2026-10-14', direction: 'Expanding', confidence: 'moderate', ...cited('S1', 'S2') }],
+    claims: [], stature: [], vulnerabilities: [], decisionProfile: [], coursesOfAction: [], influence: [], conduits: [], network: [], contentReliability: [], recommendations: [], gaps: [], limitations: [],
+    figures: [{ section: 'reporting', visual: { type: 'image', placement: 'aside', evidenceId: 'S2', caption: 'Unverified image from Wire Service, 2026-10-14. The terminal' } }, { section: 'resolution', visual: { type: 'image', evidenceId: 'S2', caption: 'Unverified image from Wire Service, 2026-10-14. The terminal again' } }],
+    sources: sources.map(source => source.id === 'S2' ? { ...source, imageUrl: 'https://wire.example.com/terminal.jpg' } : source),
+    coverage: { editions: ['en-US'], failedEditions: [], unsupportedLanguages: [], conduits: ['browser-collector', 'signal-monitor', 'news-index'], calls: [{ conduit: 'browser-collector', provider: 'search1api', operation: 'search', outcome: 'failed', returned: 0, kept: 0 }], notes: ['Creator Insights has no direct base call, so the Signal Monitor starts with SocialCrawl.'] },
+    agent: { scope: { type: 'organization', subject: 'Acme Corporation', context: [], label: 'Organization Profile specialist: Acme Corporation' }, generator: 'axiom-forge', model: 'credit', system: '', doctrine: '', spec: '', notice: "Axiom Forge built this run's investigator.", generatedAt: NOW },
+    analysisModel: 'credit',
+    run: { rounds: [{ round: 1, analysed: true, rewritten: true, malformed: 1, high: 0, moderate: 1, low: 0, readRequested: 2, read: 1, unreadable: 1, searches: ['acme port deal'], newSources: 1, analysisMs: 1_000 }], stop: { reason: 'exhausted', detail: 'Every available source was read.' }, verification: { enabled: true, entries: 0, corroborated: 0, contradicted: 0, unverified: 0, notChecked: 0 }, readInFull: 1, durationMs: 60_000, ceilingMs: RUN_CEILING_MS },
+    sentiment, posture: { entityType: 'organization', eligibility: { decision: true, influence: true, network: true, vulnerabilities: true, conduit: true }, minor: false, withheld: [] },
+    collectedAt: NOW,
+  } as unknown as ReportDraft;
+  const request = entitySearchRequestSchema.parse({ ...orgRequest, facets: ['sentiment'], includeImages: true });
+  const built = entitySearchReport({ result, request, texts, open: [] });
+  const rendered = renderEntitySearchReport(built, NOW);
+  for (const text of [rendered.html, rendered.text, JSON.stringify(built.sources), built.gaps.join('\n')])
+    for (const internal of RUN_MECHANICS) assert.doesNotMatch(text, internal, String(internal));
+
+  // Method and coverage says what a reader needs, in prose, and cites nothing, so uncited sources never pad the list.
+  const method = built.report.sections.find(section => section.title === 'Method and coverage')!;
+  assert.deepEqual(method.evidenceIds, []);
+  assert.deepEqual(method.visuals ?? [], []);
+  assert.deepEqual(method.content.split('\n'), [
+    '**Investigator:** Organization Profile specialist: Acme Corporation, built for this assessment.',
+    '**Safety posture:** Organization Profile. Eligible for the full analysis, including the deep layers.',
+    '**Collection:** public sources from the last 30 days to 2026-10-14 12:00 UTC: 3 sources, 1 read in full. Languages searched: en-US.',
+    '**Images:** included where a cited source carries one; an image is not confirmation.',
+  ]);
+  assert(!rendered.html.includes('movies.example.com'), 'an uncited source stays in the run for the Mission Commander');
+  assert.deepEqual(sources.map(sourceStatus), ['X post', 'Read in full', 'Headline and snippet']);
+  assert.deepEqual(built.sources.slice(0, 2).map(source => [source.publisher, source.title]), [['@acmewatch (X)', 'Acme & partners sign a port deal #Acme'], ['Wire Service', 'Acme Corporation signs a port deal']]);
+
+  // GRIDICON stands on its own name, and its notice reads as analytic judgment.
+  const tone = built.report.sections.find(section => section.title === 'Sentiment')!;
+  assert.match(tone.content, /^GRIDICON measurements of /);
+  assert(tone.content.endsWith(readerNotice(GRIDICON_BOUNDARY_NOTICE)));
+  assert.equal(tone.visuals?.find(visual => visual.title === 'Measured tone by target')?.rows?.length ?? 0, sentiment.targets.filter(target => target.status === 'assessed').length, 'the table holds only the targets with enough to assess');
+  if (sentiment.targets.some(target => target.status !== 'assessed')) assert.match(tone.content, /\nToo few measured items for an assessment: /);
+
+  // An image appears once, below its section's text.
+  const images = built.report.sections.flatMap(section => (section.visuals ?? []).filter(visual => visual.type === 'image'));
+  assert.equal(images.length, 1);
+  assert.equal(images[0].placement, 'after');
+});
+
+test('the Entity Search notes carry what a reader needs, never how the run went', () => {
+  const service = readFileSync('lib/tracegrid/analyst/entity-search/service.ts', 'utf8');
+  const notes = service.slice(service.indexOf('result.limitations = [...new Set(['), service.indexOf('...result.limitations,\n    ])];'));
+  assert(notes.length > 100, 'the notes block is where this test expects it');
+  for (const internal of [/collectorGaps/, /coverage\.notes/, /agent\.notice/, /Reading: /, /Coverage: /, /written again at half/, /malformed\./, /Links written into the analysis/, /measured with GRIDICON/, /Images: /])
+    assert.doesNotMatch(notes, internal, String(internal));
+  assert.match(notes, /Some areas may hold fewer entries than the evidence supports\./);
+  assert.match(service, /never about your tools, this reply, the run or how sources were fetched/);
 });

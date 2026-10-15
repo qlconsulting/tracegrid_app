@@ -1,7 +1,7 @@
 import 'server-only';
 import { renderWorkspaceBriefing, type RenderedReport, type ReportSource } from '@/lib/tracegrid/deliverable-export';
 import { reportVisualSchema, validateFormattedReport, type ExpectedDeliverable, type FormattedReport, type ReportVisual } from '@/lib/tracegrid/deliverables';
-import { CONDUITS, DELIVERABLE_NAMES, PROFILE_DIMENSIONS, delink, type ConfidenceLevel, type EntitySearchRequest, type EntitySearchResult, type EntitySource, type FigureSection, type JudgmentBasis, type ProfileDimension } from './contract';
+import { DELIVERABLE_NAMES, PROFILE_DIMENSIONS, delink, type ConfidenceLevel, type EntitySearchRequest, type EntitySearchResult, type EntitySource, type FigureSection, type JudgmentBasis, type ProfileDimension } from './contract';
 import { sourceIdsIn } from './rounds';
 import { accountOf, isPost, platformOf } from './social';
 
@@ -40,14 +40,53 @@ const DIMENSION: Record<ProfileDimension, string> = {
 const COA = { initiate: 'May initiate', respond: 'May take up in response' } as const;
 const CONDUIT_KIND = { reach: 'Reach the subject', observe: 'Observe its activity', engage: 'Engage its sphere' } as const;
 
-export const line = (value?: string | null) => (value ?? '').replace(/\s*\n+\s*/g, ' ').replace(/\[/g, '(').replace(/\]/g, ')').replace(/\*{2,}/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+/** The longest section text a chart may sit beside; beside longer text it would squeeze the text to half the page. */
+const ASIDE_TEXT = 900;
+/**
+ * GRIDICON's handoff notice as a reader reads it: the internal agents it names (a12, a6) become the analytic judgment
+ * they stand for. The notice itself is unchanged for the agents it travels with.
+ */
+export const readerNotice = (notice: string) => notice.replace(/\ba\d{1,2}\s+or\s+a\d{1,2}\s+judgment\b/gi, 'analytic judgment').replace(/\ba\d{1,2}\b/g, 'the analyst');
+const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', hellip: '…' };
+/** HTML character references a page left in its title or snippet (&#8211;, &#x2019;, &amp;), as the characters they stand for. */
+export const decodeEntities = (value: string) => value.replace(/&(#\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z]{2,8});/g, (match, code: string) => {
+  if (code[0] !== '#') return ENTITIES[code.toLowerCase()] ?? match;
+  const point = /^#[xX]/.test(code) ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+  return point > 0 && point <= 0x10ffff && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : match;
+});
+/** The Windows-1252 characters that stand for bytes 0x80–0x9F when UTF-8 is read as that code page (€ for 0x80, ™ for 0x99). */
+const CP1252 = new Map([...'€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ'].map((char, index) => [char, 0x80 + index]));
+const CONTINUATION = '[\\u0080-\\u00bf€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]';
+/** The common mis-decodings of UTF-8 in English pages: â€™ and its kin for punctuation, Ã© for accented letters, Â  for a space. */
+const MOJIBAKE = new RegExp(`â${CONTINUATION}{2}|[ÂÃ]${CONTINUATION}`, 'g');
+/** A page title read in the wrong character set ("Iranâ€™s") as it was written ("Iran’s"); anything that does not decode stays. */
+export const repairMojibake = (value: string) => value.replace(MOJIBAKE, match => {
+  const bytes = [...match].map(char => char.charCodeAt(0) < 0x100 ? char.charCodeAt(0) : CP1252.get(char) ?? -1);
+  if (bytes.some(byte => byte < 0)) return match;
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes)); } catch { return match; }
+});
+/** Model prose as one report line: no line breaks, no brackets the renderer would read as citations, no stray emphasis. */
+export const line = (value?: string | null) => repairMojibake(decodeEntities(value ?? '')).replace(/\s*\n+\s*/g, ' ').replace(/\[/g, '(').replace(/\]/g, ')').replace(/\*{2,}/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+/**
+ * A collected page's headline or snippet as plain words: no markdown, links, percent-encoded addresses or tags, and cut
+ * at a word with an ellipsis rather than mid-word.
+ */
+export function plainExcerpt(value: string, max = 220) {
+  const text = line(decodeEntities(value)
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\bhttps?:\/\/\S+/gi, ' ')
+    .replace(/\S*(?:%[0-9a-fA-F]{2}){2,}\S*/g, ' ')
+    .replace(/<[^<>]{1,200}>/g, ' ')
+    .replace(/(^|\s)#{1,6}(?=\s)/g, '$1')
+    .replace(/[*_`~]{2,}|(?<=\s|^)[*_](?=\S)|(?<=\S)[*_](?=\s|$)/g, '')
+    .replace(/\s+[—–-]{1,3}\s+(?=[—–-]|$)/g, ' '));
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max), space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.—–(-]+$/, '')}…`;
+}
 const plain = (value?: string | null) => line(delink(value ?? ''));
 const paragraphs = (value?: string | null) => (value ?? '').split(/\n\s*\n/).map(line).filter(Boolean);
-function rewrittenLine(rounds: readonly { round: number; rewritten?: boolean; malformed?: number }[]) {
-  const rewritten = rounds.filter(round => round.rewritten).map(round => round.round), malformed = rounds.reduce((total, round) => total + (round.malformed ?? 0), 0);
-  const which = rewritten.length === 1 ? `round ${rewritten[0]}` : `rounds ${rewritten.slice(0, -1).join(', ')} and ${rewritten.at(-1)}`;
-  return `${rewritten.length ? ` The analyst's first reply in ${which} ran past its length limit and was written again with half as many entries per area.` : ''}${malformed ? ` ${malformed} malformed ${malformed === 1 ? 'entry' : 'entries'} in the analyst's replies ${malformed === 1 ? 'was' : 'were'} left out.` : ''}`;
-}
 const citeList = (ids: readonly string[]) => {
   const unique = [...new Set(ids)], groups: string[] = [];
   for (let at = 0; at < unique.length; at += 100) groups.push(`[${unique.slice(at, at + 100).join(', ')}]`);
@@ -66,18 +105,15 @@ const excerpt = (value: string) => { const text = value.replace(/^\s*-\s*/, '').
 
 type Built = { report: FormattedReport; sources: ReportSource[]; gaps: string[]; withheld: number };
 
-/** How a source was used, for its entry in the sources and reporting notes. */
+/**
+ * What a reader needs about a source in the sources and reporting notes: whether its full text was read, and whether
+ * the analyst named it. How a source was fetched, by which collector or provider, in which round, and whether a fetch
+ * failed is run mechanics and never appears in a report (owner direction, 2026-10-15); the run keeps it for the Mission
+ * Commander.
+ */
 export function sourceStatus(source: EntitySource): string {
-  const how = source.read === 'full' ? `Read in full${source.readBy ? ` by ${source.readBy}` : ''}`
-    : isPost(source) ? `${platformOf(source)} post text`
-    : source.read === 'unreadable' ? 'Could not be read; headline and snippet only'
-    : source.read === 'cut' ? 'Read not finished in time; headline and snippet only' : 'Headline and snippet only';
-  const from = source.provider === 'named by analyst' ? 'named by you'
-    : source.purpose === 'verification' ? 'found by a check search'
-    : source.purpose === 'resolution' ? 'found while resolving the entity'
-    : source.purpose === 'follow-up' ? `found by a round ${source.round ?? ''} follow-up search`.replace('round  ', 'round ')
-    : `${CONDUITS[source.conduit]}${source.edition ? `, ${source.edition} edition` : ''}${source.provider ? ` via ${source.provider}` : ''}`;
-  return [how, from, source.publishedAt ? '' : 'undated'].filter(Boolean).join(' · ');
+  const how = source.read === 'full' ? 'Read in full' : isPost(source) ? `${platformOf(source)} post` : 'Headline and snippet';
+  return [how, source.provider === 'named by analyst' ? 'named by you' : ''].filter(Boolean).join(' · ');
 }
 
 /* ---------- amounts, markings and figure numbers ---------- */
@@ -289,19 +325,26 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
   const idsOf = (urls?: readonly string[]) => [...new Set((urls ?? []).flatMap(url => byUrl.get(url)?.id ?? []))];
   const socialOnly = (entry: Cited) => { const cited = idsOf(entry.sourceUrls).map(id => byId.get(id)!); return entry.support !== 'expert-context' && cited.length > 0 && cited.every(isPost); };
   const headlinesOnly = (entry: Cited) => { const cited = idsOf(entry.sourceUrls).map(id => byId.get(id)!); return entry.support !== 'expert-context' && cited.length > 0 && !cited.every(isPost) && !cited.some(source => source.read === 'full'); };
+  const entryIds = (entry: Cited) => [...idsOf(entry.sourceUrls), ...idsOf(entry.verification?.sourceUrls)];
+  /**
+   * A source the analyst named by its id in prose ("S11 states") becomes its citation when the entry cites it, and plain
+   * words when it does not; text that only looks like an id ("S300") is left as written.
+   */
+  const linked = (text: string, own: readonly string[]) => text.replace(/\(?\bS(\d{1,3})\b\)?/g, (match, digits: string) => !byId.has(`S${digits}`) ? match : own.includes(`S${digits}`) ? `[S${digits}]` : 'another collected source');
   const support = (entry: Cited) => {
     const check = entry.support === 'expert-context'
-      ? ` Analyst expert context, not collected reporting; check ${CHECKED[entry.verification?.status ?? 'not-checked']}${entry.verification?.note ? `: ${sentence(line(entry.verification.note))}` : '.'}${cite(idsOf(entry.verification?.sourceUrls))}`
+      ? ` Analyst expert context, not collected reporting; check ${CHECKED[entry.verification?.status ?? 'not-checked']}${entry.verification?.note ? `: ${sentence(linked(line(entry.verification.note), entryIds(entry)))}` : '.'}${cite(idsOf(entry.verification?.sourceUrls))}`
       : '';
     return `${check}${socialOnly(entry) ? ` ${SOCIAL_ONLY}` : headlinesOnly(entry) ? ` ${HEADLINES_ONLY}` : ''}${cite(idsOf(entry.sourceUrls))}`;
   };
-  const entryIds = (entry: Cited) => [...idsOf(entry.sourceUrls), ...idsOf(entry.verification?.sourceUrls)];
   const level = (entry: Cited) => entry.confidence ? ` ${LEVEL[entry.confidence]} confidence.` : '';
   const levelCell = (entry: Cited) => entry.confidence ? LEVEL[entry.confidence] : '—';
   const sourcesCell = (entry: Cited) => [entry.support === 'expert-context' ? `Expert context, check ${CHECKED[entry.verification?.status ?? 'not-checked']}${cite(idsOf(entry.verification?.sourceUrls))}` : '', socialOnly(entry) ? SOCIAL_ONLY : headlinesOnly(entry) ? HEADLINES_ONLY : '', cite(idsOf(entry.sourceUrls)).trim()].filter(Boolean).join(' ') || '—';
   const cell = (value?: string) => line(value) || '—';
 
-  const sources: ReportSource[] = result.sources.map(source => ({ id: source.id, url: source.url, publisher: source.publisher || undefined, date: source.publishedAt ?? undefined, title: source.title || undefined, status: sourceStatus(source), ...(request.includeImages && source.imageUrl ? { imageUrl: source.imageUrl } : {}) }));
+  // A source as a reader reads it in the list: a post by its account and platform, a page by its outlet, and its title as
+  // plain words, cut at a word when a post runs long.
+  const sources: ReportSource[] = result.sources.map(source => ({ id: source.id, url: source.url, publisher: (isPost(source) ? `${line(accountOf(source))} (${platformOf(source)})` : line(source.publisher)) || undefined, date: source.publishedAt ?? undefined, title: plainExcerpt(source.title ?? '', 200) || undefined, status: sourceStatus(source), ...(request.includeImages && source.imageUrl ? { imageUrl: source.imageUrl } : {}) }));
   const ids = new Set(sources.map(source => source.id));
   const corpus = result.sources.map(source => sourceText(source, texts)).join('\n');
   const figures = (section: FigureSection) => result.figures.filter(figure => figure.section === section).map(figure => figure.visual as ReportVisual);
@@ -364,8 +407,9 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
       content: ordered.map(claim => {
         const seen = claim.sightings, platforms = seen.platforms.map(entry => `${entry.platform} ${entry.mentions}`).join(', ');
         const resolution = claim.status === 'confirmed' ? ` Confirmed by${cite(idsOf(claim.resolvedBy))}.` : claim.status === 'contradicted' ? ` Refuted by${cite(idsOf(claim.resolvedBy))}.` : '';
-        const check = claim.verification ? ` Check: ${CHECKED[claim.verification.status]}${claim.verification.note ? `, ${sentence(line(claim.verification.note))}` : '.'}${cite(idsOf(claim.verification.sourceUrls))}` : '';
-        return `- **${CLAIM_LABEL[claim.status]}: ${sentence(line(claim.claim))}** ${LEVEL[claim.confidence]} confidence that it is accurate.${claim.attribution ? ` Attributed to ${sentence(line(claim.attribution))}` : ''} Seen ${seen.mentions} ${seen.mentions === 1 ? 'time' : 'times'} (${platforms}); first seen ${stamp(seen.firstSeen)}, last seen ${stamp(seen.lastSeen)}. ${sentence(line(claim.rationale))}${resolution}${check}${cite(idsOf(claim.sourceUrls))}`;
+        const own = [...idsOf(claim.sourceUrls), ...idsOf(claim.resolvedBy), ...idsOf(claim.verification?.sourceUrls)];
+        const check = claim.verification ? ` Check: ${CHECKED[claim.verification.status]}${claim.verification.note ? `, ${sentence(linked(line(claim.verification.note), own))}` : '.'}${cite(idsOf(claim.verification.sourceUrls))}` : '';
+        return `- **${CLAIM_LABEL[claim.status]}: ${sentence(line(claim.claim))}** ${LEVEL[claim.confidence]} confidence that it is accurate.${claim.attribution ? ` Attributed to ${sentence(line(claim.attribution))}` : ''} Seen ${seen.mentions} ${seen.mentions === 1 ? 'time' : 'times'} (${platforms}); first seen ${stamp(seen.firstSeen)}, last seen ${stamp(seen.lastSeen)}. ${sentence(linked(line(claim.rationale), own))}${resolution}${check}${cite(idsOf(claim.sourceUrls))}`;
       }).join('\n'),
       evidenceIds: ordered.flatMap(claim => [...idsOf(claim.sourceUrls), ...idsOf(claim.resolvedBy), ...idsOf(claim.verification?.sourceUrls)]),
       visuals: [{ type: 'callout', placement: 'before', label: 'Speculative until confirmed', text: `These claims circulate in the reporting and social posts this run collected. Unless marked confirmed, none is established as fact as of ${stamp(result.collectedAt)}: treat them as leads to confirm. Counts describe this run's sample, not platform-wide volume.` }],
@@ -406,18 +450,21 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
     evidenceIds: result.contentReliability.flatMap(entryIds),
   }, 'authenticity');
 
-  // 10 Sentiment: GRIDICON measurements, including the audience's reception of the subject.
+  // 10 Sentiment: GRIDICON measurements, including the audience's reception of the subject. The table holds the targets
+  // that met the floor; the rest are named in one line rather than a row each.
   const sentiment = result.sentiment;
   if (sentiment) {
-    const quotations = sentiment.targets.filter(target => target.status === 'assessed').flatMap(target => target.quotations.map(quotation => ({ target, quotation })));
+    const assessed = sentiment.targets.filter(target => target.status === 'assessed'), thin = sentiment.targets.filter(target => target.status !== 'assessed');
+    const quotations = assessed.flatMap(target => target.quotations.map(quotation => ({ target, quotation })));
     add({
       title: 'Sentiment', headline: 'GRIDICON measurements · reach is not favorability',
       content: [sentence(line(sentiment.method)), sentence(line(sentiment.floor)), `${sentiment.scored} items measured; ${sentiment.notMeasured} in languages GRIDICON does not cover were not measured.`,
+        ...(thin.length ? [`Too few measured items for an assessment: ${thin.map(target => `${line(target.name)} (${target.items})`).join('; ')}.`] : []),
         ...(quotations.length ? ['**Strongest measured passages**', ...quotations.map(({ target, quotation }) => `- **${line(target.name)}:** “${line(quotation.excerpt)}” Compound ${quotation.gridicon.polarity.compound.toFixed(3)}.${cite([quotation.sourceId])}`)] : []),
-        sentence(line(sentiment.boundaryNotice))].join('\n'),
+        sentence(line(readerNotice(sentiment.boundaryNotice)))].join('\n'),
       evidenceIds: quotations.map(({ quotation }) => quotation.sourceId),
-      visuals: [{ type: 'table', placement: 'before', title: 'Measured tone by target', columns: ['Target', 'Status', 'Measured items', 'Publishers or authors', 'Negative / neutral / positive', 'Mean compound'],
-        rows: sentiment.targets.map(target => [`${line(target.name)}\n${target.kind === 'overall' ? 'All collected' : target.kind}`, target.status === 'assessed' ? 'Assessed' : 'Too few for an assessment', `${target.items} (${target.posts} posts, ${target.articles} articles)`, String(target.publishers), `${target.negative} / ${target.neutral} / ${target.positive}`, target.meanCompound === null ? '—' : target.meanCompound.toFixed(3)]) }],
+      visuals: assessed.length ? [{ type: 'table', placement: 'before', title: 'Measured tone by target', columns: ['Target', 'Measured items', 'Publishers or authors', 'Negative / neutral / positive', 'Mean compound'],
+        rows: assessed.map(target => [`${line(target.name)}\n${target.kind === 'overall' ? 'All collected' : target.kind}`, `${target.items} (${target.posts} posts, ${target.articles} articles)`, String(target.publishers), `${target.negative} / ${target.neutral} / ${target.positive}`, target.meanCompound === null ? '—' : target.meanCompound.toFixed(3)]) }] : [],
     }, 'sentiment');
   }
 
@@ -447,30 +494,39 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
     evidenceIds: open.flatMap(item => item.read.filter(id => byId.has(id))),
   });
 
-  // 13 Method and coverage: how the run worked, every collector call and every source.
+  // 13 Method and coverage: what a reader needs to weigh the analysis. How the run went (the model, rounds and timings,
+  // collector calls, providers and their outcomes, a register of how each source was fetched) never appears in a report
+  // (owner direction, 2026-10-15); the run result keeps it for the Mission Commander. The section cites nothing, so the
+  // sources and reporting notes list only the sources the report cites.
   const run = result.run, coverage = result.coverage, agent = result.agent, posture = result.posture;
-  const conduitCount = (conduit: keyof typeof CONDUITS) => result.sources.filter(source => source.conduit === conduit).length;
+  const claimsWith = (status: 'confirmed' | 'contradicted' | 'unconfirmed') => result.claims.filter(claim => claim.status === status).length;
   add({
     title: 'Method and coverage', headline: 'How this analysis was produced',
     content: [
-      `**Investigator:** ${line(agent.scope.label)}, built for this run ${agent.generator === 'axiom-forge' ? 'by Axiom Forge' : 'by TraceGrid from the same specification, because Axiom Forge did not finish'}; analysis written by ${result.analysisModel ? line(result.analysisModel) : 'the app model'}.`,
+      `**Investigator:** ${line(agent.scope.label)}, built for this assessment.`,
       `**Safety posture:** ${line(DELIVERABLE_NAMES[posture.entityType])}${posture.status ? `, subject status ${line(posture.status)}` : ''}. ${posture.minor ? 'The subject is a minor: the decision, influence, sphere and conduit layers are never run.' : posture.eligibility.decision ? 'Eligible for the full analysis, including the deep layers.' : 'Private individual: the specific-vulnerabilities synthesis and the decision, influence, sphere and conduit layers are withheld.'}`,
-      `**Collection:** ${result.sources.length} sources (${(Object.keys(CONDUITS) as (keyof typeof CONDUITS)[]).map(conduit => `${CONDUITS[conduit]} ${conduitCount(conduit)}`).join(', ')}); ${run.readInFull} read in full. News index editions: ${coverage.editions.join(', ') || 'none'}${coverage.unsupportedLanguages.length ? `; not searched: ${coverage.unsupportedLanguages.join(', ')}` : ''}.`,
-      `**Reading:** ${run.rounds.filter(round => round.analysed !== false).length} analysis ${run.rounds.filter(round => round.analysed !== false).length === 1 ? 'round' : 'rounds'} in ${Math.round(run.durationMs / 1000)} seconds. ${sentence(line(run.stop?.detail))}${rewrittenLine(run.rounds)}`,
-      `**Checks:** expert context ${run.verification.enabled ? `${run.verification.corroborated} corroborated, ${run.verification.contradicted} contradicted, ${run.verification.unverified} unverified, ${run.verification.notChecked} not checked` : 'not checked (turned off)'}; circulating claims ${result.claims.filter(claim => claim.status === 'confirmed').length} confirmed, ${result.claims.filter(claim => claim.status === 'contradicted').length} refuted, ${result.claims.filter(claim => claim.status === 'unconfirmed').length} unconfirmed.`,
+      `**Collection:** public sources from the last ${request.timeframeDays} ${request.timeframeDays === 1 ? 'day' : 'days'} to ${stamp(result.collectedAt)}: ${result.sources.length} sources, ${run.readInFull} read in full. Languages searched: ${coverage.editions.join(', ') || 'none'}${coverage.unsupportedLanguages.length ? `; not searched: ${coverage.unsupportedLanguages.join(', ')}` : ''}.`,
+      ...(result.claims.length ? [`**Circulating claims:** ${claimsWith('confirmed')} confirmed, ${claimsWith('contradicted')} refuted and ${claimsWith('unconfirmed')} unconfirmed; unconfirmed claims are speculative.`] : []),
+      `**Images:** ${request.includeImages ? 'included where a cited source carries one; an image is not confirmation' : 'not included; turn images on in the intake to include them'}.`,
     ].join('\n'),
-    evidenceIds: result.sources.map(source => source.id),
-    visuals: [
-      { type: 'table', placement: 'after', title: 'Reading rounds', columns: ['Round', 'Judgments high / moderate / low', 'Read in full', 'Could not be read', 'Searches', 'New sources'], rows: run.rounds.map(round => [String(round.round), round.analysed === false ? 'No analysis (nothing new)' : `${round.high} / ${round.moderate} / ${round.low}`, String(round.read), String(round.unreadable), round.searches.map(query => `“${plain(query)}”`).join('; ') || '—', String(round.newSources)]) },
-      { type: 'table', placement: 'after', title: 'Collector calls', columns: ['Collector and provider', 'Operation', 'Purpose', 'Outcome', 'Returned / kept'], rows: coverage.calls.map(call => [`${CONDUITS[call.conduit]} · ${line(call.provider)}`, line(call.operation), `${call.purpose ?? 'collection'}${call.round ? `, round ${call.round}` : ''}`, call.outcome, `${call.returned} / ${call.kept}`]) },
-      { type: 'table', placement: 'after', title: 'Source register', columns: ['Source', 'Publisher or account', 'Published', 'How it was used'], rows: result.sources.map(source => [`[${source.id}]`, line(isPost(source) ? `${accountOf(source)} (${platformOf(source)})` : source.publisher) || '—', stamp(source.publishedAt), sourceStatus(source)]) },
-    ],
+    evidenceIds: [],
   }, 'method');
 
-  // Figures the analyst proposed, placed in their section (or the first, when that section is not in this report).
+  // Figures the analyst proposed, placed in their section (or the first, when that section is not in this report). A chart
+  // sits beside its section's text only when that text is short; an image, or a chart beside long text, goes below it,
+  // so the text keeps the page's width.
   for (const key of new Set(result.figures.map(figure => figure.section))) {
     const target = sections.find(entry => entry.key === key) ?? sections[0];
-    target.section = { ...target.section, visuals: [...(target.section.visuals ?? []), ...figures(key)] };
+    const beside = target.section.content.length <= ASIDE_TEXT;
+    const placed = figures(key).map(visual => visual.type === 'image' || !beside ? { ...visual, placement: visual.placement === 'before' ? 'before' as const : 'after' as const } : visual);
+    target.section = { ...target.section, visuals: [...(target.section.visuals ?? []), ...placed] };
+  }
+  // Each image once, where it first appears.
+  const shown = new Set<string>();
+  for (const entry of sections) {
+    const visuals = entry.section.visuals ?? [];
+    const once = visuals.filter(visual => visual.type !== 'image' || !visual.evidenceId || (!shown.has(visual.evidenceId) && Boolean(shown.add(visual.evidenceId))));
+    if (once.length !== visuals.length) entry.section = { ...entry.section, visuals: once };
   }
 
   // Every section passes the standard's integrity checks; what fails is withheld or, for an amount, withheld in place.
@@ -517,11 +573,12 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
   else if (analystBasis && !basis.startsWith(analystBasis) && basis === computed) withheld.push(`Confidence basis: “${excerpt(redactedBasis)}”`);
   const report: FormattedReport = { format: 'General', ...safeHeader, bottomLine, confidence: { level: LEVEL[lowest], basis }, sections: checked };
 
-  const list = (items: string[]) => `${items.slice(0, 20).join('; ')}${items.length > 20 ? `; and ${items.length - 20} more` : ''}`;
+  /** Where withheld entries sit: the sections they belong to, not their text. */
+  const inSections = (items: readonly string[]) => [...new Set(items.map(item => item.split(/[:,“]/)[0].trim()).filter(Boolean))].join(', ');
   const gaps = [
     ...result.limitations.map(limitation => sentence(line(limitation))),
-    ...(redacted.length ? [`${redacted.length} ${redacted.length === 1 ? 'entry keeps its place with an amount' : 'entries keep their place with an amount'} withheld, because the collected sources do not state it in that form; check the cited sources for the figure: ${list(redacted)}.`] : []),
-    ...(withheld.length ? [`${withheld.length} ${withheld.length === 1 ? 'item was' : 'items were'} withheld because ${withheld.length === 1 ? 'it' : 'they'} did not pass the TraceGrid Report Standard's integrity checks (a number or quantity not stated in the collected sources, or a marking): ${list(withheld)}.`] : []),
+    ...(redacted.length ? [`${redacted.length} ${redacted.length === 1 ? 'entry keeps its place with an amount' : 'entries keep their place with an amount'} withheld, because the collected sources do not state it in that form; check the cited sources for the figure, in ${inSections(redacted)}.`] : []),
+    ...(withheld.length ? [`${withheld.length} ${withheld.length === 1 ? 'item was' : 'items were'} withheld because ${withheld.length === 1 ? 'it' : 'they'} did not pass the TraceGrid Report Standard's integrity checks (a number or quantity not stated in the collected sources, or a marking), in ${inSections(withheld)}.`] : []),
   ];
   return { report, sources, gaps, withheld: withheld.length };
 }
