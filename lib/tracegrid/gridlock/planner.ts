@@ -19,6 +19,8 @@ export type GridlockRouting = {
   sources?: SourceRouting[];
   excluded: GatewayResult['excluded'];
   notes: string[];
+  /** How many tools GRIDLOCK routed. 0: the mission has no usable collection tool, and routingGaps says so. */
+  routed?: number;
 };
 export type MissionRouting = { rows: PlanningMapRow[]; gridlock: GridlockRouting };
 
@@ -65,20 +67,19 @@ export async function routeMission(intake: IntakeState, history: readonly Worksp
   const selected = selectedSources(intake);
   const bySource = sourceBinding(everything, selected);
   const sources = selected.length ? { sources: bySource.entries } : {};
-  // The text's exclusions hold even when the whole map stays available, and the note says so.
-  const excludedCategories = new Set(result.excluded.map(entry => entry.category));
-  const unexcluded = (row: CategoryToolRow) => active(row) && !excludedCategories.has(row.category);
-  const scopeKept = bySource.bound.some(row => excludedCategories.has(row.category)) ? ', apart from the Source Scope tools the owner selected' : '';
-  const exceptExcluded = excludedCategories.size ? `, except in the categories the text excluded (${[...excludedCategories].join(', ')})${scopeKept}` : '';
-  // The tools of the Source Scope inputs the owner selected stay too, as they do beside bound categories.
-  const fallback = () => {
+  // A missing category authorizes no tool: when nothing resolves, only the Source Scope inputs the owner selected route the tools
+  // that collect them, as they do beside bound categories. A housekeeping tool (credits, health, status) never comes in this way, and
+  // the text's exclusions stay in the routing record.
+  const scoped = () => {
     const kept = new Set<string>();
-    return [...everything.filter(unexcluded), ...bySource.bound].filter(row => !kept.has(row.toolId) && Boolean(kept.add(row.toolId))).map(row => planningRow(row, 0));
+    return bySource.bound.filter(row => !housekeeping(row.key) && !kept.has(row.toolId) && Boolean(kept.add(row.toolId)))
+      .map(row => planningRow(row, Number(row.reach === 'broad')));
   };
   if (!result.categories.length) {
-    const rows = fallback();
-    return { rows, gridlock: { status: 'FAIL', source, categories: [], ...sources, excluded: result.excluded,
-      notes: [...notes, `GRIDLOCK resolved no category, so every connected tool in the Mission Tool Map stays available${exceptExcluded}.`] } };
+    const rows = scoped();
+    return { rows, gridlock: { status: 'FAIL', source, categories: [], ...sources, excluded: result.excluded, routed: rows.length,
+      notes: [...notes, rows.length ? 'GRIDLOCK resolved no category, so it routed only the tools of the Source Scope inputs the owner selected.'
+        : 'GRIDLOCK resolved no category, so it routed no tool.'] } };
   }
   const binding = await bindTools(result, reader);
   // A category counts as served only when a connected tool collects for it. One served only by housekeeping tools ("check crawl
@@ -109,24 +110,30 @@ export async function routeMission(intake: IntakeState, history: readonly Worksp
   // A housekeeping tool collects nothing ("check crawl status"), so a binding of those alone counts as nothing usable.
   const collecting = [...bound.flatMap(entry => entry.active), ...bySource.bound].some(row => !housekeeping(row.key));
   if (!rows.length || !collecting) {
-    // Nothing usable in the resolved categories, the candidates, coverage or Source Scope: as when nothing resolves, the
-    // whole connected map stays available rather than leaving the mission with no tool.
-    return { rows: fallback(), gridlock: { status: 'FAIL', source, categories, ...sources, excluded: result.excluded,
-      notes: [...notes, `GRIDLOCK found no connected tool for what it resolved, so every connected tool in the Mission Tool Map stays available${exceptExcluded}.`] } };
+    // Nothing that collects in the resolved categories, the candidates, coverage or Source Scope: no tool is routed, housekeeping
+    // tools included, and the routing says so rather than offering the rest of the map.
+    return { rows: [], gridlock: { status: 'FAIL', source, categories, ...sources, excluded: result.excluded, routed: 0,
+      notes: [...notes, 'GRIDLOCK found no connected tool that collects for what it resolved, so it routed no tool.'] } };
   }
   // Rows from the candidates, coverage or Source Scope are usable tools, so a binding that found none in the resolved categories
   // is PARTIAL, not FAIL, once they are bound.
   return { rows, gridlock: { status: binding.status === 'FAIL' || (binding.status === 'PASS' && uncovered.length) ? 'PARTIAL' : binding.status, source, categories, ...sources,
-    excluded: result.excluded, notes } };
+    excluded: result.excluded, routed: rows.length, notes } };
 }
 
-/** Owner-visible gaps: resolved categories whose servers are not connected, and selected inputs no connected tool collects. */
+/**
+ * Owner-visible gaps: a mission GRIDLOCK routed no tool for, resolved categories whose servers are not connected, and selected
+ * inputs no connected tool collects.
+ */
 export function routingGaps(gridlock: GridlockRouting): string[] {
+  const none = gridlock.routed === 0 ? [gridlock.categories.length
+    ? 'GRIDLOCK routed no tool: no connected tool collects for what this mission asks. Until one is connected, the mission has no usable collection tool.'
+    : 'GRIDLOCK routed no tool: it could not resolve what this mission should collect. Name the sources or subjects to collect, or select Source Scope inputs.'] : [];
   const categories = gridlock.categories.filter(entry => (entry.priority === 'primary' || entry.priority === 'secondary') && !entry.active).map(entry =>
-    `GRIDLOCK resolved ${entry.category}, but no connected server serves it${entry.planned.length ? ` (planned: ${entry.planned.slice(0, 4).join(', ')})` : ''}.${gridlock.categories.some(item => item.priority === 'coverage') ? ' Open-source collection covers it until one is connected.' : ''}`);
+    `GRIDLOCK resolved ${entry.category}, but no connected server serves it${entry.planned.length ? ` (planned: ${entry.planned.slice(0, 4).join(', ')})` : ''}.${gridlock.categories.some(item => item.priority === 'coverage' && item.active > 0) ? ' Open-source collection covers it until one is connected.' : ''}`);
   const uncollected = (gridlock.sources ?? []).filter(entry => !entry.direct && !entry.broad);
   const sources = uncollected.length
     ? [`GRIDLOCK found no connected tool in the Mission Tool Map that collects ${uncollected.map(entry => `${entry.label}${entry.planned.length ? ` (planned: ${entry.planned.slice(0, 3).join(', ')})` : ''}`).join(', ')}.`.slice(0, 2000)]
     : [];
-  return [...categories, ...sources];
+  return [...none, ...categories, ...sources];
 }

@@ -1334,18 +1334,37 @@ test('binding is PASS when every category is served, PARTIAL when something is u
   assert.deepEqual(bound.categories[0].active.map(item => item.key), ['web:cloud_scrape', 'web:get_current_credits'], 'housekeeping sorts after collection');
 });
 
-test('a mission is never left without a tool, and the text\'s exclusions hold when the whole map stays available', async () => {
-  const table = [row('registry:crime', 'CRIME_PUBLIC_SAFETY', false), row('web:cloud_scrape', 'OPEN_WEB_INTEL'), row('media:extract_frames', 'MEDIA_EXTRACTION'), row('news:headlines', 'REALTIME_MONITORING')];
+test('a missing category routes no tool and says so: the text\'s exclusions hold, and no housekeeping tool comes in', async () => {
+  const table = [row('registry:crime', 'CRIME_PUBLIC_SAFETY', false), row('web:cloud_scrape', 'OPEN_WEB_INTEL'), row('web:get_current_credits', 'OPEN_WEB_INTEL'),
+    row('media:extract_frames', 'MEDIA_EXTRACTION'), row('news:headlines', 'REALTIME_MONITORING'), row('news:check_health', 'REALTIME_MONITORING')];
+  // Crime resolves, but its only server is planned and the open-source coverage is excluded: nothing collects, so nothing is routed.
   const stranded = await routeMission(intake('Crime stats near the base for force protection, but no web scraping or online sources.'), [], memoryToolMap(table), 'test');
-  assert.ok(stranded.rows.length > 0, 'a mission gets the connected map rather than nothing');
-  assert.equal(stranded.rows.some(item => item.category === 'OPEN_WEB_INTEL'), false, 'the excluded category stays out');
+  assert.deepEqual(stranded.rows, [], 'no other connected tool stands in for the missing one');
   assert.equal(stranded.gridlock.status, 'FAIL');
-  assert.match(stranded.gridlock.notes.join(' '), /every connected tool in the Mission Tool Map stays available, except in the categories the text excluded \(OPEN_WEB_INTEL\)\./);
+  assert.equal(stranded.gridlock.routed, 0);
+  assert.ok(stranded.gridlock.excluded.some(entry => entry.category === 'OPEN_WEB_INTEL'), 'the exclusion stays on the record');
+  assert.match(routingGaps(stranded.gridlock)[0], /^GRIDLOCK routed no tool: no connected tool collects for what this mission asks/);
+  assert.equal(routingGaps(stranded.gridlock).some(gap => gap.includes('Open-source collection covers it')), false, 'no coverage is claimed when none collects');
+  // Nothing resolves: the exclusion stays on the record, and no tool, housekeeping or otherwise, is routed.
   const vague = await routeMission(intake('No news feeds please.'), [], memoryToolMap(table), 'test');
   assert.deepEqual(vague.gridlock.excluded.map(entry => entry.category), ['REALTIME_MONITORING']);
-  assert.equal(vague.rows.some(item => item.category === 'REALTIME_MONITORING'), false, 'with nothing resolved, the exclusion still holds');
-  assert.match(vague.gridlock.notes.join(' '), /stays available, except in the categories the text excluded \(REALTIME_MONITORING\)\./);
-  assert.ok(vague.rows.length > 0);
+  assert.deepEqual(vague.rows, [], 'a missing category authorizes no connected tool');
+  assert.equal(vague.gridlock.status, 'FAIL');
+  assert.equal(vague.gridlock.routed, 0);
+  assert.match(routingGaps(vague.gridlock)[0], /^GRIDLOCK routed no tool: it could not resolve what this mission should collect/);
+  // A category served only by a crawl-status check, with coverage served only by a credits check: still nothing to route.
+  const service = await routeMission(intake('Map the shell companies behind the Cyprus holding structure.'), [],
+    memoryToolMap([row('provider_firecrawl-mcp:firecrawl_check_crawl_status', 'CORPORATE_REGISTRY'), row('web:get_current_credits', 'OPEN_WEB_INTEL')]), 'test');
+  assert.deepEqual(service.rows, [], 'housekeeping tools are never routed on their own');
+  assert.equal(service.gridlock.status, 'FAIL');
+  // With nothing resolved, the Source Scope inputs the owner selected still route the tools that collect them, and only those.
+  const reddit = { ...row('reddit:search_posts', 'OPEN_WEB_INTEL'), sources: ['reddit' as const], reach: 'direct' as const };
+  const redditUsage = { ...row('reddit:get_usage', 'OPEN_WEB_INTEL'), sources: ['reddit' as const], reach: 'direct' as const };
+  const scoped = await routeMission({ ...intake('Please help with this.'), ui_source_scope: ['reddit'] }, [], memoryToolMap([...table, reddit, redditUsage]), 'test');
+  assert.deepEqual(scoped.rows.map(item => item.toolId), ['reddit:search_posts'], 'the selected input\'s collector, not its usage check or the rest of the map');
+  assert.equal(scoped.gridlock.status, 'FAIL');
+  assert.equal(scoped.gridlock.routed, 1);
+  assert.equal(routingGaps(scoped.gridlock).some(gap => gap.startsWith('GRIDLOCK routed no tool')), false);
   // A resolved category with only a planned server, covered by open-source collection: something usable is bound, so PARTIAL.
   const covered = await routeMission(intake('Crime stats near the base for force protection; skip the news feeds.'), [], memoryToolMap(table), 'test');
   assert.ok(covered.rows.some(item => item.category === 'OPEN_WEB_INTEL'), 'open-source collection covers the planned category');

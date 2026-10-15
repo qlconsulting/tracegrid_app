@@ -37,7 +37,8 @@ test('the planner receives only the tools GRIDLOCK finds by Abstract_MCP_Categor
   assert.equal(skipped.gridlock.categories.some(entry => entry.priority === 'coverage' && skipped.gridlock.excluded.some(item => item.category === entry.category)), false);
   const vague = await routeMission(intake('Please help with this.'), [], memoryToolMap(table), 'test');
   assert.equal(vague.gridlock.status, 'FAIL');
-  assert.equal(vague.rows.length, table.filter(item => item.renderable).length, 'with nothing resolved, the whole connected map stays available');
+  assert.deepEqual(vague.rows, [], 'with nothing resolved, no connected tool is routed');
+  assert.match(routingGaps(vague.gridlock)[0], /^GRIDLOCK routed no tool: it could not resolve what this mission should collect/);
 });
 
 test('a tool added, moved or deleted in the Mission Tool Map reaches the planner without a code change', async () => {

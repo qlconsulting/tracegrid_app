@@ -744,9 +744,10 @@ and a collector's fallback tool) comes from `routeMission` in `planner.ts`, one 
 3. A resolved category with no connected server becomes a plan gap, and open-source collection (the doctrine's covering
    discipline) is bound so collection can still proceed; the routing is then PARTIAL, not FAIL, because a usable tool is
    bound. When nothing resolves, or nothing usable is bound at all (a housekeeping tool such as "check crawl status"
-   collects nothing), every connected tool in the Mission Tool Map stays available, except those in a category the text
-   excluded, and the note names those categories. The tools of the Source Scope inputs the owner selected stay as well,
-   even in an excluded category, and the note says so.
+   collects nothing), GRIDLOCK routes no tool: a missing category authorizes no connected tool, since a routed tool runs
+   without exact-task approval. The routing stays FAIL, the text's exclusions stay on its record, and `routingGaps` tells
+   the owner that the mission has no usable collection tool. Only the tools that collect the Source Scope inputs the owner
+   selected are still routed, even in an excluded category; a housekeeping tool never is.
 4. The web collector's reader and fallback come from the rows' capability text ("Primary web collector", "the reader for a
    proxy or a page that is hard to navigate") and category, not from server names in code.
 
