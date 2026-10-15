@@ -48,12 +48,13 @@ const CANCEL_CHECK_MS = 30_000;
  */
 const RENEW_AFTER_MS = 10 * 60_000;
 
-export const SURFACE_OF: Record<DeliveryView['kind'], ReportSurface> = { 'information-domain': 'information-domain' };
+export const SURFACE_OF: Record<DeliveryView['kind'], ReportSurface> = { 'information-domain': 'information-domain', 'entity-search': 'entity-search' };
 /**
- * The kinds of delivery the owner-only daily cap applies to: the Information Domain cap, to Information Domain
- * Analysis only. Another kind of report added here is not counted against it; a cap of its own is the owner's to set.
+ * The kinds of delivery the owner-only daily cap applies to: the Information Domain cap to Information Domain
+ * Analysis, and the Entity Search cap to Entity Search — each its own daily pool (usage-limits.ts). Another kind of
+ * report added here is not counted against either; a cap of its own is the owner's to set.
  */
-const CAPPED: ReadonlySet<DeliveryView['kind']> = new Set(['information-domain']);
+const CAPPED: ReadonlySet<DeliveryView['kind']> = new Set(['information-domain', 'entity-search']);
 /** Runs a delivery's work as its owner and returns the report TraceGrid issued, ready to email. */
 export type DeliveryHandler = (spec: DeliverySpec, run: { signal: AbortSignal }) => Promise<EmailedReport>;
 export type DeliveryHandlers = Partial<Record<DeliveryView['kind'], DeliveryHandler>>;
@@ -99,9 +100,10 @@ async function lookup(id: string) {
   const { findEnabledListedUserById } = await import('@/lib/tracegrid/runtime/listed-user');
   return findEnabledListedUserById(id);
 }
-/** The daily cap as the runtime store applies it, loaded only when a delivery needs it. */
-async function runtimeCap(): Promise<UsageCap> {
+/** The daily cap as the runtime store applies it, loaded only when a delivery needs it. Each capped kind draws on its own daily pool. */
+async function runtimeCap(kind: DeliveryView['kind']): Promise<UsageCap> {
   const { durableStore } = await import('@/lib/tracegrid/runtime/bootstrap');
+  if (kind === 'entity-search') return { reserve: actor => durableStore.reserveEntitySearchRun(actor), settle: (reservation, outcome) => durableStore.settleEntitySearchRun(reservation, outcome) };
   return { reserve: actor => durableStore.reserveInformationDomainRun(actor), settle: (reservation, outcome) => durableStore.settleInformationDomainRun(reservation, outcome) };
 }
 /**
@@ -116,7 +118,7 @@ export function usageOutcome(state: DeliveryState): 'succeeded' | 'failed' {
 /** Settles a finished delivery's slot, best effort: a hold left unsettled stops counting once the store's TTL passes. */
 async function settleUsage(state: DeliveryState, deps: Dependencies) {
   if (!state.usage?.id || state.usage.exempt) return;
-  try { await (deps.usage ?? await runtimeCap()).settle(state.usage, usageOutcome(state)); }
+  try { await (deps.usage ?? await runtimeCap(state.kind)).settle(state.usage, usageOutcome(state)); }
   catch { console.error('[TraceGrid report delivery] A finished delivery\'s daily allowance was not settled; its hold lapses on its own.'); }
 }
 
@@ -294,7 +296,7 @@ export async function driveDelivery(id: string, handlers: DeliveryHandlers, deps
   // does not start; a store that does not answer puts it back in the queue untouched.
   const held = entry.value.usage;
   if (CAPPED.has(spec.kind) && (!held || held.exempt || !held.id || clock() - Date.parse(held.at) > RENEW_AFTER_MS)) {
-    const cap = deps.usage ?? await runtimeCap();
+    const cap = deps.usage ?? await runtimeCap(spec.kind);
     let released = false, refused: RuntimeFailure | null = null, usage: UsageHold | null = null;
     try {
       if (held?.id && !held.exempt) { await cap.settle(held, 'failed'); released = true; }

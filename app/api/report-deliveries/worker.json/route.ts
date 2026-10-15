@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { missionRunnerOrigin } from '@/lib/tracegrid/conductor/runner-auth';
 import { emailedAnalysis } from '@/lib/tracegrid/analyst/information-domain/delivery';
+import { emailedAnalysis as emailedEntitySearch } from '@/lib/tracegrid/analyst/entity-search/delivery';
 import { REPORT_DELIVERY_PATH, deliverySignature, verifiedDeliveryRequest } from '@/lib/tracegrid/report-delivery/runner-auth';
 import { driveDelivery, localDeliveries, planSweep, type DeliveryHandlers } from '@/lib/tracegrid/report-delivery/runner';
 import { DELIVERY_ID } from '@/lib/tracegrid/report-delivery/store';
@@ -17,7 +18,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 900;
 /** A drive answers within the scheduler's 15-minute slot: the run's 12 minutes (12:30 at most), then its email. */
 const DRIVE_WAIT_MS = 880_000;
-const HANDLERS: DeliveryHandlers = { 'information-domain': emailedAnalysis };
+const HANDLERS: DeliveryHandlers = { 'information-domain': emailedAnalysis, 'entity-search': emailedEntitySearch };
 const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('sweep'), scope: z.literal('local').optional() }).strict(),
   z.object({ action: z.literal('drive'), id: z.string().regex(DELIVERY_ID) }).strict(),

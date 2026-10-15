@@ -20,6 +20,8 @@ export type RuntimeState = {
   conductorRuns?: StoredRun[];
   /** Owner-only daily usage caps: reserved Information Domain runs. See `../governance/usage-limits`. */
   informationDomainRuns?: { id: string; subject: string; at: string; status: 'running' | 'succeeded' }[];
+  /** Owner-only daily usage caps: reserved Entity Search runs, a pool of its own. See `../governance/usage-limits`. */
+  entitySearchRuns?: { id: string; subject: string; at: string; status: 'running' | 'succeeded' }[];
   sourceRetrievals?: StoredSourceRetrieval[];
   intakeOperations?: StoredIntakeOperation[];
   workspaceAudits?: WorkspaceAudit[];

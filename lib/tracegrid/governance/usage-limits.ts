@@ -8,14 +8,15 @@ import type { Journal, RuntimeState } from '../runtime/persistence-types';
  * Owner-only daily usage caps.
  *
  * Repository owner Quintin approved these caps in writing on 2026-10-15: Information Domain
- * Analysis is limited to 5 runs per account per day, and mission executions to 3 per account per
- * day. TraceGrid administrators and non-production builds are exempt; failed executions do not
- * count. This module is governed by `tests/tracegrid-usage-limits-lock.test.ts` and
- * `docs/governance/usage-limits-lock.md`: only the owner may change these values, the exemptions,
+ * Analysis is limited to 5 runs per account per day, mission executions to 3 per account per day,
+ * and Entity Search to 5 runs per account per day in a pool of its own (separate from Information
+ * Domain, owner approval 2026-10-15). TraceGrid administrators and non-production builds are exempt;
+ * failed executions do not count. This module is governed by `tests/tracegrid-usage-limits-lock.test.ts`
+ * and `docs/governance/usage-limits-lock.md`: only the owner may change these values, the exemptions,
  * what counts, or how the caps are enforced. Do not add a flag, environment variable, override, or
  * code path that routes around them.
  */
-export const DAILY_USAGE_LIMITS = { informationDomain: 5, missionExecution: 3 } as const;
+export const DAILY_USAGE_LIMITS = { informationDomain: 5, missionExecution: 3, entitySearch: 5 } as const;
 
 /**
  * Mission run statuses that do not count against the daily cap. A mission that failed, was blocked
@@ -122,14 +123,65 @@ export function evaluateInformationDomainReservation(records: readonly Informati
   return { status: 'allow', record: { id, subject, at: new Date(now).toISOString(), status: 'running' } };
 }
 
+/**
+ * A reserved Entity Search run older than this is treated as abandoned (the process ended before it
+ * could settle) and no longer counts or is retained. It matches the Information Domain TTL: longer
+ * than the run ceiling plus report issuance, so a legitimately running search is never dropped.
+ */
+export const ENTITY_SEARCH_RESERVATION_TTL_MS = 30 * 60_000;
+
+/** A reserved Entity Search run held in the runtime journal. */
+export type EntitySearchRunRecord = { id: string; subject: string; at: string; status: 'running' | 'succeeded' };
+
+/** What the route holds after reserving an Entity Search slot; passed back to settle the run. */
+export type EntitySearchReservation = { id: string | null; exempt: boolean };
+
+/** The Entity Search runs that still count today: this account's succeeded runs and its fresh, still-running reservations. */
+export function entitySearchRunsUsedToday(records: readonly EntitySearchRunRecord[], subject: string, now: number): number {
+  const today = utcUsageDay(now);
+  return records.filter(record => {
+    if (record.subject !== subject || utcUsageDay(Date.parse(record.at)) !== today) return false;
+    if (record.status === 'succeeded') return true;
+    return record.status === 'running' && now - Date.parse(record.at) <= ENTITY_SEARCH_RESERVATION_TTL_MS;
+  }).length;
+}
+
+/** Drop Entity Search records that no longer count — earlier UTC days, and reservations abandoned past their TTL — so the journal does not grow without bound. */
+export function prunedEntitySearchRuns(records: readonly EntitySearchRunRecord[], now: number): EntitySearchRunRecord[] {
+  const today = utcUsageDay(now);
+  return records.filter(record => {
+    if (utcUsageDay(Date.parse(record.at)) !== today) return false;
+    if (record.status === 'running' && now - Date.parse(record.at) > ENTITY_SEARCH_RESERVATION_TTL_MS) return false;
+    return true;
+  });
+}
+
+export type EntitySearchReservationDecision =
+  | { status: 'allow'; record: EntitySearchRunRecord }
+  | { status: 'blocked'; used: number; message: string };
+
+/**
+ * Decide whether an account may reserve another Entity Search run. Pure: the caller supplies the current
+ * records, the account, the clock, and a fresh id. Exemptions are applied by the store before this is reached,
+ * so this is only the count-and-cap decision. Entity Search has its own daily pool, separate from Information Domain.
+ */
+export function evaluateEntitySearchReservation(records: readonly EntitySearchRunRecord[], subject: string, now: number, id: string): EntitySearchReservationDecision {
+  const used = entitySearchRunsUsedToday(records, subject, now);
+  if (used >= DAILY_USAGE_LIMITS.entitySearch) {
+    return { status: 'blocked', used, message: `Daily Entity Search limit reached. Each account may run ${DAILY_USAGE_LIMITS.entitySearch} searches per day; failed runs do not count. Your allowance resets at the next ${nextUtcResetLabel(now)}.` };
+  }
+  return { status: 'allow', record: { id, subject, at: new Date(now).toISOString(), status: 'running' } };
+}
+
 type UsageJournal = Pick<Journal, 'head'>;
 
 /**
- * The journal-backed store that enforces the Information Domain cap. Reserving a slot checks the
- * account's count under an atomic compare-and-set and records a `running` reservation; a successful
- * run is committed (`succeeded`, which keeps counting today); a failed run is released (removed, so
- * it never counts). Exempt actors reserve a no-op and settle to nothing. Mission executions are
- * capped separately at the route from existing conductor runs; they need no new storage here.
+ * The journal-backed store that enforces the Information Domain and Entity Search caps (separate daily
+ * pools). Reserving a slot checks the account's count under an atomic compare-and-set and records a
+ * `running` reservation; a successful run is committed (`succeeded`, which keeps counting today); a
+ * failed run is released (removed, so it never counts). Exempt actors reserve a no-op and settle to
+ * nothing. Mission executions are capped separately at the route from existing conductor runs; they
+ * need no new storage here.
  */
 export function createUsageLimitStore(journal: UsageJournal, atomic: AtomicStore, env: { NODE_ENV?: string } = process.env) {
   return {
@@ -164,6 +216,38 @@ export function createUsageLimitStore(journal: UsageJournal, atomic: AtomicStore
       const now = Date.now();
       const records = (await journal.head()).state.informationDomainRuns ?? [];
       return { used: informationDomainRunsUsedToday(records, actor.subject, now), limit: DAILY_USAGE_LIMITS.informationDomain, exempt };
+    },
+    async reserveEntitySearchRun(actor: Identity): Promise<EntitySearchReservation> {
+      if (isDailyUsageExempt(actor, env)) return { id: null, exempt: true };
+      const id = randomUUID();
+      await atomic('reserve-entity-search-run', (state: RuntimeState) => {
+        const now = Date.now();
+        const pruned = prunedEntitySearchRuns(state.entitySearchRuns ?? [], now);
+        const decision = evaluateEntitySearchReservation(pruned, actor.subject, now, id);
+        if (decision.status === 'blocked') throw new RuntimeFailure('rate_limited', decision.message, 429);
+        state.entitySearchRuns = [...pruned, decision.record];
+        return { value: undefined };
+      });
+      return { id, exempt: false };
+    },
+    async settleEntitySearchRun(reservation: EntitySearchReservation, outcome: 'succeeded' | 'failed'): Promise<void> {
+      if (!reservation || reservation.exempt || !reservation.id) return;
+      await atomic('settle-entity-search-run', (state: RuntimeState) => {
+        const records = state.entitySearchRuns ?? [];
+        const index = records.findIndex(record => record.id === reservation.id);
+        if (index < 0) return { value: undefined, changed: false };
+        const next = records.slice();
+        if (outcome === 'succeeded') next[index] = { ...next[index], status: 'succeeded' };
+        else next.splice(index, 1);
+        state.entitySearchRuns = next;
+        return { value: undefined };
+      });
+    },
+    async entitySearchDailyUsage(actor: Identity): Promise<{ used: number; limit: number; exempt: boolean }> {
+      const exempt = isDailyUsageExempt(actor, env);
+      const now = Date.now();
+      const records = (await journal.head()).state.entitySearchRuns ?? [];
+      return { used: entitySearchRunsUsedToday(records, actor.subject, now), limit: DAILY_USAGE_LIMITS.entitySearch, exempt };
     },
   };
 }
