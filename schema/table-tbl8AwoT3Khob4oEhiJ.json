@@ -1,37 +1,39 @@
 {
   "id": "tbl8AwoT3Khob4oEhiJ",
   "name": "DISARM Tactics",
+  "description": null,
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl8AwoT3Khob4oEhiJ\"",
   "fields": [
     {
       "id": "fldt6nhNcvjalf1Yb90",
       "name": "Tactic ID",
       "dbFieldName": "Tactic_ID",
-      "isPrimary": true,
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fld9EVfHyxgR5PlEqhz",
       "name": "Name",
       "dbFieldName": "Name",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fld1Y2LtUJFHsadvCyL",
       "name": "Phase",
       "dbFieldName": "Phase",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "JSON",
       "type": "link",
+      "description": null,
       "options": {
         "relationship": "manyOne",
         "foreignTableId": "tblSWYvCE9xRsGCawME",
@@ -40,41 +42,47 @@
         "fkHostTableName": "bsefETWqluitbiLBUXL.tbl8AwoT3Khob4oEhiJ",
         "selfKeyName": "__id",
         "foreignKeyName": "__fk_fld1Y2LtUJFHsadvCyL"
-      }
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldWv1PUEZIsrePcntu",
       "name": "Order",
       "dbFieldName": "Order",
-      "unique": false,
-      "cellValueType": "number",
-      "dbFieldType": "REAL",
       "type": "number",
+      "description": null,
       "options": {
         "formatting": {
           "type": "decimal",
           "precision": 2
         }
-      }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldkkNZahTfmMRLhO1S",
       "name": "Description",
       "dbFieldName": "Description",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "longText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldpUlPCPjBKva4t5Ed",
       "name": "Framework Version",
       "dbFieldName": "Framework_Version",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "JSON",
       "type": "link",
+      "description": null,
       "options": {
         "relationship": "manyOne",
         "foreignTableId": "tbljc94WfxKQW1NHjsp",
@@ -83,67 +91,51 @@
         "fkHostTableName": "bsefETWqluitbiLBUXL.tbl8AwoT3Khob4oEhiJ",
         "selfKeyName": "__id",
         "foreignKeyName": "__fk_fldpUlPCPjBKva4t5Ed"
-      }
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fld0wO1an7rAhg8QE4J",
       "name": "Source URL",
       "dbFieldName": "Source_URL",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldNtE7aULR2t9jiJjK",
       "name": "Import Key",
-      "description": "Version-scoped source identity; official external ID remains the primary field. Admin import only.",
       "dbFieldName": "Import_Key",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": "Version-scoped source identity; official external ID remains the primary field. Admin import only.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fld6dzcER9nffocmlWd",
       "name": "Baseline Status",
       "dbFieldName": "Baseline_Status",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleSelect",
-      "options": {
-        "choices": [
-          {
-            "id": "choYYrHNXwZ",
-            "name": "Active Baseline",
-            "color": "blueBright"
-          },
-          {
-            "id": "choAJ6LaMdQ",
-            "name": "Superseded",
-            "color": "greenBright"
-          },
-          {
-            "id": "choeU3CwVBg",
-            "name": "Staged",
-            "color": "orangeBright"
-          }
-        ]
-      },
-      "isComputed": true,
+      "description": null,
+      "options": [
+        "Active Baseline",
+        "Superseded",
+        "Staged"
+      ],
+      "cellValueType": "string",
       "isLookup": true,
-      "lookupOptions": {
-        "linkFieldId": "fldpUlPCPjBKva4t5Ed",
-        "lookupFieldId": "fldjgj1unDJxtdAqpM9",
-        "foreignTableId": "tbljc94WfxKQW1NHjsp",
-        "relationship": "manyOne",
-        "fkHostTableName": "bsefETWqluitbiLBUXL.tbl8AwoT3Khob4oEhiJ",
-        "selfKeyName": "__id",
-        "foreignKeyName": "__fk_fldpUlPCPjBKva4t5Ed"
-      }
+      "isComputed": true,
+      "isMultipleCellValue": false
     }
   ]
 }

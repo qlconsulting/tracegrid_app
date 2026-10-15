@@ -1,27 +1,27 @@
 {
   "id": "tblmSAwuJRigFwl8xws",
   "name": "TraceGrid Technique Mapping",
+  "description": null,
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblmSAwuJRigFwl8xws\"",
   "fields": [
     {
       "id": "fldMmP54uonhnVHfmO1",
       "name": "Mapping Key",
       "dbFieldName": "Mapping_Key",
-      "isPrimary": true,
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fld3QgF2s2ukEwpm2PS",
       "name": "DISARM Technique",
       "dbFieldName": "DISARM_Technique",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "JSON",
       "type": "link",
+      "description": null,
       "options": {
         "relationship": "manyOne",
         "foreignTableId": "tblWtYhhfm0IH8ctH7I",
@@ -30,16 +30,18 @@
         "fkHostTableName": "bsefETWqluitbiLBUXL.tblmSAwuJRigFwl8xws",
         "selfKeyName": "__id",
         "foreignKeyName": "__fk_fld3QgF2s2ukEwpm2PS"
-      }
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldO33sLtymOBboOQNb",
       "name": "ATT&CK Technique",
       "dbFieldName": "ATT_CK_Technique",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "JSON",
       "type": "link",
+      "description": null,
       "options": {
         "relationship": "manyOne",
         "foreignTableId": "tblxnMkmTceH94aBVYb",
@@ -48,221 +50,132 @@
         "fkHostTableName": "bsefETWqluitbiLBUXL.tblmSAwuJRigFwl8xws",
         "selfKeyName": "__id",
         "foreignKeyName": "__fk_fldO33sLtymOBboOQNb"
-      }
-    },
-    {
-      "id": "fld1NFSfvqA3NieBy1y",
-      "name": "Collectors",
-      "dbFieldName": "Collectors",
-      "unique": false,
+      },
       "cellValueType": "string",
-      "isMultipleCellValue": true,
-      "dbFieldType": "JSON",
-      "type": "multipleSelect",
-      "options": {
-        "choices": [
-          {
-            "id": "chot37Rd8jj",
-            "name": "a3 Browser Collector",
-            "color": "blueBright"
-          },
-          {
-            "id": "choqxriwDDj",
-            "name": "a4 Signal Monitor",
-            "color": "greenBright"
-          },
-          {
-            "id": "choS3ColoGb",
-            "name": "a5",
-            "color": "orangeBright"
-          },
-          {
-            "id": "cholpuFWJIi",
-            "name": "a7",
-            "color": "purpleBright"
-          }
-        ]
-      }
-    },
-    {
-      "id": "fldZD4177JUxwiCsHj4",
-      "name": "GRIDLOCK Categories",
-      "dbFieldName": "GRIDLOCK_Categories",
-      "unique": false,
-      "cellValueType": "string",
-      "isMultipleCellValue": true,
-      "dbFieldType": "JSON",
-      "type": "multipleSelect",
-      "options": {
-        "choices": [
-          {
-            "id": "chovtFkZZAB",
-            "name": "GEOPOLITICAL_RISK",
-            "color": "blueBright"
-          },
-          {
-            "id": "choJD8PStqe",
-            "name": "OPEN_WEB_INTEL",
-            "color": "greenBright"
-          },
-          {
-            "id": "choijLNUIk2",
-            "name": "REALTIME_MONITORING",
-            "color": "orangeBright"
-          },
-          {
-            "id": "choGotxrxFm",
-            "name": "CORPORATE_REGISTRY",
-            "color": "purpleBright"
-          },
-          {
-            "id": "choGkwEYylf",
-            "name": "PEOPLE_SOURCING",
-            "color": "cyanBright"
-          },
-          {
-            "id": "choX9tzH9fM",
-            "name": "POLICY_RESEARCH",
-            "color": "pinkBright"
-          },
-          {
-            "id": "choJbUycR0X",
-            "name": "BOOKS_WIKI",
-            "color": "yellowBright"
-          },
-          {
-            "id": "choT4szhdKI",
-            "name": "FINANCIAL_MARKETS",
-            "color": "redBright"
-          },
-          {
-            "id": "chooz4esyLO",
-            "name": "CRIME_PUBLIC_SAFETY",
-            "color": "tealBright"
-          },
-          {
-            "id": "cho9DzxQN1T",
-            "name": "INFORMATION_INTEGRITY",
-            "color": "gray"
-          },
-          {
-            "id": "chozCctB4EG",
-            "name": "MEDIA_EXTRACTION",
-            "color": "blue"
-          },
-          {
-            "id": "choHjd0hIR9",
-            "name": "REFERENCE_HOLDINGS",
-            "color": "green"
-          }
-        ]
-      }
-    },
-    {
-      "id": "fldJE5KJS1qbUTqujzm",
-      "name": "Report Sections",
-      "dbFieldName": "Report_Sections",
-      "unique": false,
-      "cellValueType": "string",
-      "isMultipleCellValue": true,
-      "dbFieldType": "JSON",
-      "type": "multipleSelect",
-      "options": {
-        "choices": [
-          {
-            "id": "chopvMBtNxS",
-            "name": "IDA Narratives",
-            "color": "blueBright"
-          },
-          {
-            "id": "choU4KhmtPD",
-            "name": "IDA Information Integrity",
-            "color": "greenBright"
-          },
-          {
-            "id": "cho2IytIntN",
-            "name": "IDA Audience Lines",
-            "color": "orangeBright"
-          },
-          {
-            "id": "choLJuOYvkg",
-            "name": "Entity Authenticity & Content Reliability",
-            "color": "purpleBright"
-          },
-          {
-            "id": "cho1lEM1K6z",
-            "name": "Entity Influence Exposure",
-            "color": "cyanBright"
-          }
-        ]
-      }
-    },
-    {
-      "id": "fldcUJEHPorh5s82GzK",
-      "name": "Curation Status",
-      "dbFieldName": "Curation_Status",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
-      "type": "singleSelect",
-      "options": {
-        "choices": [
-          {
-            "id": "choozwG783U",
-            "name": "Draft",
-            "color": "blueBright"
-          },
-          {
-            "id": "cho1eSXbUF3",
-            "name": "Reviewed",
-            "color": "greenBright"
-          },
-          {
-            "id": "choWQNoYvL8",
-            "name": "Approved",
-            "color": "orangeBright"
-          }
-        ]
-      }
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldhXUgqx1vNPR5nZyP",
       "name": "Curated By",
       "dbFieldName": "Curated_By",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "JSON",
       "type": "user",
+      "description": null,
       "options": {
         "isMultiple": false,
         "shouldNotify": true
-      }
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldWduDFO4lKQQDUjS3",
       "name": "Curated Date",
       "dbFieldName": "Curated_Date",
-      "unique": false,
-      "cellValueType": "dateTime",
-      "dbFieldType": "DATETIME",
       "type": "date",
+      "description": null,
       "options": {
         "formatting": {
           "date": "YYYY-MM-DD",
           "time": "None",
-          "timeZone": "UTC"
+          "timeZone": "utc"
         }
-      }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldmUl7JhXI2DYi79I0",
       "name": "Notes",
       "dbFieldName": "Notes",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "longText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1NFSfvqA3NieBy1y",
+      "name": "Collectors",
+      "dbFieldName": "Collectors",
+      "type": "multipleSelect",
+      "description": null,
+      "options": [
+        "a3 Browser Collector",
+        "a4 Signal Monitor",
+        "a5",
+        "a7"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldJE5KJS1qbUTqujzm",
+      "name": "Report Sections",
+      "dbFieldName": "Report_Sections",
+      "type": "multipleSelect",
+      "description": null,
+      "options": [
+        "IDA Narratives",
+        "IDA Information Integrity",
+        "IDA Audience Lines",
+        "Entity Authenticity & Content Reliability",
+        "Entity Influence Exposure"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldcUJEHPorh5s82GzK",
+      "name": "Curation Status",
+      "dbFieldName": "Curation_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Draft",
+        "Reviewed",
+        "Approved"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZD4177JUxwiCsHj4",
+      "name": "GRIDLOCK Categories",
+      "dbFieldName": "GRIDLOCK_Categories",
+      "type": "multipleSelect",
+      "description": null,
+      "options": [
+        "GEOPOLITICAL_RISK",
+        "OPEN_WEB_INTEL",
+        "REALTIME_MONITORING",
+        "CORPORATE_REGISTRY",
+        "PEOPLE_SOURCING",
+        "POLICY_RESEARCH",
+        "BOOKS_WIKI",
+        "FINANCIAL_MARKETS",
+        "CRIME_PUBLIC_SAFETY",
+        "INFORMATION_INTEGRITY",
+        "MEDIA_EXTRACTION",
+        "REFERENCE_HOLDINGS"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
     }
   ]
 }

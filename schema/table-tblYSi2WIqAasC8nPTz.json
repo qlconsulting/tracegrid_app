@@ -1,37 +1,39 @@
 {
   "id": "tblYSi2WIqAasC8nPTz",
   "name": "DISARM Countermeasures (Blue)",
+  "description": null,
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblYSi2WIqAasC8nPTz\"",
   "fields": [
     {
       "id": "fld1QmZnAibS6qr92eG",
       "name": "Counter ID",
       "dbFieldName": "Counter_ID",
-      "isPrimary": true,
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldaCYjlRitgWb4wNpo",
       "name": "Name",
       "dbFieldName": "Name",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldyVGGghhT1RSPKKop",
       "name": "Tactic / Phase",
       "dbFieldName": "Tactic_Phase",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "JSON",
       "type": "link",
+      "description": null,
       "options": {
         "relationship": "manyOne",
         "foreignTableId": "tbl8AwoT3Khob4oEhiJ",
@@ -40,27 +42,30 @@
         "fkHostTableName": "bsefETWqluitbiLBUXL.tblYSi2WIqAasC8nPTz",
         "selfKeyName": "__id",
         "foreignKeyName": "__fk_fldyVGGghhT1RSPKKop"
-      }
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldFnUwqpV0uLb5s4k3",
       "name": "Description",
       "dbFieldName": "Description",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "longText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fld4hWkOqv0rhJwmtWc",
       "name": "Counters Techniques",
       "dbFieldName": "Counters_Techniques",
-      "unique": false,
-      "cellValueType": "string",
-      "isMultipleCellValue": true,
-      "dbFieldType": "JSON",
       "type": "link",
+      "description": null,
       "options": {
         "relationship": "manyMany",
         "foreignTableId": "tblWtYhhfm0IH8ctH7I",
@@ -70,26 +75,30 @@
         "selfKeyName": "__fk_fldEyHBfF6CrpPSdvus",
         "foreignKeyName": "__fk_fld4hWkOqv0rhJwmtWc",
         "symmetricFieldId": "fldEyHBfF6CrpPSdvus"
-      }
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
     },
     {
       "id": "fldw3NZLcETpkxZAiFs",
       "name": "Defensive Reading Note",
       "dbFieldName": "Defensive_Reading_Note",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "longText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldMDFXbRq6q0mmtTaL",
       "name": "Framework Version",
       "dbFieldName": "Framework_Version",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "JSON",
       "type": "link",
+      "description": null,
       "options": {
         "relationship": "manyOne",
         "foreignTableId": "tbljc94WfxKQW1NHjsp",
@@ -98,126 +107,118 @@
         "fkHostTableName": "bsefETWqluitbiLBUXL.tblYSi2WIqAasC8nPTz",
         "selfKeyName": "__id",
         "foreignKeyName": "__fk_fldMDFXbRq6q0mmtTaL"
-      }
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldBlTNi52PfefWzP9G",
       "name": "Source URL",
       "dbFieldName": "Source_URL",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldfVXmCNdsm4tFyRz1",
       "name": "Analyst Summary",
       "dbFieldName": "Analyst_Summary",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "longText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldNWgeMEKPNNKuYEes",
       "name": "Source Technique References",
       "dbFieldName": "Source_Technique_References",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "longText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fld6Vw2d573R9kwBam6",
       "name": "Unresolved Technique IDs",
       "dbFieldName": "Unresolved_Technique_IDs",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "longText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldg35PIB8EEEydGjaY",
       "name": "Source Scope",
       "dbFieldName": "Source_Scope",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldibgvVwU6Sq9BZnHg",
       "name": "Summary Method",
       "dbFieldName": "Summary_Method",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldJg64C1TTgIpdITl5",
       "name": "Import Key",
-      "description": "Version-scoped source identity; official external ID remains the primary field. Admin import only.",
       "dbFieldName": "Import_Key",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleLineText",
-      "options": {}
+      "description": "Version-scoped source identity; official external ID remains the primary field. Admin import only.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     },
     {
       "id": "flddtHH4rZahO3YjI75",
       "name": "Baseline Status",
       "dbFieldName": "Baseline_Status",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "TEXT",
       "type": "singleSelect",
-      "options": {
-        "choices": [
-          {
-            "id": "choYYrHNXwZ",
-            "name": "Active Baseline",
-            "color": "blueBright"
-          },
-          {
-            "id": "choAJ6LaMdQ",
-            "name": "Superseded",
-            "color": "greenBright"
-          },
-          {
-            "id": "choeU3CwVBg",
-            "name": "Staged",
-            "color": "orangeBright"
-          }
-        ]
-      },
-      "isComputed": true,
+      "description": null,
+      "options": [
+        "Active Baseline",
+        "Superseded",
+        "Staged"
+      ],
+      "cellValueType": "string",
       "isLookup": true,
-      "lookupOptions": {
-        "linkFieldId": "fldMDFXbRq6q0mmtTaL",
-        "lookupFieldId": "fldjgj1unDJxtdAqpM9",
-        "foreignTableId": "tbljc94WfxKQW1NHjsp",
-        "relationship": "manyOne",
-        "fkHostTableName": "bsefETWqluitbiLBUXL.tblYSi2WIqAasC8nPTz",
-        "selfKeyName": "__id",
-        "foreignKeyName": "__fk_fldMDFXbRq6q0mmtTaL"
-      }
+      "isComputed": true,
+      "isMultipleCellValue": false
     },
     {
       "id": "fldunPu6RZdMkUlRITF",
       "name": "Phase",
       "dbFieldName": "Phase",
-      "unique": false,
-      "cellValueType": "string",
-      "dbFieldType": "JSON",
       "type": "link",
+      "description": null,
       "options": {
         "relationship": "manyOne",
         "foreignTableId": "tblSWYvCE9xRsGCawME",
@@ -226,7 +227,11 @@
         "fkHostTableName": "bsefETWqluitbiLBUXL.tblYSi2WIqAasC8nPTz",
         "selfKeyName": "__id",
         "foreignKeyName": "__fk_fldunPu6RZdMkUlRITF"
-      }
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }
