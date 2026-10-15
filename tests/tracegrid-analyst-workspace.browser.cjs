@@ -5,6 +5,15 @@ const { chromium } = require('/usr/local/lib/node_modules/playwright');
 const origin = process.env.PREVIEW_URL || 'http://127.0.0.1:3000';
 const outputs = process.env.ANALYST_OUTPUT_DIR || '/tmp/analyst-workspace';
 const live = process.env.ANALYST_LIVE_AI === '1';
+/** A one-page PDF standing in for the protected PDF a run issues. */
+const samplePdf = (() => {
+  const objects = ['<</Type /Catalog /Pages 2 0 R>>', '<</Type /Pages /Kids [3 0 R] /Count 1>>', '<</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]>>'];
+  let body = '%PDF-1.7\n'; const offsets = [];
+  objects.forEach((object, index) => { offsets.push(body.length); body += `${index + 1} 0 obj\n${object}\nendobj\n`; });
+  const xref = body.length;
+  body += `xref\n0 4\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size 4 /Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, 'latin1').toString('base64');
+})();
 
 (async () => {
   fs.mkdirSync(outputs, { recursive: true });
@@ -82,7 +91,7 @@ const live = process.env.ANALYST_LIVE_AI === '1';
     const fixtures = [
       { path: '/analyst/translator', label: 'Translator', fill: async () => page.getByLabel('Source text').fill('  El puerto reabrirá el 1 de octubre.\n'), button: 'Translate', region: 'Translation', result: { original: '  El puerto reabrirá el 1 de octubre.\n', translatedText: '  The port will reopen on October 1.\n', sourceLanguage: 'auto', detectedSourceLanguage: 'es', targetLanguage: 'en', provider: 'google-translate' } },
       { path: '/analyst/social-research', label: 'Social Research', fill: async () => page.getByLabel('Topic, account or keyword').fill('Aqaba port closure'), button: 'Search posts', region: 'Social posts', result: { posts: [{ platform: 'reddit', author: 'Public reporter', url: 'https://www.reddit.com/r/news/comments/verified/port', publishedAt: new Date().toISOString(), text: 'A public post about the port.', metrics: { likes: 10 } }], unavailablePlatforms: ['x'], notice: 'One page per supported platform; coverage is not exhaustive.' } },
-      { path: '/analyst/information-domain', label: 'Information Domain Analysis', fill: async () => { await page.getByLabel('Subject', { exact: true }).fill('Ukraine media environment'); await page.getByLabel('Country', { exact: true }).fill('Ukraine'); await page.getByLabel('Purpose and desired output').fill('Assess the media environment for partner engagement.'); await page.getByLabel('Languages').fill('Ukrainian, English'); }, button: 'Analyze', region: 'Information domain analysis', result: { subject: 'Ukraine media environment', bottomLine: [{ judgment: 'Sources report a public communications update.', confidence: 'low', rationale: 'One headline.', support: 'reporting', sourceUrls: ['https://news.example.org/article'] }], soWhat: 'Coverage is limited.', subEnvironments: [], narratives: [{ title: 'Communications', sponsor: 'Publisher', claim: 'Reported by the publisher.', themes: [], vehicles: [], targetAudiences: [], support: 'reporting', sourceUrls: ['https://news.example.org/article'] }], actors: [], channels: { reception: [{ factor: 'Trust in national media', effect: 'Expert context.', support: 'expert-context', sourceUrls: [] }], control: [], outlets: [], measures: [] }, audiences: [], indicators: [], recommendations: [], gaps: [], limitations: ['Full articles and sentiment were not assessed.'], sources: [{ id: 'S1', title: 'Public communications report', url: 'https://news.example.org/article', publisher: 'Public News', publishedAt: new Date().toISOString(), conduit: 'news-index', provider: 'google-news', edition: 'English' }], coverage: { editions: ['English', 'Ukrainian'], failedEditions: [], unsupportedLanguages: [], conduits: ['browser-collector', 'news-index'], calls: [{ conduit: 'browser-collector', provider: 'notte', operation: '/search', outcome: 'not-configured', returned: 0, kept: 0 }], notes: [] }, analysisModel: 'credit', agent: { scope: { level: 'country', focus: 'Ukraine', within: [], label: 'Country expert: Ukraine' }, generator: 'axiom-forge', model: 'credit', system: '[AGENT SYSTEM ARCHITECTURE]', doctrine: '[AGENT BEHAVIORAL DOCTRINE]', spec: '[AGENT SPECIFICATION SUMMARY]', notice: "Axiom Forge built this run's analyst. Country expert: Ukraine.", generatedAt: new Date().toISOString() }, pmesii: { countries: ['Ukraine'], cells: [{ country: 'Ukraine', variable: 'Information', factor: 'People', guideline: 'Journalists', assessment: '', status: 'unassessed', asOf: '', reviewed: '2026-10-01' }], notice: '36 cells loaded; saved assessments are context, not evidence.', readAt: new Date().toISOString() }, collectedAt: new Date().toISOString() } },
+      { path: '/analyst/information-domain', label: 'Information Domain Analysis', fill: async () => { await page.getByLabel('Subject', { exact: true }).fill('Ukraine media environment'); await page.getByLabel('Country', { exact: true }).fill('Ukraine'); await page.getByLabel('Purpose and desired output').fill('Assess the media environment for partner engagement.'); await page.getByLabel('Languages').fill('Ukrainian, English'); }, button: 'Analyze', region: 'Information domain analysis', result: { report: { base64: samplePdf, filename: 'ukraine-media-environment.pdf', documentId: 'TG-AAAA-BBBB-CCCC', title: 'Ukraine media environment', signed: true }, run: { rounds: [{ round: 1, high: 0, moderate: 0, low: 1, readRequested: 0, read: 0, unreadable: 0, searches: [], newSources: 0, analysisMs: 1000 }], stop: { reason: 'exhausted', detail: 'Every available and attainable source for the judgments below high confidence was read or searched.' }, verification: { enabled: true, entries: 1, corroborated: 1, contradicted: 0, unverified: 0, notChecked: 0 }, claims: { entries: 0, confirmed: 0, contradicted: 0, unconfirmed: 0, notChecked: 0 }, readInFull: 1, durationMs: 65000, ceilingMs: 900000 }, sources: 1, readInFull: 1, collectedAt: new Date().toISOString() } },
     ];
     for (const fixture of fixtures) {
       await open(fixture.path, fixture.label, fixture.label);
@@ -90,14 +99,25 @@ const live = process.env.ANALYST_LIVE_AI === '1';
       await page.route(`**/api${fixture.path}`, async route => {
         const input = route.request().postDataJSON();
         if (fixture.label === 'Translator') assert.equal(input.text, fixture.result.original);
-        if (fixture.label === 'Information Domain Analysis') { assert.equal(input.country, 'Ukraine'); assert.deepEqual(input.languages, ['Ukrainian', 'English']); assert.equal(input.actors.mode, 'discover'); }
+        if (fixture.label === 'Information Domain Analysis') {
+          assert.equal(input.country, 'Ukraine'); assert.deepEqual(input.languages, ['Ukrainian', 'English']); assert.equal(input.actors.mode, 'discover'); assert.equal(input.verifyExpertContext, true); assert.equal(input.includeImages, false, 'images are off unless the analyst turns them on');
+          return route.fulfill({ status: 200, contentType: 'application/x-ndjson; charset=utf-8', body: `${JSON.stringify({ type: 'progress', stage: 'collect', message: 'Collecting sources', elapsedMs: 0 })}\n${JSON.stringify({ type: 'result', result: fixture.result })}\n` });
+        }
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture.result) });
       });
       await fixture.fill(); await page.getByRole('button', { name: fixture.button, exact: true }).click();
       await page.getByRole('region', { name: fixture.region, exact: true }).waitFor();
       if (fixture.label === 'Translator') assert.match(await page.getByRole('region', { name: 'Translation', exact: true }).innerText(), /Original · es/i);
       if (fixture.label === 'Social Research') await page.getByText('Not searched: X.').waitFor();
-      if (fixture.label === 'Information Domain Analysis') { await page.getByText('Country expert: Ukraine · Built by Axiom Forge').waitFor(); await page.getByText('Expert context', { exact: true }).waitFor(); await page.getByText('[S1]').first().waitFor(); await page.getByText('Collector calls (1)').waitFor(); await page.getByText('Review country cells and source dates').click(); await page.getByText('No assessment recorded.').waitFor(); }
+      if (fixture.label === 'Information Domain Analysis') {
+        // The page shows the protected PDF the run issued, never the report's markup (TraceGrid Report Standard).
+        await page.getByText(/1 round · 1 source, 1 read in full/).waitFor(); await page.getByText(/Not saved to your workspace/).waitFor();
+        await page.locator('iframe[title="Ukraine media environment report"]').waitFor();
+        await page.getByText(/Document TG-AAAA-BBBB-CCCC · Certified by TraceGrid · Protected PDF/).waitFor();
+        assert(!(await page.content()).includes('Open-source assessment'), 'no report markup in the page');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF', exact: true }).click()]);
+        assert.equal(download.suggestedFilename(), 'ukraine-media-environment.pdf');
+      }
       await page.screenshot({ path: `${outputs}/analyst-${fixture.path.split('/').pop()}.png`, fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });
       assert(await page.locator('main').evaluate(element => element.scrollWidth <= element.clientWidth + 1));

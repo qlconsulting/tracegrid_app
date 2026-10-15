@@ -20,6 +20,23 @@ Status: connected to the auth-enabled database `777726_tracegrid_1`. The previou
 
 NoCodeBackend turned the two `job_id` columns into integer foreign keys to `api_jobs.id` on its own. The unique keys were added afterwards with `execute_sql`. Owner and workspace-session IDs are stored as SHA-256 digests.
 
+## Document fingerprints
+
+Every TraceGrid document is issued as a protected PDF, and its fingerprint is recorded here before the file is released (TraceGrid Report Standard, owner approval 2026-10-14; `lib/tracegrid/report-pdf.ts`). A document whose fingerprint cannot be recorded is not issued. The public `/verify` page reads the table by fingerprint. The table is created by the owner in the NoCodeBackend console, because the Data API cannot create tables; until it exists, no document is issued.
+
+| Column | Type | Content |
+| --- | --- | --- |
+| `id` | integer, auto-increment | Row ID |
+| `fingerprint` | string (64) | SHA-256 of the issued PDF, lowercase hex. Index it; make it unique if the console allows. |
+| `document_id` | string | The document ID printed in the document (`TG-XXXX-XXXX-XXXX`) |
+| `surface` | string | `mission-report`, `workspace-briefing`, `information-domain`, `intelligence-information-report`, `grid-media-review` or `writing-studio` |
+| `signed` | integer | 1 when certified with the TraceGrid signing certificate, else 0 |
+| `byte_length` | integer | Size of the issued PDF |
+| `issued_at` | datetime | When it was issued (UTC) |
+| `issued_by` | string (64) | SHA-256 digest of the issuing account, never the account itself |
+
+No document content is stored. A `report_fingerprints` table created before `issued_by` was added needs that column added in the console; until it has every column above, TraceGrid issues nothing and says which columns it needs. When the registry cannot be reached, issuing fails with "Try again shortly" and a run retries once.
+
 ## How TraceGrid uses it
 
 `lib/tracegrid/runtime/dispatch-coordination.ts` wraps the shared runtime adapters in `lib/tracegrid/runtime/bootstrap.ts`, so mission agents (through the Mission Conductor) and the runtime service's direct executions and administrator tests are covered. The conductor model client and the mission-question client also record their calls before sending them; that wiring is the 2026-10-02 entry in `docs/governance/mission-specification-lock.md`. Intake source retrieval uses the native scraper and makes no provider call. The wrapper acts inside `beforeDispatch`, after every existing permission, containment and approval check has passed. Shared HTTP transport also records each outbound request, including discovery and administrator checks; standalone analyst and Grid news reads use the same call gate. A missing coordinator refuses execution and connection tests. Platform-managed provider dispatch is disabled in the runtime.

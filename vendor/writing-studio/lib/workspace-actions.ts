@@ -10,6 +10,7 @@ import { finalizeAssistantResponse } from "@/vendor/writing-studio/lib/assistant
 import { assistantWebIntent } from "@/vendor/writing-studio/lib/assistant-web-intent";
 import { planSocialAssistant, retrieveSocialAssistantEvidence } from "@/vendor/writing-studio/lib/social-assistant-research";
 import { createAssistantPdf, type AssistantDocument } from "@/vendor/writing-studio/lib/assistant-documents";
+import { RuntimeFailure } from "@/lib/tracegrid/runtime/contracts";
 import { requestsPresentation } from "@/vendor/writing-studio/lib/presentation-intent";
 import { createAssistantPresentation, PresentationError } from "@/vendor/writing-studio/lib/assistant-presentations";
 import { requestsAlternatePresentation, submitAlternatePresentation } from "@/vendor/writing-studio/lib/autoscaled-presentations";
@@ -342,8 +343,11 @@ async function generalChatWithProfile(input: GeneralChatInput): Promise<GeneralC
     if (presentationMode && /\b(?:do not|don't|without|no)\s+(?:use\s+|using\s+)?external (?:tools|services|providers|apis)\b/i.test(question)) return { success: true, content: "Creating the PowerPoint uses an external slide renderer. Your restriction is respected; no presentation has been rendered and your document is unchanged." };
     if (!presentationMode && activeDocument && assistantWebIntent(question).pdf && /\b(?:export|download|save|as (?:a )?pdf|to pdf)\b/i.test(question)) {
       if (!activeDocument.report.content.trim()) return { success: true, content: "Add some document content before exporting a PDF." };
-      if (/\b(?:do not|don't|without|no)\s+(?:use\s+|using\s+)?external (?:tools|services|providers|apis)\b/i.test(question)) return { success: true, content: "Use Print or save PDF in the editor to export this version in your browser." };
-      const document = await createAssistantPdf([], activeDocument.report.content, userId, { allowPublicFallback: false, report: activeDocument.report });
+      if (/\b(?:do not|don't|without|no)\s+(?:use\s+|using\s+)?external (?:tools|services|providers|apis)\b/i.test(question)) return { success: true, content: "TraceGrid exports documents only as protected PDFs, printed on TraceGrid's own hosting (Cloudflare) and sent to no other service. Use Download protected PDF in the editor to export this version." };
+      let document: AssistantDocument;
+      // Issuing can be refused (the printer, the fingerprint record or the signing certificate); say why instead of failing the reply.
+      try { document = await createAssistantPdf([], activeDocument.report.content, userId, { allowPublicFallback: false, report: activeDocument.report }); }
+      catch (error) { return { success: true, content: error instanceof RuntimeFailure ? error.message : "The PDF could not be prepared. Try again shortly." }; }
       return { success: true, content: "The PDF contains the current document, including your latest edits.", document };
     }
     if (activeDocument && /^(?:(?:please|can you|could you|would you|go ahead and)\s+)*(?:send|remind)\b/i.test(question) && !/\b(?:original|connected version)\b/i.test(question)) return { success: true, content: "Your edits belong to this workspace copy. Export it to share your changes. To send the connected original instead, request that version explicitly and I’ll check readiness before preparing a confirmation." };

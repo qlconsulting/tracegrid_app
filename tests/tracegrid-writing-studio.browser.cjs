@@ -112,15 +112,16 @@ const origin = 'http://127.0.0.1:3000';
     assert.equal(await page.getByRole('switch', { name: 'Include pictures', exact: true }).isDisabled(), true, 'the initial generation locks picture choice');
     // Reports export as PDF only: the self-contained HTML download is retired.
     assert.equal(await page.getByRole('button', { name: 'Export self-contained HTML', exact: true }).count(), 0);
-    await page.evaluate(() => {
-      window.__studioPrintCount = 0;
-      window.print = () => { window.dispatchEvent(new Event('beforeprint')); window.__studioPrintCount++; window.dispatchEvent(new Event('afterprint')); };
-    });
-    await page.getByRole('button', { name: 'Print or save PDF', exact: true }).click();
-    await page.waitForFunction(() => window.__studioPrintCount === 1);
-    assert.equal(await dialog.isVisible(), true, 'printing restores the editor');
-    await page.pdf({ path: `${output}/report-export.pdf`, format: 'Letter', printBackground: true });
-    assert.equal(await dialog.isVisible(), true, 'native print events restore the editor');
+    // Exports are protected PDFs the server issues: the browser sends the content and saves the file it gets back.
+    let exportBody;
+    await page.route('**/api/reports/pdf', async route => { exportBody = route.request().postDataJSON(); return route.fulfill({ status: 200, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="report.pdf"', 'X-TraceGrid-Document': 'TG-TEST-0000-0002', 'X-TraceGrid-Signed': '0' }, body: '%PDF-1.7\n%%EOF\n' }); });
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download protected PDF', exact: true }).click();
+    assert.match((await download).suggestedFilename(), /\.pdf$/);
+    assert.equal(exportBody.kind, 'writing-studio');
+    assert.match(exportBody.report.content, /A revised assessment/);
+    assert.equal(await page.locator('[data-document-print-root]').count(), 0, 'no print document is built in the browser');
+    assert.equal(await dialog.isVisible(), true, 'exporting keeps the editor open');
     await page.getByRole('button', { name: 'Focus on document' }).click();
     assert.equal(await page.getByLabel('Document assistant', { exact: true }).isVisible(), false);
     await page.getByRole('button', { name: 'Exit document focus' }).click();

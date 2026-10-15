@@ -44,7 +44,7 @@ export async function createAssistantPdf(sources: GeneralChatScrapeSource[], pub
   if (!content.trim()) throw new Error("DOCUMENT_UNAVAILABLE");
   // All newly created PDFs use the exact export template. An alternate prose-to-PDF
   // tool cannot guarantee appearance/toggle fidelity, so it must not substitute output.
-  const bytes = await customJsPdf(content, sources, options.report);
+  const bytes = await customJsPdf(content, sources, userId, options.report);
   const asset = await archiveDocumentFile({ file: new File([new Uint8Array(bytes)], "executive-assistant.pdf", { type: "application/pdf" }), title: options.report?.title || "TraceGrid Assistant document", source: "TraceGrid Assistant PDF" });
   return { name: "executive-assistant.pdf", mimeType: "application/pdf", url: "", base64: Buffer.from(bytes).toString("base64"), assetSaved: asset.success };
 }

@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode, RefObject } from "react";
 import Image from "next/image";
 import { documentPictures, pictureMarkdown, picturesAreLocked, MAX_DOCUMENT_PICTURES } from "@/vendor/writing-studio/lib/document-pictures";
 import { pastedDocumentPicture } from "@/vendor/writing-studio/lib/document-picture-clipboard";
-import { DocumentPrintLayout, printDocumentExport } from "@/vendor/writing-studio/components/document-print-layout";
+import { composeReportPdf, saveReportPdf } from "@/lib/tracegrid/report-file";
 import { archiveBrowserReport, useArchiveReportOnOpen } from "@/vendor/writing-studio/lib/document-asset-client";
 import { DocumentBrandingControls } from "@/vendor/writing-studio/components/document-branding-controls";
 import { documentAppearance, documentCssVariables, type DocumentAppearance } from "@/vendor/writing-studio/lib/document-appearance";
@@ -334,8 +334,9 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
       return;
     }
     await archiveBrowserReport(preview, "writing");
-    try { await printDocumentExport(); }
-    catch { toast.error("The print document is not ready. Please try again."); }
+    // Exports leave TraceGrid as protected PDFs only: the server lays the document out, locks, certifies and fingerprints it.
+    try { saveReportPdf(await composeReportPdf({ kind: "writing-studio", report: preview })); }
+    catch (failure) { toast.error(failure instanceof Error ? failure.message : "The PDF could not be prepared. Please try again."); }
   }
 
   async function saveReport() {
@@ -376,7 +377,6 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
     finally { setSaving(false); }
   }
   return <Dialog open={open} onOpenChange={next => { void closeStudio(next); }}>
-    <DocumentPrintLayout report={preview} enabled={open} />
     <DialogContent data-governed-report-studio aria-describedby="governed-report-description" className={cn("!flex h-[calc(100dvh-24px)] w-[calc(100vw-24px)] max-w-none flex-col gap-0 overflow-hidden rounded-[6px] p-0 sm:max-w-none", chrome.dialog)}>
       <DialogTitle className="sr-only">Intelligence Information Report</DialogTitle>
       <DialogDescription id="governed-report-description" className="sr-only">Write, edit, preview, and export a private document with TraceGrid Assistant.</DialogDescription>
@@ -390,7 +390,7 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
           <label className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[5px] border px-2 text-[10px] font-semibold", chrome.toggle)}>White page<Switch size="sm" checked={whitePage} onCheckedChange={chooseWhitePage} aria-label="White page" className={cn("data-[state=checked]:bg-[#5b21b6]", chrome.switchOff)} /></label>
           {!focusMode && <div role="tablist" aria-label="Report view" className={cn("hidden h-9 overflow-hidden rounded-[5px] border md:flex", chrome.tabs)}>{viewModes.map((view) => <button key={view} type="button" role="tab" aria-selected={mode === view} onClick={() => setMode(view)} className={cn("min-w-[62px] px-2 text-[10px] font-semibold capitalize", chrome.tab, mode === view && "bg-[#5b21b6] text-white")}>{view}</button>)}</div>}
           <button type="button" onClick={() => setFocusMode((value) => !value)} aria-label={focusMode ? "Exit document focus" : "Focus on document"} title={focusMode ? "Exit document focus" : "Focus on document"} className={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)}>{focusMode ? <Minimize2 className="size-4" /> : <Expand className="size-4" />}</button>
-          <button type="button" onClick={printReport} aria-label="Print or save PDF" title="Print or save PDF" className={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)}><Printer className="size-4" /></button>
+          <button type="button" onClick={printReport} aria-label="Download protected PDF" title="Download protected PDF" className={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)}><Printer className="size-4" /></button>
           {onSave && <button type="button" onClick={saveReport} disabled={saving || !draft.title.trim() || invalidSources.length > 0} className="hidden h-9 shrink-0 items-center gap-2 rounded-[5px] bg-[#5b21b6] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#6d28d9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895] disabled:cursor-not-allowed disabled:bg-[#A5AFBA] sm:inline-flex"><Save className="size-3.5" />{saving ? "Saving" : saveLabel}</button>}
         </div>
       </header>

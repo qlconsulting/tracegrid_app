@@ -1,9 +1,9 @@
 import 'server-only';
-import { grantedBearer, runPublicPageInitial, search1ApiEnvAliases, SEARCH1_NEWS_OUTLETS, type InitialCall } from '@/lib/tracegrid/agents/public-page-initial';
+import { grantedBearer, invokePublicPageBaseTool, runPublicPageInitial, search1ApiEnvAliases, SEARCH1_NEWS_OUTLETS, type InitialCall } from '@/lib/tracegrid/agents/public-page-initial';
 import { runSignalMonitorBase, socialCrawlFeed, type SocialCrawlCall } from '@/lib/tracegrid/agents/signal-monitor-base';
 import { providerSecretAliases } from '@/lib/tracegrid/provider-catalog';
 import { withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
-import { expertScope, publicHttps, type Conduit, type ConduitCall, type InformationDomainRequest, type InformationSource } from './contract';
+import { expertScope, publicHttps, type Conduit, type ConduitCall, type InformationDomainRequest, type InformationSource, type Purpose } from './contract';
 import { matchesSource } from './sources';
 
 /** Mission base reads may run this long; the same budget bounds them here. */
@@ -11,8 +11,6 @@ export const COLLECTOR_BUDGET_MS = 60_000;
 /** SocialCrawl comes first in the Signal Monitor's order, but keeps room in the window for the keyword searches after it. */
 export const SOCIAL_CRAWL_BUDGET_MS = 30_000;
 const PER_CONDUIT = 15, PER_SEARCH = 4, SNIPPET = 600, BODY_LIMIT = 4_000_000;
-/** Facets that read what audiences and actors say on social platforms. Sentiment is not assessed, so it does not call them. */
-const SOCIAL_FACETS = new Set(['narratives', 'actors', 'audiences', 'information-integrity']);
 const SCRAPE_CREATORS = 'https://api.scrapecreators.com';
 type SearchPlatform = 'reddit' | 'youtube' | 'tiktok' | 'instagram' | 'linkedin';
 /** Scrape Creators base searches, in the order the Signal Monitor's base catalog lists them. */
@@ -25,7 +23,7 @@ const SCRAPE_SEARCHES: readonly { platform: SearchPlatform; path: string; list: 
 ];
 
 type Draft = Omit<InformationSource, 'id'>;
-type Item = Pick<Draft, 'url' | 'title' | 'publisher' | 'publishedAt' | 'snippet'>;
+type Item = Pick<Draft, 'url' | 'title' | 'publisher' | 'publishedAt' | 'snippet' | 'imageUrl'>;
 type Collected = { sources: Draft[]; calls: ConduitCall[]; notes: string[] };
 type CallResult = { call: ConduitCall; items: Draft[] };
 type Account = { handle: string; platform: string };
@@ -48,10 +46,13 @@ export function socialAccounts(request: InformationDomainRequest): { accounts: A
   return { accounts, skipped };
 }
 
-/** Which collection conduits this analysis needs. Web and news reporting always; social when a selected facet reads it or accounts are named. */
+/**
+ * Which collection conduits this analysis needs: web and news reporting, and the Signal Monitor, since social media,
+ * narratives and audiences are core areas of every run (owner direction, 2026-10-14) and need posts to count and cite.
+ */
 export function conduitsFor(request: InformationDomainRequest) {
   const { accounts, skipped } = socialAccounts(request);
-  return { browser: true, social: accounts.length > 0 || request.facets.some(facet => SOCIAL_FACETS.has(facet)), accounts, skipped };
+  return { browser: true, social: true, accounts, skipped };
 }
 
 const queryOf = (request: InformationDomainRequest) => {
@@ -86,6 +87,41 @@ export function dateOf(value: unknown): string | null {
   return Number.isFinite(time) && time > 0 && time <= 8.64e15 ? new Date(time).toISOString() : null;
 }
 
+const IMAGE_KEYS = ['image', 'imageUrl', 'image_url', 'thumbnail', 'thumbnailUrl', 'thumbnail_url', 'thumb', 'ogImage', 'og_image', 'media_url', 'mediaUrl', 'photo', 'photo_url', 'picture', 'cover', 'cover_url', 'preview_image'];
+/** Query keys of signed, expiring or credential-bearing media links: such a link is not kept, since it breaks or leaks. */
+const UNSTABLE_KEY = /^(?:key|auth|credential|sig|session|jwt|code|oe|oh|exp|expires|x-expires|x-amz-.*|x-goog-.*|se|sp|sv)$/i;
+/**
+ * A public, stable https image link a source carries, or nothing. Logos, icons, avatars and tracking pixels are not
+ * images of the subject. Images appear in a report only when the analyst turns them on.
+ */
+export function imageLink(value: unknown): string | undefined {
+  const raw = typeof value === 'string' ? value.trim().replace(/&amp;/g, '&') : text(object(value).url) || text(object(value).src);
+  if (!raw || raw.length > 2_048 || !publicHttps(raw)) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.hash || [...url.searchParams.keys()].some(key => UNSTABLE_KEY.test(key) || /signature|token|secret|password|api.?key|authorization|credential/i.test(key))) return undefined;
+    if (/(?:^|[/_.-])(?:logo|icon|favicon|sprite|avatar|pixel|tracking|spacer|blank|badge|emoji|placeholder|default)(?:[/_.-]|$)/i.test(url.pathname)) return undefined;
+    return url.toString();
+  } catch { return undefined; }
+}
+function imageOf(record: Record<string, unknown>): string | undefined {
+  for (const key of IMAGE_KEYS) {
+    const value = record[key];
+    const link = Array.isArray(value) ? value.map(imageLink).find(Boolean) : imageLink(value);
+    if (link) return link;
+  }
+  return undefined;
+}
+/** The first photograph in a page reader's raw answer (markdown or HTML), before it is reduced to text. */
+export function leadImage(raw: string): string | undefined {
+  const pattern = /<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*content=["']([^"']+)["']|!\[[^\]\n]{0,300}\]\(\s*([^)\s]+)|<img\b[^>]*\bsrc=["']([^"']+)["']/gi;
+  for (const match of raw.slice(0, 400_000).matchAll(pattern)) {
+    const link = imageLink(match[1] ?? match[2] ?? match[3]);
+    if (link && /\.(?:jpe?g|png|webp|avif)$/i.test(new URL(link).pathname)) return link;
+  }
+  return undefined;
+}
+
 /** Items with a public link anywhere in a provider answer, whatever its shape. The walk is bounded. */
 export function itemsFrom(value: unknown, fallbackPublisher = ''): Item[] {
   const found: Item[] = [];
@@ -101,7 +137,8 @@ export function itemsFrom(value: unknown, fallbackPublisher = ''): Item[] {
       try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { /* checked by publicHttps */ }
       const snippet = first(record, SNIPPET_KEYS);
       const publishedAt = DATE_KEYS.map(key => dateOf(record[key])).find(Boolean) ?? null;
-      found.push({ url, title: title.slice(0, 500), publisher: (first(record, PUBLISHER_KEYS) || fallbackPublisher || host).slice(0, 200), publishedAt, ...(snippet && snippet !== title ? { snippet: snippet.slice(0, SNIPPET) } : {}) });
+      const imageUrl = imageOf(record);
+      found.push({ url, title: title.slice(0, 500), publisher: (first(record, PUBLISHER_KEYS) || fallbackPublisher || host).slice(0, 200), publishedAt, ...(snippet && snippet !== title ? { snippet: snippet.slice(0, SNIPPET) } : {}), ...(imageUrl ? { imageUrl } : {}) });
       return;
     }
     for (const child of Object.values(record)) walk(child, depth + 1);
@@ -130,7 +167,7 @@ function postUrl(value: unknown, platform: SearchPlatform) {
  */
 export function scrapeItem(platform: SearchPlatform, raw: unknown): Item | undefined {
   const item = object(platform === 'tiktok' ? object(raw).aweme_info : raw);
-  let author = '', title = '', body = '', url: string | undefined, published: unknown;
+  let author = '', title = '', body = '', url: string | undefined, published: unknown, image: string | undefined;
   if (platform === 'reddit') {
     if (item.subreddit_type && item.subreddit_type !== 'public') return;
     const permalink = text(item.permalink), subreddit = text(item.subreddit);
@@ -138,8 +175,13 @@ export function scrapeItem(platform: SearchPlatform, raw: unknown): Item | undef
     url = postUrl(item.url, platform) || (/^\/r\/[^/]+\/comments\//.test(permalink) ? `https://www.reddit.com${permalink}` : undefined);
     published = item.created_at_iso || item.created_utc;
     if (!text(item.author)) author = '';
+    const previews = object(item.preview).images;
+    image = imageLink(Array.isArray(previews) ? object(object(previews[0]).source).url : undefined) ?? (/^https:\/\/(?:i\.redd\.it|i\.imgur\.com)\//.test(text(item.url_overridden_by_dest)) ? imageLink(item.url_overridden_by_dest) : undefined) ?? imageLink(item.thumbnail);
   } else if (platform === 'youtube') {
     author = text(object(item.channel).title) || text(object(item.channel).handle); title = text(item.title); body = text(item.description); url = postUrl(item.url, platform); published = item.publishedTime;
+    // A video's own thumbnail, at its stable public address.
+    const video = url ? (() => { const link = new URL(url); return link.searchParams.get('v') || /^\/shorts\/([^/]+)/.exec(link.pathname)?.[1] || (link.hostname === 'youtu.be' ? link.pathname.slice(1) : ''); })() : '';
+    if (video && /^[\w-]{6,20}$/.test(video)) image = `https://i.ytimg.com/vi/${video}/hqdefault.jpg`;
   } else if (platform === 'tiktok') {
     const owner = object(item.author);
     if (owner.secret === 1 || object(item.status).is_private === true) return;
@@ -155,7 +197,7 @@ export function scrapeItem(platform: SearchPlatform, raw: unknown): Item | undef
   if (!url || !author || !title || !publishedAt) return;
   const headline = title.split('\n')[0].slice(0, 300);
   const snippet = [title.length > headline.length ? title : '', body].filter(Boolean).join(' ').slice(0, SNIPPET);
-  return { url, title: headline, publisher: `${author.slice(0, 160)} (${platform})`, publishedAt, ...(snippet ? { snippet } : {}) };
+  return { url, title: headline, publisher: `${author.slice(0, 160)} (${platform})`, publishedAt, ...(snippet ? { snippet } : {}), ...(image ? { imageUrl: image } : {}) };
 }
 
 /** Keeps items inside the window (undated web results are kept and shown as undated) and applies the named and excluded sources. */
@@ -191,17 +233,23 @@ function initialOutcome(call: InitialCall, returned: number): ConduitCall['outco
   return returned ? 'collected' : 'empty';
 }
 
+/** The Browser Collector's provider grants, read from the server environment; a missing key is sent as no credential. */
+const browserAuthorization = () => ({ rtrvr: grantedBearer(providerSecretAliases('rtrvr-api')), notte: grantedBearer(providerSecretAliases('notte-mcp')), search1: grantedBearer(search1ApiEnvAliases()) });
+const siteFilters = (request: InformationDomainRequest) => {
+  const include = request.sources.mode === 'restricted' ? request.sources.include.map(domainOf) : [];
+  const exclude = request.sources.exclude.map(domainOf).filter((value): value is string => Boolean(value));
+  return { ...(include.length && include.length <= 10 && include.every(Boolean) ? { includeSites: include as string[] } : {}), ...(exclude.length ? { excludeSites: exclude.slice(0, 10) } : {}) };
+};
+
 /**
  * Browser Collector (a3) base reads for a news analysis, the same calls in the same order as a mission's news task:
  * Notte search, then Search1API news across its outlets. Every request is recorded in api_jobs before it is sent.
  */
 async function browserCollector(request: InformationDomainRequest, signal: AbortSignal): Promise<Collected> {
-  const include = request.sources.mode === 'restricted' ? request.sources.include.map(domainOf) : [];
-  const exclude = request.sources.exclude.map(domainOf).filter((value): value is string => Boolean(value));
   const result = await runPublicPageInitial({
     agentId: 'a3', role: 'worker', mcpToolIds: [], signal,
-    job: { kind: 'news', query: queryOf(request).slice(0, 500), maxResults: 10, ...(include.length && include.length <= 10 && include.every(Boolean) ? { includeSites: include as string[] } : {}), ...(exclude.length ? { excludeSites: exclude.slice(0, 10) } : {}) },
-    authorization: { rtrvr: grantedBearer(providerSecretAliases('rtrvr-api')), notte: grantedBearer(providerSecretAliases('notte-mcp')), search1: grantedBearer(search1ApiEnvAliases()) },
+    job: { kind: 'news', query: queryOf(request).slice(0, 500), maxResults: 10, ...siteFilters(request) },
+    authorization: browserAuthorization(),
   });
   let news = 0;
   const results: CallResult[] = result.calls.map(call => {
@@ -306,7 +354,120 @@ export async function collectFromConduits(request: InformationDomainRequest, sig
   };
   const [browser, social] = await Promise.all([
     settle(() => browserCollector(request, window), 'browser-collector', 'Browser Collector'),
-    need.social ? settle(() => signalMonitor(request, need.accounts, need.skipped, window), 'signal-monitor', 'Signal Monitor') : Promise.resolve<Collected>({ sources: [], calls: [], notes: ['Social platforms were not searched: no selected facet or named account needed them.'] }),
+    settle(() => signalMonitor(request, need.accounts, need.skipped, window), 'signal-monitor', 'Signal Monitor'),
   ]);
-  return { sources: [...browser.sources, ...social.sources], calls: [...browser.calls, ...social.calls], notes: [...browser.notes, ...social.notes], conduits: need.social ? ['browser-collector', 'signal-monitor'] : ['browser-collector'] };
+  return { sources: [...browser.sources, ...social.sources], calls: [...browser.calls, ...social.calls], notes: [...browser.notes, ...social.notes], conduits: ['browser-collector', 'signal-monitor'] };
+}
+
+/** Below this much text a page read is unreadable: paywalls, consent and bot walls, error pages. */
+export const MIN_ARTICLE_CHARS = 400;
+/** The share of an article the analyst reads; the rest is cut at a paragraph or sentence. More text, more verifiable detail. */
+export const ARTICLE_CHARS = 6_000;
+const WALL = /before you continue to google|enable javascript and cookies|verify you are (a )?human|are you a robot|access denied|subscribe (now )?to (continue|read)|sign in to continue|this content is not available in your (country|region)/i;
+
+/** Article text from a page reader's answer: rtrvr tab content, Notte markdown, or the longest text a Search1 crawl returned. */
+export function articleText(provider: string, kept: unknown, url: string): string {
+  const record = object(kept);
+  if (provider === 'rtrvr') {
+    const tabs = Array.isArray(record.tabs) ? record.tabs.map(object) : [];
+    const tab = tabs.find(item => typeof item.content === 'string' && item.url === url) ?? tabs.find(item => typeof item.content === 'string');
+    return tab ? String(tab.content) : '';
+  }
+  if (provider === 'notte') return typeof record.markdown === 'string' ? record.markdown : '';
+  let longest = '', visited = 0;
+  const walk = (node: unknown, depth: number) => {
+    if (!node || typeof node !== 'object' || depth > 6 || visited++ > 2_000) return;
+    for (const [key, value] of Object.entries(node)) {
+      if (typeof value === 'string' && /^(content|markdown|text|body|article)$/i.test(key) && value.length > longest.length) longest = value;
+      else walk(value, depth + 1);
+    }
+  };
+  walk(kept, 0);
+  return longest;
+}
+
+/**
+ * A line of article text rather than navigation: a heading, a sentence, a long run of text (scripts without spaces), or a
+ * short line that carries a figure ("Population: 7.3 million").
+ */
+const prose = (line: string) => /^#{1,6}\s/.test(line) || line.length >= 80 || line.split(/\s+/).length >= 6 || /[.!?…:;"”»。！？]$/.test(line) || /\d/.test(line) && line.split(/\s+/).length >= 3;
+
+/**
+ * Plain text for the analyst: no images, links, markup or navigation lines, whitespace collapsed, cut near ARTICLE_CHARS.
+ * Empty when too little text is left, or when a consent, bot or paywall notice leads a short page.
+ */
+export function cleanArticle(raw: string): string {
+  const text = raw
+    .replace(/!\[[^\]\n]{0,300}\]\([^)\n]*\)/g, ' ')
+    .replace(/\[([^\]\n]{0,300})\]\([^)\n]*\)/g, '$1')
+    .replace(/<[^>\n]{1,400}>/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[ \t\f\v\u00a0]+/g, ' ')
+    .split('\n').map(line => line.trim()).filter(line => !line || prose(line)).join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (text.length < MIN_ARTICLE_CHARS) return '';
+  if (text.length < 1_500 && WALL.test(text) || text.length < 2_500 && WALL.test(text.slice(0, 1_000))) return '';
+  if (text.length <= ARTICLE_CHARS) return text;
+  const cut = text.slice(0, ARTICLE_CHARS);
+  const end = Math.max(cut.lastIndexOf('\n'), cut.lastIndexOf('. '));
+  return `${cut.slice(0, end > ARTICLE_CHARS / 2 ? end + 1 : ARTICLE_CHARS).trim()} …`;
+}
+
+/** skipped: a reader after rtrvr was not tried because the time left was too short, so the page is not exhausted. */
+export type PageRead = { text: string | null; readBy: string | null; calls: ConduitCall[]; skipped?: boolean; imageUrl?: string };
+
+/**
+ * Reads one page in full through the Browser Collector's page path, in the mission's order: rtrvr, then Notte and the
+ * Search1API crawl when rtrvr did not collect. A page rtrvr returned without article text (a wall, an index page) goes
+ * on to the next reader. Every request is recorded in api_jobs before it is sent.
+ */
+export async function readPage(url: string, signal: AbortSignal, round: number, purpose: Purpose = 'reading', notAfter = Number.POSITIVE_INFINITY): Promise<PageRead> {
+  const read: PageRead = { text: null, readBy: null, calls: [] };
+  const take = (calls: InitialCall[]) => {
+    for (const call of calls) {
+      const raw = call.collected ? articleText(call.provider, call.kept, url) : '';
+      const text = raw ? cleanArticle(raw) : '';
+      if (text && !read.text) { read.text = text; read.readBy = call.provider; const image = leadImage(raw); if (image) read.imageUrl = image; }
+      read.calls.push({ conduit: 'browser-collector', provider: call.provider, operation: pathOf(call.url).replace(/^\/executions\/.*/, '/executions'), outcome: call.collected && !text ? 'empty' : initialOutcome(call, text ? 1 : 0), returned: text ? 1 : 0, kept: text && read.readBy === call.provider ? 1 : 0, purpose, round });
+    }
+  };
+  if (signal.aborted) return read;
+  const authorization = browserAuthorization();
+  const first = await runPublicPageInitial({ agentId: 'a3', role: 'worker', mcpToolIds: [], signal, job: { kind: 'page', urls: [url], extraction: { onlyTextContent: true } }, authorization });
+  take(first.calls);
+  // rtrvr answered with a page but no article: Notte, then the Search1 crawl, as the page path would for a missed page.
+  // These single calls take no abort signal, so one starts only when its full 45 seconds fit before notAfter.
+  const tried = new Set(first.calls.map(call => call.provider));
+  for (const name of ['notte-scrape', 'search1-crawl'] as const) {
+    if (read.text || tried.has(name === 'notte-scrape' ? 'notte' : 'search1api')) continue;
+    if (signal.aborted || Date.now() + 46_000 > notAfter) {
+      read.calls.push({ conduit: 'browser-collector', provider: name === 'notte-scrape' ? 'notte' : 'search1api', operation: name === 'notte-scrape' ? '/scrape' : '/crawl', outcome: 'not-sent', returned: 0, kept: 0, purpose, round });
+      read.skipped = true;
+      continue;
+    }
+    try { take((await invokePublicPageBaseTool(name, { job: { kind: 'page', urls: [url] }, authorization, role: 'worker' })).calls); }
+    catch { read.calls.push({ conduit: 'browser-collector', provider: name === 'notte-scrape' ? 'notte' : 'search1api', operation: name === 'notte-scrape' ? '/scrape' : '/crawl', outcome: 'failed', returned: 0, kept: 0, purpose, round }); }
+  }
+  return read;
+}
+
+/**
+ * One web search through the Browser Collector's search base reads (Notte search, then Search1API's Google search),
+ * filtered to the request's sources and, unless window is false, its time window. Results are taken in turn from each call.
+ */
+export async function searchWeb(request: InformationDomainRequest, query: string, signal: AbortSignal, round: number, purpose: Purpose, options: { window?: boolean; cap?: number } = {}): Promise<{ sources: Draft[]; calls: ConduitCall[]; filtered: number }> {
+  if (signal.aborted) return { sources: [], calls: [{ conduit: 'browser-collector', provider: 'notte', operation: '/search', outcome: 'not-sent', returned: 0, kept: 0, purpose, round }], filtered: 0 };
+  const result = await runPublicPageInitial({ agentId: 'a3', role: 'worker', mcpToolIds: [], signal, job: { kind: 'search', query: query.slice(0, 500), maxResults: 8, ...siteFilters(request) }, authorization: browserAuthorization() });
+  const allowed = (item: Item) => options.window === false ? admitted({ ...request, timeframeDays: 36_500 }, item) : admitted(request, item);
+  let filtered = 0;
+  const results: CallResult[] = result.calls.map(call => {
+    const provider = call.provider === 'search1api' ? 'search1api · Google' : call.provider;
+    const found = call.collected ? itemsFrom(call.kept) : [];
+    const items = found.filter(allowed).map(item => ({ ...item, conduit: 'browser-collector' as const, provider, purpose, round }));
+    filtered += found.length - items.length;
+    return { call: { conduit: 'browser-collector', provider, operation: pathOf(call.url), outcome: initialOutcome(call, items.length), returned: items.length, kept: 0, purpose, round }, items };
+  });
+  // filtered: results the provider returned that the sources or window the analyst set left out.
+  return { sources: merge(results, options.cap ?? 6), calls: results.map(item => item.call), filtered };
 }

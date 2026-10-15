@@ -1,79 +1,49 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { pdfDocument, printPdf } from '@/lib/tracegrid/print-pdf';
+import { useEffect, useState } from 'react';
+import { previewUrl, reportPdfFrom, requestReportPdf, saveReportPdf, type IssuedPdf, type ReportPdf } from '@/lib/tracegrid/report-file';
 
 /*
- * Viewer for a server-rendered TraceGrid Report Standard document. The markup arrives finished from
- * /api/reports/document and is shown in a closed shadow root, so page scripts and extensions cannot reach the
- * document tree through the host element, and app styles never mix with it. Copying a selection yields plain text.
- * Reports export in one format only: PDF, printed from the same markup. No HTML, Word or text file is handed out.
+ * Viewer for a TraceGrid Report Standard document. The server renders the report with the locked renderer and issues it
+ * as a protected PDF: printed by Cloudflare Browser Run, locked against editing (printing and copying text allowed),
+ * certified when the TraceGrid signing certificate is configured, and fingerprinted so anyone can verify it. The browser
+ * receives that PDF only, never the report's markup: the preview is the PDF itself and Download PDF saves the same file.
+ * Mission reports and the workspace briefing come from /api/reports/document; an analyst tool's run (Information Domain
+ * Analysis) hands over the PDF it issued with its result.
  */
 
-type ReportSource = { runId: string } | { workspace: true };
-type RenderedDocument = { html: string; filename: string; documentId: string; title: string };
-
-const roots = new WeakMap<Element, ShadowRoot>();
-
-function documentRoot(element: Element) {
-  const existing = roots.get(element);
-  if (existing) return existing;
-  const shadow = element.attachShadow({ mode: 'closed' });
-  const plainText = (event: Event) => {
-    const clipboard = (event as ClipboardEvent).clipboardData;
-    const selection = (shadow as ShadowRoot & { getSelection?: () => Selection | null }).getSelection?.() ?? document.getSelection();
-    event.preventDefault();
-    clipboard?.setData('text/plain', selection?.toString() ?? '');
-  };
-  shadow.addEventListener('copy', plainText);
-  shadow.addEventListener('cut', plainText);
-  shadow.addEventListener('dragstart', event => event.preventDefault());
-  shadow.addEventListener('click', event => {
-    const link = (event.target as Element | null)?.closest?.('a[href^="#"]');
-    if (!link) return;
-    event.preventDefault();
-    shadow.getElementById(link.getAttribute('href')?.slice(1) ?? '')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-  roots.set(element, shadow);
-  return shadow;
-}
+type ReportSource = { runId: string } | { workspace: true } | { pdf: IssuedPdf };
 
 export function ReportDocument({ source, revisionKey }: { source: ReportSource; revisionKey: string }) {
-  const host = useRef<HTMLDivElement>(null);
-  const [report, setReport] = useState<RenderedDocument | null>(null);
+  const [report, setReport] = useState<ReportPdf | null>(null);
+  const [url, setUrl] = useState('');
   const [error, setError] = useState('');
-  const [status, setStatus] = useState('');
-  const query = 'runId' in source ? `runId=${encodeURIComponent(source.runId)}` : 'source=workspace';
+  const issued = 'pdf' in source ? source.pdf : null;
+  const query = 'runId' in source ? `runId=${encodeURIComponent(source.runId)}` : 'workspace' in source ? 'source=workspace' : '';
 
   useEffect(() => {
-    const controller = new AbortController();
     setError('');
-    fetch(`/api/reports/document?${query}`, { cache: 'no-store', signal: controller.signal })
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error?.message ?? 'The report could not be prepared.');
-        if (!controller.signal.aborted) setReport(data as RenderedDocument);
-      })
+    setReport(null);
+    if (issued) { setReport(reportPdfFrom(issued)); return; }
+    const controller = new AbortController();
+    requestReportPdf(`/api/reports/document?${query}`, { signal: controller.signal })
+      .then(next => { if (!controller.signal.aborted) setReport(next); })
       .catch(failure => { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'The report could not be prepared.'); });
     return () => controller.abort();
-  }, [query, revisionKey]);
+  }, [query, revisionKey, issued]);
 
   useEffect(() => {
-    if (host.current && report) documentRoot(host.current).innerHTML = report.html;
+    if (!report) { setUrl(''); return; }
+    const preview = previewUrl(report);
+    setUrl(preview.url);
+    return preview.revoke;
   }, [report]);
-
-  function downloadPdf() {
-    if (!report) return;
-    printPdf(pdfDocument(report.html, report.filename), report.filename);
-    setStatus('Choose “Save as PDF” as the destination to download the report.');
-  }
 
   return <div className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center gap-3 font-sans">
-      <button type="button" onClick={downloadPdf} disabled={!report} className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs text-violet-200 disabled:opacity-50">Download PDF</button>
-      {report && <span className="text-xs text-slate-500">Document {report.documentId}</span>}
-      {status && <span role="status" className="text-xs text-slate-500">{status}</span>}
+      <button type="button" onClick={() => { if (report) saveReportPdf(report); }} disabled={!report} className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs text-violet-200 disabled:opacity-50">Download PDF</button>
+      {report && <span className="text-xs text-slate-500">Document {report.documentId}{report.signed ? ' · Certified by TraceGrid' : ''} · Protected PDF · <a href="/verify" target="_blank" rel="noopener noreferrer" className="underline">Verify a TraceGrid document</a></span>}
     </div>
     {error ? <p role="alert" className="text-sm text-amber-200">{error}</p> : !report && <p role="status" className="text-sm text-slate-400">Preparing the report…</p>}
-    <div ref={host} role="region" aria-label={report ? `${report.title} report` : 'Report'} className={report && !error ? 'min-w-0' : 'hidden'} />
+    {url && <iframe src={url} title={`${report?.title || 'TraceGrid'} report`} className="h-[85vh] min-h-[480px] w-full rounded-lg border border-slate-700 bg-white" />}
   </div>;
 }

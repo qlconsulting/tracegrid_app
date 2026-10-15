@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { GRID_FILE_LIMIT, gridMediaKind, gridUrl, type GridAsset, type GridKind, type GridAnalysis } from '@/lib/tracegrid/grid/contracts';
 import { gridAssetBlob, gridFrames, gridAudio } from '@/lib/tracegrid/grid/browser-media';
 import { readApiJson } from '@/lib/tracegrid/api-response';
-import { plainPdfDocument, printPdf } from '@/lib/tracegrid/print-pdf';
+import { composeReportPdf, saveReportPdf } from '@/lib/tracegrid/report-file';
 import { useGrid } from './GridProvider';
 import { gridButton, gridInput, gridPanel } from './GridNewsFeed';
 const config = { image: { title: 'Imagery', noun: 'image', plural: 'images', description: 'Inspect collected imagery, study visual details and record what you find.', accept: 'image/jpeg,image/png,image/webp,image/gif', formats: 'JPG, PNG, WebP, GIF', Icon: ImageIcon }, audio: { title: 'Audio Studio', noun: 'audio', plural: 'audio files', description: 'Listen closely. Transcribe recordings and review the language in context.', accept: 'audio/*', formats: 'MP3, WAV, M4A, OGG', Icon: AudioLines }, video: { title: 'Video Studio', noun: 'video', plural: 'videos', description: 'Review footage, inspect sampled frames and connect observations to the source.', accept: 'video/*', formats: 'MP4, WebM, MOV', Icon: Clapperboard } };
@@ -18,15 +18,17 @@ function pause(ms: number, signal: AbortSignal) {
     signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('aborted', 'AbortError')); }, { once: true });
   });
 }
-// Reviews leave the browser as PDF only.
-function exportReview(asset: GridAsset, notes: string, transcript: string) {
+// Reviews leave TraceGrid as protected PDFs only: the server lays them out, locks, certifies and fingerprints them.
+async function exportReview(asset: GridAsset, notes: string, transcript: string) {
   const filename = `${asset.title.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 70)}-review`;
-  printPdf(plainPdfDocument(asset.title, [
+  try {
+    saveReportPdf(await composeReportPdf({ kind: 'grid-media-review', title: asset.title, filename, blocks: [
     { text: `Source: ${asset.sourceUrl || asset.url || asset.fileName || 'Local upload'}\nMission: ${asset.missionName || 'Studio media'}\nCollected: ${asset.collectedAt}` },
     { label: 'Manual notes', text: notes || 'No notes.' },
     { label: 'Transcript (review for errors)', text: transcript || 'None supplied.' },
     { label: 'AI analysis', text: asset.analysis ? `${asset.analysis.basis}\nGenerated: ${asset.analysis.generatedAt}\n\n${asset.analysis.text}` : 'No analysis.' },
-  ], filename), filename);
+    ] }));
+  } catch (failure) { toast.error(failure instanceof Error ? failure.message : 'The review PDF could not be prepared.'); }
 }
 function StudioReview({ asset, onRemove }: { asset: GridAsset; onRemove: () => void }) {
   const grid = useGrid(), settings = config[asset.kind], saveAsset = grid.save;
@@ -107,7 +109,7 @@ function StudioReview({ asset, onRemove }: { asset: GridAsset; onRemove: () => v
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#252530] px-4 py-3"><span className="text-[10px] text-[#777789]">{metadata || 'Original source media'}</span>{asset.kind === 'image' ? <div className="flex items-center gap-3"><label className="flex items-center gap-2 text-[10px] text-[#8d8d9b]">Zoom<input aria-label="Image zoom" type="range" min="50" max="200" step="10" value={zoom} onChange={event => setZoom(Number(event.target.value))} className="w-20 accent-violet-400" /><span className="w-8">{zoom}%</span></label><button type="button" onClick={() => setRotation(value => value + 90)} aria-label="Rotate image" className="rounded p-1.5 text-[#8d8d9b] hover:bg-white/5"><RotateCw className="size-3.5" /></button><button type="button" onClick={() => { setZoom(100); setRotation(0); }} className="text-[10px] text-violet-300">Reset</button></div> : <label className="text-[10px] text-[#8d8d9b]">Playback <select aria-label="Playback speed" defaultValue="1" onChange={event => { if (media.current) media.current.playbackRate = Number(event.target.value); }} className="ml-2 rounded border border-[#30303a] bg-[#111118] p-1">{[0.5, 0.75, 1, 1.25, 1.5, 2].map(rate => <option key={rate} value={rate}>{rate}×</option>)}</select></label>}</div>
     </section>
     {asset.kind !== 'image' && (linkSummary || summaryPending) && <p role="status" className="text-xs leading-5 text-[#8d8d9b]">{summaryPending && !linkSummary ? 'Preparing a summary of this source link…' : linkSummary}{linkSummary && <span className="mt-1 block text-[10px] text-[#626272]">Derived summary · not a quotation from the source.</span>}</p>}
-    <div className="flex flex-wrap gap-2">{asset.sourceUrl && <a href={asset.sourceUrl} target="_blank" rel="noopener noreferrer" className={gridButton}><ExternalLink className="size-3.5" />Open source</a>}<button type="button" onClick={() => exportReview(asset, notes, transcript)} className={gridButton}><Download className="size-3.5" />Export review</button>{asset.origin !== 'mission' && <button type="button" disabled={Boolean(busy)} onClick={() => setConfirmRemove(true)} className={`${gridButton} ml-auto`}><Trash2 className="size-3.5" />Remove</button>}</div>
+    <div className="flex flex-wrap gap-2">{asset.sourceUrl && <a href={asset.sourceUrl} target="_blank" rel="noopener noreferrer" className={gridButton}><ExternalLink className="size-3.5" />Open source</a>}<button type="button" onClick={() => void exportReview(asset, notes, transcript)} className={gridButton}><Download className="size-3.5" />Export review</button>{asset.origin !== 'mission' && <button type="button" disabled={Boolean(busy)} onClick={() => setConfirmRemove(true)} className={`${gridButton} ml-auto`}><Trash2 className="size-3.5" />Remove</button>}</div>
     {confirmRemove && <div className={`${gridPanel} flex flex-wrap items-center gap-3 p-4 text-xs`} role="alert"><p className="flex-1">Remove this local media and its saved review?</p><button type="button" className={gridButton} onClick={() => setConfirmRemove(false)}>Keep media</button><button type="button" className={`${gridButton} text-rose-300`} onClick={() => { drafts.current = { notes: asset.notes || '', transcript: asset.transcript || '' }; onRemove(); }}>Remove media</button></div>}
     <section className={`${gridPanel} p-4`} aria-label="Media review">
       <div role="tablist" aria-label="Review sections" className="mb-4 flex gap-4 border-b border-[#252530]">{[{ id: 'notes', name: 'Manual review' }, ...(asset.kind === 'image' ? [] : [{ id: 'transcript', name: 'Transcript' }]), { id: 'analysis', name: 'AI analysis' }].map(tab => <button key={tab.id} role="tab" type="button" aria-selected={section === tab.id} onClick={() => setSection(tab.id)} className={`border-b-2 pb-3 text-xs ${section === tab.id ? 'border-violet-400 text-violet-200' : 'border-transparent text-[#777789]'}`}>{tab.name}</button>)}</div>

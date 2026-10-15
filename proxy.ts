@@ -20,6 +20,12 @@ const PUBLIC_PATHS = [
   "/auth/teable/callback",
   "/api/beacon",
 ];
+// Anyone holding a TraceGrid PDF can verify it (TraceGrid Report Standard, owner approval 2026-10-14). Exact paths
+// only, so nothing added later under a similar name becomes public by accident.
+const PUBLIC_EXACT_PATHS = new Set([
+  "/verify",
+  "/api/reports/verify",
+]);
 
 const AUTH_PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "")
   .split(",")
@@ -54,6 +60,7 @@ export async function proxy(request: NextRequest) {
   if (
     SIGNED_MACHINE_PATHS.has(pathname) ||
     PUBLIC_PATHS.some((p) => pathname.startsWith(p)) ||
+    PUBLIC_EXACT_PATHS.has(pathname) ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
     (pathname.includes(".") && !pathname.startsWith("/api/"))

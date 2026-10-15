@@ -41,7 +41,7 @@ Server actions accept up to 24 MB to preserve the source's bounded file-export w
 
 The source code for optional integrations is retained, but source-app grants and private renderer templates are not transferable credentials.
 
-- Native document editing, app-credit replies, document appearance, manual pictures, HTML export, browser PDF printing and journal archiving are wired to TraceGrid.
+- Native document editing, app-credit replies, document appearance, manual pictures, protected PDF export and journal archiving are wired to TraceGrid. A document leaves TraceGrid only as a PDF the server lays out, locks against editing, certifies and fingerprints, and the PDF says a TraceGrid user composed it (`docs/governance/report-standard-lock.md`).
 - Prompt improvement retains its original `PRETTY_PROMPT_API_KEY` requirement; that key is not currently granted to this app.
 - External document operations require the user's connected Document Workspace account and retain their explicit action confirmation. Copying source code does not authorize sending documents or messages.
 - PowerPoint rendering requires destination-approved `TRACEGRID_IIR_SLIDE_COVER_ID`, `TRACEGRID_IIR_SLIDE_COLUMNS_ID`, and `TRACEGRID_IIR_SLIDE_STEPS_ID`. The source account's three branded template IDs are preserved only in the original archive. The destination configuration gate remains closed until these are supplied.
@@ -63,7 +63,7 @@ node vendor/writing-studio/scripts/build-content-governance.mjs --check
 node tests/tracegrid-writing-studio.browser.cjs
 ```
 
-The browser regression uses a signed-in test context and intercepted server-action replies to avoid paid providers. It covers desktop and mobile layout, editing, appearance, normal replies, concurrent manual edits, pending revisions, close protection, picture locking, save, HTML export, native printing and reopening. The unit tests cover source parity, storage isolation, concurrent writes, missing/partial parts, lost responses, no-write-retry behavior, export safety and app-credit selection.
+The browser regression uses a signed-in test context and intercepted server-action replies to avoid paid providers. It covers desktop and mobile layout, editing, appearance, normal replies, concurrent manual edits, pending revisions, close protection, picture locking, save, protected PDF export (no HTML export) and reopening. The unit tests cover source parity, storage isolation, concurrent writes, missing/partial parts, lost responses, no-write-retry behavior, export safety and app-credit selection.
 
 A separate live check obtained a normal managed-model answer in 14.1 seconds without modifying the draft. A temporary report archive was read back from NoCodeBackend, including its actual HTML bytes; an owner-scoped tombstone then removed only that verification document from the visible saved list. No existing user report was removed.
 
