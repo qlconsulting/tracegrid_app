@@ -7,6 +7,7 @@ import { assertSameOriginBrowserRequest } from '@/lib/tracegrid/runtime/request-
 import { informationDomainRequestSchema, outcomeOf } from '@/lib/tracegrid/analyst/information-domain/contract';
 import { analyzeInformationDomain, assertInformationDomainConfigured } from '@/lib/tracegrid/analyst/information-domain/service';
 import { streamRun } from '@/lib/tracegrid/analyst/information-domain/stream';
+import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,8 +32,20 @@ export const POST = withIdentityScope(async (request: Request) => {
     if (body.length > 16_000) throw new RuntimeFailure('invalid_arguments', 'This request is too large.', 413);
     const input = informationDomainRequestSchema.parse(JSON.parse(body));
     await assertInformationDomainConfigured(input);
+    // Owner-only daily cap: reserve a slot before the run starts. Over the cap this throws rate_limited (429),
+    // answered as JSON below; a failed run is released so it never counts. Admins and non-production builds are exempt.
+    const reservation = await durableStore.reserveInformationDomainRun(actor);
     // The page receives the issued, protected PDF and how the run went; the report's content travels only inside that PDF.
-    return new Response(streamRun((emit, signal) => analyzeInformationDomain(input, { emit, signal, issuedBy: actor.subject }).then(outcomeOf), failureOf, { signal: request.signal }), { headers: streamHeaders });
+    return new Response(streamRun(async (emit, signal) => {
+      try {
+        const outcome = await analyzeInformationDomain(input, { emit, signal, issuedBy: actor.subject }).then(outcomeOf);
+        await durableStore.settleInformationDomainRun(reservation, 'succeeded');
+        return outcome;
+      } catch (error) {
+        await durableStore.settleInformationDomainRun(reservation, 'failed');
+        throw error;
+      }
+    }, failureOf, { signal: request.signal }), { headers: streamHeaders });
   } catch (error) {
     if (error instanceof RuntimeFailure) return Response.json({ error: { code: error.code, message: error.message } }, { status: error.status, headers });
     if (error instanceof ZodError || error instanceof SyntaxError) return Response.json({ error: { code: 'invalid_arguments', message: error instanceof ZodError ? error.issues[0]?.message ?? 'Check the request fields.' : 'Enter a valid request.' } }, { status: 400, headers });

@@ -67,6 +67,7 @@ function enforceGovernanceLocks() {
     'tests/tracegrid-report-standard-lock.test.ts',
     'tests/tracegrid-prompt-hardening-lock.test.ts',
     'tests/tracegrid-output-leak-guard.test.ts',
+    'tests/tracegrid-usage-limits-lock.test.ts',
   ];
   const result = spawnSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', '--test', '--test-concurrency=1', ...lockTests], {
     cwd: root,

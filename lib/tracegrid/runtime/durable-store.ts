@@ -28,6 +28,7 @@ import { archiveWorkspace, assertWorkspaceRevision, cleanWorkspace } from './lif
 import { reviewedEvidence } from './evidence-governance';
 import { agentHandoff } from './agent-handoff';
 import { executionGuidance } from '../governance/execution';
+import { createUsageLimitStore } from '../governance/usage-limits';
 
 import { assertConductorCognitive, createConductorStore, projectedRun, runConfiguration, validGrant } from '../conductor/store';
 import { terminal } from '../conductor/contracts';
@@ -427,5 +428,5 @@ export function createDurableStore(journal: Journal, learning?: LearningReposito
     async agentConfigurations(actor: Identity) { requireAdministrator(actor); return (await journal.head()).state.agents.map(({ id, configuration }) => ({ id, configuration })); },
     /** Server-side read for a signed-in account's own intake and planning. The configuration API keeps using agentConfigurations. */
     async missionAgentConfigurations(actor: Identity) { requireAccount(actor); return (await journal.head()).state.agents.map(({ id, configuration }) => ({ id, configuration })); },
-  }, createConductorLearningStore(journal,atomic,learningStorage,(subject,missionId)=>flushLearning({missionId,subject},true)), createConductorStore(journal,atomic), createSourceStore(journal,atomic), createIntakeStore(journal,atomic));
+  }, createConductorLearningStore(journal,atomic,learningStorage,(subject,missionId)=>flushLearning({missionId,subject},true)), createConductorStore(journal,atomic), createSourceStore(journal,atomic), createIntakeStore(journal,atomic), createUsageLimitStore(journal,atomic));
 }
