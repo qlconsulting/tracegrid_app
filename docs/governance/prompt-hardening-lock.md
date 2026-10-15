@@ -8,6 +8,7 @@ These files are hash-locked by `tests/tracegrid-prompt-hardening-lock.test.ts`. 
 
 - `lib/tracegrid/governance/output-leak-guard.ts`: the server-only check that withholds output which repeats the locked Mission Conductor foundation.
 - `tests/tracegrid-output-leak-guard.test.ts`: the proof, including the case that legitimate analysis is not redacted.
+- `scripts/publish-cloudflare-pages.mjs`: the deploy gate. It runs the governance lock tests and `pnpm test:prompt-hardening-lock` before `wrangler deploy`, and exits 1 if any fail.
 
 ## What the guard requires
 
@@ -28,5 +29,7 @@ These files are hash-locked by `tests/tracegrid-prompt-hardening-lock.test.ts`. 
 3. In the same commit, update the governed files, their SHA-256 values in `tests/tracegrid-prompt-hardening-lock.test.ts`, and the ledger below.
 
 ## Approval ledger
+
+- 2026-10-14. Quintin — in-session approval, 14 Oct 2026. The Cloudflare publish script runs the governance lock tests and `pnpm test:prompt-hardening-lock` before `wrangler deploy`, and does not publish the Worker when any of them fail. This is the compensating control while GitHub branch protection is unavailable on the private plan. The guard's behavior is unchanged. Files: `scripts/publish-cloudflare-pages.mjs`, `package.json`, this lock document, and the hashes in `tests/tracegrid-prompt-hardening-lock.test.ts`.
 
 - 2026-10-14. Quintin directed Cursor to apply Code 01 from `claude/code-01-output-leak-guard.md`: withhold model output that reproduces the locked Mission Conductor foundation. `lib/tracegrid/ai.ts` checks every successful intake, plan, and briefing result. `lib/tracegrid/conductor/question-client.ts` replaces the 80-character scan with the same check. Legitimate analysis that does not repeat the foundation is unchanged. No intake gate, tool authority, specification choice, model, or provider changed. This entry creates the lock over the two files above.

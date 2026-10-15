@@ -149,6 +149,7 @@
 /tests/tracegrid-report-standard-lock.test.ts @qlconsulting
 
 /lib/tracegrid/governance/output-leak-guard.ts @qlconsulting
+/scripts/publish-cloudflare-pages.mjs @qlconsulting
 /tests/tracegrid-output-leak-guard.test.ts @qlconsulting
 /tests/tracegrid-prompt-hardening-lock.test.ts @qlconsulting
 

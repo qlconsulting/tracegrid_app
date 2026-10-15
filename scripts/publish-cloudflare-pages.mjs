@@ -46,6 +46,36 @@ function inlineMiddlewareManifest() {
 
 inlineMiddlewareManifest();
 
+// A lock failure stops publication. GitHub branch protection is unavailable on this private plan, so this is the gate that keeps an unlocked commit off the Worker.
+function enforceGovernanceLocks() {
+  console.log('Running governance lock tests and pnpm test:prompt-hardening-lock before Worker publish.');
+  const lockTests = [
+    'tests/tracegrid-axiom-optimize-lock.test.ts',
+    'tests/tracegrid-command-tool-authority-lock.test.ts',
+    'tests/tracegrid-intake-gates-lock.test.ts',
+    'tests/tracegrid-gridicon-lock.test.ts',
+    'tests/tracegrid-mission-tool-containment-lock.test.ts',
+    'tests/tracegrid-split-ops-lock.test.ts',
+    'tests/tracegrid-intake-context-lock.test.ts',
+    'tests/tracegrid-intake-ingestion-lock.test.ts',
+    'tests/tracegrid-mission-specification-lock.test.ts',
+    'tests/tracegrid-report-standard-lock.test.ts',
+    'tests/tracegrid-prompt-hardening-lock.test.ts',
+    'tests/tracegrid-output-leak-guard.test.ts',
+  ];
+  const result = spawnSync(process.execPath, ['--conditions=react-server', '--import', 'tsx', '--test', '--test-concurrency=1', ...lockTests], {
+    cwd: root,
+    stdio: 'inherit',
+    env: process.env,
+  });
+  if (result.status !== 0) {
+    console.error('Governance lock tests failed. The Worker was not published.');
+    process.exit(1);
+  }
+}
+
+enforceGovernanceLocks();
+
 // Pages injects the token. Local builds can use the same API key name.
 if (!process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_API_KEY) {
   process.env.CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_KEY;

@@ -13,7 +13,8 @@ const POLICY = 'docs/governance/prompt-hardening-lock.md';
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/governance/output-leak-guard.ts': '72f86ef5cdf74cea8487ef7535922c3afc83df03954bfce89d13d6930d2118d0',
   'tests/tracegrid-output-leak-guard.test.ts': 'c38ef8edd2f78a3b8d1e0ab052db819950bf1b21286573b7e84d06204a22be73',
-  'docs/governance/prompt-hardening-lock.md': 'cc5cacd566b50b4c4ff163a012e6649ac85816b606224c9fcb508d2f5b2f3d6d',
+  'docs/governance/prompt-hardening-lock.md': '26cef7b88b8cce31f26d037882a9b2f0dc0d86379c64e70610058d805d87ca39',
+  'scripts/publish-cloudflare-pages.mjs': '462e89bd38cab4160128e6ab7e5435cf999ea9594b9b6af6157b66aa19fe9a36',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
@@ -37,7 +38,14 @@ test('the leak-guard is called on intake generation and mission answers', () => 
 test('the lock document records the owner approval and the agent rules name it', () => {
   const policy = read(POLICY);
   assert.match(policy, /\*\*Only repository owner Quintin can approve a change to this guard\.\*\*/);
-  assert.match(policy, /## Approval ledger\n\n- 2026-10-14\. Quintin directed Cursor to apply Code 01/);
+  assert.match(policy, /Quintin directed Cursor to apply Code 01/);
+  assert.match(policy, /Quintin — in-session approval, 14 Oct 2026/);
+  const publish = read('scripts/publish-cloudflare-pages.mjs');
+  const gate = publish.indexOf('enforceGovernanceLocks()');
+  const deploy = publish.indexOf("[wrangler, 'deploy'");
+  assert(gate > 0 && deploy > gate, 'the lock gate runs before wrangler deploy');
+  assert.match(publish, /process\.exit\(1\)/);
+  assert.match(publish, /test:prompt-hardening-lock/);
   assert.match(read('.cursor/rules/owner-governance-locks.mdc'), /prompt-hardening-lock\.test\.ts/);
   assert.match(read('.github/workflows/governance-locks.yml'), /tests\/tracegrid-prompt-hardening-lock\.test\.ts/);
   assert.match(read('.github/workflows/governance-locks.yml'), /tests\/tracegrid-output-leak-guard\.test\.ts/);
