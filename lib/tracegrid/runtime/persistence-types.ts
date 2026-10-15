@@ -18,6 +18,8 @@ export type RuntimeState = {
   baseCalls?: BaseCall[];
   agentHandoffs?: import('./agent-handoff').AgentHandoff[];
   conductorRuns?: StoredRun[];
+  /** Owner-only daily usage caps: reserved Information Domain runs. See `../governance/usage-limits`. */
+  informationDomainRuns?: { id: string; subject: string; at: string; status: 'running' | 'succeeded' }[];
   sourceRetrievals?: StoredSourceRetrieval[];
   intakeOperations?: StoredIntakeOperation[];
   workspaceAudits?: WorkspaceAudit[];

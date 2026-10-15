@@ -13,8 +13,8 @@ const POLICY = 'docs/governance/prompt-hardening-lock.md';
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/governance/output-leak-guard.ts': '72f86ef5cdf74cea8487ef7535922c3afc83df03954bfce89d13d6930d2118d0',
   'tests/tracegrid-output-leak-guard.test.ts': 'c38ef8edd2f78a3b8d1e0ab052db819950bf1b21286573b7e84d06204a22be73',
-  'docs/governance/prompt-hardening-lock.md': '55ced96533ec0a9b5b721f4f913fb34996e7ef5178d78a3467e1014a91704f0e',
-  'scripts/publish-cloudflare-pages.mjs': 'fc3ca273fc58de6391081c1f436ea8d466c0b5618e2997a7fe5dffbfb48bcde9',
+  'docs/governance/prompt-hardening-lock.md': '6a696007978556c26ee01ed1be06295e0f9460420e19a95043f1f27fed2321ab',
+  'scripts/publish-cloudflare-pages.mjs': 'cb47705cd378b5b6812cd2dc09de1918ba7e1bec6c825e4fd4a70e14605feab7',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');

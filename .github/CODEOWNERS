@@ -10,6 +10,12 @@
 /lib/tracegrid/governance/command-tool-authority.ts @qlconsulting
 /tests/tracegrid-command-tool-authority-lock.test.ts @qlconsulting
 
+/lib/tracegrid/governance/usage-limits.ts @qlconsulting
+/tests/tracegrid-usage-limits-lock.test.ts @qlconsulting
+
+/lib/tracegrid/governance/usage-limits.ts @qlconsulting
+/tests/tracegrid-usage-limits-lock.test.ts @qlconsulting
+
 /lib/tracegrid/intake/coherence.ts @qlconsulting
 /lib/tracegrid/intake/unsupported-claims.ts @qlconsulting
 /lib/tracegrid/intake/intake-gates.ts @qlconsulting

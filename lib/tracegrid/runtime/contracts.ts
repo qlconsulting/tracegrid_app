@@ -2,7 +2,7 @@ import type { ConductorRun } from '../conductor/contracts';
 import type { EvidenceGovernance } from '../source-governance';
 import type { Methodology, MethodRevision, LearningReview, CognitiveRun } from './learning';
 export type JsonObject = Record<string, unknown>;
-export type FailureCode = "authentication_required" | "storage_unavailable" | "permission_denied" | "not_configured" | "connection_disabled" | "destination_blocked" | "unsupported_transport" | "tool_unavailable" | "invalid_arguments" | "unavailable" | "timeout" | "provider_error" | "mcp_error" | "task_busy" | "approval_required" | "audit_unavailable" | "learning_unavailable" | "learning_conflict";
+export type FailureCode = "authentication_required" | "storage_unavailable" | "permission_denied" | "not_configured" | "connection_disabled" | "destination_blocked" | "unsupported_transport" | "tool_unavailable" | "invalid_arguments" | "unavailable" | "timeout" | "provider_error" | "mcp_error" | "task_busy" | "rate_limited" | "approval_required" | "audit_unavailable" | "learning_unavailable" | "learning_conflict";
 export class RuntimeFailure extends Error {
   /** Storage gave no answer (nothing answered, rate limiting or a server error), even after its client's retries, rather than refusing the request. */
   unanswered?: boolean;
