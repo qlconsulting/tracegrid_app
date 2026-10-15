@@ -1,0 +1,72 @@
+{
+  "id": "tblMD41i9RNhNFuIi9o",
+  "name": "Doctrinal Country Index",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblMD41i9RNhNFuIi9o\"",
+  "fields": [
+    {
+      "id": "fldbYtosEFLn81eM12M",
+      "name": "Country / Territory",
+      "dbFieldName": "Country_Territory",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYW2tjKQq2tHrinbG",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldP0240zOPXcPLHGGI",
+      "name": "Country Table URL",
+      "dbFieldName": "Country_Table_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldU9VJ8IsaOI13bUKf",
+      "name": "Scope Notes",
+      "dbFieldName": "Scope_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIDYeBrFMMlclNg7A",
+      "name": "Collection Status",
+      "dbFieldName": "Collection_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Awaiting References",
+        "In Progress",
+        "Reviewed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}
