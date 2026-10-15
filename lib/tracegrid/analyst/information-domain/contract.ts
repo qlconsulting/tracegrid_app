@@ -367,19 +367,5 @@ export type ProgressEvent = { type: 'progress'; stage: ProgressStage; message: s
 /** One line of the streamed response: progress while the run works, then exactly one result or error. */
 export type InformationDomainEvent = ProgressEvent | { type: 'result'; result: InformationDomainOutcome } | { type: 'error'; error: { code: string; message: string } };
 
-export const INFORMATION_DOMAIN_RULES = [
-  'The analyst is an expert at the most specific place you give: a locality, else a country, else a region.',
-  `Every run covers the core areas where they are relevant to your purpose and the sources support them: ${CORE_AREAS.join(', ')}, with the people and entities involved. An area without enough support is left out and named as a gap.`,
-  'Accuracy comes before depth. Every entry carries a confidence: high only on a credible source read in full; social posts and headlines alone are at most moderate; expert context that public sources do not confirm is low.',
-  'Reporting cites the public sources it came from. Expert context without a collected source is labelled as such, and is checked against public sources unless you turn the check off.',
-  'Judgments reach high confidence only on sources read in full. The run reads in rounds until each judgment is high, sources run out, or 15 minutes pass, and says which.',
-  'Separate what sources say from the analysis of it, and give a confidence for each judgment.',
-  'Recommendations answer your stated purpose. They are lawful, attributable and truthful, and the decision stays with you.',
-  'Sentiment is measured with GRIDICON on what the run read, and assessed only when enough independent sources support it.',
-  'State coverage gaps, such as languages and platforms that could not be searched.',
-  'When a country is named, its latest PMESII reference informs the analysis in the analyst\'s own words, with each assessment\'s date. A review date does not make an assessment current or verified.',
-  'Claims that circulate without confirmation, such as an attack reported across social feeds, are reported as speculative until a source read in full confirms or refutes them, with every platform, account, outlet and sighting cited.',
-  'Every statement in the report is cited so it can be checked at its source. The report has no page or length limit.',
-  'Images, including social media images of events, appear only when you turn them on.',
-  'The report is issued as a protected TraceGrid PDF: shown here, downloadable, and verifiable. It is not saved to your workspace.',
-] as const;
+/** How a run works, shown once on the page as a single paragraph. Display text only: it is not sent to any model. */
+export const INFORMATION_DOMAIN_SUMMARY = `The analyst is an expert in the most specific place you give (a locality, else a country, else a region) and covers the core areas your purpose and the sources support: ${CORE_AREAS.join(', ')}, with the people and entities involved, naming any area it cannot support as a gap. Accuracy comes before depth: every statement is cited to its public source, what sources say is kept separate from the analysis, and each judgment carries a confidence that is high only when a credible source was read in full (social posts and headlines are at most moderate, and expert context public sources do not confirm is low and checked unless you turn the check off). The run reads in rounds until each judgment is high, sources run out or 15 minutes pass, and says which. Unconfirmed claims are reported as speculative with every sighting cited, a named country's latest PMESII reference informs the analysis with each assessment's date, GRIDICON sentiment is assessed only when enough independent sources support it, recommendations answer your stated purpose lawfully and leave the decision with you, coverage gaps such as unsearched languages and platforms are stated, and images appear only when you turn them on. The report has no length limit and is issued as a protected, verifiable TraceGrid PDF that is not saved to your workspace.`;

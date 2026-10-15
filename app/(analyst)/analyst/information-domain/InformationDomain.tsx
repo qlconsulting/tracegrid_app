@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Loader2, Mail, Radio, Square } from 'lucide-react';
 import { ReportDocument } from '@/components/tracegrid/ReportDocument';
 import { RecipientsField, emailSummary } from '@/components/tracegrid/EmailReport';
-import { CORE_AREAS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_RULES, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, expertScope, splitEntries, type OptionalFacet } from '@/lib/tracegrid/analyst/information-domain/contract';
+import { CORE_AREAS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_SUMMARY, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, expertScope, splitEntries, type OptionalFacet } from '@/lib/tracegrid/analyst/information-domain/contract';
 import { EMAILED_RUN_CEILING_MS, MAX_EMAILED_PDF_BYTES, recipientsProblem, splitRecipients, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
 import { cancelEmailedRun, dismissEmailedRun, queueEmailedRun, startRun, stopRun, updateDraft, useFollowDeliveries, useInformationDomainRun, useOpenDeliveries, type Draft } from './run-store';
 
@@ -282,7 +282,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
         </section>
       )}
 
-      <ul className="space-y-1 text-xs leading-5 text-slate-500">{INFORMATION_DOMAIN_RULES.map(rule => <li key={rule}>• {rule}</li>)}</ul>
+      <p className="text-xs leading-5 text-slate-500">{INFORMATION_DOMAIN_SUMMARY}</p>
     </div>
   );
 }
