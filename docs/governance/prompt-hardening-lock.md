@@ -1,0 +1,32 @@
+# Prompt-hardening lock (output leak-guard)
+
+Model output must not reproduce TraceGrid's protected instructions. **Only repository owner Quintin can approve a change to this guard.** Nothing here may be altered inside Cursor, Claude, Teable or any other tool without his explicit written approval of that exact change.
+
+## Governed files
+
+These files are hash-locked by `tests/tracegrid-prompt-hardening-lock.test.ts`. Any edit, including whitespace or comments, changes a SHA-256 and fails the test.
+
+- `lib/tracegrid/governance/output-leak-guard.ts`: the server-only check that withholds output which repeats the locked Mission Conductor foundation.
+- `tests/tracegrid-output-leak-guard.test.ts`: the proof, including the case that legitimate analysis is not redacted.
+
+## What the guard requires
+
+- `assertNoFoundationLeak` runs on every successful intake, plan, and briefing result in `lib/tracegrid/ai.ts`, and on every mission-question answer in `lib/tracegrid/conductor/question-client.ts`.
+- A match throws `FoundationLeakError`. The thrown message does not include the model output.
+- Legitimate analysis that does not repeat an eight-word run from the foundation is returned unchanged.
+
+## Prohibited without explicit owner approval
+
+- Removing or bypassing the check.
+- Lowering the shingle size, skipping a result field, or returning the withheld text.
+- Treating a leak as a successful generation.
+
+## How to request an approved change
+
+1. Describe the exact change and why it is needed.
+2. Wait for Quintin's written approval of that change. Approvals are change-scoped; a prior approval does not cover a later change.
+3. In the same commit, update the governed files, their SHA-256 values in `tests/tracegrid-prompt-hardening-lock.test.ts`, and the ledger below.
+
+## Approval ledger
+
+- 2026-10-14. Quintin directed Cursor to apply Code 01 from `claude/code-01-output-leak-guard.md`: withhold model output that reproduces the locked Mission Conductor foundation. `lib/tracegrid/ai.ts` checks every successful intake, plan, and briefing result. `lib/tracegrid/conductor/question-client.ts` replaces the 80-character scan with the same check. Legitimate analysis that does not repeat the foundation is unchanged. No intake gate, tool authority, specification choice, model, or provider changed. This entry creates the lock over the two files above.

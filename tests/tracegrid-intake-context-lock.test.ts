@@ -8,7 +8,7 @@ const hashes={
  'lib/tracegrid/chat/credit-response.ts':'b13e71c0cf1ae74691e689556b84e0359719a87bc9c237b9b546cbdf10112105',
  'lib/tracegrid/intake/accounting-guide.ts':'2c4889c7094416b32ba551479483bfc7c0b37539e297006a66dc97ccbe501cc0',
  'lib/tracegrid/chat/context-tools.ts':'99ef66568c90e393ad843fb3e0bff51e0125406e87912db40202d37cd34938c5',
- 'docs/governance/intake-context-lock.md':'5c38b669828e7e71ec096242d5d07c1ecede8d57c6c4737fe4ea8de398548b19',
+ 'docs/governance/intake-context-lock.md':'ce20e1ede5b3f673a6b39cc1aeb49d00dd406749a8789825102590d0b4a1f0d7',
 };
 const source=(path:string)=>readFileSync(path,'utf8');
 test('complete intake, inactive defaults and bounded chat tools remain owner-hash-locked',()=>{
