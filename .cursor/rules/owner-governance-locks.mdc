@@ -21,7 +21,7 @@ Repository owner Quintin (`quintin@tracegrid.ai`, the `AUTHORIZED_EMAIL` in `lib
 | Mission specification choice, inheritance and approved continuation | The files listed in `docs/governance/mission-specification-lock.md` | `tests/tracegrid-mission-specification-lock.test.ts` |
 | Split operations | `lib/tracegrid/governance/split-ops.ts` | `tests/tracegrid-split-ops-lock.test.ts` |
 | TraceGrid Report Standard, the template for every written report and deliverable (PDF-only export) | The files listed in `docs/governance/report-standard-lock.md` | `tests/tracegrid-report-standard-lock.test.ts` |
-| Prompt hardening (output leak-guard) | `lib/tracegrid/governance/output-leak-guard.ts`, `tests/tracegrid-output-leak-guard.test.ts` | `tests/tracegrid-prompt-hardening-lock.test.ts` |
+| Prompt hardening (output leak-guard) | `lib/tracegrid/governance/output-leak-guard.ts`, `tests/tracegrid-output-leak-guard.test.ts`, `scripts/publish-cloudflare-pages.mjs` | `tests/tracegrid-prompt-hardening-lock.test.ts` |
 
 ## Rules for every agent
 
