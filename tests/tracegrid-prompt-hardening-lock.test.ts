@@ -13,8 +13,8 @@ const POLICY = 'docs/governance/prompt-hardening-lock.md';
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/governance/output-leak-guard.ts': '72f86ef5cdf74cea8487ef7535922c3afc83df03954bfce89d13d6930d2118d0',
   'tests/tracegrid-output-leak-guard.test.ts': 'c38ef8edd2f78a3b8d1e0ab052db819950bf1b21286573b7e84d06204a22be73',
-  'docs/governance/prompt-hardening-lock.md': '26cef7b88b8cce31f26d037882a9b2f0dc0d86379c64e70610058d805d87ca39',
-  'scripts/publish-cloudflare-pages.mjs': '462e89bd38cab4160128e6ab7e5435cf999ea9594b9b6af6157b66aa19fe9a36',
+  'docs/governance/prompt-hardening-lock.md': '55ced96533ec0a9b5b721f4f913fb34996e7ef5178d78a3467e1014a91704f0e',
+  'scripts/publish-cloudflare-pages.mjs': 'fc3ca273fc58de6391081c1f436ea8d466c0b5618e2997a7fe5dffbfb48bcde9',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
@@ -46,6 +46,8 @@ test('the lock document records the owner approval and the agent rules name it',
   assert(gate > 0 && deploy > gate, 'the lock gate runs before wrangler deploy');
   assert.match(publish, /process\.exit\(1\)/);
   assert.match(publish, /test:prompt-hardening-lock/);
+  assert.match(publish, /require\(this\.middlewareManifestPath\)/);
+  assert.match(publish, /OpenNext removed the dynamic middleware manifest require\. Continuing to the governance lock gate\./);
   assert.match(read('.cursor/rules/owner-governance-locks.mdc'), /prompt-hardening-lock\.test\.ts/);
   assert.match(read('.github/workflows/governance-locks.yml'), /tests\/tracegrid-prompt-hardening-lock\.test\.ts/);
   assert.match(read('.github/workflows/governance-locks.yml'), /tests\/tracegrid-output-leak-guard\.test\.ts/);
