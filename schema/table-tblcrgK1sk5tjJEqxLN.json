@@ -123,6 +123,232 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtzXv2yRkOZMlrOGr",
+      "name": "Publisher Country",
+      "dbFieldName": "Publisher_Country",
+      "type": "singleLineText",
+      "description": "Verified publisher or institution location, distinct from the existing Country coverage association.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flduygP6Gbdu5R1npe7",
+      "name": "Locality",
+      "dbFieldName": "Locality",
+      "type": "singleLineText",
+      "description": "Named locality or regional service area when supported by a source.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flddlrl5l21hU1lgj9q",
+      "name": "Language",
+      "dbFieldName": "Language",
+      "type": "singleLineText",
+      "description": "Language of the observed public channel; blank when unverified.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPtS4FR1d5ZuHNUhv",
+      "name": "Discovery URL",
+      "dbFieldName": "Discovery_URL",
+      "type": "singleLineText",
+      "description": "Public directory, registry or official page establishing the source identity.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldkQ1k2nDhJPgeG6C2",
+      "name": "Verification Status",
+      "dbFieldName": "Verification_Status",
+      "type": "singleSelect",
+      "description": "Accessible means the recorded public endpoint was reachable; it does not mean a feed is followed or claims are verified.",
+      "options": [
+        "Candidate",
+        "Accessible",
+        "Needs review",
+        "Blocked",
+        "Rejected"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1QLgnrwkB9dIZXoJ",
+      "name": "Verification Evidence",
+      "dbFieldName": "Verification_Evidence",
+      "type": "longText",
+      "description": "Observed identity, access result, provenance and assessment limits; never credentials or personal student records.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldL60qOg0RRhppJQcU",
+      "name": "Verified At",
+      "dbFieldName": "Verified_At",
+      "type": "date",
+      "description": "Time of the last actual endpoint verification, never an invented publication date.",
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldSIKRPUv1cfAmLxp5",
+      "name": "Feed URL",
+      "dbFieldName": "Feed_URL",
+      "type": "singleLineText",
+      "description": "Actual RSS or Atom endpoint discovered and checked; never a guessed slug.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldc9z0x55ShUI5Acq9",
+      "name": "Follow.it URL",
+      "dbFieldName": "Follow_it_URL",
+      "type": "singleLineText",
+      "description": "Actual Follow.it reader URL after account verification; blank until verified.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldaWvwpqsjMAcS9dOU",
+      "name": "Follow Status",
+      "dbFieldName": "Follow_Status",
+      "type": "singleSelect",
+      "description": "Actual subscription state. Only confirmed account membership may be marked Followed.",
+      "options": [
+        "Not followed",
+        "Pending",
+        "Followed",
+        "Unavailable",
+        "Excluded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGHGXxUzCTn5fMjfo",
+      "name": "Followed At",
+      "dbFieldName": "Followed_At",
+      "type": "date",
+      "description": "Actual successful following timestamp, if confirmed.",
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZtZpEH5Cj9XDvDfm",
+      "name": "Affiliation",
+      "dbFieldName": "Affiliation",
+      "type": "singleLineText",
+      "description": "Documented institutional ownership, funding or affiliation. Do not infer state control from country or university status.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtLlPB0bCubdaTUY5",
+      "name": "Affiliation Source",
+      "dbFieldName": "Affiliation_Source",
+      "type": "singleLineText",
+      "description": "Evidence URL supporting the recorded affiliation.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4tI7o2dlLJ0jH3i7",
+      "name": "Monitoring Notes",
+      "dbFieldName": "Monitoring_Notes",
+      "type": "longText",
+      "description": "Public source relevance and coverage gaps; preserve human edits.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRMZm5xTE2O9Xc9Wg",
+      "name": "Human Reviewed",
+      "dbFieldName": "Human_Reviewed",
+      "type": "checkbox",
+      "description": "Human review flag; automated imports do not set or clear it.",
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzS2U6r8cXxpUlpYI",
+      "name": "Source Type",
+      "dbFieldName": "Source_Type",
+      "type": "singleSelect",
+      "description": "Classifies the institution or outlet; does not certify its reporting.",
+      "options": [
+        "National media",
+        "Local media",
+        "News agency",
+        "Think tank",
+        "University",
+        "Academic publication",
+        "Research organization",
+        "Public social",
+        "Media outlet"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }

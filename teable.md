@@ -315,6 +315,7 @@ Available tables (id → name → schema file):
 - `tbliYanb8HSYMjajt6s` → Planning Agent — Failure → `schema/table-tbliYanb8HSYMjajt6s.json` (SQL: `"bsefETWqluitbiLBUXL"."tbliYanb8HSYMjajt6s"`)
 - `tblDYKAg4v3iWBagWRw` → GRIDICON Maintenance Artifacts → `schema/table-tblDYKAg4v3iWBagWRw.json` (SQL: `"bsefETWqluitbiLBUXL"."tblDYKAg4v3iWBagWRw"`)
 - `tbl9BPfWO89y1HxMvIj` → Collected Source Material → `schema/table-tbl9BPfWO89y1HxMvIj.json` (SQL: `"bsefETWqluitbiLBUXL"."tbl9BPfWO89y1HxMvIj"`)
+- `tblXRKE2RtsTUgqyALK` → Rival Ads Media → `schema/table-tblXRKE2RtsTUgqyALK.json` (SQL: `"bsefETWqluitbiLBUXL"."tblXRKE2RtsTUgqyALK"`)
 
 #### Doctrinal Reference Directory
 
@@ -351,3 +352,8 @@ High-frequency staging only. A staged row waits in the NoCodeBackend queue, and 
 
 The exception criterion, tenant, organization, tenant isolation hash and document reference version stay on the app's in-memory staging record. They are not Teable columns.
 
+#### Country feeds and advertising context
+
+The Grid is TraceGrid's native feed reader for the latest country reporting grouped by geographic combatant command, and a consumer of the contextual intelligence used by PMESII, relevant agents and products. See `docs/architecture/contextual-intelligence.md` for the product requirements, evidence boundaries and current integration gaps.
+
+`Combatant Media` (`tblcrgK1sk5tjJEqxLN`) is the follower catalogue, retaining its original ten fields plus sixteen provenance, classification and following fields. `Rival Ads Media` (`tblXRKE2RtsTUgqyALK`) is the separate advertising assignment table, with the 77 original rows and cells preserved. Requested limits are 8,000 RSS feeds (or the lower verified account allowance) and 150 Rival monitors (subject to actual account entitlement). Legacy fixed-list maintenance must be retargeted before follower expansion. The upgraded Rival template under `automation/templates/rival-ads-upgraded-account/` is inactive and disabled by default; account configuration and execution remain deferred to the owner.
