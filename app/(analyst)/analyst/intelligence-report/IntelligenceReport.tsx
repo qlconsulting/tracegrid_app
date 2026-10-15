@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, FileText, Loader2, Plus, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { applyIirUpdates, emptyIirDraft, IIR_CAVEAT, IIR_CLASSIFICATION, IIR_FIELDS, IIR_TITLE, iirMarkdown, type IirDraft, type IirFieldKey, type IirUpdates } from '@/lib/tracegrid/analyst/intelligence-report/template';
-import { plainPdfDocument, printPdf } from '@/lib/tracegrid/print-pdf';
+import { composeReportPdf, saveReportPdf } from '@/lib/tracegrid/report-file';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 const INTRODUCTION = 'Tell me what you are reporting: the subject, the country, when it happened, and who or what the source is. You can paste source text. I fill only what you give me and leave the rest for you.';
@@ -67,10 +67,12 @@ export function IntelligenceReport() {
     await navigator.clipboard.writeText(preview);
     setCopied(true); setTimeout(() => setCopied(false), 1500);
   }
-  // Generated reports export as PDF only: the message prints exactly as previewed.
-  function download() {
+  // Generated reports leave TraceGrid as protected PDFs only: the server lays out the message exactly as previewed,
+  // locks it against editing, certifies and fingerprints it; the browser saves that file.
+  async function download() {
     const filename = `IIR-${(draft.reportNumber || draft.subject || 'draft').replace(/[^\w-]+/g, '-').slice(0, 60)}`;
-    printPdf(plainPdfDocument(IIR_TITLE, [{ text: preview, monospace: true }], filename), filename);
+    try { saveReportPdf(await composeReportPdf({ kind: 'intelligence-information-report', title: IIR_TITLE, text: preview, filename })); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : 'The PDF could not be prepared. Your draft is kept.'); }
   }
 
   return (
@@ -111,7 +113,7 @@ export function IntelligenceReport() {
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={copy} className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white">{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copied ? 'Copied' : 'Copy'}</button>
-              <button type="button" onClick={download} className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"><Download className="h-3.5 w-3.5" />Download PDF</button>
+              <button type="button" onClick={() => { void download(); }} className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white"><Download className="h-3.5 w-3.5" />Download PDF</button>
             </div>
           </div>
 

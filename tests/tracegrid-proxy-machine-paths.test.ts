@@ -57,3 +57,11 @@ test('static files still load and pages still redirect to sign-in', async () => 
   assert.equal(page.status, 307);
   assert.equal(new URL(page.headers.get('location')!).pathname, '/login');
 });
+
+test('anyone can reach document verification, and only at its exact paths', async () => {
+  const proxy = loadProxy();
+  assert.equal(passes(await proxy(new NextRequest('https://tracegrid.example/verify'))), true);
+  assert.equal(passes(await proxy(new NextRequest('https://tracegrid.example/api/reports/verify', { method: 'POST' }))), true);
+  assert.equal((await proxy(new NextRequest('https://tracegrid.example/api/reports/verify-batch', { method: 'POST' }))).status, 401);
+  assert.equal((await proxy(new NextRequest('https://tracegrid.example/verify-access'))).status, 307);
+});

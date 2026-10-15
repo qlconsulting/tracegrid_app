@@ -142,8 +142,12 @@
 /lib/tracegrid/deliverable-templates.ts @qlconsulting
 /lib/tracegrid/deliverable-export.ts @qlconsulting
 /lib/tracegrid/report-logo.ts @qlconsulting
-/lib/tracegrid/print-pdf.ts @qlconsulting
+/lib/tracegrid/report-pdf.ts @qlconsulting
+/lib/tracegrid/pdf-protection.ts @qlconsulting
+/lib/tracegrid/report-compose.ts @qlconsulting
+/lib/tracegrid/report-file.ts @qlconsulting
 /app/api/reports/document/route.ts @qlconsulting
+/app/api/reports/pdf/route.ts @qlconsulting
 /components/tracegrid/ReportDocument.tsx @qlconsulting
 /tests/tracegrid-deliverables.test.ts @qlconsulting
 /tests/tracegrid-report-standard-lock.test.ts @qlconsulting

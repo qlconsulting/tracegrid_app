@@ -1,7 +1,23 @@
 import { z } from 'zod';
 
-export const INFORMATION_FACETS = ['narratives', 'actors', 'channels', 'audiences', 'sentiment', 'information-integrity', 'recommendations'] as const;
+/**
+ * The core coverage of every run (owner direction, 2026-10-14), in the order of the owner's information environment
+ * product. Each area appears where it is relevant to the purpose and the evidence supports it; none is filled to
+ * complete it, and accuracy comes before depth. People and entities, country context and sub-environments sit beside them.
+ */
+export const CORE_AREAS = ['Cultural overview', 'Religion and worldview', 'Symbolism', 'Media ecosystem', 'Social media', 'Narratives', 'Target audience analysis', 'Audience lines', 'Cyber', 'Intelligence gaps'] as const;
+/** Analyses the analyst adds at intake. */
+export const OPTIONAL_FACETS = ['sentiment', 'information-integrity', 'recommendations'] as const;
+export type OptionalFacet = typeof OPTIONAL_FACETS[number];
+/** Facet names a request may carry. Narratives, actors, channels and audiences are core coverage now; naming them changes nothing. */
+export const INFORMATION_FACETS = ['narratives', 'actors', 'channels', 'audiences', ...OPTIONAL_FACETS] as const;
 export type InformationFacet = typeof INFORMATION_FACETS[number];
+/** The aspects a cultural overview sets beside one another. */
+export const CULTURE_ASPECTS = ['population', 'ethnic groups', 'languages', 'politics', 'infrastructure', 'economy', 'other'] as const;
+/** The five cyberspace layers, from the people behind accounts to the ground the networks sit on. Audiences are reached at the persona layer. */
+export const CYBER_LAYERS = ['identity', 'persona', 'logical', 'physical', 'geographic'] as const;
+/** The appeal an audience line makes: to emotion (pathos), to reason (logos) or to credibility (ethos). */
+export const APPEALS = ['pathos', 'logos', 'ethos'] as const;
 
 export const DECISION_TYPES = {
   'situational-awareness': 'Situational awareness',
@@ -14,13 +30,22 @@ export const DECISION_TYPES = {
 } as const;
 export const RECIPIENTS = { analyst: 'Analyst', commander: 'Commander or decision-maker', executive: 'Executive leadership', partner: 'Partner or external audience' } as const;
 export const DEPTHS = { brief: 'Brief', standard: 'Standard', full: 'Full' } as const;
-/** Entries per section the analysis may return at each depth. */
-export const DEPTH_LIMITS = { brief: 3, standard: 5, full: 8 } as const;
+/**
+ * Entries per section the analysis may return at each depth. The report itself has no page or length limit (owner
+ * direction, 2026-10-14): these bound only how many entries one analysis call writes, so a run fits its time ceiling.
+ */
+export const DEPTH_LIMITS = { brief: 3, standard: 6, full: 12 } as const;
+/** Reported but unconfirmed claims each depth may carry; circumstantial reporting is always accounted for. */
+export const CLAIM_LIMITS = { brief: 6, standard: 12, full: 20 } as const;
+/** Core areas with their own allowance: a cultural overview's aspects, the dated relations history and the cyberspace layers. */
+export const AREA_LIMITS = { culture: { brief: 6, standard: 8, full: 12 }, relations: { brief: 4, standard: 8, full: 12 }, cyber: { brief: 5, standard: 5, full: 10 } } as const;
 
 const keys = <T extends Record<string, string>>(record: T) => Object.keys(record) as [keyof T & string, ...(keyof T & string)[]];
 const blankToUndefined = (value: unknown) => typeof value === 'string' && !value.trim() ? undefined : value;
 const place = (max: number) => z.preprocess(blankToUndefined, z.string().trim().min(2).max(max).optional());
 const names = z.array(z.string().trim().min(1).max(160)).max(12);
+/** Named or excluded sources: outlet names, domains or full page links (owner request: several sources, long links). */
+const sourceNames = z.array(z.string().trim().min(1).max(500)).max(12);
 const interest = (label: string) => z.object({ mode: z.enum(['named', 'discover']), names }).strict()
   .refine(value => value.mode === 'discover' || value.names.length > 0, `Name at least one ${label}, or choose Discover.`);
 
@@ -37,14 +62,27 @@ export const informationDomainRequestSchema = z.object({
   languages: z.array(z.string().trim().min(2).max(60)).max(6).default([]),
   actors: interest('actor'),
   audiences: interest('audience'),
-  sources: z.object({ mode: z.enum(['open', 'restricted']), include: names, exclude: names }).strict()
+  sources: z.object({ mode: z.enum(['open', 'restricted']), include: sourceNames, exclude: sourceNames }).strict()
     .refine(value => value.mode === 'open' || value.include.length > 0, 'Name at least one source, or choose open coverage.'),
-  facets: z.array(z.enum(INFORMATION_FACETS)).min(1, 'Choose at least one facet.').max(INFORMATION_FACETS.length),
+  /** Optional analyses to add; the core areas are always covered where relevant. */
+  facets: z.array(z.enum(INFORMATION_FACETS)).max(INFORMATION_FACETS.length).default([]),
   timeframeDays: z.number().int().min(1).max(365).default(30),
+  /** On by default (owner decision, 2026-10-14): expert-context entries are checked against public sources. */
+  verifyExpertContext: z.boolean().default(true),
+  /** Off by default (owner decision, 2026-10-14): images, including social media images of events, appear only when the analyst turns them on. */
+  includeImages: z.boolean().default(false),
 }).strict().refine(value => value.region || value.country || value.locality, { message: 'Enter a region, a country or a locality. The analyst is an expert at the most specific level you give.', path: ['country'] })
   // A locality is placed in its country, so the expert, the searches and the Country PMESII table name the same place.
   .refine(value => !value.locality || value.country, { message: 'Enter the country the locality is in.', path: ['country'] });
 export type InformationDomainRequest = z.infer<typeof informationDomainRequestSchema>;
+
+/**
+ * Entries typed one per line. Within a line, commas and semicolons separate names; a line holding a link splits only at
+ * a comma or semicolon followed by a space, since links can contain them.
+ */
+export function splitEntries(value: string): string[] {
+  return value.split('\n').flatMap(line => line.includes('://') ? line.split(/[,;]\s+/) : line.split(/[,;]/)).map(item => item.trim()).filter(Boolean);
+}
 
 export type ExpertLevel = 'locality' | 'country' | 'region';
 export type ExpertScope = { level: ExpertLevel; focus: string; label: string; within: string[] };
@@ -63,64 +101,260 @@ export function publicHttps(value: string) {
     return url.protocol === 'https:' && !url.username && !url.password && !url.port && host.includes('.') && !/^\d[\d.]+$/.test(host) && !host.includes(':') && !/\.(localhost|local|internal|test|invalid)$/.test(host) && ![...url.searchParams.keys()].some(key => /token|secret|password|api.?key/i.test(key));
   } catch { return false; }
 }
-const line = (max = 1600) => z.string().trim().min(1).max(max);
-const optional = (max = 600) => line(max).optional();
-const words = z.array(line(200)).max(6);
+/** A host written without a scheme, followed by a port, a path, a query or a fragment: a link, in any script. */
+const SCHEMELESS_LINK = /(?<![\p{L}\p{N}@._-])(?:www\.)?((?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+(?:xn--[a-z0-9-]{1,59}|\p{L}{2,63}))(?::\d{1,5})?[/?#][^\s<>"'()\]]*/giu;
+/** Whether text holds a link, with or without a scheme. */
+export const hasLink = (value: string) => /https?:\/\//i.test(value) || new RegExp(SCHEMELESS_LINK.source, 'iu').test(value);
+/** The sentence punctuation a link pattern swallows at its end ("see t.co/x, then"), given back to the sentence. */
+const endOf = (match: string) => /[.,;:!?]+$/.exec(match)?.[0] ?? '';
+/**
+ * Text with every link reduced to its host, with or without a scheme ("https://t.co/x", "t.co/x", "www.example.com/a",
+ * "example.com?id=1", "example.com:8443/a", "кремль.рф/x"): the analyst cites source ids and never receives a link.
+ */
+export const delink = (value: string) => value
+  .replace(/https?:\/\/[^\s<>"'()\]]+/gi, match => {
+    const end = endOf(match);
+    try { return new URL(match.slice(0, match.length - end.length)).hostname.replace(/^www\./, '') + end; } catch { return end; }
+  })
+  .replace(SCHEMELESS_LINK, (match, host: string) => host.replace(/^www\./i, '') + endOf(match));
+/** Prose carries no length limit (owner direction, 2026-10-14: "no page or character restrictions on these outputs"). */
+const prose = () => z.string().trim().min(1);
+/** Names and labels: long enough for any real name or title, never cut. */
+const label = () => z.string().trim().min(1).max(500);
+const words = z.array(label()).max(12);
+/** A schema bound on list length only; the requested depth governs how many entries the analyst writes. */
+const LIST = 40;
 const confidence = z.enum(['low', 'moderate', 'high']);
+export type ConfidenceLevel = z.infer<typeof confidence>;
 /** reporting: drawn from collected sources, which must be cited. expert-context: the analyst's regional knowledge, shown as such. */
 const support = z.enum(['reporting', 'expert-context']);
 
-/** One schema shape, cited by URL in results and by source id (S1, S2 …) in the model's reply. */
-function analysisSchema<K extends string, C extends z.ZodTypeAny>(key: K, citations: C) {
-  const item = <T extends z.ZodRawShape>(shape: T) => z.object({ ...shape, support }).extend({ [key]: citations } as Record<K, C>).strict();
-  return z.object({
-    subject: line(300),
-    bottomLine: z.array(item({ judgment: line(700), confidence, rationale: line(700) })).min(1).max(5),
-    soWhat: line(1500),
-    subEnvironments: z.array(item({ name: line(200), description: line(900) })).max(4),
-    narratives: z.array(item({ title: line(200), sponsor: line(200), claim: line(), themes: words, vehicles: words, targetAudiences: words, counterNarratives: optional(900) })).max(8),
-    actors: z.array(item({ name: line(200), type: z.enum(['state', 'non-state', 'individual', 'media', 'other']), role: line(), authority: optional(), alignment: optional(300) })).max(8),
-    channels: z.object({
-      reception: z.array(item({ factor: line(200), effect: line(900) })).max(8),
-      control: z.array(item({ mechanism: line(200), description: line(900) })).max(8),
-      outlets: z.array(item({ name: line(200), platform: line(150), owner: optional(300), alignment: optional(300), reach: optional(300), audience: optional(300), language: optional(120) })).max(8),
-      measures: z.array(item({ measure: line(200), value: line(300), asOf: optional(100) })).max(8),
-    }).strict(),
-    audiences: z.array(item({ name: line(200), traits: line(900), access: line(600), attitudes: optional(), vulnerabilities: optional(), influencers: optional() })).max(8),
-    indicators: z.array(item({ label: line(200), detail: line() })).max(6),
-    recommendations: z.array(item({ action: line(700), rationale: line(900), audience: optional(300), channel: optional(300), risks: line(700), performanceIndicators: words, effectIndicators: words, confidence })).max(5),
-    gaps: z.array(z.object({ gap: line(400), impact: line(600) }).strict()).max(10),
-    limitations: z.array(line(700)).max(15),
-  }).strict();
-}
-/** The model cites sources by the ids it was given (S1, S2 …); the server reads the ids and maps them to the collected URLs. */
-export const informationDomainModelSchema = analysisSchema('sourceIds', z.array(z.string().trim().min(1).max(40)).max(6));
-/** Every entry states its support; reporting entries cite collected sources. Unselected facets are emptied server-side. */
-export const informationDomainAnalysisSchema = analysisSchema('sourceUrls', z.array(z.string().url().refine(publicHttps)).max(6));
-export type InformationDomainAnalysis = z.infer<typeof informationDomainAnalysisSchema>;
+/** A check keeps the sources it rests on apart from the entry's own citations. */
+const verification = z.object({ status: z.enum(['corroborated', 'contradicted', 'unverified', 'not-checked']), note: prose().optional(), sourceUrls: z.array(z.string()).max(6).optional() }).strict();
+/** Why a judgment ends at its confidence: met (high), exhausted (below high, nothing more to read), ceiling (a run limit stopped reading), incomplete (a later round failed). */
+export const JUDGMENT_BASES = ['met', 'exhausted', 'ceiling', 'incomplete'] as const;
+export type JudgmentBasis = typeof JUDGMENT_BASES[number];
+export type VerificationStatus = z.infer<typeof verification>['status'];
+/**
+ * Reported but not established (owner direction, 2026-10-14): unconfirmed until a source read in full that is not a
+ * social post confirms it; contradicted when such a source refutes it. Unconfirmed claims are always presented as
+ * speculative, with every sighting cited.
+ */
+export const CLAIM_STATUSES = ['unconfirmed', 'confirmed', 'contradicted'] as const;
+export type ClaimStatus = typeof CLAIM_STATUSES[number];
+/** The report section a figure the analyst proposes sits in. */
+export const FIGURE_SECTIONS = ['situation', 'significance', 'culture', 'country', 'environments', 'worldview', 'symbols', 'media', 'social', 'narratives', 'actors', 'audiences', 'claims', 'integrity', 'cyber', 'lines', 'recommendations'] as const;
+export type FigureSection = typeof FIGURE_SECTIONS[number];
+export const FIGURE_TYPES = ['bar', 'line', 'metrics', 'timeline', 'table', 'image'] as const;
 
-export const CONDUITS = { 'browser-collector': 'Browser Collector', 'signal-monitor': 'Signal Monitor', 'news-index': 'Public news index' } as const;
+/** One schema shape, cited by URL in results and by source id (S1, S2 …) in the model's reply. */
+// Each kind is its own type parameter, so the schema's output keeps the enum it was given (a confidence is
+// 'low' | 'moderate' | 'high', never any).
+type Kinds<L, A, P, S, Y> = { level: L; area: A; appeal: P; aspect: S; layer: Y };
+function analysisSchema<K extends string, C extends z.ZodTypeAny, I extends z.ZodRawShape, J extends z.ZodRawShape, X extends z.ZodTypeAny, E extends z.ZodRawShape,
+  L extends z.ZodTypeAny, A extends z.ZodTypeAny, P extends z.ZodTypeAny, S extends z.ZodTypeAny, Y extends z.ZodTypeAny>(key: K, citations: C, itemExtra: I, judgmentExtra: J, countryContext: X, extra: E, kinds: Kinds<L, A, P, S, Y>, unknownKeys: 'strict' | 'strip' = 'strict') {
+  const { level, area: measureArea, appeal, aspect, layer } = kinds;
+  const object = <T extends z.ZodRawShape>(shape: T) => unknownKeys === 'strict' ? z.object(shape).strict() : z.object(shape).strip();
+  const item = <T extends z.ZodRawShape>(shape: T) => object({ ...shape, ...itemExtra, support, [key]: citations } as T & I & { support: typeof support } & Record<K, C>);
+  // The model's reply drops a malformed entry instead of failing the round; results are built server-side and strict.
+  const list = <T extends z.ZodTypeAny>(entry: T, max: number = LIST) => unknownKeys === 'strip' ? tolerant(entry, max) : z.array(entry).max(max);
+  return object({
+    subject: label(),
+    bottomLine: list(item({ judgment: prose(), confidence: level, rationale: prose(), ...judgmentExtra }), 5),
+    soWhat: prose(),
+    /** Insights from the country's latest PMESII reference, in the analyst's words, each tied to the assessments it used. */
+    countryContext,
+    subEnvironments: list(item({ name: label(), description: prose(), confidence: level })),
+    /** Cultural overview: population, ethnic groups, languages, politics, infrastructure and economy, each with what it means for information. */
+    culture: list(item({ aspect, finding: prose(), implication: prose(), confidence: level })),
+    /** A dated history of relations with the United States, oldest first. */
+    relations: list(item({ date: label(), event: prose(), confidence: level })),
+    /** Symbols that carry meaning for audiences, and how they can be used or misused. */
+    symbols: list(item({ symbol: label(), meaning: prose(), use: prose().optional(), confidence: level })),
+    narratives: list(item({ title: label(), sponsor: label(), claim: prose(), themes: words, vehicles: words, targetAudiences: words, counterNarratives: prose().optional(), confidence: level })),
+    actors: list(item({ name: label(), type: z.enum(['state', 'non-state', 'individual', 'media', 'other']), role: prose(), authority: prose().optional(), alignment: prose().optional(), confidence: level })),
+    channels: object({
+      /** Religion and worldview: reception factors and how messages land. */
+      reception: list(item({ factor: label(), effect: prose(), confidence: level })),
+      /** Media ecosystem: who controls the environment and who has privileged access to it. */
+      control: list(item({ mechanism: label(), description: prose(), confidence: level })),
+      outlets: list(item({ name: label(), platform: label(), owner: prose().optional(), alignment: prose().optional(), reach: prose().optional(), audience: prose().optional(), language: label().optional(), confidence: level })),
+      /** Dated figures, each with its source: media measures (press freedom, broadcast reach) and social measures (internet and social media reach, platform shares). */
+      measures: list(item({ measure: label(), value: prose(), asOf: label().optional(), area: measureArea.optional(), confidence: level })),
+    }),
+    audiences: list(item({ name: label(), traits: prose(), access: prose(), attitudes: prose().optional(), vulnerabilities: prose().optional(), influencers: prose().optional(), confidence: level })),
+    /** For each audience: the platforms, the line and its appeal, measures of performance and of effect. Lawful, attributable and truthful. */
+    audienceLines: list(item({ audience: label(), messenger: label().optional(), platforms: words, content: prose(), appeal, rationale: prose(), measuresOfPerformance: words, measuresOfEffect: words, risks: prose().optional(), confidence: level })),
+    /** The five cyberspace layers as they shape access to audiences; descriptive only. */
+    cyber: list(item({ layer, description: prose(), confidence: level })),
+    indicators: list(item({ label: label(), detail: prose(), confidence: level })),
+    recommendations: list(item({ action: prose(), rationale: prose(), audience: prose().optional(), channel: prose().optional(), risks: prose(), performanceIndicators: words, effectIndicators: words, confidence: level })),
+    gaps: list(object({ gap: prose(), impact: prose() })),
+    limitations: z.array(prose()).max(100),
+    ...extra,
+  });
+}
+/**
+ * The model cites sources by the ids it was given (S1, S2 …); the server reads the ids and maps them to the collected URLs.
+ * Each round, a judgment below high names what would settle it (evidenceNeeded); an expert-context entry gives the
+ * search that would check it (verifyQuery). These fields and sourceIds accept nulls, long ids and long lists, which are
+ * trimmed here; the server bounds what it reads and searches.
+ */
+/**
+ * Strings only, each cut to `length`, at most `max` of them. null reads as an empty list and a single string as a list
+ * of one; a missing field stays missing, so a required list stays required in the tool schema.
+ */
+const lenientList = (max: number, length: number) => z.preprocess(value => value === null ? [] : typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, max).map(item => item.trim().slice(0, length)) : value, z.array(z.string().max(length)).max(max));
+const lenientText = (length: number) => z.preprocess(value => typeof value === 'string' && value.trim() ? value.trim().slice(0, length) : undefined, z.string().max(length).optional());
+/** Optional prose the model may leave out or null; never cut. */
+const lenientProse = () => z.preprocess(value => typeof value === 'string' && value.trim() ? value.trim() : undefined, z.string().optional());
+/** A list whose malformed entries are dropped instead of failing the reply; the tool schema still shows the entry's shape. */
+function tolerant<T extends z.ZodTypeAny>(entry: T, max: number) {
+  return z.preprocess(value => value == null ? [] : Array.isArray(value) ? value.filter(item => entry.safeParse(item).success).slice(0, max) : value, z.array(entry).max(max));
+}
+/** Numbers as the model writes them: 25, "25" or "1,250" read as numbers. */
+const figureNumber = z.preprocess(value => typeof value === 'string' && value.trim() && Number.isFinite(Number(value.replace(/,/g, ''))) ? Number(value.replace(/,/g, '')) : value, z.number().finite());
+/** A confidence in any case ("Moderate"), or "medium", reads as written; one the model leaves out or misspells reads as low. */
+const lenientConfidence = z.preprocess(value => { const level = typeof value === 'string' ? value.trim().toLowerCase() : ''; return level === 'medium' ? 'moderate' : (['low', 'moderate', 'high'] as unknown[]).includes(level) ? level : 'low'; }, confidence);
+const claimModel = z.object({
+  claim: prose(), attribution: lenientProse(),
+  status: z.preprocess(value => (CLAIM_STATUSES as readonly unknown[]).includes(value) ? value : 'unconfirmed', z.enum(CLAIM_STATUSES)),
+  confidence: lenientConfidence, rationale: prose(), sourceIds: lenientList(40, 80), resolvedBy: lenientList(8, 80).optional(), imageIds: lenientList(4, 80).optional(), verifyQuery: lenientText(300),
+}).strip();
+const figureModel = z.object({
+  section: z.preprocess(value => value === 'channels' ? 'media' : value === 'recommendation' ? 'recommendations' : (FIGURE_SECTIONS as readonly unknown[]).includes(value) ? value : 'situation', z.enum(FIGURE_SECTIONS)),
+  type: z.enum(FIGURE_TYPES), title: lenientProse(), caption: lenientProse(), unit: lenientText(40),
+  bars: z.array(z.object({ label: label(), value: figureNumber }).strip()).max(60).optional(),
+  categories: z.array(label()).max(200).optional(),
+  series: z.array(z.object({ name: label(), values: z.array(figureNumber).max(200) }).strip()).max(4).optional(),
+  items: z.array(z.object({ label: lenientText(500), value: lenientText(500), date: lenientText(120), text: lenientProse() }).strip()).max(200).optional(),
+  columns: z.array(label()).max(12).optional(), rows: z.array(z.array(z.string())).max(300).optional(),
+  sourceIds: lenientList(40, 80), imageId: lenientText(80),
+}).strip();
+const lower = (value: unknown) => typeof value === 'string' ? value.trim().toLowerCase().replace(/[_-]+/g, ' ') : value;
+const MODEL_KINDS = {
+  level: lenientConfidence,
+  // An area other than media or social is left out, and the report places the measure by what it measures.
+  area: z.preprocess(value => { const name = lower(value); return typeof name !== 'string' ? undefined : /social|internet|online|mobile|platform/.test(name) ? 'social' : /media|press|broadcast|tele|radio|print|news/.test(name) ? 'media' : undefined; }, z.enum(['media', 'social']).optional()),
+  appeal: z.preprocess(lower, z.enum(APPEALS)),
+  aspect: z.preprocess(value => { const name = lower(value); return name === 'ethnicity' || name === 'ethnic group' ? 'ethnic groups' : name === 'language' ? 'languages' : (CULTURE_ASPECTS as readonly unknown[]).includes(name) ? name : 'other'; }, z.enum(CULTURE_ASPECTS)),
+  layer: z.preprocess(value => { const name = typeof lower(value) === 'string' ? (lower(value) as string).replace(/\b(?:layer|network|cyber)\b/g, '').trim() : value; return name === 'geography' ? 'geographic' : name === 'people' ? 'identity' : name; }, z.enum(CYBER_LAYERS)),
+};
+export const informationDomainModelSchema = analysisSchema('sourceIds', lenientList(40, 80),
+  { verifyQuery: lenientText(300) },
+  { evidenceNeeded: z.preprocess(value => value && typeof value === 'object' && !Array.isArray(value) ? value : undefined, z.object({ read: lenientList(12, 80).optional(), search: lenientList(6, 300).optional() }).optional()) },
+  tolerant(z.object({ variable: label(), insight: prose(), relevance: prose(), referenceIds: lenientList(6, 40) }).strip(), LIST),
+  {
+    /** What this report delivers for its reader, the subject in a few words, the reader's focus, and what the confidence rests on. */
+    deliverableName: lenientProse(), title: lenientProse(), focus: lenientProse(), confidenceBasis: lenientProse(),
+    claims: tolerant(claimModel, LIST),
+    figures: tolerant(figureModel, 24),
+  }, MODEL_KINDS, 'strip');
+/** Every entry states its support; reporting entries cite collected sources. Unselected facets are emptied server-side. */
+const url = z.string().url().refine(publicHttps);
+const countryReference = z.object({ id: z.string(), variable: z.string(), factor: z.string(), asOf: z.string(), status: z.enum(['current', 'stale']), sourceUrl: z.string().optional() }).strict();
+/** Where a claim was seen: counted from its cited sightings, never estimated. */
+const sightings = z.object({
+  mentions: z.number(), posts: z.number(), articles: z.number(), platforms: z.array(z.object({ platform: z.string(), mentions: z.number() }).strict()),
+  accounts: z.array(z.string()), unidentified: z.number(), outlets: z.array(z.string()), firstSeen: z.string().nullable(), lastSeen: z.string().nullable(),
+}).strict();
+export const informationDomainAnalysisSchema = analysisSchema('sourceUrls', z.array(url).max(LIST),
+  { verification: verification.optional() },
+  { basis: z.enum(JUDGMENT_BASES).optional() },
+  z.array(z.object({ variable: label(), insight: prose(), relevance: prose(), asOf: z.string(), stale: z.boolean(), references: z.array(countryReference).max(6) }).strict()).max(LIST),
+  {
+    deliverableName: label(), title: label(), focus: prose(), confidenceBasis: prose(),
+    claims: z.array(z.object({
+      claim: prose(), attribution: prose().optional(), status: z.enum(CLAIM_STATUSES), confidence, rationale: prose(),
+      sourceUrls: z.array(url).min(1).max(LIST), resolvedBy: z.array(url).max(8), imageSourceUrls: z.array(url).max(4), sightings, verification: verification.optional(),
+    }).strict()).max(LIST),
+    /** Figures that passed the TraceGrid Report Standard's checks, as report visuals citing source ids. */
+    figures: z.array(z.object({ section: z.enum(FIGURE_SECTIONS), visual: z.record(z.string(), z.unknown()) }).strict()).max(24),
+  }, { level: confidence, area: z.enum(['media', 'social']), appeal: z.enum(APPEALS), aspect: z.enum(CULTURE_ASPECTS), layer: z.enum(CYBER_LAYERS) });
+export type InformationDomainAnalysis = z.infer<typeof informationDomainAnalysisSchema>;
+export type InformationClaim = InformationDomainAnalysis['claims'][number];
+
+export const CONDUITS = { 'browser-collector': 'Browser Collector', 'signal-monitor': 'Signal Monitor', 'news-index': 'Public news index', 'reference-directory': 'Official country documents' } as const;
 export type Conduit = keyof typeof CONDUITS;
-/** A collected item. publishedAt is null when the provider gave no date. */
-export type InformationSource = { id: string; url: string; title: string; publisher: string; publishedAt: string | null; conduit: Conduit; provider: string; snippet?: string; edition?: string };
+/**
+ * Why a source or call is in the run: first collection, a round's follow-up search or full-text read, an expert-context
+ * check, or an official country document from the Doctrinal Reference Directory (TraceGrid's read-only reference layer).
+ */
+export type Purpose = 'collection' | 'follow-up' | 'reading' | 'verification' | 'reference';
+/**
+ * A collected item. publishedAt is null when the provider gave no date. read: 'full' when its full text was read in a
+ * round (readBy names the provider), 'unreadable' when every reader failed or returned too little text, 'cut' when the
+ * run's time ran out before every reader was tried (it is not tried again, and it is not exhausted).
+ */
+export type InformationSource = { id: string; url: string; title: string; publisher: string; publishedAt: string | null; conduit: Conduit; provider: string; snippet?: string; edition?: string; purpose?: Purpose; round?: number; read?: 'full' | 'unreadable' | 'cut'; readBy?: string; /** An image the source carries (a post's media or an article's lead image); shown only when the analyst turns images on. */ imageUrl?: string };
 /**
  * One provider call per row, in the order the collector made them. returned: usable items inside the window;
  * kept: those that made the source list after de-duplication and the per-collector limit.
  * timed-out: no confirmed answer in time; the request may have been sent and is not repeated.
  */
-export type ConduitCall = { conduit: Conduit; provider: string; operation: string; outcome: 'collected' | 'empty' | 'failed' | 'timed-out' | 'not-configured' | 'not-sent'; returned: number; kept: number };
+export type ConduitCall = { conduit: Conduit; provider: string; operation: string; outcome: 'collected' | 'empty' | 'failed' | 'timed-out' | 'not-configured' | 'not-sent'; returned: number; kept: number; purpose?: Purpose; round?: number };
 export type SourceCoverage = { editions: string[]; failedEditions: string[]; unsupportedLanguages: string[]; conduits: Conduit[]; calls: ConduitCall[]; notes: string[] };
 export type CountryPmesiiCell = { country: string; variable: string; factor: string; guideline: string; assessment: string; sourceUrl?: string; asOf: string; reviewed: string; status: 'current' | 'stale' | 'unassessed' };
 export type CountryPmesiiContext = { countries: string[]; cells: CountryPmesiiCell[]; notice: string; readAt: string };
 export type ExpertAgent = { scope: ExpertScope; generator: 'axiom-forge' | 'tracegrid-local'; model: string; system: string; doctrine: string; spec: string; notice: string; generatedAt: string };
-/** analysisModel is the Teable AI app-credit model that wrote the analysis. */
-export type InformationDomainResult = InformationDomainAnalysis & { sources: InformationSource[]; coverage: SourceCoverage; pmesii: CountryPmesiiContext; agent: ExpertAgent; analysisModel: string | null; collectedAt: string };
+
+/** A run reads in rounds for up to this long, with the page open. Cloudflare's routine updates allow a running request 20 minutes. */
+export const RUN_CEILING_MS = 15 * 60_000;
+/** One analysis round and the reading before it. analysed false: a reading batch that found nothing new, so no analysis ran. */
+export type RoundSummary = { round: number; analysed?: boolean; high: number; moderate: number; low: number; readRequested: number; read: number; unreadable: number; searches: string[]; newSources: number; analysisMs: number };
+export type RunStop = { reason: JudgmentBasis; detail: string };
+export type VerificationSummary = { enabled: boolean; entries: number; corroborated: number; contradicted: number; unverified: number; notChecked: number };
+/** Checks of circulating claims: confirmed or refuted only on a source read in full that is not a social post. */
+export type ClaimCheckSummary = { entries: number; confirmed: number; contradicted: number; unconfirmed: number; notChecked: number };
+export type RunSummary = { rounds: RoundSummary[]; stop: RunStop | null; verification: VerificationSummary; claims?: ClaimCheckSummary; readInFull: number; durationMs: number; ceilingMs: number };
+/** The GRIDICON handoff block for one quotation (the shape attachGridiconToHandoff returns). A measurement, never evidence or intent. */
+export type GridiconMeasurement = { language: string; polarity: { neg: number; neu: number; pos: number; compound: number }; framework_category: string; framework_scores: Record<string, number>; confidence: number; activated_tokens: readonly string[]; cross_cultural_group: { bucket: string; peer_languages: readonly string[] } | null; english_regression_certified: true; boundary_notice: string };
+export type SentimentQuotation = { sourceId: string; sourceUrl: string; excerpt: string; gridicon: GridiconMeasurement };
+/** Measured tone for one target. insufficient: too few scored items or publishers for a defensible assessment. */
+/**
+ * Measured tone of the sources cited for one target (or of all posts or articles read), not tone toward the target.
+ * Counts and the mean are aggregates of GRIDICON measurements; framework categories appear only on each quotation's badge.
+ */
+export type SentimentTarget = { kind: 'overall' | 'narrative' | 'actor' | 'audience'; name: string; status: 'assessed' | 'insufficient'; items: number; posts: number; articles: number; publishers: number; negative: number; neutral: number; positive: number; meanCompound: number | null; quotations: SentimentQuotation[] };
+export type SentimentAssessment = { method: string; floor: string; boundaryNotice: string; scored: number; notMeasured: number; languages: string[]; targets: SentimentTarget[] };
+/** analysisModel is the Teable AI app-credit model that wrote the analysis. sentiment is present when the facet was selected. */
+/** The issued report: a protected PDF (base64) with its identity, as TraceGrid issued and fingerprinted it. */
+export type IssuedReportFile = { base64: string; filename: string; documentId: string; title: string; signed: boolean };
+/** The run's full result, kept on the server: the analysis it wrote, what it read, and the report it issued. */
+export type InformationDomainResult = InformationDomainAnalysis & { sources: InformationSource[]; coverage: SourceCoverage; pmesii: CountryPmesiiContext; agent: ExpertAgent; analysisModel: string | null; run: RunSummary; sentiment?: SentimentAssessment | null; collectedAt: string; report: IssuedReportFile };
+/**
+ * What the page receives when a run finishes: the issued PDF and how the run went (TraceGrid Report Standard, owner
+ * direction 2026-10-14). The report's content reaches the browser only inside the protected PDF, never as markup.
+ */
+export type InformationDomainOutcome = { report: IssuedReportFile; run: RunSummary; sources: number; readInFull: number; collectedAt: string };
+export function outcomeOf(result: InformationDomainResult): InformationDomainOutcome {
+  // The run summary carries counts only: the searches the analyst wrote stay inside the report.
+  const { rounds, stop, verification, claims, readInFull, durationMs, ceilingMs } = result.run;
+  return {
+    report: result.report, sources: result.sources.length, readInFull, collectedAt: result.collectedAt,
+    run: { rounds: rounds.map(round => ({ ...round, searches: [] })), stop, verification, ...(claims ? { claims } : {}), readInFull, durationMs, ceilingMs },
+  };
+}
+
+export const PROGRESS_STAGES = ['collect', 'agent', 'analysis', 'read', 'search', 'verify', 'sentiment', 'report', 'done'] as const;
+export type ProgressStage = typeof PROGRESS_STAGES[number];
+export type ProgressEvent = { type: 'progress'; stage: ProgressStage; message: string; round?: number; elapsedMs: number };
+/** One line of the streamed response: progress while the run works, then exactly one result or error. */
+export type InformationDomainEvent = ProgressEvent | { type: 'result'; result: InformationDomainOutcome } | { type: 'error'; error: { code: string; message: string } };
 
 export const INFORMATION_DOMAIN_RULES = [
   'The analyst is an expert at the most specific place you give: a locality, else a country, else a region.',
-  'Reporting cites the public sources it came from. Expert context without a collected source is labelled as such.',
+  `Every run covers the core areas where they are relevant to your purpose and the sources support them: ${CORE_AREAS.join(', ')}, with the people and entities involved. An area without enough support is left out and named as a gap.`,
+  'Accuracy comes before depth. Every entry carries a confidence: high only on a credible source read in full; social posts and headlines alone are at most moderate; expert context that public sources do not confirm is low.',
+  'Reporting cites the public sources it came from. Expert context without a collected source is labelled as such, and is checked against public sources unless you turn the check off.',
+  'Judgments reach high confidence only on sources read in full. The run reads in rounds until each judgment is high, sources run out, or 15 minutes pass, and says which.',
   'Separate what sources say from the analysis of it, and give a confidence for each judgment.',
   'Recommendations answer your stated purpose. They are lawful, attributable and truthful, and the decision stays with you.',
+  'Sentiment is measured with GRIDICON on what the run read, and assessed only when enough independent sources support it.',
   'State coverage gaps, such as languages and platforms that could not be searched.',
-  'Country PMESII is a running reference. A review date does not make an assessment current or verified.',
+  'When a country is named, its latest PMESII reference informs the analysis in the analyst\'s own words, with each assessment\'s date. A review date does not make an assessment current or verified.',
+  'Claims that circulate without confirmation, such as an attack reported across social feeds, are reported as speculative until a source read in full confirms or refutes them, with every platform, account, outlet and sighting cited.',
+  'Every statement in the report is cited so it can be checked at its source. The report has no page or length limit.',
+  'Images, including social media images of events, appear only when you turn them on.',
+  'The report is issued as a protected TraceGrid PDF: shown here, downloadable, and verifiable. It is not saved to your workspace.',
 ] as const;

@@ -4,14 +4,23 @@ import { requireAccount } from '@/lib/tracegrid/runtime/engine';
 import { verifiedIdentity } from '@/lib/tracegrid/runtime/identity';
 import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { assertSameOriginBrowserRequest } from '@/lib/tracegrid/runtime/request-policy';
-import { informationDomainRequestSchema } from '@/lib/tracegrid/analyst/information-domain/contract';
-import { analyzeInformationDomain } from '@/lib/tracegrid/analyst/information-domain/service';
+import { informationDomainRequestSchema, outcomeOf } from '@/lib/tracegrid/analyst/information-domain/contract';
+import { analyzeInformationDomain, assertInformationDomainConfigured } from '@/lib/tracegrid/analyst/information-domain/service';
+import { streamRun } from '@/lib/tracegrid/analyst/information-domain/stream';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'private, no-store' };
+/** The run streams newline-delimited JSON; no-transform keeps proxies from compressing or holding it back. */
+const streamHeaders = { 'Cache-Control': 'private, no-store, no-transform', 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' };
 
-// Authentication and origin checks precede public collection and analysis.
+function failureOf(error: unknown) {
+  if (error instanceof RuntimeFailure) return { code: error.code, message: error.message };
+  return { code: 'unavailable', message: 'Information Domain Analysis could not complete this request. No analysis was fabricated.' };
+}
+
+// Authentication and origin checks precede public collection and analysis. Request errors answer as JSON; once the
+// run starts, its progress, result or error stream on one connection for up to the run's 15-minute ceiling.
 export const POST = withIdentityScope(async (request: Request) => {
   try {
     const actor = await verifiedIdentity();
@@ -21,7 +30,9 @@ export const POST = withIdentityScope(async (request: Request) => {
     const body = await request.text();
     if (body.length > 16_000) throw new RuntimeFailure('invalid_arguments', 'This request is too large.', 413);
     const input = informationDomainRequestSchema.parse(JSON.parse(body));
-    return Response.json(await analyzeInformationDomain(input), { headers });
+    await assertInformationDomainConfigured(input);
+    // The page receives the issued, protected PDF and how the run went; the report's content travels only inside that PDF.
+    return new Response(streamRun((emit, signal) => analyzeInformationDomain(input, { emit, signal, issuedBy: actor.subject }).then(outcomeOf), failureOf, { signal: request.signal }), { headers: streamHeaders });
   } catch (error) {
     if (error instanceof RuntimeFailure) return Response.json({ error: { code: error.code, message: error.message } }, { status: error.status, headers });
     if (error instanceof ZodError || error instanceof SyntaxError) return Response.json({ error: { code: 'invalid_arguments', message: error instanceof ZodError ? error.issues[0]?.message ?? 'Check the request fields.' : 'Enter a valid request.' } }, { status: 400, headers });

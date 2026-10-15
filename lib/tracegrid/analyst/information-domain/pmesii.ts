@@ -49,12 +49,43 @@ export async function countryPmesiiContext(input: InformationDomainRequest, read
     });
     const countries = [...new Set(cells.map(cell => cell.country))], assessed = cells.filter(cell => cell.assessment.trim()).length, stale = cells.filter(cell => cell.status === 'stale').length;
     const notice = cells.length
-      ? `${cells.length} Country PMESII cells loaded for ${countries.join(', ')}; ${assessed} assessed, ${stale} stale, ${cells.length - assessed} unassessed. Saved assessments are context, not independently verified evidence. Daily source review maintains the running table; this analysis does not overwrite it.${held.length ? ` ${heldNames(held)} and ${held.length > 1 ? 'were' : 'was'} not matched; set Country to load the country you mean.` : ''}`
-      : input.country ? `No Country PMESII rows found for “${input.country}”. Country coverage is limited to the running table.`
-      : held.length ? `${heldNames(held)}, so no Country PMESII table was loaded automatically. Set Country to include the running table for the country you mean.`
-      : 'No covered country name matched the subject or region. Set Country to include its running PMESII table.';
+      ? `${cells.length} Country PMESII cells loaded for ${countries.join(', ')}; ${assessed} assessed, ${stale} stale, ${cells.length - assessed} unassessed. Saved assessments are context, not independently verified evidence. TraceGrid reviews this reference daily; this analysis does not change it.${held.length ? ` ${heldNames(held)} and ${held.length > 1 ? 'were' : 'was'} not matched; set Country to load the country you mean.` : ''}`
+      : input.country ? `No Country PMESII reference found for “${input.country}”. Country coverage is limited to the TraceGrid country reference.`
+      : held.length ? `${heldNames(held)}, so no Country PMESII reference was loaded automatically. Set Country to include the reference for the country you mean.`
+      : 'No covered country name matched the subject or region. Set Country to include its PMESII reference.';
     return { countries, cells, readAt, notice };
   } catch {
-    return { countries: [], cells: [], readAt, notice: 'Country PMESII could not be read. This analysis has no saved country context; try again to include the latest running table.' };
+    return { countries: [], cells: [], readAt, notice: 'Country PMESII could not be read. This analysis has no saved country context; try again to include the latest reference.' };
+  }
+}
+
+export type DoctrinalReference = { country: string; title: string; url: string; category: string; publishedOn: string };
+const firstLink = (value: unknown) => typeof value === 'string' ? value.match(/https:\/\/[^\s<>"]+/)?.[0] ?? '' : '';
+
+/**
+ * The run's countries in the Doctrinal Reference Directory, read-only, when any are relevant: the Country given, else the
+ * countries Country PMESII matched. Official documents are offered to the analyst as sources it may read in full.
+ */
+export async function doctrinalReferences(countries: string[], read?: (countries: string[]) => Promise<{ rows: Record<string, unknown>[]; unmatched: string[] }>): Promise<{ references: DoctrinalReference[]; notice: string }> {
+  if (!countries.length) return { references: [], notice: '' };
+  try {
+    const readRows = read ?? (await import('./pmesii-store')).loadDoctrinalReferenceRows;
+    const { rows, unmatched } = await readRows(countries);
+    const seen = new Set<string>();
+    const references = rows.flatMap(row => {
+      const url = firstLink(row.Reference_URL_Source_Link);
+      if (!publicHttps(url) || seen.has(url)) return [];
+      seen.add(url);
+      const text = (key: string, max = 300) => typeof row[key] === 'string' ? String(row[key]).trim().slice(0, max) : '';
+      return [{ country: text('Country', 100), title: text('Document_Title') || 'Official document', url, category: text('Document_Type_Category', 120), publishedOn: text('Publication_Date', 40) }];
+    });
+    const named = countries.filter(name => !unmatched.includes(name));
+    const parts = [
+      references.length ? `Official country documents: ${references.length} for ${[...new Set(references.map(item => item.country))].join(', ')}, offered to the analyst to read in full.` : named.length ? `No official country document is on file for ${named.join(', ')}.` : '',
+      unmatched.length ? `No country code matched ${unmatched.map(name => `“${name}”`).join(', ')}, so no official documents were looked up for ${unmatched.length > 1 ? 'them' : 'it'}.` : '',
+    ];
+    return { references, notice: parts.filter(Boolean).join(' ') };
+  } catch {
+    return { references: [], notice: 'Official country documents could not be read; this analysis has none.' };
   }
 }
