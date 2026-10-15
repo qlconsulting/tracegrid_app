@@ -421,8 +421,11 @@ export function governedReportFilename(title: string): string {
   return `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 96) || "executive-report"}.html`;
 }
 
+/** Reports export as PDF only: the document is printed, and its HTML is kept solely as the archived record. */
 export async function downloadGovernedReport(input: GovernedReportInput): Promise<boolean> {
-  const blob = new Blob([governedReportDocumentHtml(input)], { type: "text/html;charset=utf-8" });
-  const { downloadDocumentWithArchive } = await import("@/vendor/writing-studio/lib/document-asset-client");
-  return downloadDocumentWithArchive(blob, governedReportFilename(input.title), input.title, "Research / report document export");
+  const html = governedReportDocumentHtml(input), filename = governedReportFilename(input.title);
+  const { printPdf } = await import("@/lib/tracegrid/print-pdf");
+  printPdf(html, filename.replace(/\.html$/, ""));
+  const { archiveBrowserDocument } = await import("@/vendor/writing-studio/lib/document-asset-client");
+  return archiveBrowserDocument(new Blob([html], { type: "text/html;charset=utf-8" }), filename, input.title, "Research / report document export");
 }

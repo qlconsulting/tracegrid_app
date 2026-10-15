@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { GRID_FILE_LIMIT, gridMediaKind, gridUrl, type GridAsset, type GridKind, type GridAnalysis } from '@/lib/tracegrid/grid/contracts';
 import { gridAssetBlob, gridFrames, gridAudio } from '@/lib/tracegrid/grid/browser-media';
 import { readApiJson } from '@/lib/tracegrid/api-response';
+import { plainPdfDocument, printPdf } from '@/lib/tracegrid/print-pdf';
 import { useGrid } from './GridProvider';
 import { gridButton, gridInput, gridPanel } from './GridNewsFeed';
 const config = { image: { title: 'Imagery', noun: 'image', plural: 'images', description: 'Inspect collected imagery, study visual details and record what you find.', accept: 'image/jpeg,image/png,image/webp,image/gif', formats: 'JPG, PNG, WebP, GIF', Icon: ImageIcon }, audio: { title: 'Audio Studio', noun: 'audio', plural: 'audio files', description: 'Listen closely. Transcribe recordings and review the language in context.', accept: 'audio/*', formats: 'MP3, WAV, M4A, OGG', Icon: AudioLines }, video: { title: 'Video Studio', noun: 'video', plural: 'videos', description: 'Review footage, inspect sampled frames and connect observations to the source.', accept: 'video/*', formats: 'MP4, WebM, MOV', Icon: Clapperboard } };
@@ -17,9 +18,15 @@ function pause(ms: number, signal: AbortSignal) {
     signal.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('aborted', 'AbortError')); }, { once: true });
   });
 }
+// Reviews leave the browser as PDF only.
 function exportReview(asset: GridAsset, notes: string, transcript: string) {
-  const text = `${asset.title}\n${'='.repeat(48)}\nSource: ${asset.sourceUrl || asset.url || asset.fileName || 'Local upload'}\nMission: ${asset.missionName || 'Studio media'}\nCollected: ${asset.collectedAt}\n\nMANUAL NOTES\n${notes || 'No notes.'}\n\nTRANSCRIPT (review for errors)\n${transcript || 'None supplied.'}\n\nAI ANALYSIS\n${asset.analysis ? `${asset.analysis.basis}\nGenerated: ${asset.analysis.generatedAt}\n\n${asset.analysis.text}` : 'No analysis.'}`;
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })), link = document.createElement('a'); link.href = url; link.download = `${asset.title.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 70)}-review.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const filename = `${asset.title.replace(/[^a-z0-9_-]+/gi, '-').slice(0, 70)}-review`;
+  printPdf(plainPdfDocument(asset.title, [
+    { text: `Source: ${asset.sourceUrl || asset.url || asset.fileName || 'Local upload'}\nMission: ${asset.missionName || 'Studio media'}\nCollected: ${asset.collectedAt}` },
+    { label: 'Manual notes', text: notes || 'No notes.' },
+    { label: 'Transcript (review for errors)', text: transcript || 'None supplied.' },
+    { label: 'AI analysis', text: asset.analysis ? `${asset.analysis.basis}\nGenerated: ${asset.analysis.generatedAt}\n\n${asset.analysis.text}` : 'No analysis.' },
+  ], filename), filename);
 }
 function StudioReview({ asset, onRemove }: { asset: GridAsset; onRemove: () => void }) {
   const grid = useGrid(), settings = config[asset.kind], saveAsset = grid.save;

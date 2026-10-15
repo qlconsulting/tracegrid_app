@@ -12,7 +12,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
-  Download,
   Expand,
   Minimize2,
   Printer,
@@ -31,7 +30,6 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   comparableReportMetrics,
-  downloadGovernedReport,
   parseGovernedReport,
   reportMetrics,
   reportRiskLevel,
@@ -393,7 +391,6 @@ export function GovernedReportStudio({ open, onOpenChange, report, onSave, saveL
           {!focusMode && <div role="tablist" aria-label="Report view" className={cn("hidden h-9 overflow-hidden rounded-[5px] border md:flex", chrome.tabs)}>{viewModes.map((view) => <button key={view} type="button" role="tab" aria-selected={mode === view} onClick={() => setMode(view)} className={cn("min-w-[62px] px-2 text-[10px] font-semibold capitalize", chrome.tab, mode === view && "bg-[#5b21b6] text-white")}>{view}</button>)}</div>}
           <button type="button" onClick={() => setFocusMode((value) => !value)} aria-label={focusMode ? "Exit document focus" : "Focus on document"} title={focusMode ? "Exit document focus" : "Focus on document"} className={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)}>{focusMode ? <Minimize2 className="size-4" /> : <Expand className="size-4" />}</button>
           <button type="button" onClick={printReport} aria-label="Print or save PDF" title="Print or save PDF" className={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)}><Printer className="size-4" /></button>
-          <button type="button" onClick={() => invalidSources.length ? toast.error("Remove or correct invalid source URLs before exporting.") : downloadGovernedReport(preview)} aria-label="Export self-contained HTML" title="Export self-contained HTML" className={cn("inline-grid size-9 shrink-0 place-items-center rounded-[5px] border-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895]", chrome.icon)}><Download className="size-4" /></button>
           {onSave && <button type="button" onClick={saveReport} disabled={saving || !draft.title.trim() || invalidSources.length > 0} className="hidden h-9 shrink-0 items-center gap-2 rounded-[5px] bg-[#5b21b6] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#6d28d9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5A7895] disabled:cursor-not-allowed disabled:bg-[#A5AFBA] sm:inline-flex"><Save className="size-3.5" />{saving ? "Saving" : saveLabel}</button>}
         </div>
       </header>

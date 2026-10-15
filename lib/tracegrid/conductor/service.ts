@@ -25,6 +25,7 @@ import type { MissionRouting } from '../gridlock/planner';
 import { projectedRun, validGrant } from './store';
 import { confidenceContributionValues, evidenceGovernanceSchema } from '../source-governance';
 import { formattedReportSchema, validateFormattedReport } from '../deliverables';
+import '../deliverable-templates';
 import { attachGridiconToHandoff } from '../vader/gridicon-handoff';
 import { collectedEvidenceUrl } from '../source-retrieval/url';
 import { evidenceServesMission } from '../intake/mission-anchor';

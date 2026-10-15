@@ -2,6 +2,8 @@ import 'server-only';
 import { currentSearchHintsSchema } from './search-hints';
 import {durableStore} from './runtime/bootstrap';
 import {generateBriefing,generatePlan,IntelligenceError} from './ai';
+// Registers the server-only TraceGrid Report Standard guidance used by generateBriefing.
+import './deliverable-templates';
 import type {Mission} from './intelligence-types';
 import type {Identity} from './runtime/contracts';
 import type {Methodology,MethodRevision} from './runtime/learning';
