@@ -1,0 +1,150 @@
+{
+  "id": "tblSWYvCE9xRsGCawME",
+  "name": "DISARM Phases",
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblSWYvCE9xRsGCawME\"",
+  "fields": [
+    {
+      "id": "fldhqSeplBuWesAft6V",
+      "name": "Phase Name",
+      "dbFieldName": "Phase_Name",
+      "isPrimary": true,
+      "unique": false,
+      "cellValueType": "string",
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
+    },
+    {
+      "id": "fldlnuGZbrcHicKNyfV",
+      "name": "Phase ID",
+      "dbFieldName": "Phase_ID",
+      "unique": false,
+      "cellValueType": "string",
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
+    },
+    {
+      "id": "fldxXAwRpPYBFwwM7GE",
+      "name": "Order",
+      "dbFieldName": "Order",
+      "unique": false,
+      "cellValueType": "number",
+      "dbFieldType": "REAL",
+      "type": "number",
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      }
+    },
+    {
+      "id": "flda0G7oEBRLv7TOD8U",
+      "name": "Description",
+      "dbFieldName": "Description",
+      "unique": false,
+      "cellValueType": "string",
+      "dbFieldType": "TEXT",
+      "type": "longText",
+      "options": {}
+    },
+    {
+      "id": "fldn2GodIsF1GoKMgwU",
+      "name": "Framework Version",
+      "dbFieldName": "Framework_Version",
+      "unique": false,
+      "cellValueType": "string",
+      "dbFieldType": "JSON",
+      "type": "link",
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tbljc94WfxKQW1NHjsp",
+        "lookupFieldId": "fldHdcKEGzIlZ6LL69P",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblSWYvCE9xRsGCawME",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldn2GodIsF1GoKMgwU"
+      }
+    },
+    {
+      "id": "fldC6Ml4sqmduMNy4ZI",
+      "name": "Source URL",
+      "dbFieldName": "Source_URL",
+      "unique": false,
+      "cellValueType": "string",
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
+    },
+    {
+      "id": "fldnJvKoIa2fpivNDSL",
+      "name": "Import Key",
+      "description": "Version-scoped source identity; official external ID remains the primary field. Admin import only.",
+      "dbFieldName": "Import_Key",
+      "unique": false,
+      "cellValueType": "string",
+      "dbFieldType": "TEXT",
+      "type": "singleLineText",
+      "options": {}
+    },
+    {
+      "id": "fld2ONtExSTHAJ5XbuQ",
+      "name": "Baseline Status",
+      "dbFieldName": "Baseline_Status",
+      "unique": false,
+      "cellValueType": "string",
+      "dbFieldType": "TEXT",
+      "type": "singleSelect",
+      "options": {
+        "choices": [
+          {
+            "id": "choYYrHNXwZ",
+            "name": "Active Baseline",
+            "color": "blueBright"
+          },
+          {
+            "id": "choAJ6LaMdQ",
+            "name": "Superseded",
+            "color": "greenBright"
+          },
+          {
+            "id": "choeU3CwVBg",
+            "name": "Staged",
+            "color": "orangeBright"
+          }
+        ]
+      },
+      "isComputed": true,
+      "isLookup": true,
+      "lookupOptions": {
+        "linkFieldId": "fldn2GodIsF1GoKMgwU",
+        "lookupFieldId": "fldjgj1unDJxtdAqpM9",
+        "foreignTableId": "tbljc94WfxKQW1NHjsp",
+        "relationship": "manyOne",
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblSWYvCE9xRsGCawME",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldn2GodIsF1GoKMgwU"
+      }
+    },
+    {
+      "id": "fldclENCO5e7hnMjje1",
+      "name": "Tactics",
+      "dbFieldName": "Tactics",
+      "unique": false,
+      "cellValueType": "string",
+      "isMultipleCellValue": true,
+      "dbFieldType": "JSON",
+      "type": "link",
+      "options": {
+        "relationship": "manyMany",
+        "foreignTableId": "tbl8AwoT3Khob4oEhiJ",
+        "lookupFieldId": "fldt6nhNcvjalf1Yb90",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.junction_fldclENCO5e7hnMjje1",
+        "selfKeyName": "__fk_radP4mJUdG2TR4yltvd",
+        "foreignKeyName": "__fk_fldclENCO5e7hnMjje1"
+      }
+    }
+  ]
+}

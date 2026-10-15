@@ -1,6 +1,7 @@
 import "server-only";
 import { getConfig } from "@/lib/request";
 import { TRACEGRID_BASE_ID } from "../access-policy";
+import { assertFrameworkWriteForbidden } from '../intelligence/framework-policy';
 import { RuntimeFailure } from "./contracts";
 import { noteTeableRejection, resetTeableBudgetForTests, takeTeableSlot } from "./teable-budget";
 
@@ -79,6 +80,7 @@ export async function queryRuntimeRows(sql: string) {
   return request.then(data => structuredClone(data));
 }
 export async function createLearningRecord(tableId: string, fields: Record<string, unknown>) {
+  assertFrameworkWriteForbidden(tableId);
   if (!/^tbl[a-zA-Z0-9]+$/.test(tableId)) throw new Error('Invalid learning table');
   return nativeRequest(`/table/${tableId}/record`, { fieldKeyType: 'id', records: [{ fields }] });
 }

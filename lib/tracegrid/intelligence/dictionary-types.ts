@@ -1,3 +1,5 @@
+import type { FrameworkSection } from './framework-types';
+
 export type IntelligenceCountry = {
   name: string;
   variables: { key: string; variable: string; factor: string; assessment: string }[];
@@ -20,4 +22,6 @@ export type IntelligenceDictionary = {
   countries: IntelligenceCountry[];
   /** Cached Doctrinal Reference Directory. Empty until that Teable table has rows. */
   doctrine?: IntelligenceDoctrine[];
+  /** Public reference terms, pinned to this sign-in. Internal routing is never projected. */
+  frameworks?: FrameworkSection;
 };

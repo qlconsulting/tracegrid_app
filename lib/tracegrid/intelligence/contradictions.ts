@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { isClosedFrameworkTable } from './framework-policy';
 import { RUN_PUBLICATION_HELD } from '../governance/run-publication';
 import { RuntimeFailure } from '../runtime/contracts';
 import { keepAlive } from '../runtime/keep-alive';
@@ -159,6 +160,7 @@ export function stageOperationalContradiction(input: {
   tenantId?: string;
   documentVersion?: string;
 }): void {
+  if (isClosedFrameworkTable(input.targetTable)) return;
   try {
     const proposed = clip(input.sourceUrl ? `${input.sourceUrl} ${input.proposedValue}` : input.proposedValue);
     const existing = clip(input.existingBaseline);
@@ -200,7 +202,7 @@ async function enqueueContradiction(row: OperationalContradiction) {
  * While the owner's development hold is on, every row is dropped and the table is never created.
  */
 export async function writeStagedContradiction(row: OperationalContradiction) {
-  if (RUN_PUBLICATION_HELD) return;
+  if (RUN_PUBLICATION_HELD || isClosedFrameworkTable(row.targetTable)) return;
   if (!(contradictionTargetTables as readonly string[]).includes(row.targetTable)) return;
   const table = await ensureOperationalContradictionsTable();
   if (!table) throw new Error('The Operational Contradictions table is unavailable.');
