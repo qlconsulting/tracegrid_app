@@ -137,6 +137,17 @@
 /tests/tracegrid-mission-continuity.test.ts @qlconsulting
 /tests/tracegrid-mission-continuity.browser.cjs @qlconsulting
 
+/lib/tracegrid/deliverables.ts @qlconsulting
+/lib/tracegrid/deliverable-structure.ts @qlconsulting
+/lib/tracegrid/deliverable-templates.ts @qlconsulting
+/lib/tracegrid/deliverable-export.ts @qlconsulting
+/lib/tracegrid/report-logo.ts @qlconsulting
+/lib/tracegrid/print-pdf.ts @qlconsulting
+/app/api/reports/document/route.ts @qlconsulting
+/components/tracegrid/ReportDocument.tsx @qlconsulting
+/tests/tracegrid-deliverables.test.ts @qlconsulting
+/tests/tracegrid-report-standard-lock.test.ts @qlconsulting
+
 /docs/governance/ @qlconsulting
 /.cursor/rules/ @qlconsulting
 /.github/ @qlconsulting

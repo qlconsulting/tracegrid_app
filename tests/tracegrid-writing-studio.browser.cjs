@@ -110,16 +110,8 @@ const origin = 'http://127.0.0.1:3000';
     await page.getByRole('button', { name: 'Send document message' }).click();
     await page.waitForFunction(() => document.querySelector('#governed-report-content')?.value.includes('A revised assessment'));
     assert.equal(await page.getByRole('switch', { name: 'Include pictures', exact: true }).isDisabled(), true, 'the initial generation locks picture choice');
-    const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export self-contained HTML', exact: true }).click();
-    const download = await downloadPromise;
-    const file = `${output}/report-export.html`;
-    await download.saveAs(file);
-    const html = fs.readFileSync(file, 'utf8');
-    assert.match(html, /data:image\/png;base64,/);
-    assert.match(html, /Content-Security-Policy/);
-    assert.match(html, /A revised assessment/);
-    assert(!html.includes('The Leverage Lab'));
+    // Reports export as PDF only: the self-contained HTML download is retired.
+    assert.equal(await page.getByRole('button', { name: 'Export self-contained HTML', exact: true }).count(), 0);
     await page.evaluate(() => {
       window.__studioPrintCount = 0;
       window.print = () => { window.dispatchEvent(new Event('beforeprint')); window.__studioPrintCount++; window.dispatchEvent(new Event('afterprint')); };
