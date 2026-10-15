@@ -18,13 +18,13 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/report-logo.ts': 'a1ccbae25be61af05666c5568cde9c5d9b2df663aed71986776552d2915c80ef',
   'lib/tracegrid/report-pdf.ts': 'd98a3d6f5d49d1b81a1294319cebba24afb9bc4eae604b3cf1bd8bca51163d8d',
   'lib/tracegrid/pdf-protection.ts': '3594c68538c2698e5e26b59e9517e59ec9b4b870609de7ce7dcd2dba0b69055d',
-  'lib/tracegrid/report-compose.ts': 'e7b2804ad4bbc044bb62a997467770ea450c9c452c5954799e2a2a39299545d4',
+  'lib/tracegrid/report-compose.ts': '5365dd48754de11138736512a7c48123535de99018c1e6be58158d002b202854',
   'lib/tracegrid/report-file.ts': '66a036d2f3cf4e3d2c9fdba3be2b9205e7caf9ad152a20cc18efe4e2094f69e4',
   'app/api/reports/document/route.ts': '6f4af71ee3c2098afe02c742c1438e1e6b73d6d9815c83fbcf5f22e6bb960378',
   'app/api/reports/pdf/route.ts': '0799585e3a1c54b3a1077ca9ea72c6002675b4104ad2b46ee5a78da919cc77e0',
   'components/tracegrid/ReportDocument.tsx': 'fe95c658546a6cbac939f5a227775f7072c23502418436b56765429d4613c5a9',
   'tests/tracegrid-deliverables.test.ts': '88da45bbea6b06cf24d07197dafbb1b1f7572a22412bdd5e71f6603c113548f7',
-  'docs/governance/report-standard-lock.md': '49460f46e16025183857e81fecac508d7e27d73243c94beca3ee74b9a58200f2',
+  'docs/governance/report-standard-lock.md': '542770248c33bd05d40dacf15394287de2a593fa7117d72d72033e70728b6a56',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
@@ -98,9 +98,6 @@ test('every TraceGrid document is issued on the server as a protected PDF', () =
   assert.match(composed, /new Response\(pdf\.pdf, \{ headers: pdfHeaders\(pdf\) \}\)/);
 
   // Documents composed from what the browser holds are laid out and issued on the server.
-  const iir = read('app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx');
-  assert.match(iir, /composeReportPdf\(\{ kind: 'intelligence-information-report'/);
-  assert.doesNotMatch(iir, /text\/plain|\.txt`/);
   const grid = read('components/tracegrid/grid/GridMediaStudio.tsx');
   assert.match(grid, /composeReportPdf\(\{ kind: 'grid-media-review'/);
   assert.doesNotMatch(grid, /review\.txt/);

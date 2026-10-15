@@ -717,18 +717,10 @@ test('issued PDFs travel with their identity, shown inline and never cached', as
 /* ---------- documents composed in the browser ---------- */
 
 test('documents composed in the browser are laid out on the server from their content only', () => {
-  assert.throws(() => composeSchema.parse({ kind: 'intelligence-information-report', title: 'IIR', text: 'x', html: '<p>x</p>' }), 'markup is never accepted');
+  // The retired Intelligence Information Report compose kind is no longer accepted; its surface stays only for verification.
+  assert.throws(() => composeSchema.parse({ kind: 'intelligence-information-report', title: 'IIR', text: 'x' }));
   assert.throws(() => composeSchema.parse({ kind: 'grid-media-review', title: 'Review', blocks: [] }));
   assert.throws(() => composeSchema.parse({ kind: 'word', title: 'x', text: 'x' }));
-
-  const iir = composeSchema.parse({ kind: 'intelligence-information-report', title: 'IIR <b>', text: 'SUBJECT: <script>alert(1)</script>\n1. Line', filename: 'IIR 2026/10' });
-  assert.equal(COMPOSE_SURFACE[iir.kind], 'intelligence-information-report');
-  const iirDocument = composedDocument(iir);
-  assert.equal(iirDocument.filename, 'iir-2026-10');
-  assert.match(iirDocument.document, /^<!doctype html>/);
-  assert(iirDocument.document.includes('<h1>IIR &#60;b&#62;</h1>'));
-  assert(iirDocument.document.includes('<pre>SUBJECT: &#60;script&#62;alert(1)&#60;/script&#62;\n1. Line</pre>'));
-  assert.doesNotMatch(iirDocument.document, /<script/i);
 
   const review = composedDocument(composeSchema.parse({ kind: 'grid-media-review', title: 'Clip', blocks: [{ label: 'Transcript', text: 'Hello', monospace: true }, { text: 'Note' }] }));
   assert.equal(COMPOSE_SURFACE['grid-media-review'], 'grid-media-review');

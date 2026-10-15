@@ -442,7 +442,7 @@ test('the emailed analysis is wired: the route queues it, the worker drives it, 
   // A run in the page is unchanged: its outcome only, streamed while the page is open.
   assert.match(route, /analyzeInformationDomain\(input, \{ emit, signal, issuedBy: actor\.subject \}\)\.then\(outcomeOf\)/);
   const worker = readFileSync('app/api/report-deliveries/worker.json/route.ts', 'utf8');
-  assert.match(worker, /const HANDLERS: DeliveryHandlers = \{ 'information-domain': emailedAnalysis \};/);
+  assert.match(worker, /const HANDLERS: DeliveryHandlers = \{ 'information-domain': emailedAnalysis, 'entity-search': emailedEntitySearch \};/);
   const delivery = readFileSync('lib/tracegrid/analyst/information-domain/delivery.ts', 'utf8');
   assert.match(delivery, /ceilingMs: EMAILED_RUN_CEILING_MS/);
   assert.match(delivery, /issueReportPdf\(document, 'information-domain', \{ signal: issueSignal \}\)/);
@@ -450,7 +450,7 @@ test('the emailed analysis is wired: the route queues it, the worker drives it, 
   assert.match(page, /queueEmailedRun\(body, splitRecipients\(emailTo\)\)/);
   assert.doesNotMatch(page, /useEffect\(\(\) => \(\) => run\.current\?\.abort\(\), \[\]\)/, 'leaving the page no longer stops a run');
   // Every report viewer and export offers the same email form.
-  for (const path of ['components/tracegrid/ReportDocument.tsx', 'app/(analyst)/analyst/intelligence-report/IntelligenceReport.tsx', 'components/tracegrid/grid/GridMediaStudio.tsx', 'vendor/writing-studio/components/writing-report.tsx', 'vendor/writing-studio/components/chat-document-download.tsx'])
+  for (const path of ['components/tracegrid/ReportDocument.tsx', 'components/tracegrid/grid/GridMediaStudio.tsx', 'vendor/writing-studio/components/writing-report.tsx', 'vendor/writing-studio/components/chat-document-download.tsx'])
     assert.match(readFileSync(path, 'utf8'), /<EmailReport /, path);
   const copy = readFileSync('app/api/report-deliveries/route.ts', 'utf8');
   assert.match(copy, /const check = await verifyReportIssuedTo\(bytes, actor\.subject\);/);
