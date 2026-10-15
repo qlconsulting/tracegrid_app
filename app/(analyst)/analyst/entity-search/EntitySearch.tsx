@@ -158,14 +158,11 @@ export function EntitySearch({ session, email }: { session: string; email: strin
       </header>
 
       <form onSubmit={analyze} aria-label="Entity Search request" className="space-y-5 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">
-        <fieldset>
-          <legend className="text-xs font-semibold text-slate-300">Entity type</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(Object.entries(ENTITY_TYPES) as [EntityType, string][]).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={entityType === value} onClick={() => setEntityType(value)} className={`rounded-lg border px-3 py-1.5 text-xs ${entityType === value ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-slate-700 text-slate-400 hover:text-white'}`}>{label}</button>
-            ))}
-          </div>
-        </fieldset>
+        <label className="block text-xs font-semibold text-slate-300">Entity type <span className="font-normal text-slate-400">(required)</span>
+          <select name="entityType" required value={entityType} onChange={event => setEntityType(event.target.value as EntityType)} className="mt-2 block w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900/50 px-3 py-2.5 text-sm font-normal text-white outline-none focus:border-violet-400">
+            {(Object.entries(ENTITY_TYPES) as [EntityType, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
 
         <label className="block text-xs font-semibold text-slate-300">Entity identifier
           <input value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder={prompts.subject} className={input} />
