@@ -163,6 +163,17 @@
 /tests/tracegrid-output-leak-guard.test.ts @qlconsulting
 /tests/tracegrid-prompt-hardening-lock.test.ts @qlconsulting
 
+/lib/tracegrid/briefing-deck/assets.ts @qlconsulting
+/lib/tracegrid/briefing-deck/spec.ts @qlconsulting
+/lib/tracegrid/briefing-deck/measure.ts @qlconsulting
+/lib/tracegrid/briefing-deck/theme.ts @qlconsulting
+/lib/tracegrid/briefing-deck/blocks.ts @qlconsulting
+/lib/tracegrid/briefing-deck/render.ts @qlconsulting
+/lib/tracegrid/briefing-deck/issue.ts @qlconsulting
+/scripts/generate-briefing-deck-assets.py @qlconsulting
+/tests/tracegrid-briefing-deck.test.ts @qlconsulting
+/tests/tracegrid-briefing-deck-lock.test.ts @qlconsulting
+
 /docs/governance/ @qlconsulting
 /.cursor/rules/ @qlconsulting
 /.github/ @qlconsulting
