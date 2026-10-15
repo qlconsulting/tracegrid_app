@@ -298,8 +298,8 @@ export type CountryPmesiiCell = { country: string; variable: string; factor: str
 export type CountryPmesiiContext = { countries: string[]; cells: CountryPmesiiCell[]; notice: string; readAt: string };
 export type ExpertAgent = { scope: ExpertScope; generator: 'axiom-forge' | 'tracegrid-local'; model: string; system: string; doctrine: string; spec: string; notice: string; generatedAt: string };
 
-/** A run reads in rounds for up to this long, with the page open. Cloudflare's routine updates allow a running request 20 minutes. */
-export const RUN_CEILING_MS = 15 * 60_000;
+/** A run reads in rounds for up to this long, with the page open. Cloudflare's routine updates allow a running request 20 minutes, so this stays safely under that while giving a full-depth, exhaustive run room for a long analysis call plus reads, the check and the report. */
+export const RUN_CEILING_MS = 18 * 60_000;
 /** One analysis round and the reading before it. analysed false: a reading batch that found nothing new, so no analysis ran. */
 export type RoundSummary = { round: number; analysed?: boolean; high: number; moderate: number; low: number; readRequested: number; read: number; unreadable: number; searches: string[]; newSources: number; analysisMs: number };
 export type RunStop = { reason: JudgmentBasis; detail: string };

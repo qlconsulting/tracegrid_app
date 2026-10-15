@@ -25,11 +25,13 @@ const SOURCE_BUDGET_MS = 15_000, FIRST_SOURCES = 40;
  * The output ceiling per depth, generous so an exhaustive reply is never truncated (owner direction, 2026-10-15:
  * "There should be no cap on the reply … highly analytic and exhaustive analysis for senior decision makers and
  * commanders"). The reply is streamed (model.structuredCall), so a large completion is not cut off by the gateway;
- * the API still needs a finite max_tokens, so this is set to a high, model-safe ceiling rather than removed.
+ * the API still needs a finite max_tokens, so this is set to a high, model-safe ceiling rather than removed. Full is
+ * raised further (owner direction, 2026-10-15: "Raise the full ceiling further") and runs in a longer per-call window
+ * (ANALYSIS_CALL_MS.full) within the run ceiling; the live app model accepts max_tokens well above this.
  */
-export const ANALYSIS_MAX_TOKENS = { brief: 12_000, standard: 24_000, full: 32_000 } as const;
-/** One analysis call may run this long; reads and searches between rounds share a window of WORK_WINDOW_MS. */
-const ANALYSIS_CALL_MS = 300_000, WORK_WINDOW_MS = 120_000, WORK_ESTIMATE_MS = 90_000;
+export const ANALYSIS_MAX_TOKENS = { brief: 12_000, standard: 24_000, full: 64_000 } as const;
+/** One analysis call may run this long (full depth gets a longer window so an exhaustive reply can stream in full); reads and searches between rounds share a window of WORK_WINDOW_MS. */
+const ANALYSIS_CALL_MS = { brief: 300_000, standard: 300_000, full: 600_000 } as const, WORK_WINDOW_MS = 120_000, WORK_ESTIMATE_MS = 90_000;
 /** Kept at the end of the ceiling for the expert-context check when it is on. */
 const VERIFY_RESERVE_MS = 180_000;
 /** Kept at the very end for laying out, printing, protecting and fingerprinting the report. */
@@ -468,7 +470,7 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
       const parsed = await structuredCall(model, {
         tool: TOOL, description: 'Record a sourced information environment analysis for the selected facets.', schema: informationDomainModelSchema, system: SYSTEM, label: 'analysis',
         content: { request: intake, round, entriesPerSection: DEPTH_LIMITS[request.depth], listLimits: { culture: AREA_LIMITS.culture[request.depth], relations: AREA_LIMITS.relations[request.depth], cyber: AREA_LIMITS.cyber[request.depth], everyOtherList: DEPTH_LIMITS[request.depth] }, optionalAnalyses: OPTIONAL_FACETS.filter(facet => request.facets.includes(facet)), claimsLimit: CLAIM_LIMITS[request.depth], includeImages: request.includeImages, outputBudgetTokens: ANALYSIS_MAX_TOKENS[request.depth], agentArchitecture: agentSummary(analyst), sources: sources.filter(citable).map(describe), searchesRun, countryPmesii: pmesiiSummary(pmesii) },
-        maxTokens: ANALYSIS_MAX_TOKENS[request.depth], timeoutMs: Math.floor(Math.min(ANALYSIS_CALL_MS, Math.max(30_000, deadline - now() - reserve - REPORT_RESERVE_MS - 5_000))), signal,
+        maxTokens: ANALYSIS_MAX_TOKENS[request.depth], timeoutMs: Math.floor(Math.min(ANALYSIS_CALL_MS[request.depth], Math.max(30_000, deadline - now() - reserve - REPORT_RESERVE_MS - 5_000))), signal,
       });
       lastMs = now() - begun; analysed = input;
       // Only the judgments the analyst will see shape the reading.
