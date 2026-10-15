@@ -77,8 +77,10 @@ export async function routeMission(intake: IntakeState, history: readonly Worksp
   };
   if (!result.categories.length) {
     const rows = scoped();
+    // (Saying so when the owner's selection keeps a tool in a category the text excluded.)
+    const kept = rows.some(row => result.excluded.some(entry => entry.category === row.category)) ? ', including some in a category the text excluded' : '';
     return { rows, gridlock: { status: 'FAIL', source, categories: [], ...sources, excluded: result.excluded, routed: rows.length,
-      notes: [...notes, rows.length ? 'GRIDLOCK resolved no category, so it routed only the tools of the Source Scope inputs the owner selected.'
+      notes: [...notes, rows.length ? `GRIDLOCK resolved no category, so it routed only the tools of the Source Scope inputs the owner selected${kept}.`
         : 'GRIDLOCK resolved no category, so it routed no tool.'] } };
   }
   const binding = await bindTools(result, reader);

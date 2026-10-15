@@ -1297,13 +1297,15 @@ test('housekeeping means the provider\'s own account, health or work queue, neve
     'provider_notte-mcp:get_usage', 'provider_paperguide-api:usage', 'provider_sitebeacon-api:account', 'provider_viralsky-mcp:get_credits', 'provider_rival-ads-api:delete-monitor',
     'provider_customjs-mcp:customjs_delete_html_page', 'provider_apify-business-mcp:abort-actor-run', 'provider_pixeldrive-mcp:remove_element', 'Remove a saved ad', 'ping', 'logout',
     'provider_fuse-mcp:deep_research_status', 'provider_reap-mcp:get_plan_usage', 'provider_tubeonai-mcp:manage_credits', 'firecrawl_check_crawl_status', 'usage_stats',
-    'billing_history', 'account_settings', 'system_status', 'healthz', 'getAccountInfo']) {
+    'billing_history', 'account_settings', 'system_status', 'healthz', 'getAccountInfo', 'get_balance', 'get_rate_limits', 'whoami', 'list_tools', 'check_connection',
+    'test_connection', 'api_key_info', 'get_remaining_requests', 'get_plan', 'get_subscription', 'provider_newsmcp:check_limits']) {
     assert.equal(housekeeping(name), true, name);
   }
   for (const name of ['provider_worldmonitor:get_aviation_status', 'provider_worldmonitor:get_health_signals', 'provider_worldmonitor:get_infrastructure_status',
     'provider_worldmonitor:get_chokepoint_status', 'Read brand colors, logo, and social profiles · 15 credits', 'Search leads · 2 credits, refunded on failure',
     'provider_creditsafe-mcp:search_companies', 'provider_healthmap-mcp:outbreak_alerts', 'search_deleted_posts', 'get_flight_status', 'twitter_account_lookup', 'getCreditRating',
-    'instagram_account_info', 'GetGoingConcernStatus', 'GetOnBalanceVolume', 'vessel_status', 'account_takeover_reports', 'credit_card_fraud_reports']) {
+    'instagram_account_info', 'GetGoingConcernStatus', 'GetOnBalanceVolume', 'vessel_status', 'account_takeover_reports', 'credit_card_fraud_reports',
+    'get_wallet_balance', 'get_balance_sheet', 'get_speed_limits', 'youtube_subscriptions', 'get_key_people', 'get_connections', 'search_tools_market', 'get_flight_plan']) {
     assert.equal(housekeeping(name), false, name);
   }
 });
@@ -1312,10 +1314,10 @@ test('in the Mission Tool Map snapshot, only service tools are housekeeping', ()
   const flagged = snapshotToolMap().filter(row => housekeeping(row.key) || housekeeping(row.name)).map(row => row.key).sort();
   assert.deepEqual(flagged, [
     'provider_apify-business-mcp:abort-actor-run', 'provider_blitzreels-mcp:delete_timeline_items', 'provider_customjs-mcp:customjs_delete_html_page',
-    'provider_fuse-mcp:deep_research_status', 'provider_newsmcp:check_health', 'provider_notte-mcp:agent_status', 'provider_notte-mcp:get_usage', 'provider_notte-mcp:session_status', 'provider_paperguide-api:usage',
+    'provider_fuse-mcp:deep_research_status', 'provider_newsmcp:check_health', 'provider_newsmcp:check_limits', 'provider_notte-mcp:agent_status', 'provider_notte-mcp:get_usage', 'provider_notte-mcp:session_status', 'provider_paperguide-api:usage',
     'provider_pixeldrive-mcp:remove_element', 'provider_rival-ads-api:delete-folder', 'provider_rival-ads-api:delete-monitor', 'provider_rival-ads-api:delete-project',
     'provider_rival-ads-api:unsave-ad', 'provider_rtrvr-mcp:get_current_credits', 'provider_sitebeacon-api:account', 'provider_toughtongue-mcp:delete_meeting_bot',
-    'provider_toughtongue-mcp:delete_sip_call', 'provider_viralsky-api:credits', 'provider_viralsky-mcp:get_credits',
+    'provider_toughtongue-mcp:delete_sip_call', 'provider_toughtongue-mcp:get_balance', 'provider_toughtongue-mcp:list_subscriptions', 'provider_viralsky-api:credits', 'provider_viralsky-mcp:get_credits',
   ]);
 });
 
@@ -1360,11 +1362,16 @@ test('a missing category routes no tool and says so: the text\'s exclusions hold
   // With nothing resolved, the Source Scope inputs the owner selected still route the tools that collect them, and only those.
   const reddit = { ...row('reddit:search_posts', 'OPEN_WEB_INTEL'), sources: ['reddit' as const], reach: 'direct' as const };
   const redditUsage = { ...row('reddit:get_usage', 'OPEN_WEB_INTEL'), sources: ['reddit' as const], reach: 'direct' as const };
-  const scoped = await routeMission({ ...intake('Please help with this.'), ui_source_scope: ['reddit'] }, [], memoryToolMap([...table, reddit, redditUsage]), 'test');
-  assert.deepEqual(scoped.rows.map(item => item.toolId), ['reddit:search_posts'], 'the selected input\'s collector, not its usage check or the rest of the map');
+  const redditLimits = { ...row('reddit:get_rate_limits', 'OPEN_WEB_INTEL'), sources: ['reddit' as const], reach: 'direct' as const };
+  const scoped = await routeMission({ ...intake('Please help with this.'), ui_source_scope: ['reddit'] }, [], memoryToolMap([...table, reddit, redditUsage, redditLimits]), 'test');
+  assert.deepEqual(scoped.rows.map(item => item.toolId), ['reddit:search_posts'], 'the selected input\'s collector, not its usage or rate-limit check or the rest of the map');
   assert.equal(scoped.gridlock.status, 'FAIL');
   assert.equal(scoped.gridlock.routed, 1);
   assert.equal(routingGaps(scoped.gridlock).some(gap => gap.startsWith('GRIDLOCK routed no tool')), false);
+  // (When the text excluded the selected input's category, the note says the owner's selection kept its tool.)
+  const kept = await routeMission({ ...intake('No web scraping, please.'), ui_source_scope: ['reddit'] }, [], memoryToolMap([...table, reddit]), 'test');
+  assert.deepEqual(kept.rows.map(item => item.toolId), ['reddit:search_posts']);
+  assert.match(kept.gridlock.notes.at(-1)!, /Source Scope inputs the owner selected, including some in a category the text excluded\.$/);
   // A resolved category with only a planned server, covered by open-source collection: something usable is bound, so PARTIAL.
   const covered = await routeMission(intake('Crime stats near the base for force protection; skip the news feeds.'), [], memoryToolMap(table), 'test');
   assert.ok(covered.rows.some(item => item.category === 'OPEN_WEB_INTEL'), 'open-source collection covers the planned category');

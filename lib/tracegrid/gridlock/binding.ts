@@ -30,13 +30,16 @@ export type ToolBinding = {
 // Account and health tools stay bound but are listed after the tools that collect.
 // Words that name the provider's own service rather than anything it collects.
 const SERVICE_SUBJECTS = new Set(['health', 'healthz', 'healthcheck', 'heartbeat', 'uptime', 'ping', 'account', 'accounts', 'billing', 'usage', 'credit',
-  'credits', 'quota', 'quotas', 'status', 'feedback', 'login', 'logout']);
+  'credits', 'quota', 'quotas', 'status', 'feedback', 'login', 'logout',
+  // The account's balance, plan, limits and keys, who it is, the server's own tools and the connection to it ("get_balance", "get_rate_limits",
+  // "whoami", "list_tools", "check_connection", "api_key_info", "get_remaining_requests").
+  'balance', 'plan', 'plans', 'subscription', 'subscriptions', 'limit', 'limits', 'remaining', 'key', 'whoami', 'tool', 'tools', 'connection', 'connectivity']);
 // Words that may stand beside a service subject without naming something collected ("get current credits", "session status",
 // "usage stats", "billing history", "check crawl status").
 const SERVICE_WORDS = new Set(['get', 'check', 'show', 'fetch', 'list', 'read', 'view', 'query', 'submit', 'send', 'manage', 'my', 'current', 'remaining',
   'api', 'service', 'server', 'system', 'info', 'details', 'settings', 'plan', 'plans', 'stats', 'statistics', 'history', 'index', 'balance', 'limit', 'limits',
   'rate', 'user', 'me', 'whoami', 'sign', 'in', 'out', 'log', 'and', 'the', 'a', 'of', 'for', 'pool', 'pools',
-  'agent', 'actor', 'deep']);
+  'agent', 'actor', 'deep', 'test', 'keys']);
 // Subjects that name the provider's own account whatever brand precedes them ("Acme billing history", "Paperguide account
 // usage"). "Account" alone does not: "twitter account info" collects.
 const ACCOUNT_SUBJECTS = new Set(['billing', 'usage', 'credit', 'credits', 'quota', 'quotas', 'balance']);
