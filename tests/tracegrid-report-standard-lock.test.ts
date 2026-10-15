@@ -16,7 +16,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/deliverable-templates.ts': '7a594e1e45ab1e7e69d1d0e4b5804e6678d19bd47a5e9a387ca98defad73ad17',
   'lib/tracegrid/deliverable-export.ts': '2266681987d7589603e8d72ce00c9d3a498f6f4e705229274334de1b492a38b2',
   'lib/tracegrid/report-logo.ts': 'a1ccbae25be61af05666c5568cde9c5d9b2df663aed71986776552d2915c80ef',
-  'lib/tracegrid/report-pdf.ts': 'cf8b448e94d45822642997d38a7e9c375bb85bb11088ce3a561860a10b02d17f',
+  'lib/tracegrid/report-pdf.ts': 'f64d6b29acbee2664aef2eaf916226225682db1fa902f566c86cb7fafa457cea',
   'lib/tracegrid/pdf-protection.ts': 'fb8fcafe03ce5ac325375323bba3193ec17e7b080a9697d44e4644d09667469f',
   'lib/tracegrid/report-compose.ts': 'e7b2804ad4bbc044bb62a997467770ea450c9c452c5954799e2a2a39299545d4',
   'lib/tracegrid/report-file.ts': '66a036d2f3cf4e3d2c9fdba3be2b9205e7caf9ad152a20cc18efe4e2094f69e4',
@@ -24,7 +24,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'app/api/reports/pdf/route.ts': '0799585e3a1c54b3a1077ca9ea72c6002675b4104ad2b46ee5a78da919cc77e0',
   'components/tracegrid/ReportDocument.tsx': '2cf5ba823a906a3a0270bb5a6e421f2e89325d7a108ae511a6bc97504b096a2d',
   'tests/tracegrid-deliverables.test.ts': '0283a42108530c7c2fd2cdd8e96ed05e44e39601f53e292f6b11f626793e0c99',
-  'docs/governance/report-standard-lock.md': 'cfdb60f24ebb472085ca92bb3b462a6bd7b20309a5c0f98c107f9ff536c8f20b',
+  'docs/governance/report-standard-lock.md': '4cd825359428e189acd6de14d387bbc99a52bb943958a947c303429bc5e1605f',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');

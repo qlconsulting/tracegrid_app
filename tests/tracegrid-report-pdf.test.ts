@@ -510,13 +510,16 @@ test('documents composed in the browser are laid out on the server from their co
 });
 
 test('a long run checks before it starts that TraceGrid can issue its report, the certificate still valid when it ends', async () => {
-  const names = ['NOCODEBACKEND_API_KEY', 'NCB_SECRET_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_BROWSER_RUN_TOKEN'] as const;
+  const names = ['NOCODEBACKEND_API_KEY', 'NCB_SECRET_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_BROWSER_RUN_TOKEN', 'CUSTOM_JS_API_KEY', 'CUSTOMJS_API_KEY'] as const;
   const saved = Object.fromEntries(names.map(name => [name, process.env[name]]));
   try {
     for (const name of names) delete process.env[name];
     assert.match(await reportIssuingProblem() ?? '', /NoCodeBackend is not configured/);
     process.env.NOCODEBACKEND_API_KEY = 'ncb-test-secret';
     assert.match(await reportIssuingProblem() ?? '', /Cloudflare Browser Run, which prints TraceGrid documents, is not configured/);
+    process.env.CUSTOM_JS_API_KEY = 'customjs-test-key';
+    assert.equal(await reportIssuingProblem(), null, 'CustomJS can print when Browser Run is not configured');
+    delete process.env.CUSTOM_JS_API_KEY;
     process.env.CLOUDFLARE_ACCOUNT_ID = 'account-1'; process.env.CLOUDFLARE_BROWSER_RUN_TOKEN = 'browser-run-test-token';
     const { signer } = await testSigner();
     assert.equal(await reportIssuingProblem({ signer: async () => null }), null, 'without a certificate, documents are locked and fingerprinted');
