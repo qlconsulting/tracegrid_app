@@ -82,7 +82,12 @@ test('each analyst tool is siloed: only its own code, platform access and record
             && (readFileSync(source, 'utf8').match(/^import .* from '@\/lib\/tracegrid\/runtime\/bootstrap';$/gm) ?? []).join() === "import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';";
           // Owner-requested external framework baselines: both services read only the public, session-pinned projection.
           const frameworkRead = ['lib/tracegrid/analyst/information-domain/service.ts', 'lib/tracegrid/analyst/entity-search/service.ts'].includes(source) && specifier === '@/lib/tracegrid/intelligence/frameworks';
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || tool === 'sentiment' && GRIDICON.includes(specifier);
+          // Owner request: Social Handle offers the mission intake's platform options. Only this static catalog is shared.
+          const intakeSocialSites = specifier === '@/lib/tracegrid/source-governance' && (
+            source === 'app/(analyst)/analyst/entity-search/EntitySearch.tsx' && readFileSync(source, 'utf8').includes("import { sourceIds, sourceScopeGroups } from '@/lib/tracegrid/source-governance';")
+            || source === 'app/(analyst)/analyst/entity-search/run-store.ts' && readFileSync(source, 'utf8').includes("import type { sourceScopeGroups } from '@/lib/tracegrid/source-governance';")
+          );
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }
