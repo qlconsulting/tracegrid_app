@@ -39,11 +39,14 @@ function toolOf(name: string, description: string, schema: z.ZodTypeAny): Tool {
  */
 export async function structuredCall<S extends z.ZodTypeAny>(model: AppModel, call: { tool: string; description: string; schema: S; system: string; content: unknown; maxTokens: number; timeoutMs: number; signal: AbortSignal; label: string }): Promise<z.infer<S>> {
   const client = intelligenceClient(model.baseURL, model.apiKey, Math.floor(Math.max(1_000, call.timeoutMs)));
-  const message = await client.messages.create({
+  // Stream the forced tool call so a long, exhaustive reply keeps the connection alive. A buffered (non-streaming)
+  // completion is what the app-credit gateway times out (HTTP 504) when the analysis is large; finalMessage()
+  // reassembles exactly the Message the validation below expects.
+  const message = await client.messages.stream({
     model: model.model, max_tokens: call.maxTokens, system: call.system,
     messages: [{ role: 'user', content: JSON.stringify(call.content) }],
     tools: [toolOf(call.tool, call.description, call.schema)], tool_choice: { type: 'tool', name: call.tool },
-  }, { signal: call.signal });
+  }, { signal: call.signal }).finalMessage();
   const uses = message.content.filter(item => item.type === 'tool_use'), use = uses[0];
   if (message.stop_reason === 'max_tokens' || uses.length !== 1 || use?.type !== 'tool_use' || use.name !== call.tool) throw new RuntimeFailure('provider_error', `The analysis assistant returned an incomplete ${call.label}. Try again.`, 502);
   const parsed = call.schema.safeParse(use.input);
