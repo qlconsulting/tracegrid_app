@@ -586,7 +586,7 @@ test('Information Domain reads in rounds until each judgment is high confidence 
   assert.equal(calls, 1); assert.equal(lowered.bottomLine[0].confidence, 'moderate'); assert.match(lowered.bottomLine[0].rationale, /Lowered from high/); assert.equal(lowered.bottomLine[0].basis, 'exhausted'); assert(lowered.limitations.some(item => /1 judgment lowered from high confidence/.test(item)));
 
   mode = 'ceiling'; calls = 0; clock = 0;
-  const capped = await analyzeInformationDomain(input, { ...options, now: () => Date.now() + clock });
+  const capped = await analyzeInformationDomain(input, { ...options, ceilingMs: 15 * 60_000, now: () => Date.now() + clock });
   assert.equal(calls, 1, 'no second round past the ceiling'); assert.equal(capped.run.stop?.reason, 'ceiling'); assert.equal(capped.bottomLine[0].basis, 'ceiling'); assert.match(capped.run.stop?.detail ?? '', /15-minute ceiling/);
 
   mode = 'incomplete'; calls = 0;
