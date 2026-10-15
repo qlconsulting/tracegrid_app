@@ -437,10 +437,10 @@ export function informationDomainReport(input: { result: ReportDraft; request: I
     excerpt: 'Saved assessment in the TraceGrid country reference; it has no public link.',
     status: `${reference.status === 'stale' ? 'Stale' : 'Current'} assessment · context, not independently verified reporting`,
   });
-  // A source as a reader reads it in the list: a post by its account and platform, a page by its outlet, and its title as
-  // plain words, cut at a word when a post runs long.
+  // A source as a reader reads it in the list: a post by its account and platform, a page by its outlet, and its title in
+  // full as plain words.
   const sources: ReportSource[] = [
-    ...result.sources.map(source => ({ id: source.id, url: source.url, publisher: (isPost(source) ? `${line(accountOf(source))} (${platformOf(source)})` : line(source.publisher)) || undefined, date: source.publishedAt ?? undefined, title: plainExcerpt(source.title ?? '', 200) || undefined, status: sourceStatus(source), ...(request.includeImages && source.imageUrl ? { imageUrl: source.imageUrl } : {}) })),
+    ...result.sources.map(source => ({ id: source.id, url: source.url, publisher: (isPost(source) ? `${line(accountOf(source))} (${platformOf(source)})` : line(source.publisher)) || undefined, date: source.publishedAt ?? undefined, title: plainExcerpt(source.title ?? '', Infinity) || undefined, status: sourceStatus(source), ...(request.includeImages && source.imageUrl ? { imageUrl: source.imageUrl } : {}) })),
     ...references.values(),
   ];
   const ids = new Set(sources.map(source => source.id));
@@ -580,10 +580,10 @@ export function informationDomainReport(input: { result: ReportDraft; request: I
           const source = byId.get(id)!;
           return source.imageUrl ? [{ type: 'image' as const, placement: 'after' as const, evidenceId: id, caption: `Unverified image from ${imageOrigin(source)}${source.publishedAt ? `, ${day(source.publishedAt)}` : ''}, carried with the claim “${plainExcerpt(claim.claim, 120)}”. It shows what the source presents, not confirmation.` }] : [];
         })) : []),
-        // Every sighting, one line each: when, who and where, and its headline as plain words. Who said it and what it
+        // Every sighting: when, who and where, and its headline and snippet in full as plain words. Who said it and what it
         // says share a cell, so a long handle and a long hashtag never sit in columns side by side.
         ...ordered.map(claim => ({ type: 'table' as const, placement: 'after' as const, title: `Sightings: ${plainExcerpt(claim.claim, 160)}`, columns: ['Seen', 'Where, and what it says', 'Source'],
-          rows: idsOf(claim.sourceUrls).map(id => byId.get(id)!).sort((a, b) => (Date.parse(a.publishedAt ?? '') || Infinity) - (Date.parse(b.publishedAt ?? '') || Infinity)).map(source => [stamp(source.publishedAt), `${line(accountOf(source))} · ${platformOf(source)}\n${plainExcerpt(source.title || source.snippet || '', 180) || '—'}`, `[${source.id}]`]) })),
+          rows: idsOf(claim.sourceUrls).map(id => byId.get(id)!).sort((a, b) => (Date.parse(a.publishedAt ?? '') || Infinity) - (Date.parse(b.publishedAt ?? '') || Infinity)).map(source => [stamp(source.publishedAt), `${line(accountOf(source))} · ${platformOf(source)}\n${plainExcerpt([source.title, source.snippet && !source.snippet.startsWith(source.title) ? source.snippet : ''].filter(Boolean).join(' — '), Infinity) || '—'}`, `[${source.id}]`]) })),
       ],
     }, 'claims');
   }
@@ -611,17 +611,14 @@ export function informationDomainReport(input: { result: ReportDraft; request: I
   const sentiment = result.sentiment;
   if (sentiment) {
     const quotations = sentiment.targets.filter(target => target.status === 'assessed').flatMap(target => target.quotations.map(quotation => ({ target, quotation })));
-    // The table holds the targets that met the floor; the rest are named in one line rather than a row each.
-    const assessed = sentiment.targets.filter(target => target.status === 'assessed'), thin = sentiment.targets.filter(target => target.status !== 'assessed');
     add({
       title: 'Sentiment', headline: 'GRIDICON measurements',
       content: [sentence(line(sentiment.method)), sentence(line(sentiment.floor)), `${sentiment.scored} items measured; ${sentiment.notMeasured} in languages GRIDICON does not cover were not measured.`,
-        ...(thin.length ? [`Too few measured items for an assessment: ${thin.map(target => `${line(target.name)} (${target.items})`).join('; ')}.`] : []),
         ...(quotations.length ? ['**Strongest measured passages**', ...quotations.map(({ target, quotation }) => `- **${line(target.name)}:** “${line(quotation.excerpt)}” Compound ${quotation.gridicon.polarity.compound.toFixed(3)}.${cite([quotation.sourceId])}`)] : []),
         sentence(line(readerNotice(sentiment.boundaryNotice)))].join('\n'),
       evidenceIds: quotations.map(({ quotation }) => quotation.sourceId),
-      visuals: assessed.length ? [{ type: 'table', placement: 'before', title: 'Measured tone by target', columns: ['Target', 'Measured items', 'Publishers or authors', 'Negative / neutral / positive', 'Mean compound'],
-        rows: assessed.map(target => [`${line(target.name)}\n${target.kind === 'overall' ? 'All collected' : target.kind}`, `${target.items} (${target.posts} posts, ${target.articles} articles)`, String(target.publishers), `${target.negative} / ${target.neutral} / ${target.positive}`, target.meanCompound === null ? '—' : target.meanCompound.toFixed(3)]) }] : [],
+      visuals: [{ type: 'table', placement: 'before', title: 'Measured tone by target', columns: ['Target', 'Status', 'Measured items', 'Publishers or authors', 'Negative / neutral / positive', 'Mean compound'],
+        rows: sentiment.targets.map(target => [`${line(target.name)}\n${target.kind === 'overall' ? 'All collected' : target.kind}`, target.status === 'assessed' ? 'Assessed' : 'Too few for an assessment', `${target.items} (${target.posts} posts, ${target.articles} articles)`, String(target.publishers), `${target.negative} / ${target.neutral} / ${target.positive}`, target.meanCompound === null ? '—' : target.meanCompound.toFixed(3)]) }],
     });
   }
 

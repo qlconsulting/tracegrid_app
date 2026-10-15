@@ -319,10 +319,10 @@ test('a report never shows how the run went, the vendors that collected for it o
   assert.match(tone.content, /^GRIDICON measurements of English social posts and English articles read in full, sentence by sentence\./);
   assert(tone.content.endsWith(`${readerNotice(GRIDICON_BOUNDARY_NOTICE)}`));
   assert.equal(readerNotice(GRIDICON_BOUNDARY_NOTICE), 'GRIDICON measures an already-validated quotation. It is not evidence, not intent, and not a substitute for analytic judgment. Compound valence is not truth; framework category is not confidence.');
-  // The tone table holds only the targets with enough to assess; the rest are named in one line.
+  // Every target stays in the tone table, as the analysis measured it.
   const table = tone.visuals?.find(visual => visual.title === 'Measured tone by target');
-  assert.equal(table?.rows?.length ?? 0, sentiment.targets.filter(target => target.status === 'assessed').length);
-  if (sentiment.targets.some(target => target.status !== 'assessed')) assert.match(tone.content, /\nToo few measured items for an assessment: [^\n]+\(\d+\)/);
+  assert.equal(table?.rows?.length, sentiment.targets.length);
+  assert.deepEqual(table?.columns, ['Target', 'Status', 'Measured items', 'Publishers or authors', 'Negative / neutral / positive', 'Mean compound']);
 });
 
 test('the sources list holds the sources the report cites, each as a reader reads it', () => {

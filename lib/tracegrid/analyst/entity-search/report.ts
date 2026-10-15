@@ -342,9 +342,9 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
   const sourcesCell = (entry: Cited) => [entry.support === 'expert-context' ? `Expert context, check ${CHECKED[entry.verification?.status ?? 'not-checked']}${cite(idsOf(entry.verification?.sourceUrls))}` : '', socialOnly(entry) ? SOCIAL_ONLY : headlinesOnly(entry) ? HEADLINES_ONLY : '', cite(idsOf(entry.sourceUrls)).trim()].filter(Boolean).join(' ') || '—';
   const cell = (value?: string) => line(value) || '—';
 
-  // A source as a reader reads it in the list: a post by its account and platform, a page by its outlet, and its title as
-  // plain words, cut at a word when a post runs long.
-  const sources: ReportSource[] = result.sources.map(source => ({ id: source.id, url: source.url, publisher: (isPost(source) ? `${line(accountOf(source))} (${platformOf(source)})` : line(source.publisher)) || undefined, date: source.publishedAt ?? undefined, title: plainExcerpt(source.title ?? '', 200) || undefined, status: sourceStatus(source), ...(request.includeImages && source.imageUrl ? { imageUrl: source.imageUrl } : {}) }));
+  // A source as a reader reads it in the list: a post by its account and platform, a page by its outlet, and its title in
+  // full as plain words.
+  const sources: ReportSource[] = result.sources.map(source => ({ id: source.id, url: source.url, publisher: (isPost(source) ? `${line(accountOf(source))} (${platformOf(source)})` : line(source.publisher)) || undefined, date: source.publishedAt ?? undefined, title: plainExcerpt(source.title ?? '', Infinity) || undefined, status: sourceStatus(source), ...(request.includeImages && source.imageUrl ? { imageUrl: source.imageUrl } : {}) }));
   const ids = new Set(sources.map(source => source.id));
   const corpus = result.sources.map(source => sourceText(source, texts)).join('\n');
   const figures = (section: FigureSection) => result.figures.filter(figure => figure.section === section).map(figure => figure.visual as ReportVisual);
@@ -450,21 +450,18 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
     evidenceIds: result.contentReliability.flatMap(entryIds),
   }, 'authenticity');
 
-  // 10 Sentiment: GRIDICON measurements, including the audience's reception of the subject. The table holds the targets
-  // that met the floor; the rest are named in one line rather than a row each.
+  // 10 Sentiment: GRIDICON measurements, including the audience's reception of the subject.
   const sentiment = result.sentiment;
   if (sentiment) {
-    const assessed = sentiment.targets.filter(target => target.status === 'assessed'), thin = sentiment.targets.filter(target => target.status !== 'assessed');
-    const quotations = assessed.flatMap(target => target.quotations.map(quotation => ({ target, quotation })));
+    const quotations = sentiment.targets.filter(target => target.status === 'assessed').flatMap(target => target.quotations.map(quotation => ({ target, quotation })));
     add({
       title: 'Sentiment', headline: 'GRIDICON measurements · reach is not favorability',
       content: [sentence(line(sentiment.method)), sentence(line(sentiment.floor)), `${sentiment.scored} items measured; ${sentiment.notMeasured} in languages GRIDICON does not cover were not measured.`,
-        ...(thin.length ? [`Too few measured items for an assessment: ${thin.map(target => `${line(target.name)} (${target.items})`).join('; ')}.`] : []),
         ...(quotations.length ? ['**Strongest measured passages**', ...quotations.map(({ target, quotation }) => `- **${line(target.name)}:** “${line(quotation.excerpt)}” Compound ${quotation.gridicon.polarity.compound.toFixed(3)}.${cite([quotation.sourceId])}`)] : []),
         sentence(line(readerNotice(sentiment.boundaryNotice)))].join('\n'),
       evidenceIds: quotations.map(({ quotation }) => quotation.sourceId),
-      visuals: assessed.length ? [{ type: 'table', placement: 'before', title: 'Measured tone by target', columns: ['Target', 'Measured items', 'Publishers or authors', 'Negative / neutral / positive', 'Mean compound'],
-        rows: assessed.map(target => [`${line(target.name)}\n${target.kind === 'overall' ? 'All collected' : target.kind}`, `${target.items} (${target.posts} posts, ${target.articles} articles)`, String(target.publishers), `${target.negative} / ${target.neutral} / ${target.positive}`, target.meanCompound === null ? '—' : target.meanCompound.toFixed(3)]) }] : [],
+      visuals: [{ type: 'table', placement: 'before', title: 'Measured tone by target', columns: ['Target', 'Status', 'Measured items', 'Publishers or authors', 'Negative / neutral / positive', 'Mean compound'],
+        rows: sentiment.targets.map(target => [`${line(target.name)}\n${target.kind === 'overall' ? 'All collected' : target.kind}`, target.status === 'assessed' ? 'Assessed' : 'Too few for an assessment', `${target.items} (${target.posts} posts, ${target.articles} articles)`, String(target.publishers), `${target.negative} / ${target.neutral} / ${target.positive}`, target.meanCompound === null ? '—' : target.meanCompound.toFixed(3)]) }],
     }, 'sentiment');
   }
 

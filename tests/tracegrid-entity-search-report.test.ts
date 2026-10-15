@@ -222,8 +222,7 @@ test('an Entity Search report never shows how the run went, the vendors that col
   const tone = built.report.sections.find(section => section.title === 'Sentiment')!;
   assert.match(tone.content, /^GRIDICON measurements of /);
   assert(tone.content.endsWith(readerNotice(GRIDICON_BOUNDARY_NOTICE)));
-  assert.equal(tone.visuals?.find(visual => visual.title === 'Measured tone by target')?.rows?.length ?? 0, sentiment.targets.filter(target => target.status === 'assessed').length, 'the table holds only the targets with enough to assess');
-  if (sentiment.targets.some(target => target.status !== 'assessed')) assert.match(tone.content, /\nToo few measured items for an assessment: /);
+  assert.equal(tone.visuals?.find(visual => visual.title === 'Measured tone by target')?.rows?.length, sentiment.targets.length, 'every target stays in the table, as the analysis measured it');
 
   // An image appears once, below its section's text.
   const images = built.report.sections.flatMap(section => (section.visuals ?? []).filter(visual => visual.type === 'image'));
