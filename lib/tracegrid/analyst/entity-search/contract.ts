@@ -92,14 +92,15 @@ export const entitySearchRequestSchema = z.object({
   depth: z.enum(keys(DEPTHS)),
   /** Required for Person and Online-account types; it sets the public/private safety posture (§5.2). */
   subjectStatus: z.enum(keys(SUBJECT_STATUSES)).optional(),
-  /** Named connected entities to pursue, or explicitly left to discovery. */
-  relationships: interest('relationship'),
+  /** Optional named connected entities; omission leaves discovery to the analyst. */
+  relationships: interest('relationship').default({ mode: 'discover', names: [] }),
   languages: z.array(z.string().trim().min(2).max(60)).max(6).default([]),
   sources: z.object({ mode: z.enum(['open', 'restricted']), include: sourceNames, exclude: sourceNames }).strict()
-    .refine(value => value.mode === 'open' || value.include.length > 0, 'Name at least one source, or choose open coverage.'),
+    .refine(value => value.mode === 'open' || value.include.length > 0, 'Name at least one source, or choose open coverage.')
+    .default({ mode: 'open', include: [], exclude: [] }),
   facets: z.array(z.enum(OPTIONAL_FACETS)).max(OPTIONAL_FACETS.length).default([]),
   /** Scopes the current-reporting layer only; the descriptive profile is not time-bound. */
-  timeframeDays: z.number().int().min(1).max(365).default(30),
+  timeframeDays: z.number().int().min(1).max(365),
   verifyExpertContext: z.boolean().default(true),
   includeImages: z.boolean().default(false),
 }).strict()

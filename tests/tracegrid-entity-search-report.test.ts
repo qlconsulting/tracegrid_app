@@ -19,6 +19,7 @@ const orgRequest = {
   decisionType: 'due-diligence',
   recipient: 'analyst',
   depth: 'standard',
+  timeframeDays: 30,
   relationships: { mode: 'discover', names: [] as string[] },
   sources: { mode: 'open', include: [] as string[], exclude: [] as string[] },
 };

@@ -60,9 +60,11 @@ export function expertAgentState(request: EntitySearchRequest, scope: EntityScop
   const sourcePolicy = request.sources.mode === 'restricted' ? `Only these sources: ${list(request.sources.include)}` : 'Open coverage of the public web, news index and social conduits';
   const exclusions = request.sources.exclude.length ? `; excluded: ${list(request.sources.exclude)}` : '';
   const status = request.subjectStatus ? SUBJECT_STATUSES[request.subjectStatus] : 'not applicable to this entity type';
+  const imagePolicy = request.includeImages ? 'Include images only from cited sources, labelled as unverified; an image is never confirmation.' : 'Do not include images.';
+  const verificationPolicy = request.verifyExpertContext ? 'Check expert context against public sources; distinguish corroborated, contradicted, unverified and not-checked context.' : 'Expert-context checking is off for this run; label that context as unchecked and never present it as verified reporting.';
   return {
     identity: {
-      role: `${ENTITY_TYPES[request.entityType]} analysis specialist`, seniority: 'World-class expert', domain: 'Open-source entity analysis and digital-footprint intelligence',
+      role: `${ENTITY_TYPES[request.entityType]} analysis specialist`, seniority: 'World-Class Expert', domain: 'Open-source entity analysis and digital-footprint intelligence',
       archetype: 'Intelligence Analyst', authorityLevel: 'Advisory', riskProfile: 'Conservative',
       operationalAuthority: 'Overt open-source analysis under the TraceGrid entity-analysis doctrine',
       region: request.locationContext ?? '', country: '', targetAudience: RECIPIENTS[request.recipient], operationalContext: DECISION_TYPES[request.decisionType],
@@ -73,7 +75,7 @@ export function expertAgentState(request: EntitySearchRequest, scope: EntityScop
       purpose: request.purpose,
       primaryObjective: `Resolve and profile "${request.subject}" (${ENTITY_TYPES[request.entityType]}), answering the stated purpose, over the past ${request.timeframeDays} days for the current-reporting layer.`,
       deliverableType: 'Entity Search',
-      deliverableSpecifics: `Bottom line with confidence, the "so what", then each of these where it is relevant to the purpose and the evidence supports it (accuracy before depth; every entry with its confidence): ${sections.join('; ')}; limitations.`,
+      deliverableSpecifics: `Bottom line with confidence, the "so what", then each of these where it is relevant to the purpose and the evidence supports it (accuracy before depth; every entry with its confidence): ${sections.join('; ')}; limitations. ${imagePolicy}`,
       additionalContext: `Decision supported: ${DECISION_TYPES[request.decisionType]}. Depth: ${DEPTHS[request.depth]}.${isMinor(request.entityType, request.subjectStatus) ? ' The subject is a minor: profile only to what the named lawful purpose strictly requires, and never on the decision, influence, sphere or conduit layers.' : ''}`,
     },
     capabilities: {
@@ -83,7 +85,7 @@ export function expertAgentState(request: EntitySearchRequest, scope: EntityScop
       strengthAreas: `${scope.label}. Relationships of interest: ${relationships(request.relationships)}.${request.knownIdentifiers.length ? ` Seed identifiers: ${list(request.knownIdentifiers)}.` : ''}`,
       additionalContext: METHOD,
     },
-    reasoning: { style: 'Analytical', depth, justificationLevel: 'Comprehensive with citations', reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: 'State assumptions and the information that would change each judgment. The deep layers carry a higher evidentiary bar: each judgment names its basis in the record and the research it draws on.' },
+    reasoning: { style: 'Analytical', depth, justificationLevel: 'Comprehensive with citations', reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: `State assumptions and the information that would change each judgment. The deep layers carry a higher evidentiary bar: each judgment names its basis in the record and the research it draws on. ${verificationPolicy}` },
     collaboration: { workingMode: 'Independent', collaborationRole: 'Analyst', teamCommunicationStyle: 'Bottom line up front', additionalContext: '' },
     doctrine: { executionStyle: 'Methodical', constraintHandling: 'Strictly enforce', ambiguityResponse: 'Provide multiple options', errorTolerance: 'Low', escalationBehavior: 'Notify and recommend', assumptionPolicy: 'State explicitly', additionalContext: METHOD },
     context: { scenario: request.purpose, inScope: `${request.subject}; ${scope.label}; descriptive profile not time-bound, current reporting over the past ${request.timeframeDays} days`, outScope: 'Private channels, collection outside the supplied sources, deep-profiling of private associates, and anything the public/private line withholds', constraints: `${sourcePolicy}${exclusions}. ${GUARDRAILS}` },
@@ -102,8 +104,8 @@ export function localExpertArtifacts(request: EntitySearchRequest, scope: Entity
       '[LAYER 2: MISSION DIRECTIVE]', `Purpose: ${request.purpose}`, `Primary Objective: ${state.mission.primaryObjective}`, `Recipient: ${state.identity.targetAudience}`, `Decision supported: ${state.identity.operationalContext}`, '',
       '[LAYER 3: SCOPE AND SOURCES]', `In scope: ${state.context.inScope}`, `Sources: ${state.context.constraints}`, '',
       '[LAYER 4: OUTPUT CONTRACT]', state.mission.deliverableSpecifics),
-    doctrine: block('[AGENT BEHAVIORAL DOCTRINE]', '', '[SECTION 1: METHOD]', METHOD, '', '[SECTION 2: EVIDENCE DISCIPLINE]', GUARDRAILS, '', '[SECTION 3: OPERATIONAL DOCTRINE]', 'Execution Style: Methodical', 'Assumption Policy: State explicitly', 'Ambiguity: Provide multiple options with the evidence for each'),
-    spec: block('[AGENT SPECIFICATION SUMMARY]', '', `Agent Type: ${state.identity.role}`, `Expertise: ${scope.label}`, `Languages: ${request.languages.length ? list(request.languages) : 'the subject\'s own languages plus English'}`, `Relationships of interest: ${relationships(request.relationships)}`, `Depth: ${DEPTHS[request.depth]}`),
+    doctrine: block('[AGENT BEHAVIORAL DOCTRINE]', '', '[SECTION 1: METHOD]', METHOD, '', '[SECTION 2: EVIDENCE DISCIPLINE]', GUARDRAILS, state.reasoning.additionalContext, '', '[SECTION 3: OPERATIONAL DOCTRINE]', 'Execution Style: Methodical', 'Assumption Policy: State explicitly', 'Ambiguity: Provide multiple options with the evidence for each'),
+    spec: block('[AGENT SPECIFICATION SUMMARY]', '', `Agent Type: ${state.identity.role}`, `Expertise: ${scope.label}`, `Languages: ${request.languages.length ? list(request.languages) : 'the subject\'s own languages plus English'}`, `Relationships of interest: ${relationships(request.relationships)}`, `Seed identifiers: ${list(request.knownIdentifiers)}`, `Depth: ${DEPTHS[request.depth]}`, `Reasoning depth: ${state.reasoning.depth}`),
   };
 }
 

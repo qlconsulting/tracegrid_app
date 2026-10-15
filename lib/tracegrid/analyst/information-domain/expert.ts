@@ -50,11 +50,13 @@ const interest = (value: InformationDomainRequest['actors']) => value.mode === '
 export function expertAgentState(request: InformationDomainRequest, scope: ExpertScope) {
   const sections = sectionsFor(request);
   const depth = { brief: 'Standard', standard: 'Deep (Thorough analysis)', full: 'Exhaustive (Maximum rigor)' }[request.depth];
-  const sourcePolicy = request.sources.mode === 'restricted' ? `Only these sources: ${list(request.sources.include)}` : 'Open coverage of the public news index';
+  const sourcePolicy = request.sources.mode === 'restricted' ? `Only these sources: ${list(request.sources.include)}` : 'Open coverage of the public web, news index and social conduits';
   const exclusions = request.sources.exclude.length ? `; excluded: ${list(request.sources.exclude)}` : '';
+  const imagePolicy = request.includeImages ? 'Include images only from cited sources, labelled as unverified; an image is never confirmation.' : 'Do not include images.';
+  const verificationPolicy = request.verifyExpertContext ? 'Check expert context against public sources; distinguish corroborated, contradicted, unverified and not-checked context.' : 'Expert-context checking is off for this run; label that context as unchecked and never present it as verified reporting.';
   return {
     identity: {
-      role: 'Information Environment Analyst', seniority: 'World-class expert', domain: 'Information environment and information operations analysis',
+      role: 'Information Environment Analyst', seniority: 'World-Class Expert', domain: 'Information environment and information operations analysis',
       archetype: 'Intelligence Analyst', authorityLevel: 'Advisory', riskProfile: 'Conservative',
       operationalAuthority: 'Open-source analysis under U.S. joint and Army information doctrine (JP 3-04, ADP 3-13, ATP 3-13.1, ATP 2-01.3)',
       region: request.region ?? '', country: request.country ?? '', targetAudience: RECIPIENTS[request.recipient], operationalContext: DECISION_TYPES[request.decisionType],
@@ -65,7 +67,7 @@ export function expertAgentState(request: InformationDomainRequest, scope: Exper
       purpose: request.purpose,
       primaryObjective: `Analyze the information environment around "${request.subject}" for ${scope.focus} over the past ${request.timeframeDays} days, answering the stated purpose.`,
       deliverableType: 'Information Domain Analysis',
-      deliverableSpecifics: `Bottom line with confidence, the "so what", then each of these where it is relevant to the purpose and the evidence supports it (accuracy before depth; every entry with its confidence): ${sections.join('; ')}; limitations.`,
+      deliverableSpecifics: `Bottom line with confidence, the "so what", then each of these where it is relevant to the purpose and the evidence supports it (accuracy before depth; every entry with its confidence): ${sections.join('; ')}; limitations. ${imagePolicy}`,
       additionalContext: `Decision supported: ${DECISION_TYPES[request.decisionType]}. Depth: ${DEPTHS[request.depth]}.`,
     },
     capabilities: {
@@ -75,7 +77,7 @@ export function expertAgentState(request: InformationDomainRequest, scope: Exper
       strengthAreas: `${scope.label}. Actors of interest: ${interest(request.actors)}. Audiences of interest: ${interest(request.audiences)}.`,
       additionalContext: METHOD,
     },
-    reasoning: { style: 'Analytical', depth, justificationLevel: 'Comprehensive with citations', reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: 'State assumptions and the information that would change each judgment.' },
+    reasoning: { style: 'Analytical', depth, justificationLevel: 'Comprehensive with citations', reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: `State assumptions and the information that would change each judgment. ${verificationPolicy}` },
     collaboration: { workingMode: 'Independent', collaborationRole: 'Analyst', teamCommunicationStyle: 'Bottom line up front', additionalContext: '' },
     doctrine: { executionStyle: 'Methodical', constraintHandling: 'Strictly enforce', ambiguityResponse: 'Provide multiple options', errorTolerance: 'Low', escalationBehavior: 'Notify and recommend', assumptionPolicy: 'State explicitly', additionalContext: METHOD },
     context: { scenario: request.purpose, inScope: `${request.subject}; ${scope.label}; past ${request.timeframeDays} days`, outScope: 'Private channels, collection outside the supplied sources, and areas outside the expertise threshold except as context', constraints: `${sourcePolicy}${exclusions}. ${GUARDRAILS}` },
@@ -94,8 +96,8 @@ export function localExpertArtifacts(request: InformationDomainRequest, scope: E
       '[LAYER 2: MISSION DIRECTIVE]', `Purpose: ${request.purpose}`, `Primary Objective: ${state.mission.primaryObjective}`, `Recipient: ${state.identity.targetAudience}`, `Decision supported: ${state.identity.operationalContext}`, '',
       '[LAYER 3: SCOPE AND SOURCES]', `In scope: ${state.context.inScope}`, `Sources: ${state.context.constraints}`, '',
       '[LAYER 4: OUTPUT CONTRACT]', state.mission.deliverableSpecifics),
-    doctrine: block('[AGENT BEHAVIORAL DOCTRINE]', '', '[SECTION 1: METHOD]', METHOD, '', '[SECTION 2: EVIDENCE DISCIPLINE]', GUARDRAILS, '', '[SECTION 3: OPERATIONAL DOCTRINE]', 'Execution Style: Methodical', 'Assumption Policy: State explicitly', 'Ambiguity: Provide multiple options with the evidence for each'),
-    spec: block('[AGENT SPECIFICATION SUMMARY]', '', `Agent Type: ${state.identity.role}`, `Expertise: ${scope.label}`, `Languages: ${request.languages.length ? list(request.languages) : `those used in ${scope.focus}`}`, `Actors of interest: ${interest(request.actors)}`, `Audiences of interest: ${interest(request.audiences)}`, `Depth: ${DEPTHS[request.depth]}`),
+    doctrine: block('[AGENT BEHAVIORAL DOCTRINE]', '', '[SECTION 1: METHOD]', METHOD, '', '[SECTION 2: EVIDENCE DISCIPLINE]', GUARDRAILS, state.reasoning.additionalContext, '', '[SECTION 3: OPERATIONAL DOCTRINE]', 'Execution Style: Methodical', 'Assumption Policy: State explicitly', 'Ambiguity: Provide multiple options with the evidence for each'),
+    spec: block('[AGENT SPECIFICATION SUMMARY]', '', `Agent Type: ${state.identity.role}`, `Expertise: ${scope.label}`, `Languages: ${request.languages.length ? list(request.languages) : `those used in ${scope.focus}`}`, `Actors of interest: ${interest(request.actors)}`, `Audiences of interest: ${interest(request.audiences)}`, `Depth: ${DEPTHS[request.depth]}`, `Reasoning depth: ${state.reasoning.depth}`),
   };
 }
 

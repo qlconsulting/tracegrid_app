@@ -283,7 +283,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
   const delinkName = (entry: string) => { const url = typedLink(entry); return url ? nameOfLink(url.toString()) ?? pageLabel(url) : delink(entry); };
   // The intake as Axiom Forge and the investigator read it: every link becomes words, so no link is offered to cite.
   const intake: EntitySearchRequest = {
-    ...request, subject: delink(request.subject), purpose: delink(request.purpose), languages: request.languages.map(delink), knownIdentifiers: request.knownIdentifiers.map(delinkName),
+    ...request, subject: delinkName(request.subject), purpose: delink(request.purpose), languages: request.languages.map(delink), knownIdentifiers: request.knownIdentifiers.map(delinkName),
     ...(request.disambiguators ? { disambiguators: delink(request.disambiguators) } : {}), ...(request.locationContext ? { locationContext: delink(request.locationContext) } : {}),
     relationships: { ...request.relationships, names: request.relationships.names.map(delinkName) },
     sources: { ...request.sources, include: request.sources.include.map(delinkEntry), exclude: request.sources.exclude.map(delinkEntry) },

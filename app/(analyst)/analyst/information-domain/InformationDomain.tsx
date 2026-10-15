@@ -91,7 +91,6 @@ export function InformationDomain({ session, email }: { session: string; email: 
   const [timeframeDays, setTimeframeDays] = field('timeframeDays');
   const [verifyExpertContext, setVerifyExpertContext] = field('verifyExpertContext');
   const [includeImages, setIncludeImages] = field('includeImages');
-  const [briefingDeck, setBriefingDeck] = field('briefingDeck');
   const [emailWhenDone, setEmailWhenDone] = field('emailWhenDone');
   const [emailTo, setEmailTo] = field('emailTo');
   const [queueing, setQueueing] = useState(false);
@@ -133,7 +132,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
       actors: { mode: actorMode, names: actorMode === 'named' ? split(actorNames) : [] },
       audiences: { mode: audienceMode, names: audienceMode === 'named' ? split(audienceNames) : [] },
       sources: { mode: sourceMode, include: sourceMode === 'restricted' ? split(include) : [], exclude: split(exclude) },
-      facets, timeframeDays, verifyExpertContext, includeImages, briefingDeck: briefingDeck && !emailWhenDone,
+      facets, timeframeDays, verifyExpertContext, includeImages,
     };
     if (!emailWhenDone) { void startRun(body, subject.trim()); return; }
     // Email delivery: TraceGrid runs it on its servers, so this page, the tab and the sign-in may all close.
@@ -223,11 +222,6 @@ export function InformationDomain({ session, email }: { session: string; email: 
           <span><span className="font-semibold">Include images</span><span className="mt-1 block leading-5 text-slate-400">Off by default. When on, the report can show images the cited sources carry, including social media images of events, labelled as unverified. An image is never treated as confirmation.</span></span>
         </label>
 
-        <label className="flex items-start gap-2 text-xs text-slate-300">
-          <input type="checkbox" checked={briefingDeck} onChange={event => setBriefingDeck(event.target.checked)} className="mt-0.5" />
-          <span><span className="font-semibold">Briefing deck</span><span className="mt-1 block leading-5 text-slate-400">Off by default. When on, the finished run also issues a TraceGrid briefing deck as a protected PDF, to download beside the report. Not available for emailed runs.</span></span>
-        </label>
-
         <fieldset className="rounded-xl border border-slate-700/50 bg-white/[0.02] p-4">
           <legend className="px-1 text-xs font-semibold text-slate-300">Delivery</legend>
           <label className="flex items-start gap-2 text-xs text-slate-300">
@@ -270,15 +264,6 @@ export function InformationDomain({ session, email }: { session: string; email: 
           {(() => { const rounds = result.run.rounds.filter(round => round.analysed !== false).length; return <p className="text-xs text-slate-400">{rounds} round{rounds === 1 ? '' : 's'} · {result.sources} source{result.sources === 1 ? '' : 's'}, {result.readInFull} read in full · {clock(result.run.durationMs)}{result.run.stop ? ` · ${result.run.stop.detail}` : ''}</p>; })()}
           <p className="text-xs text-slate-500">Not saved to your workspace. Download the PDF to keep it; anyone you share it with can verify it.</p>
           <ReportDocument source={{ pdf: result.report }} revisionKey={result.report.documentId} />
-          {result.deck && (
-            <a
-              href={`data:application/pdf;base64,${result.deck.base64}`}
-              download={result.deck.filename}
-              className="inline-flex items-center gap-2 self-start rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-200 hover:bg-violet-500/20"
-            >
-              Download presentation
-            </a>
-          )}
         </section>
       )}
 

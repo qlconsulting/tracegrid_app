@@ -187,33 +187,33 @@ export function EntitySearch({ session, email }: { session: string; email: strin
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-slate-400">Disambiguators<input value={disambiguators} onChange={event => setDisambiguators(event.target.value)} maxLength={600 - (selectedSocialSite ? selectedSocialSite.length + 5 : 0)} placeholder={prompts.disambiguators} className={input} /></label>
+          <label className="block text-xs text-slate-400">Disambiguators (optional)<input value={disambiguators} onChange={event => setDisambiguators(event.target.value)} maxLength={600 - (selectedSocialSite ? selectedSocialSite.length + 5 : 0)} placeholder={prompts.disambiguators} className={input} /></label>
           <label className="block text-xs text-slate-400">Known identifiers (optional)<input value={knownIdentifiers} onChange={event => setKnownIdentifiers(event.target.value)} placeholder={prompts.identifiers} className={input} /></label>
         </div>
         {(entityType === 'person' || entityType === 'organization' || entityType === 'place') && (
-          <label className="block text-xs text-slate-400">Location context{entityType === 'place' ? '' : ' (optional)'}<input value={locationContext} onChange={event => setLocationContext(event.target.value)} maxLength={200} placeholder="Country/locality or coordinates" className={input} /></label>
+          <label className="block text-xs text-slate-400">Location context (optional)<input value={locationContext} onChange={event => setLocationContext(event.target.value)} maxLength={200} placeholder="Country/locality or coordinates" className={input} /></label>
         )}
         <p className="text-xs leading-5 text-slate-400">{scope.context.length ? <>The investigator will be a <span className="text-violet-200">{scope.label.toLowerCase().replace(/:.*/, '')}</span> scoped to <span className="text-violet-200">{scope.subject}</span> ({scope.context.join('; ')}).</> : <>The investigator will be scoped to <span className="text-violet-200">{scope.subject || 'the subject'}</span> and its domain, sector or region. Add disambiguators to tighten the scope.</>}</p>
 
         {statusScoped && (
-          <label className="block text-xs font-semibold text-slate-300">Subject status
-            <select value={subjectStatus} onChange={event => setSubjectStatus(event.target.value as SubjectStatus)} className={select}>{Object.entries(SUBJECT_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+          <label className="block text-xs font-semibold text-slate-300">Subject status <span className="font-normal text-slate-400">(required)</span>
+            <select name="subjectStatus" required value={subjectStatus} onChange={event => setSubjectStatus(event.target.value as SubjectStatus)} className={select}>{Object.entries(SUBJECT_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
             <span className="mt-2 block font-normal leading-5 text-slate-400">Sets the safety posture. {deepWithheld ? 'For a private individual or minor, the decision-making, influence, sphere-of-influence, specific-vulnerabilities and conduit layers are withheld; minors are profiled only to what a named lawful purpose strictly requires.' : 'Public figures, public-role holders and organizations receive the full analysis, including the deep layers where the record supports them.'}</span>
           </label>
         )}
 
-        <label className="block text-xs font-semibold text-slate-300">Purpose and desired output
-          <textarea value={purpose} onChange={event => setPurpose(event.target.value)} maxLength={1500} rows={3} placeholder="What decision this supports and what you need back, e.g. due-diligence vetting of a counterparty; include a link graph and any adverse-media findings" className={input} />
+        <label className="block text-xs font-semibold text-slate-300">Purpose and desired output <span className="font-normal text-slate-400">(required)</span>
+          <textarea name="purpose" required minLength={10} value={purpose} onChange={event => setPurpose(event.target.value)} maxLength={1500} rows={3} placeholder="What decision this supports and what you need back, e.g. due-diligence vetting of a counterparty; include a link graph and any adverse-media findings" className={input} />
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block text-xs font-semibold text-slate-300">Decision supported<select value={decisionType} onChange={event => setDecisionType(event.target.value as keyof typeof DECISION_TYPES)} className={select}>{Object.entries(DECISION_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="block text-xs font-semibold text-slate-300">Recipient<select value={recipient} onChange={event => setRecipient(event.target.value as keyof typeof RECIPIENTS)} className={select}>{Object.entries(RECIPIENTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="block text-xs font-semibold text-slate-300">Depth<select value={depth} onChange={event => setDepth(event.target.value as keyof typeof DEPTHS)} className={select}>{Object.entries(DEPTHS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="block text-xs font-semibold text-slate-300">Time window<select value={timeframeDays} onChange={event => setTimeframeDays(Number(event.target.value))} className={select}>{TIMEFRAMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-slate-300">Decision supported <span className="font-normal text-slate-400">(required)</span><select name="decisionType" required value={decisionType} onChange={event => setDecisionType(event.target.value as keyof typeof DECISION_TYPES)} className={select}>{Object.entries(DECISION_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-slate-300">Recipient <span className="font-normal text-slate-400">(required)</span><select name="recipient" required value={recipient} onChange={event => setRecipient(event.target.value as keyof typeof RECIPIENTS)} className={select}>{Object.entries(RECIPIENTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-slate-300">Depth <span className="font-normal text-slate-400">(required)</span><select name="depth" required value={depth} onChange={event => setDepth(event.target.value as keyof typeof DEPTHS)} className={select}>{Object.entries(DEPTHS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-slate-300">Time window <span className="font-normal text-slate-400">(required)</span><select name="timeframeDays" required value={timeframeDays} onChange={event => setTimeframeDays(Number(event.target.value))} className={select}>{TIMEFRAMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         </div>
 
-        <Interest legend="Relationships of interest" name="relationships" mode={relationshipMode} setMode={setRelationshipMode} names={relationshipNames} setNames={setRelationshipNames} placeholder="Named connected entities to pursue, e.g. a parent company, a known associate" />
+        <Interest legend="Relationships of interest (optional)" name="relationships" mode={relationshipMode} setMode={setRelationshipMode} names={relationshipNames} setNames={setRelationshipNames} placeholder="Named connected entities to pursue, e.g. a parent company, a known associate" />
 
         <label className="block text-xs font-semibold text-slate-300">Languages (optional)
           <input value={languages} onChange={event => setLanguages(event.target.value)} placeholder="e.g. Turkish, English" className={input} />
@@ -221,7 +221,7 @@ export function EntitySearch({ session, email }: { session: string; email: strin
         </label>
 
         <fieldset className="text-xs text-slate-300">
-          <legend className="font-semibold">Sources</legend>
+          <legend className="font-semibold">Sources (optional)</legend>
           <div className="mt-2 flex gap-4">
             <label className="flex items-center gap-1.5"><input type="radio" name="sources" checked={sourceMode === 'open'} onChange={() => setSourceMode('open')} />Open coverage</label>
             <label className="flex items-center gap-1.5"><input type="radio" name="sources" checked={sourceMode === 'restricted'} onChange={() => setSourceMode('restricted')} />Only these sources</label>
@@ -237,7 +237,7 @@ export function EntitySearch({ session, email }: { session: string; email: strin
         </fieldset>
 
         <fieldset>
-          <legend className="text-xs font-semibold text-slate-300">Also include</legend>
+          <legend className="text-xs font-semibold text-slate-300">Also include (optional)</legend>
           <p className="mt-2 text-xs leading-5 text-slate-400">The report always resolves the subject, profiles it across the doctrine&apos;s dimensions, reads current reporting and accounts for circulating claims and authenticity. Add the deep layers below (on by default for eligible subjects).</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {OPTIONAL_FACETS.map(facet => {
@@ -258,7 +258,7 @@ export function EntitySearch({ session, email }: { session: string; email: strin
         </label>
 
         <fieldset className="rounded-xl border border-slate-700/50 bg-white/[0.02] p-4">
-          <legend className="px-1 text-xs font-semibold text-slate-300">Delivery</legend>
+          <legend className="px-1 text-xs font-semibold text-slate-300">Delivery (optional)</legend>
           <label className="flex items-start gap-2 text-xs text-slate-300">
             <input type="checkbox" checked={emailWhenDone} onChange={event => setEmailWhenDone(event.target.checked)} className="mt-0.5" />
             <span><span className="font-semibold">Email the report when it is complete</span><span className="mt-1 block leading-5 text-slate-400">TraceGrid runs the analysis on its servers and emails the protected PDF when it is complete, so you can close this tab, use the rest of TraceGrid or sign out. An emailed run has up to {EMAILED_MINUTES} minutes, and its report goes by email only: it is not shown here.</span></span>
