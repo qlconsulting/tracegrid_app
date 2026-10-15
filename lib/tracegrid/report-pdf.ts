@@ -137,6 +137,11 @@ function restCredentials() {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim(), token = process.env.CLOUDFLARE_BROWSER_RUN_TOKEN?.trim();
   return account && token && !/\s/.test(token) ? { account, token } : null;
 }
+/** The granted CustomJS key. It is sent only as `x-api-key`, never in the URL. */
+function customJsKey(env: Record<string, string | undefined> = process.env) {
+  const key = (env.CUSTOM_JS_API_KEY || env.CUSTOMJS_API_KEY)?.trim();
+  return key && !/[\s\r\n]/.test(key) ? key : null;
+}
 /** Settles when the signal aborts: a Worker binding call takes no signal, so the wait for it is bounded here. */
 const aborted = (signal: AbortSignal) => new Promise<never>((_, reject) => {
   const stop = () => reject(signal.reason instanceof Error ? signal.reason : new DOMException('The operation was aborted.', 'AbortError'));
@@ -196,6 +201,45 @@ export async function renderWithBrowserRun(document: string, signal: AbortSignal
   }
 }
 
+/**
+ * Prints with CustomJS HTML-to-PDF when Cloudflare Browser Run is not configured (the Teable preview). The PDF is still
+ * protected, certified and fingerprinted afterwards. The key stays in the `x-api-key` header.
+ */
+async function renderWithCustomJs(document: string, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  const key = customJsKey();
+  if (!key) throw new RuntimeFailure('not_configured', 'CustomJS, which prints TraceGrid documents here, is not configured. No document was issued.', 503);
+  return withApiCoordination('customjs-api', 'report-pdf', async () => {
+    if (signal.aborted) throw new RuntimeFailure('unavailable', 'The document was not printed: the request stopped before the print was sent. No document was issued.', 503);
+    try {
+      const response = await fetch('https://e.customjs.io/html2pdf', {
+        method: 'POST', cache: 'no-store', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+        headers: { 'x-api-key': key, 'Content-Type': 'application/json', Accept: 'application/pdf' },
+        body: JSON.stringify({ input: { html: document } }),
+      });
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        const refused = new PrintRefused(response.status);
+        throw response.status === 429 || response.status >= 500 ? passing(refused) : refused;
+      }
+      const bytes = await readCapped(response.body, MAX_PRINT_BYTES, { signal, length: declaredLength(response.headers) });
+      if (!bytes) throw new RuntimeFailure('provider_error', `The printed PDF is larger than the ${MAX_PRINT_BYTES / 1024 / 1024} MB TraceGrid issues; many or large images make a document this large. No document was issued.`, 502);
+      if (bytes.length < 8 || String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') throw new RuntimeFailure('provider_error', 'The PDF printer returned something other than a PDF. No document was issued.', 502);
+      return bytes;
+    } catch (error) {
+      if (error instanceof RuntimeFailure) throw error;
+      if (signal.aborted || isAbort(error)) throw new RuntimeFailure('timeout', 'The PDF printer did not finish in time. No document was issued.', 504);
+      throw passing(new RuntimeFailure('provider_error', 'CustomJS did not answer. No document was issued.', 502));
+    }
+  }, { signal });
+}
+
+/** Browser Run when this host has it; otherwise CustomJS. Protection and the fingerprint still follow the print. */
+async function renderIssuedPdf(document: string, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  if (await browserBinding() || restCredentials()) return renderWithBrowserRun(document, signal);
+  if (customJsKey()) return renderWithCustomJs(document, signal);
+  throw new RuntimeFailure('not_configured', 'TraceGrid documents are issued as PDFs printed by Cloudflare Browser Run, which is not configured here. No document was issued.', 503);
+}
+
 let loaded: { key: string; signer: ReportSigner } | null = null;
 /**
  * The TraceGrid signing certificate: TRACEGRID_REPORT_SIGNING_CERTIFICATE (PEM: the certificate, with its chain in any
@@ -239,7 +283,7 @@ const outsideValidity = (signer: ReportSigner, at: Date) => at < signer.notBefor
  */
 export async function reportIssuingProblem(options: { now?: Date; until?: Date; signer?: () => Promise<ReportSigner | null> } = {}): Promise<string | null> {
   if (!nocodebackendConfiguration()) return 'NoCodeBackend is not configured, so document fingerprints cannot be recorded.';
-  if (!restCredentials() && !(await browserBinding())) return 'Cloudflare Browser Run, which prints TraceGrid documents, is not configured here.';
+  if (!restCredentials() && !(await browserBinding()) && !customJsKey()) return 'Cloudflare Browser Run, which prints TraceGrid documents, is not configured here.';
   let signer: ReportSigner | null;
   try { signer = await (options.signer ?? configuredReportSigner)(); } catch (error) { return error instanceof RuntimeFailure ? error.message.replace(/ No document was issued\.$/, '') : 'The TraceGrid signing certificate could not be loaded.'; }
   const now = options.now ?? new Date();
@@ -264,7 +308,7 @@ export async function issueReportPdf(input: ReportDocumentInput, surface: Report
   const userWritten = USER_WRITTEN_SURFACES.includes(surface);
   let document = printable(userWritten ? withNotice(input.document, userWrittenNotice(surface, input.documentId, now), userWrittenPageNote()) : input.document);
   const signal = AbortSignal.any([...(options.signal ? [options.signal] : []), AbortSignal.timeout(90_000)]);
-  const printed = await (options.render ?? renderWithBrowserRun)(document, signal);
+  const printed = await (options.render ?? renderIssuedPdf)(document, signal);
   // The markup is not needed once it is printed; a large document is not held while its PDF is protected.
   document = '';
   const subject = input.subject ?? (userWritten ? `${SURFACE_LABELS[surface]} composed by a TraceGrid user; TraceGrid certifies only that the file is unchanged` : undefined);
