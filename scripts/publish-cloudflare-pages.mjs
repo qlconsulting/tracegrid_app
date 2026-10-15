@@ -40,6 +40,11 @@ function inlineMiddlewareManifest() {
     console.log('Middleware manifest require is already inlined.');
     return;
   }
+  // OpenNext patches getMiddlewareManifest to return null, so Next 16's compiled server no longer contains this require. The Workers failure mode is that require, so its absence continues to the lock gate. Any remaining require still stops publication.
+  if (occurrences === 0 && !source.includes('require(this.middlewareManifestPath)')) {
+    console.log('OpenNext removed the dynamic middleware manifest require. Continuing to the governance lock gate.');
+    return;
+  }
   console.error(`Expected one dynamic middleware manifest require before publish, found ${occurrences}.`);
   process.exit(1);
 }
