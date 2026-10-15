@@ -646,12 +646,17 @@ Words in a negated or narrowed span are also left out of the text the semantic m
 ### Layer 1: workspace history
 
 `resolveIntakeWithHistory(intake, recentWorkspaceHistory)` handles shorthand and zero-context prompts ("Run it", "Check the
-tags", "same again for Niger"): eight or fewer content words, or a reference back such as "it", "same" or "again". When such
-a prompt names no heavy doctrine, it inherits the categories of the last three workspace missions, weighted 0.5, 0.3 and
-0.2 by recency (a secondary category counts half). A category reaching 0.5 becomes a primary routing vector and one
-reaching 0.2 a secondary one; the prompt's own exclusions still apply, and a detailed prompt is never overridden. Missions
-pass no workspace history (owner instruction, 2026-10-03: only the mission at hand is contemplated during an execution), so a
-mission routes on its own intake; the layer remains for the routing benchmarks and simulation.
+tags", "same again for Niger"): eight or fewer content words, or twelve or fewer with a word that refers back to earlier
+work ("same", "again", "usual", "previous", "rerun", "repeat", "continue"). A pronoun alone does not make a prompt shorthand:
+"summarise what the members said about the tariff that took effect in August" routes on its own words. When such a prompt
+names no heavy doctrine, it inherits the categories of the last three workspace missions, weighted 0.5, 0.3 and 0.2 by
+recency (a secondary category counts half). A category reaching 0.5 becomes a primary routing vector and one reaching 0.2
+a secondary one; the prompt's own exclusions still apply, and a detailed prompt is never overridden. A mission passes the
+owner's three most recent missions started before it, whatever their status (`recentWorkspaceMissions` in `tool-map.ts`,
+read from the Conductor's stored runs in the step's state): only their intakes, never their results, and never another
+owner's missions, the owner's missions in another app or base, the mission itself or a mission started after it. The tools
+of an inherited category are routed like any other. Owner decision, 2026-10-15, reversing the 2026-10-03 rule that a mission
+routes on its own intake only.
 
 ### Layer 2: hybrid score
 

@@ -13,7 +13,9 @@ import type { RuntimeState } from './runtime/persistence-types';
 import { memoryToolMap, type CategoryToolRow, type MissionToolMapReader } from './gridlock/binding';
 import { abstractMcpCategories, isAbstractMcpCategory, type AbstractMcpCategory } from './gridlock/categories';
 import { createHeadCache } from './runtime/head-cache';
-import type { IntakeState } from './gridlock/gateway';
+import type { Caller } from './conductor/contracts';
+import type { IntakeState, WorkspaceMission } from './gridlock/gateway';
+import { missionIntake } from './gridlock/mission';
 import { ABSTRACT_CATEGORY_FIELD, alignAbstractCategoryChoices, ensureAbstractCategoryField, ensureSourceScopeFields, inspectAbstractCategoryField, inspectSourceScopeFields, requireAbstractCategory, type FieldDetails, type FieldState, type SourceFieldDetails } from './gridlock/migration';
 import { routeMission, type MissionRouting } from './gridlock/planner';
 import { parseSourceReach, parseSourceScope, sourceLabels, sourceScopeFor, SOURCE_REACH_FIELD, SOURCE_REACH_LABELS, SOURCE_SCOPE_FIELD, type SourceReach } from './gridlock/source-scope';
@@ -446,18 +448,37 @@ const categoryRow = (row: ToolMapRow): CategoryToolRow => ({
 });
 
 /**
- * The planner's tools for a mission, found through GRIDLOCK from that mission's own intake; other missions are not
- * consulted. A mission reads the saved map and never rewrites it. A sync, when one is needed, is queued for the minute
- * drain. When Teable cannot be read, the same rows are taken from the current connections in memory.
+ * The owner's most recent missions started before this one, newest first, as GRIDLOCK's Layer 1 reads them: a shorthand
+ * prompt ("same again for Niger") inherits their categories. Only their intakes are read, never their results. They count
+ * whatever their status and whichever sign-in session started them. Another owner's missions, the owner's missions in
+ * another app or base, the mission itself and any mission started after it are never included, so a later mission cannot
+ * change how this one routes.
+ */
+export function recentWorkspaceMissions(state: Pick<RuntimeState, 'conductorRuns'>, owner: Caller, currentId: string, depth = 3): WorkspaceMission[] {
+  const runs = state.conductorRuns ?? [];
+  // (Without the mission itself there is no "before it", so nothing is read.)
+  const startedAt = runs.find(item => item.run.id === currentId)?.run.createdAt;
+  if (!startedAt) return [];
+  return runs.filter(item => item.caller.subject === owner.subject && item.caller.appId === owner.appId && item.caller.baseId === owner.baseId
+      && item.run.id !== currentId && item.run.createdAt < startedAt)
+    .sort((left, right) => right.run.createdAt.localeCompare(left.run.createdAt)).slice(0, depth).map(item => missionIntake(item));
+}
+
+/**
+ * The planner's tools for a mission, found through GRIDLOCK from that mission's intake. A shorthand prompt also reads the
+ * owner's earlier missions (`history`, see recentWorkspaceMissions); a detailed one is never overridden by them, and the
+ * current text's exclusions still win. A mission reads the saved map and never rewrites it. A sync, when one is needed, is
+ * queued for the minute drain. When Teable cannot be read, the same rows are taken from the current connections in memory.
  */
 // Every preparation step plans from the same saved map; a failed read is not kept. Dispatch still checks grants and tool access itself.
 const planningRows = createHeadCache<CategoryToolRow[]>(60000);
-export async function missionToolMap(state: RuntimeState, intake: IntakeState, _options: { refresh?: boolean } = {}): Promise<MissionRouting | undefined> {
+export async function missionToolMap(state: RuntimeState, intake: IntakeState, options: { refresh?: boolean; history?: readonly WorkspaceMission[] } = {}): Promise<MissionRouting | undefined> {
+  const history = options.history ?? [];
   if (!state.connections.some(connection => connection.id.startsWith('provider_'))) return undefined;
   void import('./intelligence/deferred-teable').then(queue => queue.scheduleToolMapSync()).catch(() => undefined);
   try {
     const rows = await planningRows.read(() => teableToolMapReader.rowsForCategories(abstractMcpCategories));
-    if (rows.length) return await routeMission(intake, [], memoryToolMap(rows), 'Mission Tool Map');
+    if (rows.length) return await routeMission(intake, history, memoryToolMap(rows), 'Mission Tool Map');
   } catch { /* The connections below hold the same rows. */ }
-  return routeMission(intake, [], memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections');
+  return routeMission(intake, history, memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections');
 }

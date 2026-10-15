@@ -8409,13 +8409,19 @@ const RECENCY = [0.5, 0.3, 0.2];
 const INHERIT_PRIMARY = 0.5;
 const INHERIT_SECONDARY = 0.2;
 const SHORTHAND_WORDS = 8;
-const ANAPHORA = /\b(it|that|this|these|them|those|same|again|usual|previous|last one|rerun|re-run|redo|repeat|continue|resume)\b/i;
+// A prompt this long still refers back to earlier work when it says so ("same again for the Niger port and the Agadez depot").
+const SHORTHAND_REFERRING_WORDS = 12;
+// Words that refer back to earlier work. A pronoun alone does not: "the tariff that took effect in August" refers to nothing earlier.
+const REFERS_BACK = /\b(same|again|usual|previous|last one|rerun|re-run|redo|repeat|continue|resume)\b/i;
 const FILLER = new Set(['a', 'an', 'the', 'and', 'or', 'of', 'to', 'for', 'on', 'in', 'at', 'by', 'with', 'please', 'pl', 'plz', 'can', 'you', 'we', 'i', 'me', 'our', 'my', 'just', 'now', 'run', 'do', 'check', 'go', 'get', 'it', 'that', 'this']);
 
-/** A prompt too short or too referential to route on its own: "Run it", "Check the tags", "same again for Niger". */
+/**
+ * A prompt too short or too referential to route on its own: eight content words or fewer ("Run it", "Check the tags"), or
+ * twelve or fewer with a word that refers back to earlier work ("same again for Niger"; "Run it again but skip the market data").
+ */
 export function shorthandPrompt(text: string): boolean {
   const words = tokens(text).filter(word => !FILLER.has(word));
-  return words.length <= SHORTHAND_WORDS || ANAPHORA.test(text);
+  return words.length <= SHORTHAND_WORDS || (words.length <= SHORTHAND_REFERRING_WORDS && REFERS_BACK.test(text));
 }
 
 /**

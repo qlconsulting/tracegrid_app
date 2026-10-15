@@ -26,7 +26,7 @@ import { promoteMissionIntelligence } from './promotion';
 import { actualText, planSchema, planningCatalog, qaSchema, registryCapabilities, validationSchema, verifyCollectedEvidence, verifyConsolidation, type CognitiveContext, type ConductorClients } from './service';
 import { plannerCatalog } from './planner-catalog';
 import { createMcpSessions } from '../runtime/mcp-sessions';
-import { missionToolMap } from '../tool-map';
+import { missionToolMap, recentWorkspaceMissions } from '../tool-map';
 import { missionIntake } from '../gridlock/mission';
 import { routingGaps, type MissionRouting } from '../gridlock/planner';
 import { assertAgentAssignments, tailorAgent } from '../agent-contracts';
@@ -173,7 +173,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
     const callWindow=()=>({timeoutMs:CALL_BUDGET_MS,signal:AbortSignal.timeout(Math.max(1,remaining()-STEP_MARGIN_MS)),startBy:Date.parse(record.deadline)-STEP_MARGIN_MS-CALL_BUDGET_MS});
     // Every catalog in this step comes from one GRIDLOCK routing. Steps that assign tools refresh the Mission Tool Map first.
     let routing:Promise<MissionRouting|undefined>|undefined;
-    const boundCatalog=async(state:RuntimeState)=>planningCatalog(state,8,await (routing??=missionToolMap(state,missionIntake(record),{refresh:!['define-conductor','qa'].includes(flow.step)})));
+    const boundCatalog=async(state:RuntimeState)=>planningCatalog(state,8,await (routing??=missionToolMap(state,missionIntake(record),{refresh:!['define-conductor','qa'].includes(flow.step),history:recentWorkspaceMissions(state,caller,id)})));
     async function stage(stageId:string,status:ConductorRun['status'],detail:string) {
       activeStage=stageId;run.status=status;run.stages=run.stages.map(item=>item.id===stageId?{...item,status:'running',detail}:item);await save();
     }
@@ -1078,7 +1078,7 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
     if(!claim.acquired)return view(caller,id);
     const record=claim.record;const review=record.workflow!.review!;
     try {
-      const state=await store.conductorSnapshot(caller),catalog=planningCatalog(state,8,await missionToolMap(state,missionIntake(record)));
+      const state=await store.conductorSnapshot(caller),catalog=planningCatalog(state,8,await missionToolMap(state,missionIntake(record),{history:recentWorkspaceMissions(state,caller,id)}));
       const agent=record.run.agents.find(item=>item.id==='a1')!;
       const worker:Identity={subject:caller.subject,email:'',role:'worker',missionId:id,taskId:`cognitive:${id}:a1`};
       const result:{message:string;plan?:MissionPlan;resolution:PlanDiscussionResolution}=await store.runCognitive('a1',id,{family:'conductor:plan-review',approach:'Apply owner direction to the current mission requirements and proposal',steps:['Require structured completion; continue a completed text-only reply once using only the output tool','Apply clear owner changes or ask a specific contextual clarification','Save requirements, specialist selection and proposal together, then return to owner review'],validation:['Authority is user, then Conductor, then other agents','Quote owner direction for requirements changes and retain unrelated requirements','Block acceptance until pending requests are resolved','Never interpret chat as plan acceptance or invent unavailable collection'],contract:{protocol:PROTOCOL,phase:'plan-review',version:2},parameterShape:{message:'owner-request',plan:'current-proposal',requirements:'owner-revisable'},revisionReason:'Owner-directed plan discussion replaces immutable scope refusal and recovers completed text-only replies with one output-only continuation. Learning stays off until the mission ends, so the discussion consults no recorded failures.',addressesFailures:[]},worker,async(learning,configuration)=>{

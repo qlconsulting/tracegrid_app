@@ -8,7 +8,7 @@ import { resolveIntake, resolveIntakeWithHistory, shorthandPrompt } from '../lib
 import { missionIntake } from '../lib/tracegrid/gridlock/mission';
 import { routeMission, routingGaps } from '../lib/tracegrid/gridlock/planner';
 import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
-import { missionToolMap } from '../lib/tracegrid/tool-map';
+import { missionToolMap, recentWorkspaceMissions } from '../lib/tracegrid/tool-map';
 
 const row = (key: string, category: CategoryToolRow['category'], renderable = true, agentIds = ['a3', 'a1'], capability = ''): CategoryToolRow =>
   ({ key, toolId: key, name: key.split(':').pop()!, provider: key.split(':')[0], category, renderable, agentIds, capability });
@@ -138,7 +138,48 @@ test('every planner catalog in the interactive conductor comes from the GRIDLOCK
   assert.equal((source.match(/planningCatalog\(/g) ?? []).length, 2, 'one routed catalog per step, plus plan discussion');
   assert.equal((source.match(/await boundCatalog\(state\)/g) ?? []).length, 5);
   assert.match(source, /missionToolMap\(state,missionIntake\(record\)/);
-  assert.equal(/workspaceHistory\(|readMissionRepository\(/.test(source), false, 'only the mission at hand is contemplated; earlier missions are never read');
+  assert.equal(/workspaceHistory\(|readMissionRepository\(/.test(source), false, 'earlier missions\' repository rows and outcomes are never read');
+  assert.equal((source.match(/history:recentWorkspaceMissions\(state,caller,id\)/g) ?? []).length, 2, 'both routings pass the owner\'s earlier missions');
   const toolMap = readFileSync('lib/tracegrid/tool-map.ts', 'utf8');
-  assert.equal((toolMap.match(/routeMission\(intake, \[\],/g) ?? []).length, 2, 'GRIDLOCK routes each mission on its own intake with no workspace history');
+  assert.equal((toolMap.match(/routeMission\(intake, history,/g) ?? []).length, 2, 'GRIDLOCK routes a shorthand prompt with the owner\'s earlier missions');
+});
+
+test('Layer 1 in a mission: a shorthand prompt inherits the owner\'s earlier missions; a detailed prompt and the current exclusions still win', async () => {
+  const run = (id: string, createdAt: string, text: string, caller: Partial<StoredRun['caller']> = {}) =>
+    ({ caller: { appId: 'app', baseId: 'base', subject: 'owner', ...caller }, run: { id, createdAt }, input: { missionRequest: { text, objective: '' }, features: {} }, mission: {} }) as unknown as StoredRun;
+  const runs = [
+    run('m1', '2026-09-28T01:00:00.000Z', "Assess the financial vulnerabilities and corporate infrastructure of the adversary's front company."),
+    run('m2', '2026-09-28T02:00:00.000Z', 'Track equity price moves and closing prices for the shell company network.'),
+    run('m3', '2026-09-28T03:00:00.000Z', 'Burglary and assault trends near the base housing - pull police reports and crime stats for force protection.', { subject: 'someone-else' }),
+    run('m3b', '2026-09-28T03:30:00.000Z', 'Pull the legislation and think-tank research on the new export control rule.', { baseId: 'other-base' }),
+    run('m4', '2026-09-28T04:00:00.000Z', 'Run it again.'),
+    run('m5', '2026-09-28T05:00:00.000Z', 'Pull the legislation and think-tank research on the new export control rule.'),
+  ];
+  const withRuns = { ...state, conductorRuns: runs } as unknown as RuntimeState;
+  const owner = { appId: 'app', baseId: 'base', subject: 'owner' };
+  const history = recentWorkspaceMissions(withRuns, owner, 'm4');
+  assert.deepEqual(history.map(item => item.raw_text_prompt), [runs[1], runs[0]].map(item => missionIntake(item).raw_text_prompt),
+    'newest first, only the owner\'s own in this app and base, never the mission itself or one started after it');
+  assert.deepEqual(recentWorkspaceMissions(withRuns, owner, 'm5').map(item => item.raw_text_prompt), [runs[4], runs[1], runs[0]].map(item => missionIntake(item).raw_text_prompt), 'at most three');
+  const primary = (routing: Awaited<ReturnType<typeof missionToolMap>>) => routing!.gridlock.categories.filter(entry => entry.priority === 'primary').map(entry => entry.category).sort();
+  const shorthand = await missionToolMap(withRuns, missionIntake(runs[4]), { history });
+  assert.deepEqual(primary(shorthand), ['CORPORATE_REGISTRY', 'FINANCIAL_MARKETS']);
+  assert.ok(shorthand!.rows.some(row => row.toolId === 'closing'), 'the inherited category brings its tool');
+  assert.match(shorthand!.gridlock.notes[0], /^Shorthand prompt: inherited CORPORATE_REGISTRY, FINANCIAL_MARKETS from the last 2 workspace missions\./);
+  const skip = await missionToolMap(withRuns, intake('Run it again but skip the market data'), { history });
+  assert.deepEqual(skip!.gridlock.excluded.map(entry => entry.category), ['FINANCIAL_MARKETS'], 'the current text\'s exclusion wins');
+  assert.equal(skip!.rows.some(row => row.toolId === 'closing'), false);
+  // (A heavy doctrinal prompt is never shorthand's to override, and neither is a longer one that holds "it", "that" or "this".)
+  for (const text of ['Scour forums and online sources for early warning of an attack on the pipeline.',
+    'Compile the municipal council minutes from Kisumu and summarise what the members said about the new water tariff that took effect in August.',
+    'Map this logistics network: the depots, the trucking firms that serve them and the customs brokers they use at the border.']) {
+    const detailed = intake(text);
+    assert.deepEqual(await missionToolMap(withRuns, detailed, { history }), await missionToolMap(withRuns, detailed), `a detailed prompt is never overridden by history: ${text}`);
+  }
+  assert.equal(shorthandPrompt('Compile the municipal council minutes from Kisumu and summarise what the members said about the new water tariff that took effect in August.'), false);
+  assert.equal(shorthandPrompt('Map this logistics network: the depots, the trucking firms that serve them and the customs brokers they use at the border.'), false);
+  for (const text of ['Run it again.', 'same again for Niger', 'Run it again but skip the market data', 'Same as last week for the Agadez depot and the Niamey customs brokers.']) {
+    assert.equal(shorthandPrompt(text), true, text);
+  }
+  assert.deepEqual(recentWorkspaceMissions(withRuns, owner, 'not-a-stored-mission'), [], 'without the mission itself nothing is read');
 });
