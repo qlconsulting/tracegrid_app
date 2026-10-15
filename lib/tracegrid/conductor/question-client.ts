@@ -7,7 +7,8 @@ import { contextJson, intakeContext } from '../governance/intake-context';
 import type { StoredRun } from './contracts';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { acceptedConductorSpecification, assertAgentSpecificationIntegrity } from './specification-policy';
-import { applyConductorFoundation, foundationPackage } from '../governance/foundation';
+import { applyConductorFoundation } from '../governance/foundation';
+import { assertNoFoundationLeak, protectedFoundationShingles } from '../governance/output-leak-guard';
 import { missionBrief, publicPlanText } from './plan-brief';
 const reply=z.object({answer:z.string().min(1).max(4000)}).strict();
 export async function answerMissionQuestion(record:StoredRun,question:string,state:RuntimeState){
@@ -23,9 +24,6 @@ export async function answerMissionQuestion(record:StoredRun,question:string,sta
     output:{name:'mission_answer',description:'A concise answer grounded in saved mission progress.',input_schema:{type:'object',properties:{answer:{type:'string',maxLength:4000}},required:['answer'],additionalProperties:false}},
   }));
   const answer=publicPlanText(response.answer,state);
-  for(const document of foundationPackage(record.foundationVersion??'1').documents){
-    const text=document.text.replace(/\s+/g,' ').trim(),candidate=answer.replace(/\s+/g,' ');
-    for(let index=0;index+80<=candidate.length;index+=20)if(text.includes(candidate.slice(index,index+80)))throw new Error('The answer included protected instructions.');
-  }
+  assertNoFoundationLeak(answer, protectedFoundationShingles(record.foundationVersion??'1'));
   return answer;
 }

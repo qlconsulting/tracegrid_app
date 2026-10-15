@@ -27,6 +27,7 @@ import { intakeAccountingGuide } from './intake/accounting-guide';
 import { normalizeIntakeReviewResponse } from './intake/generation-response';
 import { currentSearchHintsSchema, searchHintInstructions } from './search-hints';
 import { RuntimeFailure } from './runtime/contracts';
+import { assertNoFoundationLeak, protectedFoundationShingles } from './governance/output-leak-guard';
 import { intelligenceClient, withApiCoordination } from './runtime/api-call';
 import { reportInstructions, formattedReportToolSchema, validateFormattedReport } from './deliverables';
 import type { IntakeCapabilityReview } from './intake/capabilities';
@@ -118,10 +119,12 @@ async function generate(tool: Tool, prompt: string, context: GenerationContext, 
   const toolkit=context.chat?contextToolkit({mission,context:reviewContext,message:mission?latestChatText(mission):'',capabilities:context.intakeCapabilities??context.agents,reads:context.contextReads??(context.contextReads=[]),signal,scope:'intake'}):undefined;
   // Source review uses Teable for a file, a public URL, or pasted text. Qolaba is not that provider.
   // Request review and cue preview still call Qolaba first. A file is never uploaded to Qolaba.
+  const leakShingles = protectedFoundationShingles();
   const qolabaReading=intakeChannel==='review';
   if(qolabaReading&&Date.now()>=qolabaUnavailableUntil){
     try{
       const result=await qolabaIntakeResponse({system,prompt,output:tool,maxTokens,signal,context:reviewContext,toolkit,completeStructuredReply:Boolean(context.chat)});
+      assertNoFoundationLeak(result, leakShingles);
       context.served?.({provider:'qolaba',model:QOLABA_INTAKE_MODEL});
       return { result, generatedAt: new Date().toISOString(), modelLabel: 'TraceGrid intake', billing: "tracegrid-axiomforge" as const };
     }catch(error){
@@ -134,6 +137,7 @@ async function generate(tool: Tool, prompt: string, context: GenerationContext, 
     const { baseURL, apiKey } = configuration();
     const client = intelligenceClient(baseURL, apiKey, 90000);
     const result=await creditResponse({client,context:reviewContext,model:model.model,maxTokens,signal,prompt,output:tool,completeStructuredReply:Boolean(context.chat),toolkit,system});
+    assertNoFoundationLeak(result, leakShingles);
     context.served?.({provider:'teable',model:model.model,...(qolabaReading?{fallback:true as const}:{})});
     return { result, generatedAt: new Date().toISOString(), modelLabel: model.label, billing: "tracegrid-axiomforge" as const };
   }catch(error){
