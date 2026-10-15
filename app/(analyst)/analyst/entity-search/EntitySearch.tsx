@@ -182,8 +182,8 @@ export function EntitySearch({ session, email }: { session: string; email: strin
           </label>
         )}
 
-        <label className="block text-xs font-semibold text-slate-300">Entity identifier
-          <input value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder={prompts.subject} className={input} />
+        <label className="block text-xs font-semibold text-slate-300">Entity identifier <span className="font-normal text-slate-400">(required)</span>
+          <input name="subject" required minLength={2} value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder={prompts.subject} className={input} />
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
