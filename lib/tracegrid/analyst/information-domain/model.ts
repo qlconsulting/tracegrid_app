@@ -33,11 +33,15 @@ function toolOf(name: string, description: string, schema: z.ZodTypeAny): Tool {
   return { name, description, input_schema: { ...json, type: 'object' } as Tool['input_schema'] };
 }
 
+/** A reply cut off at its length limit (max_tokens): asking again for less may fit. */
+export class ReplyCutOff extends RuntimeFailure {}
+
 /**
  * One forced tool call, validated against its schema. Incomplete or invalid output is a provider error that names the
- * fields that failed; provider and connection errors are left to the caller, which knows the stage.
+ * fields that failed (ReplyCutOff when the reply ran past its length limit); provider and connection errors are left
+ * to the caller, which knows the stage. `inspect` sees the reply as the model wrote it, before it is validated.
  */
-export async function structuredCall<S extends z.ZodTypeAny>(model: AppModel, call: { tool: string; description: string; schema: S; system: string; content: unknown; maxTokens: number; timeoutMs: number; signal: AbortSignal; label: string }): Promise<z.infer<S>> {
+export async function structuredCall<S extends z.ZodTypeAny>(model: AppModel, call: { tool: string; description: string; schema: S; system: string; content: unknown; maxTokens: number; timeoutMs: number; signal: AbortSignal; label: string; inspect?: (input: unknown) => void }): Promise<z.infer<S>> {
   const client = intelligenceClient(model.baseURL, model.apiKey, Math.floor(Math.max(1_000, call.timeoutMs)));
   // Stream the forced tool call so a long, exhaustive reply keeps the connection alive. A buffered (non-streaming)
   // completion is what the app-credit gateway times out (HTTP 504) when the analysis is large; finalMessage()
@@ -48,7 +52,9 @@ export async function structuredCall<S extends z.ZodTypeAny>(model: AppModel, ca
     tools: [toolOf(call.tool, call.description, call.schema)], tool_choice: { type: 'tool', name: call.tool },
   }, { signal: call.signal }).finalMessage();
   const uses = message.content.filter(item => item.type === 'tool_use'), use = uses[0];
-  if (message.stop_reason === 'max_tokens' || uses.length !== 1 || use?.type !== 'tool_use' || use.name !== call.tool) throw new RuntimeFailure('provider_error', `The analysis assistant returned an incomplete ${call.label}. Try again.`, 502);
+  if (message.stop_reason === 'max_tokens') throw new ReplyCutOff('provider_error', `The analysis assistant returned an incomplete ${call.label}. Try again.`, 502);
+  if (uses.length !== 1 || use?.type !== 'tool_use' || use.name !== call.tool) throw new RuntimeFailure('provider_error', `The analysis assistant returned an incomplete ${call.label}. Try again.`, 502);
+  call.inspect?.(use.input);
   const parsed = call.schema.safeParse(use.input);
   if (!parsed.success) throw new RuntimeFailure('provider_error', `The analysis assistant returned an invalid ${call.label} (${[...new Set(parsed.error.issues.slice(0, 6).map(issue => issue.path.filter(part => typeof part === 'string').join('.') || 'root'))].join(', ')}). Try again.`, 502);
   return parsed.data;

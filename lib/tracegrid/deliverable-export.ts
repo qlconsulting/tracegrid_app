@@ -89,7 +89,7 @@ const STYLE = `:host{all:initial;display:block}
 .bl:last-child,.conf:last-child{margin-bottom:0}
 .conf{margin:0;color:${MUTED};font-size:12px;line-height:1.5}
 .secH{margin:0 0 11px;color:${HEAD};font-size:18px;line-height:1.3;font-weight:700;letter-spacing:-.25px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
 .split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:stretch}
 .asd{container-type:inline-size;display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0}
 .asd>.fig{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;margin:0}
@@ -148,7 +148,7 @@ const STYLE = `:host{all:initial;display:block}
 .muted{color:${MUTED}}
 .foot{margin-top:15px;color:${MUTED};font-size:10px;line-height:1.6;text-align:center}
 .footL{text-transform:uppercase;letter-spacing:.4px}
-.sup{font-size:10px;line-height:0;white-space:nowrap;vertical-align:super}
+.sup{font-size:10px;line-height:0;vertical-align:super}
 .cite,.doc a{color:#5b21b6;text-decoration:underline;text-underline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media (max-width:660px){.doc{padding:12px}.hdr{padding:23px 20px;min-height:0}.h1{font-size:28px;padding-right:60px}.eye,.focus{padding-right:60px}.sig{width:52px;right:14px}.card{padding:19px}.grid2,.split{grid-template-columns:1fr;gap:0}.split{gap:14px}.tbl th,.tbl td{padding:8px}}
@@ -209,6 +209,90 @@ function niceTicks(low: number, high: number, count = 4): number[] {
 const slug = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60).replace(/-$/, '');
 const normalized = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
 
+/* ---------- long runs in tables ---------- */
+
+/**
+ * The width a table may fill on the printed page, in CSS px, on the narrower of the two papers a document is printed on:
+ * A4 (CustomJS) with .5in side margins leaves 697px (US Letter, Browser Run, leaves 720px). A section card takes 52px of
+ * padding and border, and two cards that share a row (.grid2) split the rest after their 16px gap. Beside a section's
+ * text (.split) a table has the second of two columns, 1.15fr and 1fr, after their 28px gap.
+ */
+const PRINT_WIDTH = { card: 645, half: 288 } as const;
+const besideText = (width: number) => Math.floor((width - 28) / 2.15);
+/**
+ * A table is as wide as its longest runs of characters that cannot break, and in print one wider than its column is
+ * cut off. A run is measured with charPx: a conservative width for each character of 13px table text, bold, in the
+ * widest font the printer may use. CELL_PX is a cell's padding; no run is broken into pieces narrower than MIN_PX.
+ */
+const CELL_PX = 20, MIN_PX = 48;
+function charPx(character: string) {
+  if (/^[WM@%]/.test(character)) return 15;
+  if (/^[mw]/.test(character)) return 14;
+  if (/^[.,:;'|!ijlI]/.test(character)) return 5;
+  if (/^\p{Lu}/u.test(character)) return 10;
+  return 9;
+}
+const GRAPHEMES = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
+const graphemes = (value: string) => (GRAPHEMES ? Array.from(GRAPHEMES.segment(value), part => part.segment) : Array.from(value));
+/** Scripts the browser already breaks between characters; a run of them is left as it is. */
+const WRAPS_WITHIN = /([\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]+)/u;
+const MARK = /^[/.\-_?&=#@:;,|\\+~]$/, DIGIT = /^\p{Nd}/u, LOWER = /^\p{Ll}/u, UPPER = /^\p{Lu}/u;
+/**
+ * How good a place between two characters is to break a long run: after a mark such as / . - _, then before one or at
+ * a camel-case hump, then between letters; beside a digit only when nothing else is left, so a number stays whole.
+ */
+function breakRank(before: string, after: string) {
+  if (DIGIT.test(before) || DIGIT.test(after)) return 0;
+  if (MARK.test(before)) return MARK.test(after) ? 0 : 3;
+  return MARK.test(after) || (LOWER.test(before) && UPPER.test(after)) ? 2 : 1;
+}
+/** A run broken into pieces at most `limit` px wide, each ending at the best place in the second half of its stretch. */
+function runPieces(characters: readonly string[], limit: number) {
+  const pieces: string[] = [];
+  for (let start = 0; start < characters.length;) {
+    let end = start, width = 0;
+    while (end < characters.length && width + charPx(characters[end]) <= limit) width += charPx(characters[end++]);
+    if (end === characters.length) { pieces.push(characters.slice(start).join('')); break; }
+    end = Math.max(end, start + 1);
+    let best = end, rank = -1;
+    for (let at = end; at >= Math.max(start + 1, start + Math.ceil((end - start) / 2)); at--) {
+      const value = breakRank(characters[at - 1], characters[at]);
+      if (value > rank) { rank = value; best = at; }
+    }
+    pieces.push(characters.slice(start, best).join(''));
+    start = best;
+  }
+  return pieces;
+}
+/** The parts of a run of text that cannot break: split where the browser breaks it already. */
+const unbroken = (run: string) => run.split(WRAPS_WITHIN).filter((_, index) => index % 2 === 0);
+const runPx = (run: string) => graphemes(run).reduce((total, character) => total + charPx(character), 0);
+/**
+ * Escaped text in which each run wider than `limit` px may break between its pieces. A break is a <wbr> opportunity,
+ * not a character, so the text a reader copies is unchanged, and a run breaks only where it meets its column's edge.
+ */
+function breakable(value: string, limit: number) {
+  if (!Number.isFinite(limit)) return escapeHtml(value);
+  const part = (text: string, index: number) => (index % 2 === 0 && runPx(text) > limit ? runPieces(graphemes(text), limit).map(escapeHtml).join('<wbr>') : escapeHtml(text));
+  return value.split(/(\s+)/).map(run => (/^\s/.test(run) ? escapeHtml(run) : run.split(WRAPS_WITHIN).map(part).join(''))).join('');
+}
+const longestRun = (text: string) => Math.max(0, ...text.split(/\s+/).flatMap(unbroken).map(runPx));
+/**
+ * The widest run, in px, a table may keep whole so that it fits `width`: unlimited when the table fits as it is;
+ * otherwise only the columns with the widest runs are capped, all at the same width, so a column that fits is laid
+ * out as before.
+ */
+function tableLimit(runs: readonly number[], width: number) {
+  const budget = width - runs.length * CELL_PX, sorted = [...runs].sort((a, b) => a - b);
+  let kept = 0;
+  for (let index = 0; index < sorted.length; index++) {
+    const capped = sorted.length - index;
+    if (kept + sorted[index] * capped > budget) return Math.max(MIN_PX, (budget - kept) / capped);
+    kept += sorted[index];
+  }
+  return Infinity;
+}
+
 /* ---------- citations and inline text ---------- */
 
 class Citations {
@@ -252,14 +336,19 @@ function supHtml(ids: readonly string[], citations: Citations) {
   if (!unique.length) return '';
   return `<sup class="${c('sup')}">${unique.map(id => { const n = citations.number(id); return `<a class="${c('cite')}" href="#tg-s${n}">[${n}]</a>`; }).join('')}</sup>`;
 }
-function inlineHtml(text: string, citations: Citations, used: Set<string>, underline = false): string {
+/** Markup for one line of report text; in a table, `limit` is the widest run, in px, it keeps whole (breakable). */
+function inlineHtml(text: string, citations: Citations, used: Set<string>, underline = false, limit = Infinity): string {
   return inlineParts(text, citations, underline).map(part => {
-    if (part.kind === 'text') return escapeHtml(part.value);
-    if (part.kind === 'bold') return `<strong>${inlineHtml(part.value, citations, used, underline)}</strong>`;
-    if (part.kind === 'under') return `<u>${escapeHtml(part.value)}</u>`;
+    if (part.kind === 'text') return breakable(part.value, limit);
+    if (part.kind === 'bold') return `<strong>${inlineHtml(part.value, citations, used, underline, limit)}</strong>`;
+    if (part.kind === 'under') return `<u>${breakable(part.value, limit)}</u>`;
     part.ids.forEach(id => used.add(id));
     return supHtml(part.ids, citations);
   }).join('').replace(/\s+(<sup )/g, ' $1');
+}
+/** The text of a line as printed, for measuring its runs: each citation is a short mark that stays with the word before it. */
+function visibleText(text: string, citations: Citations): string {
+  return inlineParts(text, citations, false).map(part => (part.kind === 'cite' ? part.ids.map(() => '[00]').join(' ') : part.kind === 'bold' ? visibleText(part.value, citations) : part.value)).join('');
 }
 function inlineText(text: string, citations: Citations, used: Set<string>, underline = false): string {
   return inlineParts(text, citations, underline).map(part => {
@@ -367,21 +456,25 @@ function lineChart(visual: ReportVisual, citations: Citations, used: Set<string>
   return `<figure class="${c('fig', 'lchart')}">${figTitle(visual, citations, used)}${legend}${svg}${srTable(['Period', ...series.map(item => item.name)], categories.map((category, index) => [category, ...series.map(item => formatNumber(item.values[index], visual.unit))]))}${caption(visual, citations, used)}</figure>`;
 }
 
-function tableVisual(visual: ReportVisual, citations: Citations, used: Set<string>) {
+/** A table laid out to fit `width` when printed: a run too wide for that is given places to break (tableLimit). */
+function tableVisual(visual: ReportVisual, citations: Citations, used: Set<string>, width: number) {
   const columns = visual.columns ?? [], rows = visual.rows ?? [];
+  const count = Math.max(columns.length, ...rows.map(row => row.length));
+  const limit = tableLimit(Array.from({ length: count }, (_, index) => Math.max(longestRun(columns[index] ?? ''), ...rows.map(row => longestRun(visibleText(row[index] ?? '', citations))))), width);
   const cell = (value: string, first: boolean) => {
     const lines = value.split(/\n+/).map(line => line.trim()).filter(Boolean);
-    if (!first || lines.length < 2) return lines.map(line => inlineHtml(line, citations, used)).join('<br>');
-    return `<strong>${inlineHtml(lines[0], citations, used)}</strong><br>${lines.slice(1).map(line => inlineHtml(line, citations, used)).join('<br>')}`;
+    if (!first || lines.length < 2) return lines.map(line => inlineHtml(line, citations, used, false, limit)).join('<br>');
+    return `<strong>${inlineHtml(lines[0], citations, used, false, limit)}</strong><br>${lines.slice(1).map(line => inlineHtml(line, citations, used, false, limit)).join('<br>')}`;
   };
-  const table = `<div class="${c('tblw')}"><table class="${c('tbl')}"><thead><tr>${columns.map(column => `<th scope="col">${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((value, index) => `<td>${cell(value, index === 0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const table = `<div class="${c('tblw')}"><table class="${c('tbl')}"><thead><tr>${columns.map(column => `<th scope="col">${breakable(column, limit)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((value, index) => `<td>${cell(value, index === 0)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   return visual.title || visual.caption || visual.evidenceIds?.length ? `<figure class="${c('fig')}">${figTitle(visual, citations, used)}${table}${caption(visual, citations, used)}</figure>` : table;
 }
 
-function visualHtml(visual: ReportVisual, citations: Citations, used: Set<string>, sources: ReadonlyMap<string, ReportSource>, aside = false): string {
+/** One visual; `width` is the printed width it is laid out in (PRINT_WIDTH, or besideText of it for an aside). */
+function visualHtml(visual: ReportVisual, citations: Citations, used: Set<string>, sources: ReadonlyMap<string, ReportSource>, width: number, aside = false): string {
   switch (visual.type) {
     case 'callout': return `<div class="${c('callout')}"><p class="${c('p')}"><strong>${escapeHtml(visual.label ?? 'Note')}:</strong> ${inlineHtml(visual.text ?? '', citations, used)}</p></div>`;
-    case 'table': return tableVisual(visual, citations, used);
+    case 'table': return tableVisual(visual, citations, used, width);
     case 'bar': return barChart(visual, citations, used);
     case 'line': return lineChart(visual, citations, used, aside);
     case 'metrics': return `<figure class="${c('fig')}">${figTitle(visual, citations, used)}<div class="${c('metrics')}">${(visual.items ?? []).map(item => `<div class="${c('metric')}"><span class="${c('mv')}">${escapeHtml(item.value ?? '')}</span><span class="${c('ml')}">${inlineHtml(item.label ?? '', citations, used)}</span></div>`).join('')}</div>${caption(visual, citations, used)}</figure>`;
@@ -451,16 +544,18 @@ const placed = (section: DocSection) => ({
   after: section.visuals.filter(visual => placementOf(visual) === 'after'),
 });
 
-function sectionHtml(section: DocSection, index: number, citations: Citations, model: DocModel) {
+/** One section card; `half` when it shares its row with the next (.grid2). */
+function sectionHtml(section: DocSection, index: number, citations: Citations, model: DocModel, half = false) {
   const used = new Set<string>();
   const { before, aside, after } = placed(section);
   const inVisuals = visualCitations(section, citations);
+  const width = half ? PRINT_WIDTH.half : PRINT_WIDTH.card;
   const heading = `<h2 class="${c('secH')}">${String(index + 1).padStart(2, '0')} / ${escapeHtml(section.title)}${section.headline ? ` — ${escapeHtml(section.headline)}` : ''}</h2>`;
-  const beforeHtml = before.map(visual => visualHtml(visual, citations, used, model.sources)).join('');
+  const beforeHtml = before.map(visual => visualHtml(visual, citations, used, model.sources, width)).join('');
   const content = contentHtml(section, citations, model, !aside.length && before.at(-1)?.type === 'table');
   const body = content.finish(section.evidenceIds.filter(id => !inVisuals.has(id)));
-  const asideHtml = aside.map(visual => visualHtml(visual, citations, used, model.sources, true)).join('');
-  const afterHtml = after.map(visual => visualHtml(visual, citations, used, model.sources)).join('');
+  const asideHtml = aside.map(visual => visualHtml(visual, citations, used, model.sources, besideText(width), true)).join('');
+  const afterHtml = after.map(visual => visualHtml(visual, citations, used, model.sources, width)).join('');
   const middle = aside.length ? `<div class="${c('split')}"><div>${body}</div><div class="${c('asd')}">${asideHtml}</div></div>` : body;
   return `<section class="${c('card')}">${heading}${beforeHtml}${middle}${afterHtml}</section>`;
 }
@@ -526,7 +621,7 @@ function renderModel(model: DocModel, revision: string): RenderedReport {
   for (let index = 0; index < model.sections.length; index++) {
     const section = model.sections[index], next = model.sections[index + 1];
     if (next && pairs.has(normalized(section.title)) && pairs.has(normalized(next.title))) {
-      cards.push(`<div class="${c('grid2')}">${sectionHtml(section, index, citations, model)}${sectionHtml(next, index + 1, citations, model)}</div>`);
+      cards.push(`<div class="${c('grid2')}">${sectionHtml(section, index, citations, model, true)}${sectionHtml(next, index + 1, citations, model, true)}</div>`);
       index++;
     } else cards.push(sectionHtml(section, index, citations, model));
   }

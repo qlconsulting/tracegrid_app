@@ -37,6 +37,22 @@ Every TraceGrid document is issued as a protected PDF, and its fingerprint is re
 
 No document content is stored. A `report_fingerprints` table created before `issued_by` was added needs that column added in the console; until it has every column above, TraceGrid issues nothing and says which columns it needs. When the registry cannot be reached, issuing fails with "Try again shortly" and a run retries once.
 
+## Document issuing and delivery calls
+
+Each of these is recorded in `api_jobs` before it is sent; a call that cannot be recorded is not sent, and the document or message it was for is not issued or sent.
+
+| Provider ID | Operation | When |
+| --- | --- | --- |
+| `cloudflare-browser-run` | `report-pdf` | Each print, where Cloudflare Browser Run is configured (US Letter) |
+| `customjs-api` | `report-pdf` | Each print where Browser Run is not configured (CustomJS, A4) |
+| `report-signing-service` | `sign-in`, `credentials/info`, `credentials/authorize`, `signatures/signHash` | Remote signing (CSC API v1), when the signing service is configured |
+| `report-timestamp-authority` | `timestamp` | An RFC 3161 timestamp for each signature, when a time-stamping authority is configured |
+| `cloudflare-email-sending` | `report-email` | Each report email, one per recipient (Cloudflare Email Service) |
+
+## Report deliveries
+
+Reports TraceGrid emails when complete (owner request, 2026-10-15) are queued in the runtime journal table (`runtime_journal`) with the owner-scoped records the Writing Studio uses, under one queue key, as `iir-report-delivery-queue` (one entry per delivery), `iir-report-delivery-specs` (the request: the run's input, its owner and recipients), `iir-report-deliveries` (its state, one revision per change, so a unique head row admits one writer per change; it names the slot it holds under the owner-only daily cap, whose reservation itself is kept in the runtime state's `informationDomainRuns` as for a run in the page) and `iir-report-delivery-closures` (written once it is finished). `iir-report-delivery-sends` keeps each account's hourly count of report emails, keyed by a digest of the account. No report or PDF is stored: the PDF goes from the run straight to its email. The minute scheduler reads the newest 1,000 queue entries and closings at most, page by page, and opens only the deliveries still open.
+
 ## How TraceGrid uses it
 
 `lib/tracegrid/runtime/dispatch-coordination.ts` wraps the shared runtime adapters in `lib/tracegrid/runtime/bootstrap.ts`, so mission agents (through the Mission Conductor) and the runtime service's direct executions and administrator tests are covered. The conductor model client and the mission-question client also record their calls before sending them; that wiring is the 2026-10-02 entry in `docs/governance/mission-specification-lock.md`. Intake source retrieval uses the native scraper and makes no provider call. The wrapper acts inside `beforeDispatch`, after every existing permission, containment and approval check has passed. Shared HTTP transport also records each outbound request, including discovery and administrator checks; standalone analyst and Grid news reads use the same call gate. A missing coordinator refuses execution and connection tests. Platform-managed provider dispatch is disabled in the runtime.

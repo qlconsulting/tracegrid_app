@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { previewUrl, reportPdfFrom, requestReportPdf, saveReportPdf, type IssuedPdf, type ReportPdf } from '@/lib/tracegrid/report-file';
+import { EmailReport } from './EmailReport';
 
 /*
  * Viewer for a TraceGrid Report Standard document. The server renders the report with the locked renderer and issues it
@@ -8,7 +9,7 @@ import { previewUrl, reportPdfFrom, requestReportPdf, saveReportPdf, type Issued
  * certified when the TraceGrid signing certificate is configured, and fingerprinted so anyone can verify it. The browser
  * receives that PDF only, never the report's markup: the preview is the PDF itself and Download PDF saves the same file.
  * Mission reports and the workspace briefing come from /api/reports/document; an analyst tool's run (Information Domain
- * Analysis) hands over the PDF it issued with its result.
+ * Analysis) hands over the PDF it issued with its result. Email a copy sends that same PDF (owner request, 2026-10-15).
  */
 
 type ReportSource = { runId: string } | { workspace: true } | { pdf: IssuedPdf };
@@ -41,6 +42,7 @@ export function ReportDocument({ source, revisionKey }: { source: ReportSource; 
   return <div className="min-w-0 space-y-3">
     <div className="flex flex-wrap items-center gap-3 font-sans">
       <button type="button" onClick={() => { if (report) saveReportPdf(report); }} disabled={!report} className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs text-violet-200 disabled:opacity-50">Download PDF</button>
+      <EmailReport report={report} disabled={!report} />
       {report && <span className="text-xs text-slate-500">Document {report.documentId}{report.signed ? ' · Certified by TraceGrid' : ''} · Protected PDF · <a href="/verify" target="_blank" rel="noopener noreferrer" className="underline">Verify a TraceGrid document</a></span>}
     </div>
     {error ? <p role="alert" className="text-sm text-amber-200">{error}</p> : !report && <p role="status" className="text-sm text-slate-400">Preparing the report…</p>}

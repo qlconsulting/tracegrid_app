@@ -6,7 +6,8 @@ import { customJsPdf } from "@/vendor/writing-studio/lib/customjs-pdf";
 import type { GeneralChatScrapeSource } from "@/vendor/writing-studio/lib/general-chat-tools";
 import type { GovernedReportInput } from "@/vendor/writing-studio/lib/writing-report";
 
-export type AssistantDocument = { name: string; url: string; mimeType: "application/pdf" | "application/vnd.openxmlformats-officedocument.presentationml.presentation"; base64?: string; assetSaved?: boolean; slideCount?: number };
+/** A document the assistant made: always a protected PDF TraceGrid issued (a deck carries its slide count). */
+export type AssistantDocument = { name: string; url: string; mimeType: "application/pdf"; base64?: string; assetSaved?: boolean; slideCount?: number };
 function key() {
   const token = process.env.TEABLE_APP_TOKEN; if (!token) throw new Error("DOCUMENT_UNAVAILABLE");
   return createHash("sha256").update(`assistant-document:${process.env.TEABLE_APP_ID}:${token}`).digest();

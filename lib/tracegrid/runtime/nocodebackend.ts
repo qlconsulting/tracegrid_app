@@ -72,7 +72,7 @@ export function createNocodebackendClient(config: NocodebackendConfiguration, op
       const { status, body } = await call('POST', `create/${table}`, record);
       const id = Number(body?.id);
       if (status === 201 && Number.isInteger(id) && id > 0) return { ok: true, id };
-      return { ok: false, reason: unavailable(status) ? 'unavailable' : 'rejected' };
+      return { ok: false, reason: unavailable(status) ? 'unavailable' : 'rejected', status };
     },
     /** One row through the bulk route, whose errors name the refusing constraint. It does not return the new row ID. */
     async insert(table: string, record: Record<string, unknown>): Promise<NocodebackendWrite> {

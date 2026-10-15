@@ -7,9 +7,12 @@ import { TRACEGRID_APP_ID } from '@/lib/tracegrid/access-policy';
 
 const TABLE = 'runtime_journal';
 const PAGE = 500;
-const COLLECTIONS = new Set(['assets', 'reports', 'profile', 'signals', 'connections', 'tombstones']);
+// The report-delivery collections hold the queue of reports TraceGrid emails when complete (lib/tracegrid/report-delivery/store.ts).
+const COLLECTIONS = new Set(['assets', 'reports', 'profile', 'signals', 'connections', 'tombstones', 'report-delivery-queue', 'report-delivery-specs', 'report-deliveries', 'report-delivery-closures', 'report-delivery-sends']);
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 export const studioOwnerKey = (id: string) => hash(`${TRACEGRID_APP_ID}:writing-studio:${id}`);
+/** The `operation` a record's rows carry: a digest of its key. */
+export const studioRecordOperation = (key: string) => hash(key);
 export class StudioStorageConflict extends Error {
   constructor() { super('This saved item changed in another request. Your current edits are preserved.'); }
 }
@@ -60,10 +63,22 @@ export function createStudioJournal(client: NocodebackendClient, owner: string) 
   }
   return {
     owner, read,
-    async list<T>(collection: string, limit = 12): Promise<StudioEntry<T>[]> {
+    /** The newest saves, the latest version of each record once; `keep` opens only the records whose operation it accepts. */
+    async list<T>(collection: string, limit = 12, keep?: (operation: string) => boolean): Promise<StudioEntry<T>[]> {
       const heads = await rows({ record_kind: kind(collection) }, { limit: Math.min(200, Math.max(1, limit)), sort: 'id', order: 'desc' });
-      const unique = heads.filter((head, index) => heads.findIndex(item => item.operation === head.operation) === index);
+      const unique = heads.filter((head, index) => heads.findIndex(item => item.operation === head.operation) === index && (!keep || keep(String(head.operation))));
       return bounded(unique, head => open<T>(head, collection));
+    },
+    /** The operations of the newest saves in a collection, newest first, read from their head rows without opening any record. */
+    async operations(collection: string, limit = 200, page = 1): Promise<string[]> {
+      const heads = await rows({ record_kind: kind(collection) }, { limit: Math.min(200, Math.max(1, limit)), page, sort: 'id', order: 'desc' });
+      return heads.map(head => String(head.operation));
+    },
+    /** The latest version of the record whose operation this is, when only its operation is known. */
+    async readOperation<T>(collection: string, operation: string): Promise<StudioEntry<T> | null> {
+      if (!/^[a-f0-9]{64}$/.test(operation)) return null;
+      const found = await rows({ record_kind: kind(collection), operation }, { limit: 1, sort: 'revision', order: 'desc' });
+      return found[0] ? open<T>(found[0], collection) : null;
     },
     async write<T>(collection: string, key: string, value: T, expectedRevision: number): Promise<StudioEntry<T>> {
       const current = await read<T>(collection, key);

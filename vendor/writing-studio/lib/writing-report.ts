@@ -1,6 +1,5 @@
 // Intelligence Information Report / TraceGrid Assistant variant. Business Research retains governed-report.ts.
 import { documentAppearance, documentCssText, type DocumentAppearance } from "@/vendor/writing-studio/lib/document-appearance";
-import { documentExportHtml } from "@/vendor/writing-studio/lib/document-export";
 import { documentPictures, PICTURE_MARKDOWN, type DocumentPicture } from "@/vendor/writing-studio/lib/document-pictures";
 
 export type GovernedReportInput = {
@@ -432,19 +431,12 @@ export function renderGovernedReportHtml(input: GovernedReportInput): string {
   return `<article class="report-document writing-document" style="${documentCssText(appearance)}"><header class="report-header">${appearance.logoDataUrl ? `<img class="document-logo" src="${escapeHtml(appearance.logoDataUrl)}" alt="Document logo" width="96" height="96">` : ""}<div class="report-eyebrow">${escapeHtml(input.eyebrow || "TraceGrid | Intelligence Information Report")}</div><h1>${escapeHtml(input.title.trim() || "Untitled report")}</h1>${input.subtitle?.trim() ? `<p class="report-subtitle">${inlineHtml(input.subtitle.trim())}</p>` : ""}<div class="report-meta"><span>${escapeHtml(input.audience?.trim() || "Private executive workspace")}</span><span>${escapeHtml(input.date?.trim() || new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(new Date()))}</span></div></header>${body}${sourceSection}</article>`;
 }
 
-/** The archived copy kept in Assets: the export layout without the print toolbar; documents leave TraceGrid only as protected PDFs. */
-export function governedReportDocumentHtml(input: GovernedReportInput): string {
-  return documentExportHtml(input, { toolbar: false });
-}
-
-export function governedReportFilename(title: string): string {
-  return `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 96) || "executive-report"}.html`;
-}
-
 /** Reports leave TraceGrid as protected PDFs only: the server lays the document out, locks, certifies and fingerprints it. */
 export async function downloadGovernedReport(input: GovernedReportInput): Promise<boolean> {
   const { composeReportPdf, saveReportPdf } = await import("@/lib/tracegrid/report-file");
-  saveReportPdf(await composeReportPdf({ kind: "writing-studio", report: input }));
-  const { archiveBrowserReport } = await import("@/vendor/writing-studio/lib/document-asset-client");
-  return archiveBrowserReport(input, "writing");
+  const pdf = await composeReportPdf({ kind: "writing-studio", report: input });
+  saveReportPdf(pdf);
+  // Assets keep the content for editing and the PDF exactly as it was issued.
+  const { archiveExport } = await import("@/vendor/writing-studio/lib/document-asset-client");
+  return archiveExport(input, pdf);
 }

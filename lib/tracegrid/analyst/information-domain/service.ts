@@ -2,12 +2,12 @@ import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
-import { AREA_LIMITS, CLAIM_LIMITS, CONDUITS, DEPTH_LIMITS, OPTIONAL_FACETS, RUN_CEILING_MS, delink, hasLink, expertScope, informationDomainModelSchema, publicHttps, informationDomainRequestSchema, type InformationClaim, type ConduitCall, type CountryPmesiiContext, type ExpertAgent, type InformationDomainAnalysis, type InformationDomainRequest, type InformationDomainResult, type InformationSource, type JudgmentBasis, type ProgressEvent, type ProgressStage, type RoundSummary, type RunStop, type SourceCoverage } from './contract';
+import { AREA_LIMITS, CLAIM_LIMITS, CONDUITS, DEPTH_LIMITS, OPTIONAL_FACETS, RUN_CEILING_MS, delink, hasLink, expertScope, informationDomainModelSchema, malformedEntries, publicHttps, informationDomainRequestSchema, type InformationClaim, type ConduitCall, type CountryPmesiiContext, type ExpertAgent, type InformationDomainAnalysis, type InformationDomainRequest, type InformationDomainResult, type InformationSource, type JudgmentBasis, type ProgressEvent, type ProgressStage, type RoundSummary, type RunStop, type SourceCoverage } from './contract';
 import { collectPublicSources, matchesSource } from './sources';
 import { collectFromConduits, conduitsFor, readPage, searchWeb, type PageRead } from './collectors';
 import { countryPmesiiContext, doctrinalReferences } from './pmesii';
 import { prepareExpertAgent } from './expert';
-import { appModelCredentials, loadAppModel, structuredCall } from './model';
+import { appModelCredentials, loadAppModel, ReplyCutOff, structuredCall } from './model';
 import { MAX_ROUNDS, MAX_SOURCES, basisFor, cutRead, cutSearch, normalizeQuery, planWork, pool, settled, sourceIdsIn } from './rounds';
 import { VERIFY_MAX_ENTRIES, checkAnalysis, claimQuery, type Read, type Search } from './verify';
 import { assessSentiment } from './sentiment';
@@ -467,16 +467,33 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
     const analyse = async (round: number, work: Omit<RoundSummary, 'round' | 'high' | 'moderate' | 'low' | 'analysisMs'>, reserve: number) => {
       emit('analysis', `Round ${round}: the analyst is writing the analysis from ${plural(sources.length, 'source')}, ${texts.size} read in full`, round);
       const begun = now(), input = new Set([...texts.keys()].filter(id => !isPost(byId.get(id)!)));
-      const parsed = await structuredCall(model, {
-        tool: TOOL, description: 'Record a sourced information environment analysis for the selected facets.', schema: informationDomainModelSchema, system: SYSTEM, label: 'analysis',
-        content: { request: intake, round, entriesPerSection: DEPTH_LIMITS[request.depth], listLimits: { culture: AREA_LIMITS.culture[request.depth], relations: AREA_LIMITS.relations[request.depth], cyber: AREA_LIMITS.cyber[request.depth], everyOtherList: DEPTH_LIMITS[request.depth] }, optionalAnalyses: OPTIONAL_FACETS.filter(facet => request.facets.includes(facet)), claimsLimit: CLAIM_LIMITS[request.depth], includeImages: request.includeImages, outputBudgetTokens: ANALYSIS_MAX_TOKENS[request.depth], agentArchitecture: agentSummary(analyst), sources: sources.filter(citable).map(describe), searchesRun, countryPmesii: pmesiiSummary(pmesii) },
-        maxTokens: ANALYSIS_MAX_TOKENS[request.depth], timeoutMs: Math.floor(Math.min(ANALYSIS_CALL_MS[request.depth], Math.max(30_000, deadline - now() - reserve - REPORT_RESERVE_MS - 5_000))), signal,
-      });
+      const left = () => deadline - now() - reserve - REPORT_RESERVE_MS - 5_000;
+      // scale 1: the depth's limits; a reply cut off at its length limit is asked for once more at half of them.
+      const ask = async (scale: number, retry?: string) => {
+        const most = (value: number) => Math.max(2, Math.ceil(value * scale));
+        let reply: unknown;
+        const parsed = await structuredCall(model, {
+          tool: TOOL, description: 'Record a sourced information environment analysis for the selected facets.', schema: informationDomainModelSchema, system: SYSTEM, label: 'analysis',
+          content: { request: intake, round, entriesPerSection: most(DEPTH_LIMITS[request.depth]), listLimits: { culture: most(AREA_LIMITS.culture[request.depth]), relations: most(AREA_LIMITS.relations[request.depth]), cyber: most(AREA_LIMITS.cyber[request.depth]), everyOtherList: most(DEPTH_LIMITS[request.depth]) }, optionalAnalyses: OPTIONAL_FACETS.filter(facet => request.facets.includes(facet)), claimsLimit: most(CLAIM_LIMITS[request.depth]), includeImages: request.includeImages, outputBudgetTokens: ANALYSIS_MAX_TOKENS[request.depth], ...(retry ? { retry } : {}), agentArchitecture: agentSummary(analyst), sources: sources.filter(citable).map(describe), searchesRun, countryPmesii: pmesiiSummary(pmesii) },
+          maxTokens: ANALYSIS_MAX_TOKENS[request.depth], timeoutMs: Math.floor(Math.min(ANALYSIS_CALL_MS[request.depth], Math.max(30_000, left()))), signal, inspect: value => { reply = value; },
+        });
+        return { parsed, malformed: malformedEntries(reply) };
+      };
+      let answer: Awaited<ReturnType<typeof ask>>, rewritten = false;
+      try { answer = await ask(1); }
+      catch (error) {
+        // Once, and only with time for a full call left: a reply that is cut off is lost whole.
+        if (!(error instanceof ReplyCutOff) || left() < 60_000) throw error;
+        emit('analysis', `Round ${round}: the analyst's reply ran past its length limit, so it is being written again with fewer entries`, round);
+        rewritten = true;
+        answer = await ask(0.5, 'Your previous reply ran past outputBudgetTokens and was cut off, so it was lost. Keep within the halved limits given here, and write the most important entries in full.');
+      }
+      const { parsed } = answer;
       lastMs = now() - begun; analysed = input;
       // Only the judgments the analyst will see shape the reading.
       const analysis = selectedFacets({ ...parsed, bottomLine: parsed.bottomLine.slice(0, limit) }, request);
       const levels = analysis.bottomLine.map(judgment => judgment.confidence);
-      rounds.push({ round, high: levels.filter(level => level === 'high').length, moderate: levels.filter(level => level === 'moderate').length, low: levels.filter(level => level === 'low').length, analysisMs: lastMs, ...work });
+      rounds.push({ round, ...(rewritten ? { rewritten } : {}), ...(answer.malformed ? { malformed: answer.malformed } : {}), high: levels.filter(level => level === 'high').length, moderate: levels.filter(level => level === 'moderate').length, low: levels.filter(level => level === 'low').length, analysisMs: lastMs, ...work });
       const met = analysis.bottomLine.filter(judgment => settled(judgment, analysed)).length;
       emit('analysis', `Round ${round}: ${met} of ${plural(analysis.bottomLine.length, 'judgment')} at high confidence on sources read in full`, round);
       return analysis;
@@ -620,11 +637,13 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
     const expertRecommendations = [...result.recommendations, ...result.audienceLines].filter(entry => entry.support === 'expert-context').length;
     const expertEntries = entries(result).filter(entry => entry.support === 'expert-context').length - expertRecommendations;
     const collection = calls.filter(call => !call.purpose || call.purpose === 'collection');
-    const roundCount = analysedRounds();
+    const roundCount = analysedRounds(), finalRound = [...rounds].reverse().find(round => round.analysed !== false);
     const imagesShown = result.claims.reduce((total, claim) => total + claim.imageSourceUrls.length, 0) + result.figures.filter(figure => figure.visual.type === 'image').length;
     result.limitations = [...new Set([
       `Coverage: ${plural(collected, 'collected source')} (${namedCount ? `${namedCount} named by you, ` : ''}${(['browser-collector', 'signal-monitor', 'news-index'] as const).map(conduit => `${CONDUITS[conduit]} ${sources.filter(source => source.conduit === conduit && source.purpose === 'collection' && source.provider !== 'named by analyst').length}`).join(', ')})${followUps ? `, ${followUps} from follow-up searches` : ''}${referenceCount ? `, ${plural(referenceCount, 'official document')}` : ''}; ${readInFull} read in full, the rest are headlines, results and snippets. The news index searched the ${coverage.editions.join(', ') || 'no'} edition${coverage.editions.length === 1 ? '' : 's'}.`,
       `Reading: ${plural(roundCount, 'round')}. ${stop!.detail}`,
+      ...(finalRound?.rewritten ? ['The final analysis was written again at half the usual number of entries per area, because its first reply ran past its length limit; areas may hold fewer entries than the evidence supports.'] : []),
+      ...(finalRound?.malformed ? [`${plural(finalRound.malformed, 'entry', 'entries')} of the final analysis ${finalRound.malformed === 1 ? 'was' : 'were'} left out because ${finalRound.malformed === 1 ? 'it was' : 'they were'} malformed.`] : []),
       ...(lowered ? [`${plural(lowered, 'judgment')} lowered from high confidence: high confidence needs a cited source, other than a social post, that the final analysis had in full.`] : []),
       ...(contradicted ? [`${plural(contradicted, 'judgment')} lowered to low confidence because a source found in the expert-context check contradicts ${contradicted === 1 ? 'it' : 'them'}.`] : []),
       ...(unconfirmed ? [`${plural(unconfirmed, 'judgment')} lowered to low confidence because ${unconfirmed === 1 ? 'it rests' : 'they rest'} on expert context that no public source found by the check confirms.`] : []),

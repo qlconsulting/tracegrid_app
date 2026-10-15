@@ -208,9 +208,28 @@ const lenientList = (max: number, length: number) => z.preprocess(value => value
 const lenientText = (length: number) => z.preprocess(value => typeof value === 'string' && value.trim() ? value.trim().slice(0, length) : undefined, z.string().max(length).optional());
 /** Optional prose the model may leave out or null; never cut. */
 const lenientProse = () => z.preprocess(value => typeof value === 'string' && value.trim() ? value.trim() : undefined, z.string().optional());
+/** How many entries tolerant left out of each list the model wrote, by that list. */
+const malformed = new WeakMap<object, number>();
 /** A list whose malformed entries are dropped instead of failing the reply; the tool schema still shows the entry's shape. */
 function tolerant<T extends z.ZodTypeAny>(entry: T, max: number) {
-  return z.preprocess(value => value == null ? [] : Array.isArray(value) ? value.filter(item => entry.safeParse(item).success).slice(0, max) : value, z.array(entry).max(max));
+  return z.preprocess(value => {
+    if (value == null) return [];
+    if (!Array.isArray(value)) return value;
+    const valid = value.filter(item => entry.safeParse(item).success);
+    if (valid.length < value.length) malformed.set(value, value.length - valid.length);
+    return valid.slice(0, max);
+  }, z.array(entry).max(max));
+}
+/** The entries left out of a validated model reply because they were malformed, counted in the reply as the model wrote it. */
+export function malformedEntries(reply: unknown): number {
+  let total = 0;
+  const walk = (value: unknown, depth: number) => {
+    if (!value || typeof value !== 'object' || depth > 4) return;
+    total += malformed.get(value) ?? 0;
+    for (const item of Array.isArray(value) ? value : Object.values(value)) walk(item, depth + 1);
+  };
+  walk(reply, 0);
+  return total;
 }
 /** Numbers as the model writes them: 25, "25" or "1,250" read as numbers. */
 const figureNumber = z.preprocess(value => typeof value === 'string' && value.trim() && Number.isFinite(Number(value.replace(/,/g, ''))) ? Number(value.replace(/,/g, '')) : value, z.number().finite());
@@ -300,8 +319,12 @@ export type ExpertAgent = { scope: ExpertScope; generator: 'axiom-forge' | 'trac
 
 /** A run reads in rounds for up to this long, with the page open. Cloudflare's routine updates allow a running request 20 minutes, so this stays safely under that while giving a full-depth, exhaustive run room for a long analysis call plus reads, the check and the report. */
 export const RUN_CEILING_MS = 18 * 60_000;
-/** One analysis round and the reading before it. analysed false: a reading batch that found nothing new, so no analysis ran. */
-export type RoundSummary = { round: number; analysed?: boolean; high: number; moderate: number; low: number; readRequested: number; read: number; unreadable: number; searches: string[]; newSources: number; analysisMs: number };
+/**
+ * One analysis round and the reading before it. analysed false: a reading batch that found nothing new, so no analysis
+ * ran. rewritten: the analyst's first reply ran past its length limit, so it was written again with fewer entries.
+ * malformed: entries of the reply left out because they did not have the shape an entry needs.
+ */
+export type RoundSummary = { round: number; analysed?: boolean; rewritten?: boolean; malformed?: number; high: number; moderate: number; low: number; readRequested: number; read: number; unreadable: number; searches: string[]; newSources: number; analysisMs: number };
 export type RunStop = { reason: JudgmentBasis; detail: string };
 export type VerificationSummary = { enabled: boolean; entries: number; corroborated: number; contradicted: number; unverified: number; notChecked: number };
 /** Checks of circulating claims: confirmed or refuted only on a source read in full that is not a social post. */

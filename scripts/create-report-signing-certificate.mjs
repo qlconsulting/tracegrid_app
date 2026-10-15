@@ -2,8 +2,10 @@
 /*
  * Creates the TraceGrid report signing certificate: an ECDSA P-256 key and a self-signed X.509 certificate for
  * document signing (TraceGrid Report Standard, owner approval 2026-10-14). TraceGrid certifies every issued PDF with it,
- * so any change to a file afterwards shows in Acrobat and other signature-aware readers. A certificate from a CA on the
- * Adobe Approved Trust List can replace it later for a trusted signer identity; the secrets keep the same names.
+ * so any change to a file afterwards shows in Acrobat and other signature-aware readers. A self-signed certificate is
+ * not trusted by readers until they add it. A trusted signer identity comes from a CA on the Adobe Approved Trust List,
+ * whose keys never leave the CA's hardware, so it cannot be put in these secrets: TraceGrid signs through the CA's
+ * remote signing service instead (docs/integrations/report-protection.md).
  *
  * Usage: node scripts/create-report-signing-certificate.mjs --out <folder outside the repository> [--days 1095] [--name "TraceGrid Report Signing"]
  * Then add the two files as Worker secrets (the private key never goes in the repository or a chat):
@@ -44,14 +46,14 @@ const extension = (id, critical, value) => seq(oid(id), ...(critical ? [Uint8Arr
 const derSignature = raw => seq(integer(raw.slice(0, raw.length / 2)), integer(raw.slice(raw.length / 2)));
 const pem = (label, bytes) => `-----BEGIN ${label}-----\n${Buffer.from(bytes).toString('base64').match(/.{1,64}/g).join('\n')}\n-----END ${label}-----\n`;
 
-/** A document-signing key and self-signed certificate, as PEM. */
-export async function createReportSigningCertificate({ commonName = 'TraceGrid Report Signing', organization = 'TraceGrid', days = 1095, now = new Date() } = {}) {
-  const keys = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+/** A document-signing key and self-signed certificate, as PEM: ECDSA P-256, or RSA 2048 when `rsa` is set. */
+export async function createReportSigningCertificate({ commonName = 'TraceGrid Report Signing', organization = 'TraceGrid', days = 1095, now = new Date(), rsa = false } = {}) {
+  const generate = rsa ? { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: Uint8Array.of(1, 0, 1), hash: 'SHA-256' } : { name: 'ECDSA', namedCurve: 'P-256' };
+  const keys = await subtle.generateKey(generate, true, ['sign', 'verify']);
   const spki = new Uint8Array(await subtle.exportKey('spki', keys.publicKey));
-  const publicKey = new Uint8Array(await subtle.exportKey('raw', keys.publicKey));
-  const algorithm = seq(oid('1.2.840.10045.4.3.2'));
+  const algorithm = rsa ? seq(oid('1.2.840.113549.1.1.11'), Uint8Array.of(0x05, 0x00)) : seq(oid('1.2.840.10045.4.3.2'));
   const subject = name(commonName, organization);
-  const keyId = new Uint8Array(await subtle.digest('SHA-1', publicKey));
+  const keyId = new Uint8Array(await subtle.digest('SHA-1', rsa ? spki : new Uint8Array(await subtle.exportKey('raw', keys.publicKey))));
   const extensions = tlv(0xa3, seq(
     extension('2.5.29.19', true, seq()), // basicConstraints: not a CA
     extension('2.5.29.15', true, tlv(0x03, Uint8Array.of(0x06, 0xc0))), // keyUsage: digitalSignature, nonRepudiation
@@ -62,8 +64,8 @@ export async function createReportSigningCertificate({ commonName = 'TraceGrid R
   const serial = globalThis.crypto.getRandomValues(new Uint8Array(16)); serial[0] &= 0x7f;
   const notAfter = new Date(now.getTime() + days * 86_400_000);
   const tbs = seq(tlv(0xa0, integer(Uint8Array.of(2))), integer(serial), algorithm, subject, seq(time(now), time(notAfter)), subject, spki, extensions);
-  const signature = new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, tbs));
-  const certificate = seq(tbs, algorithm, bitString(derSignature(signature)));
+  const signature = new Uint8Array(await subtle.sign(rsa ? { name: 'RSASSA-PKCS1-v1_5' } : { name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, tbs));
+  const certificate = seq(tbs, algorithm, bitString(rsa ? signature : derSignature(signature)));
   const privateKey = new Uint8Array(await subtle.exportKey('pkcs8', keys.privateKey));
   return { certificatePem: pem('CERTIFICATE', certificate), privateKeyPem: pem('PRIVATE KEY', privateKey), notAfter: notAfter.toISOString() };
 }

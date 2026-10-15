@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { delink, informationDomainRequestSchema, outcomeOf, type InformationDomainResult, type InformationSource } from '../lib/tracegrid/analyst/information-domain/contract';
 import { imageLink, itemsFrom, leadImage, scrapeItem } from '../lib/tracegrid/analyst/information-domain/collectors';
-import { DELIVERABLE_NAME, FIGURE_WITHHELD, HEADLINES_ONLY, SOCIAL_ONLY, WITHHELD_AMOUNT, breakable, checkStatedFigures, checkedFigures, informationDomainReport, isOfficial, line, renderInformationDomainReport, sourceStatus, type ReportDraft } from '../lib/tracegrid/analyst/information-domain/report';
+import { DELIVERABLE_NAME, FIGURE_WITHHELD, HEADLINES_ONLY, SOCIAL_ONLY, WITHHELD_AMOUNT, checkStatedFigures, checkedFigures, informationDomainReport, isOfficial, line, renderInformationDomainReport, sourceStatus, type ReportDraft } from '../lib/tracegrid/analyst/information-domain/report';
 import { citeClaims, settleConfidence, stripLinks } from '../lib/tracegrid/analyst/information-domain/service';
 import { resultLine } from '../lib/tracegrid/analyst/information-domain/stream';
 import { accountOf, hashtagsIn, isPost, mentionsIn, platformOf, sightingsOf, socialTallies } from '../lib/tracegrid/analyst/information-domain/social';
@@ -479,24 +479,23 @@ test('official releases, accounts and measures are counted as they are, never gu
   assert.deepEqual(sectionOf(placed, 'Social media')!.visuals?.find(visual => visual.title === 'Reach')?.rows?.map(row => row[0]), ['Internet users']);
 });
 
-test('no table runs past the page: wide words wrap between letters, and long citation lists between groups', () => {
-  const real = '#JordanianPortWorkersStrike2026 @jordan_port_news_updates_channel, /api/v1/telegram/channel/messages';
-  assert.equal(breakable(real), real, 'real handles, hashtags and paths are left exactly as written');
-  const long = '#JordanianPortWorkersStrikeAqabaContainerTerminalSolidarityCampaign2026';
-  const wrapped = breakable(long), parts = wrapped.split('\u200b');
-  assert.equal(wrapped.replaceAll('\u200b', ''), long, 'only invisible wrap marks are added');
-  assert(parts.length > 2 && parts.every(part => part.length <= 26), parts.join(' | '));
-  assert.doesNotMatch(wrapped, /\d\u200b|\u200b\d/, 'never beside a digit, so no number is split or made');
-  assert.doesNotMatch(breakable('Sector7Sector7Sector7Sector7Sector7Sector7Sector7Sector7'), /\d\u200b|\u200b\d/);
-  assert.notEqual(breakable('W'.repeat(30)), 'W'.repeat(30), 'wide letters count as wide');
-  const japanese = 'アカバ港の労働者のストライキに関する報告と港湾当局の声明と政府の発表と国営メディアの報道';
-  assert.equal(breakable(japanese), japanese, 'scripts the browser already wraps are left alone');
-  // A hashtag nine posts used cites them in groups of four, which the renderer can wrap between.
+test('no table runs past the page: the renderer breaks a run too long for its column, and nothing is added to the text', () => {
+  // A hashtag nine posts used cites them as one list, which the renderer wraps between citations.
   const posts = Array.from({ length: 9 }, (_, index): InformationSource => ({ ...S1, id: `S${index + 1}`, url: `https://x.com/watcher${index + 1}/status/${index + 1}`, publisher: `@watcher${index + 1} (x)`, imageUrl: undefined }));
   const built = informationDomainReport({ result: draft({ sources: posts }), request: request(), texts: TEXTS, open: [] });
   const social = sectionOf(built, 'Social media')!;
-  assert.equal(social.visuals?.find(visual => visual.title === 'Hashtags')?.rows?.[0].at(-1), '[S1, S2, S3, S4]\u200b[S5, S6, S7, S8]\u200b[S9]');
-  assert.equal(social.visuals?.find(visual => visual.title === 'Posts collected by platform')?.rows?.[0].at(-1), '[S1, S2, S3, S4]\u200b[S5, S6, S7, S8]\u200b[S9]');
-  const rendered = renderInformationDomainReport(built, NOW).html;
-  assert.match(rendered, /<\/a><\/sup>\u200b<sup /, 'each group is its own unbroken run, joined without a space');
+  assert.equal(social.visuals?.find(visual => visual.title === 'Hashtags')?.rows?.[0].at(-1), '[S1, S2, S3, S4, S5, S6, S7, S8, S9]');
+  assert.equal(social.visuals?.find(visual => visual.title === 'Posts collected by platform')?.rows?.[0].at(-1), '[S1, S2, S3, S4, S5, S6, S7, S8, S9]');
+  // Handles and hashtags reach the renderer exactly as written, and the document carries no invisible marks.
+  const long = '#JordanianPortWorkersStrikeAqabaContainerTerminalSolidarityCampaign2026';
+  const tagged = posts.map(post => ({ ...post, title: `Footage ${long} @aqaba_dockworkers_solidarity_and_families_network_official` }));
+  const wide = informationDomainReport({ result: draft({ sources: tagged }), request: request(), texts: TEXTS, open: [] });
+  assert.equal(sectionOf(wide, 'Social media')!.visuals?.find(visual => visual.title === 'Hashtags')?.rows?.[0][0].split('\n')[0], long);
+  const rendered = renderInformationDomainReport(wide, NOW);
+  assert.doesNotMatch(`${rendered.html}${rendered.text}`, /[\u200b\u2060\u00ad\ufeff]/, 'no invisible character reaches the document or its text');
+  // In print the hashtag may break in its column at the places the renderer gives it; a reader still copies it whole.
+  const shown = /<td><strong>(#Jordanian(?:[^<]|<wbr>)*)<\/strong>/.exec(rendered.html)?.[1] ?? '';
+  assert.match(shown, /<wbr>/);
+  assert.equal(shown.replaceAll('<wbr>', ''), long);
+  assert(rendered.text.includes(long), 'the text export carries it as written');
 });

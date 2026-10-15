@@ -24,7 +24,7 @@ The adapters under `lib/tracegrid/writing-studio/` replace source-app infrastruc
 | Boundary | Destination behavior |
 | --- | --- |
 | Authentication | Existing verified TraceGrid identity and listed administrator role; no source-app user table or account grant is copied. |
-| Saved reports and exported files | Owner-scoped records in the existing NoCodeBackend `runtime_journal`; HTML, PDF and PPTX file bytes are retained. |
+| Saved reports and exported files | Owner-scoped records in the existing NoCodeBackend `runtime_journal`: a document's content, and the PDFs TraceGrid issued for it, exactly as issued (2026-10-15). Assets accept only a PDF TraceGrid issued (its fingerprint must be on record); no HTML, PowerPoint or other rendering is stored, so none can be edited and passed off as a TraceGrid document. |
 | Profile and calibration | Separate owner-scoped journal collections with revision checks; these are document preferences, not mission learning. |
 | Connected workspaces | Owner-scoped, encrypted connection data with administrator-controlled changes. Existing `MCP_TOKEN_VAULT_KEY` protects connection storage and source OAuth flow state. |
 | Outbound requests | Each server-side wire request goes through `studioFetch` and the existing `api_jobs` gate before dispatch. Automatic redirects cannot send an unrecorded second request. |
@@ -41,10 +41,12 @@ Server actions accept up to 24 MB to preserve the source's bounded file-export w
 
 The source code for optional integrations is retained, but source-app grants and private renderer templates are not transferable credentials.
 
-- Native document editing, app-credit replies, document appearance, manual pictures, protected PDF export and journal archiving are wired to TraceGrid. A document leaves TraceGrid only as a PDF the server lays out, locks against editing, certifies and fingerprints, and the PDF says a TraceGrid user composed it (`docs/governance/report-standard-lock.md`).
+- Native document editing, app-credit replies, document appearance, manual pictures, protected PDF export and journal archiving are wired to TraceGrid. A document leaves TraceGrid only as a PDF the server lays out, locks against editing, certifies and fingerprints, and the PDF says a TraceGrid user composed it (`docs/governance/report-standard-lock.md`). Export keeps the issued PDF in Assets with the document's content.
+- Email a copy (2026-10-15), in the editor's header and on every assistant document: the server issues the PDF as an export does and emails it, checked as TraceGrid's own and issued to this account, to up to three addresses from support@tracegrid.ai (`docs/integrations/report-protection.md`).
+- Where Cloudflare Browser Run is not configured (the Teable preview), CustomJS prints documents, on A4.
 - Prompt improvement retains its original `PRETTY_PROMPT_API_KEY` requirement; that key is not currently granted to this app.
 - External document operations require the user's connected Document Workspace account and retain their explicit action confirmation. Copying source code does not authorize sending documents or messages.
-- PowerPoint rendering requires destination-approved `TRACEGRID_IIR_SLIDE_COVER_ID`, `TRACEGRID_IIR_SLIDE_COLUMNS_ID`, and `TRACEGRID_IIR_SLIDE_STEPS_ID`. The source account's three branded template IDs are preserved only in the original archive. The destination configuration gate remains closed until these are supplied.
+- Slide decks the assistant makes are issued as protected PDFs (2026-10-15), each slide a page of its own with the speaker notes after them; no PowerPoint file is made. Where PixelDrive and the destination-approved template IDs (`TRACEGRID_IIR_SLIDE_COVER_ID`, `TRACEGRID_IIR_SLIDE_COLUMNS_ID`, `TRACEGRID_IIR_SLIDE_STEPS_ID`) are configured, their branded backgrounds are drawn behind the slides; otherwise the slides use TraceGrid's own layout.
 - Existing destination aliases are used for the source's CustomJS, Fuse, PaperGuide, MiroMiro and PixelDrive keys. Those optional provider workflows have not all been exercised live.
 - The source's secondary platform-mediated picture service is unavailable under the owner's recorded direct-call rule. Its original omission notice remains. The primary copied picture workflow and manual picture controls are retained; paid image generation has not been live-tested for this transplant.
 

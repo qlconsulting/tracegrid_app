@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createCipheriv, createDecipheriv, createHash, createPrivateKey, verify, X509Certificate } from 'node:crypto';
+import { constants, createCipheriv, createDecipheriv, createHash, createHmac, createPrivateKey, privateEncrypt, verify, X509Certificate } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { loadReportSigner, PdfProtectionError, protectPdf, REPORT_PERMISSIONS, type ReportSigner } from '../lib/tracegrid/pdf-protection';
-import { configuredReportSigner, documentIdFor, FINGERPRINT_TABLE, issuedStructure, issueReportPdf, MAX_PRINT_BYTES, pdfBase64, pdfHeaders, printable, readCapped, renderWithBrowserRun, reportIssuingProblem, verifyReportPdf, type ReportDocumentInput } from '../lib/tracegrid/report-pdf';
+import { configuredReportSigner, configuredTimestamp, documentIdFor, FINGERPRINT_TABLE, issuedStructure, issueReportPdf, MAX_PRINT_BYTES, pageNote, pdfBase64, pdfHeaders, printable, readCapped, renderWithBrowserRun, reportIssuingProblem, verifyReportIssuedTo, verifyReportPdf, type ReportDocumentInput } from '../lib/tracegrid/report-pdf';
 import { POST as verifyPost } from '../app/api/reports/verify/route';
 import { COMPOSE_SURFACE, composedDocument, composeSchema } from '../lib/tracegrid/report-compose';
 import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
@@ -131,12 +131,18 @@ function signedParts(cms: Buffer) {
     const [type, values] = derChildren(cms, attribute);
     if (cms.subarray(type.start, type.end).toString('hex') === '2a864886f70d010904') { const [value] = derChildren(cms, values); messageDigest = cms.subarray(value.start, value.end); }
   }
-  const signature = signerInfo.at(-1)!;
+  // The signature value is the SignerInfo's one OCTET STRING; a time-stamp token follows it as an unsigned attribute.
+  const signature = signerInfo.find(item => item.tag === 0x04)!, unsigned = signerInfo.find(item => item.tag === 0xa1);
+  let timestampToken: Buffer | undefined;
+  for (const attribute of unsigned ? derChildren(cms, unsigned) : []) {
+    const [type, values] = derChildren(cms, attribute);
+    if (cms.subarray(type.start, type.end).toString('hex') === '2a864886f70d010910020e') { const [value] = derChildren(cms, values); timestampToken = cms.subarray(value.head, value.end); }
+  }
   return {
     certificate: cms.subarray(leaf.head, leaf.end),
     // Signed attributes are signed as a DER SET OF, not with their [0] IMPLICIT tag.
     signedAttributes: Buffer.concat([Buffer.of(0x31), cms.subarray(attributes.head + 1, attributes.end)]),
-    messageDigest, signature: cms.subarray(signature.start, signature.end),
+    messageDigest, signature: cms.subarray(signature.start, signature.end), timestampToken,
   };
 }
 
@@ -155,7 +161,7 @@ function assertCertified(pdf: Uint8Array, certificate: X509Certificate) {
   assert.deepEqual(parts.certificate, certificate.raw);
   assert.match(text, /\/SubFilter \/adbe\.pkcs7\.detached/);
   assert.match(text, /\/TransformMethod \/DocMDP\n\/TransformParams <<\/Type \/TransformParams\n\/P 1\n/, 'certified: no changes permitted');
-  return { b, c, digest };
+  return { b, c, digest, parts };
 }
 
 let signing: Promise<{ signer: ReportSigner; certificate: X509Certificate; certificatePem: string; privateKeyPem: string }> | null = null;
@@ -267,14 +273,16 @@ test('protectPdf refuses input it cannot issue faithfully', async () => {
 
 /* ---------- issuing and verification ---------- */
 
-function fingerprintRegistry(record: 'ok' | 'refused' | 'rejected' = 'ok') {
+/** `refused`: no answer; `rejected`: the record was refused; 401 or 403: TraceGrid's credential was refused. */
+function fingerprintRegistry(record: 'ok' | 'refused' | 'rejected' | 401 | 403 = 'ok') {
   const recorded: Record<string, unknown>[] = [];
   return {
     recorded,
     client: () => ({
       async create(table: string, row: Record<string, unknown>) {
         assert.equal(table, FINGERPRINT_TABLE);
-        if (record === 'refused') return { ok: false as const, reason: 'unavailable' as const };
+        if (typeof record === 'number') return { ok: false as const, reason: 'unavailable' as const, status: record };
+        if (record === 'refused') return { ok: false as const, reason: 'unavailable' as const, status: 0 };
         if (record === 'rejected') return { ok: false as const, reason: 'rejected' as const };
         recorded.push(row);
         return { ok: true as const, id: recorded.length };
@@ -292,7 +300,8 @@ const ACCOUNT_DIGEST = createHash('sha256').update('tracegrid-account:account-1'
 test('a document is printed, protected and fingerprinted before it is released, and verifies as issued', async () => {
   const registry = fingerprintRegistry(), printed: string[] = [];
   const issued = await issueReportPdf(DOCUMENT, 'information-domain', { render: async document => { printed.push(document); return sample(); }, signer: async () => null, registry: registry.client, now: () => NOW });
-  assert.deepEqual(printed, [printable(DOCUMENT.document)], 'TraceGrid-generated documents are printed as rendered, under the print policy');
+  assert.deepEqual(printed, [printable(DOCUMENT.document.replace('</head>', `${pageNote('information-domain', 'TG-AAAA-BBBB-CCCC')}</head>`))], 'TraceGrid-generated documents are printed as rendered, under the print policy, with the page note');
+  assert.match(printed[0], /<style>@page\{@bottom-center\{content:"TraceGrid document TG-AAAA-BBBB-CCCC · Verify at tracegrid\.ai\/verify";/, 'every page carries the document ID and where to check it');
   assert(!printed[0].includes('data-tracegrid-issue'));
   assert.equal(issued.filename, 'gulf-shipping.pdf');
   assert.equal(issued.signed, false);
@@ -323,6 +332,10 @@ test('a document whose fingerprint cannot be recorded is not issued', async () =
   // A registry that did not answer may answer next time; one that refused the record needs its table fixed.
   await assert.rejects(issueReportPdf(DOCUMENT, 'mission-report', { render, signer: async () => null, registry: fingerprintRegistry('refused').client }), (error: unknown) => error instanceof RuntimeFailure && error.status === 503 && error.unanswered === true && /was not issued\. Try again shortly\./.test(error.message));
   await assert.rejects(issueReportPdf(DOCUMENT, 'mission-report', { render, signer: async () => null, registry: fingerprintRegistry('rejected').client }), (error: unknown) => error instanceof RuntimeFailure && error.code === 'not_configured' && !error.unanswered && /report_fingerprints table has the columns fingerprint, document_id, surface, signed, byte_length, issued_at and issued_by/.test(error.message));
+  // A refused credential is named as the setting to correct, not as an outage to wait out.
+  for (const status of [401, 403] as const) {
+    await assert.rejects(issueReportPdf(DOCUMENT, 'mission-report', { render, signer: async () => null, registry: fingerprintRegistry(status).client }), (error: unknown) => error instanceof RuntimeFailure && error.code === 'not_configured' && error.status === 503 && !error.unanswered && error.message === `NoCodeBackend refused TraceGrid's credential (HTTP ${status}), so this document's fingerprint could not be recorded and it was not issued. Check the NoCodeBackend secret in the Worker.`);
+  }
   const protectedPdf = await protectPdf(sample(), { info: { title: 'Issued' }, now: NOW });
   await assert.rejects(verifyReportPdf(protectedPdf, { registry: () => ({ create: async () => ({ ok: true as const }), rows: async () => null }) }), (error: unknown) => error instanceof RuntimeFailure && error.status === 503);
   await assert.rejects(verifyReportPdf(protectedPdf, { registry: () => null }), (error: unknown) => error instanceof RuntimeFailure && error.status === 503);
@@ -392,6 +405,53 @@ test('Cloudflare Browser Run prints the document, and anything but a PDF is refu
   }
 });
 
+test('CustomJS prints where Browser Run is not configured: the key only in its header, on the page each document is laid out for', async () => {
+  const names = ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_BROWSER_RUN_TOKEN', 'CUSTOM_JS_API_KEY', 'CUSTOMJS_API_KEY'] as const;
+  const saved = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  const calls: { url: string; init: RequestInit }[] = [];
+  try {
+    for (const name of names) delete process.env[name];
+    process.env.CUSTOM_JS_API_KEY = 'customjs-test-key';
+    const printer = (async (url: string | URL | Request, init?: RequestInit) => { calls.push({ url: String(url), init: init ?? {} }); return new Response(sample(), { headers: { 'Content-Type': 'application/pdf' } }); }) as typeof fetch;
+    const issue = (page?: { widthMm: number; heightMm: number }) => withFetch(printer, () => issueReportPdf({ ...DOCUMENT, ...(page ? { page } : {}) }, 'mission-report', { signer: async () => null, registry: fingerprintRegistry().client, now: () => NOW }));
+    assert.equal((await issue()).signed, false);
+    await issue({ widthMm: 338.67, heightMm: 196.32 });
+    assert.deepEqual(calls.map(call => call.url), ['https://e.customjs.io/html2pdf', 'https://e.customjs.io/html2pdf']);
+    for (const call of calls) {
+      assert.equal(new Headers(call.init.headers).get('x-api-key'), 'customjs-test-key');
+      assert.equal(call.init.redirect, 'manual');
+      assert(!call.url.includes('customjs-test-key') && !String(call.init.body).includes('customjs-test-key'), 'the key never travels in the address or body');
+    }
+    const [a4, deck] = calls.map(call => JSON.parse(String(call.init.body)).input);
+    // Owner instruction, 2026-10-15: documents CustomJS prints are formatted for A4. A deck keeps its own slide page.
+    assert.deepEqual(a4.config, { pdfWidthMm: 210, pdfHeightMm: 297 }, 'A4 unless the document has a page of its own');
+    assert.match(a4.html, /@page\{size:A4\}/, 'the document is laid out for the A4 sheet it is printed on');
+    assert.deepEqual(deck.config, { pdfWidthMm: 338.67, pdfHeightMm: 196.32 });
+    assert.doesNotMatch(deck.html, /@page\{size:A4\}/);
+    assert.match(a4.html, /TraceGrid document TG-AAAA-BBBB-CCCC · Verify at tracegrid\.ai\/verify/);
+    assert.equal(a4.data, undefined, 'no template data, so the document is printed as written');
+    // Browser Run prints wherever it is configured.
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'account-1'; process.env.CLOUDFLARE_BROWSER_RUN_TOKEN = 'browser-run-test-token';
+    calls.length = 0;
+    await issue();
+    assert.deepEqual(calls.map(call => call.url), ['https://api.cloudflare.com/client/v4/accounts/account-1/browser-run/pdf']);
+    assert.doesNotMatch(JSON.parse(String(calls[0].init.body)).html, /@page\{size:A4\}/, 'Browser Run keeps US Letter');
+  } finally { for (const name of names) if (saved[name] === undefined) delete process.env[name]; else process.env[name] = saved[name]; }
+});
+
+test('TraceGrid emails a document only for the account it was issued to, and only exactly as issued', async () => {
+  const registry = fingerprintRegistry();
+  const issued = await issueReportPdf(DOCUMENT, 'mission-report', { render: async () => sample(), signer: async () => null, registry: registry.client, now: () => NOW });
+  const mine = await verifyReportIssuedTo(issued.pdf, 'account-1', { registry: registry.client });
+  assert.deepEqual(mine, { genuine: true, fingerprint: issued.fingerprint, documentId: 'TG-AAAA-BBBB-CCCC', surface: 'mission-report', issuedAt: '2026-10-14 12:34:56', signed: false, userWritten: false, issuedToAccount: true });
+  assert.equal((await verifyReportIssuedTo(issued.pdf, 'account-2', { registry: registry.client })).issuedToAccount, false, 'another account cannot send it');
+  const changed = new Uint8Array(issued.pdf);
+  changed[200] ^= 0x01;
+  assert.deepEqual(await verifyReportIssuedTo(changed, 'account-1', { registry: registry.client }), { genuine: false, fingerprint: createHash('sha256').update(changed).digest('hex'), issuedToAccount: false });
+  // The public check never says which account a document was issued to.
+  assert.equal('issuedBy' in await verifyReportPdf(issued.pdf, { registry: registry.client }), false);
+});
+
 test('the signing certificate comes from the Worker secrets, and one that cannot be used stops issuing', async () => {
   assert.equal(await configuredReportSigner({}), null);
   const { certificatePem, privateKeyPem, certificate } = await testSigner();
@@ -423,6 +483,176 @@ test('the signing certificate comes from the Worker secrets, and one that cannot
   assert.equal(printed, 0);
 });
 
+/* ---------- a remote signing service (CSC API) and a time-stamping authority ---------- */
+
+const derOf = (tag: number, ...parts: Buffer[]) => {
+  const content = Buffer.concat(parts), length: number[] = [];
+  if (content.length < 0x80) length.push(content.length);
+  else { for (let value = content.length; value > 0; value = Math.floor(value / 256)) length.unshift(value & 0xff); length.unshift(0x80 | length.length); }
+  return Buffer.concat([Buffer.from([tag, ...length]), content]);
+};
+/** An RFC 3161 reply to `query`: granted (status 0), with a token for its imprint and nonce unless told otherwise. */
+function timestampReply(query: Buffer, options: { status?: number; nonce?: Buffer } = {}) {
+  const [, imprint, nonce] = derChildren(query, der(query, 0)), whole = (item: Der) => query.subarray(item.head, item.end);
+  const info = derOf(0x30, Buffer.from('020101', 'hex'), Buffer.from('06032a0304', 'hex'), whole(imprint), Buffer.from('020207e6', 'hex'), derOf(0x18, Buffer.from('20261014123456Z')), options.nonce ?? whole(nonce));
+  const token = derOf(0x30, Buffer.from('06092a864886f70d010702', 'hex'), derOf(0xa0, derOf(0x30, Buffer.from('020103', 'hex'), derOf(0x31), derOf(0x30, Buffer.from('060b2a864886f70d0109100104', 'hex'), derOf(0xa0, derOf(0x04, info))), derOf(0x31))));
+  const status = options.status ?? 0;
+  return { reply: derOf(0x30, derOf(0x30, Buffer.of(0x02, 0x01, status)), ...(status > 1 ? [] : [token])), token, imprint: query.subarray(derChildren(query, imprint)[1].start, derChildren(query, imprint)[1].end) };
+}
+/** The one-time password an authenticator app shows for a base32 secret, in the 30-second window `step` from now. */
+function totp(secret: string, step = 0) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', bits = [...secret].map(char => alphabet.indexOf(char).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map(byte => parseInt(byte, 2)));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + step));
+  const mac = createHmac('sha1', key).update(counter).digest(), offset = mac[19] & 0x0f;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+const SERVICE = 'https://cs.example-ca.test/csc/v0', TOKEN_URL = 'https://login.example-ca.test/oauth2/token', OTP_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+const remoteEnv = (credential: string, extra: Record<string, string> = {}) => ({ TRACEGRID_REPORT_SIGNING_SERVICE_URL: `${SERVICE}/`, TRACEGRID_REPORT_SIGNING_TOKEN_URL: TOKEN_URL, TRACEGRID_REPORT_SIGNING_CLIENT_ID: 'client-1', TRACEGRID_REPORT_SIGNING_CLIENT_SECRET: 'client-secret-value', TRACEGRID_REPORT_SIGNING_CREDENTIAL_ID: credential, TRACEGRID_REPORT_SIGNING_USERNAME: 'issuer@tracegrid.test', TRACEGRID_REPORT_SIGNING_PASSWORD: 'account-password-value', ...extra });
+let rsaSigning: Promise<{ certificate: X509Certificate; privateKeyPem: string }> | null = null;
+const rsaSigner = () => (rsaSigning ??= createReportSigningCertificate({ rsa: true, now: new Date('2026-10-01T00:00:00Z') }).then((created: { certificatePem: string; privateKeyPem: string }) => ({ certificate: new X509Certificate(created.certificatePem), privateKeyPem: created.privateKeyPem })));
+/** SHA-256 with RSA (PKCS#1 v1.5) over a hash the service is given, as a CSC service's hardware signs it. */
+const signHashWith = (privateKeyPem: string, hash: Buffer) => privateEncrypt({ key: privateKeyPem, padding: constants.RSA_PKCS1_PADDING }, Buffer.concat([Buffer.from('3031300d060960864801650304020105000420', 'hex'), hash]));
+
+/** A CSC API v1 service and its OAuth 2.0 sign-in, as fetch sees them; each answer can be replaced. */
+async function signingService(options: { info?: Record<string, unknown>; tokens?: string[]; refuse?: (path: string, token: string) => number | null; sign?: (hash: Buffer) => Buffer } = {}) {
+  const { certificate, privateKeyPem } = await rsaSigner();
+  const calls: { path: string; body: Record<string, unknown> | URLSearchParams; token?: string }[] = [];
+  const tokens = [...(options.tokens ?? ['token-1'])];
+  const fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    const address = String(url), json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    assert.equal(init?.method, 'POST'); assert.equal(init?.redirect, 'manual');
+    if (address === TOKEN_URL) {
+      const form = new URLSearchParams(String(init?.body));
+      calls.push({ path: 'token', body: form });
+      return json(200, { access_token: tokens.length > 1 ? tokens.shift() : tokens[0], token_type: 'Bearer', expires_in: 3600 });
+    }
+    const path = address.slice(SERVICE.length + 1), token = new Headers(init?.headers).get('Authorization')?.replace(/^Bearer /, '') ?? '', body = JSON.parse(String(init?.body));
+    calls.push({ path, body, token });
+    const refused = options.refuse?.(path, token);
+    if (refused) return json(refused, { error: refused === 401 ? 'invalid_token' : 'invalid_request', error_description: 'refused' });
+    if (path === 'credentials/info') return json(200, options.info ?? { key: { status: 'enabled', algo: ['1.2.840.113549.1.1.11'], len: 2048 }, cert: { status: 'valid', certificates: [Buffer.from(certificate.raw).toString('base64')] }, authMode: 'explicit', PIN: { presence: 'false' }, OTP: { presence: 'true', type: 'offline' } });
+    if (path === 'credentials/authorize') return json(200, { SAD: 'signature-activation-1', expiresIn: 300 });
+    if (path === 'signatures/signHash') return json(200, { signatures: (body.hash as string[]).map(hash => (options.sign ?? (value => signHashWith(privateKeyPem, value)))(Buffer.from(hash, 'base64')).toString('base64')) });
+    return json(404, { error: 'not_found' });
+  }) as typeof globalThis.fetch;
+  return { calls, fetch, certificate };
+}
+async function withFetch<T>(replacement: typeof fetch, run: () => Promise<T>) {
+  const saved = globalThis.fetch;
+  globalThis.fetch = replacement;
+  try { return await run(); } finally { globalThis.fetch = saved; }
+}
+
+test('a remote signing service (CSC API) holds the key: TraceGrid signs in, reads the chain and has each signature authorized', async () => {
+  const service = await signingService();
+  const { certificatePem, privateKeyPem } = await testSigner();
+  // The remote service signs even when a certificate is also in the Worker's secrets.
+  const env = remoteEnv('credential-explicit', { TRACEGRID_REPORT_SIGNING_OTP_SECRET: OTP_SECRET.toLowerCase().replace(/(.{4})/g, '$1 '), TRACEGRID_REPORT_SIGNING_CERTIFICATE: certificatePem, TRACEGRID_REPORT_SIGNING_KEY: privateKeyPem });
+  const registry = fingerprintRegistry();
+  const issued = await withFetch(service.fetch, () => issueReportPdf(DOCUMENT, 'mission-report', { render: async () => sample(), signer: () => configuredReportSigner(env), timestamp: null, registry: registry.client, now: () => NOW }));
+  assert.equal(issued.signed, true);
+  assertCertified(issued.pdf, service.certificate);
+  assert.deepEqual(service.calls.map(call => call.path), ['token', 'credentials/info', 'credentials/authorize', 'signatures/signHash']);
+  const form = service.calls[0].body as URLSearchParams;
+  assert.deepEqual(Object.fromEntries(form), { grant_type: 'password', username: 'issuer@tracegrid.test', password: 'account-password-value', client_id: 'client-1', client_secret: 'client-secret-value', scope: 'service' });
+  for (const call of service.calls.slice(1)) assert.equal(call.token, 'token-1');
+  assert.deepEqual(service.calls[1].body, { credentialID: 'credential-explicit', certificates: 'chain', certInfo: true, authInfo: true });
+  const authorize = service.calls[2].body as Record<string, unknown>, sign = service.calls[3].body as Record<string, unknown>;
+  assert.equal(authorize.numSignatures, 1);
+  assert([totp(OTP_SECRET, -1), totp(OTP_SECRET), totp(OTP_SECRET, 1)].includes(String(authorize.OTP)), 'the one-time password of the configured secret');
+  assert(!('PIN' in authorize));
+  assert.deepEqual(sign.hash, authorize.hash);
+  assert.equal(sign.SAD, 'signature-activation-1');
+  assert.equal(sign.signAlgo, '1.2.840.113549.1.1.11');
+  assert(!('hashAlgo' in sign), 'SHA-256 with RSA names its hash');
+  // The hash signed is that of the signed attributes the PDF carries.
+  const { parts } = assertCertified(issued.pdf, service.certificate);
+  assert.deepEqual(Buffer.from((sign.hash as string[])[0], 'base64'), createHash('sha256').update(parts.signedAttributes).digest());
+
+  // The chain is read once; a later document is only authorized and signed.
+  service.calls.length = 0;
+  const signer = await withFetch(service.fetch, () => configuredReportSigner(env));
+  assert.equal(signer?.algorithm, 'rsa');
+  assertCertified(await withFetch(service.fetch, () => protectPdf(sample(), { info: { title: 'Again' }, signer, now: NOW })), service.certificate);
+  assert.deepEqual(service.calls.map(call => call.path), ['credentials/authorize', 'signatures/signHash']);
+});
+
+test('remote signing that cannot be used stops issuing, naming the setting and never its value', async () => {
+  const secrets = ['client-secret-value', 'account-password-value', OTP_SECRET];
+  const refused = async (run: () => Promise<unknown>, pattern: RegExp, check: (failure: RuntimeFailure) => boolean = failure => failure.code === 'not_configured' && !failure.unanswered) => {
+    await assert.rejects(run(), (failure: unknown) => failure instanceof RuntimeFailure && pattern.test(failure.message) && /No document was issued\.$/.test(failure.message) && check(failure) && secrets.every(secret => !failure.message.includes(secret)));
+  };
+  await refused(() => configuredReportSigner({ TRACEGRID_REPORT_SIGNING_SERVICE_URL: SERVICE, TRACEGRID_REPORT_SIGNING_CLIENT_ID: 'client-1' }), /Remote signing is set up without TRACEGRID_REPORT_SIGNING_TOKEN_URL, TRACEGRID_REPORT_SIGNING_CLIENT_SECRET, TRACEGRID_REPORT_SIGNING_CREDENTIAL_ID\./);
+  await refused(() => configuredReportSigner(remoteEnv('c', { TRACEGRID_REPORT_SIGNING_PASSWORD: '' })), /without TRACEGRID_REPORT_SIGNING_PASSWORD\./);
+  await refused(() => configuredReportSigner(remoteEnv('c', { TRACEGRID_REPORT_SIGNING_SERVICE_URL: 'http://cs.example-ca.test/csc/v0' })), /must be https addresses/);
+  await refused(() => configuredReportSigner(remoteEnv('c', { TRACEGRID_REPORT_SIGNING_OTP_SECRET: 'not base32!' })), /OTP_SECRET must be the base32 secret/);
+
+  // What the credential needs and allows, from the service's own description of it.
+  const { certificate } = await rsaSigner(), chain = [Buffer.from(certificate.raw).toString('base64')];
+  const described = (credential: string, info: Record<string, unknown>) => signingService({ info: { key: { status: 'enabled' }, cert: { status: 'valid', certificates: chain }, ...info } }).then(service => withFetch(service.fetch, () => configuredReportSigner(remoteEnv(credential))));
+  await refused(() => described('needs-otp', { authMode: 'explicit', OTP: { presence: 'true' } }), /needs a one-time password for each signature; set TRACEGRID_REPORT_SIGNING_OTP_SECRET, or use a credential that needs none, such as an eSeal/);
+  await refused(() => described('needs-pin', { authMode: 'explicit', PIN: { presence: 'true' } }), /needs its PIN for each signature; set TRACEGRID_REPORT_SIGNING_PIN/);
+  await refused(() => described('interactive', { authMode: 'oauth2code' }), /only through an interactive sign-in \(oauth2code\)/);
+  await refused(() => described('no-chain', { authMode: 'implicit', cert: { status: 'valid', certificates: [] } }), /no readable certificate chain/);
+  await refused(() => described('ecdsa-only', { authMode: 'implicit', key: { status: 'enabled', algo: ['1.2.840.10045.4.3.2'] } }), /does not offer SHA-256 RSA signatures/);
+  const eseal = await described('eseal', { authMode: 'implicit' });
+  assert.equal(eseal?.subject, 'TraceGrid Report Signing', 'an eSeal needs neither PIN nor one-time password');
+
+  // A refused sign-in names the settings to check; a service that is down may answer later.
+  const wrong = await signingService();
+  await refused(() => withFetch((async (url: string | URL | Request, init?: RequestInit) => String(url) === TOKEN_URL ? new Response('{"error":"invalid_client"}', { status: 401 }) : wrong.fetch(url, init)) as typeof fetch, () => configuredReportSigner(remoteEnv('bad-client'))), /refused sign-in \(HTTP 401: invalid_client\)\. Check TRACEGRID_REPORT_SIGNING_TOKEN_URL, TRACEGRID_REPORT_SIGNING_CLIENT_ID, TRACEGRID_REPORT_SIGNING_CLIENT_SECRET, TRACEGRID_REPORT_SIGNING_USERNAME, TRACEGRID_REPORT_SIGNING_PASSWORD\./);
+  await refused(() => withFetch((async () => new Response('', { status: 503 })) as typeof fetch, () => configuredReportSigner(remoteEnv('down'))), /not available \(sign-in, HTTP 503\)/, failure => failure.unanswered === true);
+  await refused(() => withFetch((async () => { throw new TypeError('fetch failed'); }) as typeof fetch, () => configuredReportSigner(remoteEnv('silent'))), /did not answer \(sign-in\)/, failure => failure.unanswered === true);
+
+  // An access token the service no longer accepts is replaced once.
+  const stale = await signingService({ tokens: ['token-stale', 'token-fresh'], refuse: (path, token) => (token === 'token-stale' ? 401 : null), info: { key: { status: 'enabled' }, cert: { status: 'valid', certificates: chain }, authMode: 'implicit' } });
+  assert.equal((await withFetch(stale.fetch, () => configuredReportSigner(remoteEnv('stale-token'))))?.algorithm, 'rsa');
+  assert.deepEqual(stale.calls.map(call => `${call.path}${call.token ? ` ${call.token}` : ''}`), ['token', 'credentials/info token-stale', 'token', 'credentials/info token-fresh']);
+
+  // A signature that does not verify with the credential's certificate is never embedded.
+  const { privateKeyPem: other } = await createReportSigningCertificate({ rsa: true, now: new Date('2026-10-01T00:00:00Z') });
+  const forged = await signingService({ sign: hash => signHashWith(other, hash), info: { key: { status: 'enabled' }, cert: { status: 'valid', certificates: chain }, authMode: 'implicit' } });
+  await refused(() => withFetch(forged.fetch, () => issueReportPdf(DOCUMENT, 'mission-report', { render: async () => sample(), signer: () => configuredReportSigner(remoteEnv('forged')), timestamp: null, registry: fingerprintRegistry().client, now: () => NOW })), /returned a signature that does not verify with its certificate/, failure => failure.code === 'provider_error');
+});
+
+test('a time-stamping authority stamps the signature value: the token rides as an unsigned attribute, for this signature and nonce', async () => {
+  const { signer, certificate } = await testSigner();
+  const queries: Buffer[] = [];
+  const authority = (answer: (query: Buffer) => Response) => (async (url: string | URL | Request, init?: RequestInit) => {
+    assert.equal(String(url), 'https://tsa.example-ca.test/tsr');
+    assert.equal(new Headers(init?.headers).get('Content-Type'), 'application/timestamp-query');
+    const query = Buffer.from(init?.body as Uint8Array);
+    queries.push(query);
+    return answer(query);
+  }) as typeof fetch;
+  const timestamp = configuredTimestamp({ TRACEGRID_REPORT_TIMESTAMP_URL: 'https://tsa.example-ca.test/tsr' });
+  assert(timestamp);
+  let issuedToken: Buffer | undefined, imprint: Buffer | undefined;
+  const pdf = await withFetch(authority(query => { const made = timestampReply(query); issuedToken = made.token; imprint = made.imprint; return new Response(made.reply, { headers: { 'Content-Type': 'application/timestamp-reply' } }); }), () => protectPdf(sample(), { info: { title: 'Stamped' }, signer, timestamp, now: NOW }));
+  const { parts } = assertCertified(pdf, certificate);
+  assert.deepEqual(parts.timestampToken, issuedToken, 'the token is embedded exactly as the authority issued it');
+  assert.deepEqual(imprint, createHash('sha256').update(parts.signature).digest(), 'it stamps the signature value');
+  const [version, , nonce, certReq] = derChildren(queries[0], der(queries[0], 0));
+  assert.equal(queries[0][version.start], 1);
+  assert.equal(nonce.tag, 0x02);
+  assert.deepEqual(queries[0].subarray(certReq.head, certReq.end), Buffer.of(0x01, 0x01, 0xff), 'the authority is asked for its certificate');
+
+  // Refused, mismatched or unanswered time-stamps stop issuing.
+  const stamped = (fetch: typeof globalThis.fetch) => withFetch(fetch, () => issueReportPdf(DOCUMENT, 'mission-report', { render: async () => sample(), signer: async () => signer, timestamp, registry: fingerprintRegistry().client, now: () => NOW }));
+  await assert.rejects(stamped(authority(query => new Response(timestampReply(query, { status: 2 }).reply))), (error: unknown) => error instanceof RuntimeFailure && /did not grant a time-stamp \(status 2\)/.test(error.message));
+  await assert.rejects(stamped(authority(query => new Response(timestampReply(query, { nonce: Buffer.from('020101', 'hex') }).reply))), (error: unknown) => error instanceof RuntimeFailure && /not for this signature/.test(error.message));
+  await assert.rejects(stamped(authority(() => new Response('<html>', { status: 200 }))), (error: unknown) => error instanceof RuntimeFailure && /unreadable reply/.test(error.message));
+  await assert.rejects(stamped(authority(() => new Response('', { status: 502 }))), (error: unknown) => error instanceof RuntimeFailure && error.unanswered === true && /not available \(HTTP 502\)/.test(error.message));
+  await assert.rejects(stamped(authority(() => new Response('', { status: 403 }))), (error: unknown) => error instanceof RuntimeFailure && error.code === 'not_configured' && /refused the request \(HTTP 403\)\. Check TRACEGRID_REPORT_TIMESTAMP_URL/.test(error.message));
+  // A document without a signature has nothing to stamp; a malformed address stops issuing before anything is printed.
+  let asked = 0;
+  await withFetch((async () => { asked++; return new Response(''); }) as typeof fetch, () => issueReportPdf(DOCUMENT, 'mission-report', { render: async () => sample(), signer: async () => null, timestamp, registry: fingerprintRegistry().client, now: () => NOW }));
+  assert.equal(asked, 0);
+  assert.throws(() => configuredTimestamp({ TRACEGRID_REPORT_TIMESTAMP_URL: 'ftp://tsa.example-ca.test' }), (error: unknown) => error instanceof RuntimeFailure && error.code === 'not_configured' && /must be the http or https address of an RFC 3161 time-stamping authority/.test(error.message));
+  assert.equal(configuredTimestamp({}), null);
+});
+
 test('a document composed by its user says so in the PDF, and printing allows no active content', async () => {
   const printed: string[] = [];
   const registry = fingerprintRegistry();
@@ -432,15 +662,21 @@ test('a document composed by its user says so in the PDF, and printing allows no
   // Its own colors keep it legible on any paper, and a short form sits at the foot of every page, a full-bleed cover included.
   assert.match(printed[0], /<footer data-tracegrid-issue style="[^"]*border:1px solid #8a8a8a;background:#fff;color:#222;/);
   // The cover's note is pinned to the foot of its first page, wherever the cover's own content ends.
-  assert.match(printed[0], /<style>@page\{@bottom-center\{content:"Composed by a TraceGrid user\. TraceGrid certifies only that this file is unchanged\. Verify at tracegrid\.ai\/verify";[^}]*background:#fff[^}]*\}\}\.export-cover\{position:relative\}\.export-cover::after\{content:"Composed by a TraceGrid user\.[^"]*";position:absolute;left:12mm;right:12mm;top:266mm;[^}]*\}<\/style><\/head>/);
+  assert.match(printed[0], /<style>@page\{@bottom-center\{content:"TraceGrid document TG-1111-2222-3333 · Composed by a TraceGrid user; TraceGrid certifies only that this file is unchanged · Verify at tracegrid\.ai\/verify";[^}]*background:#fff[^}]*\}\}\.export-cover\{position:relative\}\.export-cover::after\{content:"TraceGrid document TG-1111-2222-3333 · Composed by a TraceGrid user;[^"]*";position:absolute;left:12mm;right:12mm;top:266mm;[^}]*\}<\/style><\/head>/);
   const { fileKey, trailer } = openWithEmptyPassword(issued.pdf);
   const info = objectText(issued.pdf, Number(/\/Info (\d+) 0 R/.exec(trailer)![1]));
   assert.equal(decrypt(fileKey, hexString(info, 'Subject')).toString('latin1'), 'Writing Studio document composed by a TraceGrid user; TraceGrid certifies only that the file is unchanged');
   assert.deepEqual(await verifyReportPdf(issued.pdf, { registry: registry.client }), { genuine: true, fingerprint: issued.fingerprint, documentId: 'TG-1111-2222-3333', surface: 'writing-studio', issuedAt: '2026-10-14 12:34:56', signed: false, userWritten: true });
   assert.equal(printable('<html><HEAD lang="x"><title>t</title></HEAD><body><img loading="lazy" src="https://example.com/a.jpg"><img src="b.png" loading=\'lazy\' alt=""></body></html>'),
     '<html><HEAD lang="x"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: https: http:; style-src \'unsafe-inline\'; font-src data:; base-uri \'none\'; form-action \'none\'"><title>t</title></HEAD><body><img src="https://example.com/a.jpg"><img src="b.png" alt=""></body></html>');
-  // TraceGrid-generated documents carry the frame's own statement instead.
-  assert.doesNotMatch((await (async () => { const seen: string[] = []; await issueReportPdf(DOCUMENT, 'mission-report', { render: async document => { seen.push(document); return sample(); }, signer: async () => null, registry: fingerprintRegistry().client, now: () => NOW }); return seen[0]; })()), /bottom-center|data-tracegrid-issue/);
+  // A TraceGrid-generated document carries the frame's own statement; its pages carry only its ID and where to check it.
+  const generated = await (async () => { const seen: string[] = []; await issueReportPdf(DOCUMENT, 'mission-report', { render: async document => { seen.push(document); return sample(); }, signer: async () => null, registry: fingerprintRegistry().client, now: () => NOW }); return seen[0]; })();
+  assert.match(generated, /@bottom-center\{content:"TraceGrid document TG-AAAA-BBBB-CCCC · Verify at tracegrid\.ai\/verify";/);
+  assert.doesNotMatch(generated, /data-tracegrid-issue|Composed by a TraceGrid user/);
+  // The note is a CSS string: nothing in a document ID can end the style element or add markup.
+  const hostile = pageNote('mission-report', 'TG-"};</style><script>alert(1)</script>');
+  assert.equal(hostile.indexOf('</style>'), hostile.length - '</style>'.length);
+  assert.doesNotMatch(hostile, /<script|(?<!\\)"\}/);
 });
 
 test('bodies are read with a cap, and malformed cross-reference tables fail instead of hanging', async () => {

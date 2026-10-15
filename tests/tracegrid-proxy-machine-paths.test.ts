@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { NextRequest, NextResponse } from 'next/server';
 import { MISSION_RUNNER_PATH } from '../lib/tracegrid/conductor/runner-auth';
 import { TEABLE_BUDGET_PATH } from '../lib/tracegrid/intelligence/teable-budget-auth';
+import { REPORT_DELIVERY_PATH } from '../lib/tracegrid/report-delivery/runner-auth';
 
 type Proxy = (request: NextRequest) => Promise<Response>;
 
@@ -23,6 +24,7 @@ function loadProxy(): Proxy {
     './lib/tracegrid/runtime/listed-user': { findEnabledListedUser: async () => null, sessionMatchesListedUser: () => false },
     './lib/tracegrid/conductor/runner-auth': { MISSION_RUNNER_PATH },
     './lib/tracegrid/intelligence/teable-budget-auth': { TEABLE_BUDGET_PATH },
+    './lib/tracegrid/report-delivery/runner-auth': { REPORT_DELIVERY_PATH },
   };
   runInNewContext(compiled, { exports, URL, process: { env: { NEXT_PUBLIC_AUTH_PROVIDERS: 'email-otp,google' } }, require: (name: string) => {
     if (name in modules) return modules[name];
@@ -36,14 +38,14 @@ const passes = (response: Response) => response.headers.get('x-middleware-next')
 
 test('signed machine endpoints reach their own signature check without a browser session', async () => {
   const proxy = loadProxy();
-  for (const path of [MISSION_RUNNER_PATH, TEABLE_BUDGET_PATH]) {
+  for (const path of [MISSION_RUNNER_PATH, TEABLE_BUDGET_PATH, REPORT_DELIVERY_PATH]) {
     assert.equal(passes(await proxy(new NextRequest(`https://tracegrid.example${path}`, { method: 'POST' }))), true, path);
   }
 });
 
 test('every other API path needs a session, including paths that contain a dot', async () => {
   const proxy = loadProxy();
-  for (const path of ['/api/missions/other.json', '/api/teable-budget.json', '/api/teable-budget/extra', '/api/runtime']) {
+  for (const path of ['/api/missions/other.json', '/api/teable-budget.json', '/api/teable-budget/extra', '/api/runtime', '/api/report-deliveries', '/api/report-deliveries/other.json']) {
     const response = await proxy(new NextRequest(`https://tracegrid.example${path}`, { method: 'POST' }));
     assert.equal(response.status, 401, path);
     assert.equal((await response.json()).error.code, 'authentication_required', path);

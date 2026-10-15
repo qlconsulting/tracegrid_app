@@ -202,3 +202,29 @@ test('rendered reports escape content, number sources in reading order and keep 
  const missionLegacy=renderMissionResult({...consolidation,evidence:[{id:'e1',text:'Ferry maintenance.'}],qa:{status:'needs-review' as const},generatedAt:date} as never,{name:'Ferry assessment',statusLabel:'Draft · QA needs-review',revision:'r'});
  assert(missionLegacy.html.includes('01 / Decision evidence'));assert(missionLegacy.html.includes('Intelligence Report'));assert(missionLegacy.html.includes('Draft · QA needs-review'));
 });
+
+test('a table too wide for its printed column gets places to break; one that fits prints as written, and nothing is added to the text',()=>{
+ const hash='3f7a9c2e4b1d8f6a0c5e7b9d2f4a6c8e1b3d5f7a9c2e4b1d8f6a0c5e7b9d2f4a',url='https://www.example.gov.jo/en/news/2026/10/14/statement-on-the-reported-incident-at-the-terminal',tag='#JordanianPortWorkersStrikeAqabaContainerTerminalSolidarityCampaign2026',handle='@aqaba_dockworkers_solidarity_2026';
+ const table=(title:string,columns:string[],rows:string[][],placement:'after'|'aside'='after')=>({type:'table' as const,placement,title,columns,rows});
+ const formattedReport={format:'Executive Brief' as const,title:'Port reports',bottomLine:'Reports circulate [e1].',sections:[
+  {title:'What is happening',content:'Posts and a denial [e1].',evidenceIds:['e1'],visuals:[table('Indicators',['Indicator','Kind','Context'],[[hash,'File hash','Seen in a post [e1].'],[url,'Link','The ministry denies it.'],[tag,'Hashtag','Widely used.']]),table('Accounts',['Account','Posts'],[[handle,'31']])]},
+  {title:'Why it matters',content:'Fuel buying could spike.',evidenceIds:['e1'],visuals:[table('Beside the text',['Account','Posts'],[[handle,'31']],'aside')]},
+  {title:'Key risks',content:'- Escalation.',evidenceIds:['e1'],visuals:[table('Paired card',['Account','Posts'],[[handle,'31']])]},
+  {title:'Key opportunities',content:'- Talks.',evidenceIds:['e1']},
+ ]};
+ const doc=renderMissionResult({summary:'Reports.',sections:[{feature:'evidence',title:'Evidence',content:'Recorded.',evidenceIds:['e1']}],gaps:[],formattedReport,evidence:[{id:'e1',text:'A post.',sourceUrl:'https://x.com/watch/status/1'}],qa:{status:'passed' as const,reviewedAt:date},generatedAt:date} as never,{statusLabel:'Reviewed',revision:'r'});
+ const figure=(title:string)=>{const start=doc.html.indexOf(`>${title}</h3>`);return doc.html.slice(start,doc.html.indexOf('</figure>',start));};
+ const cells=(title:string)=>[...figure(title).matchAll(/<td>(.*?)<\/td>/g)].map(match=>match[1].replace(/<sup[^]*?<\/sup>/g,'').trim());
+ // Too wide for a full card: the hash, link and hashtag are given places to break, best first after a mark or at a hump, never beside a digit.
+ const [hashCell,,,urlCell,,,tagCell]=cells('Indicators');
+ for(const [cell,value] of [[hashCell,hash],[urlCell,url],[tagCell,tag]])assert.equal(cell.replaceAll('<wbr>',''),value);
+ assert(hashCell.split('<wbr>').length>1);assert.match(urlCell,/\/<wbr>/);assert.doesNotMatch(urlCell,/\d<wbr>|<wbr>\d/);
+ assert.deepEqual(tagCell.split('<wbr>').map(piece=>/^#?[A-Z]/.test(piece)),tagCell.split('<wbr>').map(()=>true),'a hashtag breaks at its humps');
+ // The same handle prints whole in a full card, and breaks in the narrower column beside text or in a paired card.
+ assert.deepEqual(cells('Accounts'),[handle,'31']);
+ for(const title of ['Beside the text','Paired card']){const [cell]=cells(title);assert.match(cell,/<wbr>/,title);assert.equal(cell.replaceAll('<wbr>',''),handle,title);}
+ assert.match(doc.html,/<th scope="col">Indicator<\/th>/);
+ // Citations wrap between their numbers, paired cards cannot be widened by their content, and the text export is untouched.
+ assert.match(doc.html,/font-size:10px;line-height:0;vertical-align:super\}/);assert.match(doc.html,/grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+ assert.doesNotMatch(doc.text,/<wbr>|[​⁠­]/);for(const value of [hash,url,tag,handle])assert(doc.text.includes(value),value);
+});
