@@ -1,0 +1,226 @@
+{
+  "id": "tblzkdPG5Ng9zSklyLS",
+  "name": "Doctrinal References",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblzkdPG5Ng9zSklyLS\"",
+  "fields": [
+    {
+      "id": "fldgJTE8nxwyaXPPf6o",
+      "name": "Access note",
+      "dbFieldName": "Access_note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldy6NCqyFTPkCHQHfh",
+      "name": "PDF",
+      "dbFieldName": "PDF",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldmRgq1zW4TDkE06zv",
+      "name": "Metadata evidence",
+      "dbFieldName": "Metadata_evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeLf5IfTLMVbLyWri",
+      "name": "SHA-256",
+      "dbFieldName": "SHA_256",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDxrhl0CdVj09J7CM",
+      "name": "Source specification",
+      "dbFieldName": "Source_specification",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldo6yCaoMgtDxOnF05",
+      "name": "Ref ID",
+      "dbFieldName": "Ref_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrDmZh6LxzuXzgzFj",
+      "name": "Agency",
+      "dbFieldName": "Agency",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeONPtPStOss6rFrQ",
+      "name": "Publication number",
+      "dbFieldName": "Publication_number",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPeAnOrTxgzvmNFQw",
+      "name": "Title",
+      "dbFieldName": "Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldyZyvuTpKPy7XwyVq",
+      "name": "Edition/date",
+      "dbFieldName": "Edition_date",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldssf1A6MXIA2iH8lr",
+      "name": "Formats covered",
+      "dbFieldName": "Formats_covered",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwN2O8hKCu4B9inaF",
+      "name": "Direct PDF URL",
+      "dbFieldName": "Direct_PDF_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwlscEKyiYsle9Ndk",
+      "name": "Landing URL",
+      "dbFieldName": "Landing_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBTzWm5tvJO7s1mWi",
+      "name": "Mirror",
+      "dbFieldName": "Mirror",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldbXXLDsNOtXgryY6u",
+      "name": "Date retrieved",
+      "dbFieldName": "Date_retrieved",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVlC0a2gtVNg2xJGB",
+      "name": "Status",
+      "dbFieldName": "Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "current",
+        "superseded",
+        "unconfirmed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLwo06sSdkA506Qc3",
+      "name": "Access",
+      "dbFieldName": "Access",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "retrieved",
+        "unreachable",
+        "manual download required"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

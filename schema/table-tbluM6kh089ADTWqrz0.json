@@ -59,25 +59,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldTduBnwEJ2qbBkIF2",
-      "name": "Type",
-      "dbFieldName": "Type",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Doctrine",
-        "Law",
-        "Strategy-Policy",
-        "Intelligence product",
-        "Oversight report",
-        "Foreign-policy document or statement"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldUxODJYEBi5tdBeVq",
       "name": "Title (English)",
       "dbFieldName": "Title_English",
@@ -464,6 +445,25 @@
       "cellValueType": "number",
       "isLookup": null,
       "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTduBnwEJ2qbBkIF2",
+      "name": "Type",
+      "dbFieldName": "Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Doctrine",
+        "Law",
+        "Strategy-Policy",
+        "Intelligence product",
+        "Oversight report",
+        "Foreign-policy document or statement"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
       "isMultipleCellValue": false
     }
   ]

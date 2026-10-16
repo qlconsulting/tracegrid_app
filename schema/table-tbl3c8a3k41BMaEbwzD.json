@@ -1,0 +1,148 @@
+{
+  "id": "tbl3c8a3k41BMaEbwzD",
+  "name": "Deliverable Format Standards",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl3c8a3k41BMaEbwzD\"",
+  "fields": [
+    {
+      "id": "fldblqMtXQi7PnFkcPf",
+      "name": "Standard",
+      "dbFieldName": "Standard",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7U4Oc7FspA2tmhoA",
+      "name": "Format",
+      "dbFieldName": "Format",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4h1EVZCeBaKFbtPE",
+      "name": "Agency variant",
+      "dbFieldName": "Agency_variant",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJZW6Ni0rQ2qYVxUr",
+      "name": "References",
+      "dbFieldName": "References",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyMany",
+        "foreignTableId": "tblzkdPG5Ng9zSklyLS",
+        "lookupFieldId": "fldo6yCaoMgtDxOnF05",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.junction_fldJZW6Ni0rQ2qYVxUr",
+        "selfKeyName": "__fk_radghA7MXBtTbsRLNrp",
+        "foreignKeyName": "__fk_fldJZW6Ni0rQ2qYVxUr"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldeihj6Gv8CboFquIZ",
+      "name": "Ref IDs",
+      "dbFieldName": "Ref_IDs",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZtCMCNxnum1jmRNE",
+      "name": "What the reference supplies",
+      "dbFieldName": "What_the_reference_supplies",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld08RYRPyUwfK8heLO",
+      "name": "Selection rule",
+      "dbFieldName": "Selection_rule",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld81XUSQylJ61GdNCi",
+      "name": "Analytic standards",
+      "dbFieldName": "Analytic_standards",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldr9s4XkcM6Aa5YNbu",
+      "name": "Presentation rule",
+      "dbFieldName": "Presentation_rule",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAvYk7GaP59caLVIQ",
+      "name": "Format note",
+      "dbFieldName": "Format_note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWpGtsAFBH7pIrNvt",
+      "name": "Verified sections",
+      "dbFieldName": "Verified_sections",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

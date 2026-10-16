@@ -1,0 +1,246 @@
+{
+  "id": "tblULfC68BmLpUAd4bZ",
+  "name": "Foreign Intelligence & Policy — Coverage",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblULfC68BmLpUAd4bZ\"",
+  "fields": [
+    {
+      "id": "fldthSBjlWRPGekU3RF",
+      "name": "Country name",
+      "dbFieldName": "Country_name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKyHDstxOJfTvTclS",
+      "name": "ISO code",
+      "dbFieldName": "ISO_code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhoiW4VqHPDDjqD7M",
+      "name": "ISO alpha-3",
+      "dbFieldName": "ISO_alpha_3",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmvI29BStZQFM8eQ6",
+      "name": "Country",
+      "dbFieldName": "Country",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblXeeSkZTXSf35mnZS",
+        "lookupFieldId": "fldlRuFcOqikp22ikaU",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblULfC68BmLpUAd4bZ",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldmvI29BStZQFM8eQ6"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMr9DvNUQF2LujWz2",
+      "name": "Covered by country",
+      "dbFieldName": "Covered_by_country",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblXeeSkZTXSf35mnZS",
+        "lookupFieldId": "fldlRuFcOqikp22ikaU",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblULfC68BmLpUAd4bZ",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldMr9DvNUQF2LujWz2"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1tU8ER1euS3JT4jh",
+      "name": "Provided starting URLs",
+      "dbFieldName": "Provided_starting_URLs",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLJ6wJGyFlAiblgcO",
+      "name": "Batch",
+      "dbFieldName": "Batch",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcGxChBADai4FjLKi",
+      "name": "Scope notes",
+      "dbFieldName": "Scope_notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQmlt31FUCykqTgle",
+      "name": "Review status",
+      "dbFieldName": "Review_status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Collection in progress",
+        "Metadata review pending",
+        "No sources supplied",
+        "Covered by another country"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxVyCXnx8MSZpnCt1",
+      "name": "Document count",
+      "dbFieldName": "Document_count",
+      "type": "conditionalRollup",
+      "description": null,
+      "options": {
+        "expression": "sum({values})",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        },
+        "foreignTableId": "tbluM6kh089ADTWqrz0",
+        "lookupFieldId": "fldGdWvCWNuIUDJkeBb",
+        "filter": {
+          "conjunction": "and",
+          "filterSet": [
+            {
+              "fieldId": "fldl5exYMfLUK1Utk97",
+              "operator": "is",
+              "value": {
+                "type": "field",
+                "fieldId": "fldKyHDstxOJfTvTclS"
+              }
+            }
+          ]
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldk00DnYPRO1wxD0gl",
+      "name": "Capture count",
+      "dbFieldName": "Capture_count",
+      "type": "conditionalRollup",
+      "description": null,
+      "options": {
+        "expression": "counta({values})",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        },
+        "foreignTableId": "tbluM6kh089ADTWqrz0",
+        "lookupFieldId": "flddV7KZUwSLeZUz2wb",
+        "filter": {
+          "conjunction": "and",
+          "filterSet": [
+            {
+              "fieldId": "fldl5exYMfLUK1Utk97",
+              "operator": "is",
+              "value": {
+                "type": "field",
+                "fieldId": "fldKyHDstxOJfTvTclS"
+              }
+            }
+          ]
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJFYAGZ046SVsy4CL",
+      "name": "Unreachable count",
+      "dbFieldName": "Unreachable_count",
+      "type": "conditionalRollup",
+      "description": null,
+      "options": {
+        "expression": "counta({values})",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        },
+        "foreignTableId": "tblF1CfiBrJs5eITWb9",
+        "lookupFieldId": "fldV6juCkzMv0LvVdjK",
+        "filter": {
+          "conjunction": "and",
+          "filterSet": [
+            {
+              "fieldId": "fld9R9uaJYLh8qJLyuC",
+              "operator": "is",
+              "value": {
+                "type": "field",
+                "fieldId": "fldKyHDstxOJfTvTclS"
+              }
+            },
+            {
+              "fieldId": "fld1Fasn6n1MKvyMmI5",
+              "operator": "is",
+              "value": "unreachable"
+            }
+          ]
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    }
+  ]
+}
