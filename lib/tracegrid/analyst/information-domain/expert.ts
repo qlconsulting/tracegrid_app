@@ -1,8 +1,9 @@
 import 'server-only';
 import { z } from 'zod';
 import { runOrganicAxiom } from '@/lib/tracegrid/conductor/axiom-organic';
+import { specialize } from './specialization';
 import { withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
-import { DECISION_TYPES, DEPTHS, OPTIONAL_FACETS, RECIPIENTS, expertScope, type ExpertAgent, type ExpertScope, type InformationDomainRequest, type OptionalFacet } from './contract';
+import { DECISION_TYPES, DEPTHS, OPTIONAL_FACETS, expertScope, type ExpertAgent, type ExpertScope, type InformationDomainRequest, type OptionalFacet } from './contract';
 
 export const EXPERT_AGENT_TIMEOUT_MS = 75_000;
 export const EXPERT_AGENT_MAX_TOKENS = 3200;
@@ -52,35 +53,37 @@ export function expertAgentState(request: InformationDomainRequest, scope: Exper
   const depth = { brief: 'Standard', standard: 'Deep (Thorough analysis)', full: 'Exhaustive (Maximum rigor)' }[request.depth];
   const sourcePolicy = request.sources.mode === 'restricted' ? `Only these sources: ${list(request.sources.include)}` : 'Open coverage of the public news index';
   const exclusions = request.sources.exclude.length ? `; excluded: ${list(request.sources.exclude)}` : '';
+  // The system assigns every scope and specialization trait deterministically from the intake — no agent decides it.
+  const spec = specialize(request);
   return {
     identity: {
       role: 'Information Environment Analyst', seniority: 'World-class expert', domain: 'Information environment and information operations analysis',
-      archetype: 'Intelligence Analyst', authorityLevel: 'Advisory', riskProfile: 'Conservative',
-      operationalAuthority: 'Open-source analysis under U.S. joint and Army information doctrine (JP 3-04, ADP 3-13, ATP 3-13.1, ATP 2-01.3)',
-      region: request.region ?? '', country: request.country ?? '', targetAudience: RECIPIENTS[request.recipient], operationalContext: DECISION_TYPES[request.decisionType],
+      archetype: spec.archetype, authorityLevel: spec.authorityLevel, riskProfile: spec.riskProfile,
+      operationalAuthority: spec.operationalAuthority,
+      region: request.region ?? '', country: request.country ?? '', targetAudience: spec.targetAudience, operationalContext: DECISION_TYPES[request.decisionType],
       additionalContext: `${geography(scope)} ${request.languages.length ? `Reads: ${list(request.languages)}.` : `Reads the languages used in ${scope.focus}.`}${request.locality ? ` Locality: ${request.locality}.` : ''}`,
     },
     mission: {
-      domainOfOperation: 'Information', departmentParent: '', supportedEchelon: RECIPIENTS[request.recipient], missionFunction: 'Intelligence',
+      domainOfOperation: spec.domainOfOperation, departmentParent: spec.departmentParent, supportedEchelon: spec.supportedEchelon, missionFunction: spec.missionFunction,
       purpose: request.purpose,
       primaryObjective: `Analyze the information environment around "${request.subject}" for ${scope.focus} over the past ${request.timeframeDays} days, answering the stated purpose.`,
       deliverableType: 'Information Domain Analysis',
       deliverableSpecifics: `Bottom line with confidence, the "so what", then each of these where it is relevant to the purpose and the evidence supports it (accuracy before depth; every entry with its confidence): ${sections.join('; ')}; limitations.`,
-      additionalContext: `Decision supported: ${DECISION_TYPES[request.decisionType]}. Depth: ${DEPTHS[request.depth]}.`,
+      additionalContext: `Decision supported: ${DECISION_TYPES[request.decisionType]}. Depth: ${DEPTHS[request.depth]}. Presentation: ${spec.presentation.directive}`,
     },
     capabilities: {
-      core: ['Research', 'Strategic Analysis', 'Systems Thinking', 'Risk Assessment', 'Communication'],
-      secondary: ['Technical Writing', 'Quality Assurance'],
+      core: spec.core,
+      secondary: spec.secondary,
       exclusions: GUARDRAILS,
       strengthAreas: `${scope.label}. Actors of interest: ${interest(request.actors)}. Audiences of interest: ${interest(request.audiences)}.`,
       additionalContext: METHOD,
     },
-    reasoning: { style: 'Analytical', depth, justificationLevel: 'Comprehensive with citations', reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: 'State assumptions and the information that would change each judgment.' },
-    collaboration: { workingMode: 'Independent', collaborationRole: 'Analyst', teamCommunicationStyle: 'Bottom line up front', additionalContext: '' },
-    doctrine: { executionStyle: 'Methodical', constraintHandling: 'Strictly enforce', ambiguityResponse: 'Provide multiple options', errorTolerance: 'Low', escalationBehavior: 'Notify and recommend', assumptionPolicy: 'State explicitly', additionalContext: METHOD },
+    reasoning: { style: 'Analytical', depth, justificationLevel: spec.presentation.justificationLevel, reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: 'State assumptions and the information that would change each judgment.' },
+    collaboration: { workingMode: 'Human partner', collaborationRole: 'Analyst', teamCommunicationStyle: spec.presentation.teamCommunicationStyle, additionalContext: '' },
+    doctrine: { executionStyle: 'Outcome-first', constraintHandling: 'Adaptive based on context', ambiguityResponse: 'Flag and request clarification', errorTolerance: 'Zero tolerance', escalationBehavior: 'Always defer to human', assumptionPolicy: 'Never assume', additionalContext: METHOD },
     context: { scenario: request.purpose, inScope: `${request.subject}; ${scope.label}; past ${request.timeframeDays} days`, outScope: 'Private channels, collection outside the supplied sources, and areas outside the expertise threshold except as context', constraints: `${sourcePolicy}${exclusions}. ${GUARDRAILS}` },
     references: { materials: 'JP 3-04 Information in Joint Operations; ADP 3-13 Information; ATP 3-13.1 The Conduct of Information Operations; ATP 2-01.3 Intelligence Preparation of the Battlefield', urls: '', keep: 'Source attribution, dates, confidence', avoid: 'Unsupported claims, generic regional filler' },
-    style: { tone: 'Professional', voice: 'Analytical', rhythm: 'Concise', formality: 'Formal', avoidWords: '' },
+    style: { tone: 'Professional', voice: 'Analytical', rhythm: spec.presentation.rhythm, formality: 'Formal', avoidWords: '' },
     output: { generate: ['system', 'doctrine', 'spec'], structure: 'Axiom Forge agent system architecture, behavioral doctrine and specification summary', length: 'Target at most 700 tokens per artifact and return all three fields as complete JSON. Keep the expertise threshold, purpose, guardrails and section list exactly.' },
   };
 }
