@@ -26,7 +26,7 @@ export const EMPTY_DRAFT: Draft = {
   facets: ['recommendations'], timeframeDays: 30, verifyExpertContext: true, includeImages: false, briefingDeck: false, emailWhenDone: false, emailTo: '',
 };
 /**
- * A run the Mission Commander stopped on its intake (owner approval, 2026-10-15): what did not hold up, and the request
+ * A run the Mission Conductor stopped on its intake (owner approval, 2026-10-15): what did not hold up, and the request
  * as sent, so the analyst can edit the intake or run the same request as an analysis of the claim.
  */
 export type StoppedRun = { review: IntakeReview; body: Record<string, unknown>; subject: string; recipients?: string[] };
@@ -115,7 +115,7 @@ export async function startRun(body: Record<string, unknown>, subject: string) {
       }
       buffer += decoder.decode();
       if (buffer.trim()) handle(buffer.trim());
-      // The Mission Commander stopped the run on its intake: the page shows what did not hold up and what to do next.
+      // The Mission Conductor stopped the run on its intake: the page shows what did not hold up and what to do next.
       if (outcome.review && mine()) { set({ busy: false, progress: [], stopped: { review: outcome.review, body, subject } }); announceStop(); return; }
       if (outcome.error) throw new Error(outcome.error);
       if (!outcome.result) throw new Error('The connection closed before the analysis finished. A run in the page ends when the page is reloaded or you sign out; choose email delivery to have TraceGrid finish it on its servers.');
@@ -145,7 +145,7 @@ async function stillSignedIn(session: string) {
 }
 
 /**
- * Hands a run to TraceGrid's servers, which email its report when it is complete. The Mission Commander reviews the
+ * Hands a run to TraceGrid's servers, which email its report when it is complete. The Mission Conductor reviews the
  * intake first; a premise public sources contradict stops it here, before it is queued.
  */
 export async function queueEmailedRun(body: Record<string, unknown>, recipients: string[], subject = String(body.subject ?? '')) {

@@ -80,7 +80,7 @@ const sourceNames = z.array(z.string().trim().min(1).max(500)).max(12);
 const interest = (label: string) => z.object({ mode: z.enum(['named', 'discover']), names }).strict()
   .refine(value => value.mode === 'discover' || value.names.length > 0, `Name at least one ${label}, or choose Discover.`);
 
-/** How a run treats the intake's premise: verified by the Mission Commander, or run as an analysis of the claim. */
+/** How a run treats the intake's premise: verified by the Mission Conductor, or run as an analysis of the claim. */
 export const PREMISE_MODES = ['verify', 'claim'] as const;
 export type PremiseMode = typeof PREMISE_MODES[number];
 
@@ -115,7 +115,7 @@ export const entitySearchRunSchema = z.object({
   verifyExpertContext: z.boolean().default(true),
   includeImages: z.boolean().default(false),
   /**
-   * How the Mission Commander treats the intake's premise (owner approval, 2026-10-15). verify (the default): a premise
+   * How the Mission Conductor treats the intake's premise (owner approval, 2026-10-15). verify (the default): a premise
    * public sources contradict stops the run before the analysis. claim: the analyst chose to run it as an analysis of the
    * claim, and the report treats the premise as an unconfirmed or refuted claim, never as fact, including in the title.
    */
@@ -358,15 +358,15 @@ export type RoundSummary = { round: number; analysed?: boolean; rewritten?: bool
 export type RunStop = { reason: JudgmentBasis; detail: string };
 export type VerificationSummary = { enabled: boolean; entries: number; corroborated: number; contradicted: number; unverified: number; notChecked: number };
 export type ClaimCheckSummary = { entries: number; confirmed: number; contradicted: number; unconfirmed: number; notChecked: number };
-/** The Mission Commander's part in a run, timed: the intake review and the accuracy audit, and how long the run waited for each. */
-export type CommanderSummary = { reviewMs: number; reviewWaitMs: number; auditMs: number; auditWaitMs: number; audited: number; withheld: number; lowered: number };
-export type RunSummary = { rounds: RoundSummary[]; stop: RunStop | null; verification: VerificationSummary; claims?: ClaimCheckSummary; readInFull: number; durationMs: number; ceilingMs: number; commander?: CommanderSummary };
+/** The Mission Conductor's part in a run, timed: the intake review and the accuracy audit, and how long the run waited for each. */
+export type ConductorSummary = { reviewMs: number; reviewWaitMs: number; auditMs: number; auditWaitMs: number; audited: number; withheld: number; lowered: number };
+export type RunSummary = { rounds: RoundSummary[]; stop: RunStop | null; verification: VerificationSummary; claims?: ClaimCheckSummary; readInFull: number; durationMs: number; ceilingMs: number; conductor?: ConductorSummary };
 
-/** A premise the intake states or takes for granted, as the Mission Commander checked it against public sources. */
+/** A premise the intake states or takes for granted, as the Mission Conductor checked it against public sources. */
 export const PREMISE_STATUSES = ['corroborated', 'contradicted', 'unverified', 'not-checked'] as const;
 export type PremiseStatus = typeof PREMISE_STATUSES[number];
 export type PremiseFinding = { statement: string; status: PremiseStatus; note: string; sources: { title: string; publisher: string; url: string }[] };
-/** The Mission Commander's review of the intake once Run is pressed (same meanings as Information Domain Analysis). */
+/** The Mission Conductor's review of the intake once Run is pressed (same meanings as Information Domain Analysis). */
 export type IntakeReview = { verdict: 'held' | 'contradicted' | 'unverified' | 'clear' | 'not-checked'; findings: PremiseFinding[]; note?: string };
 /** The GRIDICON handoff block for one quotation. A measurement, never evidence or intent. */
 export type GridiconMeasurement = { language: string; polarity: { neg: number; neu: number; pos: number; compound: number }; framework_category: string; framework_scores: Record<string, number>; confidence: number; activated_tokens: readonly string[]; cross_cultural_group: { bucket: string; peer_languages: readonly string[] } | null; english_regression_certified: true; boundary_notice: string };
@@ -388,10 +388,10 @@ export type EntitySearchResult = EntitySearchAnalysis & { sources: EntitySource[
 /** notices: how the run went, for the page only, never the report (owner approval, 2026-10-15: "Run notices on the page"). */
 export type EntitySearchOutcome = { report: IssuedReportFile; run: RunSummary; sources: number; readInFull: number; collectedAt: string; notices?: string[] };
 export function outcomeOf(result: EntitySearchResult): EntitySearchOutcome {
-  const { rounds, stop, verification, claims, readInFull, durationMs, ceilingMs, commander } = result.run;
+  const { rounds, stop, verification, claims, readInFull, durationMs, ceilingMs, conductor } = result.run;
   return {
     report: result.report, sources: result.sources.length, readInFull, collectedAt: result.collectedAt,
-    run: { rounds: rounds.map(round => ({ ...round, searches: [] })), stop, verification, ...(claims ? { claims } : {}), readInFull, durationMs, ceilingMs, ...(commander ? { commander } : {}) },
+    run: { rounds: rounds.map(round => ({ ...round, searches: [] })), stop, verification, ...(claims ? { claims } : {}), readInFull, durationMs, ceilingMs, ...(conductor ? { conductor } : {}) },
     notices: result.notices ?? [],
   };
 }
@@ -399,11 +399,11 @@ export function outcomeOf(result: EntitySearchResult): EntitySearchOutcome {
 export const PROGRESS_STAGES = ['review', 'collect', 'resolve', 'agent', 'analysis', 'read', 'search', 'verify', 'audit', 'sentiment', 'report', 'done'] as const;
 export type ProgressStage = typeof PROGRESS_STAGES[number];
 export type ProgressEvent = { type: 'progress'; stage: ProgressStage; message: string; round?: number; elapsedMs: number };
-/** An error line; review is present when the Mission Commander stopped the run on the intake. */
+/** An error line; review is present when the Mission Conductor stopped the run on the intake. */
 export type RunError = { code: string; message: string; review?: IntakeReview };
 export type EntitySearchEvent = ProgressEvent | { type: 'result'; result: EntitySearchOutcome } | { type: 'error'; error: RunError };
-/** Why the Mission Commander stopped a run; the page shows the findings with it. */
-export const INTAKE_STOPPED = 'The Mission Commander stopped the run before the analysis: public sources contradict the intake. Edit the intake, or run it as an analysis of the claim.';
+/** Why the Mission Conductor stopped a run; the page shows the findings with it. */
+export const INTAKE_STOPPED = 'The Mission Conductor stopped the run before the analysis: public sources contradict the intake. Edit the intake, or run it as an analysis of the claim.';
 /**
  * How a claim analysis names the intake's premise (owner approval, 2026-10-15: "the report treats the premise as an
  * unconfirmed or refuted claim, never as fact, including in the title"): refuted when a public source contradicts it,

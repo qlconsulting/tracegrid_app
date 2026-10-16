@@ -111,7 +111,7 @@ type Built = { report: FormattedReport; sources: ReportSource[]; gaps: string[];
  * What a reader needs about a source in the sources and reporting notes: whether its full text was read, and whether
  * the analyst named it. How a source was fetched, by which collector or provider, in which round, and whether a fetch
  * failed is run mechanics and never appears in a report (owner direction, 2026-10-15); the run keeps it for the Mission
- * Commander.
+ * Conductor.
  */
 export function sourceStatus(source: EntitySource): string {
   const how = source.read === 'full' ? 'Read in full' : isPost(source) ? `${platformOf(source)} post` : 'Headline and snippet';
@@ -495,7 +495,7 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
 
   // 13 Method and coverage: what a reader needs to weigh the analysis. How the run went (the model, rounds and timings,
   // collector calls, providers and their outcomes, a register of how each source was fetched) never appears in a report
-  // (owner direction, 2026-10-15); the run result keeps it for the Mission Commander. The section cites nothing, so the
+  // (owner direction, 2026-10-15); the run result keeps it for the Mission Conductor. The section cites nothing, so the
   // sources and reporting notes list only the sources the report cites.
   const run = result.run, coverage = result.coverage, agent = result.agent, posture = result.posture;
   const claimsWith = (status: 'confirmed' | 'contradicted' | 'unconfirmed') => result.claims.filter(claim => claim.status === status).length;

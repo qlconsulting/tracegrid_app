@@ -456,7 +456,7 @@ test('the emailed analysis is wired: the route queues it, the worker drives it, 
   const reserved = route.indexOf('const reservation = await durableStore.reserveInformationDomainRun(actor);');
   const queuedAt = route.indexOf('delivery: await queueEmailedAnalysis(input, emailed, actor, reservation)');
   assert(reserved > 0 && queuedAt > reserved, 'the slot is reserved before the run is queued');
-  // The Mission Commander reviews the intake before the run is queued (owner approval, 2026-10-15): a premise public
+  // The Mission Conductor reviews the intake before the run is queued (owner approval, 2026-10-15): a premise public
   // sources contradict releases the slot and answers 409 with what did not hold up; anything that fails releases it too.
   assert.match(route, /if \(emailed\) \{\n\s+try \{\n(?:\s+\/\/.*\n)*\s+const review = input\.premise === 'claim' \? null : await reviewInformationDomainIntake\(input, request\.signal\);\n\s+if \(review\?\.verdict === 'contradicted'\) \{\n\s+await durableStore\.settleInformationDomainRun\(reservation, 'failed'\)\.catch\(\(\) => [^\n]+\n\s+return Response\.json\(\{ error: \{ code: 'intake_stopped', message: INTAKE_STOPPED, review \} \}, \{ status: 409, headers \}\);\n\s+\}\n\s+return Response\.json\(\{ delivery: await queueEmailedAnalysis\(input, emailed, actor, reservation\), notices: [^\n]+\{ status: 202, headers \}\);\n\s+\}\n\s+catch \(error\) \{ await durableStore\.settleInformationDomainRun\(reservation, 'failed'\)\.catch\(\(\) => console\.error\([^)]*\)\); throw error; \}/);
   assert.match(route, /if \(emailed\) await assertEmailedAnalysisReady\(input\); else await assertInformationDomainConfigured\(input\);/);

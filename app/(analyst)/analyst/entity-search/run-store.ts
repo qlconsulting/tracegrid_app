@@ -26,7 +26,7 @@ export const EMPTY_DRAFT: Draft = {
   facets: ['decision-profile', 'influence', 'sphere', 'recommendations'], timeframeDays: 30, verifyExpertContext: true, includeImages: false, emailWhenDone: false, emailTo: '',
 };
 /**
- * A run the Mission Commander stopped on its intake (owner approval, 2026-10-15): what did not hold up, and the request
+ * A run the Mission Conductor stopped on its intake (owner approval, 2026-10-15): what did not hold up, and the request
  * as sent, so the analyst can edit the intake or run the same request as an analysis of the claim.
  */
 export type StoppedRun = { review: IntakeReview; body: Record<string, unknown>; subject: string; recipients?: string[] };
@@ -111,7 +111,7 @@ export async function startRun(body: Record<string, unknown>, subject: string) {
       }
       buffer += decoder.decode();
       if (buffer.trim()) handle(buffer.trim());
-      // The Mission Commander stopped the run on its intake: the page shows what did not hold up and what to do next.
+      // The Mission Conductor stopped the run on its intake: the page shows what did not hold up and what to do next.
       if (outcome.review && mine()) { set({ busy: false, progress: [], stopped: { review: outcome.review, body, subject } }); announceStop(); return; }
       if (outcome.error) throw new Error(outcome.error);
       if (!outcome.result) throw new Error('The connection closed before the analysis finished. A run in the page ends when the page is reloaded or you sign out; choose email delivery to have TraceGrid finish it on its servers.');
@@ -145,7 +145,7 @@ export async function queueEmailedRun(body: Record<string, unknown>, recipients:
   set({ stopped: null });
   const response = await fetch('/api/analyst/entity-search', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ ...body, delivery: { email: recipients } }) });
   const data = await response.json().catch(() => null) as { delivery?: DeliveryView; notices?: string[]; error?: { message?: string; review?: IntakeReview } } | null;
-  // The Mission Commander reviews the intake before it is queued: a premise public sources contradict stops it here.
+  // The Mission Conductor reviews the intake before it is queued: a premise public sources contradict stops it here.
   if (data?.error?.review) { if (state.session === session) { set({ stopped: { review: data.error.review, body, subject, recipients } }); announceStop(); } return; }
   if (!response.ok || !data?.delivery) throw new Error(data?.error?.message ?? 'The analysis could not be queued for email delivery.');
   if (state.session !== session) return;

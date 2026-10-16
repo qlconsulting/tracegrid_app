@@ -51,14 +51,14 @@ function PlaceCorrections({ problems }: { problems: PlaceProblem[] }) {
 }
 
 const PREMISE_LABEL: Record<PremiseStatus, string> = { contradicted: 'Contradicted by public sources', unverified: 'Not confirmed by public sources', corroborated: 'Corroborated', 'not-checked': 'Not checked' };
-/** The Mission Commander stopped the run on its intake: what did not hold up, and the two ways on. */
+/** The Mission Conductor stopped the run on its intake: what did not hold up, and the two ways on. */
 function IntakeStop({ stopped, working, onEdit, onClaim }: { stopped: StoppedRun; working: boolean; onEdit: () => void; onClaim: () => void }) {
   // The stop takes focus when it appears, so a keyboard or screen-reader user lands on the decision.
   const panel = useRef<HTMLElement>(null);
   useEffect(() => { panel.current?.focus(); }, [stopped]);
   return (
     <section ref={panel} tabIndex={-1} role="alert" aria-label="Intake review" className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 outline-none">
-      <p className="text-sm font-semibold text-amber-100">The Mission Commander stopped the run before the analysis: public sources contradict the intake.</p>
+      <p className="text-sm font-semibold text-amber-100">The Mission Conductor stopped the run before the analysis: public sources contradict the intake.</p>
       <ul className="space-y-2">
         {stopped.review.findings.map(finding => (
           <li key={finding.statement} className="rounded-lg border border-slate-700/50 bg-slate-950/40 p-3 text-xs leading-5">
@@ -188,7 +188,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
     };
     if (!emailWhenDone) { void startRun(body, subject.trim()); return; }
     // Email delivery: TraceGrid runs it on its servers, so this page, the tab and the sign-in may all close. The Mission
-    // Commander reviews the intake before it is queued.
+    // Conductor reviews the intake before it is queued.
     setQueueing(true);
     try { await queueEmailedRun(body, splitRecipients(emailTo), subject.trim()); }
     catch (failure) { setQueueNotice(failure instanceof Error ? failure.message : 'The analysis could not be queued for email delivery.'); }
@@ -303,7 +303,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
         </fieldset>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-xs text-slate-500">{busy ? `The analyst reads in rounds for up to ${CEILING_MINUTES} minutes. You can use the rest of TraceGrid meanwhile; the run ends if you reload the page or sign out.` : queueing ? 'The Mission Commander is reviewing the intake against public sources before it is queued. This takes up to a minute.' : missing.length ? `Still needed: ${missing.join(', ')}.` : emailWhenDone ? `Ready. TraceGrid runs it for up to ${EMAILED_MINUTES} minutes and emails the report.` : `Ready. A run reads in rounds for up to ${CEILING_MINUTES} minutes; you can use the rest of TraceGrid meanwhile.`}</p>
+          <p className="text-xs text-slate-500">{busy ? `The analyst reads in rounds for up to ${CEILING_MINUTES} minutes. You can use the rest of TraceGrid meanwhile; the run ends if you reload the page or sign out.` : queueing ? 'The Mission Conductor is reviewing the intake against public sources before it is queued. This takes up to a minute.' : missing.length ? `Still needed: ${missing.join(', ')}.` : emailWhenDone ? `Ready. TraceGrid runs it for up to ${EMAILED_MINUTES} minutes and emails the report.` : `Ready. A run reads in rounds for up to ${CEILING_MINUTES} minutes; you can use the rest of TraceGrid meanwhile.`}</p>
           <button type="submit" disabled={busy || queueing || missing.length > 0} className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{busy || queueing ? <Loader2 className="h-4 w-4 animate-spin" /> : emailWhenDone ? <Mail className="h-4 w-4" /> : <Radio className="h-4 w-4" />}{emailWhenDone ? 'Analyze and email' : 'Analyze'}</button>
         </div>
       </form>

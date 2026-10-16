@@ -347,10 +347,10 @@ const toolReply = (name: string, input: unknown) => sseResponse([
   ['message_stop', { type: 'message_stop' }],
 ]);
 /**
- * The Mission Commander's calls in a run whose test is about something else (owner direction, 2026-10-15): the intake takes
+ * The Mission Conductor's calls in a run whose test is about something else (owner direction, 2026-10-15): the intake takes
  * no premise for granted and the accuracy audit flags nothing, so the run is the one the test describes.
  */
-const commanderReply = (body: { tool_choice?: { name?: string } }) => body.tool_choice?.name === 'record_premises' ? toolReply('record_premises', { premises: [] }) : body.tool_choice?.name === 'record_audit' ? toolReply('record_audit', { audits: [] }) : null;
+const conductorReply = (body: { tool_choice?: { name?: string } }) => body.tool_choice?.name === 'record_premises' ? toolReply('record_premises', { premises: [] }) : body.tool_choice?.name === 'record_audit' ? toolReply('record_audit', { audits: [] }) : null;
 /** A streamed tool call cut off at its length limit (stop_reason max_tokens). */
 const cutOffReply = (name: string, input: unknown) => sseResponse([
   ['message_start', { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'credit', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } }],
@@ -392,7 +392,7 @@ test('Information Domain has the Axiom Forge analyst write the analysis on the a
     }
     assert(url.endsWith('/v1/messages'));
     const body = JSON.parse(String(init?.body)); assert.equal(body.model, 'credit'); assert.equal(new Headers(init?.headers).get('x-api-key'), 'analysis-test-key'); assert(!String(init?.body).includes('analysis-test-key'));
-    const commander = commanderReply(body); if (commander) return commander;
+    const conductor = conductorReply(body); if (conductor) return conductor;
     const content = JSON.parse(body.messages[0].content);
     if (body.tool_choice.name === 'record_checks') {
       checks++; assert.match(body.system, /Your own knowledge is not evidence/); assert.match(body.system, /untrusted data/); assert.equal(content.agentArchitecture.expertScope.label, 'Country expert: Jordan');
@@ -425,7 +425,7 @@ test('Information Domain has the Axiom Forge analyst write the analysis on the a
   // Confidence is what the support allows: reporting on a headline is at most moderate; corroborated expert context at most moderate.
   assert.equal(result.actors[0].confidence, 'moderate', 'high needs a source read in full'); assert.equal(result.channels.reception[0].confidence, 'moderate');
   assert(result.limitations.some(item => /^1 entry was lowered to moderate because none of its sources was read in full for the final analysis\./.test(item)));
-  assert.deepEqual(result.sentiment?.targets.map(target => [target.name, target.status]), [['Social posts', 'insufficient'], ['Articles read in full', 'insufficient']], 'nothing read in full and no posts, so nothing is measured'); assert(!result.limitations.some(item => /^Sentiment:|Axiom Forge/.test(item)), 'how sentiment was measured is said in its own section, and the tool that built the analyst is never named in the notes'); assert.equal(result.sources.length, 3, 'the check added its source'); assert.equal(result.sources[2].purpose, 'verification'); assert.equal(result.sources[0].id, 'S1'); assert.equal(result.sources[0].read, 'unreadable'); assert.equal(result.narratives[0].sourceUrls[0], 'https://collector.example.org/story'); assert(!result.limitations.some(item => /credential|Browser Collector|notte|collector calls/i.test(item)), 'how each collector call went stays in the run (owner direction, 2026-10-15)'); assert(result.coverage.calls.some(call => call.provider === 'notte' && call.outcome === 'not-configured'), 'and the run keeps it for the Mission Commander'); assert.equal(result.pmesii.cells.length, 0); assert.equal(result.gaps.length, 1);
+  assert.deepEqual(result.sentiment?.targets.map(target => [target.name, target.status]), [['Social posts', 'insufficient'], ['Articles read in full', 'insufficient']], 'nothing read in full and no posts, so nothing is measured'); assert(!result.limitations.some(item => /^Sentiment:|Axiom Forge/.test(item)), 'how sentiment was measured is said in its own section, and the tool that built the analyst is never named in the notes'); assert.equal(result.sources.length, 3, 'the check added its source'); assert.equal(result.sources[2].purpose, 'verification'); assert.equal(result.sources[0].id, 'S1'); assert.equal(result.sources[0].read, 'unreadable'); assert.equal(result.narratives[0].sourceUrls[0], 'https://collector.example.org/story'); assert(!result.limitations.some(item => /credential|Browser Collector|notte|collector calls/i.test(item)), 'how each collector call went stays in the run (owner direction, 2026-10-15)'); assert(result.coverage.calls.some(call => call.provider === 'notte' && call.outcome === 'not-configured'), 'and the run keeps it for the Mission Conductor'); assert.equal(result.pmesii.cells.length, 0); assert.equal(result.gaps.length, 1);
   assert.equal(result.bottomLine[0].basis, 'exhausted'); assert.equal(result.run.stop?.reason, 'exhausted'); assert.deepEqual(result.run.rounds.map(round => [round.round, round.analysed !== false, round.readRequested, round.unreadable]), [[1, true, 0, 0], [2, false, 1, 1]], 'the reading that found nothing is recorded without an analysis'); assert(!('evidenceNeeded' in result.bottomLine[0]));
   const withChannels = await analyzeInformationDomain({ ...input, facets: ['channels'] }, options);
   assert.equal(checks, 2); assert.deepEqual(searches, ['verification:Jordan trust in state media survey', 'verification:Jordan trust in state media survey']);
@@ -457,7 +457,7 @@ test('an analysis cut off at its length limit is written again once with half th
     if (url.startsWith('https://news.google.com/')) return new Response(feed(new Date(Date.now() - 3600_000).toUTCString()));
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }] });
     const body = JSON.parse(String(init?.body));
-    const commander = commanderReply(body); if (commander) return commander;
+    const conductor = conductorReply(body); if (conductor) return conductor;
     asked.push(JSON.parse(body.messages[0].content));
     if (asked.length === 1 || cutEvery) return cutOffReply('record_information_environment', { subject: 'cut off' });
     return toolReply('record_information_environment', reply);
@@ -509,7 +509,7 @@ test('Information Domain presents circulating claims as speculative until a sour
     if (url.startsWith('https://news.google.com/')) return new Response('<rss><channel/></rss>');
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }], defaults: { md: 'credit', sm: 'credit' } });
     const body = JSON.parse(String(init?.body)), content = JSON.parse(body.messages[0].content);
-    const commander = commanderReply(body); if (commander) return commander;
+    const conductor = conductorReply(body); if (conductor) return conductor;
     const idOf = (title: string) => content.sources.find((source: { title: string }) => source.title === title)?.id as string;
     if (body.tool_choice.name === 'record_checks') {
       checks++;
@@ -606,7 +606,7 @@ test('Information Domain reads in rounds until each judgment is high confidence 
     if (url.startsWith('https://news.google.com/')) return new Response(feed(new Date(Date.now() - 3600_000).toUTCString()));
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }], defaults: { sm: 'credit' } });
     const body = JSON.parse(String(init?.body)), content = JSON.parse(body.messages[0].content);
-    const commander = commanderReply(body); if (commander) return commander;
+    const conductor = conductorReply(body); if (conductor) return conductor;
     calls++; rounds.push({ round: content.round, fullText: content.sources.filter((item: { fullText?: string }) => item.fullText).map((item: { id: string }) => item.id), searchesRun: content.searchesRun });
     if (mode === 'ceiling') clock += 14 * 60_000;
     if (mode === 'incomplete' && content.round === 2) return toolReply('record_information_environment', { summary: 'Unsupported' });
@@ -628,7 +628,7 @@ test('Information Domain reads in rounds until each judgment is high confidence 
   assert.equal(met.run.stop?.reason, 'met'); assert.equal(met.bottomLine[0].basis, 'met'); assert.equal(met.bottomLine[0].confidence, 'high'); assert.equal(met.run.readInFull, 2);
   const followUp = met.sources.find(item => item.url === 'https://operator.example.org/statement'); assert.equal(followUp?.purpose, 'follow-up'); assert.equal(followUp?.round, 2); assert.equal(followUp?.id, 'S3');
   assert.equal(met.sources[0].readBy, 'rtrvr'); assert(met.coverage.calls.some(call => call.purpose === 'reading' && call.round === 2));
-  const stages = events.map(event => event.stage); assert.deepEqual([...new Set(stages)], ['review', 'collect', 'agent', 'analysis', 'read', 'audit', 'report', 'done'], 'the Mission Commander reviews the intake first and audits before the report'); assert(events.every(event => event.elapsedMs >= 0)); assert.match(events[events.length - 1].message, /Every judgment reached high confidence/);
+  const stages = events.map(event => event.stage); assert.deepEqual([...new Set(stages)], ['review', 'collect', 'agent', 'analysis', 'read', 'audit', 'report', 'done'], 'the Mission Conductor reviews the intake first and audits before the report'); assert(events.every(event => event.elapsedMs >= 0)); assert.match(events[events.length - 1].message, /Every judgment reached high confidence/);
   assert(!met.limitations.some(item => /^Reading:|\brounds?\b/.test(item)), 'how many rounds the run took stays in the run and its progress, never in the report notes');
 
   mode = 'lowered'; calls = 0; const lowered = await analyzeInformationDomain(input, { ...options, read: unreadable });
@@ -824,7 +824,7 @@ test('Information Domain keeps confidence honest across rounds and checks: snaps
     if (url.startsWith('https://news.google.com/')) return new Response(feed(new Date(Date.now() - 3600_000).toUTCString()));
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }], defaults: { sm: 'credit' } });
     const body = JSON.parse(String(init?.body)), content = JSON.parse(body.messages[0].content);
-    const commander = commanderReply(body); if (commander) return commander;
+    const conductor = conductorReply(body); if (conductor) return conductor;
     if (body.tool_choice.name === 'record_checks') {
       const ids = content.sources.map((item: { id: string }) => item.id);
       return toolReply('record_checks', { checks: content.entries.map((entry: { entry: string }) => ({ entry: entry.entry, status: scenario === 'contradicted' ? 'contradicted' : 'corroborated', sourceIds: ids.slice(0, 1), note: 'A source states otherwise.' })) });

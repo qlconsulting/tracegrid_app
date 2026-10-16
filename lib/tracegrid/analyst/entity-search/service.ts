@@ -20,7 +20,7 @@ import { screenNetwork } from './network';
 import { screenContentReliability } from './content-reliability';
 import { printDocument } from '@/lib/tracegrid/deliverable-export';
 import { issueReportPdf, pdfBase64, reportIssuingProblem, type IssuedReport, type ReportDocumentInput } from '@/lib/tracegrid/report-pdf';
-import { IntakeStopped, PREMISE_MAX, REVIEW_BUDGET_MS, applyAudit, auditNotice, auditOutput, reviewIntake, reviewNotices, scrubRoleName, withoutRoleName, type AuditOutcome, type ReviewOutcome } from './commander';
+import { IntakeStopped, PREMISE_MAX, REVIEW_BUDGET_MS, applyAudit, auditNotice, auditOutput, reviewIntake, reviewNotices, scrubRoleName, withoutRoleName, type AuditOutcome, type ReviewOutcome } from './conductor';
 
 export { sourceIdsIn } from './rounds';
 
@@ -33,7 +33,7 @@ const FIRST_SOURCES = 40, SOURCE_BUDGET_MS = 15_000;
 export const ANALYSIS_MAX_TOKENS = { brief: 12_000, standard: 24_000, full: 64_000 } as const;
 const ANALYSIS_CALL_MS = { brief: 300_000, standard: 300_000, full: 600_000 } as const, WORK_WINDOW_MS = 120_000, WORK_ESTIMATE_MS = 90_000;
 const VERIFY_RESERVE_MS = 180_000;
-/** Kept at the end of the ceiling for the Mission Commander's accuracy audit when no check runs beside it. */
+/** Kept at the end of the ceiling for the Mission Conductor's accuracy audit when no check runs beside it. */
 const AUDIT_RESERVE_MS = 60_000;
 const REPORT_RESERVE_MS = 45_000;
 type Stage = 'sources' | 'agent' | 'models' | 'analysis' | 'validation' | 'report';
@@ -221,7 +221,7 @@ export type Dependencies = {
   read: Read;
   search: Search;
   issue: (input: ReportDocumentInput, signal: AbortSignal) => Promise<IssuedReport>;
-  /** The Mission Commander's intake review and accuracy audit (owner direction, 2026-10-15). */
+  /** The Mission Conductor's intake review and accuracy audit (owner direction, 2026-10-15). */
   reviewIntake: typeof reviewIntake;
   audit: typeof auditOutput;
 };
@@ -307,16 +307,16 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
     } catch { refused.push(entry.replace(/[?#][\s\S]*$/, '').slice(0, 120)); }
   }
 
-  // The Mission Commander reviews the intake as soon as Run is pressed, beside collection (owner direction and approval,
+  // The Mission Conductor reviews the intake as soon as Run is pressed, beside collection (owner direction and approval,
   // 2026-10-15). The model loads once for the review and the analysis; a premise public sources contradict stops the run
   // below, unless the analyst chose to run it as an analysis of the claim.
   const modelLoad = loadAppModel(credentials, signal);
   modelLoad.catch(() => undefined);
   const claim = request.premise === 'claim', reviewStarted = now(), reviewStop = new AbortController();
   let reviewed: ReviewOutcome | null = null;
-  emit('review', 'The Mission Commander is reviewing the intake: the people, roles and events it names are checked against public sources');
+  emit('review', 'The Mission Conductor is reviewing the intake: the people, roles and events it names are checked against public sources');
   const reviewing: Promise<ReviewOutcome> = deps.reviewIntake({ request, intake, model: modelLoad, signal: AbortSignal.any([signal, reviewStop.signal]), search: deps.search, read: deps.read, now, emit: message => emit('review', message) })
-    .catch((): ReviewOutcome => ({ review: { verdict: 'not-checked', findings: [], note: 'The Mission Commander could not review the intake, so the run went on without the check.' }, sources: [], calls: [], ms: Math.max(0, now() - reviewStarted) }))
+    .catch((): ReviewOutcome => ({ review: { verdict: 'not-checked', findings: [], note: 'The Mission Conductor could not review the intake, so the run went on without the check.' }, sources: [], calls: [], ms: Math.max(0, now() - reviewStarted) }))
     .then(outcome => (reviewed = outcome));
   /** A premise public sources contradict stops the run, unless it runs as a claim or no one is watching to decide. */
   const stopOnReview = (outcome: ReviewOutcome | null) => { if (outcome?.review.verdict === 'contradicted' && !claim && !options.unattended) throw new IntakeStopped(outcome.review); };
@@ -567,7 +567,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
     const claimLabel: PremiseClaim = claimFindings.length && claimFindings.every(item => item.status === 'contradicted') ? 'refuted' : 'unconfirmed';
 
     checkStopped();
-    // The Mission Commander audits the reporting entries against the sources they cite, beside the expert-context check.
+    // The Mission Conductor audits the reporting entries against the sources they cite, beside the expert-context check.
     const auditing = deps.audit({
       result: result as unknown as Parameters<typeof auditOutput>[0]['result'], model, signal, deadline: deadline - REPORT_RESERVE_MS, now,
       idsFor: urls => urls.flatMap(url => byUrl.get(url)?.id ?? []), describe: id => byId.has(id) ? describe(byId.get(id)!) : { id },
@@ -619,7 +619,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
     if (sentiment) emit('sentiment', `Sentiment: ${sentiment.scored} item${sentiment.scored === 1 ? '' : 's'} measured; ${sentiment.targets.filter(target => target.status === 'assessed').length} of ${sentiment.targets.length} target${sentiment.targets.length === 1 ? '' : 's'} met the floor`);
     // Links written into the analysis text are removed; only cited collected sources link out.
     stripLinks(result);
-    // The Mission Commander is a role on the page: its check is never named in the report.
+    // The Mission Conductor is a role on the page: its check is never named in the report.
     scrubRoleName(result);
     const readInFull = sources.filter(source => source.read === 'full').length;
     const expertEntries = entries(result).filter(entry => entry.support === 'expert-context').length;
@@ -627,7 +627,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
     // The report's notes carry what a reader needs to weigh the analysis: how evidence limits its confidence, what the
     // integrity checks withheld, and what the subject's posture keeps out. How the run went (collector calls and their
     // outcomes, rounds, rewrites, routing, providers, the tool that built the investigator) never appears in a report
-    // (owner direction, 2026-10-15); the run result keeps it for the Mission Commander.
+    // (owner direction, 2026-10-15); the run result keeps it for the Mission Conductor.
     /** Where withheld or left-out entries sit: the sections they belong to, not their text. */
     const inSections = (items: readonly string[]) => [...new Set(items.map(item => item.split(/[:,]/)[0].trim()).filter(Boolean))].join(', ');
     result.limitations = [...new Set([
@@ -670,7 +670,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
 
     // What the analyst should know about how the run went appears on the page, never in the report (owner approval,
     // 2026-10-15: "Run notices on the page").
-    const commander = { reviewMs: reviewOutcome.ms, reviewWaitMs, auditMs: auditOutcome.ms, auditWaitMs, audited: audit.audited, withheld: audit.withheld + audit.premiseWithheld, lowered: audit.lowered + audit.judgmentsLowered };
+    const conductor = { reviewMs: reviewOutcome.ms, reviewWaitMs, auditMs: auditOutcome.ms, auditWaitMs, audited: audit.audited, withheld: audit.withheld + audit.premiseWithheld, lowered: audit.lowered + audit.judgmentsLowered };
     const notices = [...new Set([
       ...reviewNotices(review, asClaim ? claimStatus : null),
       ...(refuted && !claim ? ['Public sources contradict the intake. No one was watching this run to decide, so it ran as an analysis of the claim.'] : []),
@@ -678,14 +678,14 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
       auditNotice(audit),
       ...(frameworkContext.status === 'ready' ? [] : ['Framework references (DISARM and ATT&CK) could not be loaded for this run, so the analysis had none.']),
       ...collectorGaps(calls, coverage.failedEditions),
-      `Mission Commander time: intake review ${seconds(commander.reviewMs)} (the run waited ${seconds(reviewWaitMs)} for it); accuracy audit ${seconds(commander.auditMs)} (the run waited ${seconds(auditWaitMs)} for it).`,
+      `Mission Conductor time: intake review ${seconds(conductor.reviewMs)} (the run waited ${seconds(reviewWaitMs)} for it); accuracy audit ${seconds(conductor.auditMs)} (the run waited ${seconds(auditWaitMs)} for it).`,
     ].filter(Boolean))];
 
     stage = 'report';
     checkStopped();
     emit('report', 'Laying out the report in the TraceGrid Report Standard and issuing it as a protected PDF');
     const collectedAt = new Date(now()).toISOString();
-    const draft = { ...result, sources, coverage, agent, analysisModel: model.model, run: { rounds, stop, verification, claims: checks.claims, readInFull, durationMs: now() - started, ceilingMs, commander }, sentiment, posture, collectedAt, review, notices };
+    const draft = { ...result, sources, coverage, agent, analysisModel: model.model, run: { rounds, stop, verification, claims: checks.claims, readInFull, durationMs: now() - started, ceilingMs, conductor }, sentiment, posture, collectedAt, review, notices };
     // A claim analysis carries its framing wherever the report would fall back to the subject as written.
     const reportRequest = asClaim ? { ...request, subject: claimTitle(claimStatus, request.subject) } : request;
     const built = entitySearchReport({ result: draft, request: reportRequest, texts, open });
@@ -737,13 +737,13 @@ function claimNote(status: PremiseClaim, review: IntakeReview) {
 }
 
 /**
- * The Mission Commander's review of an intake before an emailed run is queued (owner approval, 2026-10-15), so a premise
+ * The Mission Conductor's review of an intake before an emailed run is queued (owner approval, 2026-10-15), so a premise
  * public sources contradict stops it while the analyst can still edit it or run it as an analysis of the claim.
  */
 export async function reviewEntitySearchIntake(input: EntitySearchRequest, signal?: AbortSignal): Promise<IntakeReview> {
   const request = entitySearchRunSchema.parse(input);
   const credentials = appModelCredentials();
-  if (!credentials) return { verdict: 'not-checked', findings: [], note: 'The Mission Commander could not review the intake (the analysis assistant is not configured).' };
+  if (!credentials) return { verdict: 'not-checked', findings: [], note: 'The Mission Conductor could not review the intake (the analysis assistant is not configured).' };
   const bounded = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(REVIEW_BUDGET_MS + 10_000)]);
   const model = loadAppModel(credentials, bounded);
   model.catch(() => undefined);

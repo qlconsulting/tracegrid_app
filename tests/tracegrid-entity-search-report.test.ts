@@ -219,7 +219,7 @@ test('an Entity Search report never shows how the run went, the vendors that col
     '**Collection:** public sources from the last 30 days to 2026-10-14 12:00 UTC: 3 sources, 1 read in full. Languages searched: en-US.',
     '**Images:** included where a cited source carries one; an image is not confirmation.',
   ]);
-  assert(!rendered.html.includes('movies.example.com'), 'an uncited source stays in the run for the Mission Commander');
+  assert(!rendered.html.includes('movies.example.com'), 'an uncited source stays in the run for the Mission Conductor');
   assert.deepEqual(sources.map(sourceStatus), ['X post', 'Read in full', 'Headline and snippet']);
   assert.deepEqual(built.sources.slice(0, 2).map(source => [source.publisher, source.title]), [['@acmewatch (X)', 'Acme & partners sign a port deal #Acme'], ['Wire Service', 'Acme Corporation signs a port deal']]);
 

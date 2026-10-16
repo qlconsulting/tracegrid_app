@@ -6,7 +6,7 @@ import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { assertSameOriginBrowserRequest } from '@/lib/tracegrid/runtime/request-policy';
 import { INTAKE_STOPPED, informationDomainRequestSchema, outcomeOf, type RunError } from '@/lib/tracegrid/analyst/information-domain/contract';
 import { analyzeInformationDomain, assertInformationDomainConfigured, reviewInformationDomainIntake } from '@/lib/tracegrid/analyst/information-domain/service';
-import { IntakeStopped, reviewNotices } from '@/lib/tracegrid/analyst/information-domain/commander';
+import { IntakeStopped, reviewNotices } from '@/lib/tracegrid/analyst/information-domain/conductor';
 import { assertEmailedAnalysisReady, parseDelivery, queueEmailedAnalysis } from '@/lib/tracegrid/analyst/information-domain/delivery';
 import { streamRun } from '@/lib/tracegrid/analyst/information-domain/stream';
 import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';
@@ -18,7 +18,7 @@ const headers = { 'Cache-Control': 'private, no-store' };
 const streamHeaders = { 'Cache-Control': 'private, no-store, no-transform', 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' };
 
 function failureOf(error: unknown): RunError {
-  // The Mission Commander stopped the run on its intake: the page shows what did not hold up.
+  // The Mission Conductor stopped the run on its intake: the page shows what did not hold up.
   if (error instanceof IntakeStopped) return { code: 'intake_stopped', message: error.message, review: error.review };
   if (error instanceof RuntimeFailure) return { code: error.code, message: error.message };
   return { code: 'unavailable', message: 'Information Domain Analysis could not complete this request. No analysis was fabricated.' };
@@ -47,7 +47,7 @@ export const POST = withIdentityScope(async (request: Request) => {
     // An emailed run holds the same slot while it waits and runs on TraceGrid's servers, which settle it when it ends.
     if (emailed) {
       try {
-        // The Mission Commander reviews the intake before it is queued (owner approval, 2026-10-15), so a premise public
+        // The Mission Conductor reviews the intake before it is queued (owner approval, 2026-10-15), so a premise public
         // sources contradict stops here, while the analyst can still edit it or run it as an analysis of the claim.
         const review = input.premise === 'claim' ? null : await reviewInformationDomainIntake(input, request.signal);
         if (review?.verdict === 'contradicted') {

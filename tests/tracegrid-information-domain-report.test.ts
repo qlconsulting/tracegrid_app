@@ -211,7 +211,7 @@ test('the analysis is laid out in the Report Standard with every statement cited
   assert.match(sectionOf(built, 'What happens next')!.content, /^- \*\*Confirm or refute: A drone struck the port fuel depot\.\*\* Read in full: \[S4\]\. Search: “port depot drone strike”\.$/);
 
   // Method and coverage says what a reader needs to weigh the assessment, in prose. How the run went (rounds, collector
-  // calls, a register of how each source was fetched) stays in the run for the Mission Commander (owner direction,
+  // calls, a register of how each source was fetched) stays in the run for the Mission Conductor (owner direction,
   // 2026-10-15), and the sources list holds only the sources the report cites.
   const method = sectionOf(built, 'Method and coverage')!;
   assert.deepEqual(method.evidenceIds, [], 'the method cites nothing, so uncited sources never pad the sources list');
@@ -305,7 +305,7 @@ test('model text is made safe for a report line', () => {
 
 /** How a run went, and the internal names of TraceGrid's tools, agents and vendors: never in a report (owner direction, 2026-10-15). */
 const RUN_MECHANICS = [/collector calls?/i, /reading rounds?/i, /analysis rounds?/i, /\bround \d/i, /source register/i, /returned \/ kept/i, /signal monitor/i, /browser collector/i, /found by a (?:check|round)/i,
-  /\b(?:socialcrawl|scrapecreators|search1api|notte|rtrvr)\b/i, /\bVADER\b/i, /sanctioned handoff/i, /\ba(?:12|6)\b/, /axiom[ -]?forge/i, /written by/i, /length limit/i, /malformed/i, /\bin \d+ seconds\b/i, /post text/i];
+  /\b(?:socialcrawl|scrapecreators|search1api|notte|rtrvr)\b/i, /\bVADER\b/i, /sanctioned handoff/i, /\ba(?:12|6)\b/, /axiom[ -]?forge/i, /mission conductor/i, /written by/i, /length limit/i, /malformed/i, /\bin \d+ seconds\b/i, /post text/i];
 
 test('a report never shows how the run went, the vendors that collected for it or the internal names of its tools', () => {
   const sentiment = assessSentiment(SOURCES, TEXTS, { narratives: draft().narratives });
@@ -332,7 +332,7 @@ test('the sources list holds the sources the report cites, each as a reader read
   const result = draft({ sources, narratives: [...draft().narratives, { title: 'Oil slick', sponsor: 'Outlook', claim: 'An oil slick reached the coast', themes: [], vehicles: [], targetAudiences: [], ...cited(garbled) }] });
   const built = informationDomainReport({ result, request: request(), texts: TEXTS, open: [] });
   const rendered = renderInformationDomainReport(built, NOW);
-  // A collected source nothing cites stays in the run for the Mission Commander and never pads the list.
+  // A collected source nothing cites stays in the run for the Mission Conductor and never pads the list.
   assert(!rendered.html.includes('movies.example.com'), 'an uncited source is not listed');
   assert(!rendered.text.includes('trailer'));
   assert(rendered.html.includes('https://outlook.example.com/oil'), 'a cited source is listed');
