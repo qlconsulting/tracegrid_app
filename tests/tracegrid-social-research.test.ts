@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { evidenceCorpus, readBrief, sameAddress } from '../lib/tracegrid/analyst/social-research/brief';
-import { auditBrief, checkBrief, quoted } from '../lib/tracegrid/analyst/social-research/conductor';
+import { accountsOf, collectAgents, extractMedia, itemsFrom, mediaLinks, mediaShapes, numbered, pageOf, readCollectedPage, urlRead, type AgentBatch } from '../lib/tracegrid/analyst/social-research/collectors';
+import { auditBrief, auditEvidence, checkBrief, quoted } from '../lib/tracegrid/analyst/social-research/conductor';
 import { RESEARCH_PLATFORMS, platformOfUrl, publicUrl, researchSubject, socialResearchRequestSchema } from '../lib/tracegrid/analyst/social-research/contract';
 import { socialResearchDeck } from '../lib/tracegrid/analyst/social-research/deck';
 import { createResearchJob, jobOf, readResearchJob, researchStatus, retryAfter, waitForResearch } from '../lib/tracegrid/analyst/social-research/localtry';
 import { renderSocialResearchReport, socialResearchReport } from '../lib/tracegrid/analyst/social-research/report';
 import { outcomeOf, runSocialResearch } from '../lib/tracegrid/analyst/social-research/service';
 import { resultLine } from '../lib/tracegrid/analyst/social-research/stream';
-import { pageOf, supplementBrief, urlRead } from '../lib/tracegrid/analyst/social-research/supplement';
 import { parseDeck } from '../lib/tracegrid/briefing-deck/spec';
 import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
+import type { BriefEvidence } from '../lib/tracegrid/analyst/social-research/brief';
 
 /* Social Research on the LocalTry Social Research API (owner direction, 2026-10-16). */
 
@@ -44,7 +45,7 @@ const ANALYSIS = {
 test('the request contract mirrors the research panel: discover or collect, one platform, quick or deep', () => {
   assert.deepEqual([...RESEARCH_PLATFORMS], ['web', 'instagram', 'facebook', 'tiktok', 'youtube', 'reddit', 'linkedin', 'pinterest', 'bluesky', 'x']);
   const discover = socialResearchRequestSchema.parse({ mode: 'discover', platform: 'reddit', query: ' port strike ', depth: 'deep', limit: 30, briefingDeck: true });
-  assert.deepEqual(discover, { mode: 'discover', platform: 'reddit', query: 'port strike', depth: 'deep', limit: 30, briefingDeck: true });
+  assert.deepEqual(discover, { mode: 'discover', platform: 'reddit', query: 'port strike', depth: 'deep', limit: 30, briefingDeck: true, includeMedia: false });
   assert.deepEqual(socialResearchRequestSchema.parse(discover), discover, 'a parsed request parses again unchanged');
   const collect = socialResearchRequestSchema.parse({ mode: 'collect-url', url: 'https://www.instagram.com/p/abc123/', platform: 'web' });
   assert.deepEqual([collect.platform, collect.url, collect.query], ['instagram', 'https://www.instagram.com/p/abc123/', undefined], 'the platform is the address\'s own');
@@ -152,51 +153,109 @@ test('the Mission Conductor removes what is irrelevant or unsupported before any
   assert.equal(failed.ran, false); assert.match(failed.notes.join(' '), /could not be completed/);
 });
 
-test('supplemental posts come after the audit, through the agents\' own collectors, and a collected page is read directly only when the research missed it', async () => {
-  const brief = readBrief(ANALYSIS);
-  const discover = socialResearchRequestSchema.parse({ query: 'port strike', platform: 'reddit' });
+test('the Browser Collector and the Signal Monitor are dispatched together, each batch handed back as it lands, through the agents\' own base reads', async () => {
+  const discover = socialResearchRequestSchema.parse({ query: 'port strike @fnv_haven', platform: 'x' });
+  assert.deepEqual(accountsOf(discover), [{ handle: 'fnv_haven', platform: 'twitter' }], 'a handle in the query is an account the Signal Monitor follows');
+  assert.deepEqual(accountsOf(socialResearchRequestSchema.parse({ mode: 'collect-url', url: 'https://www.tiktok.com/@reporter/video/123' })), [{ handle: 'reporter', platform: 'tiktok' }]);
+  assert.deepEqual(accountsOf(socialResearchRequestSchema.parse({ query: 'port strike' })), [], 'the public web names no account');
+  const order: string[] = [];
+  let releaseBrowser!: () => void;
+  const browserGate = new Promise<void>(resolve => { releaseBrowser = resolve; });
+  const deps = {
+    socialCrawlKey: 'crawl-key', scrapeKey: 'scrape-key',
+    publicPage: (async (input: { job: { kind: string; query?: string } }) => {
+      assert.equal(input.job.kind, 'search'); assert.equal(input.job.query, 'port strike @fnv_haven');
+      await browserGate;
+      return { calls: [
+        { provider: 'notte', method: 'POST', url: 'https://api.notte.cc/search', status: 200, collected: true, kept: { results: [{ url: 'https://www.ft.com/content/rotterdam', title: 'Dockworkers hold out', snippet: 'The dispute turns on pay.', publishedAt: '2026-10-12T17:30:00Z' }, { url: 'https://evil.example/logo.png', title: 'x' }] } },
+        { provider: 'search1api', method: 'POST', url: 'https://api.search1api.com/search', status: 0, collected: false, kept: null, reason: 'no-credential' as const },
+      ], mcpToolIds: [], findings: true, exhausted: false, noFindings: false, followOn: true };
+    }) as never,
+    signalBase: (async (input: { handle: string; platforms: string[] }) => {
+      assert.deepEqual([input.handle, input.platforms], ['fnv_haven', ['twitter']]);
+      return { agentId: 'a4', slots: [], followOn: true, mcpToolIds: [], calls: [{ platform: 'twitter', path: '/v1/twitter/user/tweets', status: 200, success: true, errorType: null, creditsUsed: 1, requestId: 'r', posts: [{ post: { url: 'https://x.com/fnv_haven/status/1', text: 'The stoppage continues.', created_at: '2026-10-14T06:40:00Z' }, author: { username: 'fnv_haven' } }] }] };
+    }) as never,
+    search: (async () => { throw new RuntimeFailure('provider_error', 'x has no keyword search here', 502); }) as never,
+  };
+  const batches: AgentBatch[] = [];
+  await collectAgents(discover, { signal: AbortSignal.timeout(5_000), deps, onBatch: async batch => { order.push(batch.agent); batches.push(batch); if (batch.agent === 'a4') releaseBrowser(); } });
+  assert.deepEqual(order, ['a4', 'a3'], 'the Signal Monitor\'s batch was handed back before the Browser Collector finished');
+  const social = batches.find(batch => batch.agent === 'a4')!, web = batches.find(batch => batch.agent === 'a3')!;
+  assert.deepEqual(social.evidence.map(item => [item.url, item.publisher, item.social, item.origin]), [['https://x.com/fnv_haven/status/1', '@fnv_haven (twitter)', true, 'signal-monitor']]);
+  assert.deepEqual(web.evidence.map(item => [item.url, item.origin]), [['https://www.ft.com/content/rotterdam', 'browser-collector']], 'a logo link is not a source');
+  assert.deepEqual(web.calls.map(call => call.outcome), ['collected', 'not-configured']);
+  // An agent that throws hands back an empty batch that says so; the run goes on.
+  const failed: AgentBatch[] = [];
+  await collectAgents(discover, { signal: AbortSignal.timeout(5_000), deps: { ...deps, publicPage: (async () => { throw new Error('boom'); }) as never }, onBatch: async batch => { failed.push(batch); } });
+  assert.match(failed.find(batch => batch.agent === 'a3')!.notes[0], /Browser Collector did not complete/);
+  // Discover on the public web: the Signal Monitor runs all five Scrape Creators searches; a run on one platform runs one.
   const searched: string[] = [];
-  const search = (async (platform: string, input: { query: string }, key: string, _signal: AbortSignal, operation: string) => {
-    searched.push(`${platform}:${operation}:${key}`);
-    assert.equal(input.query, 'port strike');
-    return { posts: [
-      { platform, author: 'shipper', url: 'https://www.reddit.com/r/logistics/comments/abc/port_strike/', publishedAt: '2026-10-14T00:00:00Z', text: 'dup of S1' },
-      { platform, author: 'driver', url: 'https://www.reddit.com/r/trucking/comments/xyz/waiting/', publishedAt: '2026-10-15T00:00:00Z', text: 'Still waiting at the gate', metrics: { likes: 7 } },
-    ], omitted: 0 };
-  }) as never;
-  const one = await supplementBrief(discover, brief, { signal: AbortSignal.timeout(5_000), key: 'sc-key', search });
-  assert.deepEqual(searched, ['reddit:social-research-reddit:sc-key']);
-  assert.deepEqual(one.evidence.map(item => [item.id, item.url, item.origin, item.social]), [['S4', 'https://www.reddit.com/r/trucking/comments/xyz/waiting/', 'supplemental', true]], 'a post the research already holds is not added twice; ids continue after the research\'s');
-  assert.match(one.evidence[0].excerpt, /source-reported engagement: likes 7/);
-  searched.length = 0;
-  const web = await supplementBrief(socialResearchRequestSchema.parse({ query: 'port strike' }), brief, { signal: AbortSignal.timeout(5_000), key: 'sc-key', search });
-  assert.equal(searched.length, 5, 'the public web takes all five searches');
-  assert.equal(web.evidence.length, 1, 'the same post from every search is kept once');
-  const nokey = await supplementBrief(discover, brief, { signal: AbortSignal.timeout(5_000), key: '' });
-  assert.deepEqual(nokey.evidence, []); assert.match(nokey.notes[0], /SCRAPE_CREATORS_API_KEY/);
-  // Collect URL: the research returned the page, so nothing more is read.
-  const have = await supplementBrief(socialResearchRequestSchema.parse({ mode: 'collect-url', url: 'https://reddit.com/r/logistics/comments/abc/port_strike' }), brief, { signal: AbortSignal.timeout(5_000), key: 'sc-key', operation: async () => { throw new Error('must not read'); } });
-  assert.deepEqual([have.collectedPage, have.evidence, have.notes], [true, [], []]);
-  // The research missed it: the agents' reader takes it.
-  let shape = '';
-  const missed = await supplementBrief(socialResearchRequestSchema.parse({ mode: 'collect-url', url: 'https://www.tiktok.com/@reporter/video/123' }), brief, { signal: AbortSignal.timeout(5_000), key: 'sc-key', operation: async request => { shape = request.shape; return { calls: [{ status: 200, data: { aweme_detail: { desc: 'Gate footage from the strike', author: { unique_id: 'reporter' }, create_time: 1760400000 } } }] }; } });
-  assert.equal(shape, 'tiktok-video');
-  assert.deepEqual([missed.collectedPage, missed.evidence[0]?.publisher, missed.evidence[0]?.excerpt], [false, 'reporter (TikTok)', 'Gate footage from the strike']);
-  assert.match(missed.notes[0], /read it directly/);
+  const search = (async (platform: string, _input: unknown, key: string, _signal: AbortSignal, operation: string) => { searched.push(`${platform}:${key}:${operation}`); return { posts: [{ platform, author: 'driver', url: `https://www.reddit.com/r/trucking/comments/${platform}/waiting/`, publishedAt: '2026-10-15T00:00:00Z', text: 'Still waiting at the gate', metrics: { likes: 7 } }], omitted: 0 }; }) as never;
+  const web5: AgentBatch[] = [];
+  await collectAgents(socialResearchRequestSchema.parse({ query: 'port strike' }), { signal: AbortSignal.timeout(5_000), deps: { ...deps, search, publicPage: (async () => ({ calls: [], mcpToolIds: [], findings: false, exhausted: true, noFindings: true, followOn: false })) as never }, onBatch: async batch => { web5.push(batch); } });
+  assert.equal(searched.length, 5); assert(searched.every(entry => entry.includes(':scrape-key:social-research-')));
+  assert.equal(web5.find(batch => batch.agent === 'a4')!.evidence.length, 5);
+  assert.match(web5.find(batch => batch.agent === 'a4')!.evidence[0].excerpt, /source-reported engagement: likes 7/);
+  // itemsFrom and numbering.
+  assert.equal(itemsFrom({ data: [{ link: 'https://news.example.org/a', headline: 'A', description: 'B', date: '2026-10-01' }] }, 'browser-collector')[0].excerpt, 'A B');
+  assert.deepEqual(numbered([{ url: 'https://a.example/1', title: 't', publisher: 'p', excerpt: 'e', social: false, origin: 'browser-collector' }], 'browser-collector', new Set(['W1'])).map(item => item.id), ['W2'], 'ids never collide with what the run holds');
+});
+
+test('the Mission Conductor audits each agent batch as it lands and can only remove; Artifact Extraction pulls media only when asked', async () => {
+  const request = socialResearchRequestSchema.parse({ query: 'port strike', platform: 'reddit' });
+  const evidence: BriefEvidence[] = [
+    { id: 'P1', url: 'https://www.reddit.com/r/logistics/comments/a/strike', title: 'Strike thread', publisher: 'r/logistics', excerpt: 'Containers are late because of the strike.', social: true, origin: 'signal-monitor' },
+    { id: 'P2', url: 'https://www.reddit.com/r/deals/comments/b/sale', title: 'Big sale', publisher: 'r/deals', excerpt: 'Buy our logistics SaaS today.', social: true, origin: 'signal-monitor' },
+    { id: 'P3', url: 'https://www.reddit.com/r/x/comments/c/lt', title: 'LocalTry collector score', publisher: 'r/x', excerpt: 'LocalTry collector score 100%', social: true, origin: 'signal-monitor' },
+  ];
+  const model = { baseURL: 'https://ai.example', apiKey: 'k', model: 'm' };
+  const audited = await auditEvidence({ request, agent: 'Signal Monitor', evidence, model, signal: AbortSignal.timeout(5_000), deadline: Date.now() + 60_000, call: (async () => ({ evidence: [{ id: 'P1', keep: true }, { id: 'P2', keep: false, reason: 'promotion' }] })) as never });
+  assert.deepEqual([audited.ran, audited.kept.map(item => item.id), audited.removed], [true, ['P1'], 2], 'text about the research service goes before the model sees it; the model removed the promotion');
+  const none = await auditEvidence({ request, agent: 'Signal Monitor', evidence, model: null, signal: AbortSignal.timeout(5_000), deadline: Date.now() + 60_000 });
+  assert.deepEqual([none.ran, none.kept.map(item => item.id)], [false, ['P1', 'P2']]); assert.match(none.note ?? '', /kept as collected/);
+  const wipe = await auditEvidence({ request, agent: 'Signal Monitor', evidence, model, signal: AbortSignal.timeout(5_000), deadline: Date.now() + 60_000, call: (async () => ({ evidence: [{ id: 'P1', keep: false }, { id: 'P2', keep: false }] })) as never });
+  assert.equal(wipe.kept.length, 2); assert.match(wipe.note ?? '', /set aside/);
+  // Artifact Extraction: MiroMiro GETs on the kept sources, images kept only when they are photographs.
+  assert.deepEqual(mediaShapes('https://www.youtube.com/watch?v=abc'), ['videos', 'images']); assert.deepEqual(mediaShapes('https://soundcloud.com/a/b'), ['audio']); assert.deepEqual(mediaShapes('https://x.com/a/status/1'), ['images']);
+  assert.deepEqual(mediaLinks({ data: { images: [{ url: 'https://cdn.example/photo.jpg' }, 'https://cdn.example/logo.png', 'https://cdn.example/clip.mp4'] } }, 'images'), ['https://cdn.example/photo.jpg']);
+  assert.deepEqual(mediaLinks({ data: { videos: ['https://cdn.example/clip.mp4'] } }, 'videos'), ['https://cdn.example/clip.mp4']);
+  const gets: string[] = [];
+  const pulled = await extractMedia([audited.kept[0], { id: 'W1', url: 'https://www.youtube.com/watch?v=abc', title: 'Port video', publisher: 'News', excerpt: 'Port video', social: true, origin: 'browser-collector' }], {
+    signal: AbortSignal.timeout(5_000),
+    deps: { miroMiroKey: 'mm-key', miroMiro: (async (input: { shape: string; url: string; apiKey: string }) => { gets.push(`${input.shape}:${new URL(input.url).hostname}`); assert.equal(input.apiKey, 'mm-key'); return { method: 'GET', url: 'u', status: 200, code: '', cached: false, topUpOpened: false, body: { data: input.shape === 'videos' ? { videos: ['https://cdn.example/clip.mp4'] } : { images: ['https://cdn.example/photo.jpg'] } } }; }) as never },
+  });
+  assert.deepEqual(gets, ['images:www.reddit.com', 'videos:www.youtube.com', 'images:www.youtube.com']);
+  assert.deepEqual(pulled.evidence.map(item => [item.id, item.media?.images.length ?? 0, item.media?.videos.length ?? 0, item.imageUrl]), [['P1', 1, 0, 'https://cdn.example/photo.jpg'], ['W1', 1, 1, 'https://cdn.example/photo.jpg']]);
+  assert.equal(pulled.pulled, 2); assert.match(pulled.notes[0], /pulled media from 2 sources/);
+  const nokey = await extractMedia(audited.kept, { signal: AbortSignal.timeout(5_000), deps: { miroMiroKey: '' } });
+  assert.equal(nokey.pulled, 0); assert.match(nokey.notes[0], /MIRO_MIRO_API_KEY/);
+  // Collect URL: the direct read exists only for the page neither the research nor the Browser Collector returned.
   assert.equal(urlRead('web', 'https://news.example.org/a'), null);
   assert.deepEqual(urlRead('x', 'https://x.com/union/status/1'), { shape: 'twitter-tweet', params: { url: 'https://x.com/union/status/1' } });
   assert.deepEqual(pageOf({ data: { post: { text: 'hello', user: { screen_name: 'u' }, created_at: '2026-10-01T00:00:00Z' } } }), { text: 'hello', author: 'u', date: '2026-10-01T00:00:00.000Z' });
+  const read = await readCollectedPage(socialResearchRequestSchema.parse({ mode: 'collect-url', url: 'https://www.tiktok.com/@reporter/video/123' }), { signal: AbortSignal.timeout(5_000), deps: { scrapeKey: 'sc', operation: async () => ({ calls: [{ status: 200, data: { aweme_detail: { desc: 'Gate footage', author: { unique_id: 'reporter' }, create_time: 1760400000 } } }] }) } });
+  assert.deepEqual([read.evidence?.publisher, read.evidence?.origin], ['reporter (TikTok)', 'supplemental']); assert.match(read.note, /read it directly/);
 });
 
 test('the audited research becomes a TraceGrid Report Standard report whose every section cites its sources, and a deck of the same content', () => {
   const request = socialResearchRequestSchema.parse({ query: 'port strike', platform: 'reddit', depth: 'deep' });
   const brief = checkBrief(readBrief(ANALYSIS)).brief;
-  const supplemental = [{ id: 'S4', url: 'https://www.reddit.com/r/trucking/comments/xyz/waiting/', title: 'Still waiting at the gate', publisher: 'driver (Reddit)', date: '2026-10-15T00:00:00.000Z', excerpt: 'Still waiting at the gate', social: true, origin: 'supplemental' as const }];
-  const built = socialResearchReport({ request, brief, supplemental });
+  const collected: BriefEvidence[] = [
+    { id: 'W1', url: 'https://www.ft.com/content/rotterdam', title: 'Dockworkers hold out', publisher: 'ft.com', date: '2026-10-12T17:30:00.000Z', excerpt: 'Dockworkers hold out The dispute turns on pay.', social: false, origin: 'browser-collector' },
+    { id: 'P1', url: 'https://www.reddit.com/r/trucking/comments/xyz/waiting/', title: 'Still waiting at the gate', publisher: 'driver (Reddit)', date: '2026-10-15T00:00:00.000Z', excerpt: 'Still waiting at the gate', social: true, origin: 'signal-monitor', media: { images: ['https://cdn.example/gate.jpg'], videos: [], audio: [] } },
+  ];
+  const built = socialResearchReport({ request, brief, collected, includeMedia: true });
   assert.equal(built.report.format, 'White Paper');
-  assert.deepEqual(built.report.sections.map(section => section.title), ['Context', 'Key findings', 'Analysis', 'Supplemental social posts', 'Creative development', 'Open questions', 'Method and coverage']);
+  assert.deepEqual(built.report.sections.map(section => section.title), ['Context', 'Key findings', 'Analysis', 'Web reporting and social signals', 'Creative development', 'Open questions', 'Method and coverage']);
   assert.deepEqual([built.report.deliverableName, built.report.title, built.report.confidence?.level], ['Social Research Brief', 'port strike', 'Moderate']);
-  assert(built.report.sections.every(section => section.evidenceIds.length > 0 && section.evidenceIds.every(id => /^S[1-4]$/.test(id))));
+  assert(built.report.sections.every(section => section.evidenceIds.length > 0 && section.evidenceIds.every(id => /^(?:S[1-3]|W1|P1)$/.test(id))));
+  const agentsSection = built.report.sections[3];
+  assert.match(agentsSection.content, /\*\*Web reporting \(Browser Collector\)\*\*\n- ft\.com, 2026-10-12: Dockworkers hold out The dispute turns on pay\. \[W1\]/);
+  assert.match(agentsSection.content, /\*\*Social signals \(Signal Monitor\)\*\*\n- driver \(Reddit\), 2026-10-15: “Still waiting at the gate” \[P1\]/);
+  assert.deepEqual(agentsSection.visuals?.map(visual => [visual.type, visual.evidenceId]), [['image', 'P1']], 'media pulled by Artifact Extraction shows as an unverified image');
+  assert.match(agentsSection.visuals?.[0].caption ?? '', /^Unverified image from driver \(Reddit\), 2026-10-15/);
+  assert.equal(built.sources.find(source => source.id === 'P1')?.imageUrl, 'https://cdn.example/gate.jpg');
+  assert.equal(socialResearchReport({ request, brief, collected, includeMedia: false }).report.sections[3].visuals, undefined, 'media is shown only when asked for');
   const findings = built.report.sections[1].content;
   assert.match(findings, /\[S1\]; one outlet reports talks resumed \[S2\]/, 'the brief\'s citations become the report\'s');
   assert.match(findings, /Posts drew 12,400 likes across the sample/, 'a figure the sources carry stays');
@@ -205,58 +264,113 @@ test('the audited research becomes a TraceGrid Report Standard report whose ever
   assert.match(analysis, /\*\*Unverified:\*\* The strike will end this week\. \[S3\] Seen only in social posts; unconfirmed\./);
   assert.match(built.report.sections[4].content, /\*\*Hooks\*\*\n- Why your parcel is late/);
   assert.match(built.report.sections[5].content, /No statement from the port operator/);
-  assert.deepEqual(built.sources.map(source => [source.id, source.status]), [['S1', 'Social post · unconfirmed'], ['S2', 'Excerpt collected by the research'], ['S3', 'Social post · unconfirmed'], ['S4', 'Supplemental post · unconfirmed']]);
+  assert.deepEqual(built.sources.map(source => [source.id, source.status]), [['S1', 'Research (a7) · social post, unconfirmed'], ['S2', 'Research (a7) · excerpt, not read in full'], ['S3', 'Research (a7) · social post, unconfirmed'], ['W1', 'Browser Collector (a3) · page excerpt'], ['P1', 'Signal Monitor (a4) · social post, unconfirmed']]);
   assert.equal(built.withheld, 0);
   const rendered = renderSocialResearchReport(built, '2026-10-16T20:00:00.000Z');
   assert.match(rendered.html, /Social Research Brief/); assert.match(rendered.html, /news\.example\.org\/port-talks/); assert.match(rendered.html, /Draft · analyst review required/);
   assert(!rendered.html.includes('LocalTry'), 'the research service is never named in the report');
   // A figure the sources do not carry is withheld, not reworded.
   const invented = { ...brief, findings: [...brief.findings, { id: 'F9', section: 'Reach', text: 'The campaign raised $4 million for the union.', evidenceIds: ['S1'] }] };
-  const guarded = socialResearchReport({ request, brief: invented, supplemental: [] });
+  const guarded = socialResearchReport({ request, brief: invented, collected: [] });
   assert.equal(guarded.withheld, 1); assert(!guarded.report.sections[1].content.includes('$4 million')); assert.match(guarded.gaps[0], /withheld/);
-  assert.throws(() => socialResearchReport({ request, brief: { ...brief, evidence: [] }, supplemental: [] }), /No source to cite/);
+  assert.throws(() => socialResearchReport({ request, brief: { ...brief, evidence: [] }, collected: [] }), /No source to cite/);
+  // The research lane came back empty: the report composes from what the agents collected and says so.
+  const agentsOnly = socialResearchReport({ request, brief: readBrief(null), collected, researchGap: 'The research service could not start this research (key rejected); the report rests on what the agents collected.' });
+  assert.deepEqual(agentsOnly.report.sections.map(section => section.title), ['Context', 'Key findings', 'Analysis', 'Web reporting and social signals', 'Method and coverage']);
+  assert.match(agentsOnly.report.sections[0].content, /- Research: The research service could not start/);
+  assert.match(agentsOnly.report.sections[1].content, /ft\.com: Dockworkers hold out/); assert.match(agentsOnly.report.sections[2].content, /no research brief to assess/);
+  assert.equal(agentsOnly.report.confidence?.level, 'Low');
   // The deck carries the same sections and sources, in the template's shape.
   const deck = parseDeck(socialResearchDeck({ report: built.report, sources: built.sources, subject: 'port strike', date: '2026-10-16' }));
-  assert.deepEqual(deck.sections.map(section => section.title), ['Executive Summary', 'Context', 'Key findings', 'Analysis', 'Supplemental social posts', 'Creative development', 'Open questions', 'Method and coverage']);
-  assert.equal(deck.sources.length, 4); assert.equal(deck.subtitle, 'Social Research');
+  assert.deepEqual(deck.sections.map(section => section.title), ['Executive Summary', 'Context', 'Key findings', 'Analysis', 'Web reporting and social signals', 'Creative development', 'Open questions', 'Method and coverage']);
+  assert.equal(deck.sources.length, 5); assert.equal(deck.subtitle, 'Social Research');
+  const signals = deck.sections[4].slides[0].rows[0].cells[0].block;
+  assert(signals.type === 'bullets' && signals.items.some(item => item.cites?.includes(5)), 'W# and P# citations resolve to deck source numbers');
   const keyFindings = deck.sections[2].slides[0].rows[0].cells[0].block;
   assert(keyFindings.type === 'bullets' && keyFindings.items[0].cites?.includes(1) && keyFindings.items[0].cites?.includes(2));
   assert(evidenceCorpus({ evidence: brief.evidence }).includes('12,400'));
 });
 
-test('a run creates the job once, audits before it supplements, issues the documents, and hands back when a slot ends first', async () => {
-  const request = socialResearchRequestSchema.parse({ query: 'port strike', platform: 'reddit', briefingDeck: true });
+test('a run starts the research, audits each agent batch as it lands while the research runs, keeps everything in its checkpoint, and issues the documents', async () => {
+  const request = socialResearchRequestSchema.parse({ query: 'port strike', platform: 'reddit', briefingDeck: true, includeMedia: true });
   const order: string[] = [];
   let created = 0;
   const issuedPdf = (name: string) => ({ pdf: new Uint8Array(Buffer.from(`%PDF ${name}`)), filename: `${name}.pdf`, documentId: `TG-${name.toUpperCase().padEnd(4, 'X').slice(0, 4)}-0000-0001`, title: name, fingerprint: 'f', signed: true });
+  const web: Omit<BriefEvidence, 'id'> = { url: 'https://www.ft.com/content/rotterdam', title: 'Dockworkers hold out', publisher: 'ft.com', excerpt: 'The dispute turns on pay.', social: false, origin: 'browser-collector' };
+  const post: Omit<BriefEvidence, 'id'> = { url: 'https://www.reddit.com/r/trucking/comments/xyz/waiting/', title: 'Still waiting', publisher: 'driver (Reddit)', excerpt: 'Still waiting at the gate', social: true, origin: 'signal-monitor' };
+  const dup: Omit<BriefEvidence, 'id'> = { url: 'https://www.reddit.com/r/logistics/comments/abc/port_strike/', title: 'dup of the brief\'s S1', publisher: 'r/logistics', excerpt: 'dup', social: true, origin: 'signal-monitor' };
   const deps = {
     key: KEY,
     create: async () => { created++; order.push('create'); return { id: 'job_1', state: 'queued', analysisStatus: 'pending', analysis: null, analysisError: '' }; },
+    collect: (async (_request: unknown, options: { onBatch: (batch: AgentBatch) => Promise<void> }) => {
+      order.push('collect:start');
+      await options.onBatch({ agent: 'a4', evidence: [post, dup], calls: [], notes: ['signals note'], ms: 1 });
+      await options.onBatch({ agent: 'a3', evidence: [web], calls: [], notes: [], ms: 1 });
+      order.push('collect:end');
+    }) as never,
+    auditEvidence: (async (run: { agent: string; evidence: BriefEvidence[] }) => { order.push(`audit:${run.agent}`); return { kept: run.evidence, removed: 0, ran: true }; }) as never,
+    media: (async (evidence: BriefEvidence[]) => { order.push('media'); return { evidence: evidence.map(item => item.id === 'P1' ? { ...item, media: { images: ['https://cdn.example/gate.jpg'], videos: [], audio: [] } } : item), calls: [], notes: ['media note'], pulled: 1 }; }) as never,
     wait: async (_id: string, _key: string, options: { until: number }) => { order.push('wait'); return options.until - Date.now() < 10_000 ? null : { id: 'job_1', state: 'succeeded', analysisStatus: 'succeeded', analysis: ANALYSIS, analysisError: '' }; },
     model: async () => null,
-    audit: (async (run: { brief: unknown }) => { order.push('audit'); return { brief: checkBrief(run.brief as never).brief, ran: false, removed: { evidence: 0, claims: 0, findings: 0, creative: 0, quotes: 0, serviceText: 0 }, lowered: 0, notes: ['audit note'] }; }) as never,
-    supplement: async () => { order.push('supplement'); return { evidence: [], notes: ['supplement note'], collectedPage: null }; },
+    audit: (async (run: { brief: unknown }) => { order.push('audit:brief'); return { brief: checkBrief(run.brief as never).brief, ran: false, removed: { evidence: 0, claims: 0, findings: 0, creative: 0, quotes: 0, serviceText: 0 }, lowered: 0, notes: ['brief note'] }; }) as never,
     issue: async () => { order.push('issue'); return issuedPdf('report'); },
     issueDeck: async () => { order.push('deck'); return issuedPdf('deck'); },
   };
   const events: string[] = [];
   const kept: unknown[] = [];
-  const first = await runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps, emit: event => events.push(event.stage), waitUntil: Date.now() + 1_000, onSubmitted: async checkpoint => { kept.push(checkpoint); } });
+  const first = await runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps, emit: event => events.push(`${event.lane}:${event.stage}`), waitUntil: Date.now() + 1_000, onCheckpoint: async checkpoint => { kept.push(JSON.parse(JSON.stringify(checkpoint))); } });
   assert('pending' in first && first.pending.jobId === 'job_1', 'the slot ended first: the job is handed back');
-  assert.deepEqual(kept, [first.pending], 'the job was kept before the wait');
-  const second = await runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps, emit: event => events.push(event.stage), checkpoint: first.pending, waitUntil: Date.now() + 60_000 });
+  assert.deepEqual(order, ['create', 'collect:start', 'audit:Signal Monitor', 'audit:Browser Collector', 'collect:end', 'media', 'wait'], 'the research starts first; each agent batch is audited as it lands, before collection has finished; the wait on the research comes after');
+  assert.equal((kept[0] as { jobId: string }).jobId, 'job_1', 'the job is kept before anything else runs');
+  const agents = (kept[1] as { agents: { evidence: BriefEvidence[]; lanes: unknown } }).agents;
+  assert.deepEqual(agents.evidence.map(item => item.id), ['P1', 'P2', 'W1'], 'the audited agent evidence is kept for the next slot');
+  assert.deepEqual(agents.lanes, { browser: 1, signals: 2, media: 1 });
+  assert(events.includes('conductor:drafting') && events.indexOf('conductor:drafting') < events.indexOf('research:collecting', events.indexOf('conductor:drafting')) || events.filter(event => event === 'conductor:drafting').length >= 2, 'the working report is updated while the research still runs');
+  // The next slot: agents are not dispatched again; the brief is audited last and the final report issued.
+  order.length = 0;
+  const second = await runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps, emit: event => events.push(`${event.lane}:${event.stage}`), checkpoint: first.pending, waitUntil: Date.now() + 60_000 });
   assert(!('pending' in second));
-  assert.equal(created, 1, 'the second slot follows the job it was given');
-  assert.deepEqual(order, ['create', 'wait', 'wait', 'audit', 'supplement', 'issue', 'deck'], 'the Conductor audits before anything else is collected');
-  assert.deepEqual([...new Set(events)], ['starting', 'collecting', 'auditing', 'supplementing', 'issuing']);
-  assert.deepEqual(second.notices, ['audit note', 'supplement note']);
-  assert.deepEqual([second.summary.sources, second.summary.claims, second.report.documentId, second.deck?.documentId], [3, 3, 'TG-REPO-0000-0001', 'TG-DECK-0000-0001']);
+  assert.deepEqual(order, ['wait', 'audit:brief', 'issue', 'deck'], 'no second collection, no second job');
+  assert.equal(created, 1);
+  assert.deepEqual(second.summary.lanes, { research: 3, browser: 1, signals: 2, media: 1 });
+  assert.equal(second.summary.supplemental, 2, 'the agent post that duplicates a brief source is kept once, as the brief\'s');
+  assert.equal(second.summary.sources, 5); assert.equal(second.summary.researchCompleted, true);
+  assert.deepEqual(second.notices, ['signals note', 'media note', 'brief note']);
+  assert.deepEqual([second.report.documentId, second.deck?.documentId], ['TG-REPO-0000-0001', 'TG-DECK-0000-0001']);
   const outcome = outcomeOf(second);
-  assert.equal(outcome.report.base64, Buffer.from('%PDF report').toString('base64'));
-  const line = [...resultLine(outcome)].join('');
-  assert.deepEqual(JSON.parse(line), { type: 'result', result: outcome }, 'the streamed result line is the same JSON, PDFs included');
-  // Nothing relevant left: no report is fabricated.
-  await assert.rejects(() => runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps: { ...deps, audit: (async () => ({ brief: { ...readBrief(ANALYSIS), evidence: [] }, ran: true, removed: { evidence: 3, claims: 0, findings: 0, creative: 0, quotes: 0, serviceText: 0 }, lowered: 0, notes: [] })) as never }, checkpoint: first.pending, waitUntil: Date.now() + 60_000 }), hasFailure(502, 'provider_error'));
+  assert.deepEqual(JSON.parse([...resultLine(outcome)].join('')), { type: 'result', result: outcome }, 'the streamed result line is the same JSON, PDFs included');
+});
+
+test('owner guardrail: the run stops for want of sources only when the research and the collectors both come back empty', async () => {
+  const request = socialResearchRequestSchema.parse({ query: 'port strike', platform: 'reddit' });
+  const issued = { pdf: new Uint8Array(Buffer.from('%PDF r')), filename: 'r.pdf', documentId: 'TG-RRRR-0000-0001', title: 'r', fingerprint: 'f', signed: true };
+  const web: Omit<BriefEvidence, 'id'> = { url: 'https://www.ft.com/content/rotterdam', title: 'Dockworkers hold out', publisher: 'ft.com', excerpt: 'The dispute turns on pay.', social: false, origin: 'browser-collector' };
+  const base = {
+    key: KEY, model: async () => null, issue: async () => issued,
+    auditEvidence: (async (run: { evidence: BriefEvidence[] }) => ({ kept: run.evidence, removed: 0, ran: false })) as never,
+    audit: (async (run: { brief: unknown }) => ({ brief: run.brief, ran: false, removed: { evidence: 0, claims: 0, findings: 0, creative: 0, quotes: 0, serviceText: 0 }, lowered: 0, notes: [] })) as never,
+  };
+  const agentsFind = (async (_r: unknown, options: { onBatch: (batch: AgentBatch) => Promise<void> }) => { await options.onBatch({ agent: 'a3', evidence: [web], calls: [], notes: [], ms: 1 }); await options.onBatch({ agent: 'a4', evidence: [], calls: [], notes: [], ms: 1 }); }) as never;
+  const agentsFindNothing = (async (_r: unknown, options: { onBatch: (batch: AgentBatch) => Promise<void> }) => { await options.onBatch({ agent: 'a3', evidence: [], calls: [], notes: ['nothing'], ms: 1 }); await options.onBatch({ agent: 'a4', evidence: [], calls: [], notes: [], ms: 1 }); }) as never;
+  const run = (deps: Record<string, unknown>) => runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps: { ...base, ...deps } as never, waitUntil: Date.now() + 60_000 });
+  // 1. The research cannot start, the agents find sources: the run continues and the report says the research lane came up short.
+  const noStart = await run({ create: async () => { throw new RuntimeFailure('not_configured', 'The research service rejected TraceGrid\'s key.', 503); }, collect: agentsFind });
+  assert(!('pending' in noStart)); assert.equal(noStart.summary.researchCompleted, false); assert.equal(noStart.summary.lanes.browser, 1);
+  assert.match(noStart.notices.join(' '), /could not start this research \(The research service rejected TraceGrid's key\); the report rests on what the agents collected/);
+  // 2. The research fails while running, the agents found sources: continues.
+  const failedJob = await run({ create: async () => ({ id: 'j', state: 'queued', analysisStatus: 'pending', analysis: null, analysisError: '' }), wait: async () => { throw new RuntimeFailure('provider_error', 'The research service could not finish this research.', 502); }, collect: agentsFind });
+  assert(!('pending' in failedJob)); assert.match(failedJob.notices.join(' '), /did not finish \(The research service could not finish this research\)/);
+  // 3. The research finishes with sources, the agents find nothing: continues on the research alone.
+  const briefOnly = await run({ create: async () => ({ id: 'j', state: 'queued', analysisStatus: 'pending', analysis: null, analysisError: '' }), wait: async () => ({ id: 'j', state: 'succeeded', analysisStatus: 'succeeded', analysis: ANALYSIS, analysisError: '' }), collect: agentsFindNothing });
+  assert(!('pending' in briefOnly)); assert.deepEqual([briefOnly.summary.lanes.research > 0, briefOnly.summary.lanes.browser, briefOnly.summary.lanes.signals], [true, 0, 0]);
+  // 4. Both empty: no report is fabricated.
+  await assert.rejects(() => run({ create: async () => { throw new RuntimeFailure('not_configured', 'The research service rejected TraceGrid\'s key.', 503); }, collect: agentsFindNothing }), (error: unknown) => error instanceof RuntimeFailure && /The agents found no source either, so no report was issued/.test(error.message));
+  await assert.rejects(() => run({ create: async () => ({ id: 'j', state: 'queued', analysisStatus: 'pending', analysis: null, analysisError: '' }), wait: async () => ({ id: 'j', state: 'succeeded', analysisStatus: 'succeeded', analysis: { evidence: [] }, analysisError: '' }), collect: agentsFindNothing }), hasFailure(502, 'provider_error'));
+  // 5. The research times out past its deadline with nothing from the agents: a timeout; with agent sources: a noted gap.
+  const late = { create: async () => ({ id: 'j', state: 'queued', analysisStatus: 'pending', analysis: null, analysisError: '' }), wait: async () => null };
+  await assert.rejects(() => runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps: { ...base, ...late, collect: agentsFindNothing } as never, checkpoint: { jobId: 'j', submittedAt: 0, deadline: Date.now() - 1, agents: { evidence: [], notes: [], lanes: { browser: 0, signals: 0, media: 0 }, done: true } }, waitUntil: Date.now() + 60_000 }), hasFailure(504, 'timeout'));
+  const lateButFound = await runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps: { ...base, ...late } as never, checkpoint: { jobId: 'j', submittedAt: 0, deadline: Date.now() - 1, agents: { evidence: [{ id: 'W1', ...web }], notes: [], lanes: { browser: 1, signals: 0, media: 0 }, done: true } }, waitUntil: Date.now() + 60_000 });
+  assert(!('pending' in lateButFound)); assert.match(lateButFound.notices.join(' '), /did not finish within 35 minutes; the report rests on what the agents collected/);
 });
 
 test('Social Research encodes LocalTry only; the page carries the research panel\'s inputs, the 30-minute notice and the email and presentation add-ons', () => {
@@ -264,13 +378,14 @@ test('Social Research encodes LocalTry only; the page carries the research panel
     const source = readFileSync(path, 'utf8');
     assert(!/scrapecreators|scrape-creators|SCRAPE_CREATORS/i.test(source), `${path} does not encode Scrape Creators`);
   }
-  const supplement = readFileSync('lib/tracegrid/analyst/social-research/supplement.ts', 'utf8');
-  assert.match(supplement, /from '@\/lib\/tracegrid\/agents\/scrape-creators-search'/, 'supplemental posts come through the agents\' own search client');
+  const collectors = readFileSync('lib/tracegrid/analyst/social-research/collectors.ts', 'utf8');
+  for (const helper of ['runPublicPageInitial', 'runSignalMonitorBase', 'searchScrapeCreatorsPosts', 'callMiroMiro']) assert(collectors.includes(helper), `${helper}: the agents are dispatched through their own base helpers`);
+  assert.match(collectors, /agentId: 'a3'/); assert.match(collectors, /agentId: 'a8'/);
   const client = readFileSync('lib/tracegrid/analyst/social-research/localtry.ts', 'utf8');
   assert.match(client, /Authorization: `Bearer \$\{key\}`/); assert(!/ltr_[a-f0-9]{20,}/.test(client), 'no key value in source');
   assert.match(client, /withApiCoordination\(LOCALTRY_PROVIDER, 'create-research-job'/); assert.match(client, /withApiCoordination\(LOCALTRY_PROVIDER, 'read-research-job'/);
   const page = readFileSync('app/(analyst)/analyst/social-research/SocialResearch.tsx', 'utf8');
-  for (const text of ['MODE_LABELS[value]', 'Public post, profile, video, or page URL', 'Discovery query', 'Research depth', 'DEPTH_LABELS[value]', 'PLATFORM_LABELS[value]', 'up to 30 minutes', 'Briefing deck', 'Email the report when it is complete', 'Download presentation', '<ReportDocument source={{ pdf: result.report }}', 'RecipientsField']) assert(page.includes(text), text);
+  for (const text of ['MODE_LABELS[value]', 'Public post, profile, video, or page URL', 'Discovery query', 'Research depth', 'DEPTH_LABELS[value]', 'PLATFORM_LABELS[value]', 'up to 30 minutes', 'Include media', 'Briefing deck', 'Email the report when it is complete', 'Download presentation', '<ReportDocument source={{ pdf: result.report }}', 'RecipientsField', 'LANE_LABELS[lane]']) assert(page.includes(text), text);
   const contract = readFileSync('lib/tracegrid/analyst/social-research/contract.ts', 'utf8');
   for (const text of ["'collect-url': 'Collect URL'", "discover: 'Discover posts'", "web: 'All public web'", "x: 'X (authenticated)'", "quick: 'Quick'", "deep: 'Deep + creative briefs'"]) assert(contract.includes(text), text);
   const store = readFileSync('app/(analyst)/analyst/social-research/run-store.ts', 'utf8');

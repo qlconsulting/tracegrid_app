@@ -3,27 +3,42 @@ import { issueBriefingDeck } from '@/lib/tracegrid/briefing-deck/issue';
 import { printDocument } from '@/lib/tracegrid/deliverable-export';
 import { issueReportPdf, pdfBase64, reportIssuingProblem, type IssuedReport, type ReportDocumentInput, type ReportSurface } from '@/lib/tracegrid/report-pdf';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
-import { readBrief, type Brief } from './brief';
-import { AUDIT_MS, auditBrief, type AuditOutcome } from './conductor';
-import { POLL_MS, RESEARCH_GRACE_MS, RESEARCH_WAIT_MS, RUN_CEILING_MS, platformName, researchQuery, researchSubject, type IssuedFile, type ProgressEvent, type ProgressStage, type RunSummary, type SocialResearchOutcome, type SocialResearchRequest } from './contract';
+import { readBrief, sameAddress, type Brief, type BriefEvidence } from './brief';
+import { AGENT_NAMES, collectAgents, extractMedia, numbered, readCollectedPage, type AgentBatch, type Dependencies as CollectorDependencies } from './collectors';
+import { AUDIT_MS, BATCH_AUDIT_MS, auditBrief, auditEvidence, type AuditOutcome } from './conductor';
+import { POLL_MS, RESEARCH_GRACE_MS, RESEARCH_WAIT_MS, RUN_CEILING_MS, platformName, researchQuery, researchSubject, type IssuedFile, type Lane, type LaneCounts, type ProgressEvent, type ProgressStage, type RunSummary, type SocialResearchOutcome, type SocialResearchRequest } from './contract';
 import { socialResearchDeck } from './deck';
 import { createResearchJob, localTryKey, waitForResearch, type ResearchJob, type WaitOptions } from './localtry';
 import { appModelCredentials, loadAppModel, type AppModel } from './model';
 import { DELIVERABLE_NAME, renderSocialResearchReport, socialResearchReport } from './report';
-import { supplementBrief, type Supplement } from './supplement';
 
 /*
- * One Social Research run (owner direction, 2026-10-16): the research job, created once with TraceGrid's system key and
- * followed until its brief is ready (up to 30 minutes, deep runs the longest); the Mission Conductor's audit of what is
- * relevant to TraceGrid; supplemental public posts from TraceGrid's other tools; then the report in the TraceGrid Report
- * Standard, issued as a protected PDF, and the briefing deck when it was asked for. The run in the page streams its
- * progress; an emailed run calls the same steps from TraceGrid's servers, picking up the job it started earlier.
+ * One Social Research run (owner direction, 2026-10-16), as a continuous collection rather than a chain of waits:
+ *
+ *   research job started (a7's lane, LocalTry, up to 30 minutes) ─┐
+ *   Browser Collector (a3) ──► batch ──► Conductor audits ──► working report updated
+ *   Signal Monitor (a4)    ──► batch ──► Conductor audits ──► working report updated
+ *   Artifact Extraction (a8), when media is asked for, on the kept sources ──► working report updated
+ *   research brief ready ──► Conductor audits it ──► final report composed ──► protected PDF (and deck) issued
+ *
+ * The Mission Conductor never waits for everything to arrive before it starts: each batch is audited the moment it lands
+ * and the working report is recomposed from the audited whole, so the final step is one more recomposition, not the
+ * start of the work. A lane that fails or finds nothing is a noted gap; the run stops for want of sources only when the
+ * research and the collectors both come back empty (owner guardrail, 2026-10-16). An emailed run calls the same steps
+ * from TraceGrid's servers across scheduler slots, keeping the job and the audited agent evidence in its checkpoint.
  */
 
 export const SOCIAL_RESEARCH_SURFACE: ReportSurface = 'social-research';
-/** The research job a run started: kept by an emailed run between its scheduler slots, so the job is never started twice. */
-export type ResearchCheckpoint = { jobId: string; submittedAt: number; deadline: number };
+/** What a run keeps between an emailed run's scheduler slots: the job, and the agents' audited evidence once collected. */
+export type ResearchCheckpoint = {
+  jobId: string | null; submittedAt: number; deadline: number;
+  /** Why the research job could not be started, when it could not: the run goes on with the agents' findings. */
+  researchGap?: string;
+  agents?: { evidence: BriefEvidence[]; notes: string[]; lanes: Pick<LaneCounts, 'browser' | 'signals' | 'media'>; done: true };
+};
 export type SocialResearchResult = { report: IssuedReport; deck?: IssuedReport; summary: RunSummary; notices: string[] };
+/** How much of an agent's excerpt an emailed run keeps in its checkpoint between slots. */
+const CHECKPOINT_EXCERPT = 700, CHECKPOINT_ITEMS = 40;
 
 /** Refuses, before anything is sent, a run that could not finish: no research key, no Mission Conductor, or no way to issue its report. */
 export async function assertSocialResearchConfigured(options: { ceilingMs?: number } = {}): Promise<void> {
@@ -38,7 +53,11 @@ type Dependencies = {
   wait?: (id: string, key: string, options: WaitOptions) => Promise<ResearchJob | null>;
   model?: (signal: AbortSignal) => Promise<AppModel | null>;
   audit?: typeof auditBrief;
-  supplement?: (request: SocialResearchRequest, brief: Brief, options: { signal: AbortSignal }) => Promise<Supplement>;
+  auditEvidence?: typeof auditEvidence;
+  collect?: typeof collectAgents;
+  media?: typeof extractMedia;
+  readPage?: typeof readCollectedPage;
+  collectors?: CollectorDependencies;
   issue?: (input: ReportDocumentInput, signal: AbortSignal) => Promise<IssuedReport>;
   issueDeck?: (spec: ReturnType<typeof socialResearchDeck>, options: { surface: ReportSurface; issuedBy: string; signal: AbortSignal }) => Promise<IssuedReport>;
   key?: string;
@@ -47,10 +66,10 @@ export type RunOptions = {
   signal: AbortSignal;
   issuedBy: string;
   emit?: (event: ProgressEvent) => void;
-  /** The job a previous slot of this run started; it is followed, never started again. */
+  /** What a previous slot of this run kept; the job is followed, never started again, and audited agent evidence is reused. */
   checkpoint?: ResearchCheckpoint | null;
-  /** Called once the job exists, before any wait: an emailed run saves it here. */
-  onSubmitted?: (checkpoint: ResearchCheckpoint) => Promise<void>;
+  /** Called whenever the run has something new to keep: an emailed run saves it before it waits. */
+  onCheckpoint?: (checkpoint: ResearchCheckpoint) => Promise<void>;
   /** Stop waiting at this time and return the checkpoint (an emailed run's scheduler slot). */
   waitUntil?: number;
   pollMs?: number;
@@ -60,57 +79,134 @@ export type RunOptions = {
 };
 
 const COLLECTING = /^(?:queued|pending|accepted|created|started|running|collecting|in[_ -]?progress|processing)?$/;
+const reason = (error: unknown) => error instanceof RuntimeFailure ? error.message.replace(/\.$/, '') : 'an unexpected error';
 
 async function appModel(signal: AbortSignal): Promise<AppModel | null> {
   const credentials = appModelCredentials();
   if (!credentials) return null;
   try { return await loadAppModel(credentials, signal); } catch (error) { if (signal.aborted) throw error; return null; }
 }
+/** The agents' evidence as an emailed run keeps it between slots: bounded, excerpts cut. */
+const forCheckpoint = (evidence: readonly BriefEvidence[]): BriefEvidence[] => evidence.slice(0, CHECKPOINT_ITEMS).map(item => ({ ...item, excerpt: item.excerpt.slice(0, CHECKPOINT_EXCERPT) }));
 
 /** Runs the research to its issued report, or returns the checkpoint when `waitUntil` passes first. */
 export async function runSocialResearch(request: SocialResearchRequest, options: RunOptions): Promise<SocialResearchResult | { pending: ResearchCheckpoint }> {
   const deps = options.deps ?? {}, now = options.now ?? Date.now, started = now();
   const key = deps.key ?? localTryKey();
-  let stage: ProgressStage | '' = '';
-  const emit = (next: ProgressStage, message: string) => { if (next === stage && next !== 'starting') return; stage = next; options.emit?.({ type: 'progress', stage: next, message, elapsedMs: Math.max(0, now() - started) }); };
   const place = platformName(request.platform);
+  const emit = (stage: ProgressStage, lane: Lane, message: string) => options.emit?.({ type: 'progress', stage, lane, message, elapsedMs: Math.max(0, now() - started) });
+  const notices: string[] = [];
+  let checkpoint: ResearchCheckpoint = options.checkpoint ?? { jobId: null, submittedAt: now(), deadline: now() + RESEARCH_WAIT_MS + RESEARCH_GRACE_MS };
+  const keep = async (change: Partial<ResearchCheckpoint>) => { checkpoint = { ...checkpoint, ...change }; await options.onCheckpoint?.(checkpoint); };
 
-  let checkpoint = options.checkpoint ?? null;
-  if (!checkpoint) {
-    emit('starting', request.mode === 'collect-url' ? 'Sending the address to the research service' : `Sending the discovery query for ${place} to the research service`);
-    const job = await (deps.create ?? createResearchJob)({ query: researchQuery(request), platform: request.platform, ...(request.mode === 'discover' ? { limit: request.limit } : {}), depth: request.depth }, key, options.signal);
-    checkpoint = { jobId: job.id, submittedAt: now(), deadline: now() + RESEARCH_WAIT_MS + RESEARCH_GRACE_MS };
-    await options.onSubmitted?.(checkpoint);
-  }
-  emit('collecting', request.mode === 'collect-url' ? 'Collecting the content at the address. A research run can take up to 30 minutes.' : `Collecting public sources on ${place}. A research run can take up to 30 minutes.`);
-  const until = Math.min(checkpoint.deadline, options.waitUntil ?? checkpoint.deadline);
-  const job = await (deps.wait ?? waitForResearch)(checkpoint.jobId, key, {
-    signal: options.signal, until, pollMs: options.pollMs ?? POLL_MS, immediate: Boolean(options.checkpoint), now, pause: options.pause,
-    onStatus: current => { if (!COLLECTING.test(current.state) || /^(?:running|analyzing|processing)$/.test(current.analysisStatus)) emit('analyzing', request.depth === 'deep' ? 'The sources are collected; the research is running its follow-up searches and creative pass.' : 'The sources are collected; the research is analyzing them.'); },
-  });
-  if (!job) {
-    if (options.waitUntil !== undefined && now() < checkpoint.deadline) return { pending: checkpoint };
-    throw new RuntimeFailure('timeout', 'The research did not finish within 35 minutes, so nothing was issued. The research service may still finish it and charge for it.', 504);
+  // 1. The research job (a7's lane) is started first, so its 30 minutes overlap everything that follows. A start that fails
+  //    is a gap, not the end: the agents may still surface findings (owner guardrail).
+  if (!checkpoint.jobId && !checkpoint.researchGap) {
+    emit('starting', 'research', request.mode === 'collect-url' ? 'Sending the address to the research service' : `Sending the discovery query for ${place} to the research service`);
+    try {
+      const job = await (deps.create ?? createResearchJob)({ query: researchQuery(request), platform: request.platform, ...(request.mode === 'discover' ? { limit: request.limit } : {}), depth: request.depth }, key, options.signal);
+      await keep({ jobId: job.id, submittedAt: now(), deadline: now() + RESEARCH_WAIT_MS + RESEARCH_GRACE_MS });
+      emit('collecting', 'research', `The research is collecting ${request.mode === 'collect-url' ? 'the content at the address' : `public sources on ${place}`}. A research run can take up to 30 minutes.`);
+    } catch (error) {
+      if (options.signal.aborted) throw error;
+      await keep({ researchGap: `The research service could not start this research (${reason(error)}); the report rests on what the agents collected.` });
+      emit('collecting', 'research', 'The research service could not start; the agents go on without it.');
+    }
   }
 
-  // The Mission Conductor's review comes first: nothing else is collected or formatted until it has removed what is irrelevant.
-  const brief = readBrief(job.analysis);
-  emit('auditing', 'The Mission Conductor is reviewing the research for what bears on the inquiry');
+  // 2. The agents, together, each batch audited the moment it lands; the working report is recomposed after each.
   const model = await (deps.model ?? appModel)(options.signal);
-  const audit: AuditOutcome = await (deps.audit ?? auditBrief)({ request, brief, model, signal: options.signal, deadline: now() + AUDIT_MS + 10_000, now });
-  emit('supplementing', 'Adding supplemental public posts from TraceGrid\'s social collector');
-  const supplement = await (deps.supplement ?? supplementBrief)(request, audit.brief, { signal: options.signal });
-  if (!audit.brief.evidence.length && !supplement.evidence.length) {
-    throw new RuntimeFailure('provider_error', brief.evidence.length ? 'No public source relevant to the inquiry remained after the Mission Conductor\'s review, so no report was issued.' : 'The research returned no public source TraceGrid can cite, so no report was issued.', 502);
+  let working: BriefEvidence[] = checkpoint.agents?.evidence ?? [];
+  const lanes: LaneCounts = { research: 0, browser: checkpoint.agents?.lanes.browser ?? 0, signals: checkpoint.agents?.lanes.signals ?? 0, media: checkpoint.agents?.lanes.media ?? 0 };
+  if (checkpoint.agents) notices.push(...checkpoint.agents.notes);
+  const taken = () => new Set(working.map(item => item.id));
+  const draftLine = () => `Working report: ${working.length} ${working.length === 1 ? 'source' : 'sources'} kept so far`;
+  if (!checkpoint.agents) {
+    const agentNotes: string[] = [];
+    emit('collecting', 'browser', request.mode === 'collect-url' ? 'The Browser Collector is reading the address' : 'The Browser Collector is searching the public web');
+    emit('collecting', 'signals', 'The Signal Monitor is reading the social platforms');
+    const onBatch = async (batch: AgentBatch) => {
+      const lane: Lane = batch.agent === 'a3' ? 'browser' : 'signals';
+      agentNotes.push(...batch.notes);
+      // Nothing an agent found that the run already holds is kept twice.
+      const held = new Set(working.map(item => sameAddress(item.url)));
+      const fresh = numbered(batch.evidence.filter(item => !held.has(sameAddress(item.url))), batch.agent === 'a3' ? 'browser-collector' : 'signal-monitor', taken());
+      if (!fresh.length) { emit('auditing', lane, `${AGENT_NAMES[batch.agent]} returned nothing new to audit`); return; }
+      emit('auditing', 'conductor', `The Mission Conductor is auditing the ${AGENT_NAMES[batch.agent]}'s ${fresh.length} ${fresh.length === 1 ? 'source' : 'sources'}`);
+      const audited = await (deps.auditEvidence ?? auditEvidence)({ request, agent: AGENT_NAMES[batch.agent], evidence: fresh, model, signal: options.signal, deadline: now() + BATCH_AUDIT_MS + 10_000, now });
+      if (audited.note) agentNotes.push(audited.note);
+      working = [...working, ...audited.kept];
+      if (batch.agent === 'a3') lanes.browser += audited.kept.length; else lanes.signals += audited.kept.length;
+      emit('drafting', 'conductor', `${AGENT_NAMES[batch.agent]}: kept ${audited.kept.length} of ${fresh.length}${audited.removed ? ` (${audited.removed} set aside)` : ''} · ${draftLine()}`);
+    };
+    await (deps.collect ?? collectAgents)(request, { signal: options.signal, onBatch, deps: deps.collectors });
+    // Collect URL: when neither the research (not yet in) nor the Browser Collector returned the page, read it directly.
+    if (request.mode === 'collect-url' && !working.some(item => sameAddress(item.url) === sameAddress(request.url ?? ''))) {
+      const page = await (deps.readPage ?? readCollectedPage)(request, { signal: options.signal, deps: deps.collectors });
+      if (page.evidence) { working = [...working, ...numbered([page.evidence], 'supplemental', taken())]; lanes.signals += 1; }
+      agentNotes.push(page.note);
+    }
+    // Artifact Extraction, when asked for, on what the Conductor kept.
+    if (request.includeMedia && working.length) {
+      emit('extracting', 'extraction', 'Artifact Extraction is pulling images, video and audio from the kept sources');
+      const media = await (deps.media ?? extractMedia)(working, { signal: options.signal, deps: deps.collectors });
+      working = media.evidence; lanes.media = media.pulled;
+      agentNotes.push(...media.notes);
+    }
+    notices.push(...agentNotes);
+    await keep({ agents: { evidence: forCheckpoint(working), notes: agentNotes, lanes: { browser: lanes.browser, signals: lanes.signals, media: lanes.media }, done: true } });
+    emit('drafting', 'conductor', `${draftLine()}; waiting on the research brief${checkpoint.jobId ? ' (up to 30 minutes)' : ''}`);
   }
 
-  emit('issuing', 'Formatting the report in the TraceGrid Report Standard and issuing it');
+  // 3. The research brief, audited last. A job that fails or times out is a gap when the agents found something.
+  let brief: Brief = readBrief(null);
+  let audit: AuditOutcome | null = null;
+  let researchGap = checkpoint.researchGap;
+  let researchCompleted = false;
+  if (checkpoint.jobId && !researchGap) {
+    const until = Math.min(checkpoint.deadline, options.waitUntil ?? checkpoint.deadline);
+    let job: ResearchJob | null = null;
+    try {
+      job = await (deps.wait ?? waitForResearch)(checkpoint.jobId, key, {
+        signal: options.signal, until, pollMs: options.pollMs ?? POLL_MS, immediate: Boolean(options.checkpoint?.jobId), now, pause: options.pause,
+        onStatus: current => { if (!COLLECTING.test(current.state) || /^(?:running|analyzing|processing)$/.test(current.analysisStatus)) emit('analyzing', 'research', request.depth === 'deep' ? 'The research has its sources and is running its follow-up searches and creative pass' : 'The research has its sources and is analyzing them'); },
+      });
+    } catch (error) {
+      if (options.signal.aborted) throw error;
+      if (!working.length) throw error;
+      researchGap = `The research did not finish (${reason(error)}); the report rests on what the agents collected.`;
+    }
+    if (!job && !researchGap) {
+      if (options.waitUntil !== undefined && now() < checkpoint.deadline) return { pending: checkpoint };
+      if (!working.length) throw new RuntimeFailure('timeout', 'The research did not finish within 35 minutes and the agents found no source, so nothing was issued. The research service may still finish it and charge for it.', 504);
+      researchGap = 'The research did not finish within 35 minutes; the report rests on what the agents collected. The research service may still finish it and charge for it.';
+    }
+    if (job) {
+      researchCompleted = true;
+      brief = readBrief(job.analysis);
+      emit('auditing', 'conductor', 'The Mission Conductor is auditing the research brief for what bears on the inquiry');
+      audit = await (deps.audit ?? auditBrief)({ request, brief, model, signal: options.signal, deadline: now() + AUDIT_MS + 10_000, now });
+      brief = audit.brief;
+      notices.push(...audit.notes);
+      lanes.research = brief.evidence.length;
+      if (!brief.evidence.length && !working.length) throw new RuntimeFailure('provider_error', readBrief(job.analysis).evidence.length ? 'No public source relevant to the inquiry remained after the Mission Conductor\'s review, and the agents found none, so no report was issued.' : 'The research returned no public source TraceGrid can cite, and the agents found none, so no report was issued.', 502);
+      if (!brief.evidence.length) researchGap = readBrief(job.analysis).evidence.length ? 'The research returned sources, but none bore on the inquiry after the Mission Conductor\'s review; the report rests on what the agents collected.' : 'The research returned no public source TraceGrid can cite; the report rests on what the agents collected.';
+    }
+  } else if (!working.length) {
+    throw new RuntimeFailure('provider_error', `${researchGap ?? 'The research could not run'} The agents found no source either, so no report was issued.`.replace(/\.\s*The agents/, '. The agents'), 502);
+  }
+  if (researchGap) notices.push(researchGap);
+  // What an agent found that the brief also returned is kept once, as the brief's (its claims cite it).
+  const briefAddresses = new Set(brief.evidence.map(item => sameAddress(item.url)));
+  const collected = working.filter(item => !briefAddresses.has(sameAddress(item.url)));
+
+  // 4. The final composition and the issued documents.
+  emit('issuing', 'run', 'Composing the report in the TraceGrid Report Standard and issuing it');
   const generatedAt = new Date(now()).toISOString();
-  const built = socialResearchReport({ request, brief: audit.brief, supplemental: supplement.evidence });
+  const built = socialResearchReport({ request, brief, collected, researchGap, includeMedia: request.includeMedia });
   const rendered = renderSocialResearchReport(built, generatedAt);
   const input: ReportDocumentInput = { document: printDocument(rendered), filename: rendered.filename, documentId: rendered.documentId, title: rendered.title, subject: DELIVERABLE_NAME, issuedBy: options.issuedBy };
   const report = await (deps.issue ?? ((document, signal) => issueReportPdf(document, SOCIAL_RESEARCH_SURFACE, { signal })))(input, options.signal);
-  const notices = [...audit.notes, ...supplement.notes];
   if (built.withheld) notices.push(`${built.withheld} ${built.withheld === 1 ? 'statement was' : 'statements were'} withheld from the report because ${built.withheld === 1 ? 'it states' : 'they state'} a figure or marking the collected sources do not carry.`);
   let deck: IssuedReport | undefined;
   if (request.briefingDeck) {
@@ -119,15 +215,18 @@ export async function runSocialResearch(request: SocialResearchRequest, options:
       deck = await (deps.issueDeck ?? issueBriefingDeck)(spec, { surface: SOCIAL_RESEARCH_SURFACE, issuedBy: options.issuedBy, signal: options.signal });
     } catch (error) {
       if (options.signal.aborted) throw error;
-      notices.push(`The briefing deck could not be issued (${error instanceof RuntimeFailure ? error.message.replace(/\.$/, '') : 'an unexpected error'}); the report was.`);
+      notices.push(`The briefing deck could not be issued (${reason(error)}); the report was.`);
     }
   }
-  const evidence = audit.brief.evidence.length + supplement.evidence.length;
-  return { report, ...(deck ? { deck } : {}), notices, summary: { mode: request.mode, platform: request.platform, depth: request.depth, sources: evidence, supplemental: supplement.evidence.length, claims: audit.brief.claims.length, durationMs: Math.max(0, now() - Math.min(started, checkpoint.submittedAt)) } };
+  const sources = brief.evidence.length + collected.length;
+  return {
+    report, ...(deck ? { deck } : {}), notices: [...new Set(notices)],
+    summary: { mode: request.mode, platform: request.platform, depth: request.depth, sources, supplemental: collected.length, claims: brief.claims.length, durationMs: Math.max(0, now() - Math.min(started, checkpoint.submittedAt)), lanes, researchCompleted },
+  };
 }
 
 /** The run in the page: it waits for the research to its end. */
-export async function analyzeSocialResearch(request: SocialResearchRequest, options: Omit<RunOptions, 'waitUntil' | 'checkpoint' | 'onSubmitted'>): Promise<SocialResearchResult> {
+export async function analyzeSocialResearch(request: SocialResearchRequest, options: Omit<RunOptions, 'waitUntil' | 'checkpoint' | 'onCheckpoint'>): Promise<SocialResearchResult> {
   const result = await runSocialResearch(request, options);
   if ('pending' in result) throw new RuntimeFailure('timeout', 'The research did not finish in time, so nothing was issued.', 504);
   return result;

@@ -15,9 +15,9 @@ import { TERMINAL, type DeliveryView } from '@/lib/tracegrid/report-delivery/con
 
 export type Draft = {
   mode: ResearchMode; platform: ResearchPlatform; query: string; url: string; depth: ResearchDepth; limit: number;
-  briefingDeck: boolean; emailWhenDone: boolean; emailTo: string;
+  briefingDeck: boolean; includeMedia: boolean; emailWhenDone: boolean; emailTo: string;
 };
-export const EMPTY_DRAFT: Draft = { mode: 'discover', platform: 'web', query: '', url: '', depth: 'quick', limit: DEFAULT_LIMIT, briefingDeck: false, emailWhenDone: false, emailTo: '' };
+export const EMPTY_DRAFT: Draft = { mode: 'discover', platform: 'web', query: '', url: '', depth: 'quick', limit: DEFAULT_LIMIT, briefingDeck: false, includeMedia: false, emailWhenDone: false, emailTo: '' };
 type RunState = {
   session: string;
   draft: Draft;
@@ -82,7 +82,7 @@ export async function startRun(body: Record<string, unknown>, subject: string) {
         let event: SocialResearchEvent;
         try { event = JSON.parse(line) as SocialResearchEvent; } catch { return; }
         if (!mine()) return;
-        if (event.type === 'progress') set({ progress: state.progress.length && state.progress[state.progress.length - 1].message === event.message ? [...state.progress.slice(0, -1), event] : [...state.progress, event].slice(-12) });
+        if (event.type === 'progress') set({ progress: state.progress.length && state.progress[state.progress.length - 1].message === event.message ? [...state.progress.slice(0, -1), event] : [...state.progress, event].slice(-16) });
         else if (event.type === 'result') outcome.result = event.result;
         else if (event.type === 'error') outcome.error = event.error?.message || 'The research could not be completed.';
       };

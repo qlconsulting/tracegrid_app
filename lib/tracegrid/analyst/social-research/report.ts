@@ -1,13 +1,15 @@
 import 'server-only';
 import { renderWorkspaceBriefing, type RenderedReport, type ReportSource } from '@/lib/tracegrid/deliverable-export';
-import { validateFormattedReport, type ExpectedDeliverable, type FormattedReport } from '@/lib/tracegrid/deliverables';
-import { evidenceCorpus, type Brief, type BriefClaim, type BriefEvidence } from './brief';
+import { validateFormattedReport, type ExpectedDeliverable, type FormattedReport, type ReportVisual } from '@/lib/tracegrid/deliverables';
+import { CITE, ORIGIN_LABEL, evidenceCorpus, type Brief, type BriefClaim, type BriefEvidence } from './brief';
 import { DEPTH_LABELS, platformName, researchSubject, type SocialResearchRequest } from './contract';
 
 /*
  * The audited research in the TraceGrid Report Standard (owner direction, 2026-10-16: "The output from Local Try should be
  * formatted to the TraceGrid Governed Report standard"). Laid out as a White Paper: its essential Context, Key findings and
- * Analysis, then the supplemental posts, the creative brief a deep run adds, Open questions, and Method and coverage.
+ * Analysis, then what the Browser Collector and the Signal Monitor found, the creative brief a deep run adds, Open
+ * questions, and Method and coverage. A run whose research came back empty composes from the agents' sources instead;
+ * one whose agents found nothing composes from the research; only both empty is nothing to report.
  * Every section cites the sources it rests on. A statement the standard's integrity checks refuse (a figure or marking
  * the collected sources do not carry) is withheld and counted, never reworded into something the sources did not say.
  * The locked renderer draws the frame on the server and the run issues the result as a protected PDF; the browser never
@@ -28,11 +30,13 @@ export type Built = { report: FormattedReport; sources: ReportSource[]; gaps: st
 const clip = (value: string, max: number) => { const text = value.replace(/\s+/g, ' ').trim(); return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`; };
 /** Text the analyst typed, or a source carried, with its brackets made plain so nothing in it reads as a citation. */
 const plain = (value: string) => value.replace(/\[/g, '(').replace(/\]/g, ')');
-/** Like plain, but the report's own citations ([S1]) stay citations. */
-const keepCites = (value: string) => plain(value.replace(/\[(S\d{1,3})\]/g, '\u0001$1\u0002')).replace(/\u0001(S\d{1,3})\u0002/g, '[$1]');
+/** Like plain, but the report's own citations ([S1], [W2], [P3]) stay citations. */
+const keepCites = (value: string) => plain(value.replace(CITE, '\u0001$1\u0002')).replace(/\u0001([A-Z]{1,2}\d{1,3})\u0002/g, '[$1]');
 const cites = (ids: readonly string[]) => ids.length ? ` ${ids.map(id => `[${id}]`).join('')}` : '';
 /** A line's own citations, so its text keeps them and the section does not repeat them. */
-const inline = (text: string) => [...text.matchAll(/\[(S\d{1,3})\]/g)].map(match => match[1]);
+const inline = (text: string) => [...text.matchAll(CITE)].map(match => match[1]);
+const uncite = (text: string) => text.replace(CITE, '');
+const day = (date?: string) => date ? date.slice(0, 10) : '';
 
 function sectionPasses(section: Section, ids: ReadonlySet<string>, corpus: string): boolean {
   const any = [...ids][0];
@@ -68,34 +72,51 @@ function enforce(section: Section, ids: ReadonlySet<string>, corpus: string, ess
 const socialOnly = (claim: BriefClaim, byId: ReadonlyMap<string, BriefEvidence>) => claim.evidenceIds.length > 0 && claim.evidenceIds.every(id => byId.get(id)?.social);
 function claimLine(claim: BriefClaim, byId: ReadonlyMap<string, BriefEvidence>) {
   const quote = claim.quotes[0] ? ` — “${plain(clip(claim.quotes[0], 240))}”` : '';
-  return `- **${STATUS_LABEL[claim.status]}:** ${plain(claim.text.replace(/\[(S\d{1,3})\]/g, ''))}${quote}${cites(claim.evidenceIds)}${socialOnly(claim, byId) ? ` ${SOCIAL_ONLY}` : ''}`;
+  return `- **${STATUS_LABEL[claim.status]}:** ${plain(uncite(claim.text))}${quote}${cites(claim.evidenceIds)}${socialOnly(claim, byId) ? ` ${SOCIAL_ONLY}` : ''}`;
 }
 const confidence = (brief: Brief): FormattedReport['confidence'] => {
   const solid = brief.claims.some(claim => claim.status === 'supported' && claim.evidenceIds.some(id => !brief.evidence.find(item => item.id === id)?.social));
   return solid
     ? { level: 'Moderate', basis: 'It rests on excerpts of the cited sources, which TraceGrid did not read in full, and on claims those excerpts quote. A claim stays unconfirmed until a source outside social media confirms it.' }
-    : { level: 'Low', basis: 'It rests on social posts, or on claims the cited excerpts do not establish. A social post settles nothing on its own.' };
+    : brief.claims.length || brief.summary ? { level: 'Low', basis: 'It rests on social posts, or on claims the cited excerpts do not establish. A social post settles nothing on its own.' }
+    : { level: 'Low', basis: 'No research brief assessed the sources; what the agents collected is set out as collected, each item cited and none of it treated as established.' };
 };
 
 /**
  * The research as a TraceGrid Report Standard report, with its sources and the frame's gaps and limitations. Pure: the
  * caller renders it and issues the PDF. Throws when the research left no source to cite.
  */
-export function socialResearchReport(input: { request: SocialResearchRequest; brief: Brief; supplemental: readonly BriefEvidence[] }): Built {
+export type ReportInput = {
+  request: SocialResearchRequest;
+  /** The audited research brief; an empty brief when the research returned nothing or failed. */
+  brief: Brief;
+  /** What the agents found, audited: the Browser Collector's pages, the Signal Monitor's posts, a direct page read. */
+  collected: readonly BriefEvidence[];
+  /** Why the research lane came up short, when it did; printed in Context and Method, never invented. */
+  researchGap?: string;
+  /** Whether media the Artifact Extraction agent pulled is shown (images) and listed (video, audio). */
+  includeMedia?: boolean;
+};
+
+export function socialResearchReport(input: ReportInput): Built {
   const { request, brief } = input;
-  const evidence = [...brief.evidence, ...input.supplemental];
+  const collected = input.collected.filter(item => !brief.evidence.some(own => own.id === item.id));
+  const evidence = [...brief.evidence, ...collected];
   if (!evidence.length) throw new Error('No source to cite.');
   const ids = new Set(evidence.map(item => item.id)), byId = new Map(evidence.map(item => [item.id, item]));
-  const research = brief.evidence.map(item => item.id), supplemental = input.supplemental.map(item => item.id), all = evidence.map(item => item.id);
+  const research = brief.evidence.map(item => item.id), agents = collected.map(item => item.id), all = evidence.map(item => item.id);
+  const web = collected.filter(item => item.origin === 'browser-collector'), posts = collected.filter(item => item.origin !== 'browser-collector');
   const corpus = evidenceCorpus({ evidence });
   const subject = researchSubject(request), place = platformName(request.platform);
   const socialCount = evidence.filter(item => item.social).length;
+  const media = input.includeMedia ? evidence.filter(item => item.media && (item.media.images.length || item.media.videos.length || item.media.audio.length)) : [];
 
-  // 01 Context: what was asked and what the research collected.
+  // 01 Context: what was asked and what each lane collected.
   const context = [
     request.mode === 'discover' ? `The analyst asked for public ${place === 'the public web' ? 'web and social' : place} discussion of: “${plain(clip(request.query ?? '', 400))}”.` : `The analyst asked for the public content at ${plain(subject)} (${request.platform === 'web' ? 'a web page' : place}) and how it is received.`,
     `- Depth: ${DEPTH_LABELS[request.depth]}${request.depth === 'deep' && brief.followUps.length ? `, with ${brief.followUps.length === 1 ? 'one follow-up search' : `${brief.followUps.length} follow-up searches`}` : ''}.`,
-    `- Collected: ${research.length} public ${research.length === 1 ? 'source' : 'sources'} from the research${supplemental.length ? ` and ${supplemental.length} supplemental ${supplemental.length === 1 ? 'post' : 'posts'}` : ''}; ${socialCount === evidence.length ? 'all of them social posts' : socialCount ? `${socialCount} of them social posts` : 'none of them social posts'}.`,
+    `- Collected: ${research.length} public ${research.length === 1 ? 'source' : 'sources'} from the research${web.length ? `, ${web.length} ${web.length === 1 ? 'page' : 'pages'} from the Browser Collector` : ''}${posts.length ? `, ${posts.length} ${posts.length === 1 ? 'post' : 'posts'} from the Signal Monitor` : ''}; ${socialCount === evidence.length ? 'all of them social posts' : socialCount ? `${socialCount} of them social posts` : 'none of them social posts'}.`,
+    ...(input.researchGap ? [`- Research: ${plain(input.researchGap)}`] : []),
     ...(brief.quality.coverage ? [`- Coverage: ${plain(brief.quality.coverage)}.`.replace(/\.\.$/, '.')] : []),
   ].join('\n');
 
@@ -112,7 +133,7 @@ export function socialResearchReport(input: { request: SocialResearchRequest; br
   }
   if (!brief.summary && !brief.findings.length) {
     if (brief.claims.length) for (const claim of [...brief.claims].sort((a, b) => (b.status === 'supported' ? 1 : 0) - (a.status === 'supported' ? 1 : 0)).slice(0, 8)) findingLines.push(claimLine(claim, byId));
-    else for (const item of brief.evidence.slice(0, 8)) findingLines.push(`- ${plain(item.publisher)}: ${plain(clip(item.excerpt || item.title, 300))}${cites([item.id])}${item.social ? ` ${SOCIAL_ONLY}` : ''}`);
+    else for (const item of (brief.evidence.length ? brief.evidence : [...web, ...posts]).slice(0, 8)) findingLines.push(`- ${plain(item.publisher)}: ${plain(clip(item.excerpt || item.title, 300))}${cites([item.id])}${item.social ? ` ${SOCIAL_ONLY}` : ''}`);
   }
   if (uncited) findingLines.push('Findings without a citation summarize the research across its sources; they are not tied to one source.');
   const findingIds = [...new Set(findingLines.flatMap(inline))];
@@ -122,7 +143,7 @@ export function socialResearchReport(input: { request: SocialResearchRequest; br
   const claims = [...brief.claims].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const analysis = claims.length
     ? ['Each claim the collected sources carry, with its standing. A quoted source shows the text appears there, not that it is true; a social post settles nothing on its own.', ...claims.slice(0, 40).map(claim => claimLine(claim, byId))].join('\n')
-    : 'The research did not single out claims to assess. The key findings above rest on the sources listed.';
+    : research.length ? 'The research did not single out claims to assess. The key findings above rest on the sources listed.' : 'With no research brief to assess, no claim is given a standing; what the agents collected is set out below, each item cited, none of it treated as established.';
   const claimIds = [...new Set(claims.flatMap(claim => claim.evidenceIds))];
 
   const sections: Section[] = [
@@ -130,11 +151,15 @@ export function socialResearchReport(input: { request: SocialResearchRequest; br
     { title: 'Key findings', content: findingLines.join('\n') || 'The research returned sources but no findings of its own; see the analysis and the sources.', evidenceIds: (findingIds.length ? findingIds : research.length ? research : all).slice(0, 200) },
     { title: 'Analysis', content: analysis, evidenceIds: (claimIds.length ? claimIds : research.length ? research : all).slice(0, 200) },
   ];
-  if (supplemental.length) sections.push({
-    title: 'Supplemental social posts',
-    content: ['Public posts TraceGrid\'s social collector added after the Mission Conductor\'s review. Each shows what was said and by whom, not that it is true.', ...input.supplemental.map(item => `- ${plain(item.publisher)}${item.date ? `, ${item.date.slice(0, 10)}` : ''}: “${plain(clip(item.excerpt, 280))}”${cites([item.id])}`)].join('\n'),
-    evidenceIds: supplemental,
-  });
+  if (agents.length) {
+    const line = (item: BriefEvidence) => `- ${plain(item.publisher)}${item.date ? `, ${day(item.date)}` : ''}: ${item.social ? '“' : ''}${plain(clip(item.excerpt || item.title, 280))}${item.social ? '”' : ''}${cites([item.id])}`;
+    const lines = ['What the Browser Collector and the Signal Monitor collected for the inquiry, audited by the Mission Conductor as each batch arrived. Each item shows what a source said and who said it, not that it is true; a post settles nothing on its own.'];
+    if (web.length) lines.push('**Web reporting (Browser Collector)**', ...web.map(line));
+    if (posts.length) lines.push('**Social signals (Signal Monitor)**', ...posts.map(line));
+    if (media.length) lines.push(`${media.length} ${media.length === 1 ? 'source carries' : 'sources carry'} media the Artifact Extraction agent pulled: ${media.map(item => `${plain(item.publisher)}${cites([item.id])}${item.media!.videos.length ? ` video ${item.media!.videos.map(plain).join(' ')}` : ''}${item.media!.audio.length ? ` audio ${item.media!.audio.map(plain).join(' ')}` : ''}`).join('; ')}. Images are shown as unverified; video and audio are listed by link and were not reviewed.`);
+    const visuals: ReportVisual[] = media.filter(item => item.media!.images.length).slice(0, 6).map(item => ({ type: 'image' as const, evidenceId: item.id, caption: `Unverified image from ${plain(item.publisher)}${item.date ? `, ${day(item.date)}` : ''}. Pulled by Artifact Extraction; an image is never treated as confirmation.` }));
+    sections.push({ title: 'Web reporting and social signals', content: lines.join('\n'), evidenceIds: agents.slice(0, 200), ...(visuals.length ? { visuals } : {}) });
+  }
   if (request.depth === 'deep' && brief.creative.length && research.length) {
     const kinds = [...new Set(brief.creative.map(item => item.kind))];
     sections.push({
@@ -143,15 +168,16 @@ export function socialResearchReport(input: { request: SocialResearchRequest; br
       evidenceIds: research.slice(0, 200),
     });
   }
-  const open = [...brief.gaps.map(gap => `- ${plain(gap)}`), ...claims.filter(claim => claim.status !== 'supported').slice(0, 8).map(claim => `- Confirm or refute: ${plain(claim.text.replace(/\[(S\d{1,3})\]/g, ''))}${cites(claim.evidenceIds)}`)];
+  const open = [...brief.gaps.map(gap => `- ${plain(gap)}`), ...claims.filter(claim => claim.status !== 'supported').slice(0, 8).map(claim => `- Confirm or refute: ${plain(uncite(claim.text))}${cites(claim.evidenceIds)}`)];
   if (open.length) sections.push({ title: 'Open questions', content: open.join('\n'), evidenceIds: (claims.filter(claim => claim.status !== 'supported').flatMap(claim => claim.evidenceIds).length ? [...new Set(claims.filter(claim => claim.status !== 'supported').flatMap(claim => claim.evidenceIds))] : research.length ? research : all).slice(0, 200) });
   sections.push({
     title: 'Method and coverage',
     content: [
-      `- Collection: public ${place === 'the public web' ? 'web and social' : place} sources were collected for the inquiry${request.depth === 'deep' ? ', then up to two follow-up searches and a creative pass were run' : ''}.`,
+      `- Collection: the Research agent's lane collected public ${place === 'the public web' ? 'web and social' : place} sources for the inquiry${request.depth === 'deep' ? ', then up to two follow-up searches and a creative pass' : ''}; at the same time the Browser Collector searched the public web${request.mode === 'collect-url' ? ' and read the address' : ''} and the Signal Monitor read the social platforms${input.includeMedia ? ', and Artifact Extraction pulled media from kept sources' : ''}.`,
+      ...(input.researchGap ? [`- ${plain(input.researchGap)}`] : []),
       ...(request.depth === 'deep' && brief.followUps.length ? [`- Follow-up searches: ${brief.followUps.map(query => `“${plain(query)}”`).join('; ')}.`] : []),
       ...(request.depth === 'deep' && brief.creativeStatus === 'unavailable' ? ['- The creative pass did not finish; the brief is complete without it.'] : []),
-      '- Review: the Mission Conductor kept what bears on the inquiry and left out irrelevant or unsupported material before any supplemental posts were added.',
+      '- Review: the Mission Conductor audited each agent\'s batch as it arrived and the research brief when it was ready, kept what bears on the inquiry and left out irrelevant or unsupported material; the working report was updated after each audit.',
       '- Reading: sources are read as the excerpts the research collected, not in full. Reach and engagement figures are source-reported; missing metrics are not estimated, and followers are not treated as views.',
       ...(brief.quality.mode ? [`- Research mode: ${plain(brief.quality.mode)}.`.replace(/\.\.$/, '.')] : []),
     ].join('\n'),
@@ -169,7 +195,7 @@ export function socialResearchReport(input: { request: SocialResearchRequest; br
   const header: Partial<FormattedReport> = {
     deliverableName: DELIVERABLE_NAME, title,
     focus: request.mode === 'discover' ? `What public ${place === 'the public web' ? 'web and social' : place} sources say about the inquiry, and how far it holds up` : `What the collected ${place === 'the public web' ? 'page' : `${place} content`} says and how it is received`,
-    bottomLine: plain(clip(brief.summary.replace(/\[(S\d{1,3})\]/g, '') || brief.claims.find(claim => claim.status === 'supported')?.text || brief.findings[0]?.text || `The research collected ${evidence.length} public ${evidence.length === 1 ? 'source' : 'sources'}; the key findings and the analysis set out what they show.`, 900)),
+    bottomLine: plain(clip(uncite(brief.summary) || uncite(brief.claims.find(claim => claim.status === 'supported')?.text ?? '') || uncite(brief.findings[0]?.text ?? '') || `The run collected ${evidence.length} public ${evidence.length === 1 ? 'source' : 'sources'}${research.length ? '' : ' through the Browser Collector and the Signal Monitor; the research lane returned none'}; the key findings and the analysis set out what they show.`, 900)),
     confidence: confidence({ ...brief, evidence }),
   };
   let report: FormattedReport = { format: REPORT_FORMAT.format, ...header, sections: kept };
@@ -177,14 +203,15 @@ export function socialResearchReport(input: { request: SocialResearchRequest; br
   catch {
     // The header alone failed (a figure in the bottom line the sources do not carry): it falls back to plain wording.
     withheld++;
-    report = { ...report, bottomLine: `The research collected ${evidence.length} public ${evidence.length === 1 ? 'source' : 'sources'}; the key findings and the analysis set out what they show.` };
+    report = { ...report, bottomLine: `The run collected ${evidence.length} public ${evidence.length === 1 ? 'source' : 'sources'}; the key findings and the analysis set out what they show.` };
     validateFormattedReport(REPORT_FORMAT, report, ids, corpus);
   }
 
   const used = new Set(kept.flatMap(section => [...section.evidenceIds, ...inline(section.content)]));
   const sources: ReportSource[] = evidence.filter(item => used.has(item.id)).map(item => ({
-    id: item.id, url: item.url, publisher: item.publisher, title: item.title, ...(item.date ? { date: item.date.slice(0, 10) } : {}),
-    status: item.origin === 'supplemental' ? 'Supplemental post · unconfirmed' : item.social ? 'Social post · unconfirmed' : 'Excerpt collected by the research',
+    id: item.id, url: item.url, publisher: item.publisher, title: item.title, ...(item.date ? { date: day(item.date) } : {}),
+    status: `${ORIGIN_LABEL[item.origin]}${item.social ? ' · social post, unconfirmed' : item.origin === 'research' ? ' · excerpt, not read in full' : ' · page excerpt'}`,
+    ...(input.includeMedia && (item.media?.images[0] || item.imageUrl) ? { imageUrl: item.media?.images[0] ?? item.imageUrl } : {}),
   }));
   const gaps = [
     ...(withheld ? [`${withheld} ${withheld === 1 ? 'statement was' : 'statements were'} withheld because ${withheld === 1 ? 'it states' : 'they state'} a figure or marking the collected sources do not carry.`] : []),

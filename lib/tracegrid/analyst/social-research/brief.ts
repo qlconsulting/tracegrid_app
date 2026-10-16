@@ -12,9 +12,22 @@ export type BriefEvidence = {
   url: string; title: string; publisher: string; date?: string; excerpt: string;
   /** A post on a social platform: it settles nothing on its own. */
   social: boolean;
-  /** The research brief, or a supplemental read TraceGrid made after the audit. */
-  origin: 'research' | 'supplemental';
+  /**
+   * Who collected it: the research brief (a7's LocalTry research), the Browser Collector (a3), the Signal Monitor (a4,
+   * SocialCrawl and Scrape Creators), or a direct page read TraceGrid made for a Collect URL run the research missed.
+   */
+  origin: EvidenceOrigin;
+  /** A public image the source itself carries (a page's lead image, a post's photo). Shown only when media is asked for. */
+  imageUrl?: string;
+  /** Media the Artifact Extraction agent (a8) pulled from the source, as public links; shown or listed only when asked for. */
+  media?: { images: string[]; videos: string[]; audio: string[] };
 };
+export type EvidenceOrigin = 'research' | 'browser-collector' | 'signal-monitor' | 'supplemental';
+/** The id prefix each origin's evidence carries, so citations never collide across lanes: the brief's S#, the web's W#, posts P#. */
+export const ORIGIN_PREFIX: Record<EvidenceOrigin, string> = { research: 'S', 'browser-collector': 'W', 'signal-monitor': 'P', supplemental: 'P' };
+export const ORIGIN_LABEL: Record<EvidenceOrigin, string> = { research: 'Research (a7)', 'browser-collector': 'Browser Collector (a3)', 'signal-monitor': 'Signal Monitor (a4)', supplemental: 'Direct page read' };
+/** A citation token: one or two capitals and a number, as every lane's evidence ids are written. */
+export const CITE = /\[([A-Z]{1,2}\d{1,3})\]/g;
 export type ClaimStatus = 'supported' | 'disputed' | 'unverified';
 export type BriefClaim = { id: string; text: string; status: ClaimStatus; evidenceIds: string[]; quotes: string[] };
 export type BriefFinding = { id: string; section: string; text: string; evidenceIds: string[] };

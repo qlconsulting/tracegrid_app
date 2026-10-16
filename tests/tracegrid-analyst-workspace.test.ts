@@ -113,7 +113,10 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // encoded for Social Research feature", read after the Mission Conductor's audit; for Collect URL, only when the research
           // did not return the page ("only for this type of inquiry we can lean back to social creators"). The supplemental reads
           // go through the agents' own Scrape Creators clients and nothing else.
-          const supplementalPosts = source === 'lib/tracegrid/analyst/social-research/supplement.ts' && ['@/lib/tracegrid/agents/scrape-creators-search', '@/lib/tracegrid/agents/scrape-creators-operations'].includes(specifier);
+          // Owner direction, 2026-10-16: "ensure that the Browser Collector and Signals agent are also dispatched with Social Research
+          // inquiries"; the Extraction agent "can be called pending its functions are needed to, for example pull social images, video,
+          // audio". Social Research dispatches a3, a4 and a8 through the agents' own base helpers, and nothing else outside the tool.
+          const supplementalPosts = source === 'lib/tracegrid/analyst/social-research/collectors.ts' && ['@/lib/tracegrid/agents/public-page-initial', '@/lib/tracegrid/agents/signal-monitor-base', '@/lib/tracegrid/agents/scrape-creators-search', '@/lib/tracegrid/agents/scrape-creators-operations', '@/lib/tracegrid/agents/miromiro-extraction', '@/lib/tracegrid/provider-catalog'].includes(specifier);
           const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || placeCheck || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || briefingDeck || supplementalPosts || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
@@ -177,7 +180,7 @@ test('Sentiment Analysis scores the text and each sentence and attaches GRIDICON
 test('analyst contracts validate bounded requests', () => {
   assert.equal(translateRequestSchema.parse({ text: 'مرحبا', targetLanguage: 'en' }).sourceLanguage, 'auto');
   assert.throws(() => translateRequestSchema.parse({ text: 'hello', targetLanguage: 'english' }));
-  assert.deepEqual(socialResearchRequestSchema.parse({ query: 'port strike' }), { mode: 'discover', platform: 'web', query: 'port strike', depth: 'quick', limit: 20, briefingDeck: false });
+  assert.deepEqual(socialResearchRequestSchema.parse({ query: 'port strike' }), { mode: 'discover', platform: 'web', query: 'port strike', depth: 'quick', limit: 20, briefingDeck: false, includeMedia: false });
   assert.throws(() => socialResearchRequestSchema.parse({ query: 'p' }));
   assert.throws(() => socialResearchRequestSchema.parse({ mode: 'collect-url', url: 'http://localhost/post' }));
   assert.equal(informationDomainRequestSchema.parse(idaRequest()).timeframeDays, 30);
