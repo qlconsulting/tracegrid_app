@@ -64,7 +64,7 @@ export type EmailOutcome = {
 export type DeliveryStatus = 'queued' | 'running' | 'sending' | 'sent' | 'failed' | 'cancelled';
 export type DeliveryView = {
   id: string;
-  kind: 'information-domain' | 'entity-search';
+  kind: 'information-domain' | 'entity-search' | 'social-research';
   title: string;
   status: DeliveryStatus;
   recipients: string[];
@@ -77,6 +77,14 @@ export type DeliveryView = {
   cancelRequested?: boolean;
   document?: { documentId: string; title: string; signed: boolean; bytes: number };
   email?: EmailOutcome;
+  /** The briefing deck a run issued beside its report, and what happened to its own message to each recipient. */
+  deck?: { documentId: string; signed: boolean; bytes: number };
+  deckEmail?: EmailOutcome;
+  /**
+   * A run that waits on an outside service between scheduler slots (Social Research): when its next slot is due. Its
+   * status reads queued in between, with startedAt kept from its first slot.
+   */
+  resumeAt?: string;
   error?: string;
   /** What the run noted for its owner about how it went: shown on the page only, never in the report or the email. */
   notices?: string[];

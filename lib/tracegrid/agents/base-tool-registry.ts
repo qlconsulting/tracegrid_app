@@ -1,4 +1,4 @@
-import { SCRAPE_CREATORS_BASE_SEARCH_PATHS } from '../analyst/social-research/provider';
+import { SCRAPE_CREATORS_BASE_SEARCH_PATHS } from './scrape-creators-search';
 import { invokePublicPageBaseTool, PUBLIC_PAGE_BASE_NAMES, type PublicPageBaseName, type PublicPageJob, type InitialTransportFactory } from './public-page-initial';
 import { runSignalMonitorBase, SOCIAL_CRAWL_POST_LISTS, type SignalTransport } from './signal-monitor-base';
 import { createSafeTransport } from '../runtime/network';

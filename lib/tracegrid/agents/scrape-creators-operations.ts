@@ -4,7 +4,7 @@ import { RuntimeFailure } from '../runtime/contracts';
 /**
  * Commander-selectable Scrape Creators REST operations.
  * One shape, one call. Not imported by runSignalMonitorBase or runPublicPageInitial.
- * scrapecreators-mcp stays the third signal base provider. The five social-search paths stay in the analyst client.
+ * scrapecreators-mcp stays the third signal base provider. The five social-search paths live in scrape-creators-search.ts.
  */
 export const SCRAPE_CREATORS_ORIGIN = 'https://api.scrapecreators.com';
 
@@ -17,7 +17,7 @@ export const SCRAPE_CREATORS_ACCOUNT_PATHS = [
 
 export const SCRAPE_CREATORS_AUDIENCE_PATH = '/v1/tiktok/user/audience';
 
-/** Already implemented by lib/tracegrid/analyst/social-research/provider.ts. Not registered again here. */
+/** Already implemented by lib/tracegrid/agents/scrape-creators-search.ts. Not registered again here. */
 export const SCRAPE_CREATORS_SEARCH_PATHS = [
   '/v1/reddit/search',
   '/v1/youtube/search',
