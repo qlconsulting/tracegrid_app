@@ -87,7 +87,12 @@ test('each analyst tool is siloed: only its own code, platform access and record
             source === 'app/(analyst)/analyst/entity-search/EntitySearch.tsx' && readFileSync(source, 'utf8').includes("import { sourceIds, sourceScopeGroups } from '@/lib/tracegrid/source-governance';")
             || source === 'app/(analyst)/analyst/entity-search/run-store.ts' && readFileSync(source, 'utf8').includes("import type { sourceScopeGroups } from '@/lib/tracegrid/source-governance';")
           );
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || tool === 'sentiment' && GRIDICON.includes(specifier);
+          // Owner approval, 2026-10-15: "Go for it." Information Domain Analysis can also issue a TraceGrid briefing deck. Its
+          // composer (deck.ts) builds the deck content from the formatted report; the service issues it through the single
+          // locked briefing-deck path. The composer reads only report/spec shapes; it writes nothing and runs no mission.
+          const briefingDeck = (source === 'lib/tracegrid/analyst/information-domain/deck.ts' && ['@/lib/tracegrid/briefing-deck/spec', '@/lib/tracegrid/deliverables'].includes(specifier))
+            || (source === 'lib/tracegrid/analyst/information-domain/service.ts' && specifier === '@/lib/tracegrid/briefing-deck/issue');
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || briefingDeck || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }

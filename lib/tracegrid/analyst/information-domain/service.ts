@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { FRAMEWORK_ANALYSIS_RULES, frameworkContextForRun } from '@/lib/tracegrid/intelligence/frameworks';
-import { AREA_LIMITS, CLAIM_LIMITS, CONDUITS, DEPTH_LIMITS, OPTIONAL_FACETS, RUN_CEILING_MS, delink, hasLink, expertScope, informationDomainModelSchema, malformedEntries, publicHttps, informationDomainRequestSchema, type InformationClaim, type ConduitCall, type CountryPmesiiContext, type ExpertAgent, type InformationDomainAnalysis, type InformationDomainRequest, type InformationDomainResult, type InformationSource, type JudgmentBasis, type ProgressEvent, type ProgressStage, type RoundSummary, type RunStop, type SourceCoverage } from './contract';
+import { AREA_LIMITS, CLAIM_LIMITS, CONDUITS, DEPTH_LIMITS, OPTIONAL_FACETS, RUN_CEILING_MS, delink, hasLink, expertScope, informationDomainModelSchema, malformedEntries, publicHttps, informationDomainRequestSchema, type InformationClaim, type ConduitCall, type CountryPmesiiContext, type ExpertAgent, type InformationDomainAnalysis, type InformationDomainRequest, type InformationDomainResult, type InformationSource, type IssuedReportFile, type JudgmentBasis, type ProgressEvent, type ProgressStage, type RoundSummary, type RunStop, type SourceCoverage } from './contract';
 import { collectPublicSources, matchesSource } from './sources';
 import { collectFromConduits, conduitsFor, readPage, searchWeb, type PageRead } from './collectors';
 import { countryPmesiiContext, doctrinalReferences } from './pmesii';
@@ -17,6 +17,8 @@ import { accountOf, isPost, nameOfLink, platformOf, sightingsOf } from './social
 import type { ConfidenceLevel } from './contract';
 import { printDocument } from '@/lib/tracegrid/deliverable-export';
 import { issueReportPdf, pdfBase64, reportIssuingProblem, type IssuedReport, type ReportDocumentInput } from '@/lib/tracegrid/report-pdf';
+import { issueBriefingDeck } from '@/lib/tracegrid/briefing-deck/issue';
+import { informationDomainDeck } from './deck';
 
 export { sourceIdsIn } from './rounds';
 
@@ -713,8 +715,19 @@ export async function analyzeInformationDomain(input: InformationDomainRequest, 
       if (!(error instanceof RuntimeFailure)) throw error;
       throw new RuntimeFailure(error.code, `The analysis finished, but its report could not be issued as a protected PDF, so nothing was kept. ${error.message}`, error.status);
     }
+    // Optional briefing deck (owner approval, 2026-10-15), fully isolated: composed from the same report and sources and
+    // issued through the locked deck path. Any failure leaves the issued PDF and the run's result untouched — the deck
+    // is simply absent. CUI decks are download-only; emailed runs do not request one.
+    let deck: IssuedReportFile | undefined;
+    if (request.briefingDeck) {
+      try {
+        const spec = informationDomainDeck({ report: built.report, sources, subject: request.subject, date: collectedAt }, { images: request.includeImages });
+        const deckIssued = await issueBriefingDeck(spec, { surface: 'information-domain', issuedBy: options.issuedBy ?? 'unknown', signal });
+        deck = { base64: pdfBase64(deckIssued.pdf), filename: deckIssued.filename, documentId: deckIssued.documentId, title: deckIssued.title, signed: deckIssued.signed };
+      } catch { /* the briefing deck is optional; the protected PDF report stands on its own. */ }
+    }
     emit('done', `Done in ${plural(roundCount, 'round')}: ${stop!.detail} Report ${issued.documentId} issued as a protected PDF.`);
-    return { ...draft, report: { base64: pdfBase64(issued.pdf), filename: issued.filename, documentId: issued.documentId, title: issued.title, signed: issued.signed } };
+    return { ...draft, report: { base64: pdfBase64(issued.pdf), filename: issued.filename, documentId: issued.documentId, title: issued.title, signed: issued.signed }, ...(deck ? { deck } : {}) };
   } catch (error) {
     if (error instanceof RuntimeFailure) throw error;
     if (client?.aborted) throw stopped();

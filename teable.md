@@ -1,5 +1,9 @@
 # Teable Integration Guide
 
+## Governed report and briefing templates
+
+TraceGrid's written reports follow `docs/governance/report-standard-lock.md`, and briefing decks follow `docs/governance/briefing-deck-lock.md`. Preserve their locked templates, issuing paths, checks and approval requirements; only repository owner Quintin can approve changes as specified in those documents.
+
 ## ⚠️ Critical Rules
 
 1. **Server Actions Only**: Wrap all Teable calls in `"use server"` functions

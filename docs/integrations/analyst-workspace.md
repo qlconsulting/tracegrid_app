@@ -27,6 +27,8 @@ Entity Search requires entity type, identifier, purpose and desired output, deci
 
 Information Domain Analysis requires subject, region, country, purpose and desired output, decision supported, recipient, depth and time window. Locality and every input from Languages onward are optional. Omitted actors and audiences use discovery; omitted source preferences use open coverage. Named actors/audiences, restricted sources and email delivery still require their supporting names, source list or valid addresses. The server rejects missing or blank required inputs, including an omitted time window; the form retains its existing select defaults and 30-day window. Adding a locality specializes the expert to that locality while retaining country and region as context.
 
+Information Domain Analysis also retains the optional **Briefing deck** switch from Claude's PR #163. It defaults off and is suppressed for emailed runs. When selected for an in-page run, the service composes the deck from the issued report's content and sources, issues it through the locked briefing-deck path, and offers **Download presentation** beside the report. Deck failure leaves the issued report intact. The restored v1 composer includes written analysis, supported chart/table blocks and the source list; embedded images and country flags remain follow-ups.
+
 Verification: `tests/tracegrid-analyst-expert-tailoring.test.ts` checks required/optional semantics, every curated analytic input, the highest configured seniority tier at each report depth, generator handoff, local fallback, and account/page identity through both services. Tests use controlled substitutes and send no live generation or collection requests.
 
 ## Coverage and country context
