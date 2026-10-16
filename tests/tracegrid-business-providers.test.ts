@@ -33,12 +33,11 @@ function tool(id:string,name:string):ToolDefinition {
 const permit=()=>({signal:AbortSignal.timeout(10000),beforeDispatch:async()=>{}});
 const candidate=(remoteName:string): Pick<ToolDefinition,'remoteName'|'title'|'effect'|'approvedForHarmlessTest'|'available'>=>({remoteName,title:remoteName,effect:'unknown' as const,approvedForHarmlessTest:false,available:true});
 
-test('separate API and MCP credentials, public access, hosted transports and LocalTry OAuth stay explicit',()=>{
+test('separate API and MCP credentials, public access and hosted transports stay explicit',()=>{
   assert.equal(directProviderAuth('fuse-api')?.alias,'FUSE_AI_API_KEY');assert.equal(directProviderAuth('fuse-mcp'),undefined);
   assert.equal(directProviderAuth('connectsafely-api')?.alias,'CONNECT_SAFELY_API_KEY');assert.equal(directProviderAuth('connectsafely-mcp')?.alias,'CONNECT_SAFELY_MCP_API_KEY');
-  assert.equal(keylessProvider('valueaddvc-mcp'),true);assert.equal(directProviderAuth('localtry-mcp'),undefined);
+  assert.equal(keylessProvider('valueaddvc-mcp'),true);
   assert.equal(providerDefinition('tavily-mcp')?.endpoint,'https://mcp.tavily.com/mcp');
-  assert.deepEqual(providerDefinition('localtry-mcp')?.allowedRemoteNames,['run_social_research']);
 });
 
 test('all reviewed API schemas compile and distinguish stored reads, probes and mutations',()=>{

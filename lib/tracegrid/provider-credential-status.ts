@@ -16,7 +16,6 @@ export type ProviderCredentialStatus = {
 const RELATED_SECRETS: Partial<Record<ProviderId, readonly string[]>> = {
   'reap-mcp': ['REAP_AI_API_KEY'],
   'paperguide-mcp': ['PAPER_GUIDE_API_KEY'],
-  'localtry-mcp': ['LOCAL_TRY_API_KEY'],
   'fuse-mcp': ['FUSE_AI_API_KEY'],
   'tubeonai-mcp': ['TUBE_ON_DEVELOPER_API_KEY'],
   'blitzreels-mcp': ['BLITZREELS_API_KEY'],

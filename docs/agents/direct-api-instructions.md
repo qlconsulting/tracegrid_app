@@ -120,9 +120,11 @@ The mission commander’s relevant tools are still attempted after these base to
 
 Both are collectors. Conductor labels: Entity Discovery Agent (`a5`) and Entity Research Agent (`a7`, contract name Entity and record research). There is no roster agent named Entity Search.
 
-Entity Discovery calls LeadOcean over REST. Entity Research does not. Both call Tracetify and LocalTry. CreatorLookup is Entity Discovery only.
+Both call Tracetify. CreatorLookup is Entity Discovery only. Retired 2026-10-16 (owner decisions): LeadOcean is no longer an agent base — it is the system-embedded people/business path (`lib/tracegrid/analyst/people-business`), run by the system at intake and at the start of execution, with the record handed to the agents as context to verify; and the LocalTry MCP is retired — LocalTry is used only as the encoded Social Research API (`lib/tracegrid/analyst/social-research/localtry.ts`).
 
-## LeadOcean (`a5` only)
+## LeadOcean (`a5` only) — RETIRED as an agent base, 2026-10-16
+
+Kept for history. The owner folded this into the system-embedded people/business path; no agent calls LeadOcean. The notes below describe the former REST base.
 
 REST base `https://api.leadocean.io`. Header `x-api-key` from `LEADOCEAN_API_KEY`. Never put the key in the URL. A 403 is a missing scope (`search` or `enrich`), not an empty result. Do not invent paths. Entity Research does not use this client.
 
@@ -226,18 +228,9 @@ AppSumo 5-code plan. The balance is a one-time pool. It does not refill.
 
 `competitor-research` and `gsc-seo-optimizer` call these tools. They do not add another API.
 
-## LocalTry (`a5` and `a7`)
+## LocalTry (`a5` and `a7`) — RETIRED, 2026-10-16
 
-No REST API. The connection is the existing MCP server `localtry-mcp` at `https://mcp.localtry.com/mcp`. Auth is the saved OAuth token. Do not invent a base URL, an API key, or a REST client. The workspace comes from the token and is not a caller argument.
-
-Pre-register one tool: `run_social_research`.
-
-- `query` is required, 2–500 characters.
-- `platform` is `web`, `instagram`, `facebook`, `tiktok`, `youtube`, `reddit`, `linkedin`, `pinterest`, `bluesky`, or `x`. Default `web`. One platform per call.
-- The server saves the search in the workspace, so the call is a write and needs an approved task.
-- One call per sub-agent.
-
-Do not register the rest of the CRM catalog. That includes `create_or_update_crm_record`, `create_workflow_agent`, `request_workspace_customization`, `restore_workspace_version`, `run_workflow`, `run_localtry_command`, and the workspace read tools.
+The `localtry-mcp` MCP server is no longer registered and no agent calls LocalTry. LocalTry is used only as the encoded Social Research API, called by the system with `LOCALTRY_RESEARCH_API_KEY` (`lib/tracegrid/analyst/social-research/localtry.ts`).
 
 ## CreatorLookup (`a5` only)
 
