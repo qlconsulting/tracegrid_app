@@ -1,0 +1,268 @@
+{
+  "id": "tblGnZrYnYZ5ilsY5Sw",
+  "name": "Faroe Islands — Official Sources",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblGnZrYnYZ5ilsY5Sw\"",
+  "fields": [
+    {
+      "id": "fldha86IGJTIaZjpfcK",
+      "name": "Entity Type",
+      "dbFieldName": "Entity_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Government Portal",
+        "Cabinet Directory",
+        "Ministry or Department",
+        "Government Agency",
+        "Alliance or Organization",
+        "Organization Body",
+        "Territory Administration"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQ0SqEQqsKLuaBMQY",
+      "name": "Platform",
+      "dbFieldName": "Platform",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Website",
+        "X",
+        "Facebook",
+        "Instagram",
+        "YouTube",
+        "LinkedIn",
+        "TikTok",
+        "Telegram",
+        "WhatsApp",
+        "Threads",
+        "Bluesky",
+        "Mastodon",
+        "Flickr",
+        "Weibo",
+        "VK",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldloeBCVL1KmMQl6Kh",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGyY2xZCe2daG2AJa",
+      "name": "Official Entity Name",
+      "dbFieldName": "Official_Entity_Name",
+      "type": "singleLineText",
+      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYAqjGtmUnQCeapPS",
+      "name": "Directory Entity Name",
+      "dbFieldName": "Directory_Entity_Name",
+      "type": "singleLineText",
+      "description": "Institution name used by the source directory; retained to expose naming differences.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldlpvnP8vUUQD4Xlng",
+      "name": "Country / Organization",
+      "dbFieldName": "Country_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcXO4YBgZr8VzkyiF",
+      "name": "Entity Code",
+      "dbFieldName": "Entity_Code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0YDnOZHjmGtuPYfE",
+      "name": "Functional Category",
+      "dbFieldName": "Functional_Category",
+      "type": "singleLineText",
+      "description": "Comparison category; does not replace the institution’s official title.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzPQDIAh5cYfYQzta",
+      "name": "Verified URL",
+      "dbFieldName": "Verified_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0DlU9vcgBAjCF4GP",
+      "name": "Official Attribution URL",
+      "dbFieldName": "Official_Attribution_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJ318mc0AMI7ud1A5",
+      "name": "Attribution Evidence",
+      "dbFieldName": "Attribution_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQSJG872foX0picN1",
+      "name": "Verified At",
+      "dbFieldName": "Verified_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldElS6w3M9HrLFSxKz",
+      "name": "HTTP Status",
+      "dbFieldName": "HTTP_Status",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldy5yPkSIC14ZKAmsl",
+      "name": "Resolved URL",
+      "dbFieldName": "Resolved_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPWCdzyIgSFCrmPY5",
+      "name": "Official Page Title",
+      "dbFieldName": "Official_Page_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldU4HQR40eEnf0JvYJ",
+      "name": "Name Evidence",
+      "dbFieldName": "Name_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGiAmTUzVCZSgguYt",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiU3SqQal7muh06kR",
+      "name": "Verification Method",
+      "dbFieldName": "Verification_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official page reviewed",
+        "Official directory and page",
+        "Linked from official website"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

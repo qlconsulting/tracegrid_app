@@ -1,0 +1,258 @@
+{
+  "id": "tblBz9lKbXG3rKeSEPk",
+  "name": "Sao Tome and Principe — Doctrinal References",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblBz9lKbXG3rKeSEPk\"",
+  "fields": [
+    {
+      "id": "fldnrgyxBYxsGsprG1T",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldbz5GunhSXHCsl3Nt",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldB1CNhs1mK86oxxi0",
+      "name": "Military Doctrine",
+      "dbFieldName": "Military_Doctrine",
+      "type": "longText",
+      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwjMGu3qQ71rqtovx",
+      "name": "Foreign Affairs",
+      "dbFieldName": "Foreign_Affairs",
+      "type": "longText",
+      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHEQjMyopbEescMA4",
+      "name": "Academic Research",
+      "dbFieldName": "Academic_Research",
+      "type": "longText",
+      "description": "Academic Research references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7rVG7ZHN8VKwk5I5",
+      "name": "Intelligence",
+      "dbFieldName": "Intelligence",
+      "type": "longText",
+      "description": "Intelligence references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFGHeHDf8ibdJrcQh",
+      "name": "National Security",
+      "dbFieldName": "National_Security",
+      "type": "longText",
+      "description": "National Security references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2tOBKcAbF59WCBjK",
+      "name": "Law and Regulation",
+      "dbFieldName": "Law_and_Regulation",
+      "type": "longText",
+      "description": "Law and Regulation references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6hJRIBHyufIajtes",
+      "name": "Governance",
+      "dbFieldName": "Governance",
+      "type": "longText",
+      "description": "Governance references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4GWzGs1vHa8lOYxn",
+      "name": "Economic Policy",
+      "dbFieldName": "Economic_Policy",
+      "type": "longText",
+      "description": "Economic Policy references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtMeolvEiBOhEFtW7",
+      "name": "Infrastructure",
+      "dbFieldName": "Infrastructure",
+      "type": "longText",
+      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldaYYw60rQFzBOdair",
+      "name": "Cyber and Information",
+      "dbFieldName": "Cyber_and_Information",
+      "type": "longText",
+      "description": "Cyber and Information references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDOVIqxZALPVcdmqr",
+      "name": "Public Safety",
+      "dbFieldName": "Public_Safety",
+      "type": "longText",
+      "description": "Public Safety references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrtaTRt6pFx8PjjP9",
+      "name": "Issuing Organization",
+      "dbFieldName": "Issuing_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldaoxeIseqf17mvpXg",
+      "name": "Publication Date",
+      "dbFieldName": "Publication_Date",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld26BYR2aGIgNiLHiQ",
+      "name": "Reference URL / Source Link",
+      "dbFieldName": "Reference_URL_Source_Link",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMYEXdwsopZzDbf4s",
+      "name": "Document Hash/Version",
+      "dbFieldName": "Document_Hash_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldlKgRBzxb9hSQq2J3",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldfYR3qY9rLnIFXWi5",
+      "name": "Research Notes",
+      "dbFieldName": "Research_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHmT5J81FLf71nKOD",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

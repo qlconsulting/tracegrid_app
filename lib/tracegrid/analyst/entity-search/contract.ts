@@ -17,7 +17,7 @@ export const ENTITY_TYPES = {
   organization: 'Organization / business',
   place: 'Place',
   thing: 'Thing (object, asset, product, technology)',
-  'online-account': 'Online account',
+  'online-account': 'Social Handle',
   website: 'Website / domain',
 } as const;
 export type EntityType = keyof typeof ENTITY_TYPES;

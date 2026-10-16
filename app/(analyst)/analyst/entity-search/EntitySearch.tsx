@@ -6,10 +6,13 @@ import { ReportDocument } from '@/components/tracegrid/ReportDocument';
 import { RecipientsField, emailSummary } from '@/components/tracegrid/EmailReport';
 import { DECISION_TYPES, DEEP_FACETS, DEPTHS, ENTITY_SEARCH_RULES, ENTITY_TYPES, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, STATUS_SCOPED_TYPES, SUBJECT_STATUSES, deepLayersAllowed, entityScope, splitEntries, type EntityType, type OptionalFacet, type SubjectStatus } from '@/lib/tracegrid/analyst/entity-search/contract';
 import { EMAILED_RUN_CEILING_MS, MAX_EMAILED_PDF_BYTES, recipientsProblem, splitRecipients, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
+import { sourceIds, sourceScopeGroups } from '@/lib/tracegrid/source-governance';
 import { cancelEmailedRun, dismissEmailedRun, queueEmailedRun, startRun, stopRun, updateDraft, useFollowDeliveries, useEntitySearchRun, useOpenDeliveries, type Draft } from './run-store';
 
 const FACET_LABELS: Record<OptionalFacet, string> = { sentiment: 'Sentiment (GRIDICON)', 'decision-profile': 'Decision-making profile', influence: 'Influence exposure & susceptibility', sphere: 'Sphere of influence', recommendations: 'Recommendations' };
 const TIMEFRAMES = [[7, 'Past week'], [30, 'Past 30 days'], [90, 'Past 90 days'], [365, 'Past year']] as const;
+// The mission intake's social platforms, in the same order as its source buttons.
+const SOCIAL_SITES = [...sourceScopeGroups[0].items].sort(([left], [right]) => sourceIds.indexOf(left) - sourceIds.indexOf(right));
 const CEILING_MINUTES = Math.round(RUN_CEILING_MS / 60_000), EMAILED_MINUTES = Math.round(EMAILED_RUN_CEILING_MS / 60_000);
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const input = 'mt-2 w-full rounded-xl border border-slate-700/60 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-400/50';
@@ -23,7 +26,7 @@ const TYPE_FIELDS: Record<EntityType, { subject: string; disambiguators: string;
   organization: { subject: 'Company or organization name', disambiguators: 'Jurisdiction, sector, domain, registration no.', identifiers: 'Domains, tickers, registration numbers' },
   place: { subject: 'Place name or coordinates', disambiguators: 'Country/locality or coordinates', identifiers: 'Coordinates, place IDs' },
   thing: { subject: 'Object, asset, product or technology', disambiguators: 'Maker, model, serial or identifier', identifiers: 'Model numbers, serials, identifiers' },
-  'online-account': { subject: 'Social-profile URL', disambiguators: 'The URL plus any known operator', identifiers: 'Other handles, linked accounts' },
+  'online-account': { subject: '@handle or social-profile URL', disambiguators: 'Any known operator or other identifying context', identifiers: 'Other handles, linked accounts' },
   website: { subject: 'Website / domain (URL)', disambiguators: 'The URL plus any known operator', identifiers: 'Related domains, IPs, registrant' },
 };
 
@@ -82,6 +85,7 @@ export function EntitySearch({ session, email }: { session: string; email: strin
   const { draft, busy, progress, notice, result, deliveries } = run;
   const field = <K extends keyof Draft>(key: K) => [draft[key], (value: Draft[K]) => updateDraft({ [key]: value } as Partial<Draft>)] as const;
   const [entityType, setEntityType] = field('entityType');
+  const [socialSite, setSocialSite] = field('socialSite');
   const [subject, setSubject] = field('subject');
   const [disambiguators, setDisambiguators] = field('disambiguators');
   const [knownIdentifiers, setKnownIdentifiers] = field('knownIdentifiers');
@@ -117,11 +121,16 @@ export function EntitySearch({ session, email }: { session: string; email: strin
   useFollowDeliveries(deliveries);
   const toggle = (facet: OptionalFacet) => setFacets(facets.includes(facet) ? facets.filter(item => item !== facet) : [...facets, facet]);
   const statusScoped = STATUS_SCOPED_TYPES.includes(entityType);
-  const scope = useMemo(() => entityScope({ entityType, subject, disambiguators, locationContext }), [entityType, subject, disambiguators, locationContext]);
+  const selectedSocialSite = entityType === 'online-account' ? SOCIAL_SITES.find(([id]) => id === socialSite)?.[1] : undefined;
+  // Existing search and analyst context carry the site; keep the request contract and source restrictions intact.
+  const searchDisambiguators = [selectedSocialSite && `on ${selectedSocialSite}`, disambiguators.trim()].filter(Boolean).join('; ');
+  const scope = useMemo(() => entityScope({ entityType, subject, disambiguators: searchDisambiguators, locationContext }), [entityType, subject, searchDisambiguators, locationContext]);
   const eligibility = deepLayersAllowed(entityType, statusScoped ? subjectStatus : undefined);
   const prompts = TYPE_FIELDS[entityType];
   const missing = [
-    subject.trim().length < 2 && 'the entity name or URL',
+    subject.trim().length < 2 && 'the entity name, handle or URL',
+    entityType === 'online-account' && !selectedSocialSite && 'the social media site',
+    searchDisambiguators.length > 600 && 'shorter disambiguators (600 characters including the site)',
     purpose.trim().length < 10 && 'the purpose and desired output',
     relationshipMode === 'named' && !split(relationshipNames).length && 'the relationships of interest',
     sourceMode === 'restricted' && !split(include).length && 'the sources to use',
@@ -134,7 +143,7 @@ export function EntitySearch({ session, email }: { session: string; email: strin
     if (busy || queueing || missing.length) return;
     setQueueNotice('');
     const body = {
-      entityType, subject: subject.trim(), disambiguators: disambiguators.trim() || undefined, knownIdentifiers: split(knownIdentifiers), locationContext: locationContext.trim() || undefined,
+      entityType, subject: subject.trim(), disambiguators: searchDisambiguators || undefined, knownIdentifiers: split(knownIdentifiers), locationContext: locationContext.trim() || undefined,
       purpose: purpose.trim(), decisionType, recipient, depth, ...(statusScoped ? { subjectStatus } : {}),
       relationships: { mode: relationshipMode, names: relationshipMode === 'named' ? split(relationshipNames) : [] },
       languages: split(languages).slice(0, 6), sources: { mode: sourceMode, include: sourceMode === 'restricted' ? split(include) : [], exclude: split(exclude) },
@@ -154,25 +163,31 @@ export function EntitySearch({ session, email }: { session: string; email: strin
       <header>
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Entity Search</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-400">Resolve and profile a single subject of inquiry — a person, organization, place, thing, online account or website — from its open-source digital footprint. The analysis is issued as a protected TraceGrid PDF in the TraceGrid Report Standard.</p>
+        <p className="mt-1 max-w-3xl text-sm text-slate-400">Resolve and profile a single subject of inquiry — a person, organization, place, thing, social handle or website — from its open-source digital footprint. The analysis is issued as a protected TraceGrid PDF in the TraceGrid Report Standard.</p>
       </header>
 
       <form onSubmit={analyze} aria-label="Entity Search request" className="space-y-5 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">
-        <fieldset>
-          <legend className="text-xs font-semibold text-slate-300">Entity type</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(Object.entries(ENTITY_TYPES) as [EntityType, string][]).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={entityType === value} onClick={() => setEntityType(value)} className={`rounded-lg border px-3 py-1.5 text-xs ${entityType === value ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-slate-700 text-slate-400 hover:text-white'}`}>{label}</button>
-            ))}
-          </div>
-        </fieldset>
+        <label className="block text-xs font-semibold text-slate-300">Entity type <span className="font-normal text-slate-400">(required)</span>
+          <select name="entityType" required value={entityType} onChange={event => setEntityType(event.target.value as EntityType)} className="mt-2 block w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900/50 px-3 py-2.5 text-sm font-normal text-white outline-none focus:border-violet-400">
+            {(Object.entries(ENTITY_TYPES) as [EntityType, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
 
-        <label className="block text-xs font-semibold text-slate-300">Entity identifier
-          <input value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder={prompts.subject} className={input} />
+        {entityType === 'online-account' && (
+          <label className="block text-xs font-semibold text-slate-300">Social media site <span className="font-normal text-slate-400">(required)</span>
+            <select name="socialSite" required value={socialSite} onChange={event => setSocialSite(event.target.value as Draft['socialSite'])} className="mt-2 block w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900/50 px-3 py-2.5 text-sm font-normal text-white outline-none focus:border-violet-400">
+              <option value="" disabled>Select a social media site</option>
+              {SOCIAL_SITES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+        )}
+
+        <label className="block text-xs font-semibold text-slate-300">Entity identifier <span className="font-normal text-slate-400">(required)</span>
+          <input name="subject" required minLength={2} value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder={prompts.subject} className={input} />
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-slate-400">Disambiguators<input value={disambiguators} onChange={event => setDisambiguators(event.target.value)} maxLength={600} placeholder={prompts.disambiguators} className={input} /></label>
+          <label className="block text-xs text-slate-400">Disambiguators<input value={disambiguators} onChange={event => setDisambiguators(event.target.value)} maxLength={600 - (selectedSocialSite ? selectedSocialSite.length + 5 : 0)} placeholder={prompts.disambiguators} className={input} /></label>
           <label className="block text-xs text-slate-400">Known identifiers (optional)<input value={knownIdentifiers} onChange={event => setKnownIdentifiers(event.target.value)} placeholder={prompts.identifiers} className={input} /></label>
         </div>
         {(entityType === 'person' || entityType === 'organization' || entityType === 'place') && (

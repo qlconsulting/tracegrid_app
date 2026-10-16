@@ -18,12 +18,12 @@ export type Draft = {
   decisionType: keyof typeof DECISION_TYPES; recipient: keyof typeof RECIPIENTS; depth: keyof typeof DEPTHS;
   languages: string; actorMode: 'named' | 'discover'; actorNames: string; audienceMode: 'named' | 'discover'; audienceNames: string;
   sourceMode: 'open' | 'restricted'; include: string; exclude: string; facets: OptionalFacet[]; timeframeDays: number;
-  verifyExpertContext: boolean; includeImages: boolean; emailWhenDone: boolean; emailTo: string;
+  verifyExpertContext: boolean; includeImages: boolean; briefingDeck: boolean; emailWhenDone: boolean; emailTo: string;
 };
 export const EMPTY_DRAFT: Draft = {
   subject: '', region: '', country: '', locality: '', purpose: '', decisionType: 'situational-awareness', recipient: 'analyst', depth: 'standard',
   languages: '', actorMode: 'discover', actorNames: '', audienceMode: 'discover', audienceNames: '', sourceMode: 'open', include: '', exclude: '',
-  facets: ['recommendations'], timeframeDays: 30, verifyExpertContext: true, includeImages: false, emailWhenDone: false, emailTo: '',
+  facets: ['recommendations'], timeframeDays: 30, verifyExpertContext: true, includeImages: false, briefingDeck: false, emailWhenDone: false, emailTo: '',
 };
 type RunState = {
   session: string;

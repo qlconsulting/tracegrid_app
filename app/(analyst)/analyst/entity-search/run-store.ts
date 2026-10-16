@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { DEPTHS, DECISION_TYPES, ENTITY_TYPES, RECIPIENTS, SUBJECT_STATUSES, type EntitySearchEvent, type EntitySearchOutcome, type EntityType, type OptionalFacet, type ProgressEvent, type SubjectStatus } from '@/lib/tracegrid/analyst/entity-search/contract';
 import { TERMINAL, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
+import type { sourceScopeGroups } from '@/lib/tracegrid/source-governance';
 
 /*
  * The Entity Search page's run, kept outside the page (owner request, 2026-10-15): the analyst can open any other part
@@ -13,14 +14,14 @@ import { TERMINAL, type DeliveryView } from '@/lib/tracegrid/report-delivery/con
  */
 
 export type Draft = {
-  entityType: EntityType; subject: string; disambiguators: string; knownIdentifiers: string; locationContext: string; purpose: string;
+  entityType: EntityType; socialSite: typeof sourceScopeGroups[0]['items'][number][0] | ''; subject: string; disambiguators: string; knownIdentifiers: string; locationContext: string; purpose: string;
   decisionType: keyof typeof DECISION_TYPES; recipient: keyof typeof RECIPIENTS; depth: keyof typeof DEPTHS; subjectStatus: SubjectStatus;
   relationshipMode: 'named' | 'discover'; relationshipNames: string;
   languages: string; sourceMode: 'open' | 'restricted'; include: string; exclude: string; facets: OptionalFacet[]; timeframeDays: number;
   verifyExpertContext: boolean; includeImages: boolean; emailWhenDone: boolean; emailTo: string;
 };
 export const EMPTY_DRAFT: Draft = {
-  entityType: 'person', subject: '', disambiguators: '', knownIdentifiers: '', locationContext: '', purpose: '', decisionType: 'due-diligence', recipient: 'analyst', depth: 'standard', subjectStatus: 'public-figure',
+  entityType: 'person', socialSite: '', subject: '', disambiguators: '', knownIdentifiers: '', locationContext: '', purpose: '', decisionType: 'due-diligence', recipient: 'analyst', depth: 'standard', subjectStatus: 'public-figure',
   relationshipMode: 'discover', relationshipNames: '', languages: '', sourceMode: 'open', include: '', exclude: '',
   facets: ['decision-profile', 'influence', 'sphere', 'recommendations'], timeframeDays: 30, verifyExpertContext: true, includeImages: false, emailWhenDone: false, emailTo: '',
 };

@@ -1,0 +1,194 @@
+{
+  "id": "tbl2UkXT1dekxKTaeJw",
+  "name": "Doctrinal Multinational Index",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl2UkXT1dekxKTaeJw\"",
+  "fields": [
+    {
+      "id": "fldoRXN7x5J1u59hcEW",
+      "name": "Organization",
+      "dbFieldName": "Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldlS5znRVwTsCDSvHL",
+      "name": "Organization Code",
+      "dbFieldName": "Organization_Code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2XTOMewqdIv0Sa0c",
+      "name": "Full Name",
+      "dbFieldName": "Full_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIERjr1i24JVsz3z4",
+      "name": "Geographic Focus",
+      "dbFieldName": "Geographic_Focus",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhKilR00xUwJxs0PR",
+      "name": "Reference Table URL",
+      "dbFieldName": "Reference_Table_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldD8ScNM1nv8HKklFe",
+      "name": "Scope Notes",
+      "dbFieldName": "Scope_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldSIEV9BPtFg4wqYFv",
+      "name": "Organization Type",
+      "dbFieldName": "Organization_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Defense alliance",
+        "Defense partnership",
+        "Security forum",
+        "Intelligence partnership",
+        "Intergovernmental organization",
+        "Regional organization",
+        "Political and economic forum",
+        "Economic bloc",
+        "Trade agreement"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJuIr0Xf5sIkdiISz",
+      "name": "Collection Status",
+      "dbFieldName": "Collection_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Awaiting References",
+        "In Progress",
+        "Reviewed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5QQkMcj66UGpIdmD",
+      "name": "Official Sources URL",
+      "dbFieldName": "Official_Sources_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWXSl1k3m3AzmJll6",
+      "name": "Official Source Coverage",
+      "dbFieldName": "Official_Source_Coverage",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Research pending",
+        "Verified partial",
+        "Cabinet reconciled",
+        "No separate cabinet",
+        "Access blocked"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWbJfZXV81Wcy9ibb",
+      "name": "Verified Website Count",
+      "dbFieldName": "Verified_Website_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcj09wb1JVBNGqSg6",
+      "name": "Official Social Count",
+      "dbFieldName": "Official_Social_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfgMBRcD5BKXGFZyl",
+      "name": "Cabinet Coverage Notes",
+      "dbFieldName": "Cabinet_Coverage_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}
