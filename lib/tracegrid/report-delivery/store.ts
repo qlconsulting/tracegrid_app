@@ -39,6 +39,9 @@ export type DeliveryState = {
   id: string; kind: DeliveryView['kind']; owner: string; title: string; recipients: string[]; createdAt: string; ceilingMs: number;
   status: DeliveryStatus; attempts: number; updatedAt: string; leaseUntil?: string; claim?: string; startedAt?: string; finishedAt?: string; cancelRequested?: boolean;
   document?: DeliveryView['document']; email?: EmailOutcome; notice?: EmailOutcome; error?: string; notices?: string[];
+  deck?: DeliveryView['deck']; deckEmail?: EmailOutcome;
+  /** What a run that spans several scheduler slots keeps between them (its own shape), and when it is due again. */
+  checkpoint?: unknown; resumeAt?: string;
   /** Its slot under the daily cap: reserved when it is queued, renewed when a run starts after ten minutes held, settled when it ends. */
   usage?: UsageHold;
   /** The token of the write that made this state (update). */
@@ -138,6 +141,6 @@ export const isOpen = (state: DeliveryState) => !TERMINAL.includes(state.status)
 
 /** What the owner's page shows of a delivery: no request input, and the email outcome without other accounts' data. */
 export function deliveryView(state: DeliveryState): DeliveryView {
-  const { id, kind, title, status, recipients, createdAt, startedAt, finishedAt, ceilingMs, attempts, cancelRequested, document, email, error, notices } = state;
-  return { id, kind, title, status, recipients, createdAt, ceilingMs, attempts, ...(startedAt ? { startedAt } : {}), ...(finishedAt ? { finishedAt } : {}), ...(cancelRequested ? { cancelRequested } : {}), ...(document ? { document } : {}), ...(email ? { email } : {}), ...(error ? { error } : {}), ...(notices?.length ? { notices } : {}) };
+  const { id, kind, title, status, recipients, createdAt, startedAt, finishedAt, ceilingMs, attempts, cancelRequested, document, email, error, notices, deck, deckEmail, resumeAt } = state;
+  return { id, kind, title, status, recipients, createdAt, ceilingMs, attempts, ...(startedAt ? { startedAt } : {}), ...(finishedAt ? { finishedAt } : {}), ...(cancelRequested ? { cancelRequested } : {}), ...(document ? { document } : {}), ...(email ? { email } : {}), ...(error ? { error } : {}), ...(notices?.length ? { notices } : {}), ...(deck ? { deck } : {}), ...(deckEmail ? { deckEmail } : {}), ...(status === 'queued' && resumeAt ? { resumeAt } : {}) };
 }

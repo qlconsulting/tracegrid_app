@@ -1,17 +1,15 @@
 import 'server-only';
-import { withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
-import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
-import type { SocialPost, SocialSearch } from './contract';
+import { withApiCoordination } from '../runtime/api-call';
+import { RuntimeFailure } from '../runtime/contracts';
 
-type Platform = SocialPost['platform'];
-type ObjectValue = Record<string, unknown>;
-const object = (value: unknown): ObjectValue => value && typeof value === 'object' && !Array.isArray(value) ? value as ObjectValue : {};
-const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
-const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
-const date = (value: unknown) => {
-  const time = typeof value === 'number' ? value * (value < 1e12 ? 1000 : 1) : typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) ? Date.parse(value) : NaN;
-  return Number.isFinite(time) && time > 0 && time <= 8.64e15 ? new Date(time).toISOString() : undefined;
-};
+/*
+ * Scrape Creators keyword searches of public posts: the five named base searches the Signal Monitor (a4) runs in a
+ * mission, and the supplemental reads Social Research takes after the Mission Conductor has audited its research
+ * (owner direction, 2026-10-16: "Social Creator can be used as a supplemental MCP/API call but only local try should
+ * be encoded for Social Research feature"). Moved here from the Social Research page's former client, which no longer
+ * searches Scrape Creators itself. One first page per search, the key only in its header, every call recorded in
+ * api_jobs before it is sent.
+ */
 
 /** Named Scrape Creators base searches. The commander catalog is not part of this list. */
 export const SCRAPE_CREATORS_BASE_SEARCH_PATHS = {
@@ -21,13 +19,24 @@ export const SCRAPE_CREATORS_BASE_SEARCH_PATHS = {
   instagram: '/v2/instagram/reels/search',
   linkedin: '/v1/linkedin/search/posts',
 } as const;
-const endpoints = {
-  reddit: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.reddit, 'posts'], youtube: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.youtube, 'videos'],
-  tiktok: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.tiktok, 'search_item_list'], instagram: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.instagram, 'reels'], linkedin: [SCRAPE_CREATORS_BASE_SEARCH_PATHS.linkedin, 'posts'],
-} as const;
-export const SEARCHABLE_PLATFORMS = Object.keys(endpoints) as (keyof typeof endpoints)[];
+export type ScrapeSearchPlatform = keyof typeof SCRAPE_CREATORS_BASE_SEARCH_PATHS;
+export const SCRAPE_SEARCH_PLATFORMS = Object.keys(SCRAPE_CREATORS_BASE_SEARCH_PATHS) as ScrapeSearchPlatform[];
 
-function postUrl(value: unknown, platform: Platform) {
+/** A public post with everything needed to verify it: its source link, author, text and publication time. */
+export type ScrapedPost = { platform: ScrapeSearchPlatform; author: string; url: string; publishedAt: string; text: string; metrics?: { likes?: number; shares?: number; comments?: number; views?: number } };
+
+type ObjectValue = Record<string, unknown>;
+const object = (value: unknown): ObjectValue => value && typeof value === 'object' && !Array.isArray(value) ? value as ObjectValue : {};
+const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+const date = (value: unknown) => {
+  const time = typeof value === 'number' ? value * (value < 1e12 ? 1000 : 1) : typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) ? Date.parse(value) : NaN;
+  return Number.isFinite(time) && time > 0 && time <= 8.64e15 ? new Date(time).toISOString() : undefined;
+};
+
+const LISTS: Record<ScrapeSearchPlatform, string> = { reddit: 'posts', youtube: 'videos', tiktok: 'search_item_list', instagram: 'reels', linkedin: 'posts' };
+
+function postUrl(value: unknown, platform: ScrapeSearchPlatform) {
   try {
     const raw = text(value), url = new URL(raw), host = url.hostname.toLowerCase().replace(/^www\./, '');
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return undefined;
@@ -35,15 +44,15 @@ function postUrl(value: unknown, platform: Platform) {
       : platform === 'youtube' ? (host === 'youtube.com' && (url.pathname === '/watch' && !!url.searchParams.get('v') || /^\/shorts\/[^/]+/.test(url.pathname))) || host === 'youtu.be' && url.pathname.length > 1
       : platform === 'tiktok' ? host === 'tiktok.com' && /^\/@[^/]+\/video\/\d+/.test(url.pathname)
       : platform === 'instagram' ? host === 'instagram.com' && /^\/(reel|p)\/[^/]+/.test(url.pathname)
-      : platform === 'linkedin' ? host === 'linkedin.com' && /^\/(posts\/[^/]+|feed\/update\/[^/]+)/.test(url.pathname) : false;
+      : host === 'linkedin.com' && /^\/(posts\/[^/]+|feed\/update\/[^/]+)/.test(url.pathname);
     return valid ? raw : undefined;
   } catch { return undefined; }
 }
 
-function normalize(platform: Platform, raw: unknown): SocialPost | undefined {
+function normalize(platform: ScrapeSearchPlatform, raw: unknown): ScrapedPost | undefined {
   const item = object(platform === 'tiktok' ? object(raw).aweme_info : raw);
   let author = '', content = '', originalUrl: unknown, published: unknown;
-  let metrics: SocialPost['metrics'];
+  let metrics: ScrapedPost['metrics'];
   if (platform === 'reddit') {
     if (item.subreddit_type && item.subreddit_type !== 'public') return;
     author = text(item.author); content = [text(item.title), text(item.selftext)].filter(Boolean).join('\n\n');
@@ -66,7 +75,7 @@ function normalize(platform: Platform, raw: unknown): SocialPost | undefined {
     if (owner.is_private === true) return;
     author = text(owner.username) || text(owner.full_name); content = text(item.caption); originalUrl = item.url; published = item.taken_at;
     metrics = { likes: count(item.like_count), comments: count(item.comment_count) };
-  } else if (platform === 'linkedin') {
+  } else {
     author = text(object(item.author).name); content = text(item.description); originalUrl = item.url; published = item.datePublished;
     metrics = { likes: count(item.likeCount), comments: count(item.commentCount) };
   }
@@ -77,9 +86,12 @@ function normalize(platform: Platform, raw: unknown): SocialPost | undefined {
   return { platform, author: author.slice(0, 300), url, publishedAt, text: content.slice(0, 20_000), ...(Object.keys(knownMetrics).length ? { metrics: knownMetrics } : {}) };
 }
 
-/** Documented public search endpoints only. One first page per selected supported platform. */
-export async function searchPlatform(platform: keyof typeof endpoints, input: SocialSearch, key: string, signal: AbortSignal) {
-  const [path, field] = endpoints[platform], url = new URL(path, 'https://api.scrapecreators.com');
+/**
+ * One documented public search, first page only. `operation` names the call in api_jobs. Throws a RuntimeFailure the
+ * caller can show; the key never appears in the URL or in a message.
+ */
+export async function searchScrapeCreatorsPosts(platform: ScrapeSearchPlatform, input: { query: string; timeframeDays: number }, key: string, signal: AbortSignal, operation: string = platform): Promise<{ posts: ScrapedPost[]; omitted: number }> {
+  const url = new URL(SCRAPE_CREATORS_BASE_SEARCH_PATHS[platform], 'https://api.scrapecreators.com');
   const days = input.timeframeDays;
   url.searchParams.set('query', input.query);
   if (platform === 'reddit') {
@@ -93,7 +105,7 @@ export async function searchPlatform(platform: keyof typeof endpoints, input: So
     url.searchParams.set('date_posted', days <= 1 ? 'yesterday' : days <= 7 ? 'this-week' : days <= 30 ? 'this-month' : days <= 90 ? 'last-3-months' : days <= 180 ? 'last-6-months' : 'all-time');
   } else url.searchParams.set('date_posted', platform === 'linkedin' && days <= 1 ? 'last-day' : days <= 7 ? 'last-week' : days <= 30 ? 'last-month' : 'last-year');
   try {
-    const response = await withApiCoordination('scrapecreators', platform, () => fetch(url, { headers: { 'x-api-key': key, Accept: 'application/json' }, signal, cache: 'no-store', redirect: 'manual' }));
+    const response = await withApiCoordination('scrapecreators', operation, () => fetch(url, { headers: { 'x-api-key': key, Accept: 'application/json' }, signal, cache: 'no-store', redirect: 'manual' }), { signal });
     if (response.status === 429) throw new RuntimeFailure('task_busy', 'The public-post search service is busy. Try again shortly.', 429);
     if (response.status === 401 || response.status === 403) throw new RuntimeFailure('provider_error', 'The public-post search service rejected TraceGrid’s access. An administrator must check the key and credits.', 502);
     if (!response.ok) throw new RuntimeFailure('provider_error', 'The public-post search service could not search this platform.', 502);
@@ -110,6 +122,7 @@ export async function searchPlatform(platform: keyof typeof endpoints, input: So
       }
     } finally { await reader.cancel().catch(() => undefined); }
     const data = object(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    const field = LISTS[platform];
     if (data.success === false || !Array.isArray(data[field])) throw new Error('Unexpected response');
     const rows = (data[field] as unknown[]).slice(0, 500);
     const posts = rows.flatMap(row => { const post = normalize(platform, row); return post ? [post] : []; });

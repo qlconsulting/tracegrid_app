@@ -1,21 +1,113 @@
 import { z } from 'zod';
 
-export const SOCIAL_PLATFORMS = ['x', 'tiktok', 'instagram', 'youtube', 'reddit', 'telegram', 'facebook', 'linkedin'] as const;
+/*
+ * Social Research (owner direction, 2026-10-16). The analyst asks the way LocalTry's own Start research panel asks:
+ * Collect URL or Discover posts, a platform, a discovery query or a public URL, and Quick or Deep + creative briefs.
+ * TraceGrid sends the research to LocalTry with its system key, the Mission Conductor audits what comes back for what
+ * is relevant to TraceGrid, other tools add supplemental public posts, and the result is issued as a protected PDF in
+ * the TraceGrid Report Standard, with an optional briefing deck. Shared by the page and the server; no secrets here.
+ */
 
-/** Public ScrapeCreators search adapters, isolated from the mission runtime. */
-export const socialSearchSchema = z.object({
-  query: z.string().trim().min(2, 'Enter a topic, account or keyword of at least 2 characters.').max(300),
-  platforms: z.array(z.enum(SOCIAL_PLATFORMS)).min(1, 'Choose at least one platform.').max(SOCIAL_PLATFORMS.length),
-  timeframeDays: z.number().int().min(1).max(365).default(7),
-  limit: z.number().int().min(1).max(100).default(25),
+export const RESEARCH_MODES = ['collect-url', 'discover'] as const;
+export type ResearchMode = typeof RESEARCH_MODES[number];
+export const MODE_LABELS: Record<ResearchMode, string> = { 'collect-url': 'Collect URL', discover: 'Discover posts' };
+
+/** The platforms the research accepts, in the order its own panel lists them. */
+export const RESEARCH_PLATFORMS = ['web', 'instagram', 'facebook', 'tiktok', 'youtube', 'reddit', 'linkedin', 'pinterest', 'bluesky', 'x'] as const;
+export type ResearchPlatform = typeof RESEARCH_PLATFORMS[number];
+export const PLATFORM_LABELS: Record<ResearchPlatform, string> = {
+  web: 'All public web', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', reddit: 'Reddit',
+  linkedin: 'LinkedIn', pinterest: 'Pinterest', bluesky: 'Bluesky', x: 'X (authenticated)',
+};
+/** A platform's name in prose, without the panel's "(authenticated)" note. */
+export const platformName = (platform: ResearchPlatform) => platform === 'x' ? 'X' : platform === 'web' ? 'the public web' : PLATFORM_LABELS[platform];
+
+export const RESEARCH_DEPTHS = ['quick', 'deep'] as const;
+export type ResearchDepth = typeof RESEARCH_DEPTHS[number];
+export const DEPTH_LABELS: Record<ResearchDepth, string> = { quick: 'Quick', deep: 'Deep + creative briefs' };
+
+/** How many sources a discovery may collect (the research takes 1 to 50; it defaults to 20). */
+export const SOURCE_LIMITS = [10, 20, 30, 50] as const;
+export const DEFAULT_LIMIT = 20;
+
+/** A research run can take up to 30 minutes (owner note, 2026-10-16), deep runs the longest. */
+export const RESEARCH_WAIT_MS = 30 * 60_000;
+/** TraceGrid waits a little past that before it gives up on the research. */
+export const RESEARCH_GRACE_MS = 5 * 60_000;
+/** The run in the page: the research, then the Mission Conductor's audit, supplemental posts and the issued documents. */
+export const RUN_CEILING_MS = 40 * 60_000;
+/** How often TraceGrid asks whether the research is ready, inside the 10 to 15 seconds the service asks for. */
+export const POLL_MS = 12_000;
+
+const PRIVATE_V4 = /^(?:0|10|127|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./;
+/** A public http(s) address: no credentials, no port, a dotted host that is not local or private. Null otherwise. */
+export function publicUrl(value: string): URL | null {
+  try {
+    const url = new URL(value.trim()), host = url.hostname.toLowerCase();
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port) return null;
+    if (!host.includes('.') || host.startsWith('[') || /(?:^|\.)(?:localhost|local|internal|lan|home|arpa)$/.test(host)) return null;
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) && (PRIVATE_V4.test(`${host}.`) || PRIVATE_V4.test(host))) return null;
+    return url;
+  } catch { return null; }
+}
+
+const HOSTS: readonly [RegExp, ResearchPlatform][] = [
+  [/(?:^|\.)instagram\.com$/, 'instagram'], [/(?:^|\.)(?:facebook\.com|fb\.com|fb\.watch)$/, 'facebook'], [/(?:^|\.)tiktok\.com$/, 'tiktok'],
+  [/(?:^|\.)(?:youtube\.com|youtu\.be)$/, 'youtube'], [/(?:^|\.)(?:reddit\.com|redd\.it)$/, 'reddit'], [/(?:^|\.)(?:linkedin\.com|lnkd\.in)$/, 'linkedin'],
+  [/(?:^|\.)(?:pinterest\.[a-z.]+|pin\.it)$/, 'pinterest'], [/(?:^|\.)bsky\.app$/, 'bluesky'], [/(?:^|\.)(?:x\.com|twitter\.com)$/, 'x'],
+];
+/** The platform a collected address belongs to; any other site is the public web. */
+export function platformOfUrl(value: string): ResearchPlatform {
+  const host = publicUrl(value)?.hostname.toLowerCase() ?? '';
+  return HOSTS.find(([pattern]) => pattern.test(host))?.[1] ?? 'web';
+}
+
+const fields = z.object({
+  mode: z.enum(RESEARCH_MODES).default('discover'),
+  platform: z.enum(RESEARCH_PLATFORMS).default('web'),
+  query: z.string().trim().max(500, 'Keep the discovery query to 500 characters.').optional(),
+  url: z.string().trim().max(500, 'Keep the address to 500 characters.').optional(),
+  depth: z.enum(RESEARCH_DEPTHS).default('quick'),
+  limit: z.number().int().min(1).max(50).default(DEFAULT_LIMIT),
+  briefingDeck: z.boolean().default(false),
 }).strict();
-export type SocialSearch = z.infer<typeof socialSearchSchema>;
 
-export type SocialPost = { platform: typeof SOCIAL_PLATFORMS[number]; author: string; url: string; publishedAt?: string; text: string; metrics?: { likes?: number; shares?: number; comments?: number; views?: number } };
-export type SocialSearchResult = { posts: SocialPost[]; unavailablePlatforms: string[]; notice: string };
+/**
+ * One research request. Discover posts needs a query of 2 to 500 characters; Collect URL needs a public address, and its
+ * platform is the address's own. Parsing a parsed request again gives the same request (emailed runs re-read theirs).
+ */
+export const socialResearchRequestSchema = fields.superRefine((value, context) => {
+  if (value.mode === 'discover' && (value.query ?? '').length < 2) context.addIssue({ code: 'custom', path: ['query'], message: 'Enter a discovery query of at least 2 characters.' });
+  if (value.mode === 'collect-url' && !publicUrl(value.url ?? '')) context.addIssue({ code: 'custom', path: ['url'], message: 'Enter the public http or https address of a post, profile, video or page.' });
+}).transform(value => value.mode === 'collect-url'
+  ? { mode: value.mode, platform: platformOfUrl(value.url ?? ''), url: publicUrl(value.url ?? '')!.href, depth: value.depth, limit: value.limit, briefingDeck: value.briefingDeck }
+  : { mode: value.mode, platform: value.platform, query: value.query ?? '', depth: value.depth, limit: value.limit, briefingDeck: value.briefingDeck });
+export type SocialResearchInput = z.input<typeof socialResearchRequestSchema>;
+export type SocialResearchRequest = z.output<typeof socialResearchRequestSchema>;
 
-export const SOCIAL_RULES = [
-  'Public posts only. No private groups, direct messages, logins or account actions.',
-  'Keep each post\'s original URL and publication time so it can be verified.',
-  'Engagement counts describe reach, not accuracy.',
+/** What the research is asked: the discovery query, or the address to collect. */
+export const researchQuery = (request: SocialResearchRequest) => request.mode === 'collect-url' ? request.url ?? '' : request.query ?? '';
+/** The run's subject as the page and the report name it. */
+export function researchSubject(request: SocialResearchRequest) {
+  if (request.mode === 'discover') return (request.query ?? '').trim();
+  const url = publicUrl(request.url ?? '');
+  return url ? `${url.hostname.replace(/^www\./, '')}${url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '')}` : 'Collected address';
+}
+
+export type IssuedFile = { base64: string; filename: string; documentId: string; title: string; signed: boolean };
+/** How the run went, for the page only: never part of the report. */
+export type RunSummary = { mode: ResearchMode; platform: ResearchPlatform; depth: ResearchDepth; sources: number; supplemental: number; claims: number; durationMs: number };
+export type SocialResearchOutcome = { report: IssuedFile; deck?: IssuedFile; summary: RunSummary; notices: string[] };
+
+export const PROGRESS_STAGES = ['starting', 'collecting', 'analyzing', 'auditing', 'supplementing', 'issuing'] as const;
+export type ProgressStage = typeof PROGRESS_STAGES[number];
+export type ProgressEvent = { type: 'progress'; stage: ProgressStage; message: string; elapsedMs: number };
+export type RunError = { code: string; message: string };
+export type SocialResearchEvent = ProgressEvent | { type: 'result'; result: SocialResearchOutcome } | { type: 'error'; error: RunError };
+
+export const SOCIAL_RESEARCH_RULES = [
+  'Public sources only. No private groups, direct messages, logins or account actions.',
+  'Every statement in the report carries its sources. A quoted source shows the text appears there, not that it is true.',
+  'A social post settles nothing on its own: a claim stays unconfirmed until a source outside social media confirms it.',
+  'Engagement counts describe reach, not accuracy. Missing metrics are never estimated, and followers are not views.',
 ] as const;

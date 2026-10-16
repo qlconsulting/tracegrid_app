@@ -48,7 +48,7 @@ const CANCEL_CHECK_MS = 30_000;
  */
 const RENEW_AFTER_MS = 10 * 60_000;
 
-export const SURFACE_OF: Record<DeliveryView['kind'], ReportSurface> = { 'information-domain': 'information-domain', 'entity-search': 'entity-search' };
+export const SURFACE_OF: Record<DeliveryView['kind'], ReportSurface> = { 'information-domain': 'information-domain', 'entity-search': 'entity-search', 'social-research': 'social-research' };
 /**
  * The kinds of delivery the owner-only daily cap applies to: the Information Domain cap to Information Domain
  * Analysis, and the Entity Search cap to Entity Search — each its own daily pool (usage-limits.ts). Another kind of
@@ -56,9 +56,22 @@ export const SURFACE_OF: Record<DeliveryView['kind'], ReportSurface> = { 'inform
  */
 const CAPPED: ReadonlySet<DeliveryView['kind']> = new Set(['information-domain', 'entity-search']);
 /** Runs a delivery's work as its owner and returns the report TraceGrid issued, ready to email. */
-/** A finished run's report to email, with what the run noted for its owner's page (never part of the email). */
-export type DeliveredReport = EmailedReport & { notices?: readonly string[] };
-export type DeliveryHandler = (spec: DeliverySpec, run: { signal: AbortSignal }) => Promise<DeliveredReport>;
+/**
+ * A finished run's report to email, with what the run noted for its owner's page (never part of the email), and the
+ * briefing deck it issued beside the report, which goes to each recipient in a message of its own.
+ */
+export type DeliveredReport = EmailedReport & { notices?: readonly string[]; deck?: EmailedReport };
+/**
+ * Thrown by a handler whose work waits on an outside service longer than one scheduler slot (Social Research waits up to
+ * 30 minutes on its research): the delivery goes back in the queue with `checkpoint`, due again after `afterMs`, and its
+ * next slot picks the work up from there. It uses no attempt; the run's own deadline lives in its checkpoint.
+ */
+export class DeliveryContinues extends Error {
+  constructor(readonly checkpoint: unknown, readonly afterMs: number) { super('The run continues in a later scheduler slot.'); this.name = 'DeliveryContinues'; }
+}
+/** What a run gets: its stop signal, what an earlier slot of it kept, and a way to keep something before it goes on. */
+export type DeliveryRun = { signal: AbortSignal; checkpoint?: unknown; saveCheckpoint: (checkpoint: unknown) => Promise<void> };
+export type DeliveryHandler = (spec: DeliverySpec, run: DeliveryRun) => Promise<DeliveredReport>;
 /** The run notices a delivery keeps for its owner's page: at most a dozen, each a line. */
 const keptNotices = (notices: readonly string[] | undefined) => [...new Set((notices ?? []).map(notice => String(notice).trim().slice(0, 600)).filter(Boolean))].slice(0, 12);
 export type DeliveryHandlers = Partial<Record<DeliveryView['kind'], DeliveryHandler>>;
@@ -130,13 +143,13 @@ async function settleUsage(state: DeliveryState, deps: Dependencies) {
  * Queues a report to run on TraceGrid's servers and email when complete. `usage` is the slot the caller reserved under
  * the daily cap; it is held while the delivery waits.
  */
-export async function queueDelivery(input: { kind: DeliveryView['kind']; owner: DeliveryOwner; recipients: string[]; title: string; input: unknown; ceilingMs: number; usage?: UsageReservation }, deps: Pick<Dependencies, 'store' | 'now'> = {}): Promise<DeliveryView> {
+export async function queueDelivery(input: { kind: DeliveryView['kind']; owner: DeliveryOwner; recipients: string[]; title: string; input: unknown; ceilingMs: number; usage?: UsageReservation; messagesPerRecipient?: number }, deps: Pick<Dependencies, 'store' | 'now'> = {}): Promise<DeliveryView> {
   const store = deps.store ?? deliveryStore(), now = (deps.now ?? Date.now)();
   const open = (await store.open()).filter(isOpen);
   const mine = open.filter(state => state.owner === input.owner.id).length;
   if (mine >= OPEN_PER_ACCOUNT) throw new RuntimeFailure('task_busy', `You already have ${mine} reports running for email delivery. Wait for one to finish, then try again.`, 429);
   if (open.length >= OPEN_IN_ALL) throw new RuntimeFailure('task_busy', 'TraceGrid is running as many emailed reports as it can at the moment. Try again in a few minutes.', 429);
-  if (!await store.reserveMessages(input.owner.id, input.recipients.length, MESSAGES_PER_HOUR, now)) throw new RuntimeFailure('task_busy', 'You have sent many report emails in the last hour. Try again later.', 429);
+  if (!await store.reserveMessages(input.owner.id, input.recipients.length * Math.max(1, input.messagesPerRecipient ?? 1), MESSAGES_PER_HOUR, now)) throw new RuntimeFailure('task_busy', 'You have sent many report emails in the last hour. Try again later.', 429);
   const id = `rd_${randomBytes(16).toString('hex')}`, createdAt = iso(now);
   const spec: DeliverySpec = { id, kind: input.kind, owner: input.owner, recipients: input.recipients, title: input.title, input: input.input, createdAt, ceilingMs: input.ceilingMs };
   const state: DeliveryState = { id, kind: input.kind, owner: input.owner.id, title: input.title, recipients: input.recipients, createdAt, ceilingMs: input.ceilingMs, status: 'queued', attempts: 0, updatedAt: createdAt, ...(input.usage ? { usage: { id: input.usage.id, exempt: input.usage.exempt, at: createdAt } } : {}) };
@@ -196,7 +209,7 @@ export async function cancelDelivery(id: string, owner: string, deps: Pick<Depen
     // A cancel already asked for is not written again, so it never stands in the way of the run that is stopping.
     if (!isOpen(state) || state.status === 'sending' || state.cancelRequested) return deliveryView(state);
     if (state.status === 'queued') {
-      const cancelled = await settle(store, entry, { status: 'cancelled', error: 'Cancelled before it ran. Nothing was sent.' }, now, deps);
+      const cancelled = await settle(store, entry, { status: 'cancelled', error: state.checkpoint ? 'Cancelled while it ran. Nothing was sent.' : 'Cancelled before it ran. Nothing was sent.' }, now, deps);
       if (cancelled) return deliveryView(cancelled.value);
       continue;
     }
@@ -220,7 +233,8 @@ export async function planSweep(options: { only?: ReadonlySet<string> } = {}, de
     const stale = state.status === 'queued' && (now - Date.parse(state.createdAt) > QUEUE_LIMIT_MS || Boolean(state.cancelRequested));
     // Settling is capped, so its notices (45 seconds each at most) always end well inside the scheduler's slot.
     if (!isOpen(state) || stale || lapsed && (state.status === 'sending' || state.cancelRequested || state.attempts >= MAX_ATTEMPTS)) { if (later.length < SETTLED_PER_SWEEP) later.push(state); }
-    else if ((state.status === 'queued' || lapsed) && due.length < DRIVES_PER_SWEEP) due.push(state.id);
+    // A run waiting between slots (resumeAt) is due again only when its time comes.
+    else if ((state.status === 'queued' && !(state.resumeAt && Date.parse(state.resumeAt) > now) || lapsed) && due.length < DRIVES_PER_SWEEP) due.push(state.id);
   }
   return {
     due,
@@ -233,7 +247,7 @@ export async function planSweep(options: { only?: ReadonlySet<string> } = {}, de
           const state = entry.value;
           // Finished but not closed: the server that ended it may have stopped before it settled the slot or closed it.
           if (!isOpen(state)) { await settleUsage(state, deps); await closeQuietly(store, state, now); }
-          else if (state.cancelRequested && state.status !== 'sending') await settle(store, entry, { status: 'cancelled', error: state.status === 'queued' ? 'Cancelled before it ran. Nothing was sent.' : 'Cancelled while it ran. Nothing was sent.' }, now, deps);
+          else if (state.cancelRequested && state.status !== 'sending') await settle(store, entry, { status: 'cancelled', error: state.status === 'queued' && !state.checkpoint ? 'Cancelled before it ran. Nothing was sent.' : 'Cancelled while it ran. Nothing was sent.' }, now, deps);
           else if (state.status === 'queued') await failAndNotify(store, entry, 'TraceGrid could not start this report within two hours, so it was given up.', 'TraceGrid could not start the report in time.', deps, now);
           else if (state.status === 'sending') await settle(store, entry, { status: 'failed', error: `The report was issued${state.document ? ` (${state.document.documentId})` : ''}, but TraceGrid could not confirm that its email was sent.` }, now, deps);
           else await failAndNotify(store, entry, 'The run stopped before it finished, twice.', 'The run stopped before it finished.', deps, now);
@@ -258,7 +272,7 @@ export async function driveDelivery(id: string, handlers: DeliveryHandlers, deps
   const pause = deps.pause ?? (ms => new Promise<void>(resolve => { setTimeout(resolve, ms); }));
   const found = await store.state(id);
   if (!found) return;
-  const isDue = (state: DeliveryState) => !state.cancelRequested && (state.status === 'queued' || state.status === 'running' && Date.parse(state.leaseUntil ?? '') < clock() && state.attempts < MAX_ATTEMPTS);
+  const isDue = (state: DeliveryState) => !state.cancelRequested && (state.status === 'queued' && !(state.resumeAt && Date.parse(state.resumeAt) > clock()) || state.status === 'running' && Date.parse(state.leaseUntil ?? '') < clock() && state.attempts < MAX_ATTEMPTS);
   if (!isDue(found.value)) return;
   const spec = await store.spec(id);
   const handler = spec ? handlers[spec.kind] : undefined;
@@ -274,7 +288,7 @@ export async function driveDelivery(id: string, handlers: DeliveryHandlers, deps
   // Each claim carries its own token: the journal admits one writer per revision, and two identical claims would both pass.
   const started = clock();
   let entry: Entry;
-  try { entry = await store.update(id, found.revision, { ...found.value, status: 'running', attempts: found.value.attempts + 1, leaseUntil: iso(started + LEASE_MS), claim: randomUUID(), startedAt: iso(started), updatedAt: iso(started), error: undefined }); }
+  try { entry = await store.update(id, found.revision, { ...found.value, status: 'running', attempts: found.value.attempts + 1, leaseUntil: iso(started + LEASE_MS), claim: randomUUID(), startedAt: found.value.checkpoint !== undefined && found.value.startedAt ? found.value.startedAt : iso(started), resumeAt: undefined, updatedAt: iso(started), error: undefined }); }
   catch (error) { if (error instanceof DeliveryConflict) return; throw error; }
   /** Whether the owner has asked to cancel; the state that says so becomes the one this server writes on. */
   const cancelled = async () => {
@@ -332,12 +346,31 @@ export async function driveDelivery(id: string, handlers: DeliveryHandlers, deps
   let checking: Promise<unknown> = Promise.resolve();
   const watch = setInterval(() => { checking = cancelled().then(yes => { if (yes) stop.abort(); }); }, deps.cancelEvery ?? CANCEL_CHECK_MS);
   const stopWatching = async () => { clearInterval(watch); await checking; };
+  /** Keeps what the run needs to go on in a later slot, on the latest state: only a cancel writes while a delivery runs. */
+  const saveCheckpoint = async (checkpoint: unknown) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try { entry = await store.update(id, entry.revision, { ...entry.value, checkpoint, updatedAt: iso(clock()) }); return; }
+      catch (error) {
+        if (!(error instanceof DeliveryConflict)) throw error;
+        const fresh = await store.state(id).catch(() => null);
+        if (!fresh || fresh.value.claim !== entry.value.claim) throw error;
+        entry = fresh;
+      }
+    }
+    throw new RuntimeFailure('storage_unavailable', 'TraceGrid could not keep this run\'s progress, so it stopped.', 503);
+  };
   let report: DeliveredReport;
   try {
-    report = await withVerifiedIdentity(identity, () => handler(spec, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(spec.ceilingMs + 60_000)]) }));
+    report = await withVerifiedIdentity(identity, () => handler(spec, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(spec.ceilingMs + 60_000)]), checkpoint: entry.value.checkpoint, saveCheckpoint }));
   } catch (error) {
     await stopWatching();
     if (stop.signal.aborted || await cancelled()) return void await stopCancelled();
+    // The run waits on an outside service: back in the queue with what it kept, due again later, using no attempt.
+    if (error instanceof DeliveryContinues) {
+      try { await store.update(id, entry.revision, { ...entry.value, status: 'queued', attempts: found.value.attempts, leaseUntil: undefined, claim: undefined, checkpoint: error.checkpoint, resumeAt: iso(clock() + Math.max(0, error.afterMs)), updatedAt: iso(clock()), error: undefined }); }
+      catch (conflict) { if (!(conflict instanceof DeliveryConflict)) throw conflict; if (await cancelled()) await stopCancelled(); }
+      return;
+    }
     // No answer from a service may not happen again: one more attempt, when one is left.
     if (error instanceof RuntimeFailure && error.unanswered && entry.value.attempts < MAX_ATTEMPTS) {
       try { await store.update(id, entry.revision, { ...entry.value, status: 'queued', leaseUntil: undefined, claim: undefined, updatedAt: iso(clock()), error: reasonOf(error) }); return; }
@@ -351,8 +384,9 @@ export async function driveDelivery(id: string, handlers: DeliveryHandlers, deps
 
   // The report exists now: it is marked as being sent first, so a server that stops here never sends it twice.
   const document = { documentId: report.documentId, title: report.title, signed: report.signed, bytes: report.pdf.length };
+  const deck = report.deck ? { documentId: report.deck.documentId, signed: report.deck.signed, bytes: report.deck.pdf.length } : undefined;
   const notices = keptNotices(report.notices);
-  try { entry = await store.update(id, entry.revision, { ...entry.value, status: 'sending', title: report.title || entry.value.title, document, ...(notices.length ? { notices } : {}), updatedAt: iso(clock()) }); }
+  try { entry = await store.update(id, entry.revision, { ...entry.value, status: 'sending', title: report.title || entry.value.title, document, ...(deck ? { deck } : {}), ...(notices.length ? { notices } : {}), updatedAt: iso(clock()) }); }
   catch (error) {
     if (!(error instanceof DeliveryConflict)) throw error;
     // Only a cancel writes while a delivery runs.
@@ -367,6 +401,9 @@ export async function driveDelivery(id: string, handlers: DeliveryHandlers, deps
     const retry = await sendReport(report, email.notSent, { signal: AbortSignal.timeout(RETRY_MS) }).catch(() => null);
     if (retry && retry.status !== 'failed') email = retry;
   }
+  // The briefing deck goes in a message of its own to each recipient the report reached; it is never sent twice either.
+  let deckEmail: EmailOutcome | undefined;
+  if (report.deck && email.sent.length) deckEmail = await sendReport(report.deck, email.sent, { signal: AbortSignal.timeout(EMAIL_MS) }).catch((error): EmailOutcome => ({ status: 'failed', at: iso(clock()), sent: [], notSent: email.sent, message: reasonOf(error) }));
   const delivered = email.status === 'sent' || email.status === 'too-large';
-  await settle(store, entry, { status: delivered ? 'sent' : 'failed', email, ...(delivered ? {} : { error: email.message ?? 'The report was issued, but its email was not sent.' }) }, clock(), deps);
+  await settle(store, entry, { status: delivered ? 'sent' : 'failed', email, ...(deckEmail ? { deckEmail } : {}), ...(delivered ? {} : { error: email.message ?? 'The report was issued, but its email was not sent.' }) }, clock(), deps);
 }

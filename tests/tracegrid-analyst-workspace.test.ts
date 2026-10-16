@@ -5,10 +5,9 @@ import { test } from 'node:test';
 import { searchFactChecks } from '../lib/tracegrid/analyst/fact-checker/service';
 import { analyzeSentiment } from '../lib/tracegrid/analyst/sentiment/service';
 import { translateRequestSchema } from '../lib/tracegrid/analyst/translator/contract';
-import { socialSearchSchema } from '../lib/tracegrid/analyst/social-research/contract';
+import { socialResearchRequestSchema } from '../lib/tracegrid/analyst/social-research/contract';
 import { AREA_LIMITS, CLAIM_LIMITS, DEPTH_LIMITS, expertScope, informationDomainRequestSchema, splitEntries, type InformationDomainOutcome, type ProgressEvent } from '../lib/tracegrid/analyst/information-domain/contract';
 import { translateText } from '../lib/tracegrid/analyst/translator/service';
-import { searchSocialPosts } from '../lib/tracegrid/analyst/social-research/service';
 import { analyzeInformationDomain } from '../lib/tracegrid/analyst/information-domain/service';
 import { autoMatchText, countryPmesiiContext, doctrinalReferences, longestMatches } from '../lib/tracegrid/analyst/information-domain/pmesii';
 import { collectPublicSources, editionsFor, matchesSource } from '../lib/tracegrid/analyst/information-domain/sources';
@@ -66,7 +65,12 @@ test('each analyst tool is siloed: only its own code, platform access and record
             // Owner approval, 2026-10-15: Entity Search lays its report out with the locked renderer and shows the server's PDF.
             || (source === 'lib/tracegrid/analyst/entity-search/report.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/deliverables'].includes(specifier))
             || (source === 'lib/tracegrid/analyst/entity-search/service.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/report-pdf'].includes(specifier))
-            || (source === 'app/(analyst)/analyst/entity-search/EntitySearch.tsx' && specifier === '@/components/tracegrid/ReportDocument');
+            || (source === 'app/(analyst)/analyst/entity-search/EntitySearch.tsx' && specifier === '@/components/tracegrid/ReportDocument')
+            // Owner direction, 2026-10-16: "The output from Local Try should be formatted to the TraceGrid Governed Report standard."
+            // Social Research lays its report out with the locked renderer, issues it on the server and shows the server's PDF.
+            || (source === 'lib/tracegrid/analyst/social-research/report.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/deliverables'].includes(specifier))
+            || (source === 'lib/tracegrid/analyst/social-research/service.ts' && ['@/lib/tracegrid/deliverable-export', '@/lib/tracegrid/report-pdf'].includes(specifier))
+            || (source === 'app/(analyst)/analyst/social-research/SocialResearch.tsx' && specifier === '@/components/tracegrid/ReportDocument');
           // Owner request, 2026-10-15: every TraceGrid report can be emailed, and an Information Domain Analysis can run on
           // TraceGrid's servers and email its report when complete. The tools reach email delivery only through these modules.
           const reportDelivery = (['app/(analyst)/analyst/information-domain/InformationDomain.tsx'].includes(source) && specifier === '@/components/tracegrid/EmailReport')
@@ -75,7 +79,12 @@ test('each analyst tool is siloed: only its own code, platform access and record
             // Owner approval, 2026-10-15: Entity Search reaches email delivery through the same modules.
             || (source === 'app/(analyst)/analyst/entity-search/EntitySearch.tsx' && specifier === '@/components/tracegrid/EmailReport')
             || (['app/(analyst)/analyst/entity-search/EntitySearch.tsx', 'app/(analyst)/analyst/entity-search/run-store.ts'].includes(source) && specifier === '@/lib/tracegrid/report-delivery/contract')
-            || (source === 'lib/tracegrid/analyst/entity-search/delivery.ts' && ['@/lib/tracegrid/report-pdf', '@/lib/tracegrid/report-delivery/contract', '@/lib/tracegrid/report-delivery/email', '@/lib/tracegrid/report-delivery/runner'].includes(specifier));
+            || (source === 'lib/tracegrid/analyst/entity-search/delivery.ts' && ['@/lib/tracegrid/report-pdf', '@/lib/tracegrid/report-delivery/contract', '@/lib/tracegrid/report-delivery/email', '@/lib/tracegrid/report-delivery/runner'].includes(specifier))
+            // Owner direction, 2026-10-16: a Social Research inquiry is lost when the window closes "unless they opt to have the
+            // result emailed"; the same styled email add-on as the other tools, through the same modules.
+            || (source === 'app/(analyst)/analyst/social-research/SocialResearch.tsx' && specifier === '@/components/tracegrid/EmailReport')
+            || (['app/(analyst)/analyst/social-research/SocialResearch.tsx', 'app/(analyst)/analyst/social-research/run-store.ts'].includes(source) && specifier === '@/lib/tracegrid/report-delivery/contract')
+            || (source === 'lib/tracegrid/analyst/social-research/delivery.ts' && ['@/lib/tracegrid/report-pdf', '@/lib/tracegrid/report-delivery/contract', '@/lib/tracegrid/report-delivery/email', '@/lib/tracegrid/report-delivery/runner'].includes(specifier));
           // Owner approval, 2026-10-15: the owner-only daily cap (docs/governance/usage-limits-lock.md) is applied in the
           // Information Domain route through the runtime store; the route reaches the store for that and nothing else.
           const dailyCap = DAILY_CAP_ROUTES.includes(source) && specifier === '@/lib/tracegrid/runtime/bootstrap'
@@ -96,8 +105,16 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // composer (deck.ts) builds the deck content from the formatted report; the service issues it through the single
           // locked briefing-deck path. The composer reads only report/spec shapes; it writes nothing and runs no mission.
           const briefingDeck = (source === 'lib/tracegrid/analyst/information-domain/deck.ts' && ['@/lib/tracegrid/briefing-deck/spec', '@/lib/tracegrid/deliverables'].includes(specifier))
-            || (source === 'lib/tracegrid/analyst/information-domain/service.ts' && specifier === '@/lib/tracegrid/briefing-deck/issue');
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || placeCheck || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || briefingDeck || tool === 'sentiment' && GRIDICON.includes(specifier);
+            || (source === 'lib/tracegrid/analyst/information-domain/service.ts' && specifier === '@/lib/tracegrid/briefing-deck/issue')
+            // Owner direction, 2026-10-16: Social Research offers the same optional presentation, composed and issued the same way.
+            || (source === 'lib/tracegrid/analyst/social-research/deck.ts' && ['@/lib/tracegrid/briefing-deck/spec', '@/lib/tracegrid/deliverables'].includes(specifier))
+            || (source === 'lib/tracegrid/analyst/social-research/service.ts' && specifier === '@/lib/tracegrid/briefing-deck/issue');
+          // Owner direction, 2026-10-16: "Social Creator can be used as a supplemental MCP/API call but only local try should be
+          // encoded for Social Research feature", read after the Mission Conductor's audit; for Collect URL, only when the research
+          // did not return the page ("only for this type of inquiry we can lean back to social creators"). The supplemental reads
+          // go through the agents' own Scrape Creators clients and nothing else.
+          const supplementalPosts = source === 'lib/tracegrid/analyst/social-research/supplement.ts' && ['@/lib/tracegrid/agents/scrape-creators-search', '@/lib/tracegrid/agents/scrape-creators-operations'].includes(specifier);
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || placeCheck || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || briefingDeck || supplementalPosts || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }
@@ -160,8 +177,9 @@ test('Sentiment Analysis scores the text and each sentence and attaches GRIDICON
 test('analyst contracts validate bounded requests', () => {
   assert.equal(translateRequestSchema.parse({ text: 'مرحبا', targetLanguage: 'en' }).sourceLanguage, 'auto');
   assert.throws(() => translateRequestSchema.parse({ text: 'hello', targetLanguage: 'english' }));
-  assert.equal(socialSearchSchema.parse({ query: 'port strike', platforms: ['x', 'reddit'] }).timeframeDays, 7);
-  assert.throws(() => socialSearchSchema.parse({ query: 'port strike', platforms: [] }));
+  assert.deepEqual(socialResearchRequestSchema.parse({ query: 'port strike' }), { mode: 'discover', platform: 'web', query: 'port strike', depth: 'quick', limit: 20, briefingDeck: false });
+  assert.throws(() => socialResearchRequestSchema.parse({ query: 'p' }));
+  assert.throws(() => socialResearchRequestSchema.parse({ mode: 'collect-url', url: 'http://localhost/post' }));
   assert.equal(informationDomainRequestSchema.parse(idaRequest()).timeframeDays, 30);
 });
 
@@ -190,47 +208,6 @@ test('Translator preserves whitespace and plain text, detects language, keeps ke
     for (const [failure, status] of [['malformed', 502], ['401', 502], ['403', 502], ['429', 429], ['500', 502], ['400', 400], ['network', 502]] as const) { mode = failure; await assert.rejects(() => translateText(input, 'translation-test-key'), hasFailure(status)); }
     const before = calls.length; await assert.rejects(() => translateText(input, ''), hasFailure(503, 'not_configured')); assert.equal(calls.length, before);
     assert.throws(() => translateRequestSchema.parse({ text: '  \n', targetLanguage: 'en' }));
-  } finally { globalThis.fetch = original; }
-});
-
-test('Social Research normalizes all five supported public searches, filters dates and URLs, deduplicates and bounds calls', async () => {
-  const original = globalThis.fetch, now = Date.now(), recent = new Date(now - 3600_000).toISOString(), old = new Date(now - 40 * 86400_000).toISOString();
-  const calls: string[] = [];
-  const reddit = { author: 'analyst', title: 'Public port report', created_at_iso: recent, url: 'https://www.reddit.com/r/news/comments/abc/report', ups: 5, num_comments: 0, subreddit_type: 'public' };
-  globalThis.fetch = async (input, init) => {
-    const url = new URL(String(input)); calls.push(url.pathname);
-    assert.equal(url.origin, 'https://api.scrapecreators.com'); assert.equal(new Headers(init?.headers).get('x-api-key'), 'social-test-key'); assert(!url.href.includes('social-test-key')); assert(init?.signal); assert.equal(init?.redirect, 'manual');
-    assert.equal(url.searchParams.get('query'), 'port');
-    if (url.pathname.includes('reddit')) return Response.json({ success: true, posts: [reddit, reddit, { ...reddit, created_at_iso: old }, { ...reddit, created_at_iso: 'yesterday' }, { ...reddit, url: 'https://evil.example/post' }, { ...reddit, subreddit_type: 'private' }, { ...reddit, created_at_iso: new Date(now + 86400_000).toISOString() }] });
-    if (url.pathname.includes('youtube')) return Response.json({ success: true, videos: [{ channel: { title: 'News' }, title: 'Port video', url: 'https://www.youtube.com/watch?v=abc', publishedTime: recent, viewCountInt: 10 }] });
-    if (url.pathname.includes('tiktok')) return Response.json({ success: true, search_item_list: [{ aweme_info: { author: { unique_id: 'reporter' }, desc: 'Port clip', share_url: 'https://www.tiktok.com/@reporter/video/123', create_time: Math.floor((now - 3600_000) / 1000), statistics: { digg_count: 2, share_count: -1 } } }] });
-    if (url.pathname.includes('instagram')) return Response.json({ success: true, reels: [{ owner: { username: 'reporter' }, caption: 'Port reel', url: 'https://www.instagram.com/reel/abc/', taken_at: recent, like_count: 3 }] });
-    return Response.json({ success: true, posts: [{ author: { name: 'Reporter' }, description: 'Port update', url: 'https://www.linkedin.com/posts/reporter-update-123', datePublished: recent, likeCount: 2 }] });
-  };
-  try {
-    const input = socialSearchSchema.parse({ query: 'port', platforms: ['x', 'reddit', 'reddit', 'youtube', 'tiktok', 'instagram', 'linkedin', 'telegram'], limit: 10 });
-    const result = await searchSocialPosts(input, 'social-test-key');
-    assert.equal(calls.length, 5); assert.equal(result.posts.length, 5); assert.deepEqual(result.unavailablePlatforms, ['x', 'telegram']);
-    assert(result.posts.every(post => post.publishedAt && post.url.startsWith('https://'))); assert.equal(result.posts.find(post => post.platform === 'tiktok')?.metrics?.shares, undefined);
-    assert.match(result.notice, /not exhaustive/); assert.match(result.notice, /omitted/);
-    calls.length = 0; assert.equal((await searchSocialPosts({ ...input, limit: 2 }, 'social-test-key')).posts.length, 2); assert.equal(calls.length, 5);
-    calls.length = 0; const unsupported = await searchSocialPosts({ ...input, platforms: ['x', 'facebook', 'telegram'] }, 'social-test-key'); assert.equal(calls.length, 0); assert.deepEqual(unsupported.posts, []); assert.equal(unsupported.unavailablePlatforms.length, 3);
-  } finally { globalThis.fetch = original; }
-});
-
-test('Social Research returns honest empty and partial coverage and maps all-provider failure without echoing secrets', async () => {
-  const original = globalThis.fetch; let mode = 'partial';
-  const input = socialSearchSchema.parse({ query: 'port', platforms: ['reddit', 'youtube'] });
-  globalThis.fetch = async url => {
-    if (mode === 'partial' && String(url).includes('reddit')) return Response.json({ posts: [], success: true });
-    if (mode === 'invalid') return Response.json({ success: true, invented: 'not posts' });
-    if (mode === 'network') throw new Error('secret-social-key');
-    return Response.json({ message: 'secret-social-key' }, { status: mode === 'partial' ? 503 : Number(mode) });
-  };
-  try {
-    const result = await searchSocialPosts(input, 'secret-social-key'); assert.deepEqual(result.posts, []); assert.deepEqual(result.unavailablePlatforms, ['youtube']); assert.match(result.notice, /Searched 1 of 2/); assert(!result.notice.includes('secret-social-key'));
-    for (const [failure, status] of [['invalid', 502], ['network', 502], ['401', 502], ['429', 429], ['500', 502]] as const) { mode = failure; await assert.rejects(() => searchSocialPosts(input, 'secret-social-key'), hasFailure(status)); }
-    await assert.rejects(() => searchSocialPosts(input, ''), hasFailure(503));
   } finally { globalThis.fetch = original; }
 });
 
