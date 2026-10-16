@@ -1,36 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { existsSync } from 'node:fs';
 import { callEntityBase, fanTracetifyCalls } from '../lib/tracegrid/agents/entity-bases';
-import { LEADOCEAN_PLAN, leadOceanBasePaths, resetLeadOceanBudget } from '../lib/tracegrid/agents/leadocean-base';
 import { MIROMIRO_PLAN, MIROMIRO_SHAPES, callMiroMiro, miroMiroBudget, noteMiroMiroResponse, resetMiroMiroBudget } from '../lib/tracegrid/agents/miromiro-extraction';
 import { TRACETIFY_PLAN, resetTracetifyBudget } from '../lib/tracegrid/agents/tracetify-tools';
 import { directProviderAuth, providerDefinition, selectProviderTools } from '../lib/tracegrid/provider-catalog';
 
-const key = 'fixture-leadocean-key';
-
-test('Entity Discovery can call LeadOcean and Entity Research cannot', async () => {
-  resetLeadOceanBudget({ now: () => 0, sleep: async () => undefined });
-  const seen: string[] = [];
-  const transport = async (url: string, init: { headers: Record<string, string> }) => {
-    seen.push(url);
-    assert.equal(url.includes(key), false);
-    assert.equal(init.headers['x-api-key'], key);
-    return { status: 200, headers: {}, body: { data: [] } };
-  };
-  const result = await callEntityBase({ agentId: 'a5', leadOcean: { path: '/v1/people/search', query: { q: 'ada' }, apiKey: key, transport } });
-  assert.equal(result.kind, 'leadocean');
-  assert.equal(seen[0].startsWith('https://api.leadocean.io/v1/people/search?'), true);
-  await assert.rejects(callEntityBase({ agentId: 'a7', leadOcean: { path: '/v1/people/search', query: { q: 'ada' }, apiKey: key, transport } }), /LeadOcean REST/);
-  await assert.rejects(callEntityBase({ agentId: 'a5', leadOcean: { path: '/v1/account', apiKey: key, transport } }), { status: 409 });
-  await assert.rejects(callEntityBase({ agentId: 'a5', leadOcean: { path: '/v1/usage', apiKey: key, transport } }), { status: 409 });
-  await assert.rejects(callEntityBase({ agentId: 'a5', leadOcean: { path: '/v1/exports', apiKey: key, transport } }), { status: 409 });
-  assert.equal(leadOceanBasePaths().some(path => path.startsWith('/v1/account') || path.startsWith('/v1/exports')), false);
-  assert.equal(LEADOCEAN_PLAN.searchRecordsPerMonth, 25_000_000);
-  assert.equal(LEADOCEAN_PLAN.searchWindow, 'month');
-  assert.equal(LEADOCEAN_PLAN.requestsPerSecond, 200);
+test('neither entity agent has a LeadOcean or LocalTry base any more: both are system-embedded (owner decisions, 2026-10-16)', async () => {
+  // LeadOcean is the system-embedded people/business path (lib/tracegrid/analyst/people-business), run at intake and at
+  // the start of execution; LocalTry is only the encoded Social Research API. Neither is a base an agent calls.
+  const client = { async callTool() { return { ok: true }; } };
+  await assert.rejects(callEntityBase({ agentId: 'a5', leadOcean: { path: '/v1/people/search' } } as never), /one entity base call/);
+  await assert.rejects(callEntityBase({ agentId: 'a7', localTry: { query: 'ada lovelace', client } } as never), /one entity base call/);
+  assert.equal(providerDefinition('localtry-mcp' as never), undefined);
+  assert.equal(existsSync('lib/tracegrid/agents/leadocean-base.ts'), false);
+  assert.equal(existsSync('lib/tracegrid/agents/localtry-tools.ts'), false);
 });
 
-test('a5 and a7 share Tracetify MCP and LocalTry, and credit tools are not fanned', async () => {
+test('a5 and a7 share Tracetify MCP, and credit tools are not fanned', async () => {
   resetTracetifyBudget(() => 0);
   const names: string[] = [];
   const client = { async callTool(call: { name: string }) { names.push(call.name); return { slug: 'ada', library: true, timelineLocked: { cost: 10 } }; } };
@@ -41,10 +28,6 @@ test('a5 and a7 share Tracetify MCP and LocalTry, and credit tools are not fanne
   assert.equal(TRACETIFY_PLAN.credits, 500);
   assert.equal(TRACETIFY_PLAN.tracesIfPoolIsOnlyStartTrace, 50);
   assert.deepEqual(providerDefinition('tracetify-mcp')?.agentIds, ['a5', 'a7']);
-  const local = { async callTool(call: { name: string; arguments: Record<string, unknown> }) { assert.equal(call.name, 'run_social_research'); assert.equal(call.arguments.platform, 'web'); return { ok: true }; } };
-  const ran = await callEntityBase({ agentId: 'a7', localTry: { query: 'ada lovelace', approved: true, client: local } });
-  assert.equal(ran.kind, 'localtry');
-  assert.deepEqual(providerDefinition('localtry-mcp')?.allowedRemoteNames, ['run_social_research']);
 });
 
 test('MiroMiro is nine GETs with the Tier 4 pool, and a live quota wins', async () => {
@@ -85,7 +68,7 @@ test('Entity Discovery pre-registers CreatorLookup search_creators only', async 
   assert.deepEqual(seen[0].arguments, filters);
   assert.equal(JSON.stringify(ran).includes('CREATORLOOKUP_API_KEY'), false);
   await assert.rejects(callEntityBase({ agentId: 'a7', creatorLookup: { arguments: filters, client } }), /CreatorLookup/);
-  await assert.rejects(callEntityBase({ agentId: 'a5', leadOcean: { path: '/v1/people/search', apiKey: key, transport: async () => ({ status: 200, headers: {}, body: {} }) }, creatorLookup: { arguments: filters, client } }), /one entity base call/);
+  await assert.rejects(callEntityBase({ agentId: 'a5', tracetify: { agentId: 'a5', name: 'search_reports', args: { query: 'ada' }, client: { async callTool() { return {}; } } }, creatorLookup: { arguments: filters, client } }), /one entity base call/);
   for (const name of ['run_export', 'list_search_history', 'get_history_data', 'get_credit_balance']) {
     await assert.rejects(callEntityBase({ agentId: 'a5', creatorLookup: { name, arguments: filters, client } }), { status: 409 });
   }

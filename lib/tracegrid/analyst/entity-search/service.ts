@@ -21,6 +21,10 @@ import { screenContentReliability } from './content-reliability';
 import { printDocument } from '@/lib/tracegrid/deliverable-export';
 import { issueReportPdf, pdfBase64, reportIssuingProblem, type IssuedReport, type ReportDocumentInput } from '@/lib/tracegrid/report-pdf';
 import { IntakeStopped, PREMISE_MAX, REVIEW_BUDGET_MS, applyAudit, auditNotice, auditOutput, reviewIntake, reviewNotices, scrubRoleName, withoutRoleName, type AuditOutcome, type ReviewOutcome } from './conductor';
+// Owner-approved carve-out (2026-10-16): the run's first step enriches the entity confirmed at intake through the encoded
+// people/business base, reached only through this boundary — never the client. The record is context to verify, not evidence.
+import { enrichmentBrief, type EntityEnrichment } from '@/lib/tracegrid/intake/entity-enrichment';
+import { enrichAtExecutionStart } from '@/lib/tracegrid/intake/entity-enrichment-live';
 
 export { sourceIdsIn } from './rounds';
 
@@ -224,6 +228,9 @@ export type Dependencies = {
   /** The Mission Conductor's intake review and accuracy audit (owner direction, 2026-10-15). */
   reviewIntake: typeof reviewIntake;
   audit: typeof auditOutput;
+  /** Start-of-execution enrichment of the entity confirmed at intake (owner approval, 2026-10-16): the one billed
+   *  people/business pull, after the analyst committed. Makes no call when nothing was confirmed. */
+  enrich: typeof enrichAtExecutionStart;
 };
 export type RunOptions = Partial<Dependencies> & {
   /** A run no one is watching (emailed delivery): a premise public sources contradict makes it an analysis of the claim. */
@@ -257,6 +264,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
     collect: options.collect ?? collectFromConduits, collectIndex: options.collectIndex ?? collectPublicSources, read: options.read ?? readPage, search: options.search ?? searchWeb,
     issue: options.issue ?? ((input, signal) => issueReportPdf(input, 'entity-search', { signal })),
     reviewIntake: options.reviewIntake ?? reviewIntake, audit: options.audit ?? auditOutput,
+    enrich: options.enrich ?? enrichAtExecutionStart,
   };
   const now = options.now ?? Date.now, started = now(), ceilingMs = options.ceilingMs ?? RUN_CEILING_MS, deadline = started + ceilingMs, minutes = Math.round(ceilingMs / 60_000);
   const client = options.signal;
@@ -329,12 +337,18 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
   let stage: Stage = 'sources';
   try {
     emit('collect', `Collecting sources through the Browser Collector${conduitsFor(request).social ? ', the Signal Monitor' : ''} and the public news index`);
-    const [conduits, index, frameworkContext] = await Promise.all([
+    // The first execution step (owner approval, 2026-10-16): the entity confirmed at intake is enriched from the encoded
+    // people/business base, beside collection. One billed call, now that the analyst has committed; none when nothing
+    // was confirmed. The base is a floor: the collectors and the investigator still cover every other medium.
+    if (request.resolvedEntity) emit('resolve', `Enriching the confirmed subject (${request.resolvedEntity.label}) from the people/business base`);
+    const [conduits, index, frameworkContext, enrichment] = await Promise.all([
       deps.collect(request, signal),
       deps.collectIndex(request, AbortSignal.any([signal, AbortSignal.timeout(SOURCE_BUDGET_MS)])),
       deps.readFrameworks(`${request.subject} ${request.purpose}`),
+      deps.enrich(request.resolvedEntity).catch((): EntityEnrichment => ({ applicable: Boolean(request.resolvedEntity), attempted: Boolean(request.resolvedEntity), sourceLinks: [], coveredMediums: [], notice: 'The people/business base could not be reached, so the people and company category is the agents\' to cover.' })),
     ]);
     checkStopped();
+    if (enrichment.applicable) emit('resolve', enrichment.record ? `The people/business base enriched ${enrichment.label}; the investigator verifies it through ${enrichment.sourceLinks.length} source link${enrichment.sourceLinks.length === 1 ? '' : 's'} and enriches from every other medium` : enrichment.notice);
     // A review already finished stops the run before an investigator is built for it.
     stopOnReview(reviewed);
     calls.push(...conduits.calls);
@@ -409,7 +423,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
         let reply: unknown;
         const parsed = await structuredCall(model, {
           tool: TOOL, description: 'Record a sourced entity analysis for the selected layers.', schema: entitySearchModelSchema, system: SYSTEM, label: 'analysis',
-          content: { request: intake, ...(premiseReview ? { premiseReview } : {}), reportingCutoff: `${new Date(started).toISOString().slice(0, 16).replace('T', ' ')} UTC`, round, entriesPerSection: most(DEPTH_LIMITS[request.depth]), listLimits: { everyList: most(DEPTH_LIMITS[request.depth]) }, optionalAnalyses: OPTIONAL_FACETS.filter(facet => request.facets.includes(facet)), layers, minor, claimsLimit: most(CLAIM_LIMITS[request.depth]), includeImages: request.includeImages, outputBudgetTokens: ANALYSIS_MAX_TOKENS[request.depth], ...(retry ? { retry } : {}), agentArchitecture: agentSummary(analyst), frameworkContext, sources: sources.filter(citable).map(describe), searchesRun },
+          content: { request: intake, ...(premiseReview ? { premiseReview } : {}), reportingCutoff: `${new Date(started).toISOString().slice(0, 16).replace('T', ' ')} UTC`, round, entriesPerSection: most(DEPTH_LIMITS[request.depth]), listLimits: { everyList: most(DEPTH_LIMITS[request.depth]) }, optionalAnalyses: OPTIONAL_FACETS.filter(facet => request.facets.includes(facet)), layers, minor, claimsLimit: most(CLAIM_LIMITS[request.depth]), includeImages: request.includeImages, outputBudgetTokens: ANALYSIS_MAX_TOKENS[request.depth], ...(retry ? { retry } : {}), agentArchitecture: agentSummary(analyst), frameworkContext, ...(enrichment.applicable ? { systemBase: enrichmentBrief(enrichment), systemBaseRule: 'systemBase is unverified context from the encoded people/business base, not a collected source: never cite it as reporting. An entry that rests on it is expert-context with a verifyQuery, unless a collected source read in full states it. Do not re-collect the covered medium; enrich from every other medium.' } : {}), sources: sources.filter(citable).map(describe), searchesRun },
           maxTokens: ANALYSIS_MAX_TOKENS[request.depth], timeoutMs: Math.floor(Math.min(ANALYSIS_CALL_MS[request.depth], Math.max(30_000, left()))), signal, inspect: value => { reply = value; },
         });
         return { parsed, malformed: malformedEntries(reply) };
@@ -637,6 +651,8 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
       // A claim under examination is said to be one, with what public sources say of it.
       ...(asClaim ? [claimNote(claimStatus, review)] : []),
       ...(statusCheck ? [statusCheck] : []),
+      // The base record was given to the investigator as context to verify, never as a source (owner approval, 2026-10-16).
+      ...(enrichment.record ? [`The subject's people/business base record was provided to the investigator as unverified context, not as a source; verify it through: ${enrichment.sourceLinks.join(', ') || 'no link available'}.`] : []),
       ...(resolutionOutcome.note ? [resolutionOutcome.note] : []),
       ...(capped ? [`${capped} entr${capped === 1 ? 'y was' : 'ies were'} capped at ${resolutionOutcome.cap} confidence because the subject's identity did not fully resolve.`] : []),
       ...posture.withheld,
@@ -675,6 +691,7 @@ export async function analyzeEntitySearch(input: EntitySearchRequest, options: R
       ...reviewNotices(review, asClaim ? claimStatus : null),
       ...(refuted && !claim ? ['Public sources contradict the intake. No one was watching this run to decide, so it ran as an analysis of the claim.'] : []),
       ...(statusCheck ? [statusCheck] : []),
+      ...(enrichment.applicable ? [enrichment.notice] : []),
       auditNotice(audit),
       ...(frameworkContext.status === 'ready' ? [] : ['Framework references (DISARM and ATT&CK) could not be loaded for this run, so the analysis had none.']),
       ...collectorGaps(calls, coverage.failedEditions),
@@ -756,7 +773,8 @@ const typedLink = (entry: string) => { const value = entry.trim(); try { return 
 const delinkEntry = (entry: string) => { const url = typedLink(entry); return url ? pageLabel(url) : delink(entry); };
 const delinkName = (entry: string) => { const url = typedLink(entry); return url ? nameOfLink(url.toString()) ?? pageLabel(url) : delink(entry); };
 /** The intake as the models read it: every link becomes words, so no link is offered to cite. */
-const intakeOf = (request: EntitySearchRequest): EntitySearchRequest => ({
+// The confirmed entity's reference (a link) travels only in the labelled start-of-execution brief, never in the intake.
+const intakeOf = ({ resolvedEntity: _resolvedEntity, ...request }: EntitySearchRequest): EntitySearchRequest => ({
   ...request, subject: delink(request.subject), purpose: delink(request.purpose), languages: request.languages.map(delink), knownIdentifiers: request.knownIdentifiers.map(delinkName),
   ...(request.disambiguators ? { disambiguators: delink(request.disambiguators) } : {}), ...(request.locationContext ? { locationContext: delink(request.locationContext) } : {}),
   relationships: { ...request.relationships, names: request.relationships.names.map(delinkName) },

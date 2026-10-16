@@ -64,7 +64,7 @@ test('remaining provider keys use their exact app aliases and OAuth integrations
  assert.deepEqual(directProviderAuth('toughtongue-mcp'),{alias:'TOUGH_TOUNGE_API_KEY',header:'Authorization'});
  for(const id of ['miromiro-mcp','rtrvr-mcp','notte-mcp','rival-ads-mcp','tracetify-mcp'] as const){const saved=connection(id);assert.ok(directProviderAuth(id));assert.equal(directProviderConnection(saved),saved);}
  assert.equal(directProviderAuth('rival-ads-mcp')?.alias,'RIVAL_ADDS_API_KEY');assert.equal(directProviderAuth('sitebeacon-api')?.alias,'SIGHT_BEACON_API_KEY');
- for(const id of ['paperguide-mcp','localtry-mcp','fuse-mcp'] as const){const saved=connection(id);saved.credential={kind:'oauth',alias:saved.id,audience:saved.endpoint};assert.equal(directProviderAuth(id),undefined);assert.equal(directProviderConnection(saved),saved);}
+ for(const id of ['paperguide-mcp','fuse-mcp'] as const){const saved=connection(id);saved.credential={kind:'oauth',alias:saved.id,audience:saved.endpoint};assert.equal(directProviderAuth(id),undefined);assert.equal(directProviderConnection(saved),saved);}
 });
 
 test('saved Flow identity uses its explicit app grant without rewriting credentials or accepting a different endpoint',()=>{

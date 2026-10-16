@@ -238,7 +238,6 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   for (const item of registry.connections) assert.equal(item.credential.kind, directProvider(item.providerId ?? '') ? 'worker' : 'oauth', item.providerId);
   assert((await store.approvedOrigins()).includes(new URL(RTRVR_CREDIT_CHECK_ENDPOINT).origin), 'rtrvr API approves its account-check host');
   const oauth = registry.connections.find(item => item.providerId === 'paperguide-mcp')!; assert.equal(oauth.credential.kind, 'oauth');
-  const localtry = registry.connections.find(item => item.providerId === 'localtry-mcp')!; assert.equal(localtry.endpoint, 'https://mcp.localtry.com/mcp'); assert.equal(localtry.credential.kind, 'oauth'); assert.match(localtry.error ?? '', /LocalTry OAuth/); assert.equal(registry.tools.some(tool => tool.connectionId === localtry.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.agentIds, ['a4', 'a5', 'a7', 'a12']); assert.deepEqual(PROVIDERS.find(item => item.id === 'localtry-mcp')!.allowedRemoteNames, ['run_social_research']);
   const blitz = registry.connections.find(item => item.providerId === 'blitzreels-mcp')!; assert.equal(blitz.endpoint, 'https://blitzreels.com/api/mcp'); assert.equal(blitz.credential.kind, 'worker'); assert.match(blitz.error ?? '', /app-granted/); assert.equal(registry.tools.some(tool => tool.connectionId === blitz.id), false); assert.deepEqual(PROVIDERS.find(item => item.id === 'blitzreels-mcp')!.agentIds, ['a8', 'a12']);
   const pubmed = registry.connections.find(item => item.providerId === 'pubmed-mcp')!; assert.deepEqual(pubmed.credential, { kind: 'worker', alias: pubmed.id, audience: 'https://pubmed.caseyjhand.com/mcp', provider: 'pubmed-mcp' }); assert.match(pubmed.error ?? '', /no credential is needed/);
   const fbi = registry.connections.find(item => item.providerId === 'fbi-crime-mcp')!;
@@ -253,16 +252,6 @@ test('provider setup is durable, idempotent, repairs partial registration and gr
   await setup.install('paperguide-api', administrator); assert.equal((await store.registry(administrator)).tools.length, 2);
   assert.equal((await createProviderSetup(createDurableStore(journal)).list(administrator)).length, PROVIDERS.length);
   await assert.rejects(() => setup.install('rtrvr-api', { ...administrator, role: 'worker' }), { code: 'permission_denied' });
-});
-
-test('LocalTry discovery keeps only social research and drops the rest of the CRM catalog', () => {
-  const discovered = ['search_crm', 'run_social_research', 'run_localtry_command'].map(remoteName => ({ remoteName, title: remoteName, effect: 'unknown' as const, approvedForHarmlessTest: false }));
-  const kept = selectProviderTools('localtry-mcp', discovered, true);
-  assert.deepEqual(kept.map(tool => tool.remoteName), ['run_social_research']);
-  assert.equal(kept[0].effect, 'write');
-  assert.equal(kept[0].approvedForHarmlessTest, false);
-  assert.equal(selectProviderTools('tracetify-mcp', discovered).length, 3);
-  assert.throws(() => selectProviderTools('localtry-mcp', discovered.filter(tool => tool.remoteName !== 'run_social_research'), true), { code: 'tool_unavailable' });
 });
 
 test('Fuse discovery keeps the documented tools and marks the read-only ones', () => {
