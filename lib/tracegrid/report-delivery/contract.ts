@@ -78,5 +78,7 @@ export type DeliveryView = {
   document?: { documentId: string; title: string; signed: boolean; bytes: number };
   email?: EmailOutcome;
   error?: string;
+  /** What the run noted for its owner about how it went: shown on the page only, never in the report or the email. */
+  notices?: string[];
 };
 export const TERMINAL: readonly DeliveryStatus[] = ['sent', 'failed', 'cancelled'];

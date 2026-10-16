@@ -56,7 +56,11 @@ export const SURFACE_OF: Record<DeliveryView['kind'], ReportSurface> = { 'inform
  */
 const CAPPED: ReadonlySet<DeliveryView['kind']> = new Set(['information-domain', 'entity-search']);
 /** Runs a delivery's work as its owner and returns the report TraceGrid issued, ready to email. */
-export type DeliveryHandler = (spec: DeliverySpec, run: { signal: AbortSignal }) => Promise<EmailedReport>;
+/** A finished run's report to email, with what the run noted for its owner's page (never part of the email). */
+export type DeliveredReport = EmailedReport & { notices?: readonly string[] };
+export type DeliveryHandler = (spec: DeliverySpec, run: { signal: AbortSignal }) => Promise<DeliveredReport>;
+/** The run notices a delivery keeps for its owner's page: at most a dozen, each a line. */
+const keptNotices = (notices: readonly string[] | undefined) => [...new Set((notices ?? []).map(notice => String(notice).trim().slice(0, 600)).filter(Boolean))].slice(0, 12);
 export type DeliveryHandlers = Partial<Record<DeliveryView['kind'], DeliveryHandler>>;
 /** A reservation under the daily cap, as the runtime store returns it. */
 export type UsageReservation = { id: string | null; exempt: boolean };
@@ -328,7 +332,7 @@ export async function driveDelivery(id: string, handlers: DeliveryHandlers, deps
   let checking: Promise<unknown> = Promise.resolve();
   const watch = setInterval(() => { checking = cancelled().then(yes => { if (yes) stop.abort(); }); }, deps.cancelEvery ?? CANCEL_CHECK_MS);
   const stopWatching = async () => { clearInterval(watch); await checking; };
-  let report: EmailedReport;
+  let report: DeliveredReport;
   try {
     report = await withVerifiedIdentity(identity, () => handler(spec, { signal: AbortSignal.any([stop.signal, AbortSignal.timeout(spec.ceilingMs + 60_000)]) }));
   } catch (error) {
@@ -347,7 +351,8 @@ export async function driveDelivery(id: string, handlers: DeliveryHandlers, deps
 
   // The report exists now: it is marked as being sent first, so a server that stops here never sends it twice.
   const document = { documentId: report.documentId, title: report.title, signed: report.signed, bytes: report.pdf.length };
-  try { entry = await store.update(id, entry.revision, { ...entry.value, status: 'sending', title: report.title || entry.value.title, document, updatedAt: iso(clock()) }); }
+  const notices = keptNotices(report.notices);
+  try { entry = await store.update(id, entry.revision, { ...entry.value, status: 'sending', title: report.title || entry.value.title, document, ...(notices.length ? { notices } : {}), updatedAt: iso(clock()) }); }
   catch (error) {
     if (!(error instanceof DeliveryConflict)) throw error;
     // Only a cancel writes while a delivery runs.

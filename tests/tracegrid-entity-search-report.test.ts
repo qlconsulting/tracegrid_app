@@ -130,15 +130,20 @@ test('the conduit recommendation is screened by the Magruder lawfulness rubric, 
 
 test('the service applies every safety screen structurally and attributes nothing to an outside author', () => {
   const service = readFileSync('lib/tracegrid/analyst/entity-search/service.ts', 'utf8');
-  // The eligibility and minor flags are computed from the request and threaded into every deep-layer screen.
+  // The eligibility and minor flags are computed from the request and threaded into every deep-layer screen. The status
+  // check (owner approval, 2026-10-15) can only narrow it: a subject declared public with no public role on the record
+  // gets the private-individual rules, never more than the request declared.
   assert.match(service, /deepLayersAllowed\(request\.entityType,/);
   assert.match(service, /isMinor\(request\.entityType,/);
-  assert.match(service, /screenDecisionProfile\(result\.decisionProfile, eligibility, minor\)/);
-  assert.match(service, /screenCoursesOfAction\(result\.coursesOfAction, eligibility, minor\)/);
-  assert.match(service, /screenInfluence\(result\.influence, eligibility, minor\)/);
-  assert.match(service, /screenNetwork\(result\.network, eligibility, minor\)/);
-  assert.match(service, /screenConduits\(result\.conduits, eligibility, minor\)/);
+  assert.match(service, /const privateLayers = deepLayersAllowed\(request\.entityType, 'private-individual'\);/);
+  assert.match(service, /const effective = statusCheck \? privateLayers : eligibility;/);
+  assert.match(service, /screenDecisionProfile\(result\.decisionProfile, effective, minor\)/);
+  assert.match(service, /screenCoursesOfAction\(result\.coursesOfAction, effective, minor\)/);
+  assert.match(service, /screenInfluence\(result\.influence, effective, minor\)/);
+  assert.match(service, /screenNetwork\(result\.network, effective, minor\)/);
+  assert.match(service, /screenConduits\(result\.conduits, effective, minor\)/);
   assert.match(service, /screenContentReliability\(result\.contentReliability, minor\)/);
+  assert.match(service, /if \(effective\.vulnerabilities && !minor\) return null;/);
   // The framework is TraceGrid's own; Magruder may be named, but no outside author owns the structure.
   assert.match(service, /Never attribute the structural framework to any outside author/);
   assert.match(service, /Magruder/);
@@ -214,7 +219,7 @@ test('an Entity Search report never shows how the run went, the vendors that col
     '**Collection:** public sources from the last 30 days to 2026-10-14 12:00 UTC: 3 sources, 1 read in full. Languages searched: en-US.',
     '**Images:** included where a cited source carries one; an image is not confirmation.',
   ]);
-  assert(!rendered.html.includes('movies.example.com'), 'an uncited source stays in the run for the Mission Commander');
+  assert(!rendered.html.includes('movies.example.com'), 'an uncited source stays in the run for the Mission Conductor');
   assert.deepEqual(sources.map(sourceStatus), ['X post', 'Read in full', 'Headline and snippet']);
   assert.deepEqual(built.sources.slice(0, 2).map(source => [source.publisher, source.title]), [['@acmewatch (X)', 'Acme & partners sign a port deal #Acme'], ['Wire Service', 'Acme Corporation signs a port deal']]);
 

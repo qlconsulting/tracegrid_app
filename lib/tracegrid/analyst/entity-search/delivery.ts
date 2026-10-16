@@ -4,7 +4,7 @@ import { issueReportPdf, type IssuedReport } from '@/lib/tracegrid/report-pdf';
 import { EMAILED_RUN_CEILING_MS, deliverySchema, type DeliveryView, type ReportDelivery } from '@/lib/tracegrid/report-delivery/contract';
 import { emailDeliveryProblem } from '@/lib/tracegrid/report-delivery/email';
 import { queueDelivery, type DeliveryHandler, type UsageReservation } from '@/lib/tracegrid/report-delivery/runner';
-import { entitySearchRequestSchema, type EntitySearchRequest } from './contract';
+import { entitySearchRunSchema, type EntitySearchRequest } from './contract';
 import { analyzeEntitySearch, assertEntitySearchConfigured } from './service';
 
 /*
@@ -28,19 +28,22 @@ export async function assertEmailedAnalysisReady(input: EntitySearchRequest): Pr
  * reserved under the owner-only daily cap: the delivery holds it while it waits and settles it when it ends.
  */
 export async function queueEmailedAnalysis(input: EntitySearchRequest, delivery: ReportDelivery, actor: Identity, usage: UsageReservation): Promise<DeliveryView> {
-  return queueDelivery({ kind: 'entity-search', owner: { id: actor.subject, email: actor.email }, recipients: [...(delivery.email ?? [])], title: input.subject, input, ceilingMs: EMAILED_RUN_CEILING_MS, usage });
+  return queueDelivery({ kind: 'entity-search', owner: { id: actor.subject, email: actor.email }, recipients: [...(delivery.email ?? [])], title: input.premise === 'claim' ? `Claim analysis: ${input.subject}` : input.subject, input, ceilingMs: EMAILED_RUN_CEILING_MS, usage });
 }
 
 /** Runs a queued analysis as its owner (the delivery runner has re-checked the account) and returns its report to email. */
 export const emailedAnalysis: DeliveryHandler = async (spec, { signal }) => {
-  const input = entitySearchRequestSchema.parse(spec.input);
+  const input = entitySearchRunSchema.parse(spec.input);
   await assertEntitySearchConfigured(input);
   const kept: { report?: IssuedReport } = {};
-  await analyzeEntitySearch(input, {
-    signal, issuedBy: spec.owner.id, ceilingMs: spec.ceilingMs,
+  // No one watches an emailed run: its intake was reviewed when it was queued, and a premise public sources contradict
+  // by the time it runs makes it an analysis of the claim rather than stopping it.
+  const result = await analyzeEntitySearch(input, {
+    signal, issuedBy: spec.owner.id, ceilingMs: spec.ceilingMs, unattended: true,
     issue: async (document, issueSignal) => (kept.report = await issueReportPdf(document, 'entity-search', { signal: issueSignal })),
   });
   const report = kept.report;
   if (!report) throw new RuntimeFailure('unavailable', 'The analysis finished without issuing its report.', 503);
-  return { surface: 'entity-search', pdf: report.pdf, filename: report.filename, documentId: report.documentId, title: report.title, signed: report.signed, issuedAt: new Date(), bytes: report.pdf.length };
+  // The run's notices go to its owner's page with the delivery; the email carries the report only.
+  return { surface: 'entity-search', pdf: report.pdf, filename: report.filename, documentId: report.documentId, title: report.title, signed: report.signed, issuedAt: new Date(), bytes: report.pdf.length, notices: result.notices ?? [] };
 };

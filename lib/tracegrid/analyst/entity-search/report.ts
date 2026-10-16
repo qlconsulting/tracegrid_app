@@ -26,6 +26,8 @@ const BASIS: Record<JudgmentBasis, string> = {
   exhausted: 'below high because every available and attainable source was read or searched',
   ceiling: 'below high because a run limit stopped further reading',
   incomplete: 'below high because a later reading round did not complete',
+  audited: 'below high because the sources it cites do not support all of it',
+  claim: 'below high because it is given as the claim under examination, not as fact',
 };
 const CHECKED = { corroborated: 'corroborated', contradicted: 'contradicted', unverified: 'unverified', 'not-checked': 'not checked' } as const;
 const CLAIM_LABEL = { unconfirmed: 'Unconfirmed — speculative', confirmed: 'Confirmed', contradicted: 'Refuted' } as const;
@@ -109,7 +111,7 @@ type Built = { report: FormattedReport; sources: ReportSource[]; gaps: string[];
  * What a reader needs about a source in the sources and reporting notes: whether its full text was read, and whether
  * the analyst named it. How a source was fetched, by which collector or provider, in which round, and whether a fetch
  * failed is run mechanics and never appears in a report (owner direction, 2026-10-15); the run keeps it for the Mission
- * Commander.
+ * Conductor.
  */
 export function sourceStatus(source: EntitySource): string {
   const how = source.read === 'full' ? 'Read in full' : isPost(source) ? `${platformOf(source)} post` : 'Headline and snippet';
@@ -493,7 +495,7 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
 
   // 13 Method and coverage: what a reader needs to weigh the analysis. How the run went (the model, rounds and timings,
   // collector calls, providers and their outcomes, a register of how each source was fetched) never appears in a report
-  // (owner direction, 2026-10-15); the run result keeps it for the Mission Commander. The section cites nothing, so the
+  // (owner direction, 2026-10-15); the run result keeps it for the Mission Conductor. The section cites nothing, so the
   // sources and reporting notes list only the sources the report cites.
   const run = result.run, coverage = result.coverage, agent = result.agent, posture = result.posture;
   const claimsWith = (status: 'confirmed' | 'contradicted' | 'unconfirmed') => result.claims.filter(claim => claim.status === status).length;
@@ -501,7 +503,7 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
     title: 'Method and coverage', headline: 'How this analysis was produced',
     content: [
       `**Investigator:** ${line(agent.scope.label)}, built for this assessment.`,
-      `**Safety posture:** ${line(DELIVERABLE_NAMES[posture.entityType])}${posture.status ? `, subject status ${line(posture.status)}` : ''}. ${posture.minor ? 'The subject is a minor: the decision, influence, sphere and conduit layers are never run.' : posture.eligibility.decision ? 'Eligible for the full analysis, including the deep layers.' : 'Private individual: the specific-vulnerabilities synthesis and the decision, influence, sphere and conduit layers are withheld.'}`,
+      `**Safety posture:** ${line(DELIVERABLE_NAMES[posture.entityType])}${posture.status ? `, subject status ${line(posture.status)}` : ''}. ${posture.minor ? 'The subject is a minor: the decision, influence, sphere and conduit layers are never run.' : posture.statusCheck ? sentence(line(posture.statusCheck)) : posture.eligibility.decision ? 'Eligible for the full analysis, including the deep layers.' : 'Private individual: the specific-vulnerabilities synthesis and the decision, influence, sphere and conduit layers are withheld.'}`,
       `**Collection:** public sources from the last ${request.timeframeDays} ${request.timeframeDays === 1 ? 'day' : 'days'} to ${stamp(result.collectedAt)}: ${result.sources.length} sources, ${run.readInFull} read in full. Languages searched: ${coverage.editions.join(', ') || 'none'}${coverage.unsupportedLanguages.length ? `; not searched: ${coverage.unsupportedLanguages.join(', ')}` : ''}.`,
       ...(result.claims.length ? [`**Circulating claims:** ${claimsWith('confirmed')} confirmed, ${claimsWith('contradicted')} refuted and ${claimsWith('unconfirmed')} unconfirmed; unconfirmed claims are speculative.`] : []),
       `**Images:** ${request.includeImages ? 'included where a cited source carries one; an image is not confirmation' : 'not included; turn images on in the intake to include them'}.`,
@@ -559,7 +561,8 @@ export function entitySearchReport(input: { result: ReportDraft; request: Entity
     withheld.push(`Bottom line: “${excerpt(cleaned)}”`);
     return [];
   });
-  const inFull = result.bottomLine.filter(judgment => idsOf(judgment.sourceUrls).some(id => byId.get(id)?.read === 'full')).length;
+  // A judgment the accuracy audit lowered, or gave as the claim, does not rest on what its sources state.
+  const inFull = result.bottomLine.filter(judgment => judgment.basis !== 'audited' && judgment.basis !== 'claim' && idsOf(judgment.sourceUrls).some(id => byId.get(id)?.read === 'full')).length;
   const unconfirmed = result.claims.filter(claim => claim.status === 'unconfirmed').length;
   const computed = `This is the lowest confidence among the ${result.bottomLine.length} bottom-line ${result.bottomLine.length === 1 ? 'judgment' : 'judgments'}; ${inFull} ${inFull === 1 ? 'rests' : 'rest'} on sources read in full.${unconfirmed ? ` ${unconfirmed} circulating ${unconfirmed === 1 ? 'claim remains' : 'claims remain'} unconfirmed.` : ''}${noted ? ` ${SOURCE_REPORTED}` : ''}`;
   const bottomLine = summary.join('\n') || 'No bottom-line judgment passed the TraceGrid Report Standard\'s integrity checks; see the gaps and limitations.';

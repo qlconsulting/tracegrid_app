@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { placeProblems } from '@/lib/tracegrid/intelligence/places';
+
+/** The place check the form shows before Run and the request schema applies on the server (owner approval, 2026-10-15). */
+export { placeProblems, type PlaceFix, type PlaceProblem } from '@/lib/tracegrid/intelligence/places';
 
 /**
  * The core coverage of every run (owner direction, 2026-10-14), in the order of the owner's information environment
@@ -49,7 +53,15 @@ const sourceNames = z.array(z.string().trim().min(1).max(500)).max(12);
 const interest = (label: string) => z.object({ mode: z.enum(['named', 'discover']), names }).strict()
   .refine(value => value.mode === 'discover' || value.names.length > 0, `Name at least one ${label}, or choose Discover.`);
 
-export const informationDomainRequestSchema = z.object({
+/** How a run treats the intake's premise: verified by the Mission Conductor, or run as an analysis of the claim. */
+export const PREMISE_MODES = ['verify', 'claim'] as const;
+export type PremiseMode = typeof PREMISE_MODES[number];
+
+/**
+ * An intake as a run takes it: every rule but the place check. The form and the route apply the place check before Run
+ * (informationDomainRequestSchema), so a run queued under an earlier version of the check is not refused later.
+ */
+export const informationDomainRunSchema = z.object({
   subject: z.string().trim().min(2, 'Enter a subject, country, organization or event.').max(300),
   region: place(120),
   country: place(100),
@@ -73,9 +85,18 @@ export const informationDomainRequestSchema = z.object({
   includeImages: z.boolean().default(false),
   /** Off by default (owner approval, 2026-10-15): when on, the finished run also issues a TraceGrid briefing deck to download. */
   briefingDeck: z.boolean().default(false),
+  /**
+   * How the Mission Conductor treats the intake's premise (owner approval, 2026-10-15). verify (the default): a premise
+   * public sources contradict stops the run before the analysis. claim: the analyst chose to run it as an analysis of the
+   * claim, and the report treats the premise as an unconfirmed or refuted claim, never as fact, including in the title.
+   */
+  premise: z.enum(PREMISE_MODES).default('verify'),
 }).strict().refine(value => value.region || value.country || value.locality, { message: 'Enter a region, a country or a locality. The analyst is an expert at the most specific level you give.', path: ['country'] })
   // A locality is placed in its country, so the expert, the searches and the Country PMESII table name the same place.
   .refine(value => !value.locality || value.country, { message: 'Enter the country the locality is in.', path: ['country'] });
+/** A new intake: the run's rules and the place check (owner approval, 2026-10-15), shown on the form before Run and refused by the route. */
+export const informationDomainRequestSchema = informationDomainRunSchema
+  .superRefine((value, context) => { for (const problem of placeProblems(value)) context.addIssue({ code: z.ZodIssueCode.custom, message: problem.message, path: [problem.field] }); });
 export type InformationDomainRequest = z.infer<typeof informationDomainRequestSchema>;
 
 /**
@@ -134,7 +155,11 @@ const support = z.enum(['reporting', 'expert-context']);
 /** A check keeps the sources it rests on apart from the entry's own citations. */
 const verification = z.object({ status: z.enum(['corroborated', 'contradicted', 'unverified', 'not-checked']), note: prose().optional(), sourceUrls: z.array(z.string()).max(6).optional() }).strict();
 /** Why a judgment ends at its confidence: met (high), exhausted (below high, nothing more to read), ceiling (a run limit stopped reading), incomplete (a later round failed). */
-export const JUDGMENT_BASES = ['met', 'exhausted', 'ceiling', 'incomplete'] as const;
+/**
+ * audited: the accuracy audit found the judgment's cited sources do not support all of it, so it no longer rests on
+ * them. claim: it stated a claim under examination as fact and is given as the claim instead.
+ */
+export const JUDGMENT_BASES = ['met', 'exhausted', 'ceiling', 'incomplete', 'audited', 'claim'] as const;
 export type JudgmentBasis = typeof JUDGMENT_BASES[number];
 export type VerificationStatus = z.infer<typeof verification>['status'];
 /**
@@ -331,7 +356,25 @@ export type RunStop = { reason: JudgmentBasis; detail: string };
 export type VerificationSummary = { enabled: boolean; entries: number; corroborated: number; contradicted: number; unverified: number; notChecked: number };
 /** Checks of circulating claims: confirmed or refuted only on a source read in full that is not a social post. */
 export type ClaimCheckSummary = { entries: number; confirmed: number; contradicted: number; unconfirmed: number; notChecked: number };
-export type RunSummary = { rounds: RoundSummary[]; stop: RunStop | null; verification: VerificationSummary; claims?: ClaimCheckSummary; readInFull: number; durationMs: number; ceilingMs: number };
+/**
+ * The Mission Conductor's part in a run (owner direction, 2026-10-15: it "should review intakes after execution is selected
+ * and audit outputs for accuracy"), timed so the page can show what each step cost: how long the intake review and the
+ * accuracy audit ran, and how long the run itself waited for them (both run beside other work).
+ */
+export type ConductorSummary = { reviewMs: number; reviewWaitMs: number; auditMs: number; auditWaitMs: number; audited: number; withheld: number; lowered: number };
+export type RunSummary = { rounds: RoundSummary[]; stop: RunStop | null; verification: VerificationSummary; claims?: ClaimCheckSummary; readInFull: number; durationMs: number; ceilingMs: number; conductor?: ConductorSummary };
+
+/** A premise the intake states or takes for granted, as the Mission Conductor checked it against public sources. */
+export const PREMISE_STATUSES = ['corroborated', 'contradicted', 'unverified', 'not-checked'] as const;
+export type PremiseStatus = typeof PREMISE_STATUSES[number];
+export type PremiseFinding = { statement: string; status: PremiseStatus; note: string; sources: { title: string; publisher: string; url: string }[] };
+/**
+ * The Mission Conductor's review of the intake once the analyst presses Run (owner approval, 2026-10-15). held: every
+ * premise checked was corroborated. contradicted: a public source contradicts one. unverified: none is contradicted and
+ * at least one is not confirmed. clear: the intake takes no checkable premise for granted. not-checked: the review
+ * could not run, and the run goes on as before.
+ */
+export type IntakeReview = { verdict: 'held' | 'contradicted' | 'unverified' | 'clear' | 'not-checked'; findings: PremiseFinding[]; note?: string };
 /** The GRIDICON handoff block for one quotation (the shape attachGridiconToHandoff returns). A measurement, never evidence or intent. */
 export type GridiconMeasurement = { language: string; polarity: { neg: number; neu: number; pos: number; compound: number }; framework_category: string; framework_scores: Record<string, number>; confidence: number; activated_tokens: readonly string[]; cross_cultural_group: { bucket: string; peer_languages: readonly string[] } | null; english_regression_certified: true; boundary_notice: string };
 export type SentimentQuotation = { sourceId: string; sourceUrl: string; excerpt: string; gridicon: GridiconMeasurement };
@@ -346,26 +389,45 @@ export type SentimentAssessment = { method: string; floor: string; boundaryNotic
 /** The issued report: a protected PDF (base64) with its identity, as TraceGrid issued and fingerprinted it. */
 export type IssuedReportFile = { base64: string; filename: string; documentId: string; title: string; signed: boolean };
 /** The run's full result, kept on the server: the analysis it wrote, what it read, and the report it issued. */
-export type InformationDomainResult = InformationDomainAnalysis & { sources: InformationSource[]; coverage: SourceCoverage; pmesii: CountryPmesiiContext; agent: ExpertAgent; analysisModel: string | null; run: RunSummary; sentiment?: SentimentAssessment | null; collectedAt: string; report: IssuedReportFile; deck?: IssuedReportFile };
+export type InformationDomainResult = InformationDomainAnalysis & { sources: InformationSource[]; coverage: SourceCoverage; pmesii: CountryPmesiiContext; agent: ExpertAgent; analysisModel: string | null; run: RunSummary; sentiment?: SentimentAssessment | null; collectedAt: string; report: IssuedReportFile; deck?: IssuedReportFile; review?: IntakeReview; notices?: string[] };
 /**
  * What the page receives when a run finishes: the issued PDF and how the run went (TraceGrid Report Standard, owner
  * direction 2026-10-14). The report's content reaches the browser only inside the protected PDF, never as markup.
  */
-export type InformationDomainOutcome = { report: IssuedReportFile; run: RunSummary; sources: number; readInFull: number; collectedAt: string; deck?: IssuedReportFile };
+/**
+ * notices: what the analyst should know about how the run went (a country reference not found, a collector that did not
+ * answer, the Mission Conductor's review and audit). They appear on the page, never in the report (owner approval,
+ * 2026-10-15: "Run notices on the page").
+ */
+export type InformationDomainOutcome = { report: IssuedReportFile; run: RunSummary; sources: number; readInFull: number; collectedAt: string; deck?: IssuedReportFile; notices?: string[] };
 export function outcomeOf(result: InformationDomainResult): InformationDomainOutcome {
   // The run summary carries counts only: the searches the analyst wrote stay inside the report.
-  const { rounds, stop, verification, claims, readInFull, durationMs, ceilingMs } = result.run;
+  const { rounds, stop, verification, claims, readInFull, durationMs, ceilingMs, conductor } = result.run;
   return {
     report: result.report, sources: result.sources.length, readInFull, collectedAt: result.collectedAt, ...(result.deck ? { deck: result.deck } : {}),
-    run: { rounds: rounds.map(round => ({ ...round, searches: [] })), stop, verification, ...(claims ? { claims } : {}), readInFull, durationMs, ceilingMs },
+    run: { rounds: rounds.map(round => ({ ...round, searches: [] })), stop, verification, ...(claims ? { claims } : {}), readInFull, durationMs, ceilingMs, ...(conductor ? { conductor } : {}) },
+    notices: result.notices ?? [],
   };
 }
 
-export const PROGRESS_STAGES = ['collect', 'agent', 'analysis', 'read', 'search', 'verify', 'sentiment', 'report', 'done'] as const;
+export const PROGRESS_STAGES = ['review', 'collect', 'agent', 'analysis', 'read', 'search', 'verify', 'audit', 'sentiment', 'report', 'done'] as const;
 export type ProgressStage = typeof PROGRESS_STAGES[number];
 export type ProgressEvent = { type: 'progress'; stage: ProgressStage; message: string; round?: number; elapsedMs: number };
+/** An error line; review is present when the Mission Conductor stopped the run on the intake. */
+export type RunError = { code: string; message: string; review?: IntakeReview };
 /** One line of the streamed response: progress while the run works, then exactly one result or error. */
-export type InformationDomainEvent = ProgressEvent | { type: 'result'; result: InformationDomainOutcome } | { type: 'error'; error: { code: string; message: string } };
+export type InformationDomainEvent = ProgressEvent | { type: 'result'; result: InformationDomainOutcome } | { type: 'error'; error: RunError };
+/** Why the Mission Conductor stopped a run; the page shows the findings with it. */
+export const INTAKE_STOPPED = 'The Mission Conductor stopped the run before the analysis: public sources contradict the intake. Edit the intake, or run it as an analysis of the claim.';
+/**
+ * How a claim analysis names the intake's premise (owner approval, 2026-10-15: "the report treats the premise as an
+ * unconfirmed or refuted claim, never as fact, including in the title"): refuted when a public source contradicts it,
+ * and unconfirmed otherwise, whatever else the run's check found.
+ */
+export type PremiseClaim = 'refuted' | 'unconfirmed';
+const CLAIM_LABEL: Record<PremiseClaim, string> = { refuted: 'Refuted claim', unconfirmed: 'Unconfirmed claim' };
+/** The title a claim analysis carries: its framing, then the title, never framed twice. */
+export const claimTitle = (status: PremiseClaim, title: string) => `${CLAIM_LABEL[status]}: ${title.replace(/^\s*(?:(?:refuted|unconfirmed)\s+claim|claim\s+examined)\s*:\s*/i, '').trim()}`;
 
 /** How a run works, shown once on the page as a single paragraph. Display text only: it is not sent to any model. */
 export const INFORMATION_DOMAIN_SUMMARY = `The analyst is an expert in the most specific place you give (a locality, else a country, else a region) and covers the core areas your purpose and the sources support: ${CORE_AREAS.join(', ')}, with the people and entities involved, naming any area it cannot support as a gap. Accuracy comes before depth: every statement is cited to its public source, what sources say is kept separate from the analysis, and each judgment carries a confidence that is high only when a credible source was read in full (social posts and headlines are at most moderate, and expert context public sources do not confirm is low and checked unless you turn the check off). The run reads in rounds until each judgment is high, sources run out or 15 minutes pass, and says which. Unconfirmed claims are reported as speculative with every sighting cited, a named country's latest PMESII reference informs the analysis with each assessment's date, GRIDICON sentiment is assessed only when enough independent sources support it, recommendations answer your stated purpose lawfully and leave the decision with you, coverage gaps such as unsearched languages and platforms are stated, and images appear only when you turn them on. The report has no length limit and is issued as a protected, verifiable TraceGrid PDF that is not saved to your workspace.`;
