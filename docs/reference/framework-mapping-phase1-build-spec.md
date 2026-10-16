@@ -39,6 +39,14 @@ Also: add `IDA Cyber` to the **Report Sections** option set.
 
 ## 3. Phase 1 reader + tagging — design against the real code
 
+> **Build verification corrections (16 Oct 2026, from reading current `main`):**
+> 1. The output-leak guard (`output-leak-guard.ts`) is **fingerprint-locked, not in the analyst output path, and has no field allow-list** — Phase 1 does **not** touch it. Report content reaches the browser only inside the protected PDF via the `report.ts` builders, and `outcomeOf` (the JSON shape gate) is **not** widened; tags render through the builders.
+> 2. The analyst services may import **only** `@/lib/tracegrid/intelligence/frameworks` from the intelligence layer (`tests/tracegrid-analyst-workspace.test.ts`). So the mapping reader is exposed **through `frameworks.ts`** and tags render via the `report.ts` builders — the services never import `framework-mapping.ts` or `framework-types` directly.
+> 3. Journaling uses the **NoCodeBackend journal** in the intelligence layer, **not** `createRuntimeRecord` (Teable + `verification-`-only) and not from a service.
+> 4. Framework reads are Teable **REST GETs** via `framework-transport.ts`, **not** `queryRuntimeRows`. Only `output-leak-guard.ts` is fingerprint-locked among the files Phase 1 touches; the services, `frameworks.ts` and the `report.ts` builders are unfingerprinted but bound by behavioral + import tests.
+>
+> **Status:** the reader core is **built, tested (5/5) and pushed** on `claude/framework-tagging-phase1` — `lib/tracegrid/intelligence/framework-mapping.ts` (`import 'server-only'`; `loadReviewedMappings(read)` over an injected page reader + `tagsForReferences(mappings, references)`; public-safe projection) and `tests/tracegrid-framework-mapping.test.ts`. The skeleton below is the original sketch; the shipped reader is the authority.
+
 **Verified anchors** (current `main` `9b8583e`): catalog reader `lib/tracegrid/intelligence/framework-catalog.ts` (`loadFrameworkDictionary`, Active-Baseline gating, `take:100` + offsets, re-reads the registry to reject mid-read activation); Teable reads go through `queryRuntimeRows` (`lib/tracegrid/runtime/native-data.ts`, shared budget pacing); consumers are `lib/tracegrid/analyst/information-domain/service.ts` and `lib/tracegrid/analyst/entity-search/service.ts` (both already inject `frameworkContextForRun` as `readFrameworks`); write-guard `assertFrameworkWriteForbidden` already refuses all nine framework tables incl. the mapping table; the lexical reference selector is `frameworks.ts:38-42` (24/36). None of these reference the mapping table today.
 
 **New file — `lib/tracegrid/intelligence/framework-mapping.ts` (server-only, governance-locked).** Reader contract, modeled on `framework-catalog.ts`:
@@ -73,14 +81,14 @@ export function publicTag(t: FrameworkTagInternal): FrameworkTag;               
 - The mapping's `Collectors` / `GRIDLOCK Categories` / `Mapping Purpose` are **read but never used in Phase 1** (they exist for Phase 2) and never leave the server.
 - **Evidence, not the mapping, decides the tag.** No cited evidence → no tag (an un-cited tag is a defect, per the proposal's acceptance gate).
 
-**Output-leak guard.** A tag renders as DISARM/ATT&CK **ID + name + public summary + confidence + report section** only; collectors, categories, routing, Notes and the server-only longText fields are dropped by `publicTag`. Add the mapping-tag shape to the output-leak-guard's allowed-fields check so a regression can't surface internal fields.
+**Leak safety (corrected).** A tag carries DISARM/ATT&CK **ID + name + public summary + confidence + report section** only; collectors, categories, routing, Notes and the server-only longText fields are never read into the tag by the reader (enforced by the reader's public-safe projection and its unit test). **Do not edit `output-leak-guard.ts`** — it is fingerprint-locked, is not on the analyst output path, and has no field allow-list to extend. Report content reaches the browser only inside the protected PDF via the `report.ts` builders; `outcomeOf` is not widened with tag JSON.
 
-**Journaling.** Per-run applied tags → NoCodeBackend runtime journal (live telemetry → NoCodeBackend house rule; `createRuntimeRecord`'s `verification-` rule already refuses Teable writes), never back to Teable.
+**Journaling (corrected).** Per-run applied tags → the **NoCodeBackend journal** (`lib/tracegrid/runtime/nocodebackend-journal.ts`), written from the **intelligence layer** (e.g. `frameworks.ts`, which already holds the NCB client) — **not** `createRuntimeRecord` (that is a Teable escape hatch restricted to `verification-` rows) and **not** from a service (the import boundary forbids a service importing the runtime journal).
 
 ## 4. Lock, flag, rollout, rollback
 
 **Lock — new `framework-tagging`** [my call]:
-- New doc `docs/governance/framework-tagging-lock.md` listing the hashed files: `lib/tracegrid/intelligence/framework-mapping.ts`, the tagging functions added to the two analyst services, and the output-leak-guard allow-list addition.
+- New doc `docs/governance/framework-tagging-lock.md` listing the hashed files: `lib/tracegrid/intelligence/framework-mapping.ts`, the `frameworks.ts` exposure, and the tagging insertions in the two `report.ts` builders. (It does **not** hash `output-leak-guard.ts` — that stays under prompt-hardening, untouched.)
 - New test `tests/tracegrid-framework-tagging-lock.test.ts` with the approval fingerprint, modeled on the intake-ingestion / report-standard lock tests.
 - CODEOWNERS + `.github/workflows/governance-locks.yml` + `.cursor/rules/owner-governance-locks.mdc` entries, as the other locks have. (Note: `teable.md` must reference the lock doc path if the intake-ingestion lock's style is copied — but that is a *new* lock's own reference, unrelated to the current `teable.md` regression you chose to leave.)
 
