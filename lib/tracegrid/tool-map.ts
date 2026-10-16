@@ -1,4 +1,5 @@
 import { providerAccountTool } from './provider-account-tools';
+import { systemEmbeddedRow } from './system-embedded-tools';
 import { missionCapabilityConnection } from './mission-capabilities';
 import 'server-only';
 import { sqlQuery, createRecords, updateRecords, deleteRecords, type IUpdateRecordsInput, type RecordFields } from '@/lib/teable';
@@ -184,7 +185,10 @@ export function renderableApiTools(state: RuntimeState): ToolMapRow[] {
 
 /** Every row the sync writes: connected MCP, API and managed tools, native fact-check, the reference lookups, and unconnected registry servers. */
 function mapRows(state: RuntimeState): ToolMapRow[] {
-  return [...renderableMcpTools(state), ...renderableApiTools(state), ...nativeMapRows(state), ...nativeReferenceRows(), ...registryMapRows(state)];
+  // System-embedded work (owner direction, 2026-10-16) is not offered to mission agents: people sourcing is the system's
+  // through the people/business base, social lookups through its embedded providers. GRIDLOCK still routes to the need;
+  // the system fulfils it and the agents enrich from every other medium. Mirrors the providerAccountTool gate above.
+  return [...renderableMcpTools(state), ...renderableApiTools(state), ...nativeMapRows(state), ...nativeReferenceRows(), ...registryMapRows(state)].filter(row => !systemEmbeddedRow(row));
 }
 
 const quote = (value: string) => `'${value.replace(/'/g, "''")}'`;

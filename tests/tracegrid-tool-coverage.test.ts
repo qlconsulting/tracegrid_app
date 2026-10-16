@@ -10,6 +10,7 @@ import { AGENT_RUN_TOOL_LIMIT, allocateAgentTools, SPLIT_OPS_NAME, toolAssignmen
 import type { SourceId } from '../lib/tracegrid/source-governance';
 import { abstractCategoryFor } from '../lib/tracegrid/gridlock/taxonomy';
 import { candidateAgentIds, MCP_REGISTRY } from '../lib/tracegrid/mcp-registry';
+import { systemEmbeddedCategory } from '../lib/tracegrid/system-embedded-tools';
 import { acceptReview, beginReview, ownerCaller, planEnvironment, reviewMission, toReview } from './plan-review-fixtures';
 
 type Priority = 'primary' | 'secondary' | 'candidate' | 'coverage';
@@ -203,10 +204,15 @@ test('end to end without GRIDLOCK routing: the conductor runs the top 15 servers
   assert.deepEqual([[...agent.toolIds].sort(), agent.splitOps], [[...tools].sort(), undefined]);
 });
 
-test('end to end with GRIDLOCK routing: 17 required registry servers put the agent into TraceGrid split ops', async () => {
+test('end to end with GRIDLOCK routing: people sourcing is system-embedded, so of 19 relevant registry servers the agent runs the 13 that are not; no split ops', async () => {
+  // Owner direction, 2026-10-16: people sourcing is the system's (the people/business base enriches the confirmed entities at the start of
+  // execution), so its servers are not offered to mission agents. GRIDLOCK still routes to the category; the agent covers the rest.
   const wanted = new Set(['CORPORATE_REGISTRY', 'FINANCIAL_MARKETS', 'PEOPLE_SOURCING']);
-  const servers = MCP_REGISTRY.servers.filter(server => (candidateAgentIds(server.id) ?? []).includes('a7') && wanted.has(abstractCategoryFor({ key: `registry:${server.id}`, providerId: server.id, provider: server.name, name: server.name, capability: server.summary ?? '' }).category));
+  const categoryOf = (server: typeof MCP_REGISTRY.servers[number]) => abstractCategoryFor({ key: `registry:${server.id}`, providerId: server.id, provider: server.name, name: server.name, capability: server.summary ?? '' }).category;
+  const servers = MCP_REGISTRY.servers.filter(server => (candidateAgentIds(server.id) ?? []).includes('a7') && wanted.has(categoryOf(server)));
   assert.equal(servers.length, 19);
+  const offered = servers.filter(server => !systemEmbeddedCategory(categoryOf(server)));
+  assert.equal(offered.length, 13); assert.equal(servers.length - offered.length, 6, 'six people-sourcing servers are system-embedded');
   let proposed = '';
   const env = planEnvironment(phase => phase === 'plan' ? { tasks: [{ agentId: 'a7', toolId: proposed, task: 'Research the company records, owners and prices for the mission.', sources: ['web'] }], gaps: [], blockers: [] } : undefined);
   const seed = env.state;
@@ -222,11 +228,10 @@ test('end to end with GRIDLOCK routing: 17 required registry servers put the age
   const plan = env.generations.find(item => item.phase === 'plan' && item.agentId === 'a1')!.payload as { gridlock: { categories: { category: string; priority: string }[] } };
   assert.deepEqual(plan.gridlock.categories.filter(entry => entry.priority === 'primary').map(entry => entry.category), ['CORPORATE_REGISTRY', 'FINANCIAL_MARKETS', 'PEOPLE_SOURCING']);
   const tools = review.plan.tasks.filter(item => item.agentId === 'a7').map(item => item.toolId);
-  assert.deepEqual([...tools].sort(), servers.map(server => `provider_${server.id}:search_records`).sort(), 'every required server has one task');
-  assert.ok(review.plan.gaps.includes(`${TOOL_COVERAGE_NAME} · Entity and record research runs 19 tools on 19 of 19 relevant servers. 19 are required, more than 15, so it runs in ${SPLIT_OPS_NAME}: 15 tools on replicas 1 to 16 and 4 on replicas 17 to 32.`));
+  assert.deepEqual([...tools].sort(), offered.map(server => `provider_${server.id}:search_records`).sort(), 'every offered server has one task; no people-sourcing server does');
+  assert.ok(review.plan.gaps.includes(`${TOOL_COVERAGE_NAME} · Entity and record research runs 13 tools on 13 of 13 relevant servers.`), review.plan.gaps.join(' | '));
   const { run, agent } = await assignedAgent(env, id, 'a7');
   assert.deepEqual(run.blockers, []);
-  assert.deepEqual([agent.splitOps?.first.length, agent.splitOps?.second.length, agent.status], [15, 4, `Assigned after plan acceptance · ${SPLIT_OPS_NAME}`]);
+  assert.deepEqual([agent.splitOps, agent.status], [undefined, 'Assigned after plan acceptance']);
   assert.deepEqual([...agent.toolIds].sort(), [...tools].sort());
-  assert.match(env.state.conductorRuns![0].run.agents.find(item=>item.id==='a7')!.task, /Mission Commander directive: Entity and record research runs in TraceGrid split ops\. Replicas 1 to 16 use 15 tools and replicas 17 to 32 use the other 4\./);
 });

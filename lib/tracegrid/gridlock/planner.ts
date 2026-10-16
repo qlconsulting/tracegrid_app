@@ -1,5 +1,6 @@
 import { sourceIds, type SourceId } from '../source-governance';
 import { abstractMcpCategories, type AbstractMcpCategory } from './categories';
+import { systemEmbeddedCategory } from '../system-embedded-tools';
 import { bindTools, housekeeping, type CategoryToolRow, type MissionToolMapReader, type ToolBinding } from './binding';
 import { candidateCategories, coverageCategories, resolveIntakeWithHistory, type GatewayResult, type IntakeState, type ProfileRow, type WorkspaceMission } from './gateway';
 import { semanticFailure, semanticLookup } from './semantic';
@@ -122,8 +123,12 @@ export async function routeMission(intake: IntakeState, history: readonly Worksp
 
 /** Owner-visible gaps: resolved categories whose servers are not connected, and selected inputs no connected tool collects. */
 export function routingGaps(gridlock: GridlockRouting): string[] {
-  const categories = gridlock.categories.filter(entry => (entry.priority === 'primary' || entry.priority === 'secondary') && !entry.active).map(entry =>
-    `GRIDLOCK resolved ${entry.category}, but no connected server serves it${entry.planned.length ? ` (planned: ${entry.planned.slice(0, 4).join(', ')})` : ''}.${gridlock.categories.some(item => item.priority === 'coverage') ? ' Open-source collection covers it until one is connected.' : ''}`);
+  // A system-embedded category (owner direction, 2026-10-16) is served by the system, not a connected server: the people/business
+  // base enriches the entities confirmed at intake at the start of execution. No agent task is planned for it; the agents enrich
+  // the subject from every other medium and do not re-collect what the base covered.
+  const categories = gridlock.categories.filter(entry => (entry.priority === 'primary' || entry.priority === 'secondary') && !entry.active).map(entry => systemEmbeddedCategory(entry.category)
+    ? `GRIDLOCK resolved ${entry.category}: it is system-embedded, so the system covers it (the people/business base enriches the entities confirmed at intake when execution starts) and no agent task is planned for it. Agents enrich the subject from every other medium and do not re-collect it.`
+    : `GRIDLOCK resolved ${entry.category}, but no connected server serves it${entry.planned.length ? ` (planned: ${entry.planned.slice(0, 4).join(', ')})` : ''}.${gridlock.categories.some(item => item.priority === 'coverage') ? ' Open-source collection covers it until one is connected.' : ''}`);
   const uncollected = (gridlock.sources ?? []).filter(entry => !entry.direct && !entry.broad);
   const sources = uncollected.length
     ? [`GRIDLOCK found no connected tool in the Mission Tool Map that collects ${uncollected.map(entry => `${entry.label}${entry.planned.length ? ` (planned: ${entry.planned.slice(0, 3).join(', ')})` : ''}`).join(', ')}.`.slice(0, 2000)]
