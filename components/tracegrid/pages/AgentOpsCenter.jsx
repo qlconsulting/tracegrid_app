@@ -14,12 +14,15 @@ import { RuntimeDependencyNotice, useRuntimeRegistry } from '@/components/traceg
 import { AUTO_RECOVERY, agentPosture, formatConfidence, routeRegistry } from '@/lib/tracegrid/conductor-routing';
 import { motion } from 'framer-motion';
 
-const AgentOpsCenter = () => {
+const AgentOpsCenter = ({ agentDirectory = [] }) => {
   const runtime = useRuntimeRegistry();
   const [openHistory, setOpenHistory] = useState([]);
   const [selectedAgentId,setSelectedAgentId]=useState(null);
   const [historyMissionId,setHistoryMissionId]=useState('');
-  const agents = runtime.registry.agents;
+  // The server supplies display-only metadata to verified administrators.
+  // Runtime identities take precedence; a directory card never creates an assignment.
+  const agents = [...new Map([...agentDirectory, ...runtime.registry.agents].map(agent => [agent.id, agent])).values()];
+  const activityAvailable = Boolean(runtime.readiness?.ready) && !runtime.error;
   const selectedAgent = agents.find(agent => agent.id === selectedAgentId) ?? null;
   const allHistory = runtime.viewScope === 'history';
   const historical = Boolean(runtime.viewScope && runtime.viewScope !== 'active');
@@ -49,8 +52,10 @@ const AgentOpsCenter = () => {
       </header>
 
       <RuntimeDependencyNotice readiness={runtime.readiness} error={runtime.error} />
+      {agentDirectory.length > 0 && <p className="text-sm text-slate-400">Agent directory. Mission assignments and activity appear only when recorded for the selected mission.</p>}
+      {agents.length === 0 && <p role="status" className="text-sm text-slate-400">{activityAvailable ? 'No agents are available in this workspace view.' : 'Agent records are currently unavailable.'}</p>}
       {allHistory && <GlassPanel className="p-4"><label className="block text-xs text-slate-400">Agent mission history<select value={missionId ?? ''} onChange={event => setHistoryMissionId(event.target.value)} className="mt-2 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"><option value="">Choose a saved mission</option>{runtime.registry.missions.map(mission => <option key={mission.id} value={mission.id}>{mission.name}</option>)}</select></label></GlassPanel>}
-      <AgentPerformanceAnalytics invocations={registry.invocations} evidence={registry.evidence} handoffs={registry.handoffs ?? []} cognitiveRuns={registry.cognitiveRuns ?? []} agents={agents} available={runtime.readiness?.ready} recovery={AUTO_RECOVERY} />
+      <AgentPerformanceAnalytics invocations={registry.invocations} evidence={registry.evidence} handoffs={registry.handoffs ?? []} cognitiveRuns={registry.cognitiveRuns ?? []} agents={agents} available={activityAvailable} recovery={AUTO_RECOVERY} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {agents.map((agent, i) => {
@@ -59,12 +64,13 @@ const AgentOpsCenter = () => {
           const runs = registry.invocations.filter(item => item.agentId === agent.id);
           const latest = runs[0];
           const isHistoryOpen = openHistory.includes(agent.id);
-          const displayedStatus = !runtime.readiness?.ready ? 'Blocked' : !missionId ? 'Idle' : posture.status || task?.status || latest?.status || 'Not assigned';
-          const taskLabel = posture.task || task?.id || 'No assigned task';
+          const displayedStatus = !activityAvailable ? (runtime.loading && !runtime.error ? 'Loading' : 'Unavailable') : !missionId ? 'Idle' : posture.status || task?.status || latest?.status || 'Not assigned';
+          const taskLabel = !activityAvailable ? 'Activity unavailable' : posture.task || task?.id || 'No assigned task';
 
           return (
             <motion.div
               key={agent.id}
+              data-agent-id={agent.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.1 }}
@@ -85,6 +91,7 @@ const AgentOpsCenter = () => {
                   </Badge>
                 </div>
 
+                {agent.summary && <p className="mb-4 text-xs leading-relaxed text-slate-400">{agent.summary}</p>}
                 <div className="space-y-4 mb-4">
                   <div>
                     <div className="flex justify-between text-xs mb-1.5">
@@ -139,7 +146,7 @@ const AgentOpsCenter = () => {
       </div>
 
       <AgentSpecificationPanel key={`${missionId??'empty'}:${selectedAgentId??''}:${historical}`} missionId={missionId} historical={historical} agent={selectedAgent} onClose={()=>setSelectedAgentId(null)}/>
-      <AgentFailureAlerts invocations={registry.invocations} available={runtime.readiness?.ready} />
+      <AgentFailureAlerts invocations={registry.invocations} available={activityAvailable} />
     </div>
   );
 };
