@@ -23,7 +23,7 @@ function transport(seen: { url: string; method: string; timeout: number; body?: 
 test('account routes and audience are not on the a3 or a4 base run, and the key stays out of the URL', async () => {
   const page = readFileSync(new URL('../lib/tracegrid/agents/public-page-initial.ts', import.meta.url), 'utf8');
   const signal = readFileSync(new URL('../lib/tracegrid/agents/signal-monitor-base.ts', import.meta.url), 'utf8');
-  const provider = readFileSync(new URL('../lib/tracegrid/analyst/social-research/provider.ts', import.meta.url), 'utf8');
+  const provider = readFileSync(new URL('../lib/tracegrid/agents/scrape-creators-search.ts', import.meta.url), 'utf8');
   assert.equal(page.includes('scrape-creators-operations'), false);
   assert.equal(signal.includes('scrape-creators-operations'), false);
   assert.equal(signal.includes(SCRAPE_CREATORS_AUDIENCE_PATH), false);

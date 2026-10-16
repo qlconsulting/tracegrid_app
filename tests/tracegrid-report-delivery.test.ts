@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { EMAILED_RUN_CEILING_MS, MAX_EMAILED_PDF_BYTES, recipientsProblem, recipientsSchema, splitRecipients, type EmailOutcome } from '../lib/tracegrid/report-delivery/contract';
 import { attachableBytes, emailDeliveryProblem, emailFailure, emailReport, messageBytes, REPORT_SENDER, type EmailMessage, type EmailTransport, type EmailedReport } from '../lib/tracegrid/report-delivery/email';
 import { failedReportEmail, issuedReportEmail, oversizedReportEmail } from '../lib/tracegrid/report-delivery/email-template';
-import { cancelDelivery, driveDelivery, dueDeliveries, LEASE_MS, MAX_ATTEMPTS, queueDelivery, QUEUE_LIMIT_MS, readDelivery, usageOutcome, type DeliveryHandler, type UsageCap } from '../lib/tracegrid/report-delivery/runner';
+import { cancelDelivery, DeliveryContinues, driveDelivery, dueDeliveries, LEASE_MS, MAX_ATTEMPTS, queueDelivery, QUEUE_LIMIT_MS, readDelivery, usageOutcome, type DeliveryHandler, type UsageCap } from '../lib/tracegrid/report-delivery/runner';
 import { deliveryStore, type DeliveryState } from '../lib/tracegrid/report-delivery/store';
 import { createStudioJournal } from '../lib/tracegrid/writing-studio/journal';
 import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
@@ -463,7 +463,14 @@ test('the emailed analysis is wired: the route queues it, the worker drives it, 
   // A run in the page is unchanged: its outcome only, streamed while the page is open.
   assert.match(route, /analyzeInformationDomain\(input, \{ emit, signal, issuedBy: actor\.subject \}\)\.then\(outcomeOf\)/);
   const worker = readFileSync('app/api/report-deliveries/worker.json/route.ts', 'utf8');
-  assert.match(worker, /const HANDLERS: DeliveryHandlers = \{ 'information-domain': emailedAnalysis, 'entity-search': emailedEntitySearch \};/);
+  assert.match(worker, /const HANDLERS: DeliveryHandlers = \{ 'information-domain': emailedAnalysis, 'entity-search': emailedEntitySearch, 'social-research': emailedResearch \};/);
+  // Social Research (owner direction, 2026-10-16): an emailed run is queued from its route and spans scheduler slots while
+  // its research runs; the job is kept before the first slot waits, and later slots follow it instead of starting another.
+  const research = readFileSync('app/api/analyst/social-research/route.ts', 'utf8');
+  assert.match(research, /delivery: await queueEmailedResearch\(input, emailed, actor\)/);
+  const researchDelivery = readFileSync('lib/tracegrid/analyst/social-research/delivery.ts', 'utf8');
+  assert.match(researchDelivery, /onSubmitted: started => run\.saveCheckpoint\(started\)/);
+  assert.match(researchDelivery, /throw new DeliveryContinues\(result\.pending, CONTINUE_AFTER_MS\)/);
   const delivery = readFileSync('lib/tracegrid/analyst/information-domain/delivery.ts', 'utf8');
   assert.match(delivery, /ceilingMs: EMAILED_RUN_CEILING_MS/);
   assert.match(delivery, /issueReportPdf\(document, 'information-domain', \{ signal: issueSignal \}\)/);
@@ -575,3 +582,46 @@ test('a sweep settles at most a few deliveries, so its notices never outlast the
   await dueDeliveries({}, { store, now: () => NOW.getTime(), sendFailure });
   assert.equal(notices, 8, 'the rest are settled by the next sweep');
 });
+
+test('a run that waits on an outside service spans scheduler slots, keeps what it saved, and emails its deck in a message of its own', async () => {
+  const store = journal();
+  let clock = NOW.getTime();
+  const view = await queueDelivery({ kind: 'social-research', owner: OWNER, recipients: ['a@example.org'], title: 'port strike', input: {}, ceilingMs: EMAILED_RUN_CEILING_MS, messagesPerRecipient: 2 }, { store, now: () => clock });
+  const seen: unknown[] = [];
+  const handler: DeliveryHandler = async (_spec, run) => {
+    seen.push(run.checkpoint);
+    if (!run.checkpoint) {
+      await run.saveCheckpoint({ jobId: 'job-1' });
+      assert.deepEqual((await store.state(view.id))?.value.checkpoint, { jobId: 'job-1' }, 'kept before the run waits');
+      throw new DeliveryContinues({ jobId: 'job-1', slot: 1 }, 30_000);
+    }
+    return { ...REPORT, surface: 'social-research', deck: { ...REPORT, surface: 'social-research', documentId: 'TG-DECK-0000-0001', title: 'deck' } };
+  };
+  const emailed: string[] = [];
+  const deps = { store, lookupOwner: listed, now: () => clock, sendReport: async (report: EmailedReport, recipients: readonly string[]) => { emailed.push(report.documentId); return sentOk(report, recipients); } };
+  await driveDelivery(view.id, { 'social-research': handler }, deps);
+  const waiting = await readDelivery(view.id, OWNER.id, { store });
+  assert.deepEqual([waiting?.status, waiting?.attempts, waiting?.resumeAt], ['queued', 0, new Date(clock + 30_000).toISOString()], 'back in the queue, using no attempt');
+  const firstStart = waiting?.startedAt;
+  assert(firstStart);
+  assert.deepEqual(await dueDeliveries({}, { store, now: () => clock + 10_000 }), [], 'not due before its time');
+  clock += 31_000;
+  assert.deepEqual(await dueDeliveries({}, { store, now: () => clock }), [view.id]);
+  await driveDelivery(view.id, { 'social-research': handler }, deps);
+  const done = await readDelivery(view.id, OWNER.id, { store });
+  assert.deepEqual(seen, [undefined, { jobId: 'job-1', slot: 1 }], 'the next slot picks up what the last one kept');
+  assert.equal(done?.status, 'sent');
+  assert.equal(done?.startedAt, firstStart, 'the run keeps the time it first started');
+  assert.deepEqual(emailed, ['TG-AAAA-BBBB-CCCC', 'TG-DECK-0000-0001'], 'the report, then the deck in a message of its own');
+  assert.deepEqual([done?.deck?.documentId, done?.deckEmail?.status], ['TG-DECK-0000-0001', 'sent']);
+  assert.deepEqual(await store.open(), []);
+});
+
+test('a waiting run cancelled between its slots is cancelled as one that ran', async () => {
+  const store = journal();
+  const view = await queueDelivery({ kind: 'social-research', owner: OWNER, recipients: ['a@example.org'], title: 'port strike', input: {}, ceilingMs: EMAILED_RUN_CEILING_MS }, { store, now: () => NOW.getTime() });
+  await driveDelivery(view.id, { 'social-research': async () => { throw new DeliveryContinues({ jobId: 'job-2' }, 60_000); } }, { store, lookupOwner: listed, now: () => NOW.getTime() });
+  const cancelled = await cancelDelivery(view.id, OWNER.id, { store, now: () => NOW.getTime() });
+  assert.deepEqual([cancelled?.status, cancelled?.error], ['cancelled', 'Cancelled while it ran. Nothing was sent.']);
+});
+
