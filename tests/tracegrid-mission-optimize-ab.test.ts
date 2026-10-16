@@ -372,7 +372,7 @@ const add = (totals: Totals, key: string, value: number) => { totals[key] = (tot
 function sweepCase(arm: 'A' | 'B', index: number): Case {
   const base = arm === 'A' ? missionA(index % 997) : missionB(index % 997);
   const scopes: Mission['sourceScope'][] = [{ mode: 'all', sources: [], explicit: false }, ...sourceIds.map(id => ({ mode: 'selected' as const, sources: [id], explicit: true })), { mode: 'selected', sources: [], explicit: true }, { mode: 'selected', sources: ['web', 'linkedin', 'media-journals'], explicit: true }, { mode: 'selected', sources: ['foreign-media', 'foreign-local', 'foreign-government', 'us-media'], explicit: true }];
-  const bits = ['rtrvr-mcp', 'notte-mcp', 'customjs-mcp', 'creator-insights-mcp', 'miromiro-mcp', 'fuse-mcp', 'pressranger-mcp', 'paperguide-mcp', 'search1api-mcp', 'scrapecreators-mcp', 'chooseflow-mcp'];
+  const bits = ['rtrvr-mcp', 'notte-mcp', 'customjs-mcp', 'creator-insights-mcp', 'localtry-mcp', 'fuse-mcp', 'pressranger-mcp', 'paperguide-mcp', 'search1api-mcp', 'scrapecreators-mcp', 'chooseflow-mcp'];
   // Each pass crosses every scope with all 2,048 connectivity patterns. The cue pattern rotates by block with an odd
   // stride, so every scope meets all 1,024 cue patterns and the second pass pairs each connectivity with a new one.
   const block = Math.floor(index / scopes.length);

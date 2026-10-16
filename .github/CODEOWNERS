@@ -86,6 +86,16 @@
 /lib/tracegrid/runtime/teable-learning.ts @qlconsulting
 /lib/tracegrid/conductor/interactive.ts @qlconsulting
 /lib/tracegrid/conductor/stream-pool.ts @qlconsulting
+/lib/tracegrid/intake/entity-resolution-map.ts @qlconsulting
+/lib/tracegrid/intake/entity-resolution.ts @qlconsulting
+/lib/tracegrid/intake/entity-enrichment.ts @qlconsulting
+/lib/tracegrid/intake/entity-enrichment-live.ts @qlconsulting
+/app/api/intake/resolve-entity/route.ts @qlconsulting
+/lib/tracegrid/analyst/people-business/contract.ts @qlconsulting
+/lib/tracegrid/analyst/people-business/normalize.ts @qlconsulting
+/lib/tracegrid/analyst/people-business/provider.ts @qlconsulting
+/lib/tracegrid/analyst/people-business/service.ts @qlconsulting
+/lib/tracegrid/system-embedded-tools.ts @qlconsulting
 /lib/tracegrid/conductor/base-calls.ts @qlconsulting
 /lib/tracegrid/agents/missed-call.ts @qlconsulting
 /lib/tracegrid/conductor/store.ts @qlconsulting
