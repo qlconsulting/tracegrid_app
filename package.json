@@ -66,6 +66,7 @@
     "test:axiom-optimize-lock": "node --conditions=react-server --import tsx --test tests/tracegrid-axiom-optimize-lock.test.ts",
     "test:report-standard-lock": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-report-standard-lock.test.ts tests/tracegrid-deliverables.test.ts tests/tracegrid-report-pdf.test.ts",
     "test:briefing-deck-lock": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-briefing-deck-lock.test.ts tests/tracegrid-briefing-deck.test.ts",
+    "test:agent-specialization-lock": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-agent-specialization-lock.test.ts tests/tracegrid-analyst-specialization.test.ts",
     "test:report-delivery": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-report-delivery.test.ts tests/tracegrid-scheduled-handoffs.test.ts tests/tracegrid-proxy-machine-paths.test.ts",
     "test:prompt-hardening-lock": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-prompt-hardening-lock.test.ts tests/tracegrid-output-leak-guard.test.ts",
     "test:mission-optimize-million": "node --conditions=react-server --import tsx --test --test-concurrency=1 tests/tracegrid-mission-optimize-million.test.ts",

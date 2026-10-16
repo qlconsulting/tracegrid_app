@@ -25,6 +25,7 @@ Repository owner Quintin (`quintin@tracegrid.ai`, the `AUTHORIZED_EMAIL` in `lib
 | TraceGrid Report Standard, the template for every written report and deliverable (PDF-only export) | The files listed in `docs/governance/report-standard-lock.md` | `tests/tracegrid-report-standard-lock.test.ts` |
 | TraceGrid briefing deck template, the slide template for every TraceGrid report deck | The files listed in `docs/governance/briefing-deck-lock.md` | `tests/tracegrid-briefing-deck-lock.test.ts` |
 | Prompt hardening (output leak-guard) | `lib/tracegrid/governance/output-leak-guard.ts`, `tests/tracegrid-output-leak-guard.test.ts`, `scripts/publish-cloudflare-pages.mjs` | `tests/tracegrid-prompt-hardening-lock.test.ts` |
+| Deterministic agent specialization, the system-assigned Axiom Forge traits for the analyst tools | The files listed in `docs/governance/agent-specialization-lock.md` | `tests/tracegrid-agent-specialization-lock.test.ts` |
 
 ## Rules for every agent
 
