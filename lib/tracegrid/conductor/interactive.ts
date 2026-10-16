@@ -52,6 +52,7 @@ import { callableTools, coverageDrift, enforceToolCoverage, gridlockRoutedIds, p
 import { gridlockRoutedGrant } from './gridlock-grants';
 import { applyExternalSearchDirective, identifiedSources, pageLinks, queuePageLinks, queueSourceReplicas, retaskReplica, SEARCH_CONTINUE_LIMIT, searchShouldContinue } from './source-handoff';
 import { admitCollectionWave, collectionKey } from './collection-concurrency';
+import { streamInOrder } from './stream-pool';
 import { adoptPlannerDraft, analyticDecisionNote, decideAnalyticAgents, duplicateSources, extractionPackets, EXTRACTION_AGENT_ID, EXTRACTION_DIRECTIVE, rescopeTaskText, scopeKickbacks, validationReplicaQueue, validationRoute, validationUnits, VALIDATION_DIRECTIVE, VALIDATION_REPLICA_LIMIT } from './validation-handoff';
 import { conductorPackage, QA_DIRECTIVE, qaReplicaQueue } from './qa-handoff';
 import { canPerform, deterministicArguments, exhaustionCandidates, exhaustionGap, TOOL_EXHAUSTION_ATTEMPTS, type CredentialReady, type ExhaustionTool } from './tool-exhaustion';
@@ -900,21 +901,27 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         const progress=flow.validationProgress??={index:0,findings:[],issues:[],passed:true};
         const {findings,issues}=progress;const excludedItems=progress.rejected??=[];
         const queue=validationReplicaQueue(material);
-        // Up to 32 sources are validated together. A source that fails is excluded with its reason and never stops the mission.
-        const validationBatch=queue.slice(progress.index,progress.index+VALIDATION_REPLICA_LIMIT);
-        const validationResults=await Promise.all(validationBatch.map(async item=>{
-          const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
-          try{
-            if(!item.text)throw new RuntimeFailure('unavailable','The collected result has no readable content.',409);
-            const reviewed=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1',false);return parsed;});
-            return {findings:reviewed.findings,excluded:undefined as string|undefined,note:undefined as string|undefined};
-          }catch(error){
-            // A storage error or timeout is not a validation result: the step ends as interrupted and validates again.
-            if(interrupting(error))throw error;
-            return {findings:[],excluded:item.id,note:`Excluded source ${item.sourceUrl||item.id}: it did not pass validation (${safeFailure(error).message.slice(0,300)}).`};
-          }
-        }));
-        for(const result of validationResults){findings.push(...result.findings);if(result.excluded)excludedItems.push(result.excluded);if(result.note)noteGap(result.note);progress.index++;}
+        // Up to VALIDATION_REPLICA_LIMIT sources validate at once, streamed: the first slice always starts, and each
+        // finished source frees a slot the next one fills while the step window still has room. Results commit in order,
+        // so progress.index stays a contiguous checkpoint across steps. A source that fails is excluded with its reason
+        // and never stops the mission; a storage error or timeout ends the step as interrupted and validates again.
+        await streamInOrder({
+          items:queue,start:progress.index,limit:VALIDATION_REPLICA_LIMIT,
+          canAdmitMore:()=>remaining()>=CALL_BUDGET_MS+STEP_MARGIN_MS,
+          run:async item=>{
+            const prior=material.filter(other=>other.agentId!==item.agentId&&other.sourceUrl).map(other=>other.sourceUrl);
+            try{
+              if(!item.text)throw new RuntimeFailure('unavailable','The collected result has no readable content.',409);
+              const reviewed=await cognitive('a6','validate',async context=>{const parsed=validationSchema.parse(await clients.generate('validate',{evidence:[item],directive:VALIDATION_DIRECTIVE,priorSources:prior},context));verifyCollectedEvidence(record.input,collection.filter(row=>row.id===item.id),parsed,record.governanceVersion==='1',false);return parsed;});
+              return {findings:reviewed.findings,excluded:undefined as string|undefined,note:undefined as string|undefined};
+            }catch(error){
+              // A storage error or timeout is not a validation result: the step ends as interrupted and validates again.
+              if(interrupting(error))throw error;
+              return {findings:[],excluded:item.id,note:`Excluded source ${item.sourceUrl||item.id}: it did not pass validation (${safeFailure(error).message.slice(0,300)}).`};
+            }
+          },
+          commit:result=>{findings.push(...result.findings);if(result.excluded)excludedItems.push(result.excluded);if(result.note)noteGap(result.note);progress.index++;},
+        });
         if(progress.index===queue.length){
         const returned=new Set(flow.scopeReturns??[]);
         const kickbacks=scopeKickbacks(findings,returned);
@@ -1016,18 +1023,23 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         const evidence=run.result!.evidence;
         const progress=flow.qaProgress??={index:0,evidenceIds:[]};
         const queue=qaReplicaQueue(evidence);
-        const qaBatch=queue.slice(progress.index,progress.index+VALIDATION_REPLICA_LIMIT);
-        const qaResults=await Promise.all(qaBatch.map(async source=>{
-          try{
-            const reviewed=await cognitive('a11','qa',async context=>{
-              const parsed=qaSchema.parse(await clients.generate('qa',{result:run.result,source,validation:flow.validation,directive:QA_DIRECTIVE},context));
-              if(!parsed.passed||parsed.issues.length)throw new RuntimeFailure('unavailable','QA did not pass. '+parsed.issues.join(' ').slice(0,2500),409);
-              return parsed;
-            });
-            return {ids:reviewed.evidenceIds,issue:undefined as string|undefined};
-          }catch(error){return {ids:[] as string[],issue:safeFailure(error).message.slice(0,1500)};}
-        }));
-        for(const result of qaResults){progress.evidenceIds=[...new Set([...progress.evidenceIds,...result.ids])];if(result.issue)(progress.issues??=[]).push(result.issue);progress.index++;}
+        // Streamed like validation: the first VALIDATION_REPLICA_LIMIT sources start, each finished one frees a slot the
+        // next fills while the window has room, and results commit in order so progress.index stays a contiguous checkpoint.
+        await streamInOrder({
+          items:queue,start:progress.index,limit:VALIDATION_REPLICA_LIMIT,
+          canAdmitMore:()=>remaining()>=CALL_BUDGET_MS+STEP_MARGIN_MS,
+          run:async source=>{
+            try{
+              const reviewed=await cognitive('a11','qa',async context=>{
+                const parsed=qaSchema.parse(await clients.generate('qa',{result:run.result,source,validation:flow.validation,directive:QA_DIRECTIVE},context));
+                if(!parsed.passed||parsed.issues.length)throw new RuntimeFailure('unavailable','QA did not pass. '+parsed.issues.join(' ').slice(0,2500),409);
+                return parsed;
+              });
+              return {ids:reviewed.evidenceIds,issue:undefined as string|undefined};
+            }catch(error){return {ids:[] as string[],issue:safeFailure(error).message.slice(0,1500)};}
+          },
+          commit:result=>{progress.evidenceIds=[...new Set([...progress.evidenceIds,...result.ids])];if(result.issue)(progress.issues??=[]).push(result.issue);progress.index++;},
+        });
         if(progress.index===queue.length){
           const cited=reportCitationIds({sections:run.result!.sections.map(section=>({evidenceIds:section.evidenceIds??[]})),formattedReport:run.result!.formattedReport});
           if(progress.evidenceIds.some(id=>!evidence.some(item=>item.id===id))||[...cited].some(id=>!progress.evidenceIds.includes(id))||evidence.some(item=>!progress.evidenceIds.includes(item.id)))(progress.issues??=[]).push('QA did not cover every cited and collected source.');
