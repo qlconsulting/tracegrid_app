@@ -64,3 +64,11 @@ test('the deliverable doctrine is selected by format and the stated service or a
   assert.equal(briefing.standards[0]?.refIds[0], 'AFH-33-337');
   assert.deepEqual(selectDeliverableDoctrine(standards, references, 'Talking Points', 'Navy').standards, [], 'a format the base does not cover answers with no standards');
 });
+
+test('the spec\'s exact column names are read, including parenthetical headings and Teable link fields', () => {
+  const standard = formatStandardRow({ Format: 'Briefing', 'Agency variant': 'Army', 'Ref IDs': [{ id: 'rec1', title: 'R30' }, { id: 'rec2', title: 'R80' }], 'What the reference supplies (structure, required elements, analytic standard)': 'Structure', 'Selection rule': 'Army' });
+  assert.deepEqual(standard, { format: 'Briefing', agency: 'Army', refIds: ['R30', 'R80'], supplies: 'Structure', selectionRule: 'Army' });
+  const reference = doctrinalReferenceRow({ 'Ref ID': 'R30', Agency: 'Army', 'Publication number': 'AR 25-50', Title: 'Correspondence', 'Edition/date': '2020', 'Formats covered': 'Memorandum', 'Direct PDF URL': 'https://armypubs.army.mil/x.pdf', 'Landing URL': 'https://armypubs.army.mil/', 'Mirror (Y/N)': 'Y', 'Status (current/superseded)': 'superseded', 'Date retrieved': '2026-10-16', 'Access note': 'manual download required' });
+  assert.equal(reference?.mirror, true); assert.equal(reference?.status, 'superseded'); assert.equal(reference?.accessNote, 'manual download required'); assert.equal(reference?.formats, 'Memorandum');
+});
+

@@ -12,8 +12,12 @@ export type DoctrinalReferenceRow = { refId: string; agency: string; publication
 export type AgencyVariant = 'Army' | 'DAF' | 'DON' | 'USCG' | 'Joint' | 'OSD' | 'IC' | 'Federal' | string;
 
 const trimmed = (v: unknown): string => (typeof v === 'string' ? v.trim() : v == null ? '' : String(v).trim());
-const listOf = (v: unknown): string[] => (Array.isArray(v) ? v.map(trimmed) : trimmed(v).split(/[,;\n]+/).map(s => s.trim())).filter(Boolean);
-const field = (fields: Record<string, unknown>, ...names: string[]): unknown => { for (const name of names) { const hit = Object.keys(fields).find(key => key.replace(/[\s_/()-]+/g, '').toLowerCase() === name.replace(/[\s_/()-]+/g, '').toLowerCase()); if (hit !== undefined && fields[hit] != null && trimmed(fields[hit]) !== '') return fields[hit]; } return undefined; };
+// A Teable link field arrives as [{ id, title }] (the title is the linked record's primary field); a text field as "R10, R80".
+const linkTitle = (v: unknown): string => (v && typeof v === 'object' && 'title' in v ? trimmed((v as { title?: unknown }).title) : trimmed(v));
+const listOf = (v: unknown): string[] => (Array.isArray(v) ? v.map(linkTitle) : trimmed(v).split(/[,;\n]+/).map(s => s.trim())).filter(Boolean);
+// Column names match on their letters only, and a name may carry a parenthetical the spec writes out ("Status (current/superseded)").
+const bare = (name: string) => name.replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/gi, '').toLowerCase();
+const field = (fields: Record<string, unknown>, ...names: string[]): unknown => { for (const name of names) { const hit = Object.keys(fields).find(key => bare(key) === bare(name)); if (hit !== undefined && fields[hit] != null && (Array.isArray(fields[hit]) ? (fields[hit] as unknown[]).length > 0 : trimmed(fields[hit]) !== '')) return fields[hit]; } return undefined; };
 
 /** A "Deliverable Format Standards" record's fields, read by display name with tolerant matching. */
 export function formatStandardRow(fields: Record<string, unknown>): FormatStandardRow | null {
