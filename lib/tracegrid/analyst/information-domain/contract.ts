@@ -51,8 +51,8 @@ const interest = (label: string) => z.object({ mode: z.enum(['named', 'discover'
 
 export const informationDomainRequestSchema = z.object({
   subject: z.string().trim().min(2, 'Enter a subject, country, organization or event.').max(300),
-  region: place(120),
-  country: place(100),
+  region: z.string().trim().min(2, 'Enter a region (at least 2 characters).').max(120),
+  country: z.string().trim().min(2, 'Enter a country (at least 2 characters).').max(100),
   locality: place(160),
   purpose: z.string().trim().min(10, 'Describe the purpose and the output you need (at least 10 characters).').max(1500),
   decisionType: z.enum(keys(DECISION_TYPES)),
@@ -60,20 +60,19 @@ export const informationDomainRequestSchema = z.object({
   depth: z.enum(keys(DEPTHS)),
   /** Optional. Without it, the analyst reads the languages used at the expertise threshold and the news index searches English. */
   languages: z.array(z.string().trim().min(2).max(60)).max(6).default([]),
-  actors: interest('actor'),
-  audiences: interest('audience'),
+  actors: interest('actor').default({ mode: 'discover', names: [] }),
+  audiences: interest('audience').default({ mode: 'discover', names: [] }),
   sources: z.object({ mode: z.enum(['open', 'restricted']), include: sourceNames, exclude: sourceNames }).strict()
-    .refine(value => value.mode === 'open' || value.include.length > 0, 'Name at least one source, or choose open coverage.'),
+    .refine(value => value.mode === 'open' || value.include.length > 0, 'Name at least one source, or choose open coverage.')
+    .default({ mode: 'open', include: [], exclude: [] }),
   /** Optional analyses to add; the core areas are always covered where relevant. */
   facets: z.array(z.enum(INFORMATION_FACETS)).max(INFORMATION_FACETS.length).default([]),
-  timeframeDays: z.number().int().min(1).max(365).default(30),
+  timeframeDays: z.number().int().min(1).max(365),
   /** On by default (owner decision, 2026-10-14): expert-context entries are checked against public sources. */
   verifyExpertContext: z.boolean().default(true),
   /** Off by default (owner decision, 2026-10-14): images, including social media images of events, appear only when the analyst turns them on. */
   includeImages: z.boolean().default(false),
-}).strict().refine(value => value.region || value.country || value.locality, { message: 'Enter a region, a country or a locality. The analyst is an expert at the most specific level you give.', path: ['country'] })
-  // A locality is placed in its country, so the expert, the searches and the Country PMESII table name the same place.
-  .refine(value => !value.locality || value.country, { message: 'Enter the country the locality is in.', path: ['country'] });
+}).strict();
 export type InformationDomainRequest = z.infer<typeof informationDomainRequestSchema>;
 
 /**
@@ -87,7 +86,7 @@ export function splitEntries(value: string): string[] {
 export type ExpertLevel = 'locality' | 'country' | 'region';
 export type ExpertScope = { level: ExpertLevel; focus: string; label: string; within: string[] };
 /** The expert is defined at the most specific geography the analyst gave; broader levels are context only. */
-export function expertScope(input: Pick<InformationDomainRequest, 'region' | 'country' | 'locality'>): ExpertScope | null {
+export function expertScope(input: Partial<Pick<InformationDomainRequest, 'region' | 'country' | 'locality'>>): ExpertScope | null {
   const region = input.region?.trim(), country = input.country?.trim(), locality = input.locality?.trim();
   if (locality) return { level: 'locality', focus: locality, within: [country, region].filter(Boolean) as string[], label: `Locality expert: ${[locality, country].filter(Boolean).join(', ')}` };
   if (country) return { level: 'country', focus: country, within: region ? [region] : [], label: `Country expert: ${country}` };

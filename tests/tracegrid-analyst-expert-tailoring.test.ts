@@ -70,6 +70,50 @@ test('Entity Search carries all curated analytic inputs into its expert architec
   assert.match(state.capabilities.exclusions, /no deception/);
 });
 
+test('Information Domain requires all upper fields except locality and defaults omitted lower controls', () => {
+  const required = {
+    subject: 'Port information environment', region: 'Southeast Asia', country: 'Laos',
+    purpose: 'Assess the information environment for partner engagement.', decisionType: 'engagement-planning',
+    recipient: 'partner', depth: 'standard', timeframeDays: 30,
+  };
+  for (const field of Object.keys(required)) {
+    for (const invalid of [undefined, null, '', '   ']) {
+      const parsed = informationDomainRequestSchema.safeParse({ ...required, [field]: invalid });
+      assert.equal(parsed.success, false, field);
+      assert(parsed.error.issues.some(issue => issue.path.includes(field)), field);
+    }
+  }
+  for (const field of ['subject', 'region', 'country']) {
+    for (const invalid of ['x', ' x ']) assert.equal(informationDomainRequestSchema.safeParse({ ...required, [field]: invalid }).success, false, field);
+  }
+  assert.equal(informationDomainRequestSchema.safeParse({ ...required, purpose: 'too short' }).success, false);
+  for (const timeframeDays of [0, 366, 1.5]) assert.equal(informationDomainRequestSchema.safeParse({ ...required, timeframeDays }).success, false);
+  for (const locality of [undefined, '', '   ']) {
+    const parsed = informationDomainRequestSchema.parse({ ...required, locality });
+    assert.equal(parsed.locality, undefined);
+    assert.deepEqual(parsed.languages, []);
+    assert.deepEqual(parsed.actors, { mode: 'discover', names: [] });
+    assert.deepEqual(parsed.audiences, { mode: 'discover', names: [] });
+    assert.deepEqual(parsed.sources, { mode: 'open', include: [], exclude: [] });
+    assert.deepEqual(parsed.facets, []);
+    assert.equal(parsed.includeImages, false);
+    assert.equal(parsed.verifyExpertContext, true);
+    const scope = expertScope(parsed)!, state = domainState(parsed, scope);
+    assert.equal(scope.level, 'country');
+    assert.equal(scope.focus, 'Laos');
+    assert.equal(state.identity.seniority, 'World-Class Expert');
+    contains(state, ['Southeast Asia', 'Laos', required.purpose, 'Open coverage']);
+  }
+  for (const field of ['actors', 'audiences']) assert.equal(informationDomainRequestSchema.safeParse({ ...required, [field]: { mode: 'named', names: [] } }).success, false);
+  assert.equal(informationDomainRequestSchema.safeParse({ ...required, sources: { mode: 'restricted', include: [], exclude: [] } }).success, false);
+  assert.equal(informationDomainRequestSchema.safeParse({ ...required, locality: 'x' }).success, false);
+  const local = informationDomainRequestSchema.parse({ ...required, locality: ' Luang Prabang ', verifyExpertContext: false, includeImages: true });
+  assert.equal(expertScope(local)!.level, 'locality');
+  assert.equal(expertScope(local)!.focus, 'Luang Prabang');
+  assert.equal(local.verifyExpertContext, false);
+  assert.equal(local.includeImages, true);
+});
+
 test('Information Domain carries every curated analytical input into its most-specific expert and fallback', () => {
   const request = domain(), scope = expertScope(request)!, state = domainState(request, scope);
   assert.equal(scope.level, 'locality');

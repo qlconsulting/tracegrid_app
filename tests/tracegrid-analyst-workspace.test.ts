@@ -224,12 +224,11 @@ test('Social Research returns honest empty and partial coverage and maps all-pro
   } finally { globalThis.fetch = original; }
 });
 
-const idaRequest = (overrides: Record<string, unknown> = {}) => ({ subject: 'port', country: 'Jordan', purpose: 'Assess the port reopening for a partner engagement.', decisionType: 'engagement-planning', recipient: 'commander', depth: 'standard', languages: ['English'], actors: { mode: 'discover', names: [] }, audiences: { mode: 'discover', names: [] }, sources: { mode: 'open', include: [], exclude: [] }, facets: ['narratives'], ...overrides });
+const idaRequest = (overrides: Record<string, unknown> = {}) => ({ subject: 'port', region: 'Middle East', country: 'Jordan', purpose: 'Assess the port reopening for a partner engagement.', decisionType: 'engagement-planning', recipient: 'commander', depth: 'standard', timeframeDays: 30, languages: ['English'], actors: { mode: 'discover', names: [] }, audiences: { mode: 'discover', names: [] }, sources: { mode: 'open', include: [], exclude: [] }, facets: ['narratives'], ...overrides });
 const feed = (date: string, link = 'https://news.google.com/rss/articles/verified', publisher = '<source url="https://publicnews.example.org">Public News</source>') => `<rss><channel><item><title>Port authority reports reopening</title><link>${link}</link><pubDate>${date}</pubDate>${publisher}</item></channel></rss>`;
 
-test('Information Domain requires every intake answer and defines the expert at the most specific place given', () => {
-  assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ country: undefined })), /region, a country or a locality/);
-  for (const missing of ['purpose', 'decisionType', 'recipient', 'depth', 'actors', 'audiences', 'sources']) assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ [missing]: undefined })), (error: unknown) => !!error && typeof error === 'object' && 'issues' in error && (error as { issues: { path: unknown[] }[] }).issues.some(issue => issue.path[0] === missing), missing);
+test('Information Domain requires its core intake and defines the expert at the most specific place given', () => {
+  for (const missing of ['subject', 'region', 'country', 'purpose', 'decisionType', 'recipient', 'depth', 'timeframeDays']) assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ [missing]: undefined })), (error: unknown) => !!error && typeof error === 'object' && 'issues' in error && (error as { issues: { path: unknown[] }[] }).issues.some(issue => issue.path[0] === missing), missing);
   // Languages are optional (owner request, 2026-10-14): left out, the analyst reads the languages used at its threshold.
   const noLanguages = informationDomainRequestSchema.parse(idaRequest({ languages: undefined })); assert.deepEqual(noLanguages.languages, []);
   assert.deepEqual(informationDomainRequestSchema.parse(idaRequest({ languages: [] })).languages, []);
@@ -237,9 +236,9 @@ test('Information Domain requires every intake answer and defines the expert at 
   assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ languages: ['x'] })));
   assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ actors: { mode: 'named', names: [] } })), /Name at least one actor/);
   assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ sources: { mode: 'restricted', include: [], exclude: [] } })), /Name at least one source/);
-  assert.equal(informationDomainRequestSchema.parse(idaRequest({ region: '  ', country: 'Laos' })).region, undefined);
-  // A locality requires the country it is in (owner decision, 2026-10-14).
-  assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ country: undefined, region: 'Middle East', locality: 'Aqaba' })), /country the locality is in/);
+  assert.throws(() => informationDomainRequestSchema.parse(idaRequest({ region: '  ', country: 'Laos' })), /Enter a region/);
+  // Country remains required when a locality is supplied; geography helpers also accept incomplete drafts.
+  assert.equal(informationDomainRequestSchema.safeParse(idaRequest({ country: undefined, locality: 'Aqaba' })).success, false);
   assert.equal(informationDomainRequestSchema.parse(idaRequest({ locality: 'Aqaba' })).locality, 'Aqaba');
   assert.deepEqual(expertScope({ region: 'Southeast Asia' }), { level: 'region', focus: 'Southeast Asia', within: [], label: 'Regional expert: Southeast Asia' });
   assert.deepEqual(expertScope({ region: 'Southeast Asia', country: 'Laos' }), { level: 'country', focus: 'Laos', within: ['Southeast Asia'], label: 'Country expert: Laos' });
@@ -306,16 +305,16 @@ test('Country PMESII context uses current rows, preserves provenance, and never 
   const row = { Country: 'Ukraine', Variable: 'Information', Factor: 'People', Guideline: 'Journalists', Assessment: 'A sourced report', Source_URL: 'https://news.example.org/article', As_Of: new Date(Date.now() - 3600_000).toISOString(), Reviewed: new Date().toISOString(), Status: 'current' };
   const context = await countryPmesiiContext(input, async (subject, country) => { assert.equal(subject, input.subject); assert.equal(country, 'Ukraine'); return [row, { ...row, Factor: 'Areas', Assessment: '', Status: 'current' }, { ...row, Factor: 'Event', As_Of: '2020-01-01T00:00:00Z' }]; });
   assert.deepEqual(context.cells.map(cell => cell.status), ['current', 'unassessed', 'stale']); assert.deepEqual(context.countries, ['Ukraine']); assert.equal(context.cells[0].asOf, row.As_Of); assert.match(context.notice, /does not change it/); assert.doesNotMatch(context.notice, /Teable|running table/);
-  // Without a Country, the subject and region are matched. Ambiguous names are held back and a name inside a longer match is not loaded.
-  const georgia = await countryPmesiiContext(informationDomainRequestSchema.parse(idaRequest({ subject: 'Georgia election narratives', country: undefined, region: 'Caucasus' })), async (subject, country) => { assert.equal(subject, '0 election narratives caucasus'); assert.equal(country, undefined); return [{ ...row, Country: 'Georgia' }]; });
+  // Exercise the helper's defensive fallback directly; new API requests require both Region and Country.
+  const georgia = await countryPmesiiContext({ ...input, subject: 'Georgia election narratives', country: '', region: 'Caucasus' }, async (subject, country) => { assert.equal(subject, '0 election narratives caucasus'); assert.equal(country, ''); return [{ ...row, Country: 'Georgia' }]; });
   assert.deepEqual(georgia.cells, []); assert.match(georgia.notice, /“Georgia” can refer to more than one place or thing, so no Country PMESII reference was loaded automatically/);
-  let reads = 0; const held = await countryPmesiiContext(informationDomainRequestSchema.parse(idaRequest({ subject: 'Jordan', country: undefined, region: 'Chad' })), async () => { reads++; return []; });
+  let reads = 0; const held = await countryPmesiiContext({ ...input, subject: 'Jordan', country: '', region: 'Chad' }, async () => { reads++; return []; });
   assert.equal(reads, 0); assert.match(held.notice, /“Jordan”, “Chad” can each refer/);
   assert.deepEqual(autoMatchText({ subject: 'North Georgia Korea', region: undefined }), { text: 'north 0 korea', held: ['Georgia'] });
-  const sudan = await countryPmesiiContext(informationDomainRequestSchema.parse(idaRequest({ subject: 'South Sudan ceasefire', country: undefined, region: 'East Africa' })), async () => [{ ...row, Country: 'South Sudan' }, { ...row, Country: 'Sudan' }]);
+  const sudan = await countryPmesiiContext({ ...input, subject: 'South Sudan ceasefire', country: '', region: 'East Africa' }, async () => [{ ...row, Country: 'South Sudan' }, { ...row, Country: 'Sudan' }]);
   assert.deepEqual(sudan.countries, ['South Sudan']); assert.match(sudan.notice, /loaded for South Sudan;/);
   assert.deepEqual([...longestMatches('Sudan and South Sudan border talks', ['Sudan', 'South Sudan'])].sort(), ['south sudan', 'sudan']);
-  const laos = await countryPmesiiContext(informationDomainRequestSchema.parse(idaRequest({ subject: 'PRC influence in Laos and Jordan', country: undefined, region: 'Asia' })), async () => [{ ...row, Country: 'Laos' }]);
+  const laos = await countryPmesiiContext({ ...input, subject: 'PRC influence in Laos and Jordan', country: '', region: 'Asia' }, async () => [{ ...row, Country: 'Laos' }]);
   assert.deepEqual(laos.countries, ['Laos']); assert.match(laos.notice, /“Jordan” can refer to more than one place or thing and was not matched; set Country/);
   const failed = await countryPmesiiContext(input, async () => { throw new Error('secret'); }); assert.deepEqual(failed.cells, []); assert.match(failed.notice, /could not be read/); assert(!failed.notice.includes('secret'));
   const store = readFileSync('lib/tracegrid/analyst/information-domain/pmesii-store.ts', 'utf8'); assert.match(store, /'use server'/); assert.match(store, /await verifiedIdentity/); assert.match(store, /SELECT/); assert.doesNotMatch(store, /INSERT|UPDATE|DELETE/);

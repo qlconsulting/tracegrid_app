@@ -24,7 +24,7 @@ const SOURCES: InformationSource[] = [
 ];
 const [S1, S2, S3, S4, S5] = SOURCES;
 const TEXTS = new Map([['S4', 'The terminal reopened on Monday. Delays affected 25 percent of cargo, up from 10 percent in September, and losses reached $25 million.'], ['S5', 'Port officials said no missile struck the terminal on Tuesday.']]);
-const request = (overrides: Record<string, unknown> = {}) => informationDomainRequestSchema.parse({ subject: 'Port strike reports', country: 'Jordan', purpose: 'Assess what circulates about the port for the operations cell.', decisionType: 'engagement-planning', recipient: 'commander', depth: 'standard', languages: ['English'], actors: { mode: 'discover', names: [] }, audiences: { mode: 'discover', names: [] }, sources: { mode: 'open', include: [], exclude: [] }, facets: ['narratives', 'actors', 'channels', 'recommendations'], ...overrides });
+const request = (overrides: Record<string, unknown> = {}) => informationDomainRequestSchema.parse({ subject: 'Port strike reports', region: 'Middle East', country: 'Jordan', purpose: 'Assess what circulates about the port for the operations cell.', decisionType: 'engagement-planning', recipient: 'commander', depth: 'standard', timeframeDays: 30, languages: ['English'], actors: { mode: 'discover', names: [] }, audiences: { mode: 'discover', names: [] }, sources: { mode: 'open', include: [], exclude: [] }, facets: ['narratives', 'actors', 'channels', 'recommendations'], ...overrides });
 const cited = (...sources: InformationSource[]) => ({ support: 'reporting' as const, sourceUrls: sources.map(source => source.url) });
 
 function draft(overrides: Partial<ReportDraft> = {}): ReportDraft {

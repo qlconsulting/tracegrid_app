@@ -20,7 +20,7 @@ const split = (value: string) => entries(value).slice(0, 12);
 function Interest({ legend, name, mode, setMode, names, setNames, placeholder }: { legend: string; name: string; mode: 'named' | 'discover'; setMode: (mode: 'named' | 'discover') => void; names: string; setNames: (value: string) => void; placeholder: string }) {
   return (
     <fieldset className="text-xs text-slate-300">
-      <legend className="font-semibold">{legend}</legend>
+      <legend className="font-semibold">{legend} <span className="font-normal text-slate-500">(optional)</span></legend>
       <div className="mt-2 flex gap-4">
         <label className="flex items-center gap-1.5"><input type="radio" name={name} checked={mode === 'discover'} onChange={() => setMode('discover')} />Discover from reporting</label>
         <label className="flex items-center gap-1.5"><input type="radio" name={name} checked={mode === 'named'} onChange={() => setMode('named')} />Name them</label>
@@ -109,13 +109,17 @@ export function InformationDomain({ session, email }: { session: string; email: 
   const scope = useMemo(() => expertScope({ region, country, locality }), [region, country, locality]);
   const missing = [
     subject.trim().length < 2 && 'a subject',
-    !scope && 'a region, country or locality',
-    !!locality.trim() && !country.trim() && 'the country the locality is in',
-    [region, country, locality].some(value => value.trim().length === 1) && 'place names of at least two characters',
+    region.trim().length < 2 && 'a region of at least two characters',
+    country.trim().length < 2 && 'a country of at least two characters',
+    locality.trim().length === 1 && 'a locality of at least two characters',
     split(languages).some(value => value.length < 2 || value.length > 60) && 'languages of 2 to 60 characters',
     [actorNames, audienceNames].some(value => split(value).some(name => name.length > 160)) && 'names of at most 160 characters',
     [include, exclude].some(value => split(value).some(name => name.length > 500)) && 'sources of at most 500 characters',
     purpose.trim().length < 10 && 'the purpose and desired output',
+    !Object.hasOwn(DECISION_TYPES, decisionType) && 'the decision supported',
+    !Object.hasOwn(RECIPIENTS, recipient) && 'a recipient',
+    !Object.hasOwn(DEPTHS, depth) && 'a report depth',
+    (!Number.isInteger(timeframeDays) || timeframeDays < 1 || timeframeDays > 365) && 'a time window of 1 to 365 days',
     actorMode === 'named' && !split(actorNames).length && 'the actors of interest',
     audienceMode === 'named' && !split(audienceNames).length && 'the audiences of interest',
     sourceMode === 'restricted' && !split(include).length && 'the sources to use',
@@ -127,7 +131,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
     if (busy || queueing || missing.length) return;
     setQueueNotice('');
     const body = {
-      subject: subject.trim(), region: region.trim() || undefined, country: country.trim() || undefined, locality: locality.trim() || undefined,
+      subject: subject.trim(), region: region.trim(), country: country.trim(), locality: locality.trim() || undefined,
       purpose: purpose.trim(), decisionType, recipient, depth, languages: split(languages).slice(0, 6),
       actors: { mode: actorMode, names: actorMode === 'named' ? split(actorNames) : [] },
       audiences: { mode: audienceMode, names: audienceMode === 'named' ? split(audienceNames) : [] },
@@ -151,29 +155,29 @@ export function InformationDomain({ session, email }: { session: string; email: 
       </header>
 
       <form onSubmit={analyze} aria-label="Information domain request" className="space-y-5 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">
-        <label className="block text-xs font-semibold text-slate-300">Subject
-          <input value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder="A country, organization, event or topic" className={input} />
+        <label className="block text-xs font-semibold text-slate-300">Subject <span className="font-normal text-slate-500">(required)</span>
+          <input name="subject" required minLength={2} value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder="A country, organization, event or topic" className={input} />
         </label>
 
         <fieldset>
           <legend className="text-xs font-semibold text-slate-300">Geography</legend>
           <div className="mt-1 grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs text-slate-400">Region<input value={region} onChange={event => setRegion(event.target.value)} maxLength={120} placeholder="e.g. Southeast Asia" className={input} /></label>
-            <label className="block text-xs text-slate-400">Country<input value={country} onChange={event => setCountry(event.target.value)} maxLength={100} placeholder="e.g. Laos" className={input} /></label>
-            <label className="block text-xs text-slate-400">Locality<input value={locality} onChange={event => setLocality(event.target.value)} maxLength={160} placeholder="e.g. Luang Prabang Province" className={input} /></label>
+            <label className="block text-xs text-slate-400">Region <span className="text-slate-500">(required)</span><input name="region" required minLength={2} value={region} onChange={event => setRegion(event.target.value)} maxLength={120} placeholder="e.g. Southeast Asia" className={input} /></label>
+            <label className="block text-xs text-slate-400">Country <span className="text-slate-500">(required)</span><input name="country" required minLength={2} value={country} onChange={event => setCountry(event.target.value)} maxLength={100} placeholder="e.g. Laos" className={input} /></label>
+            <label className="block text-xs text-slate-400">Locality (optional)<input name="locality" minLength={2} value={locality} onChange={event => setLocality(event.target.value)} maxLength={160} placeholder="e.g. Luang Prabang Province" className={input} /></label>
           </div>
-          <p className="mt-2 text-xs leading-5 text-slate-400">{scope ? <>The analyst will be a <span className="text-violet-200">{scope.label.toLowerCase().replace(/:.*/, '')}</span> on <span className="text-violet-200">{scope.focus}</span>{scope.within.length ? <> (context: {scope.within.join(', ')})</> : null}.</> : 'Enter at least one. The analyst is an expert at the most specific level you give.'} A locality needs its country, and a named country also loads its latest PMESII reference.</p>
+          <p className="mt-2 text-xs leading-5 text-slate-400">Region and country are required; locality is optional. {scope && <>The analyst will be a <span className="text-violet-200">{scope.label.toLowerCase().replace(/:.*/, '')}</span> on <span className="text-violet-200">{scope.focus}</span>{scope.within.length ? <> (context: {scope.within.join(', ')})</> : null}. </>}The country also loads its latest PMESII reference.</p>
         </fieldset>
 
-        <label className="block text-xs font-semibold text-slate-300">Purpose and desired output
-          <textarea value={purpose} onChange={event => setPurpose(event.target.value)} maxLength={1500} rows={3} placeholder="What decision this supports and what you need back, e.g. recommend lawful messaging approaches to counter PRC narratives among displaced communities; include charts of the figures reported" className={input} />
+        <label className="block text-xs font-semibold text-slate-300">Purpose and desired output <span className="font-normal text-slate-500">(required)</span>
+          <textarea name="purpose" required minLength={10} value={purpose} onChange={event => setPurpose(event.target.value)} maxLength={1500} rows={3} placeholder="What decision this supports and what you need back, e.g. recommend lawful messaging approaches to counter PRC narratives among displaced communities; include charts of the figures reported" className={input} />
         </label>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block text-xs font-semibold text-slate-300">Decision supported<select value={decisionType} onChange={event => setDecisionType(event.target.value as keyof typeof DECISION_TYPES)} className={select}>{Object.entries(DECISION_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="block text-xs font-semibold text-slate-300">Recipient<select value={recipient} onChange={event => setRecipient(event.target.value as keyof typeof RECIPIENTS)} className={select}>{Object.entries(RECIPIENTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="block text-xs font-semibold text-slate-300">Depth<select value={depth} onChange={event => setDepth(event.target.value as keyof typeof DEPTHS)} className={select}>{Object.entries(DEPTHS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label className="block text-xs font-semibold text-slate-300">Time window<select value={timeframeDays} onChange={event => setTimeframeDays(Number(event.target.value))} className={select}>{TIMEFRAMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-slate-300">Decision supported <span className="font-normal text-slate-500">(required)</span><select name="decisionType" required value={decisionType} onChange={event => setDecisionType(event.target.value as keyof typeof DECISION_TYPES)} className={select}>{Object.entries(DECISION_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-slate-300">Recipient <span className="font-normal text-slate-500">(required)</span><select name="recipient" required value={recipient} onChange={event => setRecipient(event.target.value as keyof typeof RECIPIENTS)} className={select}>{Object.entries(RECIPIENTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-slate-300">Depth <span className="font-normal text-slate-500">(required)</span><select name="depth" required value={depth} onChange={event => setDepth(event.target.value as keyof typeof DEPTHS)} className={select}>{Object.entries(DEPTHS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="block text-xs font-semibold text-slate-300">Time window <span className="font-normal text-slate-500">(required)</span><select name="timeframeDays" required value={timeframeDays} onChange={event => setTimeframeDays(Number(event.target.value))} className={select}>{TIMEFRAMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         </div>
 
         <label className="block text-xs font-semibold text-slate-300">Languages (optional)
@@ -187,7 +191,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
         </div>
 
         <fieldset className="text-xs text-slate-300">
-          <legend className="font-semibold">Sources</legend>
+          <legend className="font-semibold">Sources (optional)</legend>
           <div className="mt-2 flex gap-4">
             <label className="flex items-center gap-1.5"><input type="radio" name="sources" checked={sourceMode === 'open'} onChange={() => setSourceMode('open')} />Open coverage</label>
             <label className="flex items-center gap-1.5"><input type="radio" name="sources" checked={sourceMode === 'restricted'} onChange={() => setSourceMode('restricted')} />Only these sources</label>
@@ -206,7 +210,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
         <fieldset>
           <legend className="text-xs font-semibold text-slate-300">Coverage</legend>
           <p className="mt-2 text-xs leading-5 text-slate-400">Every run covers these areas where they bear on your purpose and the sources support them: {CORE_AREAS.join(', ')}, with the people and entities involved. An area without enough support is left out and named as a gap; accuracy comes before depth.</p>
-          <p className="mt-3 text-xs font-semibold text-slate-300">Also include</p>
+          <p className="mt-3 text-xs font-semibold text-slate-300">Also include (optional)</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {OPTIONAL_FACETS.map(facet => <button key={facet} type="button" aria-pressed={facets.includes(facet)} onClick={() => toggle(facet)} className={`rounded-lg border px-3 py-1.5 text-xs ${facets.includes(facet) ? 'border-violet-400/50 bg-violet-500/15 text-violet-100' : 'border-slate-700 text-slate-400 hover:text-white'}`}>{FACET_LABELS[facet]}</button>)}
           </div>
@@ -214,7 +218,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
 
         <label className="flex items-start gap-2 text-xs text-slate-300">
           <input type="checkbox" checked={verifyExpertContext} onChange={event => setVerifyExpertContext(event.target.checked)} className="mt-0.5" />
-          <span><span className="font-semibold">Check expert context against public sources</span><span className="mt-1 block leading-5 text-slate-400">On by default. Each entry that rests on the analyst's own knowledge is searched, the top result is read, and the analyst marks it corroborated, contradicted or unverified.</span></span>
+          <span><span className="font-semibold">Check expert context against public sources</span><span className="mt-1 block leading-5 text-slate-400">On by default. Each entry that rests on the analyst&apos;s own knowledge is searched, the top result is read, and the analyst marks it corroborated, contradicted or unverified.</span></span>
         </label>
 
         <label className="flex items-start gap-2 text-xs text-slate-300">
@@ -223,7 +227,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
         </label>
 
         <fieldset className="rounded-xl border border-slate-700/50 bg-white/[0.02] p-4">
-          <legend className="px-1 text-xs font-semibold text-slate-300">Delivery</legend>
+          <legend className="px-1 text-xs font-semibold text-slate-300">Delivery (optional)</legend>
           <label className="flex items-start gap-2 text-xs text-slate-300">
             <input type="checkbox" checked={emailWhenDone} onChange={event => setEmailWhenDone(event.target.checked)} className="mt-0.5" />
             <span><span className="font-semibold">Email the report when it is complete</span><span className="mt-1 block leading-5 text-slate-400">TraceGrid runs the analysis on its servers and emails the protected PDF when it is complete, so you can close this tab, use the rest of TraceGrid or sign out. An emailed run has up to {EMAILED_MINUTES} minutes, and its report goes by email only: it is not shown here.</span></span>
