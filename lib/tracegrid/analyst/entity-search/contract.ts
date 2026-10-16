@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { locationProblems } from '@/lib/tracegrid/intelligence/places';
+
+/** The place check the form shows before Run and the request schema applies on the server (owner approval, 2026-10-15). */
+export { locationProblems, type PlaceFix, type PlaceProblem } from '@/lib/tracegrid/intelligence/places';
 
 /*
  * Entity Search profiles a single subject of inquiry — a person, an organization or business, a place, a thing, an
@@ -76,7 +80,15 @@ const sourceNames = z.array(z.string().trim().min(1).max(500)).max(12);
 const interest = (label: string) => z.object({ mode: z.enum(['named', 'discover']), names }).strict()
   .refine(value => value.mode === 'discover' || value.names.length > 0, `Name at least one ${label}, or choose Discover.`);
 
-export const entitySearchRequestSchema = z.object({
+/** How a run treats the intake's premise: verified by the Mission Commander, or run as an analysis of the claim. */
+export const PREMISE_MODES = ['verify', 'claim'] as const;
+export type PremiseMode = typeof PREMISE_MODES[number];
+
+/**
+ * An intake as a run takes it: every rule but the place check. The form and the route apply the place check before Run
+ * (entitySearchRequestSchema), so a run queued under an earlier version of the check is not refused later.
+ */
+export const entitySearchRunSchema = z.object({
   entityType: z.enum(keys(ENTITY_TYPES)),
   /** The primary name or URL of the subject (the entity identifier). */
   subject: z.string().trim().min(2, 'Enter the entity name or URL.').max(300),
@@ -102,9 +114,18 @@ export const entitySearchRequestSchema = z.object({
   timeframeDays: z.number().int().min(1).max(365).default(30),
   verifyExpertContext: z.boolean().default(true),
   includeImages: z.boolean().default(false),
+  /**
+   * How the Mission Commander treats the intake's premise (owner approval, 2026-10-15). verify (the default): a premise
+   * public sources contradict stops the run before the analysis. claim: the analyst chose to run it as an analysis of the
+   * claim, and the report treats the premise as an unconfirmed or refuted claim, never as fact, including in the title.
+   */
+  premise: z.enum(PREMISE_MODES).default('verify'),
 }).strict()
   // Person and online-account subjects must declare a status, so the public/private posture is never guessed (§5.2).
   .refine(value => !STATUS_SCOPED_TYPES.includes(value.entityType) || !!value.subjectStatus, { message: 'Choose the subject status (public figure, public-role holder, private individual).', path: ['subjectStatus'] });
+/** A new intake: the run's rules and the place check on the location line (owner approval, 2026-10-15), shown on the form before Run and refused by the route. */
+export const entitySearchRequestSchema = entitySearchRunSchema
+  .superRefine((value, context) => { for (const problem of locationProblems(value.locationContext)) context.addIssue({ code: z.ZodIssueCode.custom, message: problem.message, path: ['locationContext'] }); });
 export type EntitySearchRequest = z.infer<typeof entitySearchRequestSchema>;
 
 /**
@@ -180,7 +201,11 @@ const support = z.enum(['reporting', 'expert-context']);
 const verification = z.object({ status: z.enum(['corroborated', 'contradicted', 'unverified', 'not-checked']), note: prose().optional(), sourceUrls: z.array(z.string()).max(6).optional() }).strict();
 export type VerificationStatus = z.infer<typeof verification>['status'];
 /** Why a judgment ends at its confidence (same meaning as Information Domain). */
-export const JUDGMENT_BASES = ['met', 'exhausted', 'ceiling', 'incomplete'] as const;
+/**
+ * audited: the accuracy audit found the judgment's cited sources do not support all of it, so it no longer rests on
+ * them. claim: it stated a claim under examination as fact and is given as the claim instead.
+ */
+export const JUDGMENT_BASES = ['met', 'exhausted', 'ceiling', 'incomplete', 'audited', 'claim'] as const;
 export type JudgmentBasis = typeof JUDGMENT_BASES[number];
 /** Reported but not established: unconfirmed until a non-social source read in full confirms or refutes it. */
 export const CLAIM_STATUSES = ['unconfirmed', 'confirmed', 'contradicted'] as const;
@@ -251,7 +276,11 @@ export const entitySearchModelSchema = z.object({
   bottomLine: tolerant(z.object({ judgment: prose(), confidence: lenientConfidence, rationale: prose(), support, sourceIds: lenientList(40, 80), verifyQuery: lenientText(300), evidenceNeeded: z.preprocess(value => value && typeof value === 'object' && !Array.isArray(value) ? value : undefined, z.object({ read: lenientList(12, 80).optional(), search: lenientList(6, 300).optional() }).optional()) }).strip(), LIST),
   soWhat: lenientProse(),
   /** Identity resolution runs first: who/what the entity is, canonical identifiers and a confidence in the resolution itself. */
-  resolution: z.object({ canonicalName: lenientProse(), summary: lenientProse(), identifiers: z.array(z.object({ kind: label(), value: label() }).strip()).max(30).optional(), aliases: lenientList(20, 160), disambiguation: lenientProse(), confidence: lenientConfidence, support, sourceIds: lenientList(40, 80) }).strip().optional(),
+  resolution: z.object({
+    canonicalName: lenientProse(), summary: lenientProse(), identifiers: z.array(z.object({ kind: label(), value: label() }).strip()).max(30).optional(), aliases: lenientList(20, 160), disambiguation: lenientProse(), confidence: lenientConfidence, support, sourceIds: lenientList(40, 80),
+    /** The public office, position or role the sources show the subject holds or held, for the status check (owner approval, 2026-10-15). */
+    publicRole: z.preprocess(value => value && typeof value === 'object' && !Array.isArray(value) ? value : undefined, z.object({ role: lenientProse(), sourceIds: lenientList(12, 80) }).strip().optional()),
+  }).strip().optional(),
   profile: modelList({ dimension, finding: prose(), implication: prose(), confidence: lenientConfidence }),
   currentReporting: modelList({ headline: prose(), date: lenientText(120), direction: lenientProse(), confidence: lenientConfidence }),
   claims: tolerant(claimModel, LIST),
@@ -286,7 +315,7 @@ export const entitySearchAnalysisSchema = z.object({
   deliverableName: label(), title: label(), focus: prose(), confidenceBasis: prose(),
   bottomLine: z.array(analysisItem({ judgment: prose(), rationale: prose(), basis: z.enum(JUDGMENT_BASES).optional() })).max(LIST),
   soWhat: prose(),
-  resolution: z.object({ canonicalName: label(), summary: prose(), identifiers: z.array(z.object({ kind: label(), value: label() }).strict()).max(30), aliases: z.array(label()).max(20), disambiguation: prose(), confidence, support, sourceUrls: z.array(url).max(LIST), verification: verification.optional() }).strict(),
+  resolution: z.object({ canonicalName: label(), summary: prose(), identifiers: z.array(z.object({ kind: label(), value: label() }).strict()).max(30), aliases: z.array(label()).max(20), disambiguation: prose(), confidence, support, sourceUrls: z.array(url).max(LIST), verification: verification.optional(), publicRole: z.object({ role: prose(), sourceUrls: z.array(url).max(12) }).strict().optional() }).strict(),
   profile: analysisList({ dimension: z.enum(PROFILE_DIMENSIONS), finding: prose(), implication: prose() }),
   currentReporting: analysisList({ headline: prose(), date: label().optional(), direction: prose().optional() }),
   claims: z.array(z.object({
@@ -329,7 +358,16 @@ export type RoundSummary = { round: number; analysed?: boolean; rewritten?: bool
 export type RunStop = { reason: JudgmentBasis; detail: string };
 export type VerificationSummary = { enabled: boolean; entries: number; corroborated: number; contradicted: number; unverified: number; notChecked: number };
 export type ClaimCheckSummary = { entries: number; confirmed: number; contradicted: number; unconfirmed: number; notChecked: number };
-export type RunSummary = { rounds: RoundSummary[]; stop: RunStop | null; verification: VerificationSummary; claims?: ClaimCheckSummary; readInFull: number; durationMs: number; ceilingMs: number };
+/** The Mission Commander's part in a run, timed: the intake review and the accuracy audit, and how long the run waited for each. */
+export type CommanderSummary = { reviewMs: number; reviewWaitMs: number; auditMs: number; auditWaitMs: number; audited: number; withheld: number; lowered: number };
+export type RunSummary = { rounds: RoundSummary[]; stop: RunStop | null; verification: VerificationSummary; claims?: ClaimCheckSummary; readInFull: number; durationMs: number; ceilingMs: number; commander?: CommanderSummary };
+
+/** A premise the intake states or takes for granted, as the Mission Commander checked it against public sources. */
+export const PREMISE_STATUSES = ['corroborated', 'contradicted', 'unverified', 'not-checked'] as const;
+export type PremiseStatus = typeof PREMISE_STATUSES[number];
+export type PremiseFinding = { statement: string; status: PremiseStatus; note: string; sources: { title: string; publisher: string; url: string }[] };
+/** The Mission Commander's review of the intake once Run is pressed (same meanings as Information Domain Analysis). */
+export type IntakeReview = { verdict: 'held' | 'contradicted' | 'unverified' | 'clear' | 'not-checked'; findings: PremiseFinding[]; note?: string };
 /** The GRIDICON handoff block for one quotation. A measurement, never evidence or intent. */
 export type GridiconMeasurement = { language: string; polarity: { neg: number; neu: number; pos: number; compound: number }; framework_category: string; framework_scores: Record<string, number>; confidence: number; activated_tokens: readonly string[]; cross_cultural_group: { bucket: string; peer_languages: readonly string[] } | null; english_regression_certified: true; boundary_notice: string };
 export type SentimentQuotation = { sourceId: string; sourceUrl: string; excerpt: string; gridicon: GridiconMeasurement };
@@ -338,23 +376,43 @@ export type SentimentAssessment = { method: string; floor: string; boundaryNotic
 /** The issued report: a protected PDF (base64) with its identity, as TraceGrid issued and fingerprinted it. */
 export type IssuedReportFile = { base64: string; filename: string; documentId: string; title: string; signed: boolean };
 
-/** The resolution/eligibility note the run records once the posture is settled; rendered in Method & coverage. */
-export type SafetyPosture = { entityType: EntityType; status?: SubjectStatus; eligibility: DeepLayerEligibility; minor: boolean; withheld: string[] };
+/**
+ * The resolution/eligibility note the run records once the posture is settled; rendered in Method & coverage.
+ * statusCheck: why the deep layers followed the private-individual rules for a subject declared public (owner approval,
+ * 2026-10-15: "If resolution finds no public role for a subject declared public, the deep layers fall back to the
+ * private-individual rules and the report says why").
+ */
+export type SafetyPosture = { entityType: EntityType; status?: SubjectStatus; eligibility: DeepLayerEligibility; minor: boolean; withheld: string[]; statusCheck?: string };
 
-export type EntitySearchResult = EntitySearchAnalysis & { sources: EntitySource[]; coverage: SourceCoverage; agent: ExpertAgent; analysisModel: string | null; run: RunSummary; sentiment?: SentimentAssessment | null; posture: SafetyPosture; collectedAt: string; report: IssuedReportFile };
-export type EntitySearchOutcome = { report: IssuedReportFile; run: RunSummary; sources: number; readInFull: number; collectedAt: string };
+export type EntitySearchResult = EntitySearchAnalysis & { sources: EntitySource[]; coverage: SourceCoverage; agent: ExpertAgent; analysisModel: string | null; run: RunSummary; sentiment?: SentimentAssessment | null; posture: SafetyPosture; collectedAt: string; report: IssuedReportFile; review?: IntakeReview; notices?: string[] };
+/** notices: how the run went, for the page only, never the report (owner approval, 2026-10-15: "Run notices on the page"). */
+export type EntitySearchOutcome = { report: IssuedReportFile; run: RunSummary; sources: number; readInFull: number; collectedAt: string; notices?: string[] };
 export function outcomeOf(result: EntitySearchResult): EntitySearchOutcome {
-  const { rounds, stop, verification, claims, readInFull, durationMs, ceilingMs } = result.run;
+  const { rounds, stop, verification, claims, readInFull, durationMs, ceilingMs, commander } = result.run;
   return {
     report: result.report, sources: result.sources.length, readInFull, collectedAt: result.collectedAt,
-    run: { rounds: rounds.map(round => ({ ...round, searches: [] })), stop, verification, ...(claims ? { claims } : {}), readInFull, durationMs, ceilingMs },
+    run: { rounds: rounds.map(round => ({ ...round, searches: [] })), stop, verification, ...(claims ? { claims } : {}), readInFull, durationMs, ceilingMs, ...(commander ? { commander } : {}) },
+    notices: result.notices ?? [],
   };
 }
 
-export const PROGRESS_STAGES = ['collect', 'resolve', 'agent', 'analysis', 'read', 'search', 'verify', 'sentiment', 'report', 'done'] as const;
+export const PROGRESS_STAGES = ['review', 'collect', 'resolve', 'agent', 'analysis', 'read', 'search', 'verify', 'audit', 'sentiment', 'report', 'done'] as const;
 export type ProgressStage = typeof PROGRESS_STAGES[number];
 export type ProgressEvent = { type: 'progress'; stage: ProgressStage; message: string; round?: number; elapsedMs: number };
-export type EntitySearchEvent = ProgressEvent | { type: 'result'; result: EntitySearchOutcome } | { type: 'error'; error: { code: string; message: string } };
+/** An error line; review is present when the Mission Commander stopped the run on the intake. */
+export type RunError = { code: string; message: string; review?: IntakeReview };
+export type EntitySearchEvent = ProgressEvent | { type: 'result'; result: EntitySearchOutcome } | { type: 'error'; error: RunError };
+/** Why the Mission Commander stopped a run; the page shows the findings with it. */
+export const INTAKE_STOPPED = 'The Mission Commander stopped the run before the analysis: public sources contradict the intake. Edit the intake, or run it as an analysis of the claim.';
+/**
+ * How a claim analysis names the intake's premise (owner approval, 2026-10-15: "the report treats the premise as an
+ * unconfirmed or refuted claim, never as fact, including in the title"): refuted when a public source contradicts it,
+ * and unconfirmed otherwise, whatever else the run's check found.
+ */
+export type PremiseClaim = 'refuted' | 'unconfirmed';
+const CLAIM_LABEL: Record<PremiseClaim, string> = { refuted: 'Refuted claim', unconfirmed: 'Unconfirmed claim' };
+/** The title a claim analysis carries: its framing, then the title, never framed twice. */
+export const claimTitle = (status: PremiseClaim, title: string) => `${CLAIM_LABEL[status]}: ${title.replace(/^\s*(?:(?:refuted|unconfirmed)\s+claim|claim\s+examined)\s*:\s*/i, '').trim()}`;
 
 export const ENTITY_SEARCH_RULES = [
   'Entity Search resolves and disambiguates the subject first, then profiles it: identity resolution runs before any deeper analysis so the run does not research the wrong entity.',

@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Mail, Radio, Square } from 'lucide-react';
 import { ReportDocument } from '@/components/tracegrid/ReportDocument';
 import { RecipientsField, emailSummary } from '@/components/tracegrid/EmailReport';
-import { CORE_AREAS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_SUMMARY, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, expertScope, splitEntries, type OptionalFacet } from '@/lib/tracegrid/analyst/information-domain/contract';
+import { CORE_AREAS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_SUMMARY, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, expertScope, placeProblems, publicHttps, splitEntries, type OptionalFacet, type PlaceProblem, type PremiseStatus } from '@/lib/tracegrid/analyst/information-domain/contract';
 import { EMAILED_RUN_CEILING_MS, MAX_EMAILED_PDF_BYTES, recipientsProblem, splitRecipients, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
-import { cancelEmailedRun, dismissEmailedRun, queueEmailedRun, startRun, stopRun, updateDraft, useFollowDeliveries, useInformationDomainRun, useOpenDeliveries, type Draft } from './run-store';
+import { cancelEmailedRun, dismissEmailedRun, editIntake, queueEmailedRun, runAsClaim, startRun, stopRun, updateDraft, useFollowDeliveries, useInformationDomainRun, useOpenDeliveries, type Draft, type StoppedRun } from './run-store';
 
 const FACET_LABELS: Record<OptionalFacet, string> = { sentiment: 'Sentiment (GRIDICON)', 'information-integrity': 'Information integrity', recommendations: 'Recommendations' };
 const TIMEFRAMES = [[7, 'Past week'], [30, 'Past 30 days'], [90, 'Past 90 days'], [365, 'Past year']] as const;
@@ -30,8 +30,55 @@ function Interest({ legend, name, mode, setMode, names, setNames, placeholder }:
   );
 }
 
+const FIELD_LABEL: Record<PlaceProblem['field'], string> = { region: 'Region', country: 'Country', locality: 'Locality', location: 'Location' };
+/** The place check's corrections, each with the fixes that resolve it (owner approval, 2026-10-15). */
+/** The id of the corrections for one field, which that field's input names as its description. */
+const correctionId = (field: PlaceProblem['field']) => `ida-place-${field}`;
+/** What an input says of its corrections: invalid while one stands, described by them. */
+const correctionAria = (problems: PlaceProblem[], field: PlaceProblem['field']) => problems.some(problem => problem.field === field) ? { 'aria-invalid': true as const, 'aria-describedby': correctionId(field) } : {};
+function PlaceCorrections({ problems }: { problems: PlaceProblem[] }) {
+  if (!problems.length) return null;
+  return (
+    <ul aria-label="Place corrections" className="mt-3 space-y-2">
+      {problems.map((problem, index) => (
+        <li key={`${problem.field}:${problem.message}`} id={problems.findIndex(item => item.field === problem.field) === index ? correctionId(problem.field) : undefined} className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-5 text-amber-100">
+          <p><span className="font-semibold">{FIELD_LABEL[problem.field]}:</span> {problem.message}</p>
+          {problem.fixes.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{problem.fixes.map(fix => <button key={fix.label} type="button" onClick={() => updateDraft(fix.set as Partial<Draft>)} className="rounded-md border border-amber-400/40 px-2.5 py-1 text-[11px] font-semibold text-amber-50 hover:bg-amber-500/15">{fix.label}</button>)}</div>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const PREMISE_LABEL: Record<PremiseStatus, string> = { contradicted: 'Contradicted by public sources', unverified: 'Not confirmed by public sources', corroborated: 'Corroborated', 'not-checked': 'Not checked' };
+/** The Mission Commander stopped the run on its intake: what did not hold up, and the two ways on. */
+function IntakeStop({ stopped, working, onEdit, onClaim }: { stopped: StoppedRun; working: boolean; onEdit: () => void; onClaim: () => void }) {
+  // The stop takes focus when it appears, so a keyboard or screen-reader user lands on the decision.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => { panel.current?.focus(); }, [stopped]);
+  return (
+    <section ref={panel} tabIndex={-1} role="alert" aria-label="Intake review" className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 outline-none">
+      <p className="text-sm font-semibold text-amber-100">The Mission Commander stopped the run before the analysis: public sources contradict the intake.</p>
+      <ul className="space-y-2">
+        {stopped.review.findings.map(finding => (
+          <li key={finding.statement} className="rounded-lg border border-slate-700/50 bg-slate-950/40 p-3 text-xs leading-5">
+            <p className="break-words text-slate-100">“{finding.statement}”</p>
+            <p className={`break-words ${finding.status === 'contradicted' ? 'text-amber-200' : 'text-slate-400'}`}><span className="font-semibold">{PREMISE_LABEL[finding.status]}.</span> {finding.note}</p>
+            {finding.sources.length > 0 && <ul className="mt-1 space-y-0.5">{finding.sources.map(source => <li key={source.url} className="break-words text-slate-400">{publicHttps(source.url) ? <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-violet-200 underline hover:text-violet-100">{source.title || source.publisher}</a> : source.title}{source.publisher ? <span className="text-slate-500"> · {source.publisher}</span> : null}</li>)}</ul>}
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs leading-5 text-slate-300">Edit the intake, or run it as an analysis of the claim: the report then treats it as a refuted or unconfirmed claim, never as fact, including in its title.{stopped.recipients ? ' The run is then emailed when complete.' : ''}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onEdit} disabled={working} className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-100 hover:border-slate-400 disabled:opacity-40">Edit the intake</button>
+        <button type="button" onClick={onClaim} disabled={working} className="flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{working && <Loader2 className="h-3 w-3 animate-spin" />}Run as an analysis of the claim</button>
+      </div>
+    </section>
+  );
+}
+
 /** One emailed run: where it stands, and what reached its recipients. */
-function EmailedRun({ delivery }: { delivery: DeliveryView }) {
+function EmailedRun({ delivery, notes = [] }: { delivery: DeliveryView; notes?: string[] }) {
   const [now, setNow] = useState(() => Date.now());
   const [problem, setProblem] = useState('');
   const ticking = delivery.status === 'running' || delivery.status === 'queued';
@@ -56,6 +103,7 @@ function EmailedRun({ delivery }: { delivery: DeliveryView }) {
           <p className="break-words text-sm font-semibold text-white">{delivery.document?.title || delivery.title}</p>
           <p aria-live="polite" className={`flex items-start gap-2 text-xs leading-5 ${delivery.status === 'failed' ? 'text-amber-200' : delivery.status === 'sent' ? 'text-emerald-200' : 'text-violet-100'}`}>{!done && <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin" />}<span className="break-words">{line}</span></p>
           <p className="break-words text-xs text-slate-500">To {to}{delivery.document ? ` · Document ${delivery.document.documentId}` : ''}</p>
+          {[...new Set([...notes, ...(delivery.notices ?? [])])].map(note => <p key={note} className="break-words text-xs leading-5 text-slate-400">{note}</p>)}
         </div>
         {!done && delivery.status !== 'sending' && !delivery.cancelRequested
           ? <button type="button" onClick={() => { setProblem(''); cancelEmailedRun(delivery.id).catch(failure => setProblem(failure instanceof Error ? failure.message : 'The run could not be cancelled.')); }} className="flex items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-400"><Square className="h-3 w-3" />Cancel</button>
@@ -69,7 +117,7 @@ function EmailedRun({ delivery }: { delivery: DeliveryView }) {
 export function InformationDomain({ session, email }: { session: string; email: string }) {
   // The run and the form live outside the page, so leaving it for another part of TraceGrid keeps both.
   const run = useInformationDomainRun(session, email);
-  const { draft, busy, progress, notice, result, deliveries } = run;
+  const { draft, busy, progress, notice, result, deliveries, stopped, deliveryNotes } = run;
   const field = <K extends keyof Draft>(key: K) => [draft[key], (value: Draft[K]) => updateDraft({ [key]: value } as Partial<Draft>)] as const;
   const [subject, setSubject] = field('subject');
   const [region, setRegion] = field('region');
@@ -108,11 +156,14 @@ export function InformationDomain({ session, email }: { session: string; email: 
   useFollowDeliveries(deliveries);
   const toggle = (facet: OptionalFacet) => setFacets(facets.includes(facet) ? facets.filter(item => item !== facet) : [...facets, facet]);
   const scope = useMemo(() => expertScope({ region, country, locality }), [region, country, locality]);
+  // The place check (owner approval, 2026-10-15): a correction before Run, the same the server applies.
+  const corrections = useMemo(() => placeProblems({ region, country, locality }), [region, country, locality]);
   const missing = [
     subject.trim().length < 2 && 'a subject',
     !scope && 'a region, country or locality',
     !!locality.trim() && !country.trim() && 'the country the locality is in',
     [region, country, locality].some(value => value.trim().length === 1) && 'place names of at least two characters',
+    corrections.length > 0 && 'a corrected place (see Geography)',
     split(languages).some(value => value.length < 2 || value.length > 60) && 'languages of 2 to 60 characters',
     [actorNames, audienceNames].some(value => split(value).some(name => name.length > 160)) && 'names of at most 160 characters',
     [include, exclude].some(value => split(value).some(name => name.length > 500)) && 'sources of at most 500 characters',
@@ -136,9 +187,19 @@ export function InformationDomain({ session, email }: { session: string; email: 
       facets, timeframeDays, verifyExpertContext, includeImages, briefingDeck: briefingDeck && !emailWhenDone,
     };
     if (!emailWhenDone) { void startRun(body, subject.trim()); return; }
-    // Email delivery: TraceGrid runs it on its servers, so this page, the tab and the sign-in may all close.
+    // Email delivery: TraceGrid runs it on its servers, so this page, the tab and the sign-in may all close. The Mission
+    // Commander reviews the intake before it is queued.
     setQueueing(true);
-    try { await queueEmailedRun(body, splitRecipients(emailTo)); }
+    try { await queueEmailedRun(body, splitRecipients(emailTo), subject.trim()); }
+    catch (failure) { setQueueNotice(failure instanceof Error ? failure.message : 'The analysis could not be queued for email delivery.'); }
+    finally { setQueueing(false); }
+  }
+  /** After a stop: back to the form, or the same request as an analysis of the claim. */
+  function edit() { editIntake(); document.getElementById('ida-subject')?.focus(); }
+  async function asClaim() {
+    setQueueNotice('');
+    setQueueing(true);
+    try { await runAsClaim(); }
     catch (failure) { setQueueNotice(failure instanceof Error ? failure.message : 'The analysis could not be queued for email delivery.'); }
     finally { setQueueing(false); }
   }
@@ -153,17 +214,18 @@ export function InformationDomain({ session, email }: { session: string; email: 
 
       <form onSubmit={analyze} aria-label="Information domain request" className="space-y-5 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">
         <label className="block text-xs font-semibold text-slate-300">Subject
-          <input value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder="A country, organization, event or topic" className={input} />
+          <input id="ida-subject" value={subject} onChange={event => setSubject(event.target.value)} maxLength={300} placeholder="A country, organization, event or topic" className={input} />
         </label>
 
         <fieldset>
           <legend className="text-xs font-semibold text-slate-300">Geography</legend>
           <div className="mt-1 grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs text-slate-400">Region<input value={region} onChange={event => setRegion(event.target.value)} maxLength={120} placeholder="e.g. Southeast Asia" className={input} /></label>
-            <label className="block text-xs text-slate-400">Country<input value={country} onChange={event => setCountry(event.target.value)} maxLength={100} placeholder="e.g. Laos" className={input} /></label>
-            <label className="block text-xs text-slate-400">Locality<input value={locality} onChange={event => setLocality(event.target.value)} maxLength={160} placeholder="e.g. Luang Prabang Province" className={input} /></label>
+            <label className="block text-xs text-slate-400">Region<input value={region} onChange={event => setRegion(event.target.value)} maxLength={120} placeholder="e.g. Southeast Asia" className={input} {...correctionAria(corrections, 'region')} /></label>
+            <label className="block text-xs text-slate-400">Country<input value={country} onChange={event => setCountry(event.target.value)} maxLength={100} placeholder="e.g. Laos" className={input} {...correctionAria(corrections, 'country')} /></label>
+            <label className="block text-xs text-slate-400">Locality<input value={locality} onChange={event => setLocality(event.target.value)} maxLength={160} placeholder="e.g. Luang Prabang Province" className={input} {...correctionAria(corrections, 'locality')} /></label>
           </div>
           <p className="mt-2 text-xs leading-5 text-slate-400">{scope ? <>The analyst will be a <span className="text-violet-200">{scope.label.toLowerCase().replace(/:.*/, '')}</span> on <span className="text-violet-200">{scope.focus}</span>{scope.within.length ? <> (context: {scope.within.join(', ')})</> : null}.</> : 'Enter at least one. The analyst is an expert at the most specific level you give.'} A locality needs its country, and a named country also loads its latest PMESII reference.</p>
+          <PlaceCorrections problems={corrections} />
         </fieldset>
 
         <label className="block text-xs font-semibold text-slate-300">Purpose and desired output
@@ -241,7 +303,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
         </fieldset>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-xs text-slate-500">{busy ? `The analyst reads in rounds for up to ${CEILING_MINUTES} minutes. You can use the rest of TraceGrid meanwhile; the run ends if you reload the page or sign out.` : missing.length ? `Still needed: ${missing.join(', ')}.` : emailWhenDone ? `Ready. TraceGrid runs it for up to ${EMAILED_MINUTES} minutes and emails the report.` : `Ready. A run reads in rounds for up to ${CEILING_MINUTES} minutes; you can use the rest of TraceGrid meanwhile.`}</p>
+          <p className="text-xs text-slate-500">{busy ? `The analyst reads in rounds for up to ${CEILING_MINUTES} minutes. You can use the rest of TraceGrid meanwhile; the run ends if you reload the page or sign out.` : queueing ? 'The Mission Commander is reviewing the intake against public sources before it is queued. This takes up to a minute.' : missing.length ? `Still needed: ${missing.join(', ')}.` : emailWhenDone ? `Ready. TraceGrid runs it for up to ${EMAILED_MINUTES} minutes and emails the report.` : `Ready. A run reads in rounds for up to ${CEILING_MINUTES} minutes; you can use the rest of TraceGrid meanwhile.`}</p>
           <button type="submit" disabled={busy || queueing || missing.length > 0} className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{busy || queueing ? <Loader2 className="h-4 w-4 animate-spin" /> : emailWhenDone ? <Mail className="h-4 w-4" /> : <Radio className="h-4 w-4" />}{emailWhenDone ? 'Analyze and email' : 'Analyze'}</button>
         </div>
       </form>
@@ -256,11 +318,12 @@ export function InformationDomain({ session, email }: { session: string; email: 
           {progress.length > 1 && <ol className="mt-3 space-y-1 text-xs text-slate-400">{progress.slice(0, -1).map((event, index) => <li key={`${index}-${event.message}`} className="break-words">✓ {event.message}</li>)}</ol>}
         </section>
       )}
+      {stopped && <IntakeStop stopped={stopped} working={busy || queueing} onEdit={edit} onClaim={() => { void asClaim(); }} />}
       {queueNotice && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-amber-200">{queueNotice}</p>}
       {deliveries.length > 0 && (
         <section aria-label="Emailed runs" className="space-y-2">
           <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Emailed runs</h2>
-          <ul className="space-y-2">{deliveries.map(delivery => <EmailedRun key={delivery.id} delivery={delivery} />)}</ul>
+          <ul className="space-y-2">{deliveries.map(delivery => <EmailedRun key={delivery.id} delivery={delivery} notes={deliveryNotes[delivery.id]} />)}</ul>
           <p className="text-xs text-slate-500">These run on TraceGrid&apos;s servers and are emailed when complete, whether or not this page stays open.</p>
         </section>
       )}
@@ -269,6 +332,13 @@ export function InformationDomain({ session, email }: { session: string; email: 
         <section aria-label="Information domain analysis" className="space-y-3 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5">
           {(() => { const rounds = result.run.rounds.filter(round => round.analysed !== false).length; return <p className="text-xs text-slate-400">{rounds} round{rounds === 1 ? '' : 's'} · {result.sources} source{result.sources === 1 ? '' : 's'}, {result.readInFull} read in full · {clock(result.run.durationMs)}{result.run.stop ? ` · ${result.run.stop.detail}` : ''}</p>; })()}
           <p className="text-xs text-slate-500">Not saved to your workspace. Download the PDF to keep it; anyone you share it with can verify it.</p>
+          {(result.notices ?? []).length > 0 && (
+            <div aria-label="Run notices" className="rounded-xl border border-slate-700/50 bg-slate-950/50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Run notices</p>
+              <ul className="mt-1 space-y-1 text-xs leading-5 text-slate-300">{(result.notices ?? []).map(item => <li key={item} className="break-words">• {item}</li>)}</ul>
+              <p className="mt-1 text-[11px] text-slate-500">Shown here only: they describe how the run went and are not part of the report.</p>
+            </div>
+          )}
           <ReportDocument source={{ pdf: result.report }} revisionKey={result.report.documentId} />
           {result.deck && (
             <a

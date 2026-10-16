@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
-import { DEPTHS, DECISION_TYPES, ENTITY_TYPES, RECIPIENTS, SUBJECT_STATUSES, type EntitySearchEvent, type EntitySearchOutcome, type EntityType, type OptionalFacet, type ProgressEvent, type SubjectStatus } from '@/lib/tracegrid/analyst/entity-search/contract';
+import { DEPTHS, DECISION_TYPES, ENTITY_TYPES, RECIPIENTS, SUBJECT_STATUSES, type EntitySearchEvent, type EntitySearchOutcome, type EntityType, type IntakeReview, type OptionalFacet, type ProgressEvent, type SubjectStatus } from '@/lib/tracegrid/analyst/entity-search/contract';
 import { TERMINAL, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
 import type { sourceScopeGroups } from '@/lib/tracegrid/source-governance';
 
@@ -25,14 +25,20 @@ export const EMPTY_DRAFT: Draft = {
   relationshipMode: 'discover', relationshipNames: '', languages: '', sourceMode: 'open', include: '', exclude: '',
   facets: ['decision-profile', 'influence', 'sphere', 'recommendations'], timeframeDays: 30, verifyExpertContext: true, includeImages: false, emailWhenDone: false, emailTo: '',
 };
+/**
+ * A run the Mission Commander stopped on its intake (owner approval, 2026-10-15): what did not hold up, and the request
+ * as sent, so the analyst can edit the intake or run the same request as an analysis of the claim.
+ */
+export type StoppedRun = { review: IntakeReview; body: Record<string, unknown>; subject: string; recipients?: string[] };
 type RunState = {
   session: string;
   draft: Draft;
   busy: boolean; startedAt: number; subject: string; progress: ProgressEvent[]; notice: string; result: EntitySearchOutcome | null;
-  deliveries: DeliveryView[];
+  stopped: StoppedRun | null;
+  deliveries: DeliveryView[]; deliveryNotes: Record<string, string[]>;
 };
 
-const initial = (session: string, email = ''): RunState => ({ session, draft: { ...EMPTY_DRAFT, emailTo: email }, busy: false, startedAt: 0, subject: '', progress: [], notice: '', result: null, deliveries: [] });
+const initial = (session: string, email = ''): RunState => ({ session, draft: { ...EMPTY_DRAFT, emailTo: email }, busy: false, startedAt: 0, subject: '', progress: [], notice: '', result: null, stopped: null, deliveries: [], deliveryNotes: {} });
 let state: RunState = initial('');
 let controller: AbortController | null = null;
 let shown = 0;
@@ -64,15 +70,19 @@ export function updateDraft(change: Partial<Draft>) { set({ draft: { ...state.dr
 /** The run as it stands, outside React (tests, and code that only reads it). */
 export const runSnapshot = () => state;
 
+/** A stop that lands while the analyst is elsewhere in TraceGrid is announced, since the decision is theirs to make. */
+function announceStop() {
+  if (!shown) toast.warning('Your Entity Search needs your decision.', { description: 'Public sources contradict the intake. Open Entity Search in the Analyst Workspace to edit the intake or run it as an analysis of the claim.' });
+}
 /** Starts a run in the page. It keeps going while the analyst uses the rest of TraceGrid. */
 export async function startRun(body: Record<string, unknown>, subject: string) {
   if (state.busy) return;
   const run = new AbortController();
   controller = run;
   const session = state.session;
-  set({ busy: true, startedAt: Date.now(), subject, progress: [], notice: '', result: null });
+  set({ busy: true, startedAt: Date.now(), subject, progress: [], notice: '', result: null, stopped: null });
   const mine = () => controller === run && state.session === session;
-  let outcome: { result: EntitySearchOutcome | null; error: string } = { result: null, error: '' };
+  let outcome: { result: EntitySearchOutcome | null; error: string; review?: IntakeReview } = { result: null, error: '' };
   let signedOut = false;
   const check = async () => { if (!await stillSignedIn(session)) { signedOut = true; run.abort(); } };
   const watch = setInterval(() => { void check(); }, 60_000);
@@ -89,7 +99,7 @@ export async function startRun(body: Record<string, unknown>, subject: string) {
         if (!mine()) return;
         if (event.type === 'progress') set({ progress: state.progress.length && state.progress[state.progress.length - 1].message === event.message ? [...state.progress.slice(0, -1), event] : [...state.progress, event].slice(-16) });
         else if (event.type === 'result') outcome.result = event.result;
-        else if (event.type === 'error') outcome.error = event.error?.message || 'The analysis could not be completed.';
+        else if (event.type === 'error') { outcome.error = event.error?.message || 'The analysis could not be completed.'; if (event.error?.review) outcome.review = event.error.review; }
       };
       const reader = response.body.getReader(), decoder = new TextDecoder();
       let buffer = '';
@@ -101,6 +111,8 @@ export async function startRun(body: Record<string, unknown>, subject: string) {
       }
       buffer += decoder.decode();
       if (buffer.trim()) handle(buffer.trim());
+      // The Mission Commander stopped the run on its intake: the page shows what did not hold up and what to do next.
+      if (outcome.review && mine()) { set({ busy: false, progress: [], stopped: { review: outcome.review, body, subject } }); announceStop(); return; }
       if (outcome.error) throw new Error(outcome.error);
       if (!outcome.result) throw new Error('The connection closed before the analysis finished. A run in the page ends when the page is reloaded or you sign out; choose email delivery to have TraceGrid finish it on its servers.');
     }
@@ -128,13 +140,28 @@ async function stillSignedIn(session: string) {
 }
 
 /** Hands a run to TraceGrid's servers, which email its report when it is complete. */
-export async function queueEmailedRun(body: Record<string, unknown>, recipients: string[]) {
+export async function queueEmailedRun(body: Record<string, unknown>, recipients: string[], subject = String(body.subject ?? '')) {
   const session = state.session;
+  set({ stopped: null });
   const response = await fetch('/api/analyst/entity-search', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ ...body, delivery: { email: recipients } }) });
-  const data = await response.json().catch(() => null) as { delivery?: DeliveryView; error?: { message?: string } } | null;
+  const data = await response.json().catch(() => null) as { delivery?: DeliveryView; notices?: string[]; error?: { message?: string; review?: IntakeReview } } | null;
+  // The Mission Commander reviews the intake before it is queued: a premise public sources contradict stops it here.
+  if (data?.error?.review) { if (state.session === session) { set({ stopped: { review: data.error.review, body, subject, recipients } }); announceStop(); } return; }
   if (!response.ok || !data?.delivery) throw new Error(data?.error?.message ?? 'The analysis could not be queued for email delivery.');
   if (state.session !== session) return;
-  set({ deliveries: [data.delivery, ...state.deliveries.filter(item => item.id !== data.delivery!.id)].slice(0, 3) });
+  const delivery = data.delivery;
+  set({ deliveries: [delivery, ...state.deliveries.filter(item => item.id !== delivery.id)].slice(0, 3), deliveryNotes: { ...state.deliveryNotes, [delivery.id]: (data.notices ?? []).slice(0, 4) } });
+}
+/** Back to the form after a stop: the intake stays as it was, to edit. */
+export function editIntake() { set({ stopped: null }); }
+/** The stopped request again, as an analysis of the claim: the report treats the premise as unconfirmed or refuted, never as fact. */
+export async function runAsClaim() {
+  const stopped = state.stopped;
+  if (!stopped) return;
+  const body = { ...stopped.body, premise: 'claim' };
+  set({ stopped: null });
+  if (stopped.recipients) await queueEmailedRun(body, stopped.recipients, stopped.subject);
+  else await startRun(body, stopped.subject);
 }
 function replace(delivery: DeliveryView) {
   if (state.deliveries.some(item => item.id === delivery.id)) set({ deliveries: state.deliveries.map(item => item.id === delivery.id ? delivery : item) });

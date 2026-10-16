@@ -392,8 +392,11 @@ test('collectors keep only public, stable images a source carries', () => {
 test('the page receives the issued PDF and a run summary, never the analysis itself', () => {
   const result = { ...draft(), report: { base64: 'JVBERi0=', filename: 'port.pdf', documentId: 'TG-AAAA-BBBB-CCCC', title: 'Port strike reports', signed: true } } as InformationDomainResult;
   result.run = { ...result.run, rounds: [{ ...result.run.rounds[0], searches: ['militia financing Aqaba depot'] }] };
+  result.notices = ['No Country PMESII reference found for “Jordan”. Country coverage is limited to the TraceGrid country reference.'];
   const outcome = outcomeOf(result);
-  assert.deepEqual(Object.keys(outcome).sort(), ['collectedAt', 'readInFull', 'report', 'run', 'sources']);
+  // Run notices travel to the page only, beside the PDF (owner approval, 2026-10-15: "Run notices on the page").
+  assert.deepEqual(Object.keys(outcome).sort(), ['collectedAt', 'notices', 'readInFull', 'report', 'run', 'sources']);
+  assert.deepEqual(outcome.notices, result.notices);
   assert.equal(outcome.sources, 5);
   assert.equal(outcome.readInFull, 2);
   assert.doesNotMatch(JSON.stringify(outcome), /drone strike|Port News|watcher1|militia/, 'no analysis text, search, source or account leaves in the outcome');

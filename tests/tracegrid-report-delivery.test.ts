@@ -199,6 +199,25 @@ test('a queued delivery runs as its owner, is emailed and is closed; only its ow
   assert.deepEqual(await store.open(), []);
 });
 
+test('a finished run\'s notices reach its owner\'s page with the delivery, never the email', async () => {
+  const store = journal();
+  const view = await queued(store);
+  const emailed: EmailedReport[] = [];
+  const pmesii = 'No Country PMESII reference found for “United States”.';
+  const handler: DeliveryHandler = async () => ({ ...REPORT, notices: [pmesii, pmesii, ' ', 'x'.repeat(900), ...Array.from({ length: 20 }, (_, index) => `Notice ${index}`)] });
+  await driveDelivery(view.id, { 'information-domain': handler }, { store, usage: EXEMPT, lookupOwner: listed, now: () => NOW.getTime(), sendReport: async (report, recipients) => { emailed.push(report); return sentOk(report, recipients); } });
+  const done = await readDelivery(view.id, OWNER.id, { store });
+  assert.equal(done?.status, 'sent'); assert.equal(emailed.length, 1);
+  assert.equal(done?.notices?.[0], pmesii);
+  assert.equal(done?.notices?.length, 12, 'at most a dozen, each listed once');
+  assert(done!.notices!.every(notice => notice.length <= 600 && notice.trim()), 'each a line');
+  // The email is built from the issued report's details only.
+  assert.doesNotMatch(readFileSync('lib/tracegrid/report-delivery/email.ts', 'utf8'), /notices/);
+  // A run with nothing to note leaves the view as it was.
+  const plain = await queued(journal());
+  assert.equal((await readDelivery(plain.id, OWNER.id, { store }))?.notices, undefined);
+});
+
 test('two servers driving one delivery: one claims it, the other leaves it', async () => {
   const store = journal();
   const view = await queued(store);
@@ -437,7 +456,9 @@ test('the emailed analysis is wired: the route queues it, the worker drives it, 
   const reserved = route.indexOf('const reservation = await durableStore.reserveInformationDomainRun(actor);');
   const queuedAt = route.indexOf('delivery: await queueEmailedAnalysis(input, emailed, actor, reservation)');
   assert(reserved > 0 && queuedAt > reserved, 'the slot is reserved before the run is queued');
-  assert.match(route, /if \(emailed\) \{\n\s+try \{ return Response\.json\(\{ delivery: await queueEmailedAnalysis\(input, emailed, actor, reservation\) \}, \{ status: 202, headers \}\); \}\n\s+catch \(error\) \{ await durableStore\.settleInformationDomainRun\(reservation, 'failed'\)\.catch\(\(\) => console\.error\([^)]*\)\); throw error; \}/);
+  // The Mission Commander reviews the intake before the run is queued (owner approval, 2026-10-15): a premise public
+  // sources contradict releases the slot and answers 409 with what did not hold up; anything that fails releases it too.
+  assert.match(route, /if \(emailed\) \{\n\s+try \{\n(?:\s+\/\/.*\n)*\s+const review = input\.premise === 'claim' \? null : await reviewInformationDomainIntake\(input, request\.signal\);\n\s+if \(review\?\.verdict === 'contradicted'\) \{\n\s+await durableStore\.settleInformationDomainRun\(reservation, 'failed'\)\.catch\(\(\) => [^\n]+\n\s+return Response\.json\(\{ error: \{ code: 'intake_stopped', message: INTAKE_STOPPED, review \} \}, \{ status: 409, headers \}\);\n\s+\}\n\s+return Response\.json\(\{ delivery: await queueEmailedAnalysis\(input, emailed, actor, reservation\), notices: [^\n]+\{ status: 202, headers \}\);\n\s+\}\n\s+catch \(error\) \{ await durableStore\.settleInformationDomainRun\(reservation, 'failed'\)\.catch\(\(\) => console\.error\([^)]*\)\); throw error; \}/);
   assert.match(route, /if \(emailed\) await assertEmailedAnalysisReady\(input\); else await assertInformationDomainConfigured\(input\);/);
   // A run in the page is unchanged: its outcome only, streamed while the page is open.
   assert.match(route, /analyzeInformationDomain\(input, \{ emit, signal, issuedBy: actor\.subject \}\)\.then\(outcomeOf\)/);
@@ -447,7 +468,7 @@ test('the emailed analysis is wired: the route queues it, the worker drives it, 
   assert.match(delivery, /ceilingMs: EMAILED_RUN_CEILING_MS/);
   assert.match(delivery, /issueReportPdf\(document, 'information-domain', \{ signal: issueSignal \}\)/);
   const page = readFileSync('app/(analyst)/analyst/information-domain/InformationDomain.tsx', 'utf8');
-  assert.match(page, /queueEmailedRun\(body, splitRecipients\(emailTo\)\)/);
+  assert.match(page, /queueEmailedRun\(body, splitRecipients\(emailTo\), subject\.trim\(\)\)/);
   assert.doesNotMatch(page, /useEffect\(\(\) => \(\) => run\.current\?\.abort\(\), \[\]\)/, 'leaving the page no longer stops a run');
   // Every report viewer and export offers the same email form.
   for (const path of ['components/tracegrid/ReportDocument.tsx', 'components/tracegrid/grid/GridMediaStudio.tsx', 'vendor/writing-studio/components/writing-report.tsx', 'vendor/writing-studio/components/chat-document-download.tsx'])

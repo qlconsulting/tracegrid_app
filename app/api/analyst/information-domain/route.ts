@@ -4,8 +4,9 @@ import { requireAccount } from '@/lib/tracegrid/runtime/engine';
 import { verifiedIdentity } from '@/lib/tracegrid/runtime/identity';
 import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { assertSameOriginBrowserRequest } from '@/lib/tracegrid/runtime/request-policy';
-import { informationDomainRequestSchema, outcomeOf } from '@/lib/tracegrid/analyst/information-domain/contract';
-import { analyzeInformationDomain, assertInformationDomainConfigured } from '@/lib/tracegrid/analyst/information-domain/service';
+import { INTAKE_STOPPED, informationDomainRequestSchema, outcomeOf, type RunError } from '@/lib/tracegrid/analyst/information-domain/contract';
+import { analyzeInformationDomain, assertInformationDomainConfigured, reviewInformationDomainIntake } from '@/lib/tracegrid/analyst/information-domain/service';
+import { IntakeStopped, reviewNotices } from '@/lib/tracegrid/analyst/information-domain/commander';
 import { assertEmailedAnalysisReady, parseDelivery, queueEmailedAnalysis } from '@/lib/tracegrid/analyst/information-domain/delivery';
 import { streamRun } from '@/lib/tracegrid/analyst/information-domain/stream';
 import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';
@@ -16,7 +17,9 @@ const headers = { 'Cache-Control': 'private, no-store' };
 /** The run streams newline-delimited JSON; no-transform keeps proxies from compressing or holding it back. */
 const streamHeaders = { 'Cache-Control': 'private, no-store, no-transform', 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' };
 
-function failureOf(error: unknown) {
+function failureOf(error: unknown): RunError {
+  // The Mission Commander stopped the run on its intake: the page shows what did not hold up.
+  if (error instanceof IntakeStopped) return { code: 'intake_stopped', message: error.message, review: error.review };
   if (error instanceof RuntimeFailure) return { code: error.code, message: error.message };
   return { code: 'unavailable', message: 'Information Domain Analysis could not complete this request. No analysis was fabricated.' };
 }
@@ -43,7 +46,16 @@ export const POST = withIdentityScope(async (request: Request) => {
     const reservation = await durableStore.reserveInformationDomainRun(actor);
     // An emailed run holds the same slot while it waits and runs on TraceGrid's servers, which settle it when it ends.
     if (emailed) {
-      try { return Response.json({ delivery: await queueEmailedAnalysis(input, emailed, actor, reservation) }, { status: 202, headers }); }
+      try {
+        // The Mission Commander reviews the intake before it is queued (owner approval, 2026-10-15), so a premise public
+        // sources contradict stops here, while the analyst can still edit it or run it as an analysis of the claim.
+        const review = input.premise === 'claim' ? null : await reviewInformationDomainIntake(input, request.signal);
+        if (review?.verdict === 'contradicted') {
+          await durableStore.settleInformationDomainRun(reservation, 'failed').catch(() => console.error('[TraceGrid Information Domain] A daily slot was not given back; it lapses on its own.'));
+          return Response.json({ error: { code: 'intake_stopped', message: INTAKE_STOPPED, review } }, { status: 409, headers });
+        }
+        return Response.json({ delivery: await queueEmailedAnalysis(input, emailed, actor, reservation), notices: review ? reviewNotices(review, null) : [] }, { status: 202, headers });
+      }
       catch (error) { await durableStore.settleInformationDomainRun(reservation, 'failed').catch(() => console.error('[TraceGrid Information Domain] A daily slot was not given back; it lapses on its own.')); throw error; }
     }
     // The page receives the issued, protected PDF and how the run went; the report's content travels only inside that PDF.

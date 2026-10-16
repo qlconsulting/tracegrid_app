@@ -1,4 +1,4 @@
-import type { EntitySearchEvent, EntitySearchOutcome, ProgressEvent } from './contract';
+import type { EntitySearchEvent, EntitySearchOutcome, ProgressEvent, RunError } from './contract';
 
 /** A pause longer than this repeats the last progress line, so the page's timer and every proxy see the run is alive. */
 export const HEARTBEAT_MS = 15_000;
@@ -22,7 +22,7 @@ export function* resultLine(result: EntitySearchOutcome): Generator<string> {
  */
 export function streamRun(
   run: (emit: (event: ProgressEvent) => void, signal: AbortSignal) => Promise<EntitySearchOutcome>,
-  failure: (error: unknown) => { code: string; message: string },
+  failure: (error: unknown) => RunError,
   options: { heartbeatMs?: number; signal?: AbortSignal } = {},
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder(), stop = new AbortController();

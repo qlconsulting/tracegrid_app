@@ -80,6 +80,11 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // Information Domain route through the runtime store; the route reaches the store for that and nothing else.
           const dailyCap = DAILY_CAP_ROUTES.includes(source) && specifier === '@/lib/tracegrid/runtime/bootstrap'
             && (readFileSync(source, 'utf8').match(/^import .* from '@\/lib\/tracegrid\/runtime\/bootstrap';$/gm) ?? []).join() === "import { durableStore } from '@/lib/tracegrid/runtime/bootstrap';";
+          // Owner approval, 2026-10-15: "Place check on the form. Country must match the country list already in the code. A
+          // region entered as a country (or the reverse), or a country outside its region, gets a correction before Run. For
+          // Entity Search this applies to its single location field." Both contracts read the shared, client-safe place
+          // check (the country list, its regions and the corrections), and nothing else outside the tool.
+          const placeCheck = ['lib/tracegrid/analyst/information-domain/contract.ts', 'lib/tracegrid/analyst/entity-search/contract.ts'].includes(source) && specifier === '@/lib/tracegrid/intelligence/places';
           // Owner-requested external framework baselines: both services read only the public, session-pinned projection.
           const frameworkRead = ['lib/tracegrid/analyst/information-domain/service.ts', 'lib/tracegrid/analyst/entity-search/service.ts'].includes(source) && specifier === '@/lib/tracegrid/intelligence/frameworks';
           // Owner request: Social Handle offers the mission intake's platform options. Only this static catalog is shared.
@@ -92,7 +97,7 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // locked briefing-deck path. The composer reads only report/spec shapes; it writes nothing and runs no mission.
           const briefingDeck = (source === 'lib/tracegrid/analyst/information-domain/deck.ts' && ['@/lib/tracegrid/briefing-deck/spec', '@/lib/tracegrid/deliverables'].includes(specifier))
             || (source === 'lib/tracegrid/analyst/information-domain/service.ts' && specifier === '@/lib/tracegrid/briefing-deck/issue');
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || briefingDeck || tool === 'sentiment' && GRIDICON.includes(specifier);
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || placeCheck || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || briefingDeck || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }
@@ -314,7 +319,9 @@ test('Country PMESII context uses current rows, preserves provenance, and never 
   // Without a Country, the subject and region are matched. Ambiguous names are held back and a name inside a longer match is not loaded.
   const georgia = await countryPmesiiContext(informationDomainRequestSchema.parse(idaRequest({ subject: 'Georgia election narratives', country: undefined, region: 'Caucasus' })), async (subject, country) => { assert.equal(subject, '0 election narratives caucasus'); assert.equal(country, undefined); return [{ ...row, Country: 'Georgia' }]; });
   assert.deepEqual(georgia.cells, []); assert.match(georgia.notice, /“Georgia” can refer to more than one place or thing, so no Country PMESII reference was loaded automatically/);
-  let reads = 0; const held = await countryPmesiiContext(informationDomainRequestSchema.parse(idaRequest({ subject: 'Jordan', country: undefined, region: 'Chad' })), async () => { reads++; return []; });
+  // A Region that is a country ("Chad") is corrected before Run by the place check; the matcher still holds back an
+  // ambiguous name wherever it appears, so it is given here past the request schema.
+  let reads = 0; const held = await countryPmesiiContext({ ...informationDomainRequestSchema.parse(idaRequest({ subject: 'Jordan', country: undefined, region: 'Middle East' })), region: 'Chad' }, async () => { reads++; return []; });
   assert.equal(reads, 0); assert.match(held.notice, /“Jordan”, “Chad” can each refer/);
   assert.deepEqual(autoMatchText({ subject: 'North Georgia Korea', region: undefined }), { text: 'north 0 korea', held: ['Georgia'] });
   const sudan = await countryPmesiiContext(informationDomainRequestSchema.parse(idaRequest({ subject: 'South Sudan ceasefire', country: undefined, region: 'East Africa' })), async () => [{ ...row, Country: 'South Sudan' }, { ...row, Country: 'Sudan' }]);
@@ -339,6 +346,11 @@ const toolReply = (name: string, input: unknown) => sseResponse([
   ['message_delta', { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 1 } }],
   ['message_stop', { type: 'message_stop' }],
 ]);
+/**
+ * The Mission Commander's calls in a run whose test is about something else (owner direction, 2026-10-15): the intake takes
+ * no premise for granted and the accuracy audit flags nothing, so the run is the one the test describes.
+ */
+const commanderReply = (body: { tool_choice?: { name?: string } }) => body.tool_choice?.name === 'record_premises' ? toolReply('record_premises', { premises: [] }) : body.tool_choice?.name === 'record_audit' ? toolReply('record_audit', { audits: [] }) : null;
 /** A streamed tool call cut off at its length limit (stop_reason max_tokens). */
 const cutOffReply = (name: string, input: unknown) => sseResponse([
   ['message_start', { type: 'message_start', message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'credit', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } }],
@@ -380,6 +392,7 @@ test('Information Domain has the Axiom Forge analyst write the analysis on the a
     }
     assert(url.endsWith('/v1/messages'));
     const body = JSON.parse(String(init?.body)); assert.equal(body.model, 'credit'); assert.equal(new Headers(init?.headers).get('x-api-key'), 'analysis-test-key'); assert(!String(init?.body).includes('analysis-test-key'));
+    const commander = commanderReply(body); if (commander) return commander;
     const content = JSON.parse(body.messages[0].content);
     if (body.tool_choice.name === 'record_checks') {
       checks++; assert.match(body.system, /Your own knowledge is not evidence/); assert.match(body.system, /untrusted data/); assert.equal(content.agentArchitecture.expertScope.label, 'Country expert: Jordan');
@@ -444,6 +457,7 @@ test('an analysis cut off at its length limit is written again once with half th
     if (url.startsWith('https://news.google.com/')) return new Response(feed(new Date(Date.now() - 3600_000).toUTCString()));
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }] });
     const body = JSON.parse(String(init?.body));
+    const commander = commanderReply(body); if (commander) return commander;
     asked.push(JSON.parse(body.messages[0].content));
     if (asked.length === 1 || cutEvery) return cutOffReply('record_information_environment', { subject: 'cut off' });
     return toolReply('record_information_environment', reply);
@@ -495,6 +509,7 @@ test('Information Domain presents circulating claims as speculative until a sour
     if (url.startsWith('https://news.google.com/')) return new Response('<rss><channel/></rss>');
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }], defaults: { md: 'credit', sm: 'credit' } });
     const body = JSON.parse(String(init?.body)), content = JSON.parse(body.messages[0].content);
+    const commander = commanderReply(body); if (commander) return commander;
     const idOf = (title: string) => content.sources.find((source: { title: string }) => source.title === title)?.id as string;
     if (body.tool_choice.name === 'record_checks') {
       checks++;
@@ -591,6 +606,7 @@ test('Information Domain reads in rounds until each judgment is high confidence 
     if (url.startsWith('https://news.google.com/')) return new Response(feed(new Date(Date.now() - 3600_000).toUTCString()));
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }], defaults: { sm: 'credit' } });
     const body = JSON.parse(String(init?.body)), content = JSON.parse(body.messages[0].content);
+    const commander = commanderReply(body); if (commander) return commander;
     calls++; rounds.push({ round: content.round, fullText: content.sources.filter((item: { fullText?: string }) => item.fullText).map((item: { id: string }) => item.id), searchesRun: content.searchesRun });
     if (mode === 'ceiling') clock += 14 * 60_000;
     if (mode === 'incomplete' && content.round === 2) return toolReply('record_information_environment', { summary: 'Unsupported' });
@@ -612,7 +628,7 @@ test('Information Domain reads in rounds until each judgment is high confidence 
   assert.equal(met.run.stop?.reason, 'met'); assert.equal(met.bottomLine[0].basis, 'met'); assert.equal(met.bottomLine[0].confidence, 'high'); assert.equal(met.run.readInFull, 2);
   const followUp = met.sources.find(item => item.url === 'https://operator.example.org/statement'); assert.equal(followUp?.purpose, 'follow-up'); assert.equal(followUp?.round, 2); assert.equal(followUp?.id, 'S3');
   assert.equal(met.sources[0].readBy, 'rtrvr'); assert(met.coverage.calls.some(call => call.purpose === 'reading' && call.round === 2));
-  const stages = events.map(event => event.stage); assert.deepEqual([...new Set(stages)], ['collect', 'agent', 'analysis', 'read', 'report', 'done']); assert(events.every(event => event.elapsedMs >= 0)); assert.match(events[events.length - 1].message, /Every judgment reached high confidence/);
+  const stages = events.map(event => event.stage); assert.deepEqual([...new Set(stages)], ['review', 'collect', 'agent', 'analysis', 'read', 'audit', 'report', 'done'], 'the Mission Commander reviews the intake first and audits before the report'); assert(events.every(event => event.elapsedMs >= 0)); assert.match(events[events.length - 1].message, /Every judgment reached high confidence/);
   assert(!met.limitations.some(item => /^Reading:|\brounds?\b/.test(item)), 'how many rounds the run took stays in the run and its progress, never in the report notes');
 
   mode = 'lowered'; calls = 0; const lowered = await analyzeInformationDomain(input, { ...options, read: unreadable });
@@ -808,6 +824,7 @@ test('Information Domain keeps confidence honest across rounds and checks: snaps
     if (url.startsWith('https://news.google.com/')) return new Response(feed(new Date(Date.now() - 3600_000).toUTCString()));
     if (url.endsWith('/models')) return Response.json({ models: [{ model: 'credit', isInstance: true }], defaults: { sm: 'credit' } });
     const body = JSON.parse(String(init?.body)), content = JSON.parse(body.messages[0].content);
+    const commander = commanderReply(body); if (commander) return commander;
     if (body.tool_choice.name === 'record_checks') {
       const ids = content.sources.map((item: { id: string }) => item.id);
       return toolReply('record_checks', { checks: content.entries.map((entry: { entry: string }) => ({ entry: entry.entry, status: scenario === 'contradicted' ? 'contradicted' : 'corroborated', sourceIds: ids.slice(0, 1), note: 'A source states otherwise.' })) });
