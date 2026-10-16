@@ -1,0 +1,845 @@
+{
+  "id": "tblO4DJWNTtUbpsFXV1",
+  "name": "01_Core_Socio_Economics",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblO4DJWNTtUbpsFXV1\"",
+  "fields": [
+    {
+      "id": "fldfwwclGWU2npxgSXJ",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5tkTaXomL4cgVjjN",
+      "name": "Country_Name",
+      "dbFieldName": "Country_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeNAoET7cqKF2Js0S",
+      "name": "Total_Population",
+      "dbFieldName": "Total_Population",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrTE9o68DDnZAVlfI",
+      "name": "Total_Population__Source",
+      "dbFieldName": "Total_Population__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld717h1iynvMILiLFR",
+      "name": "Total_Population__Year",
+      "dbFieldName": "Total_Population__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldF2JZAwGDwdEbsxGN",
+      "name": "Population_Growth_Rate",
+      "dbFieldName": "Population_Growth_Rate",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxxRrbgOFBCWHdOw7",
+      "name": "Population_Growth_Rate__Source",
+      "dbFieldName": "Population_Growth_Rate__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtk7MmRQWwmMfgAF8",
+      "name": "Population_Growth_Rate__Year",
+      "dbFieldName": "Population_Growth_Rate__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVBuYxyXDYixaJx4U",
+      "name": "Urbanization_Rate",
+      "dbFieldName": "Urbanization_Rate",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqWxFwebFckJxjDgV",
+      "name": "Urbanization_Rate__Source",
+      "dbFieldName": "Urbanization_Rate__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRjUWGJom8NdnWgzb",
+      "name": "Urbanization_Rate__Year",
+      "dbFieldName": "Urbanization_Rate__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3q92H9o5TrwCbKHO",
+      "name": "Gini_Coefficient",
+      "dbFieldName": "Gini_Coefficient",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGeyQiHOp3yuwKIpo",
+      "name": "Gini_Coefficient__Source",
+      "dbFieldName": "Gini_Coefficient__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldC7aex0IfunYfeGIw",
+      "name": "Gini_Coefficient__Year",
+      "dbFieldName": "Gini_Coefficient__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYqxJOYOsnrNlrqG5",
+      "name": "Gross_Domestic_Product_USD",
+      "dbFieldName": "Gross_Domestic_Product_USD",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldOjQpriAr8rAvFAdI",
+      "name": "Gross_Domestic_Product_USD__Source",
+      "dbFieldName": "Gross_Domestic_Product_USD__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3tdcMfHA8gb8vhb0",
+      "name": "Gross_Domestic_Product_USD__Year",
+      "dbFieldName": "Gross_Domestic_Product_USD__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldprMgZ9fyggW1CEIF",
+      "name": "Foreign_Direct_Investment_Inflow_USD",
+      "dbFieldName": "Foreign_Direct_Investment_Inflow_USD",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcF4nOY7CeiAbZWLo",
+      "name": "Foreign_Direct_Investment_Inflow_USD__Source",
+      "dbFieldName": "Foreign_Direct_Investment_Inflow_USD__So",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYMYX1PAai2spVtYV",
+      "name": "Foreign_Direct_Investment_Inflow_USD__Year",
+      "dbFieldName": "Foreign_Direct_Investment_Inflow_USD__Ye",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTZ9OBiQl6zA1fbKs",
+      "name": "Annual_Tourism_Arrivals",
+      "dbFieldName": "Annual_Tourism_Arrivals",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHMfLhBK9jd5zQUfJ",
+      "name": "Annual_Tourism_Arrivals__Source",
+      "dbFieldName": "Annual_Tourism_Arrivals__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJXnkwnCgZnkrSIHo",
+      "name": "Annual_Tourism_Arrivals__Year",
+      "dbFieldName": "Annual_Tourism_Arrivals__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4RDGFjaXWxi8CNs3",
+      "name": "Primary_Labor_Sector__Source",
+      "dbFieldName": "Primary_Labor_Sector__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHhcXOAiQxPmLeKBv",
+      "name": "Primary_Labor_Sector__Year",
+      "dbFieldName": "Primary_Labor_Sector__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldubHYyyGhRwSVNgn3",
+      "name": "Agricultural_Labor_Share",
+      "dbFieldName": "Agricultural_Labor_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldranpISPMXjypT1io",
+      "name": "Agricultural_Labor_Share__Source",
+      "dbFieldName": "Agricultural_Labor_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6HOPSRKDXL01sO5A",
+      "name": "Agricultural_Labor_Share__Year",
+      "dbFieldName": "Agricultural_Labor_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGp8hpqkEKYwrEnSv",
+      "name": "Services_Labor_Share",
+      "dbFieldName": "Services_Labor_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmdh2NO2QEr4YSUIk",
+      "name": "Services_Labor_Share__Source",
+      "dbFieldName": "Services_Labor_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPygVljVO9MrrEjWo",
+      "name": "Services_Labor_Share__Year",
+      "dbFieldName": "Services_Labor_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldyozGumEgr6rMFp7R",
+      "name": "VDem_Societal_Polarization_Index",
+      "dbFieldName": "VDem_Societal_Polarization_Index",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldz4B3APpBRsrneUl0",
+      "name": "VDem_Societal_Polarization_Index__Source",
+      "dbFieldName": "VDem_Societal_Polarization_Index__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldewgfwpPGJ5koFR89",
+      "name": "VDem_Societal_Polarization_Index__Year",
+      "dbFieldName": "VDem_Societal_Polarization_Index__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2O7mjZ0robBsOFgy",
+      "name": "Corruption_Perceptions_Index_Score",
+      "dbFieldName": "Corruption_Perceptions_Index_Score",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTV9EvCGvsdQh7OPu",
+      "name": "Corruption_Perceptions_Index_Score__Source",
+      "dbFieldName": "Corruption_Perceptions_Index_Score__Sour",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIdn9xeabKb4HQ6XU",
+      "name": "Corruption_Perceptions_Index_Score__Year",
+      "dbFieldName": "Corruption_Perceptions_Index_Score__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhleg4Yie4nlprT1p",
+      "name": "Human_Rights_Violations_Index__Source",
+      "dbFieldName": "Human_Rights_Violations_Index__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldoGoHUWkk6b1ANT6T",
+      "name": "Human_Rights_Violations_Index__Year",
+      "dbFieldName": "Human_Rights_Violations_Index__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldnerR65wsG4He9rVz",
+      "name": "Country_Evidence_URL",
+      "dbFieldName": "Country_Evidence_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4H1HpEsMYJMKUB5g",
+      "name": "Initial_Snapshot_At",
+      "dbFieldName": "Snapshot_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtEpoTTU9W4wyELaZ",
+      "name": "Initial_Evidence_JSON",
+      "dbFieldName": "Evidence_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldlvtPEEMSY3FEH6hP",
+      "name": "Primary_Labor_Sector",
+      "dbFieldName": "Primary_Labor_Sector",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Agriculture Dominant",
+        "Industry Heavy",
+        "Services/Knowledge Intensive"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKFZb7eMb2NaDWg4V",
+      "name": "Human_Rights_Violations_Index",
+      "dbFieldName": "Human_Rights_Violations_Index",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Severe/Systemic",
+        "Moderate/Regulated",
+        "Low/High Compliance"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldSzGeyV4Nqp3tw0D7",
+      "name": "02_Digital_Hardware_and_Grid",
+      "dbFieldName": "t02_Digital_Hardware_and_Grid",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "oneMany",
+        "foreignTableId": "tbldkvN5glazjERDful",
+        "lookupFieldId": "fldQssfa17JDYE7KYhV",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tbldkvN5glazjERDful",
+        "selfKeyName": "__fk_fldavOXfyHe3pB8zt5k",
+        "foreignKeyName": "__id",
+        "symmetricFieldId": "fldavOXfyHe3pB8zt5k"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldDFFfr1E3PVOrxYyk",
+      "name": "03_Media_and_Social_Ecosystem",
+      "dbFieldName": "t03_Media_and_Social_Ecosystem",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "oneMany",
+        "foreignTableId": "tblZzKSpHJ81XSZyywT",
+        "lookupFieldId": "fldmCY5KtLJqDXdHdqE",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblZzKSpHJ81XSZyywT",
+        "selfKeyName": "__fk_fldrzBYkXXSOJlTYiaQ",
+        "foreignKeyName": "__id",
+        "symmetricFieldId": "fldrzBYkXXSOJlTYiaQ"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldkCY7HrMupoeJeZJ5",
+      "name": "04_State_Controls_and_Space",
+      "dbFieldName": "t04_State_Controls_and_Space",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "oneMany",
+        "foreignTableId": "tbl6mujgyd2fwWj2qja",
+        "lookupFieldId": "fldSm61tIoOap84cCqw",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tbl6mujgyd2fwWj2qja",
+        "selfKeyName": "__fk_fldFY64Wh2sVnG1qVIB",
+        "foreignKeyName": "__id",
+        "symmetricFieldId": "fldFY64Wh2sVnG1qVIB"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fld95Pq5sbFyKQiSodc",
+      "name": "05_Mobility_and_Demographics",
+      "dbFieldName": "t05_Mobility_and_Demographics",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "oneMany",
+        "foreignTableId": "tblvnddU8lOXhNoetW4",
+        "lookupFieldId": "fldiWQza92W6tuh1yOf",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblvnddU8lOXhNoetW4",
+        "selfKeyName": "__fk_fld5AZ8tt9on5Itqlb2",
+        "foreignKeyName": "__id",
+        "symmetricFieldId": "fld5AZ8tt9on5Itqlb2"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldhBUcD1pJL8QcHxL2",
+      "name": "Main_Higher_Ed_Focus",
+      "dbFieldName": "Main_Higher_Ed_Focus",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "STEM",
+        "Humanities",
+        "Balanced"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZfOqdzlWaTsydwWg",
+      "name": "Main_Higher_Ed_Focus__Source",
+      "dbFieldName": "Main_Higher_Ed_Focus__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcFjMmt1GY1wL7Jgl",
+      "name": "Main_Higher_Ed_Focus__Year",
+      "dbFieldName": "Main_Higher_Ed_Focus__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtBsZVpu0sMMqXuic",
+      "name": "Global_Corruption_Rank",
+      "dbFieldName": "Global_Corruption_Rank",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldkAFXsEHb2lJU0RzX",
+      "name": "Global_Corruption_Rank__Source",
+      "dbFieldName": "Global_Corruption_Rank__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldF7uZVvtsY0Cvagcm",
+      "name": "Global_Corruption_Rank__Year",
+      "dbFieldName": "Global_Corruption_Rank__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

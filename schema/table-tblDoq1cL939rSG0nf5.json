@@ -1,0 +1,513 @@
+{
+  "id": "tblDoq1cL939rSG0nf5",
+  "name": "Western Sahara — Information Environment",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblDoq1cL939rSG0nf5\"",
+  "fields": [
+    {
+      "id": "fldIhLuMV3PdXWPgx8X",
+      "name": "Metric_Key",
+      "dbFieldName": "Metric_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYv0gQul6Q9XSPN3B",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldbNQozBpHocXWIrXH",
+      "name": "Country_Name",
+      "dbFieldName": "Country_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVzArL4402xqnZ0F6",
+      "name": "Number_Value",
+      "dbFieldName": "Number_Value",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiXIe0IDpaPCOKGMX",
+      "name": "Percent_Value",
+      "dbFieldName": "Percent_Value",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqcxO1PBhQRkGPgI6",
+      "name": "Text_Value",
+      "dbFieldName": "Text_Value",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6tTiWeQ0TDqa7SZl",
+      "name": "Source_Excerpt",
+      "dbFieldName": "Source_Excerpt",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeDC2aWjmgbtKaNbL",
+      "name": "Additional_Sources_JSON",
+      "dbFieldName": "Additional_Sources_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmn7GJfTeChNhJNZX",
+      "name": "Schema_Version",
+      "dbFieldName": "Schema_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldnLck3HYuihQl4gH9",
+      "name": "Domain",
+      "dbFieldName": "Domain",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "01_Core_Socio_Economics",
+        "02_Digital_Hardware_and_Grid",
+        "03_Media_and_Social_Ecosystem",
+        "04_State_Controls_and_Space",
+        "05_Mobility_and_Demographics"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeTFQZXGHYJkc6NW2",
+      "name": "Unit",
+      "dbFieldName": "Unit",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrpzb5sE6WcBhKTNP",
+      "name": "Reference_Year",
+      "dbFieldName": "Reference_Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldL7y8V2iMFjGEWEeL",
+      "name": "Reference_Period",
+      "dbFieldName": "Reference_Period",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsHnWu1Wrn07xQTAM",
+      "name": "Source_URL",
+      "dbFieldName": "Source_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldEVKJ19nhOiNBuXwK",
+      "name": "Source_2_URL",
+      "dbFieldName": "Source_2_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVsS4F49ervkUhT0r",
+      "name": "Publisher",
+      "dbFieldName": "Publisher",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4axfqOVtJ3npE3ZF",
+      "name": "Source_Series",
+      "dbFieldName": "Source_Series",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqRQoEjiXEX3lqWwB",
+      "name": "Source_Locator",
+      "dbFieldName": "Source_Locator",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNkars7IqXV2lhi2g",
+      "name": "Definition",
+      "dbFieldName": "Definition",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5lMzFkKpRORfG1Df",
+      "name": "Methodology_Notes",
+      "dbFieldName": "Methodology_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYcHmRhuGGItqSm3a",
+      "name": "Retrieved_At",
+      "dbFieldName": "Retrieved_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldnR6Hz1yTtEDZGavC",
+      "name": "Last_Checked_At",
+      "dbFieldName": "Last_Checked_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldT95UIIqizm0Xnk1W",
+      "name": "Data_Age_Years",
+      "dbFieldName": "Data_Age_Years",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldw0goHO7B3Q7sgmIi",
+      "name": "Review_Notes",
+      "dbFieldName": "Review_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2GDe3rjAtHJBLOxm",
+      "name": "Research_Query",
+      "dbFieldName": "Research_Query",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldt3ru7ytK2PMeBvg0",
+      "name": "Country_Core_Record_URL",
+      "dbFieldName": "Country_Core_Record_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxFltrA06q3wcXHfY",
+      "name": "Source_Fingerprint",
+      "dbFieldName": "Source_Fingerprint",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0bjzJPIsIaWbt4JC",
+      "name": "Category_Value",
+      "dbFieldName": "Category_Value",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Agriculture Dominant",
+        "Industry Heavy",
+        "Services/Knowledge Intensive",
+        "Severe/Systemic",
+        "Moderate/Regulated",
+        "Low/High Compliance",
+        "Domestically Sovereign",
+        "Partial/Mixed",
+        "Fully Foreign Dependent",
+        "Heavily Voice",
+        "Heavily Text",
+        "Balanced",
+        "Native SMS Dominant",
+        "OTT App Dominant",
+        "High-Professional",
+        "Moderate-Admin Only",
+        "Low",
+        "Critical/Vulnerable",
+        "Moderate",
+        "Highly Resilient/Hardened",
+        "Internal Energy Independent",
+        "Mixed",
+        "Foreign Grid Dependent",
+        "State Directed",
+        "Fragmented/Local",
+        "Independent Commercial",
+        "Yes-Widespread",
+        "Low/Monitored",
+        "Critical Gap",
+        "Moderate Gap",
+        "Homogeneous Trust",
+        "Strict/Direct Liability",
+        "Low/Safe Harbor",
+        "Partial-Regional",
+        "No",
+        "High Tolerance",
+        "Selective Targeting",
+        "Zero Tolerance",
+        "Massive/State Orchestrated",
+        "Moderate/Partisan",
+        "Low/Organic",
+        "Omnipresent/AI Grid",
+        "High-Urban Only",
+        "Moderate/Low",
+        "Tier 1-Sovereign Launch & Megaconstellation",
+        "Tier 2-Sovereign Satellite/Foreign Launch",
+        "Tier 3-Foreign Leased Infrastructure",
+        "Tier 4-No Space Assets",
+        "Operational",
+        "In Deployment",
+        "Non-Existent",
+        "Critical Outflow",
+        "Stable",
+        "High Influx",
+        "Political/Safety persecution",
+        "Economic Stagnation",
+        "Conflict",
+        "Bodily Autonomy",
+        "Low Risk"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldvEIVwApE7AK53Llo",
+      "name": "Evidence_Status",
+      "dbFieldName": "Evidence_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official statistics",
+        "Official publisher index",
+        "Derived official data",
+        "Corroborated",
+        "Awaiting official evidence",
+        "Methodology required",
+        "Source inaccessible",
+        "Conflicting evidence",
+        "Not applicable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5oed9X5f1U1pOM20",
+      "name": "Value_Kind",
+      "dbFieldName": "Value_Kind",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reported",
+        "Estimate",
+        "Modelled estimate",
+        "Derived",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqRXiZ2oI5H66FRd6",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldXw2PFVjsz9v4epZS",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

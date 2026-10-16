@@ -1,0 +1,367 @@
+{
+  "id": "tblXeeSkZTXSf35mnZS",
+  "name": "Information Environment — Country Index",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblXeeSkZTXSf35mnZS\"",
+  "fields": [
+    {
+      "id": "fldlRuFcOqikp22ikaU",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKQ7TAtwmZmoB6dDj",
+      "name": "Country_Name",
+      "dbFieldName": "Country_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8kaa3PWueBzMCOQ6",
+      "name": "Country_Evidence_URL",
+      "dbFieldName": "Country_Evidence_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9pdrilTIdZjnrJO1",
+      "name": "Core_Record_URL",
+      "dbFieldName": "Core_Record_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmVfmTicpmrKznR8Z",
+      "name": "Doctrinal_References_URL",
+      "dbFieldName": "Doctrinal_References_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld16UAKfnxkPSWCoHy",
+      "name": "Official_Sources_URL",
+      "dbFieldName": "Official_Sources_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldX0XZweW5RZUJuB9Y",
+      "name": "Total_Indicators",
+      "dbFieldName": "Total_Indicators",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWWj5d9GfPbW6PfW0",
+      "name": "Legacy_Unfilled_Indicators",
+      "dbFieldName": "Unfilled_Indicators",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldk6jjAa2blDOTlfQH",
+      "name": "Legacy_Reviewed_At",
+      "dbFieldName": "Last_Reviewed_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldew6MSMki7Je3tlPS",
+      "name": "Initial_Snapshot_JSON",
+      "dbFieldName": "Agent_Snapshot_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPkYOdehCyGWl2zJG",
+      "name": "Scope_Notes",
+      "dbFieldName": "Scope_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpY6A2zvciPe9RMFZ",
+      "name": "Legacy_Coverage_Status",
+      "dbFieldName": "Coverage_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Not started",
+        "Partial",
+        "Complete",
+        "Needs review"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqZD8FLAWU5H70yUo",
+      "name": "Weekly_Supported_Count",
+      "dbFieldName": "Weekly_Supported_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1zvs31BHDoo2xbS1",
+      "name": "Annual_Snapshot_JSON",
+      "dbFieldName": "Annual_Snapshot_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldN9oaMFaHNYK9UsYn",
+      "name": "Annual_Reviewed_At",
+      "dbFieldName": "Annual_Reviewed_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldV7f3S987R2jV9Si5",
+      "name": "Annual_Supported_Count",
+      "dbFieldName": "Annual_Supported_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRG7kesxksE5c0iVH",
+      "name": "Annual_Review_Status",
+      "dbFieldName": "Annual_Review_Status",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVEBexMdZS9clYSi6",
+      "name": "Weekly_Snapshot_JSON",
+      "dbFieldName": "Weekly_Snapshot_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwXOUAklwolFYASp0",
+      "name": "Weekly_Reviewed_At",
+      "dbFieldName": "Weekly_Reviewed_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzlenSnwe4AgDUBWY",
+      "name": "Weekly_Review_Status",
+      "dbFieldName": "Weekly_Review_Status",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTfg0qJby8zG50Sg1",
+      "name": "Daily_Snapshot_JSON",
+      "dbFieldName": "Daily_Snapshot_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMqXO1iSyu8cXVci2",
+      "name": "Daily_Reviewed_At",
+      "dbFieldName": "Daily_Reviewed_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0dtwzknV8IGn6s0w",
+      "name": "Daily_Supported_Count",
+      "dbFieldName": "Daily_Supported_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqUk9RIRegiG3CFMj",
+      "name": "Daily_Review_Status",
+      "dbFieldName": "Daily_Review_Status",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrud54IINPMu8UFG6",
+      "name": "Legacy_Supported_Indicators",
+      "dbFieldName": "Supported_Indicators",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

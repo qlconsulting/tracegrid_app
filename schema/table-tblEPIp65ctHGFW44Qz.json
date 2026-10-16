@@ -1,0 +1,142 @@
+{
+  "id": "tblEPIp65ctHGFW44Qz",
+  "name": "Information Environment — Review Log",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblEPIp65ctHGFW44Qz\"",
+  "fields": [
+    {
+      "id": "fldY8BKEuK6CZHtqnyY",
+      "name": "Review_ID",
+      "dbFieldName": "Review_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGcKx4Cuh7bjR9tGH",
+      "name": "Run_ID",
+      "dbFieldName": "Run_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGi0pcdvq4bjXT2TM",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIh4MsYEtgsIixO0n",
+      "name": "Metric_Key",
+      "dbFieldName": "Metric_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldF194oSpLSiR7AXEW",
+      "name": "Before_JSON",
+      "dbFieldName": "Before_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAkz9ZCmgPC6E8U4z",
+      "name": "After_JSON",
+      "dbFieldName": "After_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6O9kzC8bAXxO2zO1",
+      "name": "Source_URL",
+      "dbFieldName": "Source_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgf5IJPfgmErSEPxk",
+      "name": "Checked_At",
+      "dbFieldName": "Checked_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldm8sfcBBRKUe9uBbd",
+      "name": "Outcome",
+      "dbFieldName": "Outcome",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldS08Teyaww2NmSmVF",
+      "name": "Event",
+      "dbFieldName": "Event",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Run started",
+        "Run completed",
+        "Run failed",
+        "Value updated",
+        "Source reviewed",
+        "Research attempted",
+        "Review required"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

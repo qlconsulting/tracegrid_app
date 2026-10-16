@@ -1,0 +1,180 @@
+{
+  "id": "tblF1CfiBrJs5eITWb9",
+  "name": "Foreign Intelligence & Policy — Source Audit",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblF1CfiBrJs5eITWb9\"",
+  "fields": [
+    {
+      "id": "fldRqyOSvHtjm2cSzLi",
+      "name": "Source description",
+      "dbFieldName": "Source_description",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldspyD4FCke380a4fl",
+      "name": "Country",
+      "dbFieldName": "Country",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblXeeSkZTXSf35mnZS",
+        "lookupFieldId": "fldlRuFcOqikp22ikaU",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblF1CfiBrJs5eITWb9",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldspyD4FCke380a4fl"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2sKuldki7GOSz7JY",
+      "name": "Country name",
+      "dbFieldName": "Country_name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9R9uaJYLh8qJLyuC",
+      "name": "ISO code",
+      "dbFieldName": "ISO_code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldV6juCkzMv0LvVdjK",
+      "name": "Source URL",
+      "dbFieldName": "Source_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldznvOLrSITiLAsI7Y",
+      "name": "Parent URL",
+      "dbFieldName": "Parent_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldOIIUaj5scgnbeOPn",
+      "name": "HTTP status",
+      "dbFieldName": "HTTP_status",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1jRjY9HLH1j1N9Gl",
+      "name": "Checked at",
+      "dbFieldName": "Checked_at",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldSz86BPTUrFjJOAgC",
+      "name": "Access note",
+      "dbFieldName": "Access_note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfZzUCOIGkXGNTeQi",
+      "name": "Depth",
+      "dbFieldName": "Depth",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldt9X04P9v3oTi9Cck",
+      "name": "Batch",
+      "dbFieldName": "Batch",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1Fasn6n1MKvyMmI5",
+      "name": "Access",
+      "dbFieldName": "Access",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "retrieved",
+        "unreachable",
+        "not collected"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

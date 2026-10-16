@@ -1,0 +1,128 @@
+{
+  "id": "tblmCKmnJltTtymbnSb",
+  "name": "Information Environment — Indicator Dictionary",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblmCKmnJltTtymbnSb\"",
+  "fields": [
+    {
+      "id": "fldEsk6pm9f5t4w0tdO",
+      "name": "Definition_and_Cautions",
+      "dbFieldName": "Definition_and_Cautions",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIqIMWjjewfDVyFcc",
+      "name": "Metric_Key",
+      "dbFieldName": "Metric_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldURzZaFmGoZ5aJ1KF",
+      "name": "Domain",
+      "dbFieldName": "Domain",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8TzB2Kn53h5dwUFD",
+      "name": "Value_Type",
+      "dbFieldName": "Value_Type",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfA2IPtUb1hb3Rf4d",
+      "name": "Unit",
+      "dbFieldName": "Unit",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldu7myK1nJUotjP4Am",
+      "name": "Allowed_Categories",
+      "dbFieldName": "Allowed_Categories",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDUYSftUIg0dGhhn1",
+      "name": "Preferred_Source",
+      "dbFieldName": "Preferred_Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldv7F4JQNPJjvfp7QX",
+      "name": "Source_Series",
+      "dbFieldName": "Source_Series",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flduCHkmBHCfz6OYqpu",
+      "name": "Transformation",
+      "dbFieldName": "Transformation",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldXdTsfYuETSSzh74e",
+      "name": "Schema_Version",
+      "dbFieldName": "Schema_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

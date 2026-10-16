@@ -1,0 +1,56 @@
+{
+  "id": "tbl7UPZ3eDYbk8wZr2T",
+  "name": "Information Environment — Agent Guide",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl7UPZ3eDYbk8wZr2T\"",
+  "fields": [
+    {
+      "id": "fldcilwoS7G69GSjh45",
+      "name": "Topic",
+      "dbFieldName": "Topic",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmKzvky24pZPwvPyW",
+      "name": "Instructions",
+      "dbFieldName": "Instructions",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsDI3W6faRy8Er9wx",
+      "name": "Resource_URL",
+      "dbFieldName": "Resource_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8Et3F8twvm6PbJC6",
+      "name": "Configuration_JSON",
+      "dbFieldName": "Configuration_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

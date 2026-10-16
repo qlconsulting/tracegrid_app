@@ -1,0 +1,589 @@
+{
+  "id": "tbldkvN5glazjERDful",
+  "name": "02_Digital_Hardware_and_Grid",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbldkvN5glazjERDful\"",
+  "fields": [
+    {
+      "id": "fldQssfa17JDYE7KYhV",
+      "name": "Hardware_ID",
+      "dbFieldName": "Hardware_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsJmSkDfurZiyVMGE",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2gvFvtIaguetyIJM",
+      "name": "Internet_Penetration_Rate",
+      "dbFieldName": "Internet_Penetration_Rate",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld37i9hx8LD5VSVhXT",
+      "name": "Internet_Penetration_Rate__Source",
+      "dbFieldName": "Internet_Penetration_Rate__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmD3kVH1yVIhKmAF6",
+      "name": "Internet_Penetration_Rate__Year",
+      "dbFieldName": "Internet_Penetration_Rate__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9tVctlNd1HjpW4DJ",
+      "name": "Fiber_Optic_Infrastructure_KM",
+      "dbFieldName": "Fiber_Optic_Infrastructure_KM",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldn7aHeUDR2jmUkFrm",
+      "name": "Fiber_Optic_Infrastructure_KM__Source",
+      "dbFieldName": "Fiber_Optic_Infrastructure_KM__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfNUH4wir5RqK95CX",
+      "name": "Fiber_Optic_Infrastructure_KM__Year",
+      "dbFieldName": "Fiber_Optic_Infrastructure_KM__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9d1rGYY5UE0UPitz",
+      "name": "Endpoint_Hardware_Sovereignty__Source",
+      "dbFieldName": "Endpoint_Hardware_Sovereignty__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJgLQbcf5GNZbSoj1",
+      "name": "Endpoint_Hardware_Sovereignty__Year",
+      "dbFieldName": "Endpoint_Hardware_Sovereignty__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGbOJLqywTAnxxORH",
+      "name": "Domestic_OS_Market_Share",
+      "dbFieldName": "Domestic_OS_Market_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwNFWpdG3ThmuCfRw",
+      "name": "Domestic_OS_Market_Share__Source",
+      "dbFieldName": "Domestic_OS_Market_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMDhxaukCFNXpLmrj",
+      "name": "Domestic_OS_Market_Share__Year",
+      "dbFieldName": "Domestic_OS_Market_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldCHk4r6WNDGSLapxC",
+      "name": "Major_Telecom_Carriers",
+      "dbFieldName": "Major_Telecom_Carriers",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZy7liqL6TO1wAUAu",
+      "name": "Major_Telecom_Carriers__Source",
+      "dbFieldName": "Major_Telecom_Carriers__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMIvh6Dcms5XadFt2",
+      "name": "Major_Telecom_Carriers__Year",
+      "dbFieldName": "Major_Telecom_Carriers__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQUN6EypRqyzebUz8",
+      "name": "Voice_vs_Text_Preference__Source",
+      "dbFieldName": "Voice_vs_Text_Preference__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNm935VwbRW3bYAUN",
+      "name": "Voice_vs_Text_Preference__Year",
+      "dbFieldName": "Voice_vs_Text_Preference__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBezb9mXDD3C8skuX",
+      "name": "Native_SMS_vs_OTT_Messaging__Source",
+      "dbFieldName": "Native_SMS_vs_OTT_Messaging__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldai1IIADN0qeQDS81",
+      "name": "Native_SMS_vs_OTT_Messaging__Year",
+      "dbFieldName": "Native_SMS_vs_OTT_Messaging__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldCPtF0yZ9cmMekUcr",
+      "name": "Email_Usage_Level__Source",
+      "dbFieldName": "Email_Usage_Level__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfJx3zLdwoKH6qlai",
+      "name": "Email_Usage_Level__Year",
+      "dbFieldName": "Email_Usage_Level__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1sj9vUsHSH4dZP69",
+      "name": "Grid_Infrastructure_Fragility__Source",
+      "dbFieldName": "Grid_Infrastructure_Fragility__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqnulMI4QAZxYry9D",
+      "name": "Grid_Infrastructure_Fragility__Year",
+      "dbFieldName": "Grid_Infrastructure_Fragility__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1cDNCo2kGpTqONIT",
+      "name": "Data_Center_Power_Sovereignty__Source",
+      "dbFieldName": "Data_Center_Power_Sovereignty__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldO0zzOdOFwiJd7x5q",
+      "name": "Data_Center_Power_Sovereignty__Year",
+      "dbFieldName": "Data_Center_Power_Sovereignty__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgsW91xCgEuwtH0bA",
+      "name": "Country_Evidence_URL",
+      "dbFieldName": "Country_Evidence_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZFpFeNwNnGXJtOzj",
+      "name": "Initial_Snapshot_At",
+      "dbFieldName": "Snapshot_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsIcPwVwqU6EGIO12",
+      "name": "Initial_Evidence_JSON",
+      "dbFieldName": "Evidence_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldavOXfyHe3pB8zt5k",
+      "name": "Country_Link",
+      "dbFieldName": "Country_Link",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblO4DJWNTtUbpsFXV1",
+        "lookupFieldId": "fldfwwclGWU2npxgSXJ",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tbldkvN5glazjERDful",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldavOXfyHe3pB8zt5k",
+        "symmetricFieldId": "fldSzGeyV4Nqp3tw0D7"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQYMWdrjfwhVYpmEk",
+      "name": "Endpoint_Hardware_Sovereignty",
+      "dbFieldName": "Endpoint_Hardware_Sovereignty",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Domestically Sovereign",
+        "Partial/Mixed",
+        "Fully Foreign Dependent"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIFFoi01onV9pqhhi",
+      "name": "Voice_vs_Text_Preference",
+      "dbFieldName": "Voice_vs_Text_Preference",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Heavily Voice",
+        "Heavily Text",
+        "Balanced"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldUhGHejjQP9nr9JqD",
+      "name": "Native_SMS_vs_OTT_Messaging",
+      "dbFieldName": "Native_SMS_vs_OTT_Messaging",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Native SMS Dominant",
+        "OTT App Dominant"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLo52aJiCESsWtLcX",
+      "name": "Email_Usage_Level",
+      "dbFieldName": "Email_Usage_Level",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "High-Professional",
+        "Moderate-Admin Only",
+        "Low"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBDg0nFwgJdTYdbQW",
+      "name": "Grid_Infrastructure_Fragility",
+      "dbFieldName": "Grid_Infrastructure_Fragility",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Critical/Vulnerable",
+        "Moderate",
+        "Highly Resilient/Hardened"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8eE0oiiM7v1BxXTn",
+      "name": "Data_Center_Power_Sovereignty",
+      "dbFieldName": "Data_Center_Power_Sovereignty",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Internal Energy Independent",
+        "Mixed",
+        "Foreign Grid Dependent"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhqDlsooWbKRkkRIs",
+      "name": "Fixed_Broadband_Subscribers",
+      "dbFieldName": "Fixed_Broadband_Subscribers",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrLKAR6g1NEKWIQuT",
+      "name": "Fixed_Broadband_Subscribers__Source",
+      "dbFieldName": "Fixed_Broadband_Subscribers__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldnqirRZvmWgKicB4P",
+      "name": "Fixed_Broadband_Subscribers__Year",
+      "dbFieldName": "Fixed_Broadband_Subscribers__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

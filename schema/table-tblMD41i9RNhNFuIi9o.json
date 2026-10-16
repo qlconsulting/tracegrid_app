@@ -143,6 +143,30 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIMlVPZEZkQnHLNWd",
+      "name": "Information Environment URL",
+      "dbFieldName": "Information_Environment_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flde21mAaIsPfrG4pcU",
+      "name": "Literature References URL",
+      "dbFieldName": "Literature_References_URL",
+      "type": "singleLineText",
+      "description": "Opens the Literature References filtered view inside the country's reference table. Records are shared with All References — by Type, not duplicated.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }

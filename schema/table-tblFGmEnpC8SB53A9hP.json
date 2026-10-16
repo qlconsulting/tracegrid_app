@@ -1,0 +1,311 @@
+{
+  "id": "tblFGmEnpC8SB53A9hP",
+  "name": "Official_Media_Outlets",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblFGmEnpC8SB53A9hP\"",
+  "fields": [
+    {
+      "id": "fldZdmfJtlISUzH56e8",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldbPBePdIjs4ZVNNRE",
+      "name": "Country_Name",
+      "dbFieldName": "Country_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqNnZ1BosOv7ngHeF",
+      "name": "Institution_Name",
+      "dbFieldName": "Institution_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flduwwpAAubVrYeE2Xz",
+      "name": "Official_URL",
+      "dbFieldName": "Official_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0KoKmm9xZ2dRFaVU",
+      "name": "Feed_URL",
+      "dbFieldName": "Feed_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTUbVQsgTH4jEPXlV",
+      "name": "Source_ID",
+      "dbFieldName": "Source_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHHUvaEvVMVLfJAO9",
+      "name": "Frequency_Basis",
+      "dbFieldName": "Frequency_Basis",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9ktgxZSc7hMn1A80",
+      "name": "Enabled",
+      "dbFieldName": "Enabled",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldS97VesLneeygbzzo",
+      "name": "Official_Attribution_URL",
+      "dbFieldName": "Official_Attribution_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldbT6tjvHRpQoL2IGf",
+      "name": "Original_Source_Record_URL",
+      "dbFieldName": "Original_Source_Record_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsFJQhafi2uQVNnlI",
+      "name": "Last_Checked_At",
+      "dbFieldName": "Last_Checked_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldXyOvdFloZc6ULiVr",
+      "name": "Last_Success_At",
+      "dbFieldName": "Last_Success_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldbJENWMMJ16HtQx1q",
+      "name": "Last_Publication_At",
+      "dbFieldName": "Last_Publication_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldUCHO2okbkfXNwjsO",
+      "name": "Latest_Publication_Title",
+      "dbFieldName": "Latest_Publication_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldi5IqoT5ZUbREGYIA",
+      "name": "Latest_Publication_URL",
+      "dbFieldName": "Latest_Publication_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLrilgdAEIsZGmI8C",
+      "name": "Last_Error",
+      "dbFieldName": "Last_Error",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4EcLR342LBmrdhs2",
+      "name": "Seen_Publication_Keys",
+      "dbFieldName": "Seen_Publication_Keys",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldezm9UcUJq4qNwzYR",
+      "name": "ETag",
+      "dbFieldName": "ETag",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldY1BLadoAxXcIDZDo",
+      "name": "Last_Modified_Header",
+      "dbFieldName": "Last_Modified_Header",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9ESTUP82Q9aH0NnS",
+      "name": "Update_Frequency",
+      "dbFieldName": "Update_Frequency",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "High",
+        "Moderate",
+        "Low"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3ICA2TkqvNgnOTHC",
+      "name": "Check_Status",
+      "dbFieldName": "Check_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Pending",
+        "Updated",
+        "Unchanged",
+        "No publication found",
+        "Access blocked",
+        "Missing source",
+        "Failed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldbDnC4SpwaYxPt0Mn",
+      "name": "Official_Publication_Archive",
+      "dbFieldName": "Official_Publication_Archive",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "oneMany",
+        "foreignTableId": "tblpHDbQfFrRgVE83Zv",
+        "lookupFieldId": "fldM93ggUvxPpP8KeMo",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblpHDbQfFrRgVE83Zv",
+        "selfKeyName": "__fk_fldEjkDHgFauxPDXtNJ",
+        "foreignKeyName": "__id",
+        "symmetricFieldId": "fldEjkDHgFauxPDXtNJ"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    }
+  ]
+}

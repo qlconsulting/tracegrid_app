@@ -1,0 +1,463 @@
+{
+  "id": "tblvnddU8lOXhNoetW4",
+  "name": "05_Mobility_and_Demographics",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblvnddU8lOXhNoetW4\"",
+  "fields": [
+    {
+      "id": "fldyarliHNtoDaL3LZ9",
+      "name": "Primary_Emigration_Push_Factor__Source",
+      "dbFieldName": "Primary_Emigration_Push_Factor__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiWQza92W6tuh1yOf",
+      "name": "Mobility_ID",
+      "dbFieldName": "Mobility_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5AZ8tt9on5Itqlb2",
+      "name": "Country_Link",
+      "dbFieldName": "Country_Link",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblO4DJWNTtUbpsFXV1",
+        "lookupFieldId": "fldfwwclGWU2npxgSXJ",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblvnddU8lOXhNoetW4",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fld5AZ8tt9on5Itqlb2",
+        "symmetricFieldId": "fld95Pq5sbFyKQiSodc"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldx7sJ6O1BdrgnAkYV",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4OhKL7D9T7LrUMNO",
+      "name": "Net_Migration_Rate",
+      "dbFieldName": "Net_Migration_Rate",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6WqvbdM1WDrfse6G",
+      "name": "Net_Migration_Rate__Source",
+      "dbFieldName": "Net_Migration_Rate__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrHwf8gs0nQHzANrc",
+      "name": "Net_Migration_Rate__Year",
+      "dbFieldName": "Net_Migration_Rate__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTNc0Yi5NvWQhXJN7",
+      "name": "Skilled_Brain_Drain_Risk__Source",
+      "dbFieldName": "Skilled_Brain_Drain_Risk__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldEYq00mjsTxp2ikak",
+      "name": "Skilled_Brain_Drain_Risk__Year",
+      "dbFieldName": "Skilled_Brain_Drain_Risk__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKKmwSgJ5D7vLR1eH",
+      "name": "Primary_Emigration_Push_Factor__Year",
+      "dbFieldName": "Primary_Emigration_Push_Factor__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld188yZfN5uhldu4HJ",
+      "name": "Birth_Rate_Per_1k",
+      "dbFieldName": "Birth_Rate_Per_1k",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5558ozEPpI853Jyx",
+      "name": "Birth_Rate_Per_1k__Source",
+      "dbFieldName": "Birth_Rate_Per_1k__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxxhg6TZXIFiNDD69",
+      "name": "Birth_Rate_Per_1k__Year",
+      "dbFieldName": "Birth_Rate_Per_1k__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRip6B4Pkrqlc1L8c",
+      "name": "Death_Rate_Per_1k",
+      "dbFieldName": "Death_Rate_Per_1k",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldvTAzIxgeDXo1N0PK",
+      "name": "Death_Rate_Per_1k__Source",
+      "dbFieldName": "Death_Rate_Per_1k__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDiicb7knYl8RKDTo",
+      "name": "Death_Rate_Per_1k__Year",
+      "dbFieldName": "Death_Rate_Per_1k__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGN52maV19BzBl1Ga",
+      "name": "Total_Fertility_Rate",
+      "dbFieldName": "Total_Fertility_Rate",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld40wWyZ0JGH8Vallp",
+      "name": "Total_Fertility_Rate__Source",
+      "dbFieldName": "Total_Fertility_Rate__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldkNcI6nDx7VTHCuX6",
+      "name": "Total_Fertility_Rate__Year",
+      "dbFieldName": "Total_Fertility_Rate__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2LTSMfngk0G5RMub",
+      "name": "Life_Expectancy_Overall",
+      "dbFieldName": "Life_Expectancy_Overall",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldSuhg5F9ArT1GJqRp",
+      "name": "Life_Expectancy_Overall__Source",
+      "dbFieldName": "Life_Expectancy_Overall__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldV71I4OHwlo5qUEzB",
+      "name": "Life_Expectancy_Overall__Year",
+      "dbFieldName": "Life_Expectancy_Overall__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld96Qjs4yq98qF4T5J",
+      "name": "Median_Age",
+      "dbFieldName": "Median_Age",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRjLfahYdQIpzg0qV",
+      "name": "Median_Age__Source",
+      "dbFieldName": "Median_Age__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldnhd4C3TSXqNUiHPr",
+      "name": "Median_Age__Year",
+      "dbFieldName": "Median_Age__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0uJuypreNY5uAxaW",
+      "name": "Country_Evidence_URL",
+      "dbFieldName": "Country_Evidence_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqyoHROt2eniiTiLK",
+      "name": "Initial_Snapshot_At",
+      "dbFieldName": "Snapshot_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldP7aV7jFLHajCnCb8",
+      "name": "Skilled_Brain_Drain_Risk",
+      "dbFieldName": "Skilled_Brain_Drain_Risk",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Critical Outflow",
+        "Stable",
+        "High Influx"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6fHWw4529LnCPyoz",
+      "name": "Primary_Emigration_Push_Factor",
+      "dbFieldName": "Primary_Emigration_Push_Factor",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Political/Safety persecution",
+        "Economic Stagnation",
+        "Conflict",
+        "Bodily Autonomy",
+        "Low Risk"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKlyV4JWKK7lN2jud",
+      "name": "Initial_Evidence_JSON",
+      "dbFieldName": "Evidence_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

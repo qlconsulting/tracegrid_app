@@ -119,24 +119,6 @@
       "isMultipleCellValue": true
     },
     {
-      "id": "fldJE5KJS1qbUTqujzm",
-      "name": "Report Sections",
-      "dbFieldName": "Report_Sections",
-      "type": "multipleSelect",
-      "description": null,
-      "options": [
-        "IDA Narratives",
-        "IDA Information Integrity",
-        "IDA Audience Lines",
-        "Entity Authenticity & Content Reliability",
-        "Entity Influence Exposure"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
-    },
-    {
       "id": "fldcUJEHPorh5s82GzK",
       "name": "Curation Status",
       "dbFieldName": "Curation_Status",
@@ -171,6 +153,137 @@
         "INFORMATION_INTEGRITY",
         "MEDIA_EXTRACTION",
         "REFERENCE_HOLDINGS"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fld7cwFkvy7RitM1Ql3",
+      "name": "Relation Type",
+      "dbFieldName": "Relation_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Equivalence",
+        "Related",
+        "One-sided (DISARM only)",
+        "One-sided (ATT&CK only)",
+        "Conditional",
+        "No defensible mapping"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldT6yLAzenTvOJDM9D",
+      "name": "Mapping Purpose",
+      "dbFieldName": "Mapping_Purpose",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Report-enrichment",
+        "Collection-hypothesis",
+        "Both"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldOkqgsAxtz8iZNzRS",
+      "name": "Mapping Confidence",
+      "dbFieldName": "Mapping_Confidence",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "High",
+        "Medium",
+        "Low"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpoSxqGpzRt51Ag8T",
+      "name": "Observables / Evidence",
+      "dbFieldName": "Observables_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBvpmfBBB1HIyFXHC",
+      "name": "Primary GRIDLOCK Category",
+      "dbFieldName": "Primary_GRIDLOCK_Category",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "GEOPOLITICAL_RISK",
+        "OPEN_WEB_INTEL",
+        "REALTIME_MONITORING",
+        "CORPORATE_REGISTRY",
+        "PEOPLE_SOURCING",
+        "POLICY_RESEARCH",
+        "BOOKS_WIKI",
+        "FINANCIAL_MARKETS",
+        "CRIME_PUBLIC_SAFETY",
+        "INFORMATION_INTEGRITY",
+        "MEDIA_EXTRACTION",
+        "REFERENCE_HOLDINGS"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHI0IuqiVyeXIENgW",
+      "name": "Benign & Disconfirming",
+      "dbFieldName": "Benign_Disconfirming",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAmcOmaPSTMwT3fCM",
+      "name": "Abstention Conditions",
+      "dbFieldName": "Abstention_Conditions",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJE5KJS1qbUTqujzm",
+      "name": "Report Sections",
+      "dbFieldName": "Report_Sections",
+      "type": "multipleSelect",
+      "description": null,
+      "options": [
+        "IDA Narratives",
+        "IDA Information Integrity",
+        "IDA Audience Lines",
+        "Entity Authenticity & Content Reliability",
+        "Entity Influence Exposure",
+        "IDA Cyber"
       ],
       "cellValueType": "string",
       "isLookup": null,

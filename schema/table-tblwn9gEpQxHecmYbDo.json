@@ -253,6 +253,219 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIWYEG5IgpHHMJ9zC",
+      "name": "Publication Number",
+      "dbFieldName": "Publication_Number",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldr4X8lce5surw2CPl",
+      "name": "Direct PDF URL",
+      "dbFieldName": "Direct_PDF_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwDTe3Wqz9LWmCLMQ",
+      "name": "Series",
+      "dbFieldName": "Series",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFSh5A1GLrEqEVwWd",
+      "name": "Distribution Statement",
+      "dbFieldName": "Distribution_Statement",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhiNs8NbB4e3WCTtz",
+      "name": "Reference Type",
+      "dbFieldName": "Reference_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Doctrine",
+        "Policy",
+        "Literature",
+        "Training Slides"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLs6FYWbjKtasUn05",
+      "name": "Edition Date",
+      "dbFieldName": "Edition_Date",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4xQTwi0mhj3aZ4vK",
+      "name": "Change Number",
+      "dbFieldName": "Change_Number",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRnyNno3Lrl3e1gqy",
+      "name": "Echelon",
+      "dbFieldName": "Echelon",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "NATO",
+        "Joint",
+        "DoD",
+        "Service",
+        "IC"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flde7BPNYj2Zi3UdKTN",
+      "name": "Supersedes / Superseded By",
+      "dbFieldName": "Supersedes_Superseded_By",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5LZGJGAeAfXj4V0P",
+      "name": "Publication Status",
+      "dbFieldName": "Publication_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Current",
+        "Superseded",
+        "Unconfirmed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6SkZCYURQGj0bg8N",
+      "name": "Official Landing URL",
+      "dbFieldName": "Official_Landing_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld30Ra6isyIbD0qeNw",
+      "name": "Domain Tag",
+      "dbFieldName": "Domain_Tag",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Intelligence",
+        "Information",
+        "Both"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldphUkIxJzvVs53Yw2",
+      "name": "Source Used",
+      "dbFieldName": "Source_Used",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6KGALgGzG0vEUQIQ",
+      "name": "Date Retrieved",
+      "dbFieldName": "Date_Retrieved",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBw9kQ1aA61cWYxO4",
+      "name": "Topic Tags",
+      "dbFieldName": "Topic_Tags",
+      "type": "multipleSelect",
+      "description": null,
+      "options": [
+        "Analysis",
+        "Analytic Standards",
+        "Sourcing",
+        "OSINT",
+        "Dissemination",
+        "Strategic Communications",
+        "Information Operations"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
     }
   ]
 }

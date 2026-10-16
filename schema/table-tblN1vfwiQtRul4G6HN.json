@@ -253,6 +253,246 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNQfv23DERr72DDP4",
+      "name": "Media Intelligence",
+      "dbFieldName": "Media_Intelligence",
+      "type": "longText",
+      "description": "Immutable Rival Ads advertising-strategy export, with provider attribution and analysis period. Contextual media intelligence, not official doctrine or verified attribution.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQChzgAz4BSytCgEf",
+      "name": "Edition Date",
+      "dbFieldName": "Edition_Date",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldav5X2c3UNQvyFGjb",
+      "name": "Official Landing URL",
+      "dbFieldName": "Official_Landing_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldckr3hDiJXw4ARqxA",
+      "name": "Direct PDF URL",
+      "dbFieldName": "Direct_PDF_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHkcQ99pcaEM4fJjL",
+      "name": "Source Used",
+      "dbFieldName": "Source_Used",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldCkjEQA3xjmWU1qKv",
+      "name": "Date Retrieved",
+      "dbFieldName": "Date_Retrieved",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIgec46Z9ai7vhYm5",
+      "name": "Publication Number",
+      "dbFieldName": "Publication_Number",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldm4OLANxJbZnr6sKK",
+      "name": "Series",
+      "dbFieldName": "Series",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldK5oUnksrZh6yXqIq",
+      "name": "Change Number",
+      "dbFieldName": "Change_Number",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZ2tcWZGp1nsl0ozo",
+      "name": "Supersedes / Superseded By",
+      "dbFieldName": "Supersedes_Superseded_By",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldI7KuVEGLgmElBb57",
+      "name": "Distribution Statement",
+      "dbFieldName": "Distribution_Statement",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0e4BiNxl2TWuzbQv",
+      "name": "Domain Tag",
+      "dbFieldName": "Domain_Tag",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Intelligence",
+        "Information",
+        "Both"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGaWhxm1sEEmvBvw5",
+      "name": "Echelon",
+      "dbFieldName": "Echelon",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "NATO",
+        "Joint",
+        "DoD",
+        "Service",
+        "IC"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsp8Y74TX3hZ6Gz8X",
+      "name": "Publication Status",
+      "dbFieldName": "Publication_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Current",
+        "Superseded",
+        "Unconfirmed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6WHhQHWTDqneYTVB",
+      "name": "Topic Tags",
+      "dbFieldName": "Topic_Tags",
+      "type": "multipleSelect",
+      "description": null,
+      "options": [
+        "Analysis",
+        "Analytic Standards",
+        "Sourcing",
+        "OSINT",
+        "Dissemination",
+        "Strategic Communications",
+        "Information Operations",
+        "Structured Analytic Techniques",
+        "Cognitive Bias",
+        "Alternative Analysis",
+        "Analysis of Competing Hypotheses",
+        "GEOINT",
+        "Imagery Intelligence",
+        "Geospatial Information",
+        "Tradecraft",
+        "Governance"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldL8V3nGCrrZongxTY",
+      "name": "Reference Type",
+      "dbFieldName": "Reference_Type",
+      "type": "singleSelect",
+      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links. Policy: official directives such as ODNI ICDs. Tradecraft: analytic methods and professional guidance, including CIA CSI Primer and Heuer; not a claim of binding policy. Agency Doctrine: formally issued agency/community doctrine, including NGA/NSG GEOINT doctrine. Studies in Intelligence articles are reference material (Literature), not doctrine.",
+      "options": [
+        "Doctrine",
+        "Literature",
+        "White Papers",
+        "Training Slides",
+        "Intelligence Reports",
+        "Needs Classification",
+        "Directory Links",
+        "Policy",
+        "Tradecraft",
+        "Agency Doctrine"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }

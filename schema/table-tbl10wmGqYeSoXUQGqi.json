@@ -1,0 +1,279 @@
+{
+  "id": "tbl10wmGqYeSoXUQGqi",
+  "name": "Foreign Intelligence & Policy — Country Coverage",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl10wmGqYeSoXUQGqi\"",
+  "fields": [
+    {
+      "id": "fldEJtemjULUzyFcn16",
+      "name": "Checked at",
+      "dbFieldName": "Checked_at",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldopYRfTJqZI4Eav3P",
+      "name": "Batch",
+      "dbFieldName": "Batch",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldXVPYJJkLJaO6SWbX",
+      "name": "Collection status",
+      "dbFieldName": "Collection_status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Collected",
+        "Partial",
+        "No listed sources",
+        "Covered by sovereign",
+        "No national authority"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldm1YOc0mjiEALkWe7",
+      "name": "Coverage entry",
+      "dbFieldName": "Coverage_entry",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFRtke30qdaYn8nnV",
+      "name": "Country",
+      "dbFieldName": "Country",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblXeeSkZTXSf35mnZS",
+        "lookupFieldId": "fldlRuFcOqikp22ikaU",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tbl10wmGqYeSoXUQGqi",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldFRtke30qdaYn8nnV"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsaGTmbH26locX0sJ",
+      "name": "Country name",
+      "dbFieldName": "Country_name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLlqDcjULMeqJYAcT",
+      "name": "ISO code",
+      "dbFieldName": "ISO_code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqvjwoJbvPmWLFRU6",
+      "name": "Covered by",
+      "dbFieldName": "Covered_by",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblXeeSkZTXSf35mnZS",
+        "lookupFieldId": "fldlRuFcOqikp22ikaU",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tbl10wmGqYeSoXUQGqi",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldqvjwoJbvPmWLFRU6"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmx79645v6J1paoNq",
+      "name": "Listed sources",
+      "dbFieldName": "Listed_sources",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMRSOVkrRk5yXBtaK",
+      "name": "Unreachable sources",
+      "dbFieldName": "Unreachable_sources",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYCyOSyvuYULuZWDT",
+      "name": "Coverage notes",
+      "dbFieldName": "Coverage_notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4HZB9cKNvGwUEhur",
+      "name": "Documents",
+      "dbFieldName": "Documents",
+      "type": "conditionalRollup",
+      "description": null,
+      "options": {
+        "expression": "sum({values})",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        },
+        "foreignTableId": "tbluM6kh089ADTWqrz0",
+        "lookupFieldId": "fldGdWvCWNuIUDJkeBb",
+        "filter": {
+          "conjunction": "and",
+          "filterSet": [
+            {
+              "fieldId": "fldl5exYMfLUK1Utk97",
+              "operator": "is",
+              "value": {
+                "type": "field",
+                "fieldId": "fldLlqDcjULMeqJYAcT"
+              }
+            }
+          ]
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxklTDHuSqjxQvk4K",
+      "name": "Captured records",
+      "dbFieldName": "Captured_records",
+      "type": "conditionalRollup",
+      "description": null,
+      "options": {
+        "expression": "countall({values})",
+        "timeZone": "America/Los_Angeles",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        },
+        "foreignTableId": "tbluM6kh089ADTWqrz0",
+        "lookupFieldId": "fldGdWvCWNuIUDJkeBb",
+        "filter": {
+          "conjunction": "and",
+          "filterSet": [
+            {
+              "fieldId": "fldl5exYMfLUK1Utk97",
+              "operator": "is",
+              "value": {
+                "type": "field",
+                "fieldId": "fldLlqDcjULMeqJYAcT"
+              }
+            }
+          ]
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldvWPXgGXiKotJxvaK",
+      "name": "Metadata pending",
+      "dbFieldName": "Metadata_pending",
+      "type": "conditionalRollup",
+      "description": null,
+      "options": {
+        "expression": "sum({values})",
+        "timeZone": "America/Los_Angeles",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        },
+        "foreignTableId": "tbluM6kh089ADTWqrz0",
+        "lookupFieldId": "fldrgyWJN565hJJ1OhC",
+        "filter": {
+          "conjunction": "and",
+          "filterSet": [
+            {
+              "fieldId": "fldl5exYMfLUK1Utk97",
+              "operator": "is",
+              "value": {
+                "type": "field",
+                "fieldId": "fldLlqDcjULMeqJYAcT"
+              }
+            }
+          ]
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    }
+  ]
+}

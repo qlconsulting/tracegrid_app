@@ -13,19 +13,9 @@ const nextConfig = {
     unoptimized: true,
   },
   devIndicators: false,
-  redirects() {
-    return [{ source: '/missions', destination: '/mission', permanent: false }]
-  },
   allowedDevOrigins: ['**.*'],
   logging: {
     browserToTerminal: 'error',
-  },
-  outputFileTracingExcludes: {
-    '*': ['./data/models/**', './node_modules/onnxruntime-web/**', './node_modules/@huggingface/**'],
-  },
-  experimental: {
-    serverActions: { bodySizeLimit: '24mb' },
-    optimizePackageImports: ['echarts', 'echarts-for-react', 'framer-motion', 'react-globe.gl', 'three'],
   },
   env: {
     NEXT_PUBLIC_TEABLE_PREVIEW: previewBuild ? '1' : '0',

@@ -1,0 +1,172 @@
+{
+  "id": "tblCIeMuDN17d1JUwHS",
+  "name": "07_Global_Illicit_Actors",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblCIeMuDN17d1JUwHS\"",
+  "fields": [
+    {
+      "id": "fldXplPtFOlX3ond2uK",
+      "name": "Actor_ID",
+      "dbFieldName": "Actor_ID",
+      "type": "singleLineText",
+      "description": "Required unique immutable global actor tracking code. External runners resolve this key before batch POST/PATCH. Examples: ILL-MMR-Syndicate01; ILL-SYR-ISIS. Never generate a second ID merely because aliases or linked countries change.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld84cwMG9pEV4ETz3B",
+      "name": "Group_Name",
+      "dbFieldName": "Group_Name",
+      "type": "singleLineText",
+      "description": "Official designation or primary operational moniker supported by a permitted registry. Retain aliases and cross-source identity evidence in the external provenance store.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqWt8DUpHbMirPfSR",
+      "name": "Country_Link",
+      "dbFieldName": "Country_Link",
+      "type": "link",
+      "description": "Existing countries resolved by exact Country_ID. Multiple countries are allowed. REST values are arrays of linked record IDs; omit this field to preserve geography on unrelated updates. No automatic removal or inferred country links.",
+      "options": {
+        "relationship": "manyMany",
+        "foreignTableId": "tblO4DJWNTtUbpsFXV1",
+        "lookupFieldId": "fldfwwclGWU2npxgSXJ",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.junction_fldqWt8DUpHbMirPfSR",
+        "selfKeyName": "__fk_radYaAziglex9FMfqIo",
+        "foreignKeyName": "__fk_fldqWt8DUpHbMirPfSR",
+        "visibleFieldIds": [
+          "fldfwwclGWU2npxgSXJ",
+          "fld5tkTaXomL4cgVjjN"
+        ]
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldzwgxWgNamUP0DRg9",
+      "name": "Primary_Digital_Handles_URLs",
+      "dbFieldName": "Primary_Digital_Handles_URLs",
+      "type": "singleLineText",
+      "description": "Current source-verified handles, mirror URLs or onion addresses, consistently separated by semicolons. Only addresses explicitly attributed by an allowed registry; unknown addresses remain blank. No automatic browsing.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1K8KuBPcF16ANlG4",
+      "name": "Last_Successful_External_Scrub",
+      "dbFieldName": "Last_Successful_External_Scrub",
+      "type": "date",
+      "description": "ISO-8601 UTC timestamp checkpointed by an external weekly runner only after a validated actor update is confirmed. Preserve on failed or uncertain updates; no automatic default.",
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "HH:mm",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDgYpA43c3s7hReTJ",
+      "name": "Actor_Type",
+      "dbFieldName": "Actor_Type",
+      "type": "singleSelect",
+      "description": "Source-supported actor classification; leave unclassified when the approved evidence does not justify an option.",
+      "options": [
+        "Transnational Criminal Syndicate",
+        "Ideological Terrorist Network",
+        "State-Sponsored Proxy Militia",
+        "Cyber-Crime Group"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfCamLeO3KbIPmN2J",
+      "name": "Primary_Information_Vector",
+      "dbFieldName": "Primary_Information_Vector",
+      "type": "singleSelect",
+      "description": "Primary source-supported information vector. Channel use alone does not prove criminal activity or attribution.",
+      "options": [
+        "E2EE/Encrypted Messaging",
+        "Dark Web Portals",
+        "Surface Web Blogs",
+        "Local Radio/Print",
+        "Disinformation Subversion"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flds8lJBxQORMFP4jBC",
+      "name": "Primary_Revenue_Source",
+      "dbFieldName": "Primary_Revenue_Source",
+      "type": "singleSelect",
+      "description": "Primary revenue mechanism supported by permitted-source evidence; do not infer it solely from a country or group type.",
+      "options": [
+        "Cyber-Scams/Extortion",
+        "Narcotics/Smuggling",
+        "State Funding",
+        "Local Extortion",
+        "Human Trafficking"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldoaG9HJfWPdyhqK7Z",
+      "name": "Operational_Threat_Level",
+      "dbFieldName": "Operational_Threat_Level",
+      "type": "singleSelect",
+      "description": "Evidence-based operational assessment, not a synonym for legal designation or inclusion in a sanctions list.",
+      "options": [
+        "High-Active Transnational Threat",
+        "Moderate-Regional",
+        "Low-Contained"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLJcgD1tOpOn9izon",
+      "name": "Primary_OSINT_Source_Used",
+      "dbFieldName": "Primary_OSINT_Source_Used",
+      "type": "singleSelect",
+      "description": "Primary authoritative source family for this update. Preserve full source URLs, dates, hashes and supporting extracts in external provenance.",
+      "options": [
+        "UN_Security_Council",
+        "US_State_Dept_FTO",
+        "GITOC_Index",
+        "FATF_Egmont"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

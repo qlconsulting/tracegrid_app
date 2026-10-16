@@ -1,0 +1,730 @@
+{
+  "id": "tblZzKSpHJ81XSZyywT",
+  "name": "03_Media_and_Social_Ecosystem",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblZzKSpHJ81XSZyywT\"",
+  "fields": [
+    {
+      "id": "fldnU7HtEwfjVUz3VJI",
+      "name": "Official_Languages__Source",
+      "dbFieldName": "Official_Languages__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7pxHZV0YDDURir5v",
+      "name": "Official_Languages__Year",
+      "dbFieldName": "Official_Languages__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldG6S4n6ldSf0Xspkn",
+      "name": "Adult_Literacy_Rate",
+      "dbFieldName": "Adult_Literacy_Rate",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJDnZEujWB1Vkpuhj",
+      "name": "Adult_Literacy_Rate__Source",
+      "dbFieldName": "Adult_Literacy_Rate__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxw537AFexEuj6cgx",
+      "name": "Adult_Literacy_Rate__Year",
+      "dbFieldName": "Adult_Literacy_Rate__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldi2PzxHOcK1aFLTlV",
+      "name": "State_Broadcaster_Audience_Share",
+      "dbFieldName": "State_Broadcaster_Audience_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldL1BoczbAQo12ed3r",
+      "name": "State_Broadcaster_Audience_Share__Source",
+      "dbFieldName": "State_Broadcaster_Audience_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldj0rU8O5y5EAcLS70",
+      "name": "State_Broadcaster_Audience_Share__Year",
+      "dbFieldName": "State_Broadcaster_Audience_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldx8Hh1tufDTjEADa4",
+      "name": "Commercial_TV_News_Penetration",
+      "dbFieldName": "Commercial_TV_News_Penetration",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldvRaJ4J2DAiGtvajA",
+      "name": "Commercial_TV_News_Penetration__Source",
+      "dbFieldName": "Commercial_TV_News_Penetration__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmkwy0Ta40DsH2rdo",
+      "name": "Commercial_TV_News_Penetration__Year",
+      "dbFieldName": "Commercial_TV_News_Penetration__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmCY5KtLJqDXdHdqE",
+      "name": "Media_ID",
+      "dbFieldName": "Media_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrzBYkXXSOJlTYiaQ",
+      "name": "Country_Link",
+      "dbFieldName": "Country_Link",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblO4DJWNTtUbpsFXV1",
+        "lookupFieldId": "fldfwwclGWU2npxgSXJ",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblZzKSpHJ81XSZyywT",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldrzBYkXXSOJlTYiaQ",
+        "symmetricFieldId": "fldDFFfr1E3PVOrxYyk"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsezJ0rVlcruGRT0G",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldT2FbMs82rLs6unhi",
+      "name": "Official_Languages",
+      "dbFieldName": "Official_Languages",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzmmmL4H4CNid25X9",
+      "name": "Local_News_Independence__Source",
+      "dbFieldName": "Local_News_Independence__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmN24GCCLTX1GZ1Mo",
+      "name": "Local_News_Independence__Year",
+      "dbFieldName": "Local_News_Independence__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGby4cX3mk8WrB7RK",
+      "name": "Text_Microblog_App_MAU_Share",
+      "dbFieldName": "Text_Microblog_App_MAU_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWV7MSxIb1fTr97hO",
+      "name": "Text_Microblog_App_MAU_Share__Source",
+      "dbFieldName": "Text_Microblog_App_MAU_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRmzCz6nzfxbPyJIt",
+      "name": "Text_Microblog_App_MAU_Share__Year",
+      "dbFieldName": "Text_Microblog_App_MAU_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYkeXYQ9PnKq6UiW0",
+      "name": "Closed_Chat_SuperApp_MAU_Share",
+      "dbFieldName": "Closed_Chat_SuperApp_MAU_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAVlEt6vR1bmFLQtJ",
+      "name": "Closed_Chat_SuperApp_MAU_Share__Source",
+      "dbFieldName": "Closed_Chat_SuperApp_MAU_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldO5XWMIcDklN4RbA7",
+      "name": "Closed_Chat_SuperApp_MAU_Share__Year",
+      "dbFieldName": "Closed_Chat_SuperApp_MAU_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDW3H0t98cQJ8RUZw",
+      "name": "Short_Form_Video_App_MAU_Share",
+      "dbFieldName": "Short_Form_Video_App_MAU_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldaiv24YjIQAZPHmWH",
+      "name": "Short_Form_Video_App_MAU_Share__Source",
+      "dbFieldName": "Short_Form_Video_App_MAU_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldve3hpi5bq3k4KinB",
+      "name": "Short_Form_Video_App_MAU_Share__Year",
+      "dbFieldName": "Short_Form_Video_App_MAU_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqgjdfhdzkNt7Fdqg",
+      "name": "Long_Form_Video_Hub_MAU_Share",
+      "dbFieldName": "Long_Form_Video_Hub_MAU_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRVnowKT7NHltjhyV",
+      "name": "Long_Form_Video_Hub_MAU_Share__Source",
+      "dbFieldName": "Long_Form_Video_Hub_MAU_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldG5kAGvJj4PA0gc5n",
+      "name": "Long_Form_Video_Hub_MAU_Share__Year",
+      "dbFieldName": "Long_Form_Video_Hub_MAU_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhajqEkNM7MqbYoLf",
+      "name": "Social_Search_Lifestyle_App_MAU_Share",
+      "dbFieldName": "Social_Search_Lifestyle_App_MAU_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLepVOFyoR5LjorI6",
+      "name": "Social_Search_Lifestyle_App_MAU_Share__Source",
+      "dbFieldName": "Social_Search_Lifestyle_App_MAU_Share__S",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldx1N2XlHl1IPQVpg9",
+      "name": "Social_Search_Lifestyle_App_MAU_Share__Year",
+      "dbFieldName": "Social_Search_Lifestyle_App_MAU_Share__Y",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldjvuLedwOpNuBs2l6",
+      "name": "Gamified_Information_Vectors_Active__Source",
+      "dbFieldName": "Gamified_Information_Vectors_Active__Sou",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5AouczjR2xQXNBhb",
+      "name": "Gamified_Information_Vectors_Active__Year",
+      "dbFieldName": "Gamified_Information_Vectors_Active__Yea",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYIM8SiPB0D9cqPGS",
+      "name": "E2EE_Alternative_App_Penetration",
+      "dbFieldName": "E2EE_Alternative_App_Penetration",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFZ0pVOoYoAHiKSIb",
+      "name": "E2EE_Alternative_App_Penetration__Source",
+      "dbFieldName": "E2EE_Alternative_App_Penetration__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDP30xcCbBT0v9DTv",
+      "name": "E2EE_Alternative_App_Penetration__Year",
+      "dbFieldName": "E2EE_Alternative_App_Penetration__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3EM0rd1feDXfzmfU",
+      "name": "Generational_Trust_Polarization__Source",
+      "dbFieldName": "Generational_Trust_Polarization__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3QfHPiKI4R5CBSJK",
+      "name": "Generational_Trust_Polarization__Year",
+      "dbFieldName": "Generational_Trust_Polarization__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flddeTyF8R18yivIJiv",
+      "name": "Country_Evidence_URL",
+      "dbFieldName": "Country_Evidence_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld51wyU4BN2jNsCv11",
+      "name": "Initial_Snapshot_At",
+      "dbFieldName": "Snapshot_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldF1GBwpa7iCj99b2V",
+      "name": "Initial_Evidence_JSON",
+      "dbFieldName": "Evidence_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTWyk9rPjKYZLlMRI",
+      "name": "Local_News_Independence",
+      "dbFieldName": "Local_News_Independence",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "State Directed",
+        "Fragmented/Local",
+        "Independent Commercial"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldjOAnEspd4VocoayD",
+      "name": "Gamified_Information_Vectors_Active",
+      "dbFieldName": "Gamified_Information_Vectors_Active",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Yes-Widespread",
+        "Moderate",
+        "Low/Monitored"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldE5MBpYaSBEXwwbFL",
+      "name": "Generational_Trust_Polarization",
+      "dbFieldName": "Generational_Trust_Polarization",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Critical Gap",
+        "Moderate Gap",
+        "Homogeneous Trust"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKmKF8Rz4MtDsGimL",
+      "name": "Newspaper_Circulation_Level__Year",
+      "dbFieldName": "Newspaper_Circulation_Level__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldV5gXqN5Eg17YSS0F",
+      "name": "Newspaper_Circulation_Level",
+      "dbFieldName": "Newspaper_Circulation_Level",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "High",
+        "Moderate",
+        "Declining/Low"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldL45UKw4AjEaArhGZ",
+      "name": "Newspaper_Circulation_Level__Source",
+      "dbFieldName": "Newspaper_Circulation_Level__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

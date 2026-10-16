@@ -123,6 +123,30 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldE9qZ6GCK8RP8LKfx",
+      "name": "Monitor Assignment History",
+      "dbFieldName": "Monitor_Assignment_History",
+      "type": "longText",
+      "description": "Historical monitor IDs and prior activity preserved when rebuilding; current workspace/project/channel and verification are recorded without credentials. TaskMagic owns subsequent review.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1Muwo1LIJe21odY5",
+      "name": "Public Report URL",
+      "dbFieldName": "Public_Report_URL",
+      "type": "singleLineText",
+      "description": "Rival Ads public Reporting link for this exact Monitor ID. Opens the latest strategy report when available; a link does not prove a report has already been generated. Existing links are preserved, not rotated. Country/region is coverage context, not proof of advertiser sponsorship.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }

@@ -1,0 +1,590 @@
+{
+  "id": "tbl6mujgyd2fwWj2qja",
+  "name": "04_State_Controls_and_Space",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl6mujgyd2fwWj2qja\"",
+  "fields": [
+    {
+      "id": "fldSm61tIoOap84cCqw",
+      "name": "Security_ID",
+      "dbFieldName": "Security_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFY64Wh2sVnG1qVIB",
+      "name": "Country_Link",
+      "dbFieldName": "Country_Link",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblO4DJWNTtUbpsFXV1",
+        "lookupFieldId": "fldfwwclGWU2npxgSXJ",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tbl6mujgyd2fwWj2qja",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldFY64Wh2sVnG1qVIB",
+        "symmetricFieldId": "fldkCY7HrMupoeJeZJ5"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfQMSaxAZKVoCWR9R",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldav5RKR95iT9oJ2WV",
+      "name": "Central_Digital_Regulator_Name",
+      "dbFieldName": "Central_Digital_Regulator_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldEAbEPDkgASaKzgUu",
+      "name": "Central_Digital_Regulator_Name__Source",
+      "dbFieldName": "Central_Digital_Regulator_Name__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6fVTB2l3koQTcigP",
+      "name": "Central_Digital_Regulator_Name__Year",
+      "dbFieldName": "Central_Digital_Regulator_Name__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldlHxzvHmQlBUf2o9Y",
+      "name": "Corporate_Censorship_Liability__Source",
+      "dbFieldName": "Corporate_Censorship_Liability__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7CN6DGsNsigvgcnq",
+      "name": "Corporate_Censorship_Liability__Year",
+      "dbFieldName": "Corporate_Censorship_Liability__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKuUxxnZYgRtIhj3Q",
+      "name": "Social_Credit_Travel_Restrictions_Active__Source",
+      "dbFieldName": "Social_Credit_Travel_Restrictions_Active_2",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPWAyS74c2rfdEvRZ",
+      "name": "Social_Credit_Travel_Restrictions_Active__Year",
+      "dbFieldName": "Social_Credit_Travel_Restrictions_Active_3",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDaBg7Ql6XTCqOa24",
+      "name": "VPN_Proxy_Population_Est_Share",
+      "dbFieldName": "VPN_Proxy_Population_Est_Share",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "percent",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpS9xUHsIpIyFrBxW",
+      "name": "VPN_Proxy_Population_Est_Share__Source",
+      "dbFieldName": "VPN_Proxy_Population_Est_Share__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxB0kG0u5ZPArJg2e",
+      "name": "VPN_Proxy_Population_Est_Share__Year",
+      "dbFieldName": "VPN_Proxy_Population_Est_Share__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFrVReCIfufmXZHhN",
+      "name": "VPN_Individual_Enforcement_Threshold__Source",
+      "dbFieldName": "VPN_Individual_Enforcement_Threshold__So",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmXPWwtxL2tyc6ZEj",
+      "name": "VPN_Individual_Enforcement_Threshold__Year",
+      "dbFieldName": "VPN_Individual_Enforcement_Threshold__Ye",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldA539DvGjASv7swSG",
+      "name": "Astroturfing_Commentary_Injection_Scale__Source",
+      "dbFieldName": "Astroturfing_Commentary_Injection_Scale_",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWMO6QrfhX5Ayj97w",
+      "name": "Astroturfing_Commentary_Injection_Scale__Year",
+      "dbFieldName": "Astroturfing_Commentary_Injection_Scale__2",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldkw2Cv2OdYZdQCq8X",
+      "name": "Active_Duty_Military_Count",
+      "dbFieldName": "Active_Duty_Military_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3vZiY3Azwp6lh8Mf",
+      "name": "Active_Duty_Military_Count__Source",
+      "dbFieldName": "Active_Duty_Military_Count__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldccjhEkGV4QDgyDxZ",
+      "name": "Active_Duty_Military_Count__Year",
+      "dbFieldName": "Active_Duty_Military_Count__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZBjAAHqGYoc5sXyX",
+      "name": "Automated_Surveillance_Matrix_Density__Source",
+      "dbFieldName": "Automated_Surveillance_Matrix_Density__S",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDGv0tFFUuy99uKJv",
+      "name": "Automated_Surveillance_Matrix_Density__Year",
+      "dbFieldName": "Automated_Surveillance_Matrix_Density__Y",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiaIK3vJs3YcpAHDd",
+      "name": "Space_Capabilities_Tier__Source",
+      "dbFieldName": "Space_Capabilities_Tier__Source",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNljKguLUgzdRmW09",
+      "name": "Space_Capabilities_Tier__Year",
+      "dbFieldName": "Space_Capabilities_Tier__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldU7BW9ido4xfE3oxI",
+      "name": "Active_Sovereign_Satellites_Count",
+      "dbFieldName": "Active_Sovereign_Satellites_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMf8OydJXJovrjirk",
+      "name": "Active_Sovereign_Satellites_Count__Source",
+      "dbFieldName": "Active_Sovereign_Satellites_Count__Sourc",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJmqPO7HgfUk5ceX2",
+      "name": "Active_Sovereign_Satellites_Count__Year",
+      "dbFieldName": "Active_Sovereign_Satellites_Count__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDp7mYd6M8yOeeT4Q",
+      "name": "Satellite_Direct_To_Mobile_Status__Source",
+      "dbFieldName": "Satellite_Direct_To_Mobile_Status__Sourc",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKKQRUovfwkKGlsmd",
+      "name": "Satellite_Direct_To_Mobile_Status__Year",
+      "dbFieldName": "Satellite_Direct_To_Mobile_Status__Year",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJa4byhEbECRfjg8o",
+      "name": "Country_Evidence_URL",
+      "dbFieldName": "Country_Evidence_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNBCdilj0MifcEbQj",
+      "name": "Initial_Snapshot_At",
+      "dbFieldName": "Snapshot_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldr53EIQkKoVSQnA94",
+      "name": "Initial_Evidence_JSON",
+      "dbFieldName": "Evidence_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZ7IUzKa3qIEwhGpX",
+      "name": "Corporate_Censorship_Liability",
+      "dbFieldName": "Corporate_Censorship_Liability",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Strict/Direct Liability",
+        "Moderate/Regulated",
+        "Low/Safe Harbor"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPinyDq4ggb9PRPEW",
+      "name": "Social_Credit_Travel_Restrictions_Active",
+      "dbFieldName": "Social_Credit_Travel_Restrictions_Active",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Yes-Widespread",
+        "Partial-Regional",
+        "No"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrWc2yPq1eKLDivL3",
+      "name": "VPN_Individual_Enforcement_Threshold",
+      "dbFieldName": "VPN_Individual_Enforcement_Threshold",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "High Tolerance",
+        "Selective Targeting",
+        "Zero Tolerance"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldx7RZPbGvYy7Ej83V",
+      "name": "Astroturfing_Commentary_Injection_Scale",
+      "dbFieldName": "Astroturfing_Commentary_Injection_Scale",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Massive/State Orchestrated",
+        "Moderate/Partisan",
+        "Low/Organic"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcQAywjkzVkYb2qDo",
+      "name": "Automated_Surveillance_Matrix_Density",
+      "dbFieldName": "Automated_Surveillance_Matrix_Density",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Omnipresent/AI Grid",
+        "High-Urban Only",
+        "Moderate/Low"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldo31VCGPdnQqtN8RV",
+      "name": "Space_Capabilities_Tier",
+      "dbFieldName": "Space_Capabilities_Tier",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Tier 1-Sovereign Launch & Megaconstellation",
+        "Tier 2-Sovereign Satellite/Foreign Launch",
+        "Tier 3-Foreign Leased Infrastructure",
+        "Tier 4-No Space Assets"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldkyPW2vU1Hfml6bp2",
+      "name": "Satellite_Direct_To_Mobile_Status",
+      "dbFieldName": "Satellite_Direct_To_Mobile_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Operational",
+        "In Deployment",
+        "Non-Existent"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

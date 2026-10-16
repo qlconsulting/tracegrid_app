@@ -1,0 +1,470 @@
+{
+  "id": "tbluM6kh089ADTWqrz0",
+  "name": "Foreign Intelligence & Policy — Documents",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbluM6kh089ADTWqrz0\"",
+  "fields": [
+    {
+      "id": "flddV7KZUwSLeZUz2wb",
+      "name": "SHA-256",
+      "dbFieldName": "SHA_256",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldo8nZ4dVwcQKT1xyh",
+      "name": "Dedup key",
+      "dbFieldName": "Dedup_key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYcj3LD7D0KfJxxWK",
+      "name": "Batch",
+      "dbFieldName": "Batch",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flddSRTqTNkOvxnxi4t",
+      "name": "Domain",
+      "dbFieldName": "Domain",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Intelligence",
+        "Information",
+        "Intelligence+Information",
+        "Foreign policy",
+        "Fallback"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTduBnwEJ2qbBkIF2",
+      "name": "Type",
+      "dbFieldName": "Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Doctrine",
+        "Law",
+        "Strategy-Policy",
+        "Intelligence product",
+        "Oversight report",
+        "Foreign-policy document or statement"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldUxODJYEBi5tdBeVq",
+      "name": "Title (English)",
+      "dbFieldName": "Title_English",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldOQ82eVx3sX0JGnCc",
+      "name": "Country",
+      "dbFieldName": "Country",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblXeeSkZTXSf35mnZS",
+        "lookupFieldId": "fldlRuFcOqikp22ikaU",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tbluM6kh089ADTWqrz0",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldOQ82eVx3sX0JGnCc"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKJ1V2pqO2iNLa82q",
+      "name": "Country name",
+      "dbFieldName": "Country_name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldl5exYMfLUK1Utk97",
+      "name": "ISO code",
+      "dbFieldName": "ISO_code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIjpm2ndDurjY1Ka4",
+      "name": "Issuer (original)",
+      "dbFieldName": "Issuer_original",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpm4H3My7XxaMdgBP",
+      "name": "Issuer (English)",
+      "dbFieldName": "Issuer_English",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldyj8DOZI8ah1U5zHj",
+      "name": "Title (original)",
+      "dbFieldName": "Title_original",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtzjIT0g3R6LSmpkg",
+      "name": "Language",
+      "dbFieldName": "Language",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldABq8vgaoxSil1Yfy",
+      "name": "Landing URL",
+      "dbFieldName": "Landing_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldut6CYSFwLuXCZ71v",
+      "name": "Document URL",
+      "dbFieldName": "Document_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGNTGFME65rBAAVVY",
+      "name": "Date retrieved",
+      "dbFieldName": "Date_retrieved",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgmrtS9QANckqQT6l",
+      "name": "Access note",
+      "dbFieldName": "Access_note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTDKjfkLnI7C0OrGk",
+      "name": "PDF",
+      "dbFieldName": "PDF",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldDKHCdWkOhH8PAl2X",
+      "name": "Original text",
+      "dbFieldName": "Original_text",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzGnJa5UCbvNCfrPP",
+      "name": "Source attribution",
+      "dbFieldName": "Source_attribution",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official statement",
+        "Mirror of official statement"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxynCPzG64HPTDUBP",
+      "name": "Status",
+      "dbFieldName": "Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "current",
+        "superseded",
+        "unconfirmed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmUh0QgLosuVLdXnu",
+      "name": "Metadata review",
+      "dbFieldName": "Metadata_review",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Verified",
+        "Needs review"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHysmRgVt86J3ZT1y",
+      "name": "Source description",
+      "dbFieldName": "Source_description",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3vJrtWKYlYV3Vrw1",
+      "name": "Metadata evidence",
+      "dbFieldName": "Metadata_evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1Brp6cWeUtGZTpd2",
+      "name": "Date or edition",
+      "dbFieldName": "Date_or_edition",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3OSnwFOoORu3sbiD",
+      "name": "Catalog assessment",
+      "dbFieldName": "Catalog_assessment",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Document",
+        "Landing page",
+        "Index",
+        "Out of scope",
+        "Unclear",
+        "Duplicate representation"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrgyWJN565hJJ1OhC",
+      "name": "Metadata pending",
+      "dbFieldName": "Metadata_pending",
+      "type": "formula",
+      "description": null,
+      "options": {
+        "expression": "IF(AND({fldUxODJYEBi5tdBeVq}, {fldyj8DOZI8ah1U5zHj}, {fldtzjIT0g3R6LSmpkg}, {fld1Brp6cWeUtGZTpd2}, {fld3OSnwFOoORu3sbiD}), 0, 1)",
+        "timeZone": "America/Los_Angeles",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldXem3umgZWtmu9K4O",
+      "name": "Edition identity",
+      "dbFieldName": "Edition_identity",
+      "type": "formula",
+      "description": null,
+      "options": {
+        "expression": "IF(AND({fldUxODJYEBi5tdBeVq}, {fld1Brp6cWeUtGZTpd2}, {fld1Brp6cWeUtGZTpd2} != \"Not established\", {fldUxODJYEBi5tdBeVq} != \"Title not established\"), LOWER(CONCATENATE({fldIjpm2ndDurjY1Ka4}, \" | \", {fldUxODJYEBi5tdBeVq}, \" | \", {fld1Brp6cWeUtGZTpd2})), {flddV7KZUwSLeZUz2wb})",
+        "timeZone": "America/Los_Angeles"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtKGwIAmHItlDNIDk",
+      "name": "Capture number",
+      "dbFieldName": "Capture_number",
+      "type": "autoNumber",
+      "description": null,
+      "options": {
+        "expression": "AUTO_NUMBER()"
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAHg965odYtO4jHb9",
+      "name": "First document capture",
+      "dbFieldName": "First_document_capture",
+      "type": "conditionalRollup",
+      "description": null,
+      "options": {
+        "expression": "min({values})",
+        "timeZone": "America/Los_Angeles",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        },
+        "foreignTableId": "tbluM6kh089ADTWqrz0",
+        "lookupFieldId": "fldtKGwIAmHItlDNIDk",
+        "filter": {
+          "conjunction": "and",
+          "filterSet": [
+            {
+              "fieldId": "fldXem3umgZWtmu9K4O",
+              "operator": "is",
+              "value": {
+                "type": "field",
+                "fieldId": "fldXem3umgZWtmu9K4O"
+              }
+            },
+            {
+              "fieldId": "fld3OSnwFOoORu3sbiD",
+              "operator": "is",
+              "value": "Document"
+            }
+          ]
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGdWvCWNuIUDJkeBb",
+      "name": "Count as document",
+      "dbFieldName": "Count_as_document",
+      "type": "formula",
+      "description": null,
+      "options": {
+        "expression": "IF(AND({fld3OSnwFOoORu3sbiD} = \"Document\", {fldtKGwIAmHItlDNIDk} = {fldAHg965odYtO4jHb9}), 1, 0)",
+        "timeZone": "America/Los_Angeles",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    }
+  ]
+}
