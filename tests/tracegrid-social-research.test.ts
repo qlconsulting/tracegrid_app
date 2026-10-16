@@ -176,11 +176,23 @@ test('the Browser Collector and the Signal Monitor are dispatched together, each
       return { agentId: 'a4', slots: [], followOn: true, mcpToolIds: [], calls: [{ platform: 'twitter', path: '/v1/twitter/user/tweets', status: 200, success: true, errorType: null, creditsUsed: 1, requestId: 'r', posts: [{ post: { url: 'https://x.com/fnv_haven/status/1', text: 'The stoppage continues.', created_at: '2026-10-14T06:40:00Z' }, author: { username: 'fnv_haven' } }] }] };
     }) as never,
     search: (async () => { throw new RuntimeFailure('provider_error', 'x has no keyword search here', 502); }) as never,
+    tavilyKey: 'tv-key', braveKey: '', exaKey: '',
+    entityResearch: (async (input: { query: string; keys: { tavily?: string; brave?: string; exa?: string } }) => {
+      assert.equal(input.query, 'port strike @fnv_haven'); assert.equal(input.keys.tavily, 'tv-key');
+      return { agentId: 'a7', calls: [
+        { provider: 'tavily', operation: 'search-news', status: 200, outcome: 'collected', items: [{ url: 'https://www.reuters.com/world/europe/rotterdam-port', title: 'Rotterdam port talks stall', publisher: 'reuters.com', publishedAt: '2026-10-13T09:00:00Z', snippet: 'Talks between the union and employers stalled on Monday.' }] },
+        { provider: 'brave', operation: 'web-search', status: 0, outcome: 'not-configured', items: [] },
+      ] };
+    }) as never,
   };
   const batches: AgentBatch[] = [];
   await collectAgents(discover, { signal: AbortSignal.timeout(5_000), deps, onBatch: async batch => { order.push(batch.agent); batches.push(batch); if (batch.agent === 'a4') releaseBrowser(); } });
-  assert.deepEqual(order, ['a4', 'a3'], 'the Signal Monitor\'s batch was handed back before the Browser Collector finished');
-  const social = batches.find(batch => batch.agent === 'a4')!, web = batches.find(batch => batch.agent === 'a3')!;
+  assert.deepEqual(order.slice(-1), ['a3'], 'the Browser Collector finished last; the other batches were handed back before it');
+  assert.deepEqual([...order].sort(), ['a3', 'a4', 'a7'], 'the Research agent runs as its own lane');
+  const social = batches.find(batch => batch.agent === 'a4')!, web = batches.find(batch => batch.agent === 'a3')!, records = batches.find(batch => batch.agent === 'a7')!;
+  assert.deepEqual(records.evidence.map(item => [item.url, item.publisher, item.social, item.origin]), [['https://www.reuters.com/world/europe/rotterdam-port', 'reuters.com', false, 'entity-research']]);
+  assert.deepEqual(records.calls.map(call => [call.agent, call.provider, call.outcome]), [['a7', 'tavily', 'collected'], ['a7', 'brave', 'not-configured']]);
+  assert.deepEqual(numbered(records.evidence, 'entity-research', new Set()).map(item => item.id), ['R1'], 'the Research agent\'s evidence carries the R prefix');
   assert.deepEqual(social.evidence.map(item => [item.url, item.publisher, item.social, item.origin]), [['https://x.com/fnv_haven/status/1', '@fnv_haven (twitter)', true, 'signal-monitor']]);
   assert.deepEqual(web.evidence.map(item => [item.url, item.origin]), [['https://www.ft.com/content/rotterdam', 'browser-collector']], 'a logo link is not a source');
   assert.deepEqual(web.calls.map(call => call.outcome), ['collected', 'not-configured']);
@@ -188,6 +200,10 @@ test('the Browser Collector and the Signal Monitor are dispatched together, each
   const failed: AgentBatch[] = [];
   await collectAgents(discover, { signal: AbortSignal.timeout(5_000), deps: { ...deps, publicPage: (async () => { throw new Error('boom'); }) as never }, onBatch: async batch => { failed.push(batch); } });
   assert.match(failed.find(batch => batch.agent === 'a3')!.notes[0], /Browser Collector did not complete/);
+  // The Research agent with no key granted says so and collects nothing; the run goes on.
+  const unkeyed: AgentBatch[] = [];
+  await collectAgents(discover, { signal: AbortSignal.timeout(5_000), deps: { ...deps, entityResearch: (async () => ({ agentId: 'a7', calls: [{ provider: 'tavily', operation: 'search-general', status: 0, outcome: 'not-configured', items: [] }] })) as never }, onBatch: async batch => { unkeyed.push(batch); } });
+  assert.match(unkeyed.find(batch => batch.agent === 'a7')!.notes[0], /no research key granted/);
   // Discover on the public web: the Signal Monitor runs all five Scrape Creators searches; a run on one platform runs one.
   const searched: string[] = [];
   const search = (async (platform: string, _input: unknown, key: string, _signal: AbortSignal, operation: string) => { searched.push(`${platform}:${key}:${operation}`); return { posts: [{ platform, author: 'driver', url: `https://www.reddit.com/r/trucking/comments/${platform}/waiting/`, publishedAt: '2026-10-15T00:00:00Z', text: 'Still waiting at the gate', metrics: { likes: 7 } }], omitted: 0 }; }) as never;
@@ -264,7 +280,7 @@ test('the audited research becomes a TraceGrid Report Standard report whose ever
   assert.match(analysis, /\*\*Unverified:\*\* The strike will end this week\. \[S3\] Seen only in social posts; unconfirmed\./);
   assert.match(built.report.sections[4].content, /\*\*Hooks\*\*\n- Why your parcel is late/);
   assert.match(built.report.sections[5].content, /No statement from the port operator/);
-  assert.deepEqual(built.sources.map(source => [source.id, source.status]), [['S1', 'Research (a7) · social post, unconfirmed'], ['S2', 'Research (a7) · excerpt, not read in full'], ['S3', 'Research (a7) · social post, unconfirmed'], ['W1', 'Browser Collector (a3) · page excerpt'], ['P1', 'Signal Monitor (a4) · social post, unconfirmed']]);
+  assert.deepEqual(built.sources.map(source => [source.id, source.status]), [['S1', 'Research brief · social post, unconfirmed'], ['S2', 'Research brief · excerpt, not read in full'], ['S3', 'Research brief · social post, unconfirmed'], ['W1', 'Browser Collector (a3) · page excerpt'], ['P1', 'Signal Monitor (a4) · social post, unconfirmed']]);
   assert.equal(built.withheld, 0);
   const rendered = renderSocialResearchReport(built, '2026-10-16T20:00:00.000Z');
   assert.match(rendered.html, /Social Research Brief/); assert.match(rendered.html, /news\.example\.org\/port-talks/); assert.match(rendered.html, /Draft · analyst review required/);
@@ -324,7 +340,7 @@ test('a run starts the research, audits each agent batch as it lands while the r
   assert.equal((kept[0] as { jobId: string }).jobId, 'job_1', 'the job is kept before anything else runs');
   const agents = (kept[1] as { agents: { evidence: BriefEvidence[]; lanes: unknown } }).agents;
   assert.deepEqual(agents.evidence.map(item => item.id), ['P1', 'P2', 'W1'], 'the audited agent evidence is kept for the next slot');
-  assert.deepEqual(agents.lanes, { browser: 1, signals: 2, media: 1 });
+  assert.deepEqual(agents.lanes, { records: 0, browser: 1, signals: 2, media: 1 });
   assert(events.includes('conductor:drafting') && events.indexOf('conductor:drafting') < events.indexOf('research:collecting', events.indexOf('conductor:drafting')) || events.filter(event => event === 'conductor:drafting').length >= 2, 'the working report is updated while the research still runs');
   // The next slot: agents are not dispatched again; the brief is audited last and the final report issued.
   order.length = 0;
@@ -332,7 +348,7 @@ test('a run starts the research, audits each agent batch as it lands while the r
   assert(!('pending' in second));
   assert.deepEqual(order, ['wait', 'audit:brief', 'issue', 'deck'], 'no second collection, no second job');
   assert.equal(created, 1);
-  assert.deepEqual(second.summary.lanes, { research: 3, browser: 1, signals: 2, media: 1 });
+  assert.deepEqual(second.summary.lanes, { research: 3, records: 0, browser: 1, signals: 2, media: 1 });
   assert.equal(second.summary.supplemental, 2, 'the agent post that duplicates a brief source is kept once, as the brief\'s');
   assert.equal(second.summary.sources, 5); assert.equal(second.summary.researchCompleted, true);
   assert.deepEqual(second.notices, ['signals note', 'media note', 'brief note']);
@@ -393,4 +409,24 @@ test('Social Research encodes LocalTry only; the page carries the research panel
   assert.match(store, /choose email delivery to have TraceGrid finish it on its servers/);
   const sidebar = readFileSync('components/tracegrid/components/layout/Sidebar.jsx', 'utf8');
   assert(sidebar.includes("{ path: '/analyst/social-research', label: 'Social Research'"));
+});
+
+test('Research agent (a7) base reads: Tavily, Brave and Exa shapes, keys only in headers, a missing key is not configured', async () => {
+  const { ENTITY_RESEARCH_READS, researchItems, runEntityResearchBase } = await import('../lib/tracegrid/agents/entity-research-base');
+  const sent: { url: string; auth: string }[] = [];
+  const transport = async (url: string, init: RequestInit) => {
+    const headers = init.headers as Record<string, string>;
+    sent.push({ url, auth: headers.Authorization ?? headers['X-Subscription-Token'] ?? headers['x-api-key'] });
+    if (url.startsWith('https://api.tavily.com')) return new Response(JSON.stringify({ results: [{ url: 'https://www.reuters.com/a', title: 'Talks stall', content: 'Union and employers.', published_date: '2026-10-13' }, { url: 'ftp://nope', title: 'x' }] }), { status: 200 });
+    if (url.includes('/web/search')) return new Response(JSON.stringify({ web: { results: [{ url: 'https://www.ft.com/b', title: 'Dockworkers', description: 'Pay dispute.', page_age: '2026-10-12T00:00:00Z', meta_url: { hostname: 'www.ft.com' } }] } }), { status: 200 });
+    return new Response(JSON.stringify({ results: [] }), { status: 200 });
+  };
+  const result = await runEntityResearchBase({ query: 'port strike', days: 7, keys: { tavily: 'tvly-test-0123456789', brave: 'BSA-test-0123456789' }, transport });
+  assert.equal(result.agentId, 'a7');
+  assert.deepEqual(result.calls.map(call => [call.provider, call.operation, call.outcome, call.items.length]), [['tavily', 'search-general', 'collected', 1], ['tavily', 'search-news', 'collected', 1], ['brave', 'web-search', 'collected', 1], ['brave', 'news-search', 'empty', 0], ['exa', 'search', 'not-configured', 0]]);
+  assert.equal(sent.length, 4, 'Exa was not called without a key');
+  assert(sent.every(entry => !entry.url.includes('0123456789') && entry.auth.includes('0123456789')), 'keys travel in headers only');
+  assert.deepEqual(result.calls[2].items[0], { url: 'https://www.ft.com/b', title: 'Dockworkers', publisher: 'www.ft.com', publishedAt: '2026-10-12T00:00:00.000Z', snippet: 'Pay dispute.' });
+  assert.deepEqual(researchItems(ENTITY_RESEARCH_READS[4], { results: [{ url: 'https://example.org/c', title: 'C', text: 'body', publishedDate: '2026-01-02' }] }).map(item => [item.url, item.snippet, item.publishedAt]), [['https://example.org/c', 'body', '2026-01-02T00:00:00.000Z']]);
+  await assert.rejects(() => runEntityResearchBase({ query: 'x', keys: {}, transport }), hasFailure(400, 'invalid_arguments'));
 });

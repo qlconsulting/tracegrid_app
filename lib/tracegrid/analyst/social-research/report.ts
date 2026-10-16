@@ -105,7 +105,7 @@ export function socialResearchReport(input: ReportInput): Built {
   if (!evidence.length) throw new Error('No source to cite.');
   const ids = new Set(evidence.map(item => item.id)), byId = new Map(evidence.map(item => [item.id, item]));
   const research = brief.evidence.map(item => item.id), agents = collected.map(item => item.id), all = evidence.map(item => item.id);
-  const web = collected.filter(item => item.origin === 'browser-collector'), posts = collected.filter(item => item.origin !== 'browser-collector');
+  const records = collected.filter(item => item.origin === 'entity-research'), web = collected.filter(item => item.origin === 'browser-collector'), posts = collected.filter(item => item.origin !== 'browser-collector' && item.origin !== 'entity-research');
   const corpus = evidenceCorpus({ evidence });
   const subject = researchSubject(request), place = platformName(request.platform);
   const socialCount = evidence.filter(item => item.social).length;
@@ -115,7 +115,7 @@ export function socialResearchReport(input: ReportInput): Built {
   const context = [
     request.mode === 'discover' ? `The analyst asked for public ${place === 'the public web' ? 'web and social' : place} discussion of: “${plain(clip(request.query ?? '', 400))}”.` : `The analyst asked for the public content at ${plain(subject)} (${request.platform === 'web' ? 'a web page' : place}) and how it is received.`,
     `- Depth: ${DEPTH_LABELS[request.depth]}${request.depth === 'deep' && brief.followUps.length ? `, with ${brief.followUps.length === 1 ? 'one follow-up search' : `${brief.followUps.length} follow-up searches`}` : ''}.`,
-    `- Collected: ${research.length} public ${research.length === 1 ? 'source' : 'sources'} from the research${web.length ? `, ${web.length} ${web.length === 1 ? 'page' : 'pages'} from the Browser Collector` : ''}${posts.length ? `, ${posts.length} ${posts.length === 1 ? 'post' : 'posts'} from the Signal Monitor` : ''}; ${socialCount === evidence.length ? 'all of them social posts' : socialCount ? `${socialCount} of them social posts` : 'none of them social posts'}.`,
+    `- Collected: ${research.length} public ${research.length === 1 ? 'source' : 'sources'} from the research brief${records.length ? `, ${records.length} ${records.length === 1 ? 'record' : 'records'} from the Research agent` : ''}${web.length ? `, ${web.length} ${web.length === 1 ? 'page' : 'pages'} from the Browser Collector` : ''}${posts.length ? `, ${posts.length} ${posts.length === 1 ? 'post' : 'posts'} from the Signal Monitor` : ''}; ${socialCount === evidence.length ? 'all of them social posts' : socialCount ? `${socialCount} of them social posts` : 'none of them social posts'}.`,
     ...(input.researchGap ? [`- Research: ${plain(input.researchGap)}`] : []),
     ...(brief.quality.coverage ? [`- Coverage: ${plain(brief.quality.coverage)}.`.replace(/\.\.$/, '.')] : []),
   ].join('\n');
@@ -133,7 +133,7 @@ export function socialResearchReport(input: ReportInput): Built {
   }
   if (!brief.summary && !brief.findings.length) {
     if (brief.claims.length) for (const claim of [...brief.claims].sort((a, b) => (b.status === 'supported' ? 1 : 0) - (a.status === 'supported' ? 1 : 0)).slice(0, 8)) findingLines.push(claimLine(claim, byId));
-    else for (const item of (brief.evidence.length ? brief.evidence : [...web, ...posts]).slice(0, 8)) findingLines.push(`- ${plain(item.publisher)}: ${plain(clip(item.excerpt || item.title, 300))}${cites([item.id])}${item.social ? ` ${SOCIAL_ONLY}` : ''}`);
+    else for (const item of (brief.evidence.length ? brief.evidence : [...records, ...web, ...posts]).slice(0, 8)) findingLines.push(`- ${plain(item.publisher)}: ${plain(clip(item.excerpt || item.title, 300))}${cites([item.id])}${item.social ? ` ${SOCIAL_ONLY}` : ''}`);
   }
   if (uncited) findingLines.push('Findings without a citation summarize the research across its sources; they are not tied to one source.');
   const findingIds = [...new Set(findingLines.flatMap(inline))];
@@ -153,12 +153,13 @@ export function socialResearchReport(input: ReportInput): Built {
   ];
   if (agents.length) {
     const line = (item: BriefEvidence) => `- ${plain(item.publisher)}${item.date ? `, ${day(item.date)}` : ''}: ${item.social ? '“' : ''}${plain(clip(item.excerpt || item.title, 280))}${item.social ? '”' : ''}${cites([item.id])}`;
-    const lines = ['What the Browser Collector and the Signal Monitor collected for the inquiry, audited by the Mission Conductor as each batch arrived. Each item shows what a source said and who said it, not that it is true; a post settles nothing on its own.'];
+    const lines = ['What the Research agent, the Browser Collector and the Signal Monitor collected for the inquiry, audited by the Mission Conductor as each batch arrived. Each item shows what a source said and who said it, not that it is true; a post settles nothing on its own.'];
+    if (records.length) lines.push('**Record and news research (Research agent)**', ...records.map(line));
     if (web.length) lines.push('**Web reporting (Browser Collector)**', ...web.map(line));
     if (posts.length) lines.push('**Social signals (Signal Monitor)**', ...posts.map(line));
     if (media.length) lines.push(`${media.length} ${media.length === 1 ? 'source carries' : 'sources carry'} media the Artifact Extraction agent pulled: ${media.map(item => `${plain(item.publisher)}${cites([item.id])}${item.media!.videos.length ? ` video ${item.media!.videos.map(plain).join(' ')}` : ''}${item.media!.audio.length ? ` audio ${item.media!.audio.map(plain).join(' ')}` : ''}`).join('; ')}. Images are shown as unverified; video and audio are listed by link and were not reviewed.`);
     const visuals: ReportVisual[] = media.filter(item => item.media!.images.length).slice(0, 6).map(item => ({ type: 'image' as const, evidenceId: item.id, caption: `Unverified image from ${plain(item.publisher)}${item.date ? `, ${day(item.date)}` : ''}. Pulled by Artifact Extraction; an image is never treated as confirmation.` }));
-    sections.push({ title: 'Web reporting and social signals', content: lines.join('\n'), evidenceIds: agents.slice(0, 200), ...(visuals.length ? { visuals } : {}) });
+    sections.push({ title: records.length ? 'Records, web reporting and social signals' : 'Web reporting and social signals', content: lines.join('\n'), evidenceIds: agents.slice(0, 200), ...(visuals.length ? { visuals } : {}) });
   }
   if (request.depth === 'deep' && brief.creative.length && research.length) {
     const kinds = [...new Set(brief.creative.map(item => item.kind))];
@@ -173,7 +174,7 @@ export function socialResearchReport(input: ReportInput): Built {
   sections.push({
     title: 'Method and coverage',
     content: [
-      `- Collection: the Research agent's lane collected public ${place === 'the public web' ? 'web and social' : place} sources for the inquiry${request.depth === 'deep' ? ', then up to two follow-up searches and a creative pass' : ''}; at the same time the Browser Collector searched the public web${request.mode === 'collect-url' ? ' and read the address' : ''} and the Signal Monitor read the social platforms${input.includeMedia ? ', and Artifact Extraction pulled media from kept sources' : ''}.`,
+      `- Collection: the research brief collected public ${place === 'the public web' ? 'web and social' : place} sources for the inquiry${request.depth === 'deep' ? ', then up to two follow-up searches and a creative pass' : ''}; at the same time the Research agent ran its record and news searches, the Browser Collector searched the public web${request.mode === 'collect-url' ? ' and read the address' : ''} and the Signal Monitor read the social platforms${input.includeMedia ? ', and Artifact Extraction pulled media from kept sources' : ''}.`,
       ...(input.researchGap ? [`- ${plain(input.researchGap)}`] : []),
       ...(request.depth === 'deep' && brief.followUps.length ? [`- Follow-up searches: ${brief.followUps.map(query => `“${plain(query)}”`).join('; ')}.`] : []),
       ...(request.depth === 'deep' && brief.creativeStatus === 'unavailable' ? ['- The creative pass did not finish; the brief is complete without it.'] : []),
@@ -210,7 +211,7 @@ export function socialResearchReport(input: ReportInput): Built {
   const used = new Set(kept.flatMap(section => [...section.evidenceIds, ...inline(section.content)]));
   const sources: ReportSource[] = evidence.filter(item => used.has(item.id)).map(item => ({
     id: item.id, url: item.url, publisher: item.publisher, title: item.title, ...(item.date ? { date: day(item.date) } : {}),
-    status: `${ORIGIN_LABEL[item.origin]}${item.social ? ' · social post, unconfirmed' : item.origin === 'research' ? ' · excerpt, not read in full' : ' · page excerpt'}`,
+    status: `${ORIGIN_LABEL[item.origin]}${item.social ? ' · social post, unconfirmed' : item.origin === 'research' || item.origin === 'entity-research' ? ' · excerpt, not read in full' : ' · page excerpt'}`,
     ...(input.includeMedia && (item.media?.images[0] || item.imageUrl) ? { imageUrl: item.media?.images[0] ?? item.imageUrl } : {}),
   }));
   const gaps = [

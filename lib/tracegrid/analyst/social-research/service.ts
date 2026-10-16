@@ -4,7 +4,7 @@ import { printDocument } from '@/lib/tracegrid/deliverable-export';
 import { issueReportPdf, pdfBase64, reportIssuingProblem, type IssuedReport, type ReportDocumentInput, type ReportSurface } from '@/lib/tracegrid/report-pdf';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { readBrief, sameAddress, type Brief, type BriefEvidence } from './brief';
-import { AGENT_NAMES, collectAgents, extractMedia, numbered, readCollectedPage, type AgentBatch, type Dependencies as CollectorDependencies } from './collectors';
+import { AGENT_NAMES, AGENT_ORIGIN, collectAgents, extractMedia, numbered, readCollectedPage, type AgentBatch, type Dependencies as CollectorDependencies } from './collectors';
 import { AUDIT_MS, BATCH_AUDIT_MS, auditBrief, auditEvidence, type AuditOutcome } from './conductor';
 import { POLL_MS, RESEARCH_GRACE_MS, RESEARCH_WAIT_MS, RUN_CEILING_MS, platformName, researchQuery, researchSubject, type IssuedFile, type Lane, type LaneCounts, type ProgressEvent, type ProgressStage, type RunSummary, type SocialResearchOutcome, type SocialResearchRequest } from './contract';
 import { socialResearchDeck } from './deck';
@@ -34,7 +34,7 @@ export type ResearchCheckpoint = {
   jobId: string | null; submittedAt: number; deadline: number;
   /** Why the research job could not be started, when it could not: the run goes on with the agents' findings. */
   researchGap?: string;
-  agents?: { evidence: BriefEvidence[]; notes: string[]; lanes: Pick<LaneCounts, 'browser' | 'signals' | 'media'>; done: true };
+  agents?: { evidence: BriefEvidence[]; notes: string[]; lanes: Pick<LaneCounts, 'browser' | 'signals' | 'media'> & { records?: number }; done: true };
 };
 export type SocialResearchResult = { report: IssuedReport; deck?: IssuedReport; summary: RunSummary; notices: string[] };
 /** How much of an agent's excerpt an emailed run keeps in its checkpoint between slots. */
@@ -117,26 +117,29 @@ export async function runSocialResearch(request: SocialResearchRequest, options:
   // 2. The agents, together, each batch audited the moment it lands; the working report is recomposed after each.
   const model = await (deps.model ?? appModel)(options.signal);
   let working: BriefEvidence[] = checkpoint.agents?.evidence ?? [];
-  const lanes: LaneCounts = { research: 0, browser: checkpoint.agents?.lanes.browser ?? 0, signals: checkpoint.agents?.lanes.signals ?? 0, media: checkpoint.agents?.lanes.media ?? 0 };
+  const lanes: LaneCounts = { research: 0, records: checkpoint.agents?.lanes.records ?? 0, browser: checkpoint.agents?.lanes.browser ?? 0, signals: checkpoint.agents?.lanes.signals ?? 0, media: checkpoint.agents?.lanes.media ?? 0 };
+  const LANE_OF: Record<'a3' | 'a4' | 'a7', Lane> = { a3: 'browser', a4: 'signals', a7: 'records' };
   if (checkpoint.agents) notices.push(...checkpoint.agents.notes);
   const taken = () => new Set(working.map(item => item.id));
   const draftLine = () => `Working report: ${working.length} ${working.length === 1 ? 'source' : 'sources'} kept so far`;
   if (!checkpoint.agents) {
     const agentNotes: string[] = [];
+    emit('collecting', 'records', 'The Research agent is running its record and news searches');
     emit('collecting', 'browser', request.mode === 'collect-url' ? 'The Browser Collector is reading the address' : 'The Browser Collector is searching the public web');
     emit('collecting', 'signals', 'The Signal Monitor is reading the social platforms');
     const onBatch = async (batch: AgentBatch) => {
-      const lane: Lane = batch.agent === 'a3' ? 'browser' : 'signals';
+      if (batch.agent === 'a8') return;
+      const lane = LANE_OF[batch.agent];
       agentNotes.push(...batch.notes);
       // Nothing an agent found that the run already holds is kept twice.
       const held = new Set(working.map(item => sameAddress(item.url)));
-      const fresh = numbered(batch.evidence.filter(item => !held.has(sameAddress(item.url))), batch.agent === 'a3' ? 'browser-collector' : 'signal-monitor', taken());
+      const fresh = numbered(batch.evidence.filter(item => !held.has(sameAddress(item.url))), AGENT_ORIGIN[batch.agent], taken());
       if (!fresh.length) { emit('auditing', lane, `${AGENT_NAMES[batch.agent]} returned nothing new to audit`); return; }
       emit('auditing', 'conductor', `The Mission Conductor is auditing the ${AGENT_NAMES[batch.agent]}'s ${fresh.length} ${fresh.length === 1 ? 'source' : 'sources'}`);
       const audited = await (deps.auditEvidence ?? auditEvidence)({ request, agent: AGENT_NAMES[batch.agent], evidence: fresh, model, signal: options.signal, deadline: now() + BATCH_AUDIT_MS + 10_000, now });
       if (audited.note) agentNotes.push(audited.note);
       working = [...working, ...audited.kept];
-      if (batch.agent === 'a3') lanes.browser += audited.kept.length; else lanes.signals += audited.kept.length;
+      lanes[lane] += audited.kept.length;
       emit('drafting', 'conductor', `${AGENT_NAMES[batch.agent]}: kept ${audited.kept.length} of ${fresh.length}${audited.removed ? ` (${audited.removed} set aside)` : ''} · ${draftLine()}`);
     };
     await (deps.collect ?? collectAgents)(request, { signal: options.signal, onBatch, deps: deps.collectors });
@@ -154,7 +157,7 @@ export async function runSocialResearch(request: SocialResearchRequest, options:
       agentNotes.push(...media.notes);
     }
     notices.push(...agentNotes);
-    await keep({ agents: { evidence: forCheckpoint(working), notes: agentNotes, lanes: { browser: lanes.browser, signals: lanes.signals, media: lanes.media }, done: true } });
+    await keep({ agents: { evidence: forCheckpoint(working), notes: agentNotes, lanes: { records: lanes.records, browser: lanes.browser, signals: lanes.signals, media: lanes.media }, done: true } });
     emit('drafting', 'conductor', `${draftLine()}; waiting on the research brief${checkpoint.jobId ? ' (up to 30 minutes)' : ''}`);
   }
 

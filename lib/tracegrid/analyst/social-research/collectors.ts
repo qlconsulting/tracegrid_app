@@ -1,4 +1,5 @@
 import 'server-only';
+import { runEntityResearchBase, type ResearchKeys } from '@/lib/tracegrid/agents/entity-research-base';
 import { callMiroMiro, type MiroMiroTransport } from '@/lib/tracegrid/agents/miromiro-extraction';
 import { grantedBearer, runPublicPageInitial, search1ApiEnvAliases, type InitialCall, type PublicPageJob } from '@/lib/tracegrid/agents/public-page-initial';
 import { runScrapeCreatorsOperation, type ScrapeCreatorsRequest } from '@/lib/tracegrid/agents/scrape-creators-operations';
@@ -15,6 +16,9 @@ import { PLATFORM_LABELS, platformName, publicUrl, type ResearchPlatform, type S
  * Browser Collector and Signals agent are also dispatched with Social Research inquiries given the more information we are
  * able to find for the user, the better"), through the same base reads a mission and the other analyst tools use:
  *
+ * - Research agent (a7, entity and record research): its research bench's direct searches, Tavily and Brave Search
+ *   (general and news), and Exa when its key is granted (`runEntityResearchBase`). Its MCP tools, Tracetify among them,
+ *   stay on the mission runtime; its write tools need exact-task approval under the GRIDLOCK rule.
  * - Browser Collector (a3): a public web search for a discovery, or a read of the collected page, through rtrvr, Notte
  *   and Search1API in the mission's order (`runPublicPageInitial`).
  * - Signal Monitor (a4): SocialCrawl post lists for accounts the inquiry names, and its five Scrape Creators keyword
@@ -32,8 +36,10 @@ export const AGENT_WINDOW_MS = 90_000;
 export const MEDIA_WINDOW_MS = 45_000;
 const PER_AGENT = 20, PER_SEARCH = 6, PAGE_CHARS = 1_500, MEDIA_SOURCES = 6, MEDIA_LINKS = 4;
 
-export type AgentId = 'a3' | 'a4' | 'a8';
-export const AGENT_NAMES: Record<AgentId, string> = { a3: 'Browser Collector', a4: 'Signal Monitor', a8: 'Artifact Extraction' };
+export type AgentId = 'a3' | 'a4' | 'a7' | 'a8';
+export const AGENT_NAMES: Record<AgentId, string> = { a3: 'Browser Collector', a4: 'Signal Monitor', a7: 'Research agent', a8: 'Artifact Extraction' };
+/** The lane each collecting agent's evidence is filed under. */
+export const AGENT_ORIGIN: Record<'a3' | 'a4' | 'a7', EvidenceOrigin> = { a3: 'browser-collector', a4: 'signal-monitor', a7: 'entity-research' };
 export type AgentCall = { agent: AgentId; provider: string; operation: string; outcome: 'collected' | 'empty' | 'failed' | 'timed-out' | 'not-configured' | 'not-sent'; returned: number };
 /** What one agent brought back, as the Conductor receives it: evidence without ids yet (the run numbers what it keeps). */
 export type AgentBatch = { agent: AgentId; evidence: Omit<BriefEvidence, 'id'>[]; calls: AgentCall[]; notes: string[]; ms: number };
@@ -183,6 +189,25 @@ async function browserCollector(request: SocialResearchRequest, signal: AbortSig
   return { agent: 'a3', evidence: dedupe(evidence).slice(0, PER_AGENT), calls, notes, ms: Date.now() - started };
 }
 
+/* ---------- Research agent (a7) ---------- */
+
+const researchKeys = (deps: Dependencies): ResearchKeys => ({ tavily: deps.tavilyKey ?? grantedBearer(['TAVILY_API_KEY']), brave: deps.braveKey ?? grantedBearer(providerSecretAliases('brave-search-api')), exa: deps.exaKey ?? grantedBearer(['EXA_API_KEY']) });
+
+async function researchAgent(request: SocialResearchRequest, signal: AbortSignal, deps: Dependencies): Promise<AgentBatch> {
+  const started = Date.now();
+  const query = request.mode === 'discover' ? (request.query ?? '') : (request.url ?? '');
+  const result = await (deps.entityResearch ?? runEntityResearchBase)({ query, days: 30, keys: researchKeys(deps), signal });
+  const evidence: Omit<BriefEvidence, 'id'>[] = [], calls: AgentCall[] = [], notes: string[] = [];
+  for (const call of result.calls) {
+    calls.push({ agent: 'a7', provider: call.provider, operation: call.operation, outcome: call.outcome, returned: call.items.length });
+    evidence.push(...call.items.map(item => ({ url: item.url, title: clip(stripLinks(item.title), 200), publisher: clip(item.publisher, 160), ...(item.publishedAt ? { date: item.publishedAt } : {}), excerpt: clip(stripLinks(item.snippet && item.snippet !== item.title ? `${item.title}\n${item.snippet}` : item.title), PAGE_CHARS), social: isSocialUrl(item.url), origin: 'entity-research' as const })));
+  }
+  const configured = result.calls.filter(call => call.outcome !== 'not-configured');
+  if (!configured.length) notes.push('The Research agent has no research key granted (TAVILY_API_KEY, BRAVE_SEARCH_API_KEY or EXA_API_KEY), so it collected nothing.');
+  else if (configured.every(call => call.outcome === 'failed' || call.outcome === 'timed-out')) notes.push('The Research agent\'s searches did not complete; its results are not included.');
+  return { agent: 'a7', evidence: dedupe(evidence).slice(0, PER_AGENT), calls, notes, ms: Date.now() - started };
+}
+
 /* ---------- Signal Monitor (a4) ---------- */
 
 function crawlItems(call: SocialCrawlCall): Omit<BriefEvidence, 'id'>[] {
@@ -247,13 +272,15 @@ export type Dependencies = {
   search?: typeof searchScrapeCreatorsPosts;
   operation?: (request: ScrapeCreatorsRequest, key: string) => Promise<{ calls: { status: number; data: unknown }[] }>;
   miroMiro?: typeof callMiroMiro;
-  socialCrawlKey?: string; scrapeKey?: string; miroMiroKey?: string;
+  entityResearch?: typeof runEntityResearchBase;
+  socialCrawlKey?: string; scrapeKey?: string; miroMiroKey?: string; tavilyKey?: string; braveKey?: string; exaKey?: string;
 };
 
 /**
- * Dispatches the Browser Collector and the Signal Monitor together inside one window and calls `onBatch` for each as it
- * finishes, so the Conductor's audit of the first never waits for the second. Resolves when both have been handed back.
- * An agent that fails hands back an empty batch that says so; only the run's own stop propagates.
+ * Dispatches the Research agent, the Browser Collector and the Signal Monitor together inside one window and calls
+ * `onBatch` for each as it finishes, so the Conductor's audit of the first never waits for the others. Resolves when all
+ * three have been handed back. An agent that fails hands back an empty batch that says so; only the run's own stop
+ * propagates.
  */
 export async function collectAgents(request: SocialResearchRequest, options: { signal: AbortSignal; onBatch: (batch: AgentBatch) => Promise<void>; windowMs?: number; deps?: Dependencies }): Promise<void> {
   const deps = options.deps ?? {};
@@ -269,6 +296,7 @@ export async function collectAgents(request: SocialResearchRequest, options: { s
     await options.onBatch(batch);
   };
   await Promise.all([
+    settle('a7', () => researchAgent(request, window, deps)),
     settle('a3', () => browserCollector(request, window, deps)),
     settle('a4', () => signalMonitor(request, window, deps)),
   ]);
