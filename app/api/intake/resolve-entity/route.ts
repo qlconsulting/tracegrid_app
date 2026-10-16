@@ -26,7 +26,8 @@ const resolveEntitySchema = z
     entityType: z.string().trim().min(1).max(40),
     subject: z.string().trim().min(1).max(500),
     disambiguators: z.string().trim().max(2000).optional(),
-    knownIdentifiers: z.string().trim().max(2000).optional(),
+    // Entity Search sends a list of seeds; other surfaces may send free text. Both are accepted.
+    knownIdentifiers: z.union([z.string().trim().max(2000), z.array(z.string().trim().min(1).max(300)).max(16)]).optional(),
     locationContext: z.string().trim().max(200).optional(),
   })
   .strict();

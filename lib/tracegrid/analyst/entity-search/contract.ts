@@ -120,6 +120,21 @@ export const entitySearchRunSchema = z.object({
    * claim, and the report treats the premise as an unconfirmed or refuted claim, never as fact, including in the title.
    */
   premise: z.enum(PREMISE_MODES).default('verify'),
+  /**
+   * The entity the analyst confirmed at intake through the encoded people/business base (confirm-entity
+   * resolution, owner approval 2026-10-16). It carries only the base's reference, so the billed enrich
+   * runs at the start of execution, never at intake; the agents still enrich from every other medium.
+   * Absent when nothing was confirmed, which leaves the whole people/company category to the agents.
+   */
+  resolvedEntity: z.object({
+    kind: z.enum(['person', 'company']),
+    label: z.string().trim().min(1).max(300),
+    reference: z.object({
+      linkedinUrl: z.string().trim().url().max(500).optional(),
+      domain: z.string().trim().min(1).max(253).optional(),
+      personId: z.string().trim().min(1).max(200).optional(),
+    }).strict(),
+  }).strict().optional(),
 }).strict()
   // Person and online-account subjects must declare a status, so the public/private posture is never guessed (§5.2).
   .refine(value => !STATUS_SCOPED_TYPES.includes(value.entityType) || !!value.subjectStatus, { message: 'Choose the subject status (public figure, public-role holder, private individual).', path: ['subjectStatus'] });

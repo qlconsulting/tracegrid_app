@@ -22,6 +22,8 @@ test('entityResolvePlan resolves an organization by domain, then LinkedIn URL, t
   assert.deepEqual(entityResolvePlan({ entityType: 'organization', subject: 'acme.com' }), { mode: 'company-search', query: { domain: 'acme.com' } });
   // A real domain anywhere in the fields beats the typed name, and LinkedIn is never treated as the company's own domain.
   assert.deepEqual(entityResolvePlan({ entityType: 'organization', subject: 'Acme Logistics', knownIdentifiers: 'acme.com, @acmelogistics' }), { mode: 'company-search', query: { domain: 'acme.com' } });
+  // Entity Search sends knownIdentifiers as a list; each entry is tokenized the same way.
+  assert.deepEqual(entityResolvePlan({ entityType: 'organization', subject: 'Acme Logistics', knownIdentifiers: ['@acmelogistics', 'acme.com'] }), { mode: 'company-search', query: { domain: 'acme.com' } });
   assert.deepEqual(entityResolvePlan({ entityType: 'organization', subject: 'https://www.linkedin.com/company/acme' }), { mode: 'reference', kind: 'company', label: 'https://www.linkedin.com/company/acme', reference: { linkedinUrl: 'https://www.linkedin.com/company/acme' } });
 });
 

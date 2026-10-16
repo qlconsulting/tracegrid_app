@@ -21,7 +21,8 @@ export type EntityIntakeFields = {
   entityType: string;
   subject: string;
   disambiguators?: string;
-  knownIdentifiers?: string;
+  /** Free text or a list of seeds (handles, domains, aliases): both are split into tokens. */
+  knownIdentifiers?: string | string[];
   locationContext?: string;
 };
 
@@ -41,10 +42,10 @@ export type EntityResolvePlan =
 
 const clean = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-/** knownIdentifiers is free text: split on commas, semicolons and whitespace into non-empty tokens. */
-const tokensOf = (value: unknown): string[] =>
-  clean(value)
-    .split(/[\s,;]+/)
+/** knownIdentifiers is free text or a list: split each on commas, semicolons and whitespace into non-empty tokens. */
+const tokensOf = (value: string | string[] | undefined): string[] =>
+  (Array.isArray(value) ? value : [clean(value)])
+    .flatMap((part) => clean(part).split(/[\s,;]+/))
     .map((token) => token.trim())
     .filter(Boolean);
 
