@@ -412,14 +412,14 @@ test('Information Domain has the Axiom Forge analyst write the analysis on the a
   // Confidence is what the support allows: reporting on a headline is at most moderate; corroborated expert context at most moderate.
   assert.equal(result.actors[0].confidence, 'moderate', 'high needs a source read in full'); assert.equal(result.channels.reception[0].confidence, 'moderate');
   assert(result.limitations.some(item => /^1 entry was lowered to moderate because none of its sources was read in full for the final analysis\./.test(item)));
-  assert(result.limitations.some(item => /^Sentiment: 0 items measured with GRIDICON/.test(item)), 'nothing read in full and no posts, so nothing is measured'); assert.deepEqual(result.sentiment?.targets.map(target => [target.name, target.status]), [['Social posts', 'insufficient'], ['Articles read in full', 'insufficient']]); assert(result.limitations.some(item => /Axiom Forge built/.test(item))); assert.equal(result.sources.length, 3, 'the check added its source'); assert.equal(result.sources[2].purpose, 'verification'); assert.equal(result.sources[0].id, 'S1'); assert.equal(result.sources[0].read, 'unreadable'); assert.equal(result.narratives[0].sourceUrls[0], 'https://collector.example.org/story'); assert(result.limitations.some(item => /No credential is configured for: Browser Collector notte/.test(item))); assert.equal(result.pmesii.cells.length, 0); assert.equal(result.gaps.length, 1);
+  assert.deepEqual(result.sentiment?.targets.map(target => [target.name, target.status]), [['Social posts', 'insufficient'], ['Articles read in full', 'insufficient']], 'nothing read in full and no posts, so nothing is measured'); assert(!result.limitations.some(item => /^Sentiment:|Axiom Forge/.test(item)), 'how sentiment was measured is said in its own section, and the tool that built the analyst is never named in the notes'); assert.equal(result.sources.length, 3, 'the check added its source'); assert.equal(result.sources[2].purpose, 'verification'); assert.equal(result.sources[0].id, 'S1'); assert.equal(result.sources[0].read, 'unreadable'); assert.equal(result.narratives[0].sourceUrls[0], 'https://collector.example.org/story'); assert(!result.limitations.some(item => /credential|Browser Collector|notte|collector calls/i.test(item)), 'how each collector call went stays in the run (owner direction, 2026-10-15)'); assert(result.coverage.calls.some(call => call.provider === 'notte' && call.outcome === 'not-configured'), 'and the run keeps it for the Mission Commander'); assert.equal(result.pmesii.cells.length, 0); assert.equal(result.gaps.length, 1);
   assert.equal(result.bottomLine[0].basis, 'exhausted'); assert.equal(result.run.stop?.reason, 'exhausted'); assert.deepEqual(result.run.rounds.map(round => [round.round, round.analysed !== false, round.readRequested, round.unreadable]), [[1, true, 0, 0], [2, false, 1, 1]], 'the reading that found nothing is recorded without an analysis'); assert(!('evidenceNeeded' in result.bottomLine[0]));
   const withChannels = await analyzeInformationDomain({ ...input, facets: ['channels'] }, options);
   assert.equal(checks, 2); assert.deepEqual(searches, ['verification:Jordan trust in state media survey', 'verification:Jordan trust in state media survey']);
   const reception = withChannels.channels.reception[0];
   assert.equal(reception.effect, 'Expert context only. See for more.'); assert.equal(reception.verification?.status, 'corroborated'); assert.match(reception.verification?.note ?? '', /national survey/); assert.deepEqual(reception.sourceUrls, [], 'the check keeps its source apart from the entry\'s citations'); assert.deepEqual(reception.verification?.sourceUrls, ['https://survey.example.org/trust']); assert(!('verifyQuery' in reception));
   assert.equal(withChannels.sources.find(item => item.url === 'https://survey.example.org/trust')?.purpose, 'verification'); assert.equal(withChannels.run.verification.corroborated, 1);
-  assert(withChannels.limitations.some(item => /Links written into the analysis text were removed/.test(item))); assert.equal(withChannels.channels.reception.length, 1); assert.deepEqual(withChannels.recommendations, []); assert(withChannels.limitations.some(item => /1 entry rests on the analyst's expert context: 1 corroborated/.test(item)));
+  assert(!withChannels.limitations.some(item => /Links written into the analysis text were removed/.test(item)), 'removing links from prose is TraceGrid housekeeping, not a limitation of the evidence'); assert.equal(withChannels.channels.reception.length, 1); assert.deepEqual(withChannels.recommendations, []); assert(withChannels.limitations.some(item => /1 entry rests on the analyst's expert context: 1 corroborated/.test(item)));
   mode = 'contradicted'; const refuted = await analyzeInformationDomain({ ...input, facets: ['channels'] }, options); assert.equal(refuted.channels.reception[0].verification?.status, 'contradicted'); assert.equal(refuted.channels.reception[0].confidence, 'low');
   const unchecked = await analyzeInformationDomain({ ...input, facets: ['channels'], verifyExpertContext: false }, options); assert.equal(checks, 3, 'no check when turned off');
   assert.equal(unchecked.channels.reception[0].confidence, 'low', 'unchecked expert context is low'); assert(unchecked.limitations.some(item => /^1 entry that rests on expert context no public source confirmed is low confidence\./.test(item))); assert.equal(unchecked.channels.reception[0].verification?.status, 'not-checked'); assert(unchecked.limitations.some(item => /Checking was turned off/.test(item)));
@@ -459,10 +459,11 @@ test('an analysis cut off at its length limit is written again once with half th
   assert.match(String(asked[1].retry), /ran past outputBudgetTokens and was cut off/);
   assert.equal(result.run.rounds[0].rewritten, true); assert.equal(result.run.rounds[0].malformed, 1);
   assert.deepEqual(result.actors.map(actor => actor.name), ['Port authority'], 'the malformed entry is left out');
-  assert(result.limitations.some(item => /^The final analysis was written again at half the usual number of entries per area, because its first reply ran past its length limit/.test(item)));
-  assert(result.limitations.some(item => item === '1 entry of the final analysis was left out because it was malformed.'));
+  // The reader learns what it means for the evidence; the rewrite and the malformed entry stay in the run.
+  assert(result.limitations.includes('Some areas may hold fewer entries than the evidence supports.'));
+  assert(!result.limitations.some(item => /written again|length limit|malformed/.test(item)));
   const method = issuedReports.at(-1)!.document;
-  assert.match(method, /The analyst&#39;s first reply in round 1 ran past its length limit and was written again with half as many entries per area\. 1 malformed entry in the analyst&#39;s replies was left out\./);
+  assert.doesNotMatch(method, /length limit|malformed|written again|round 1/);
   // A reply cut off again is not asked for a third time: the run stops with the cut-off named.
   asked.length = 0; cutEvery = true;
   await assert.rejects(analyzeInformationDomain(input, options), (error: unknown) => error instanceof RuntimeFailure && /returned an incomplete analysis/.test(error.message));
@@ -543,8 +544,10 @@ test('Information Domain presents circulating claims as speculative until a sour
   assert.deepEqual(result.run.claims, { entries: 3, confirmed: 1, contradicted: 0, unconfirmed: 2, notChecked: 0 });
   for (const claim of result.claims) assert(!('verifyQuery' in claim));
   assert(!result.limitations.some(item => /Links written into the analysis text were removed/.test(item)), 'citation links are not prose');
-  for (const pattern of [/^Circulating claims: 3 claims, 1 confirmed, 0 refuted and 2 unconfirmed\. Unconfirmed claims are speculative/, /^1 claim the analyst marked confirmed or refuted stays unconfirmed/, /^1 claim cited no collected source and was left out\./, /^Images: 1 image from cited sources, shown as the sources present them; an image is not confirmation\./])
+  for (const pattern of [/^1 claim the analyst marked confirmed or refuted stays unconfirmed/, /^1 claim cited no collected source and was left out\./])
     assert(result.limitations.some(item => pattern.test(item)), String(pattern));
+  // The claim counts and images are said once, in Method and coverage, rather than again in the notes.
+  assert(!result.limitations.some(item => /^(?:Circulating claims|Images):/.test(item)));
 
   // The issued report: speculative claims first with their sightings, and the image only because the analyst turned images on.
   const document = issuedReports.at(-1)!.document;
@@ -610,7 +613,7 @@ test('Information Domain reads in rounds until each judgment is high confidence 
   const followUp = met.sources.find(item => item.url === 'https://operator.example.org/statement'); assert.equal(followUp?.purpose, 'follow-up'); assert.equal(followUp?.round, 2); assert.equal(followUp?.id, 'S3');
   assert.equal(met.sources[0].readBy, 'rtrvr'); assert(met.coverage.calls.some(call => call.purpose === 'reading' && call.round === 2));
   const stages = events.map(event => event.stage); assert.deepEqual([...new Set(stages)], ['collect', 'agent', 'analysis', 'read', 'report', 'done']); assert(events.every(event => event.elapsedMs >= 0)); assert.match(events[events.length - 1].message, /Every judgment reached high confidence/);
-  assert(met.limitations.some(item => /Reading: 2 rounds\. Every judgment reached high confidence/.test(item)));
+  assert(!met.limitations.some(item => /^Reading:|\brounds?\b/.test(item)), 'how many rounds the run took stays in the run and its progress, never in the report notes');
 
   mode = 'lowered'; calls = 0; const lowered = await analyzeInformationDomain(input, { ...options, read: unreadable });
   assert.equal(calls, 1); assert.equal(lowered.bottomLine[0].confidence, 'moderate'); assert.match(lowered.bottomLine[0].rationale, /Lowered from high/); assert.equal(lowered.bottomLine[0].basis, 'exhausted'); assert(lowered.limitations.some(item => /1 judgment lowered from high confidence/.test(item)));

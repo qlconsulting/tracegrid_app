@@ -127,18 +127,38 @@ export function userWrittenNotice(surface: ReportSurface, documentId: string, is
 }
 /** A CSS string: quotes, backslashes and anything that could end the style element are escaped. */
 const cssString = (value: string) => `"${value.replace(/[\\"]/g, '\\$&').replace(/[\r\n\f]+/g, ' ').replace(/[<>&]/g, char => `\\${char.charCodeAt(0).toString(16)} `)}"`;
+/** A report's running footer: its title line and the TraceGrid Report Standard mark, both printed on every page. */
+export type RunningFooter = { title: string; mark: string };
+const ATTRIBUTE_ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+const attributeText = (value: string) => value.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ATTRIBUTE_ENTITIES[name]);
+/**
+ * The running footer a report TraceGrid generates asks for (owner direction, 2026-10-15: "every page has the footer").
+ * The Report Standard renderer puts it on the report's own article element (data-page-footer, data-page-mark); content
+ * inside a document is escaped and cannot carry it, and a document its user composed is never given one.
+ */
+export function runningFooter(document: string): RunningFooter | null {
+  const article = /<article\b[^<>]*\bdata-document="TG-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}"[^<>]*>/.exec(document)?.[0];
+  const title = article && /\bdata-page-footer="([^"<>]{1,600})"/.exec(article)?.[1], mark = article && /\bdata-page-mark="([^"<>]{1,300})"/.exec(article)?.[1];
+  return title && mark ? { title: attributeText(title), mark: attributeText(mark) } : null;
+}
 /**
  * At the foot of every page of every document: its document ID and where to check it, and for a document its user
- * composed, that it is theirs. A Writing Studio cover is printed full bleed, with no margin to carry it, so the cover
- * carries the note near the foot of its first page, wherever its own content ends. On A4 the document's pages and its
- * cover are set for A4; `paper` null leaves a document with a page of its own (a slide deck) as it is.
+ * composed, that it is theirs. A report TraceGrid generates carries its running footer there too: its title line, then
+ * the document ID and where to check it with the TraceGrid Report Standard mark. A Writing Studio cover is printed full
+ * bleed, with no margin to carry it, so the cover carries the note near the foot of its first page, wherever its own
+ * content ends. On A4 the document's pages and its cover are set for A4; `paper` null leaves a document with a page of
+ * its own (a slide deck) as it is.
  */
-export function pageNote(surface: ReportSurface, documentId: string, paper: Paper | null = 'letter'): string {
+export function pageNote(surface: ReportSurface, documentId: string, paper: Paper | null = 'letter', footer: RunningFooter | null = null): string {
   const where = `Verify at ${verifyUrl().replace(/^https?:\/\//, '')}`;
-  const note = cssString(USER_WRITTEN_SURFACES.includes(surface)
+  const userWritten = USER_WRITTEN_SURFACES.includes(surface), running = userWritten ? null : footer;
+  const text = userWritten
     ? `TraceGrid document ${documentId} · Composed by a TraceGrid user; TraceGrid certifies only that this file is unchanged · ${where}`
-    : `TraceGrid document ${documentId} · ${where}`);
-  const look = 'font-family:Arial,Helvetica,sans-serif;font-size:6.5pt;font-weight:normal;line-height:1.4;color:#333;background:#fff;text-align:center';
+    : `TraceGrid document ${documentId} · ${where}`;
+  const note = running ? `${cssString(running.title)} "\\A " ${cssString(`${text} · ${running.mark}`)}` : cssString(text);
+  const look = running
+    ? 'font-family:"TraceGrid Inter",Arial,Helvetica,sans-serif;font-size:6.5pt;font-weight:normal;line-height:1.6;color:#5b5870;background:#fff;text-align:center;white-space:pre-wrap'
+    : 'font-family:Arial,Helvetica,sans-serif;font-size:6.5pt;font-weight:normal;line-height:1.4;color:#333;background:#fff;text-align:center';
   const a4 = paper === 'a4' ? '@page{size:A4}@media print{.export-cover{width:210mm!important;min-height:297mm!important}}' : '';
   return `<style>${a4}@page{@bottom-center{content:${note};${look};vertical-align:middle}}.export-cover{position:relative}.export-cover::after{content:${note};position:absolute;left:12mm;right:12mm;top:${paper === 'a4' ? 284 : 266}mm;padding:3pt 8pt;${look}}</style>`;
 }
@@ -535,7 +555,7 @@ export async function issueReportPdf(input: ReportDocumentInput, surface: Report
   const timestamp = signer ? (options.timestamp === undefined ? configuredTimestamp() : options.timestamp) : null;
   const userWritten = USER_WRITTEN_SURFACES.includes(surface);
   const printer = options.render ? { paper: options.paper ?? 'letter', render: options.render } : await defaultPrinter();
-  let document = printable(withNotice(input.document, userWritten ? userWrittenNotice(surface, input.documentId, now) : '', pageNote(surface, input.documentId, input.page ? null : printer.paper)));
+  let document = printable(withNotice(input.document, userWritten ? userWrittenNotice(surface, input.documentId, now) : '', pageNote(surface, input.documentId, input.page ? null : printer.paper, userWritten ? null : runningFooter(input.document))));
   const printed = await printer.render(document, withTimeout(options.signal, 90_000), input.page ?? PAPER[printer.paper]);
   // The markup is not needed once it is printed; a large document is not held while its PDF is protected.
   document = '';

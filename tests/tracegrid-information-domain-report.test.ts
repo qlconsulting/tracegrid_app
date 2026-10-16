@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { delink, informationDomainRequestSchema, outcomeOf, type InformationDomainResult, type InformationSource } from '../lib/tracegrid/analyst/information-domain/contract';
 import { imageLink, itemsFrom, leadImage, scrapeItem } from '../lib/tracegrid/analyst/information-domain/collectors';
-import { DELIVERABLE_NAME, FIGURE_WITHHELD, HEADLINES_ONLY, SOCIAL_ONLY, WITHHELD_AMOUNT, checkStatedFigures, checkedFigures, informationDomainReport, isOfficial, line, renderInformationDomainReport, sourceStatus, type ReportDraft } from '../lib/tracegrid/analyst/information-domain/report';
+import { DELIVERABLE_NAME, FIGURE_WITHHELD, HEADLINES_ONLY, SOCIAL_ONLY, WITHHELD_AMOUNT, checkStatedFigures, checkedFigures, informationDomainReport, isOfficial, line, plainExcerpt, readerNotice, renderInformationDomainReport, sourceStatus, type ReportDraft } from '../lib/tracegrid/analyst/information-domain/report';
+import { assessSentiment } from '../lib/tracegrid/analyst/information-domain/sentiment';
+import { GRIDICON_BOUNDARY_NOTICE } from '../lib/tracegrid/vader/gridicon-handoff';
 import { citeClaims, settleConfidence, stripLinks } from '../lib/tracegrid/analyst/information-domain/service';
 import { resultLine } from '../lib/tracegrid/analyst/information-domain/stream';
 import { accountOf, hashtagsIn, isPost, mentionsIn, platformOf, sightingsOf, socialTallies } from '../lib/tracegrid/analyst/information-domain/social';
@@ -195,7 +198,7 @@ test('the analysis is laid out in the Report Standard with every statement cited
   assert.match(narratives.content, /source-reported and not independently verified/);
   assert(narratives.content.includes(`The port was struck by drones. Themes: security. Vehicles: X, Telegram. Target audiences: residents. ${SOCIAL_ONLY} [S1, S2]`), 'reporting that rests only on posts says so');
   assert.equal(built.withheld, 0);
-  assert(built.gaps.some(gap => gap.startsWith('1 entry keeps its place with an amount withheld, because the collected sources do not state it in that form; check the cited sources for the figure: Narratives: “Aid pledge (sponsor: Port authority). What it claims: Officials pledged (amount withheld')));
+  assert(built.gaps.includes('1 entry keeps its place with an amount withheld, because the collected sources do not state it in that form; check the cited sources for the figure, in Narratives.'), 'the gaps name the section, not the entry again');
   assert(!built.gaps.some(gap => gap.includes('$40 million')), 'the gaps never repeat the withheld amount');
   // The analyst's named unknowns are their own section; the frame keeps the limitations.
   assert.equal(sectionOf(built, 'Intelligence gaps')!.content, '- **No imagery has been confirmed.** Impact: The strike claims stay unconfirmed.');
@@ -207,15 +210,21 @@ test('the analysis is laid out in the Report Standard with every statement cited
   assert.deepEqual(media.visuals?.map(visual => visual.title), ['Media measures', 'Cargo delayed']);
   assert.match(sectionOf(built, 'What happens next')!.content, /^- \*\*Confirm or refute: A drone struck the port fuel depot\.\*\* Read in full: \[S4\]\. Search: “port depot drone strike”\.$/);
 
-  // Method and coverage cites every source and says how each was used.
+  // Method and coverage says what a reader needs to weigh the assessment, in prose. How the run went (rounds, collector
+  // calls, a register of how each source was fetched) stays in the run for the Mission Commander (owner direction,
+  // 2026-10-15), and the sources list holds only the sources the report cites.
   const method = sectionOf(built, 'Method and coverage')!;
-  assert.deepEqual([...method.evidenceIds].sort(), ['S1', 'S2', 'S3', 'S4', 'S5']);
-  const register = method.visuals?.find(visual => visual.title === 'Source register');
-  assert.deepEqual(register?.rows?.map(row => row[0]), ['[S1]', '[S2]', '[S3]', '[S4]', '[S5]']);
-  assert.equal(register?.rows?.[0][3], 'X post text · Signal Monitor via socialcrawl · x');
-  assert.equal(sourceStatus(S5), 'Read in full by rtrvr · found by a check search');
-  assert.match(method.content, /\*\*Images:\*\* not included; turn images on in the intake to include them\./);
-  assert.match(method.content, /circulating claims 0 confirmed, 1 refuted, 1 unconfirmed\./);
+  assert.deepEqual(method.evidenceIds, [], 'the method cites nothing, so uncited sources never pad the sources list');
+  assert.deepEqual(method.visuals ?? [], []);
+  assert.deepEqual(method.content.split('\n').slice(1), [
+    '**Analyst:** Country expert: Jordan, built for this assessment.',
+    '**Collection:** public sources from the last 30 days to 2026-10-14 12:00 UTC: 5 sources, 2 read in full. Languages searched: en-US.',
+    '**Circulating claims:** 0 confirmed, 1 refuted and 1 unconfirmed; unconfirmed claims are speculative.',
+    '**Images:** not included; turn images on in the intake to include them.',
+  ]);
+  // A source's note says whether it was read in full or is a post, never which collector, vendor or round found it.
+  assert.deepEqual(SOURCES.map(sourceStatus), ['X post', 'X post', 'Telegram post', 'Read in full', 'Read in full']);
+  assert.equal(sourceStatus({ ...S4, read: undefined, provider: 'named by analyst' }), 'Headline and snippet · named by you');
   // Social media holds only what TraceGrid counted here, so the method says so rather than calling it analysed.
   assert.match(method.content, /^\*\*Core areas:\*\* covered: Media ecosystem, Narratives, Intelligence gaps; counted by TraceGrid only, not analysed: Social media; not covered, because they did not bear on the purpose or the evidence did not support them: Cultural overview, Religion and worldview, Symbolism, Target audience analysis, Audience lines, Cyber\. Accuracy comes before depth/m);
 });
@@ -227,7 +236,7 @@ test('images appear only when the analyst turns them on, and a name claiming off
   assert.equal(image?.evidenceId, 'S1');
   assert.match(image?.caption ?? '', /^Unverified image from an X post by @watcher1, 2026-10-14, carried with the claim “A drone struck the port fuel depot”\. It shows what the source presents, not confirmation\.$/);
   assert.deepEqual(built.sources.filter(source => source.imageUrl).map(source => source.id), ['S1', 'S4']);
-  assert.match(sectionOf(built, 'Method and coverage')!.content, /\*\*Images:\*\* included where a cited source carries one and the analyst placed it\./);
+  assert.match(sectionOf(built, 'Method and coverage')!.content, /\*\*Images:\*\* included where a cited source carries one; an image is not confirmation\./);
 
   // The locked renderer draws it, as a draft for analyst review; the browser never receives this markup.
   const rendered = renderInformationDomainReport(built, NOW);
@@ -284,6 +293,85 @@ test('figures are checked number by number, and what rests only on posts or imag
 test('model text is made safe for a report line', () => {
   assert.equal(line('A [S1] claim\n\nwith **bold**  and  spaces'), 'A (S1) claim with bold and spaces');
   assert.equal(line(undefined), '');
+  // Character references and text read in the wrong character set print as the characters they stand for.
+  assert.equal(line('Access &amp; Accountability &#8211; Iran&#x2019;s &quot;war&quot; &bogus;'), 'Access & Accountability – Iran’s "war" &bogus;');
+  assert.equal(line('How A Major Oil Slick Reached Iran\u00e2\u0080\u0099s Beaches'), 'How A Major Oil Slick Reached Iran’s Beaches');
+  assert.equal(line('Iranâ€™s â€œwarâ€\u009d cafÃ© Â· Tehran'), 'Iran’s “war” café · Tehran');
+  assert.equal(line('JOSÉ’S CAFÉ—“château” â'), 'JOSÉ’S CAFÉ—“château” â', 'real accented text is never touched');
+  // A headline or post as plain words: no markdown, links, encoded addresses or tags, cut at a word.
+  assert.equal(plainExcerpt('![logo](https://x.example/l.png) **Breaking** [Port](https://port.example/a) reopens https://t.co/abc %D8%A7%D9%84 <b>today</b> # now'), 'Breaking Port reopens today now');
+  assert.equal(plainExcerpt('The terminal reopened on Monday after crane repairs that took three weeks', 40), 'The terminal reopened on Monday after…');
+});
+
+/** How a run went, and the internal names of TraceGrid's tools, agents and vendors: never in a report (owner direction, 2026-10-15). */
+const RUN_MECHANICS = [/collector calls?/i, /reading rounds?/i, /analysis rounds?/i, /\bround \d/i, /source register/i, /returned \/ kept/i, /signal monitor/i, /browser collector/i, /found by a (?:check|round)/i,
+  /\b(?:socialcrawl|scrapecreators|search1api|notte|rtrvr)\b/i, /\bVADER\b/i, /sanctioned handoff/i, /\ba(?:12|6)\b/, /axiom[ -]?forge/i, /written by/i, /length limit/i, /malformed/i, /\bin \d+ seconds\b/i, /post text/i];
+
+test('a report never shows how the run went, the vendors that collected for it or the internal names of its tools', () => {
+  const sentiment = assessSentiment(SOURCES, TEXTS, { narratives: draft().narratives });
+  assert.match(sentiment.boundaryNotice, /a12 or a6 judgment/, 'the notice travels unchanged with the agents');
+  const built = informationDomainReport({ result: draft({ sentiment }), request: request({ includeImages: true }), texts: TEXTS, open: [] });
+  const rendered = renderInformationDomainReport(built, NOW);
+  for (const text of [rendered.html, rendered.text, JSON.stringify(built.sources), built.gaps.join('\n')])
+    for (const internal of RUN_MECHANICS) assert.doesNotMatch(text, internal, String(internal));
+  // GRIDICON is named on its own, and its notice reads as analytic judgment, not as internal agent ids.
+  const tone = sectionOf(built, 'Sentiment')!;
+  assert.match(tone.content, /^GRIDICON measurements of English social posts and English articles read in full, sentence by sentence\./);
+  assert(tone.content.endsWith(`${readerNotice(GRIDICON_BOUNDARY_NOTICE)}`));
+  assert.equal(readerNotice(GRIDICON_BOUNDARY_NOTICE), 'GRIDICON measures an already-validated quotation. It is not evidence, not intent, and not a substitute for analytic judgment. Compound valence is not truth; framework category is not confidence.');
+  // Every target stays in the tone table, as the analysis measured it.
+  const table = tone.visuals?.find(visual => visual.title === 'Measured tone by target');
+  assert.equal(table?.rows?.length, sentiment.targets.length);
+  assert.deepEqual(table?.columns, ['Target', 'Status', 'Measured items', 'Publishers or authors', 'Negative / neutral / positive', 'Mean compound']);
+});
+
+test('the sources list holds the sources the report cites, each as a reader reads it', () => {
+  const stray: InformationSource = { id: 'S6', url: 'https://movies.example.com/trailer', title: 'Was the trailer the original plan?', publisher: 'Movie Desk', publishedAt: hoursAgo(1), conduit: 'news-index', provider: 'Google News', purpose: 'collection' };
+  const garbled: InformationSource = { ...S4, id: 'S7', url: 'https://outlook.example.com/oil', title: 'How A Major Oil Slick Reached Iran\u00e2\u0080\u0099s Beaches &amp; Ports | Outlook', publisher: 'Outlook &amp; Co' };
+  const sources = [...SOURCES, stray, garbled];
+  const result = draft({ sources, narratives: [...draft().narratives, { title: 'Oil slick', sponsor: 'Outlook', claim: 'An oil slick reached the coast', themes: [], vehicles: [], targetAudiences: [], ...cited(garbled) }] });
+  const built = informationDomainReport({ result, request: request(), texts: TEXTS, open: [] });
+  const rendered = renderInformationDomainReport(built, NOW);
+  // A collected source nothing cites stays in the run for the Mission Commander and never pads the list.
+  assert(!rendered.html.includes('movies.example.com'), 'an uncited source is not listed');
+  assert(!rendered.text.includes('trailer'));
+  assert(rendered.html.includes('https://outlook.example.com/oil'), 'a cited source is listed');
+  const listed = (id: string) => built.sources.find(source => source.id === id)!;
+  assert.deepEqual([listed('S1').publisher, listed('S3').publisher, listed('S4').publisher], ['@watcher1 (X)', 'channelx (Telegram)', 'Port News']);
+  assert.deepEqual([listed('S7').title, listed('S7').publisher], ['How A Major Oil Slick Reached Iran’s Beaches & Ports | Outlook', 'Outlook & Co']);
+  assert.deepEqual(built.sources.map(source => source.status), ['X post', 'X post', 'Telegram post', 'Read in full', 'Read in full', 'Headline and snippet', 'Read in full']);
+});
+
+test('the notes carry what a reader needs to weigh the analysis, never how the run went', () => {
+  const service = readFileSync('lib/tracegrid/analyst/information-domain/service.ts', 'utf8');
+  const notes = service.slice(service.indexOf('result.limitations = [...new Set(['), service.indexOf('...result.limitations,\n    ])];'));
+  assert(notes.length > 100, 'the notes block is where this test expects it');
+  for (const internal of [/collectorGaps/, /coverage\.notes/, /agent\.notice/, /pmesii\.notice/, /directory\.notice/, /Reading: /, /Coverage: /, /written again at half/, /malformed\./, /Links written into the analysis/, /measured with GRIDICON/, /Images: /, /Not searched: /])
+    assert.doesNotMatch(notes, internal, String(internal));
+  assert.match(notes, /Some areas may hold fewer entries than the evidence supports\./);
+  // The analyst is told to write its own limitations for the reader, and when the assessment is current to.
+  assert.match(service, /never about your tools, this reply, the run or how sources were fetched/);
+  assert.match(service, /reportingCutoff: `\$\{new Date\(started\)/);
+});
+
+test('an image appears once, below the text, and a chart sits beside only short text', () => {
+  const longText = 'Port reporting. '.repeat(80);
+  const result = draft({
+    soWhat: longText,
+    figures: [
+      { section: 'media', visual: { type: 'bar', title: 'Cargo delayed', caption: 'Port News figures.', unit: '%', bars: [{ label: 'October', value: 25 }, { label: 'September', value: 10 }], evidenceIds: ['S4'] } },
+      { section: 'claims', visual: { type: 'image', placement: 'aside', evidenceId: 'S1', caption: 'Unverified image from an X post by @watcher1, 2026-10-14. Smoke' } },
+    ],
+  });
+  const built = informationDomainReport({ result, request: request({ includeImages: true }), texts: TEXTS, open: [] });
+  const claims = sectionOf(built, 'Circulating claims')!;
+  const images = claims.visuals!.filter(visual => visual.type === 'image');
+  assert.equal(images.length, 1, 'the claim already carries the image, so the figure does not repeat it');
+  assert.equal(images[0].placement, 'after', 'an image never squeezes the text into half the page');
+  const visuals = claims.visuals!.map(visual => visual.type);
+  assert(visuals.indexOf('image') < visuals.indexOf('table'), 'the image comes before the record of sightings');
+  const bar = sectionOf(built, 'Media ecosystem')!.visuals!.find(visual => visual.type === 'bar')!;
+  assert.notEqual(bar.placement, 'after', 'short text keeps its chart beside it');
 });
 
 test('collectors keep only public, stable images a source carries', () => {
@@ -407,7 +495,7 @@ test('a figure keeps its place when only its wording holds an unstated amount', 
   assert.equal(table?.title, `Sightings: The militia received ${WITHHELD_AMOUNT} from abroad`);
   assert.deepEqual(table?.rows?.map(row => row.at(-1)), ['[S1]', '[S2]'], 'every sighting stays');
   assert.doesNotMatch(JSON.stringify(built), /\$40 million/);
-  assert(built.gaps.some(gap => gap.includes('Circulating claims, “Sightings: The militia received (amount withheld') && gap.includes('the table\'s wording')));
+  assert(built.gaps.some(gap => gap.endsWith('check the cited sources for the figure, in Circulating claims.')));
   assert.equal(built.withheld, 0);
 });
 

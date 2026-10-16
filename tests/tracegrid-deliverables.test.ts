@@ -167,7 +167,7 @@ test('the renderer draws the TraceGrid frame around any tailored structure and k
   for(const section of deliverableTemplates[format].sections)assert.doesNotMatch(`${section.title} ${section.guidance}`,/\bTAB [A-D]\b|\bFOR:|\bFROM:|SUBJECT:|Point of Contact|Coordination not performed|Approve _/);
   const result={...report(format),evidence:[{id:'e1',text:'Ferry maintenance notice.',sourceUrl:'https://example.gov/notice',invocationId:'i1',agentId:'a3',taskId:'t1'}],qa:{status:'passed' as const,reviewedAt:date},generatedAt:date};
   const doc=renderMissionResult(result,{name:'Ferry assessment',statusLabel:'Reviewed',revision:'r1'});
-  assert(doc.html.includes('TraceGrid | '));assert(doc.html.includes('Open-source assessment'));assert(doc.html.includes('Not an official DoW or IC product'));assert(doc.html.includes('data:image/png;base64'));
+  assert(doc.html.includes('TraceGrid | '));assert(doc.html.includes('Open-source assessment'));assert(doc.html.includes('Not an official government product.'));assert.doesNotMatch(doc.html,/Not an official DoW or IC product|Department of War or Intelligence Community|Tailored as /);assert(doc.html.includes('data:image/png;base64'));
   assert.match(doc.documentId,/^TG-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);assert(doc.html.includes('Ferry assessment'));assert(doc.html.includes(`TraceGrid | ${deliverableProfiles[format].label??format} • Open-source assessment`));assert(doc.html.includes('example.gov/notice'));assert(doc.html.includes('id="tg-s1"'));
   for(const title of deliverableProfiles[format].headings)assert(doc.html.includes(title),`${format}: ${title}`);
   assert.match(doc.text,/^BOTTOM LINE: Recorded ferry maintenance notice\./);assert.match(doc.text,/\[1\]/);assert.doesNotMatch(doc.text,/TraceGrid|MEMORANDUM FOR|SUBJECT:|CLASSIFICATION|\be1\b/);
@@ -203,8 +203,45 @@ test('rendered reports escape content, number sources in reading order and keep 
  assert(missionLegacy.html.includes('01 / Decision evidence'));assert(missionLegacy.html.includes('Intelligence Report'));assert(missionLegacy.html.includes('Draft · QA needs-review'));
 });
 
+test('the frame mirrors the owner\'s reference brief: compact header, embedded Inter, print that flows, nothing beside long text',()=>{
+ // Owner direction and approval, 2026-10-15: TraceGrid styling mirrors his reference brief in TraceGrid colors, without the DoW/IC styling.
+ const exposure=(title:string)=>({type:'bar' as const,title,caption:'2025 shares.',unit:'%',bars:[{label:'Oil trade',value:25},{label:'LNG trade',value:19}],evidenceIds:['e1']});
+ const formattedReport={format:'Executive Brief' as const,deliverableName:"Commander's Executive Brief",title:'The War in Iran',focus:'U.S. decision focus: protect forces',bottomLine:'Risk is rising [e1].',confidence:{level:'Moderate' as const,basis:'Incidents corroborated.'},sections:[
+  {title:'What is happening',headline:'The situation',content:'- **Attacks rose.** Two vessels hit [e1].',evidenceIds:['e1'],visuals:[exposure('Beside short text')]},
+  {title:'Why it matters',content:`**Leverage:** ${'Threatened shipping can sustain energy and insurance costs. '.repeat(20)}`,evidenceIds:['e1'],visuals:[exposure('Below long text')]},
+  {title:'Key risks',content:'- Escalation.',evidenceIds:['e1']},{title:'Key opportunities',content:'- Talks.',evidenceIds:['e1']},
+  {title:'Recommendation',content:'**Watch items:** attacks on personnel.',evidenceIds:['e1'],visuals:[{type:'table' as const,placement:'before' as const,columns:['Actor','Role','Authority','Tag','Confidence','Sources'],rows:[['Information and Communications Technology Ministry','Would establish a foreign-communications registration system','Responsibilities documented','#JordanianPortWorkersStrikeAqabaContainerTerminalSolidarity','Moderate','[e1]']]}]},
+ ]};
+ const doc=renderMissionResult({summary:'Risk.',sections:[{feature:'evidence',title:'Evidence',content:'Recorded.',evidenceIds:['e1']}],gaps:[],formattedReport,evidence:[{id:'e1',text:'About 25 percent and 19 percent.',sourceUrl:'https://crs.example.gov/r45281'}],qa:{status:'passed' as const,reviewedAt:date},generatedAt:date} as never,{statusLabel:'Reviewed',revision:'r'});
+ // The header reads as the reference does: eyebrow, title, then the date, status and focus on one line. No DoW/IC meta row or format note.
+ assert(doc.html.includes('TraceGrid | Commander&#39;s Executive Brief • Open-source assessment'));assert(doc.html.includes('24 September 2026 | Reviewed | U.S. decision focus: protect forces'));
+ assert.doesNotMatch(doc.html,/Not an official DoW or IC product|Department of War|Intelligence Community|Tailored as |modeled on/);
+ assert(doc.html.includes('Open-source assessment prepared with TraceGrid from collected publicly and commercially available information. Not an official government product.'));
+ // Inter travels inside the document, in the reference brief's sizes; nothing is fetched.
+ assert.match(doc.html,/@font-face\{font-family:"TraceGrid Inter";src:url\(data:font\/woff;base64,[A-Za-z0-9+/=]+\) format\("woff"\);font-weight:400/);assert.doesNotMatch(doc.html,/url\(https?:/);
+ assert.match(doc.html,/font-family:"TraceGrid Inter",Inter,[^;]*;color:#1f1d2b;background:#f5f4fa;padding:20px;border-radius:16px;font-size:16px;line-height:1\.5;/);
+ assert.match(doc.html,/font-size:31px;line-height:1\.15;font-weight:700/);assert.match(doc.html,/font-size:17px;line-height:1\.3;font-weight:700/);assert.match(doc.html,/border-collapse:collapse;font-size:12px/);
+ // Print: sections flow onto the next page; small units, rows and headings with what follows stay whole; tables flow by row.
+ const print=/@media print\{(.*?)\}@page/.exec(doc.html)?.[1]??'';
+ assert.doesNotMatch(print,/box-shadow:none;break-inside:avoid-page/,'a section card no longer jumps to a new page');
+ for(const rule of ['box-decoration-break:clone','{overflow:visible}','break-after:avoid-page','orphans:3;widows:3','max-height:3.25in'])assert(print.includes(rule),rule);
+ assert.match(print,/ tr,[^{]*\{break-inside:avoid-page\}/);
+ // The footer runs on every page (owner direction, 2026-10-15): the issuing path prints these lines in each page's foot.
+ assert.match(doc.html,/<article class="t[0-9a-f]{8}" lang="en" data-document="TG-[0-9A-F-]{14}" data-page-footer="THE WAR IN IRAN • COMMANDER&#39;S EXECUTIVE BRIEF • 24 SEPTEMBER 2026" data-page-mark="TraceGrid Report Standard © 2026 TraceGrid · Proprietary presentation format">/);
+ assert.doesNotMatch(doc.html,/<footer/,'no footer is left at the end of the last page only');
+ // Images keep their own proportions, centred; a chart sits beside a section's text only when the text is short.
+ assert.match(doc.html,/\{display:block;width:auto;max-width:100%;height:auto;max-height:600px;margin:0 auto;/);assert.doesNotMatch(doc.html,/object-fit:contain/);
+ const split=/\.(t[0-9a-f]{8})\{display:grid;grid-template-columns:minmax\(0,1\.15fr\) minmax\(0,1fr\);gap:24px;align-items:center\}/.exec(doc.html)?.[1]??'';
+ assert(split);assert.equal(doc.html.split(`class="${split}"`).length-1,1,'only the short section sets its chart beside the text');
+ const longSection=doc.html.slice(doc.html.indexOf('02 / Why it matters'),doc.html.indexOf('03 / Key risks'));assert(longSection.includes('Below long text'));assert(!longSection.includes(`class="${split}"`));
+ // Table text breaks where a browser would: a hyphenated word at its hyphen, never mid-word; a run too long for its column still wraps.
+ const recommendation=doc.html.indexOf('05 / Recommendation'),row=doc.html.slice(doc.html.indexOf('<tbody>',recommendation),doc.html.indexOf('</tbody>',recommendation));
+ assert(row.includes('foreign-communications registration'));assert(row.includes('Communications Technology Ministry'));assert(row.includes('Responsibilities documented'));
+ assert.match(row,/#Jordanian(?:[^<]|<wbr>)*<wbr>/);assert(doc.text.includes('#JordanianPortWorkersStrikeAqabaContainerTerminalSolidarity'));
+});
+
 test('a table too wide for its printed column gets places to break; one that fits prints as written, and nothing is added to the text',()=>{
- const hash='3f7a9c2e4b1d8f6a0c5e7b9d2f4a6c8e1b3d5f7a9c2e4b1d8f6a0c5e7b9d2f4a',url='https://www.example.gov.jo/en/news/2026/10/14/statement-on-the-reported-incident-at-the-terminal',tag='#JordanianPortWorkersStrikeAqabaContainerTerminalSolidarityCampaign2026',handle='@aqaba_dockworkers_solidarity_2026';
+ const hash='3f7a9c2e4b1d8f6a0c5e7b9d2f4a6c8e1b3d5f7a9c2e4b1d8f6a0c5e7b9d2f4a'.repeat(2),url='https://www.example.gov.jo/en/news/2026/10/14/statementonthereportedincidentattheterminalofthesouthernport',tag='#JordanianPortWorkersStrikeAqabaContainerTerminalSolidarityCampaignForFamilies2026',handle='@aqaba_dockworkers_solidarity_2026';
  const table=(title:string,columns:string[],rows:string[][],placement:'after'|'aside'='after')=>({type:'table' as const,placement,title,columns,rows});
  const formattedReport={format:'Executive Brief' as const,title:'Port reports',bottomLine:'Reports circulate [e1].',sections:[
   {title:'What is happening',content:'Posts and a denial [e1].',evidenceIds:['e1'],visuals:[table('Indicators',['Indicator','Kind','Context'],[[hash,'File hash','Seen in a post [e1].'],[url,'Link','The ministry denies it.'],[tag,'Hashtag','Widely used.']]),table('Accounts',['Account','Posts'],[[handle,'31']])]},
