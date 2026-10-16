@@ -4,16 +4,18 @@ import type { ConductorRun } from './conductor/contracts';
 import type { Briefing } from './intelligence-types';
 import { deliverableLabel, type DeliverableFormat, type FormattedReport, type ReportVisual } from './deliverables';
 import { pairedHeadings } from './deliverable-structure';
-import { deliverableTemplates, exportProvenanceNotice } from './deliverable-templates';
 import { TRACEGRID_SIGNATURE_DATA_URI } from './report-logo';
+import { INTER_WOFF } from './briefing-deck/assets';
+import { width as interWidth } from './briefing-deck/measure';
 
 /*
  * TraceGrid Report Standard renderer. Server-only: the layout, styling and assembly rules never ship in the
  * browser bundle. The client receives finished markup for one report and shows it in a closed shadow root.
  *
- * Fixed frame: header (eyebrow with the open-source reference, inquiry title, focus, TraceGrid signature, meta),
- * executive summary, numbered section cards, sources and reporting notes, footer. Everything inside the frame
- * adapts to the report: any number of sections, optional headlines, and only the visuals the report carries.
+ * Fixed frame: header (eyebrow with the open-source reference, inquiry title, a line with the date, status and focus,
+ * TraceGrid signature), executive summary, numbered section cards, sources and reporting notes, and a footer on every
+ * page. Everything inside the frame adapts to the report: any number of sections, optional headlines, and only the
+ * visuals it carries.
  * Charts are drawn from the report's own numbers, which validation has already matched to collected evidence.
  *
  * Outputs: `html` (style + markup for the viewer and print), `text` (the body with no TraceGrid branding, to paste
@@ -47,13 +49,15 @@ type DocModel = {
   readonly sources: ReadonlyMap<string, ReportSource>;
   readonly generatedAt?: string;
   readonly statusLabel?: string;
-  readonly basisNote: string;
   readonly bulletLines: boolean;
 };
 
+/** The one provenance line every document TraceGrid generates carries, in its sources and reporting notes. */
+const PROVENANCE = 'Open-source assessment prepared with TraceGrid from collected publicly and commercially available information. Not an official government product.';
+
 /* ---------- class tokens and stylesheet ---------- */
 
-const tokenNames = ['doc', 'hdr', 'htxt', 'eye', 'h1', 'focus', 'sig', 'meta', 'card', 'sum', 'sumH', 'bl', 'conf', 'secH', 'grid2', 'split', 'asd', 'bglayer', 'p', 'ul', 'ol', 'note', 'callout', 'tblw', 'tbl', 'fig', 'figT', 'cap', 'bchart', 'blab', 'btrack', 'bgrid', 'bfill', 'bneg', 'bval', 'bvalN', 'baxis', 'btick', 'lchart', 'legend', 'sw', 'metrics', 'metric', 'mv', 'ml', 'tl', 'tld', 'tlt', 'img', 'imgph', 'src', 'srcL', 'gapH', 'rep', 'muted', 'foot', 'footL', 'sr', 'sup', 'cite'] as const;
+const tokenNames = ['doc', 'hdr', 'htxt', 'eye', 'h1', 'focus', 'sig', 'card', 'sum', 'sumH', 'bl', 'conf', 'secH', 'grid2', 'split', 'asd', 'bglayer', 'p', 'ul', 'ol', 'note', 'callout', 'tblw', 'tbl', 'fig', 'figT', 'cap', 'bchart', 'blab', 'btrack', 'bgrid', 'bfill', 'bneg', 'bval', 'bvalN', 'baxis', 'btick', 'lchart', 'legend', 'sw', 'metrics', 'metric', 'mv', 'ml', 'tl', 'tld', 'tlt', 'img', 'imgph', 'src', 'srcL', 'gapH', 'rep', 'muted', 'sr', 'sup', 'cite'] as const;
 type Token = typeof tokenNames[number];
 /** Markup is assembled with placeholder tokens; each document then gets its own class names (documentTokens). */
 const K = Object.fromEntries(tokenNames.map(name => [name, `\u0001${name}\u0001`])) as Record<Token, string>;
@@ -72,45 +76,48 @@ const INK = '#1f1d2b', INK2 = '#3f3c52', MUTED = '#5b5870', HEAD = '#2e1065', AC
 /** Validated categorical order (dataviz validator, light surface); a single series always uses the first hue. */
 const SERIES = ['#6d28d9', '#0f8f7e', '#d97706', '#db2777'] as const;
 
-const STYLE = `:host{all:initial;display:block}
-.doc{box-sizing:border-box;font-family:Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:${INK};background:#f5f4fa;padding:20px;border-radius:16px;font-size:15px;line-height:1.6;text-align:left;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
+/**
+ * The report is set in Inter, embedded: the briefing deck's Latin subset (SIL Open Font License 1.1,
+ * docs/licenses/inter-OFL.txt). The printer has no Inter of its own and would otherwise set the report in its fallback.
+ */
+const FONTS = ([400, 600, 700] as const).map(weight => `@font-face{font-family:"TraceGrid Inter";src:url(${INTER_WOFF[weight]}) format("woff");font-weight:${weight};font-style:normal}`).join('');
+const STYLE = `${FONTS}
+:host{all:initial;display:block}
+.doc{box-sizing:border-box;font-family:"TraceGrid Inter",Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:${INK};background:#f5f4fa;padding:20px;border-radius:16px;font-size:16px;line-height:1.5;text-align:left;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 .doc *{box-sizing:border-box}
-.hdr{position:relative;overflow:hidden;display:flex;flex-direction:column;min-height:236px;border:1px solid #5b21b6;border-radius:14px;background:linear-gradient(135deg,#22153c,#0b0b10);color:#f5f3ff;padding:38px 44px 34px}
-.htxt{margin-bottom:22px}
-.eye{margin:0 0 10px;color:#bed7f1;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding-right:112px}
-.h1{margin:0 0 8px;color:#f5f3ff;font-size:38px;line-height:1.12;font-weight:700;letter-spacing:-.4px;padding-right:112px}
-.focus{margin:0;color:#e4defa;font-size:13px;line-height:1.5;padding-right:112px}
-.sig{position:absolute;right:36px;top:50%;transform:translateY(-50%);width:96px;height:auto;opacity:.4;filter:saturate(.5) drop-shadow(0 1px 1px rgba(0,0,0,.7));pointer-events:none;user-select:none}
-.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-top:auto;border-top:1px solid rgba(190,215,241,.28);padding-top:14px;color:#e4defa;font-size:11px}
+.hdr{position:relative;overflow:hidden;border:1px solid #5b21b6;border-radius:12px;background:linear-gradient(135deg,#22153c,#0b0b10);color:#f5f3ff;padding:26px 30px}
+.eye{margin:0 0 8px;color:#bed7f1;font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding-right:84px}
+.h1{margin:0 0 7px;color:#f5f3ff;font-size:31px;line-height:1.15;font-weight:700;padding-right:84px}
+.focus{margin:0;color:#e4defa;font-size:12px;line-height:1.5;padding-right:84px}
+.sig{position:absolute;right:28px;top:50%;transform:translateY(-50%);width:60px;height:auto;opacity:.4;filter:saturate(.5) drop-shadow(0 1px 1px rgba(0,0,0,.7));pointer-events:none;user-select:none}
 .card{margin-top:16px;padding:21px 25px;border-radius:11px;background:#fff;border:1px solid ${LINE};box-shadow:0 3px 12px rgba(46,16,101,.06)}
 .sum{background:${TINT};border-left:5px solid ${ACCENT}}
 .sumH{margin:0 0 11px;color:${HEAD};font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
-.bl{margin:0 0 10px;font-size:16px;line-height:1.55}
+.bl{margin:0 0 10px;font-size:16px;line-height:1.5}
 .bl:last-child,.conf:last-child{margin-bottom:0}
-.conf{margin:0;color:${MUTED};font-size:12px;line-height:1.5}
-.secH{margin:0 0 11px;color:${HEAD};font-size:18px;line-height:1.3;font-weight:700;letter-spacing:-.25px}
+.conf{margin:0;color:${MUTED};font-size:11px;line-height:1.5}
+.secH{margin:0 0 11px;color:${HEAD};font-size:17px;line-height:1.3;font-weight:700;letter-spacing:-.25px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
-.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:stretch}
-.asd{container-type:inline-size;display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0}
-.asd>.fig{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;margin:0}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:center}
+.asd{container-type:inline-size;display:flex;flex-direction:column;gap:16px;min-width:0}
+.asd>.fig{margin:0}
 .p{margin:0 0 10px}
 .ul,.ol{margin:0 0 10px;padding-left:19px}
 .ul li,.ol li{margin-bottom:8px}
 .p:last-child,.ul:last-child,.ol:last-child,.ul li:last-child,.ol li:last-child{margin-bottom:0}
-.note{margin-top:13px;padding-top:11px;border-top:1px solid ${LINE};font-size:13px}
-.callout{margin:0 0 14px;padding:13px 15px;background:${TINT};border-left:4px solid ${ACCENT};border-radius:0 6px 6px 0}
+.note{margin-top:13px;padding-top:11px;border-top:1px solid ${LINE};font-size:12px}
+.callout{margin:0 0 14px;padding:13px 15px;background:${TINT};border-left:4px solid ${ACCENT}}
 .callout .p{margin:0}
 .tblw{overflow-x:auto;margin:0 0 12px}
-.tbl{width:100%;border-collapse:collapse;font-size:13px;line-height:1.5}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;line-height:1.5}
 .tbl th{padding:9px 10px;background:${HEAD};color:#fff;text-align:left;font-weight:600;vertical-align:bottom}
 .tbl td{padding:10px;vertical-align:top;border-bottom:1px solid ${LINE}}
 .tbl tbody tr:nth-child(even) td{background:#f8f6fd}
 .fig{margin:0 0 12px;min-width:0}
 .fig:last-child{margin-bottom:0}
-.figT{margin:0 0 9px;color:${HEAD};font-size:14px;font-weight:700;line-height:1.35}
-.cap{margin-top:7px;color:${MUTED};font-size:11px;line-height:1.45}
+.figT{margin:0 0 7px;color:${HEAD};font-size:13px;font-weight:700;line-height:1.35}
+.cap{margin-top:6px;color:${MUTED};font-size:10px;line-height:1.45}
 .bchart{display:grid;grid-template-columns:minmax(64px,34%) minmax(0,1fr);column-gap:12px;row-gap:0;width:100%}
-.asd .bchart{flex:1 1 auto}
 .bglayer{grid-column:2;position:relative;margin-right:46px;pointer-events:none}
 .bgrid{position:absolute;top:0;bottom:0;width:0;border-left:1px solid ${LINE}}
 .blab{grid-column:1;align-self:center;color:${INK2};font-size:13px;line-height:1.25;text-align:right}
@@ -123,7 +130,6 @@ const STYLE = `:host{all:initial;display:block}
 .btick{position:absolute;top:6px;transform:translateX(-50%);color:${MUTED};font-size:12px;line-height:14px;white-space:nowrap}
 @container (max-width:340px){.bchart{grid-template-columns:minmax(52px,40%) minmax(0,1fr);column-gap:8px}.blab{font-size:11px}.bval,.btick{font-size:10px}.btrack,.bglayer,.baxis{margin-right:36px}}
 .lchart svg{display:block;width:100%;height:auto;overflow:visible}
-.asd .lchart svg{flex:1 1 auto;min-height:200px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 6px;color:${INK2};font-size:12px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -136,23 +142,20 @@ const STYLE = `:host{all:initial;display:block}
 .tl li:before{content:"";position:absolute;left:-22px;top:7px;width:10px;height:10px;border-radius:50%;background:${ACCENT};box-shadow:0 0 0 2px #fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tld{display:block;color:${HEAD};font-size:12px;font-weight:700}
 .tlt{display:block}
-.img{display:block;width:100%;height:auto;max-height:600px;object-fit:contain;border-radius:8px;border:1px solid ${LINE};background:#f8f6fd}
-.asd .img{flex:1 1 auto;height:100%;min-height:200px;max-height:560px;object-fit:cover}
+.img{display:block;width:auto;max-width:100%;height:auto;max-height:600px;margin:0 auto;border-radius:8px;border:1px solid ${LINE};background:#f8f6fd}
+.asd .img{max-height:320px}
 .imgph{display:flex;align-items:center;justify-content:center;min-height:160px;padding:22px 16px;border:1px dashed #cfc8e3;border-radius:8px;color:${MUTED};font-size:12px;text-align:center}
-.asd .imgph{flex:1 1 auto}
-.src{font-size:12px;line-height:1.5}
+.src{font-size:11px;line-height:1.5}
 .srcL{margin:0 0 12px;padding-left:20px}
 .srcL li{margin-bottom:6px}
 .gapH{margin:14px 0 6px;color:${HEAD};font-size:13px;font-weight:700}
 .rep{margin:12px 0 0;color:${MUTED};font-size:11px;line-height:1.5}
 .muted{color:${MUTED}}
-.foot{margin-top:15px;color:${MUTED};font-size:10px;line-height:1.6;text-align:center}
-.footL{text-transform:uppercase;letter-spacing:.4px}
 .sup{font-size:10px;line-height:0;vertical-align:super}
 .cite,.doc a{color:#5b21b6;text-decoration:underline;text-underline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media (max-width:660px){.doc{padding:12px}.hdr{padding:23px 20px;min-height:0}.h1{font-size:28px;padding-right:60px}.eye,.focus{padding-right:60px}.sig{width:52px;right:14px}.card{padding:19px}.grid2,.split{grid-template-columns:1fr;gap:0}.split{gap:14px}.tbl th,.tbl td{padding:8px}}
-@media print{.doc{background:#fff;padding:0;border-radius:0}.card{box-shadow:none;break-inside:avoid-page}.hdr,.sum,.callout,.tbl th{-webkit-print-color-adjust:exact;print-color-adjust:exact}.grid2{break-inside:avoid-page}}
+@media (max-width:660px){.doc{padding:12px}.hdr{padding:23px 20px}.h1{font-size:27px;padding-right:56px}.eye,.focus{padding-right:56px}.sig{width:44px;right:14px}.card{padding:19px}.grid2,.split{grid-template-columns:1fr;gap:0}.split{gap:14px}.tbl th,.tbl td{padding:8px}}
+@media print{.doc{background:#fff;padding:0;border-radius:0}.card{box-shadow:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}.tblw{overflow:visible}.hdr,.sum,.callout,.tbl th{-webkit-print-color-adjust:exact;print-color-adjust:exact}.grid2,.hdr,.callout,.metric,.bchart,.lchart svg,.img,.imgph,.tbl tr,.tl li,.srcL li{break-inside:avoid-page}.secH,.figT,.gapH,.sumH,.p:has(+.tblw),.p:has(+.fig){break-after:avoid-page}.p,.ul li,.ol li{orphans:3;widows:3}.img{max-height:3.25in}}
 @page{size:Letter;margin:.55in .5in}`;
 
 const css = STYLE.replace(/\.([a-zA-Z][a-zA-Z0-9]*)(?=[\s{,:.>)\[])/g, (match, name: string) => (name in K ? `.${K[name as Token]}` : match))
@@ -215,23 +218,18 @@ const normalized = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerC
  * The width a table may fill on the printed page, in CSS px, on the narrower of the two papers a document is printed on:
  * A4 (CustomJS) with .5in side margins leaves 697px (US Letter, Browser Run, leaves 720px). A section card takes 52px of
  * padding and border, and two cards that share a row (.grid2) split the rest after their 16px gap. Beside a section's
- * text (.split) a table has the second of two columns, 1.15fr and 1fr, after their 28px gap.
+ * text (.split) a table has the second of two columns, 1.15fr and 1fr, after their 24px gap.
  */
 const PRINT_WIDTH = { card: 645, half: 288 } as const;
-const besideText = (width: number) => Math.floor((width - 28) / 2.15);
+const besideText = (width: number) => Math.floor((width - 24) / 2.15);
 /**
  * A table is as wide as its longest runs of characters that cannot break, and in print one wider than its column is
- * cut off. A run is measured with charPx: a conservative width for each character of 13px table text, bold, in the
- * widest font the printer may use. CELL_PX is a cell's padding; no run is broken into pieces narrower than MIN_PX.
+ * cut off. A run is measured in the embedded Inter at its boldest table weight (12px text, bold, with the deck's
+ * allowance for kerning). CELL_PX is a cell's padding; no run is broken into pieces narrower than MIN_PX.
  */
 const CELL_PX = 20, MIN_PX = 48;
-function charPx(character: string) {
-  if (/^[WM@%]/.test(character)) return 15;
-  if (/^[mw]/.test(character)) return 14;
-  if (/^[.,:;'|!ijlI]/.test(character)) return 5;
-  if (/^\p{Lu}/u.test(character)) return 10;
-  return 9;
-}
+const TABLE_FONT = { size: 12, weight: 700 } as const;
+const charPx = (character: string) => interWidth(character, TABLE_FONT);
 const GRAPHEMES = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
 const graphemes = (value: string) => (GRAPHEMES ? Array.from(GRAPHEMES.segment(value), part => part.segment) : Array.from(value));
 /** Scripts the browser already breaks between characters; a run of them is left as it is. */
@@ -264,19 +262,52 @@ function runPieces(characters: readonly string[], limit: number) {
   }
   return pieces;
 }
+/** Where the browser already breaks a run: after a hyphen or dash that comes before a letter ("foreign-" "policy"). */
+const AFTER_DASH = /(?<=[-\u2010\u2013\u2014])(?=\p{L})/u;
 /** The parts of a run of text that cannot break: split where the browser breaks it already. */
-const unbroken = (run: string) => run.split(WRAPS_WITHIN).filter((_, index) => index % 2 === 0);
-const runPx = (run: string) => graphemes(run).reduce((total, character) => total + charPx(character), 0);
+const unbroken = (run: string) => run.split(WRAPS_WITHIN).filter((_, index) => index % 2 === 0).flatMap(part => part.split(AFTER_DASH));
+const runPx = (run: string) => interWidth(run, TABLE_FONT);
+/** An ordinary word, with the punctuation that wraps or ends it. A table breaks one only when nothing else lets it fit. */
+const PLAIN_WORD = /^[("“‘'[]?[\p{L}\p{M}’']+[-\u2010\u2013\u2014)"”’'.,;:!?\]]*$/u;
+/** The widest run, in px, a table cell keeps whole: one cap for ordinary words, one for links, handles, tags and codes. */
+type Limits = { readonly word: number; readonly other: number };
+const UNLIMITED: Limits = { word: Infinity, other: Infinity };
 /**
- * Escaped text in which each run wider than `limit` px may break between its pieces. A break is a <wbr> opportunity,
+ * Escaped text in which each run wider than its cap may break between its pieces. A break is a <wbr> opportunity,
  * not a character, so the text a reader copies is unchanged, and a run breaks only where it meets its column's edge.
  */
-function breakable(value: string, limit: number) {
-  if (!Number.isFinite(limit)) return escapeHtml(value);
-  const part = (text: string, index: number) => (index % 2 === 0 && runPx(text) > limit ? runPieces(graphemes(text), limit).map(escapeHtml).join('<wbr>') : escapeHtml(text));
+function breakable(value: string, limits: Limits) {
+  if (!Number.isFinite(limits.word) && !Number.isFinite(limits.other)) return escapeHtml(value);
+  const piece = (text: string) => {
+    const limit = PLAIN_WORD.test(text) ? limits.word : limits.other;
+    return runPx(text) > limit ? runPieces(graphemes(text), limit).map(escapeHtml).join('<wbr>') : escapeHtml(text);
+  };
+  const part = (text: string, index: number) => (index % 2 === 0 ? text.split(AFTER_DASH).map(piece).join('') : escapeHtml(text));
   return value.split(/(\s+)/).map(run => (/^\s/.test(run) ? escapeHtml(run) : run.split(WRAPS_WITHIN).map(part).join(''))).join('');
 }
-const longestRun = (text: string) => Math.max(0, ...text.split(/\s+/).flatMap(unbroken).map(runPx));
+/** The widest ordinary word and the widest other run in a text, in px. */
+const runsOf = (text: string) => text.split(/\s+/).flatMap(unbroken).reduce((widest, run) => {
+  const key = PLAIN_WORD.test(run) ? 'word' : 'other';
+  return { ...widest, [key]: Math.max(widest[key], runPx(run)) };
+}, { word: 0, other: 0 });
+/**
+ * The caps that let a table fit `width`: none when it fits as written. Otherwise links, handles, tags and codes give
+ * way first, all at the same width, so ordinary words stay whole; only a table that cannot fit even then caps its
+ * widest runs of every kind (tableLimit).
+ */
+function tableLimits(columns: readonly { word: number; other: number }[], width: number): Limits {
+  const budget = width - columns.length * CELL_PX;
+  const fits = (other: number) => columns.reduce((total, column) => total + Math.max(column.word, Math.min(column.other, other)), 0) <= budget;
+  const widest = Math.max(0, ...columns.map(column => column.other));
+  if (fits(widest)) return UNLIMITED;
+  if (fits(MIN_PX)) {
+    let low = MIN_PX, high = widest;
+    for (let step = 0; step < 24; step++) { const middle = (low + high) / 2; if (fits(middle)) low = middle; else high = middle; }
+    return { word: Infinity, other: Math.floor(low) };
+  }
+  const limit = tableLimit(columns.map(column => Math.max(column.word, column.other)), width);
+  return { word: limit, other: limit };
+}
 /**
  * The widest run, in px, a table may keep whole so that it fits `width`: unlimited when the table fits as it is;
  * otherwise only the columns with the widest runs are capped, all at the same width, so a column that fits is laid
@@ -336,8 +367,8 @@ function supHtml(ids: readonly string[], citations: Citations) {
   if (!unique.length) return '';
   return `<sup class="${c('sup')}">${unique.map(id => { const n = citations.number(id); return `<a class="${c('cite')}" href="#tg-s${n}">[${n}]</a>`; }).join('')}</sup>`;
 }
-/** Markup for one line of report text; in a table, `limit` is the widest run, in px, it keeps whole (breakable). */
-function inlineHtml(text: string, citations: Citations, used: Set<string>, underline = false, limit = Infinity): string {
+/** Markup for one line of report text; in a table, `limit` holds the widest runs, in px, it keeps whole (breakable). */
+function inlineHtml(text: string, citations: Citations, used: Set<string>, underline = false, limit: Limits = UNLIMITED): string {
   return inlineParts(text, citations, underline).map(part => {
     if (part.kind === 'text') return breakable(part.value, limit);
     if (part.kind === 'bold') return `<strong>${inlineHtml(part.value, citations, used, underline, limit)}</strong>`;
@@ -456,11 +487,11 @@ function lineChart(visual: ReportVisual, citations: Citations, used: Set<string>
   return `<figure class="${c('fig', 'lchart')}">${figTitle(visual, citations, used)}${legend}${svg}${srTable(['Period', ...series.map(item => item.name)], categories.map((category, index) => [category, ...series.map(item => formatNumber(item.values[index], visual.unit))]))}${caption(visual, citations, used)}</figure>`;
 }
 
-/** A table laid out to fit `width` when printed: a run too wide for that is given places to break (tableLimit). */
+/** A table laid out to fit `width` when printed: a run too wide for that is given places to break (tableLimits). */
 function tableVisual(visual: ReportVisual, citations: Citations, used: Set<string>, width: number) {
   const columns = visual.columns ?? [], rows = visual.rows ?? [];
   const count = Math.max(columns.length, ...rows.map(row => row.length));
-  const limit = tableLimit(Array.from({ length: count }, (_, index) => Math.max(longestRun(columns[index] ?? ''), ...rows.map(row => longestRun(visibleText(row[index] ?? '', citations))))), width);
+  const limit = tableLimits(Array.from({ length: count }, (_, index) => [columns[index] ?? '', ...rows.map(row => visibleText(row[index] ?? '', citations))].map(runsOf).reduce((widest, runs) => ({ word: Math.max(widest.word, runs.word), other: Math.max(widest.other, runs.other) }), { word: 0, other: 0 })), width);
   const cell = (value: string, first: boolean) => {
     const lines = value.split(/\n+/).map(line => line.trim()).filter(Boolean);
     if (!first || lines.length < 2) return lines.map(line => inlineHtml(line, citations, used, false, limit)).join('<br>');
@@ -538,11 +569,16 @@ function visualCitations(section: DocSection, citations: Citations) {
   }
   return ids;
 }
-const placed = (section: DocSection) => ({
-  before: section.visuals.filter(visual => placementOf(visual) === 'before'),
-  aside: section.visuals.filter(visual => placementOf(visual) === 'aside'),
-  after: section.visuals.filter(visual => placementOf(visual) === 'after'),
-});
+/** The longest section text a chart or image sits beside; beside longer text it would squeeze the text into half the page. */
+const BESIDE_TEXT = 900;
+const placed = (section: DocSection) => {
+  const beside = section.content.length <= BESIDE_TEXT;
+  return {
+    before: section.visuals.filter(visual => placementOf(visual) === 'before'),
+    aside: beside ? section.visuals.filter(visual => placementOf(visual) === 'aside') : [],
+    after: section.visuals.filter(visual => placementOf(visual) === 'after' || (!beside && placementOf(visual) === 'aside')),
+  };
+};
 
 /** One section card; `half` when it shares its row with the next (.grid2). */
 function sectionHtml(section: DocSection, index: number, citations: Citations, model: DocModel, half = false) {
@@ -628,12 +664,15 @@ function renderModel(model: DocModel, revision: string): RenderedReport {
 
   const order = citations.order();
   const gaps = model.gaps.length ? `<h3 class="${c('gapH')}">Gaps and limitations</h3><ul class="${c('ul')}">${model.gaps.map(gap => `<li>${escapeHtml(gap)}</li>`).join('')}</ul>` : '';
-  const sourcesCard = `<section class="${c('card', 'src')}"><h2 class="${c('secH')}">Sources &amp; reporting notes</h2>${order.length ? `<ol class="${c('srcL')}">${order.map((id, index) => sourceItem(id, index + 1, model.sources.get(id))).join('')}</ol>` : `<p class="${c('p', 'muted')}">No collected source is cited in this report.</p>`}${gaps}<p class="${c('rep')}">${dateText ? `Reporting cutoff: ${escapeHtml(dateText)}. ` : ''}${escapeHtml(exportProvenanceNotice)} ${escapeHtml(model.basisNote)}</p></section>`;
+  const sourcesCard = `<section class="${c('card', 'src')}"><h2 class="${c('secH')}">Sources &amp; reporting notes</h2>${order.length ? `<ol class="${c('srcL')}">${order.map((id, index) => sourceItem(id, index + 1, model.sources.get(id))).join('')}</ol>` : `<p class="${c('p', 'muted')}">No collected source is cited in this report.</p>`}${gaps}<p class="${c('rep')}">${dateText ? `Reporting cutoff: ${escapeHtml(dateText)}. ` : ''}${escapeHtml(PROVENANCE)}</p></section>`;
 
-  const statusText = [model.statusLabel, dateText].filter(Boolean).join(' · ');
-  const header = `<header class="${c('hdr')}"><div class="${c('htxt')}"><p class="${c('eye')}">TraceGrid | ${escapeHtml(model.deliverableName || model.label)} • Open-source assessment</p><h1 class="${c('h1')}">${escapeHtml(model.title)}</h1>${model.focus ? `<p class="${c('focus')}">${escapeHtml(model.focus)}</p>` : ''}</div><img class="${c('sig')}" src="${TRACEGRID_SIGNATURE_DATA_URI}" alt="" aria-hidden="true" draggable="false"><div class="${c('meta')}"><span>TraceGrid analytic draft · Not an official DoW or IC product</span><span>${escapeHtml(statusText)}</span></div></header>`;
-  const footer = `<footer class="${c('foot')}"><div class="${c('footL')}">${escapeHtml([model.title, model.deliverableName || model.label, dateText].filter(Boolean).join(' • '))}</div><div>Document ${documentId} · TraceGrid Report Standard © ${year} TraceGrid · Proprietary presentation format</div></footer>`;
-  const html = documentTokens(documentId)(`<style>${css}</style><article class="${c('doc')}" lang="en" data-document="${documentId}">${header}<main>${summary}${cards.join('')}${sourcesCard}</main>${footer}</article>`);
+  const headerLine = [dateText, model.statusLabel, model.focus].filter(Boolean).join(' | ');
+  const header = `<header class="${c('hdr')}"><div class="${c('htxt')}"><p class="${c('eye')}">TraceGrid | ${escapeHtml(model.deliverableName || model.label)} • Open-source assessment</p><h1 class="${c('h1')}">${escapeHtml(model.title)}</h1>${headerLine ? `<p class="${c('focus')}">${escapeHtml(headerLine)}</p>` : ''}</div><img class="${c('sig')}" src="${TRACEGRID_SIGNATURE_DATA_URI}" alt="" aria-hidden="true" draggable="false"></header>`;
+  // The footer runs on every page: the issuing path prints these two lines, with the document ID and where to verify it,
+  // in the foot of each page (report-pdf.ts, pageNote).
+  const pageFooter = [model.title, model.deliverableName || model.label, dateText].filter(Boolean).join(' • ').toUpperCase();
+  const pageMark = `TraceGrid Report Standard © ${year} TraceGrid · Proprietary presentation format`;
+  const html = documentTokens(documentId)(`<style>${css}</style><article class="${c('doc')}" lang="en" data-document="${documentId}" data-page-footer="${escapeHtml(pageFooter)}" data-page-mark="${escapeHtml(pageMark)}">${header}<main>${summary}${cards.join('')}${sourcesCard}</main></article>`);
 
   const textUsed = new Set<string>();
   const textParts = [
@@ -651,7 +690,6 @@ function renderModel(model: DocModel, revision: string): RenderedReport {
 
 const sourceMap = (sources: readonly ReportSource[]) => new Map(sources.map(source => [source.id, source]));
 function formattedModel(report: FormattedReport, input: { inquiry?: string; summary?: string; generatedAt?: string; statusLabel?: string; gaps?: readonly string[]; sources: readonly ReportSource[] }): DocModel {
-  const template = deliverableTemplates[report.format];
   const label = deliverableLabel(report.format);
   return {
     label, format: report.format, deliverableName: report.deliverableName?.trim() || undefined,
@@ -660,7 +698,6 @@ function formattedModel(report: FormattedReport, input: { inquiry?: string; summ
     focus: report.focus, bottomLine: report.bottomLine || input.summary, confidence: report.confidence ? { level: report.confidence.level, basis: report.confidence.basis } : undefined,
     sections: report.sections.map(section => ({ title: section.title, headline: section.headline, content: section.content, evidenceIds: section.evidenceIds, visuals: section.visuals ?? [] })),
     gaps: [...(input.gaps ?? [])], sources: sourceMap(input.sources), generatedAt: input.generatedAt, statusLabel: input.statusLabel,
-    basisNote: `Tailored as ${label} within the TraceGrid Report Standard; section logic modeled on ${template.basisShort}.`,
     bulletLines: report.format === 'Talking Points',
   };
 }
@@ -682,7 +719,7 @@ export function renderMissionResult(result: MissionResult, context: { name?: str
     label: 'Intelligence Report', title: context.name?.trim() || 'Mission intelligence', bottomLine: result.summary,
     sections: result.sections.map(section => ({ title: section.title, content: section.content, evidenceIds: section.evidenceIds, visuals: [] })),
     gaps: result.gaps, sources: sourceMap(sources), generatedAt: result.generatedAt, statusLabel: context.statusLabel,
-    basisNote: 'Presented in the TraceGrid Report Standard; no deliverable format was selected for this mission.', bulletLines: false,
+    bulletLines: false,
   }, context.revision);
 }
 
@@ -697,7 +734,7 @@ export function renderWorkspaceBriefing(briefing: { result: Briefing; generatedA
       { title: 'Recommended actions', content: report.recommendedActions.map((action, index) => `${index + 1}. ${action}`).join('\n'), evidenceIds: [], visuals: [] },
     ],
     gaps: report.gaps, sources: sourceMap(sources), generatedAt: briefing.generatedAt, statusLabel: context.statusLabel,
-    basisNote: 'Presented in the TraceGrid Report Standard; no deliverable format was selected for this briefing.', bulletLines: false,
+    bulletLines: false,
   }, context.revision);
 }
 

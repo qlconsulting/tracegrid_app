@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { loadReportSigner, PdfProtectionError, protectPdf, REPORT_PERMISSIONS, type ReportSigner } from '../lib/tracegrid/pdf-protection';
-import { configuredReportSigner, configuredTimestamp, documentIdFor, FINGERPRINT_TABLE, issuedStructure, issueReportPdf, MAX_PRINT_BYTES, pageNote, pdfBase64, pdfHeaders, printable, readCapped, renderWithBrowserRun, reportIssuingProblem, verifyReportIssuedTo, verifyReportPdf, type ReportDocumentInput } from '../lib/tracegrid/report-pdf';
+import { configuredReportSigner, configuredTimestamp, documentIdFor, FINGERPRINT_TABLE, issuedStructure, issueReportPdf, MAX_PRINT_BYTES, pageNote, runningFooter, pdfBase64, pdfHeaders, printable, readCapped, renderWithBrowserRun, reportIssuingProblem, verifyReportIssuedTo, verifyReportPdf, type ReportDocumentInput } from '../lib/tracegrid/report-pdf';
 import { POST as verifyPost } from '../app/api/reports/verify/route';
 import { COMPOSE_SURFACE, composedDocument, composeSchema } from '../lib/tracegrid/report-compose';
 import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
@@ -805,4 +805,19 @@ test('the signing certificate script never pairs a new key with an earlier certi
     assert.equal(inside.status, 1);
     assert.match(inside.stderr, /must not be written inside the repository/);
   } finally { rmSync(taken, { recursive: true, force: true }); rmSync(fresh, { recursive: true, force: true }); }
+});
+
+test('a report TraceGrid generates carries its footer on every page, with the document ID and where to verify it', () => {
+  // Owner direction, 2026-10-15: "ensure that every page has the footer currently only found on the last page".
+  const article = '<article class="t0123abcd" lang="en" data-document="TG-AAAA-BBBB-CCCC" data-page-footer="PORT REPORTS • COMMANDER&#39;S EXECUTIVE BRIEF • 15 OCTOBER 2026" data-page-mark="TraceGrid Report Standard © 2026 TraceGrid · Proprietary presentation format">';
+  const footer = runningFooter(`<!doctype html><html><head></head><body>${article}<main></main></article></body></html>`);
+  assert.deepEqual(footer, { title: 'PORT REPORTS • COMMANDER\'S EXECUTIVE BRIEF • 15 OCTOBER 2026', mark: 'TraceGrid Report Standard © 2026 TraceGrid · Proprietary presentation format' });
+  const note = pageNote('information-domain', 'TG-AAAA-BBBB-CCCC', 'letter', footer);
+  assert.match(note, /@bottom-center\{content:"PORT REPORTS • COMMANDER'S EXECUTIVE BRIEF • 15 OCTOBER 2026" "\\A " "TraceGrid document TG-AAAA-BBBB-CCCC · Verify at tracegrid\.ai\/verify · TraceGrid Report Standard © 2026 TraceGrid · Proprietary presentation format";[^}]*white-space:pre-wrap/);
+  // Without a running footer the note is as before; a document its user composed never takes one; hostile text stays inside its string.
+  assert.equal(pageNote('information-domain', 'TG-AAAA-BBBB-CCCC'), pageNote('information-domain', 'TG-AAAA-BBBB-CCCC', 'letter', null));
+  assert.doesNotMatch(pageNote('writing-studio', 'TG-AAAA-BBBB-CCCC', 'letter', footer), /PORT REPORTS/);
+  assert.equal(runningFooter('<article data-page-footer="X" data-page-mark="Y">'), null, 'only the Report Standard article, with its document ID, carries one');
+  const hostile = pageNote('mission-report', 'TG-AAAA-BBBB-CCCC', 'letter', { title: '"};</style><script>alert(1)</script>', mark: 'x' });
+  assert.doesNotMatch(hostile, /<\/style><script>/);
 });

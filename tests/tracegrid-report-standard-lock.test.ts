@@ -14,17 +14,17 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/deliverables.ts': '3686112e1f614a8b018873e455f0572be9b9ccb7176d95dca5b5a64fe3abe306',
   'lib/tracegrid/deliverable-structure.ts': 'd3162ca3ad86d7ba2f265b59e53e30b8fe5523b8b6d9d29a5b1e45bcf15c24ff',
   'lib/tracegrid/deliverable-templates.ts': '7a594e1e45ab1e7e69d1d0e4b5804e6678d19bd47a5e9a387ca98defad73ad17',
-  'lib/tracegrid/deliverable-export.ts': 'd48de6b4d0b66f0522bfc32cf928e3fede4f3811072b20e3e232671f3307ee1a',
+  'lib/tracegrid/deliverable-export.ts': 'ffdbd3b65f0c577269140d34f4b6d7e391dae50d5ed75201c98ff17e21bb349f',
   'lib/tracegrid/report-logo.ts': 'a1ccbae25be61af05666c5568cde9c5d9b2df663aed71986776552d2915c80ef',
-  'lib/tracegrid/report-pdf.ts': 'd98a3d6f5d49d1b81a1294319cebba24afb9bc4eae604b3cf1bd8bca51163d8d',
+  'lib/tracegrid/report-pdf.ts': 'b7cd0750134db4e679ea6d372fe294e1ee08fc56ed79c8d22b7f8e1bd646da3b',
   'lib/tracegrid/pdf-protection.ts': '3594c68538c2698e5e26b59e9517e59ec9b4b870609de7ce7dcd2dba0b69055d',
   'lib/tracegrid/report-compose.ts': '5365dd48754de11138736512a7c48123535de99018c1e6be58158d002b202854',
   'lib/tracegrid/report-file.ts': '66a036d2f3cf4e3d2c9fdba3be2b9205e7caf9ad152a20cc18efe4e2094f69e4',
   'app/api/reports/document/route.ts': '6f4af71ee3c2098afe02c742c1438e1e6b73d6d9815c83fbcf5f22e6bb960378',
   'app/api/reports/pdf/route.ts': '0799585e3a1c54b3a1077ca9ea72c6002675b4104ad2b46ee5a78da919cc77e0',
   'components/tracegrid/ReportDocument.tsx': 'fe95c658546a6cbac939f5a227775f7072c23502418436b56765429d4613c5a9',
-  'tests/tracegrid-deliverables.test.ts': '88da45bbea6b06cf24d07197dafbb1b1f7572a22412bdd5e71f6603c113548f7',
-  'docs/governance/report-standard-lock.md': '542770248c33bd05d40dacf15394287de2a593fa7117d72d72033e70728b6a56',
+  'tests/tracegrid-deliverables.test.ts': '1245c4393afc9924dfe88e0a7d4ab57ba6c609477172c15f1a307bc246d547a0',
+  'docs/governance/report-standard-lock.md': 'f726a7104a8565edb49c77c48094d3bad6615da086469d7e3788b67765a72030',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
