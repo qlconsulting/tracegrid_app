@@ -1252,6 +1252,45 @@ test('a mission whose validation keeps a base read page completes with that evid
   assert(env.db.state.baseCalls!.some(call=>call.id===baseEvidence.invocationId&&call.missionId===id&&call.status==='succeeded'&&call.evidenceIds?.includes(baseEvidence.id)),'its succeeded base read recorded it');
 });
 
+test('the entities confirmed at intake are enriched once through the people/business base when execution starts, as validated base evidence; none confirmed, no call',async()=>{
+  // Owner direction, 2026-10-16: the mission subject is the Mission input; prefill quotes the targets from it; the analyst confirms one.
+  const enriched:unknown[]=[];
+  const entityBase:BaseReaders['entityBase']=async({confirmed})=>{enriched.push(confirmed);return confirmed.map(entity=>({applicable:true,attempted:true,kind:entity.kind,label:entity.label,record:{name:entity.label,domain:entity.reference.domain,industry:'Logistics'},sourceLinks:[`https://${entity.reference.domain}`],coveredMediums:['people-business-base (LeadOcean)'],notice:'LeadOcean enriched it (billed, after you committed).'}));};
+  const kept=(payload:{evidence:{id:string;text:string}[]})=>({passed:true,issues:[],findings:sourceFindings(payload).findings});
+  const env=environment({phase:(phase,payload)=>phase==='plan'?{tasks:[{agentId:'a3',toolId:env.db.state.tools[0].id,task:'Collect the scoped public report for source-backed assessment.',sources:['web']}],gaps:[],blockers:[]}:phase==='validate'?kept(payload):undefined});
+  enableCollector(env,'a3','Browser Collector');
+  const service=createInteractiveConductor({store:env.db.store,clients:env.clients,adapters:env.adapters,baseReaders:{entityBase}});
+  const confirmed={kind:'company' as const,label:'Acme Logistics',reference:{domain:'acme.example'}};
+  const mission:Mission={...localMission,searchTargets:[{kind:'organization',value:'Acme Logistics',confirmed},{kind:'place',value:'Aqaba'}]};
+  env.db.state.grants=[];
+  const id=(await env.db.store.conductorBegin(localCaller,randomUUID(),randomUUID(),localMissionInput(mission),mission)).record.run.id;
+  await env.store.conductorConfigure(localCaller,id,randomUUID(),0,{action:'choose-conductor',mode:'standard'},administrator);
+  let view=await service.view(localCaller,id);
+  for(let index=0;index<60&&['ready','plan-review'].includes(view.execution);index++){
+    if(view.execution==='plan-review'){const review=view.planReview!;await env.store.conductorAcceptPlan(localCaller,id,randomUUID(),review.revision,review.digest,administrator);view=await service.view(localCaller,id);}
+    else view=await service.advance(localCaller,id,randomUUID());
+  }
+  assert.equal(view.run.status,'completed',view.run.blockers.join(' '));
+  assert.deepEqual(enriched,[[confirmed]],'enriched exactly once, only the confirmed entity, after acceptance');
+  const call=env.db.state.baseCalls!.find(item=>item.missionId===id&&item.toolId==='base:leadocean');
+  assert(call&&call.status==='succeeded'&&call.agentId==='a1'&&call.slot==='mission:entity-base','one succeeded base call, recorded as the mission base');
+  const stored=env.db.state.conductorRuns!.find(item=>item.run.id===id)!;
+  const evidence=(stored.collection??[]).find(item=>item.id===call!.evidenceIds?.[0]);
+  assert(evidence,'its evidence was saved');
+  const data=evidence!.data as {status:string;brief:string;sourceLinks:string[]};
+  assert.equal(data.status,'unverified base context');assert.match(data.brief,/SYSTEM-PROVIDED BASE[\s\S]*Verify through: https:\/\/acme\.example/);
+  assert.equal(stored.workflow!.toolAttempts!['mission:entity-base']?.[0].agentId,'a1','the marker is saved so no later window repeats the billed call');
+  // No confirmed entity: the reader is never asked, no base call is recorded.
+  enriched.length=0;
+  const plainId=await beginLocal(env);let plain=await service.view(localCaller,plainId);
+  for(let index=0;index<60&&['ready','plan-review'].includes(plain.execution);index++){
+    if(plain.execution==='plan-review'){const review=plain.planReview!;await env.store.conductorAcceptPlan(localCaller,plainId,randomUUID(),review.revision,review.digest,administrator);plain=await service.view(localCaller,plainId);}
+    else plain=await service.advance(localCaller,plainId,randomUUID());
+  }
+  assert.equal(plain.run.status,'completed',plain.run.blockers.join(' '));
+  assert.deepEqual(enriched,[]);assert(!env.db.state.baseCalls!.some(item=>item.missionId===plainId&&item.toolId==='base:leadocean'));
+});
+
 test('a base read whose own save failed is saved with its step, and the mission completes with its evidence',async()=>{
   const page={url:'https://evidence.example.org/base',title:'Public research program',text:source.text};
   const publicPage:BaseReaders['publicPage']=async()=>({calls:[{provider:'notte',method:'POST',url:'https://api.notte.cc/search',status:200,collected:true,kept:{results:[page]},exhausted:false}],mcpToolIds:[],findings:true,exhausted:false,noFindings:false,followOn:true});

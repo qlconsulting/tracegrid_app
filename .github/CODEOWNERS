@@ -90,6 +90,7 @@
 /lib/tracegrid/intake/entity-resolution.ts @qlconsulting
 /lib/tracegrid/intake/entity-enrichment.ts @qlconsulting
 /lib/tracegrid/intake/entity-enrichment-live.ts @qlconsulting
+/lib/tracegrid/intake/mission-entity-resolution.ts @qlconsulting
 /app/api/intake/resolve-entity/route.ts @qlconsulting
 /lib/tracegrid/analyst/people-business/contract.ts @qlconsulting
 /lib/tracegrid/analyst/people-business/normalize.ts @qlconsulting

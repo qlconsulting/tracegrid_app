@@ -3,6 +3,7 @@ import type { BaseCall, Evidence } from '../runtime/contracts';
 import { digest } from '../runtime/validation';
 import type { InitialCall } from '../agents/public-page-initial';
 import type { SocialCrawlCall } from '../agents/signal-monitor-base';
+import { enrichmentBrief, type EntityEnrichment } from '../intake/entity-enrichment';
 import { collectionKey, type ConcurrentTask } from './collection-concurrency';
 import { SEARCH_AGAIN_DIRECTIVE } from './search-policy';
 
@@ -118,6 +119,20 @@ export function socialCrawlBaseCalls(running: BaseCall, calls: readonly SocialCr
 }
 
 /** Base reads that stopped with an error before their results came back: some calls may have been sent, so the outcome is uncertain. */
+/**
+ * The mission's start-of-execution enrichment (owner direction, 2026-10-16): each entity the analyst confirmed at intake is
+ * enriched once, billed, through the system-embedded people/business base, and becomes base evidence that goes through
+ * validation like any other — context until it clears, never asserted. A failed or empty pull is a failed call with its
+ * reason, so the people/company category is handed back to the agents and nothing is repeated.
+ */
+export function entityBaseCalls(running: BaseCall, enrichments: readonly EntityEnrichment[]) {
+  const at = new Date().toISOString();
+  const results = enrichments.map(item => item.record
+    ? finished(running, 'leadocean', 'enrich', { collected: true, kept: { provider: 'leadocean', kind: item.kind, label: item.label, status: 'unverified base context', record: item.record, sourceLinks: item.sourceLinks, coveredMediums: item.coveredMediums, brief: enrichmentBrief(item) }, error: null }, at)
+    : finished(running, 'leadocean', 'enrich', { collected: false, kept: null, error: item.failure ?? { code: 'unavailable', message: item.notice } }, at));
+  return { calls: results.map(item => item.call), evidence: results.flatMap(item => item.evidence ? [item.evidence] : []) };
+}
+
 export function interruptedBaseCalls(running: BaseCall) {
   const call: BaseCall = { ...running, finishedAt: new Date().toISOString(), status: 'indeterminate', error: { code: 'provider_error', message: 'The base reads stopped before their results were saved. Their outcome is not confirmed, and they are not repeated.' } };
   return { calls: [call], evidence: [] as Evidence[] };
