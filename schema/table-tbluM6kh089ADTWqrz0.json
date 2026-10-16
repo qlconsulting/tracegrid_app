@@ -459,8 +459,22 @@
         "Strategy-Policy",
         "Intelligence product",
         "Oversight report",
-        "Foreign-policy document or statement"
+        "Foreign-policy document or statement",
+        "None of the available categories fits — the evidence is a government news/communiqué item (a forum opening), which contains no substantive content supporting Law, Doctrine, Strategy-Policy, Intelligence product, Oversight report, or Foreign-policy document or statement.",
+        "None of the available categories fits"
       ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldOwhR1VxcwkHRqSch",
+      "name": "Text archive path",
+      "dbFieldName": "Text_archive_path",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

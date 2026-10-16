@@ -241,6 +241,52 @@
       "isLookup": null,
       "isComputed": true,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldyVJV55S8CxOv5VfJ",
+      "name": "Metadata pending count",
+      "dbFieldName": "Metadata_pending_count",
+      "type": "conditionalRollup",
+      "description": null,
+      "options": {
+        "expression": "sum({values})",
+        "timeZone": "America/Los_Angeles",
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        },
+        "foreignTableId": "tbluM6kh089ADTWqrz0",
+        "lookupFieldId": "fldrgyWJN565hJJ1OhC",
+        "filter": {
+          "conjunction": "and",
+          "filterSet": [
+            {
+              "fieldId": "fldl5exYMfLUK1Utk97",
+              "operator": "is",
+              "value": {
+                "type": "field",
+                "fieldId": "fldKyHDstxOJfTvTclS"
+              }
+            }
+          ]
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldClfFkyrYGAWRTqSL",
+      "name": "Original text archive",
+      "dbFieldName": "Original_text_archive",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
     }
   ]
 }
