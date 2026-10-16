@@ -16,7 +16,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/deliverable-templates.ts': '7a594e1e45ab1e7e69d1d0e4b5804e6678d19bd47a5e9a387ca98defad73ad17',
   'lib/tracegrid/deliverable-export.ts': 'ffdbd3b65f0c577269140d34f4b6d7e391dae50d5ed75201c98ff17e21bb349f',
   'lib/tracegrid/report-logo.ts': 'a1ccbae25be61af05666c5568cde9c5d9b2df663aed71986776552d2915c80ef',
-  'lib/tracegrid/report-pdf.ts': 'b7cd0750134db4e679ea6d372fe294e1ee08fc56ed79c8d22b7f8e1bd646da3b',
+  'lib/tracegrid/report-pdf.ts': '23320087dcdd6871a2215484700364add200f8acab228dc342746d67f22a1287',
   'lib/tracegrid/pdf-protection.ts': '3594c68538c2698e5e26b59e9517e59ec9b4b870609de7ce7dcd2dba0b69055d',
   'lib/tracegrid/report-compose.ts': '5365dd48754de11138736512a7c48123535de99018c1e6be58158d002b202854',
   'lib/tracegrid/report-file.ts': '66a036d2f3cf4e3d2c9fdba3be2b9205e7caf9ad152a20cc18efe4e2094f69e4',
@@ -24,7 +24,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'app/api/reports/pdf/route.ts': '0799585e3a1c54b3a1077ca9ea72c6002675b4104ad2b46ee5a78da919cc77e0',
   'components/tracegrid/ReportDocument.tsx': 'fe95c658546a6cbac939f5a227775f7072c23502418436b56765429d4613c5a9',
   'tests/tracegrid-deliverables.test.ts': '1245c4393afc9924dfe88e0a7d4ab57ba6c609477172c15f1a307bc246d547a0',
-  'docs/governance/report-standard-lock.md': 'f726a7104a8565edb49c77c48094d3bad6615da086469d7e3788b67765a72030',
+  'docs/governance/report-standard-lock.md': 'c6295bf842858ab7c7118e6781076c5106b9f09a346ca2169bc83658c8c5b2aa',
 };
 
 const read = (path: string) => readFileSync(join(REPO_ROOT, path), 'utf8');
@@ -62,6 +62,7 @@ test('every report surface uses the standard and the guidance stays wired', () =
   assert.match(read('components/tracegrid/GeneratedBriefing.tsx'), /<ReportDocument source=\{\{ workspace: true \}\}/);
   assert.match(read('app/(analyst)/analyst/information-domain/InformationDomain.tsx'), /<ReportDocument source=\{\{ pdf: result\.report \}\}/);
   assert.match(read('app/(analyst)/analyst/entity-search/EntitySearch.tsx'), /<ReportDocument source=\{\{ pdf: result\.report \}\}/);
+  assert.match(read('app/(analyst)/analyst/social-research/SocialResearch.tsx'), /<ReportDocument source=\{\{ pdf: result\.report \}\}/);
   for (const path of ['lib/tracegrid/conductor/qa-handoff.ts', 'lib/tracegrid/conductor/service.ts']) assert.match(read(path), /^import '\.\.\/deliverable-templates';$/m, path);
   assert.match(read('lib/tracegrid/intelligence-execution.ts'), /^import '\.\/deliverable-templates';$/m);
   assert.match(read('lib/tracegrid/intake/axiom.ts'), /reportStructure:deliverableIntent\(mission\.expectedDeliverable,/);
@@ -114,6 +115,9 @@ test('every TraceGrid document is issued on the server as a protected PDF', () =
   assert.match(read('app/api/analyst/information-domain/route.ts'), /analyzeInformationDomain\(input, \{ emit, signal, issuedBy: actor\.subject \}\)\.then\(outcomeOf\)/);
   // Entity Search streams its outcome only, the same server-issued way.
   assert.match(read('app/api/analyst/entity-search/route.ts'), /analyzeEntitySearch\(input, \{ emit, signal, issuedBy: actor\.subject \}\)\.then\(outcomeOf\)/);
+  // Social Research streams its outcome only, the same server-issued way, under a surface of its own.
+  assert.match(read('app/api/analyst/social-research/route.ts'), /analyzeSocialResearch\(input, \{ emit, signal, issuedBy: actor\.subject \}\)\.then\(outcomeOf\)/);
+  assert.match(read('lib/tracegrid/analyst/social-research/service.ts'), /issueReportPdf\(document, SOCIAL_RESEARCH_SURFACE, \{ signal \}\)/);
 
   // No browser print path remains, and anyone can verify a document.
   assert.equal(existsSync(join(REPO_ROOT, 'lib/tracegrid/print-pdf.ts')), false);

@@ -14,12 +14,12 @@ import { loadReportSigner, PdfProtectionError, protectPdf, sha256Hex, signerFrom
  * the file leaves the server. No report markup reaches the browser: the PDF is both the preview and the download.
  */
 
-export const REPORT_SURFACES = ['mission-report', 'workspace-briefing', 'information-domain', 'entity-search', 'intelligence-information-report', 'grid-media-review', 'writing-studio'] as const;
+export const REPORT_SURFACES = ['mission-report', 'workspace-briefing', 'information-domain', 'entity-search', 'social-research', 'intelligence-information-report', 'grid-media-review', 'writing-studio'] as const;
 export type ReportSurface = typeof REPORT_SURFACES[number];
 /** Documents TraceGrid issues from content its user composed; TraceGrid generates the others. */
 export const USER_WRITTEN_SURFACES: readonly ReportSurface[] = ['intelligence-information-report', 'grid-media-review', 'writing-studio'];
 export const SURFACE_LABELS: Record<ReportSurface, string> = {
-  'mission-report': 'Mission report', 'workspace-briefing': 'Workspace report', 'information-domain': 'Information Domain Analysis', 'entity-search': 'Entity Search',
+  'mission-report': 'Mission report', 'workspace-briefing': 'Workspace report', 'information-domain': 'Information Domain Analysis', 'entity-search': 'Entity Search', 'social-research': 'Social Research',
   'intelligence-information-report': 'Intelligence Information Report', 'grid-media-review': 'Grid media review', 'writing-studio': 'Writing Studio document',
 };
 /**
