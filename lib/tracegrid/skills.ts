@@ -5,10 +5,32 @@ import socialResearchSkills from './social-research-skills.json';
 
 export const builtInSkillIds = ['notte', 'refract', 'human-touch', 'clientflow', 'noah-kagan', 'tiktok-creator-research', 'tiktok-transcript-content-brief', 'meta-ad-library-monitoring', 'instagram-reels-research', 'trend-discovery', 'ad-library-teardown', 'competitor-social-research', 'transcript-intelligence', 'comment-mining', 'social-listening-brief', 'audience-research', 'creator-profile-teardown', 'product-demand-research', 'content-repurposing', 'influencer-prospecting'] as const;
 export type BuiltInSkillId = typeof builtInSkillIds[number];
-export const requiredBuiltInSkillIds: readonly BuiltInSkillId[] = ['refract'];
-/** Required guidance applies to every agent, including legacy and empty overrides. */
-export function withRequiredSkills(ids: readonly BuiltInSkillId[] = []): BuiltInSkillId[] {
-  return [...new Set([...requiredBuiltInSkillIds, ...ids])];
+/** The governing skills that shape an agent's reasoning and prose. Collection agents never receive them. */
+export const governanceSkillIds: readonly BuiltInSkillId[] = ['refract', 'human-touch'];
+const governanceSkillSet = new Set<string>(governanceSkillIds);
+/**
+ * Collection agents gather raw evidence — they search, scrape, or extract — so they receive no governing
+ * skills: Refract would diversify collection and Human Touch would rewrite exact evidence. The set is the
+ * Mission Conductor's own collector roster — Browser Collector (a3), Signal Monitor (a4), Entity Discovery
+ * (a5), Entity Research (a7) — plus Artifact Extraction (a8), which faithfully pulls quotes, images and
+ * code from already-collected sources.
+ */
+export const collectionAgentIds: readonly string[] = ['a3', 'a4', 'a5', 'a7', 'a8'];
+/** The Mission Conductor interacts with users and authors/edits reports; it never collects. */
+export const conductorAgentId = 'a1';
+export function isCollectionAgent(agentId: string): boolean {
+  return collectionAgentIds.includes(agentId);
+}
+/** Governing skills forced on an agent: none for collectors, both for the Conductor, Refract for every other agent. */
+export function requiredBuiltInSkillIdsFor(agentId: string): readonly BuiltInSkillId[] {
+  if (isCollectionAgent(agentId)) return [];
+  if (agentId === conductorAgentId) return [...governanceSkillIds];
+  return ['refract'];
+}
+/** Apply an agent's governing-skill policy to a selection: add its required floor, and strip governing skills from collectors. */
+export function withRequiredSkills(agentId: string, ids: readonly BuiltInSkillId[] = []): BuiltInSkillId[] {
+  if (isCollectionAgent(agentId)) return [...new Set(ids)].filter(id => !governanceSkillSet.has(id));
+  return [...new Set([...requiredBuiltInSkillIdsFor(agentId), ...ids])];
 }
 export type BuiltInSkill = { id: BuiltInSkillId; name: string; description: string; bestFor: string; source: string; version: string; instructions: string };
 export const BUILT_IN_SKILLS: BuiltInSkill[] = [
@@ -82,13 +104,13 @@ export function intakeSkillIds(agentId: string, mission?: SkillScope): BuiltInSk
 export function selectedSkillIds(agentId: string, configuration: Record<string, unknown>, mission?: SkillScope): BuiltInSkillId[] {
   const override = mission?.skillAssignments?.find(item => item.agentId === agentId);
   const saved = agentSkillsSchema.safeParse(configuration.skills);
-  const ordinary = [...new Set([...withRequiredSkills(override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : [])), ...intakeSkillIds(agentId, mission)])];
-  return commandAgentSkillIds(agentId, withRequiredSkills(builtInSkillIds), ordinary);
+  const ordinary = [...new Set([...withRequiredSkills(agentId, override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : [])), ...intakeSkillIds(agentId, mission)])];
+  return commandAgentSkillIds(agentId, [...builtInSkillIds], ordinary);
 }
 export function resolveAgentConfiguration(agentId: string, configuration: Record<string, unknown>, mission?: SkillScope): Record<string, unknown> {
   const override = mission?.skillAssignments?.find(item => item.agentId === agentId);
   const saved = agentSkillsSchema.safeParse(configuration.skills);
-  const stored = withRequiredSkills(override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : []));
+  const stored = withRequiredSkills(agentId, override?.skillIds ?? (saved.success ? saved.data.builtinSkillIds ?? [] : []));
   const selected = selectedSkillIds(agentId, configuration, mission);
   const { resolvedSkills: _untrusted, ...rest } = configuration;
   const custom = agentSkillsSchema.safeParse(configuration.skills);
