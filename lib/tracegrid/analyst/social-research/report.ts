@@ -2,7 +2,8 @@ import 'server-only';
 import { renderWorkspaceBriefing, type RenderedReport, type ReportSource } from '@/lib/tracegrid/deliverable-export';
 import { validateFormattedReport, type ExpectedDeliverable, type FormattedReport, type ReportVisual } from '@/lib/tracegrid/deliverables';
 import { CITE, ORIGIN_LABEL, evidenceCorpus, type Brief, type BriefClaim, type BriefEvidence } from './brief';
-import { DEPTH_LABELS, platformName, researchSubject, type SocialResearchRequest } from './contract';
+import { ANALYST_IDS, ANALYST_NAMES, ANALYST_SECTION, DEPTH_LABELS, platformName, researchSubject, type SocialResearchRequest } from './contract';
+import type { AnalystReport, Standing } from './analysts';
 
 /*
  * The audited research in the TraceGrid Report Standard (owner direction, 2026-10-16: "The output from Local Try should be
@@ -94,9 +95,25 @@ export type ReportInput = {
   collected: readonly BriefEvidence[];
   /** Why the research lane came up short, when it did; printed in Context and Method, never invented. */
   researchGap?: string;
+  /** The analytic agents' assessments, each run over the kept evidence once collection was complete. */
+  analyses?: readonly AnalystReport[];
+  /** Why the Conductor's own decision on the analytic agents did not run, when it did not. */
+  analystNote?: string;
   /** Whether media the Artifact Extraction agent pulled is shown (images) and listed (video, audio). */
   includeMedia?: boolean;
 };
+
+/** The Method line on the analytic agents: which ran once collection was complete, which were not needed. */
+function analysisLine(analyses: readonly AnalystReport[], note?: string) {
+  const ran = analyses.filter(report => report.ran), notRun = ANALYST_IDS.filter(id => !analyses.some(report => report.agent === id));
+  const parts = [
+    ran.length ? `after every collection was complete the Mission Conductor activated ${ran.map(report => `${ANALYST_NAMES[report.agent]} (${report.findings.length} ${report.findings.length === 1 ? 'finding' : 'findings'} kept)`).join(', ')}` : 'after every collection was complete no analytic agent was activated',
+    notRun.length ? `${notRun.map(id => ANALYST_NAMES[id]).join(', ')} ${notRun.length === 1 ? 'was' : 'were'} not needed for this evidence` : '',
+    'the analytic agents do not search; each reads the kept sources and a finding stands only where it cites them',
+    note ? plain(note).replace(/\.$/, '') : '',
+  ].filter(Boolean);
+  return `- Analysis: ${parts.join('; ')}.`;
+}
 
 export function socialResearchReport(input: ReportInput): Built {
   const { request, brief } = input;
@@ -169,6 +186,15 @@ export function socialResearchReport(input: ReportInput): Built {
       evidenceIds: research.slice(0, 200),
     });
   }
+  // Analytic agents, after every collection: each finding cites the kept sources it rests on; standing is the agent's.
+  const STANDING: Record<Standing, string> = { supported: '', inferred: ' (inferred)', unverified: ' (unverified)' };
+  for (const assessment of input.analyses ?? []) {
+    if (!assessment.findings.length) continue;
+    const name = ANALYST_NAMES[assessment.agent];
+    const lines = assessment.findings.map(finding => `- ${plain(finding.text)}${STANDING[finding.standing]}${cites(finding.evidenceIds)}`);
+    if (assessment.caveats.length) lines.push(`What the sources cannot settle: ${assessment.caveats.map(plain).join(' ')}`);
+    sections.push({ title: `${ANALYST_SECTION[assessment.agent]} (${name})`, content: lines.join('\n'), evidenceIds: [...new Set(assessment.findings.flatMap(finding => finding.evidenceIds))].slice(0, 200) });
+  }
   const open = [...brief.gaps.map(gap => `- ${plain(gap)}`), ...claims.filter(claim => claim.status !== 'supported').slice(0, 8).map(claim => `- Confirm or refute: ${plain(uncite(claim.text))}${cites(claim.evidenceIds)}`)];
   if (open.length) sections.push({ title: 'Open questions', content: open.join('\n'), evidenceIds: (claims.filter(claim => claim.status !== 'supported').flatMap(claim => claim.evidenceIds).length ? [...new Set(claims.filter(claim => claim.status !== 'supported').flatMap(claim => claim.evidenceIds))] : research.length ? research : all).slice(0, 200) });
   sections.push({
@@ -179,6 +205,7 @@ export function socialResearchReport(input: ReportInput): Built {
       ...(request.depth === 'deep' && brief.followUps.length ? [`- Follow-up searches: ${brief.followUps.map(query => `“${plain(query)}”`).join('; ')}.`] : []),
       ...(request.depth === 'deep' && brief.creativeStatus === 'unavailable' ? ['- The creative pass did not finish; the brief is complete without it.'] : []),
       '- Review: the Mission Conductor audited each agent\'s batch as it arrived and the research brief when it was ready, kept what bears on the inquiry and left out irrelevant or unsupported material; the working report was updated after each audit.',
+      analysisLine(input.analyses ?? [], input.analystNote),
       '- Reading: sources are read as the excerpts the research collected, not in full. Reach and engagement figures are source-reported; missing metrics are not estimated, and followers are not treated as views.',
       ...(brief.quality.mode ? [`- Research mode: ${plain(brief.quality.mode)}.`.replace(/\.\.$/, '.')] : []),
     ].join('\n'),

@@ -4,9 +4,10 @@ import { printDocument } from '@/lib/tracegrid/deliverable-export';
 import { issueReportPdf, pdfBase64, reportIssuingProblem, type IssuedReport, type ReportDocumentInput, type ReportSurface } from '@/lib/tracegrid/report-pdf';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
 import { readBrief, sameAddress, type Brief, type BriefEvidence } from './brief';
+import { ANALYST_MS, SELECT_MS, runAnalysts, type AnalystReport } from './analysts';
 import { AGENT_NAMES, AGENT_ORIGIN, collectAgents, extractMedia, numbered, readCollectedPage, type AgentBatch, type Dependencies as CollectorDependencies } from './collectors';
 import { AUDIT_MS, BATCH_AUDIT_MS, auditBrief, auditEvidence, type AuditOutcome } from './conductor';
-import { POLL_MS, RESEARCH_GRACE_MS, RESEARCH_WAIT_MS, RUN_CEILING_MS, platformName, researchQuery, researchSubject, type IssuedFile, type Lane, type LaneCounts, type ProgressEvent, type ProgressStage, type RunSummary, type SocialResearchOutcome, type SocialResearchRequest } from './contract';
+import { ANALYST_NAMES, POLL_MS, RESEARCH_GRACE_MS, RESEARCH_WAIT_MS, RUN_CEILING_MS, platformName, researchQuery, researchSubject, type IssuedFile, type Lane, type LaneCounts, type ProgressEvent, type ProgressStage, type RunSummary, type SocialResearchOutcome, type SocialResearchRequest } from './contract';
 import { socialResearchDeck } from './deck';
 import { createResearchJob, localTryKey, waitForResearch, type ResearchJob, type WaitOptions } from './localtry';
 import { appModelCredentials, loadAppModel, type AppModel } from './model';
@@ -55,6 +56,7 @@ type Dependencies = {
   audit?: typeof auditBrief;
   auditEvidence?: typeof auditEvidence;
   collect?: typeof collectAgents;
+  analysts?: typeof runAnalysts;
   media?: typeof extractMedia;
   readPage?: typeof readCollectedPage;
   collectors?: CollectorDependencies;
@@ -203,10 +205,27 @@ export async function runSocialResearch(request: SocialResearchRequest, options:
   const briefAddresses = new Set(brief.evidence.map(item => sameAddress(item.url)));
   const collected = working.filter(item => !briefAddresses.has(sameAddress(item.url)));
 
-  // 4. The final composition and the issued documents.
+  // 4. Every collection is complete: the Conductor activates the analytic agents the evidence needs, and they read it.
+  const corpus = [...brief.evidence, ...collected];
+  let analyses: AnalystReport[] = [];
+  let analystNote: string | undefined;
+  if (corpus.length) {
+    emit('analyzing', 'conductor', 'The Mission Conductor is deciding which analytic agents the kept evidence needs');
+    const analysis = await (deps.analysts ?? runAnalysts)({
+      request, evidence: corpus, brief, model, signal: options.signal, deadline: now() + ANALYST_MS + SELECT_MS + 10_000, now,
+      onSelected: selection => emit('analyzing', 'analysis', selection.selected.length ? `Activated: ${selection.selected.map(id => ANALYST_NAMES[id]).join(', ')}; reading the kept sources` : 'No analytic agent was needed for this evidence'),
+    });
+    analyses = analysis.reports;
+    analystNote = analysis.selection.note;
+    notices.push(...analysis.reports.flatMap(report => report.note ? [report.note] : []));
+    if (analystNote) notices.push(analystNote);
+    for (const report of analysis.reports) emit('drafting', 'analysis', `${ANALYST_NAMES[report.agent]}: ${report.findings.length} ${report.findings.length === 1 ? 'finding' : 'findings'} kept`);
+  }
+
+  // 5. The final composition and the issued documents.
   emit('issuing', 'run', 'Composing the report in the TraceGrid Report Standard and issuing it');
   const generatedAt = new Date(now()).toISOString();
-  const built = socialResearchReport({ request, brief, collected, researchGap, includeMedia: request.includeMedia });
+  const built = socialResearchReport({ request, brief, collected, researchGap, includeMedia: request.includeMedia, analyses, analystNote });
   const rendered = renderSocialResearchReport(built, generatedAt);
   const input: ReportDocumentInput = { document: printDocument(rendered), filename: rendered.filename, documentId: rendered.documentId, title: rendered.title, subject: DELIVERABLE_NAME, issuedBy: options.issuedBy };
   const report = await (deps.issue ?? ((document, signal) => issueReportPdf(document, SOCIAL_RESEARCH_SURFACE, { signal })))(input, options.signal);
@@ -224,7 +243,7 @@ export async function runSocialResearch(request: SocialResearchRequest, options:
   const sources = brief.evidence.length + collected.length;
   return {
     report, ...(deck ? { deck } : {}), notices: [...new Set(notices)],
-    summary: { mode: request.mode, platform: request.platform, depth: request.depth, sources, supplemental: collected.length, claims: brief.claims.length, durationMs: Math.max(0, now() - Math.min(started, checkpoint.submittedAt)), lanes, researchCompleted },
+    summary: { mode: request.mode, platform: request.platform, depth: request.depth, sources, supplemental: collected.length, claims: brief.claims.length, durationMs: Math.max(0, now() - Math.min(started, checkpoint.submittedAt)), lanes, researchCompleted, analysts: analyses.map(report => ({ agent: report.agent, name: ANALYST_NAMES[report.agent], findings: report.findings.length })) },
   };
 }
 
