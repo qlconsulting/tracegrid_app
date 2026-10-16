@@ -114,7 +114,7 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // did not return the page ("only for this type of inquiry we can lean back to social creators"). The supplemental reads
           // go through the agents' own Scrape Creators clients and nothing else.
           const supplementalPosts = source === 'lib/tracegrid/analyst/social-research/supplement.ts' && ['@/lib/tracegrid/agents/scrape-creators-search', '@/lib/tracegrid/agents/scrape-creators-operations'].includes(specifier);
-          // Owner approval, 2026-10-16 ("Proceed with the carve-out"): the encoded Contextual Intelligence Layer. Entity Search's
+          // Owner approval, 2026-10-16 ("Proceed with the carve-out"): the system-embedded people/business API. Entity Search's
           // run enriches the entity the analyst confirmed at intake as its first step, through the start-of-execution
           // enrichment boundary only — never the people/business (LeadOcean) client itself. The record is unverified context
           // the investigator verifies through its source links; the base is a floor, and every other medium stays the run's.

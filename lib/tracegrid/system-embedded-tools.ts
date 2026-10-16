@@ -1,11 +1,11 @@
 import type { AbstractMcpCategory } from './gridlock/categories';
 
 /*
- * System-embedded tools: work now executed by an encoded native API (the Contextual Intelligence Layer), so the Mission
- * Tool Map does not offer these tools to mission agents. GRIDLOCK still ROUTES to the need — the category remains a valid
- * routing target — but the system, not an agent, fulfils it, and agents enrich from every other medium (see
- * docs/governance/agent-specialization and the encoded-CIL spec). This mirrors `providerAccountTool`: a small, explicit
- * classifier the catalog build consults.
+ * System-embedded tools: work now executed by a system-embedded native API, so the Mission Tool Map does not offer these
+ * tools to mission agents. GRIDLOCK still ROUTES to the need — the category remains a valid routing target — but the
+ * system, not an agent, fulfils it, and agents enrich from every other medium (see docs/governance/agent-specialization
+ * and the system-embedded API spec). This is distinct from the Contextual Intelligence Layer, which is the tailored
+ * Teable base. This mirrors `providerAccountTool`: a small, explicit classifier the catalog build consults.
  *
  * Pure and import-light (only a type import, erased at build) so the classification is unit-testable on its own.
  */

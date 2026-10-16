@@ -563,7 +563,7 @@ test('Entity Search: a subject declared public with no public role on the record
 }));
 
 test('Entity Search: the entity confirmed at intake is enriched once at the start of execution as labelled context the investigator verifies, and nothing changes without one', () => withAnalysisModel(async () => {
-  // Owner approval, 2026-10-16 (the encoded Contextual Intelligence Layer carve-out).
+  // Owner approval, 2026-10-16 (the system-embedded people/business API carve-out).
   const enriched: unknown[] = [], contents: Record<string, unknown>[] = [];
   const options = esRun('none', []);
   const inner = globalThis.fetch;

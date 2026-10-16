@@ -2,8 +2,9 @@
  * Start-of-execution enrichment: the heavy pull. Given the entity the user CONFIRMED at intake
  * (`resolvedEntity`, carrying only the base's reference), it runs the billed LeadOcean enrich as
  * the first execution step — after the user committed, never at intake — and hands the result to
- * the agents as CONTEXT, not evidence. Every guardrail of the encoded Contextual Intelligence
- * Layer is in the mechanism, not just the prose:
+ * the agents as CONTEXT, not evidence. (This is a system-embedded API, distinct from the Contextual
+ * Intelligence Layer, which is the tailored Teable base.) Every guardrail of the system-embedded
+ * API program is in the mechanism, not just the prose:
  *   - base, not ceiling: the agents must still enrich from every OTHER medium (the brief says so);
  *   - no duplication: `coveredMediums` names the one medium the system covered successfully, so the
  *     agents are relieved of re-collecting it — and ONLY that one (a failed or empty pull covers nothing);
@@ -123,7 +124,7 @@ const line = (name: string, value: unknown): string => (trimmed(value) ? `${name
  * and that every other medium is still theirs. Pure text; nothing here reaches a prompt unlabelled.
  */
 export function enrichmentBrief(enrichment: EntityEnrichment): string {
-  const head = 'SYSTEM-PROVIDED BASE (encoded Contextual Intelligence Layer)';
+  const head = 'SYSTEM-PROVIDED BASE (system-embedded people/business API)';
   if (!enrichment.applicable || !enrichment.record) {
     return [head, enrichment.notice, 'Covered mediums: none. Resolve and enrich the subject from the available mediums yourself.'].join('\n');
   }
