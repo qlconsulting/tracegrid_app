@@ -265,14 +265,14 @@ test('the audited research becomes a TraceGrid Report Standard report whose ever
   assert.deepEqual(built.report.sections.map(section => section.title), ['Context', 'Key findings', 'Analysis', 'Web reporting and social signals', 'Creative development', 'Open questions', 'Method and coverage']);
   // Analytic agents' assessments sit after the collection, each finding cited; an agent with no finding adds no section; Method says who ran.
   const assessed = socialResearchReport({ request, brief, collected, analyses: [
-    { agent: 'a12', ran: true, findings: [{ text: 'Reaction in the sample is drivers at the gate, not the wider public.', evidenceIds: ['P1'], standing: 'inferred' }], caveats: ['The sample is one subreddit.'] },
+    { agent: 'a10', ran: true, findings: [{ text: 'The outlet reports the dispute as about pay; no technical capability is claimed.', evidenceIds: ['W1'], standing: 'supported' }], caveats: ['No source documents a tested capability.'] },
     { agent: 'a9', ran: true, findings: [], caveats: [] },
   ] });
-  assert.deepEqual(assessed.report.sections.map(section => section.title), ['Context', 'Key findings', 'Analysis', 'Web reporting and social signals', 'Creative development', 'Sentiment assessment (Sentiment Analysis)', 'Open questions', 'Method and coverage']);
-  assert.match(assessed.report.sections[5].content, /^- Reaction in the sample is drivers at the gate, not the wider public\. \(inferred\) \[P1\]\nWhat the sources cannot settle: The sample is one subreddit\.$/);
-  assert.deepEqual(assessed.report.sections[5].evidenceIds, ['P1']);
-  assert.match(assessed.report.sections[7].content, /- Analysis: after every collection was complete the Mission Conductor activated Sentiment Analysis \(1 finding kept\), Local Reasoning \(0 findings kept\); Technical Analysis was not needed for this evidence; the analytic agents do not search/);
-  assert.match(built.report.sections[6].content, /- Analysis: after every collection was complete no analytic agent was activated; Local Reasoning, Technical Analysis, Sentiment Analysis were not needed/);
+  assert.deepEqual(assessed.report.sections.map(section => section.title), ['Context', 'Key findings', 'Analysis', 'Web reporting and social signals', 'Creative development', 'Technical assessment (Technical Analysis)', 'Open questions', 'Method and coverage']);
+  assert.match(assessed.report.sections[5].content, /^- The outlet reports the dispute as about pay; no technical capability is claimed\. \[W1\]\nWhat the sources cannot settle: No source documents a tested capability\.$/);
+  assert.deepEqual(assessed.report.sections[5].evidenceIds, ['W1']);
+  assert.match(assessed.report.sections[7].content, /- Analysis: after every collection was complete the Mission Conductor activated Technical Analysis \(1 finding kept\), Local Reasoning \(0 findings kept\); the analytic agents do not search/);
+  assert.match(built.report.sections[6].content, /- Analysis: after every collection was complete no analytic agent was activated; Local Reasoning, Technical Analysis were not needed/);
   assert.deepEqual([built.report.deliverableName, built.report.title, built.report.confidence?.level], ['Social Research Brief', 'port strike', 'Moderate']);
   assert(built.report.sections.every(section => section.evidenceIds.length > 0 && section.evidenceIds.every(id => /^(?:S[1-3]|W1|P1)$/.test(id))));
   const agentsSection = built.report.sections[3];
@@ -341,8 +341,8 @@ test('a run starts the research, audits each agent batch as it lands while the r
     audit: (async (run: { brief: unknown }) => { order.push('audit:brief'); return { brief: checkBrief(run.brief as never).brief, ran: false, removed: { evidence: 0, claims: 0, findings: 0, creative: 0, quotes: 0, serviceText: 0 }, lowered: 0, notes: ['brief note'] }; }) as never,
     analysts: (async (run: { evidence: BriefEvidence[]; onSelected?: (selection: unknown) => void }) => {
       order.push(`analysts:${run.evidence.map(item => item.id).join(',')}`);
-      run.onSelected?.({ selected: ['a12'], reasons: {}, ran: true });
-      return { selection: { selected: ['a12'], reasons: {}, ran: true }, reports: [{ agent: 'a12', ran: true, findings: [{ text: 'Reaction comes from drivers at the gate.', evidenceIds: ['P1'], standing: 'inferred' }], caveats: [] }] };
+      run.onSelected?.({ selected: ['a9'], reasons: {}, ran: true });
+      return { selection: { selected: ['a9'], reasons: {}, ran: true }, reports: [{ agent: 'a9', ran: true, findings: [{ text: 'The dispute is read through Dutch port labour relations.', evidenceIds: ['P1'], standing: 'inferred' }], caveats: [] }] };
     }) as never,
     issue: async () => { order.push('issue'); return issuedPdf('report'); },
     issueDeck: async () => { order.push('deck'); return issuedPdf('deck'); },
@@ -362,7 +362,7 @@ test('a run starts the research, audits each agent batch as it lands while the r
   const second = await runSocialResearch(request, { signal: AbortSignal.timeout(5_000), issuedBy: 'acct', deps, emit: event => events.push(`${event.lane}:${event.stage}`), checkpoint: first.pending, waitUntil: Date.now() + 60_000 });
   assert(!('pending' in second));
   assert.deepEqual(order, ['wait', 'audit:brief', 'analysts:S1,S2,S3,P1,W1', 'issue', 'deck'], 'no second collection, no second job; the analytic agents run only once every collection, the brief included, is complete and audited');
-  assert.deepEqual(second.summary.analysts, [{ agent: 'a12', name: 'Sentiment Analysis', findings: 1 }]);
+  assert.deepEqual(second.summary.analysts, [{ agent: 'a9', name: 'Local Reasoning', findings: 1 }]);
   assert(events.includes('analysis:analyzing') && events.indexOf('analysis:analyzing') > events.lastIndexOf('conductor:auditing'));
   assert.equal(created, 1);
   assert.deepEqual(second.summary.lanes, { research: 3, records: 0, browser: 1, signals: 2, media: 1 });
@@ -460,9 +460,9 @@ test('analytic agents: the Conductor decides who is needed, each reads only the 
   const tools: string[] = [];
   const call = (async (_model: unknown, input: { tool: string; system: string; content: { evidence: { id: string }[] } }) => {
     tools.push(input.tool);
-    if (input.tool === 'record_analysis_plan') return { agents: [{ id: 'A12', needed: true, reason: 'public reaction in the sample' }, { id: 'a9', needed: false, reason: 'no locality' }, { id: 'a10', needed: false }] };
+    if (input.tool === 'record_analysis_plan') return { agents: [{ id: 'A10', needed: true, reason: 'capability claims in the sources' }, { id: 'a9', needed: false, reason: 'no locality' }, { id: 'a12', needed: true, reason: 'not on the roster for this feature' }] };
     assert.deepEqual(input.content.evidence.map(item => item.id), ['P1', 'P2', 'P3', 'W1'], 'the agent reads only the kept sources');
-    assert.match(input.system, /You are Sentiment Analysis \(a12\)/);
+    assert.match(input.system, /You are Technical Analysis \(a10\)/);
     return { findings: [
       { text: 'Reaction in the sample is drivers at the gate [P1] [P2].', evidenceIds: [], standing: 'inferred' },
       { text: 'The port authority has lost public support.', evidenceIds: ['Z9'], standing: 'supported' },
@@ -470,21 +470,21 @@ test('analytic agents: the Conductor decides who is needed, each reads only the 
     ], caveats: ['Three posts from one subreddit.'] };
   }) as never;
   const ran = await runAnalysts({ ...common, call });
-  assert.deepEqual([ran.selection.selected, ran.selection.reasons, ran.selection.ran], [['a12'], { a12: 'public reaction in the sample', a9: 'no locality' }, true]);
+  assert.deepEqual([ran.selection.selected, ran.selection.reasons, ran.selection.ran], [['a10'], { a10: 'capability claims in the sources', a9: 'no locality' }, true], 'an agent outside the feature\'s roster (a12) is never activated, whatever the reply says');
   assert.deepEqual(tools, ['record_analysis_plan', 'record_assessment']);
-  const sentiment = ran.reports[0];
-  assert.deepEqual(sentiment.findings, [
+  const technical = ran.reports[0];
+  assert.deepEqual(technical.findings, [
     { text: 'Reaction in the sample is drivers at the gate.', evidenceIds: ['P1', 'P2'], standing: 'inferred' },
     { text: 'One outlet frames the dispute as about pay.', evidenceIds: ['W1'], standing: 'supported' },
   ], 'inline citations count; a finding citing no kept source is left out; ids are normalized');
-  assert.match(sentiment.note ?? '', /1 finding cited no kept source and was left out/);
-  assert.deepEqual(sentiment.caveats, ['Three posts from one subreddit.']);
-  // Without the Conductor's decision: sentiment runs only when enough social posts were kept; the others wait for a decision.
-  assert.deepEqual(defaultSelection(evidence), ['a12']); assert.deepEqual(defaultSelection([evidence[3]]), []);
+  assert.match(technical.note ?? '', /1 finding cited no kept source and was left out/);
+  assert.deepEqual(technical.caveats, ['Three posts from one subreddit.']);
+  // Without the Conductor's decision no analytic agent is activated.
+  assert.deepEqual(defaultSelection(evidence), []);
   const none = await selectAnalysts({ ...common, model: null });
-  assert.deepEqual([none.selected, none.ran], [['a12'], false]); assert.match(none.note ?? '', /not configured/);
+  assert.deepEqual([none.selected, none.ran], [[], false]); assert.match(none.note ?? '', /not configured/);
   const failed = await selectAnalysts({ ...common, call: (async () => { throw new RuntimeFailure('provider_error', 'The Mission Conductor returned an invalid analysis plan.', 502); }) as never });
-  assert.deepEqual(failed.selected, ['a12']); assert.match(failed.note ?? '', /invalid analysis plan/);
+  assert.deepEqual(failed.selected, []); assert.match(failed.note ?? '', /invalid analysis plan/);
   // An agent whose pass fails hands back no findings and says so; the run goes on.
   const broken = await runAnalyst('a9', { ...common, call: (async () => { throw new RuntimeFailure('provider_error', 'The Mission Conductor returned an incomplete Local Reasoning assessment.', 502); }) as never });
   assert.deepEqual([broken.ran, broken.findings], [false, []]); assert.match(broken.note ?? '', /Local Reasoning could not complete/);
