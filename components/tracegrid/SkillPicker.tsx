@@ -1,14 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { BUILT_IN_SKILLS, requiredBuiltInSkillIds, withRequiredSkills, type BuiltInSkillId } from '@/lib/tracegrid/skills';
+import { BUILT_IN_SKILLS, governanceSkillIds, isCollectionAgent, requiredBuiltInSkillIdsFor, withRequiredSkills, type BuiltInSkillId } from '@/lib/tracegrid/skills';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 type SourceDocument = { name: string; content: string; sha256: string };
-export function SkillPicker({ value, onChange, disabled = false }: { value: BuiltInSkillId[]; onChange(value: BuiltInSkillId[]): void; disabled?: boolean }) {
+export function SkillPicker({ agentId, value, onChange, disabled = false }: { agentId: string; value: BuiltInSkillId[]; onChange(value: BuiltInSkillId[]): void; disabled?: boolean }) {
   const [viewing, setViewing] = useState<BuiltInSkillId | null>(null);
   const [documents, setDocuments] = useState<SourceDocument[]>([]);
   const [error, setError] = useState(''); const [source, setSource] = useState('guidance');
   const skill = BUILT_IN_SKILLS.find(item => item.id === viewing);
-  const selected = withRequiredSkills(value);
+  const required = requiredBuiltInSkillIdsFor(agentId);
+  const governingDisabled: readonly BuiltInSkillId[] = isCollectionAgent(agentId) ? governanceSkillIds : [];
+  const selected = withRequiredSkills(agentId, value);
   useEffect(() => {
     if (!viewing) return;
     const controller = new AbortController(); setDocuments([]); setError(''); setSource('guidance');
@@ -20,8 +22,8 @@ export function SkillPicker({ value, onChange, disabled = false }: { value: Buil
     <div className="grid gap-3 sm:grid-cols-2">
       {BUILT_IN_SKILLS.map(item => <section key={item.id} className={`min-w-0 rounded-lg border p-3 ${selected.includes(item.id) ? 'border-purple-500/40 bg-purple-500/10' : 'border-slate-800 bg-slate-950/30'}`}>
         <label className="flex cursor-pointer items-start gap-3">
-          <input type="checkbox" aria-label={`${item.name} skill`} checked={selected.includes(item.id)} disabled={disabled || requiredBuiltInSkillIds.includes(item.id)} onChange={event => onChange(withRequiredSkills(event.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id)))} className="mt-1 accent-purple-500" />
-          <span><span className="block text-sm font-medium text-slate-200">{item.name}{requiredBuiltInSkillIds.includes(item.id) && <span className="ml-2 text-[10px] font-normal text-purple-300">Always active</span>}</span><span className="mt-1 block text-xs leading-5 text-slate-400">{item.description}</span></span>
+          <input type="checkbox" aria-label={`${item.name} skill`} checked={selected.includes(item.id)} disabled={disabled || required.includes(item.id) || governingDisabled.includes(item.id)} onChange={event => onChange(withRequiredSkills(agentId, event.target.checked ? [...selected, item.id] : selected.filter(id => id !== item.id)))} className="mt-1 accent-purple-500" />
+          <span><span className="block text-sm font-medium text-slate-200">{item.name}{required.includes(item.id) && <span className="ml-2 text-[10px] font-normal text-purple-300">Always active</span>}{governingDisabled.includes(item.id) && <span className="ml-2 text-[10px] font-normal text-slate-500">Off for collection</span>}</span><span className="mt-1 block text-xs leading-5 text-slate-400">{item.description}</span></span>
         </label>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pl-6"><span className="text-[11px] text-slate-500">{item.bestFor}</span><button type="button" onClick={() => setViewing(item.id)} className="text-xs text-purple-300 hover:text-purple-200" aria-label={`Read ${item.name} instructions`}>Read instructions</button></div>
       </section>)}
