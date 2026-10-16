@@ -1,8 +1,9 @@
 import 'server-only';
 import { z } from 'zod';
 import { runOrganicAxiom } from '@/lib/tracegrid/conductor/axiom-organic';
+import { specialize } from './specialization';
 import { withApiCoordination } from '@/lib/tracegrid/runtime/api-call';
-import { DECISION_TYPES, DEPTHS, ENTITY_TYPES, OPTIONAL_FACETS, RECIPIENTS, SUBJECT_STATUSES, deepLayersAllowed, entityScope, isMinor, type EntityScope, type EntitySearchRequest, type OptionalFacet } from './contract';
+import { DECISION_TYPES, DEPTHS, ENTITY_TYPES, OPTIONAL_FACETS, SUBJECT_STATUSES, deepLayersAllowed, entityScope, isMinor, type EntityScope, type EntitySearchRequest, type OptionalFacet } from './contract';
 
 export const EXPERT_AGENT_TIMEOUT_MS = 75_000;
 export const EXPERT_AGENT_MAX_TOKENS = 3200;
@@ -60,35 +61,37 @@ export function expertAgentState(request: EntitySearchRequest, scope: EntityScop
   const sourcePolicy = request.sources.mode === 'restricted' ? `Only these sources: ${list(request.sources.include)}` : 'Open coverage of the public web, news index and social conduits';
   const exclusions = request.sources.exclude.length ? `; excluded: ${list(request.sources.exclude)}` : '';
   const status = request.subjectStatus ? SUBJECT_STATUSES[request.subjectStatus] : 'not applicable to this entity type';
+  // The system assigns every scope and specialization trait deterministically from the intake — no agent decides it.
+  const spec = specialize(request);
   return {
     identity: {
       role: `${ENTITY_TYPES[request.entityType]} analysis specialist`, seniority: 'World-class expert', domain: 'Open-source entity analysis and digital-footprint intelligence',
-      archetype: 'Intelligence Analyst', authorityLevel: 'Advisory', riskProfile: 'Conservative',
-      operationalAuthority: 'Overt open-source analysis under the TraceGrid entity-analysis doctrine',
-      region: request.locationContext ?? '', country: '', targetAudience: RECIPIENTS[request.recipient], operationalContext: DECISION_TYPES[request.decisionType],
+      archetype: spec.archetype, authorityLevel: spec.authorityLevel, riskProfile: spec.riskProfile,
+      operationalAuthority: spec.operationalAuthority,
+      region: request.locationContext ?? '', country: '', targetAudience: spec.targetAudience, operationalContext: DECISION_TYPES[request.decisionType],
       additionalContext: `${threshold(scope)} Subject status: ${status}. ${request.languages.length ? `Reads: ${list(request.languages)}.` : 'Reads the subject\'s own languages plus English.'}`,
     },
     mission: {
-      domainOfOperation: 'Information', departmentParent: '', supportedEchelon: RECIPIENTS[request.recipient], missionFunction: 'Intelligence',
+      domainOfOperation: spec.domainOfOperation, departmentParent: spec.departmentParent, supportedEchelon: spec.supportedEchelon, missionFunction: spec.missionFunction,
       purpose: request.purpose,
       primaryObjective: `Resolve and profile "${request.subject}" (${ENTITY_TYPES[request.entityType]}), answering the stated purpose, over the past ${request.timeframeDays} days for the current-reporting layer.`,
       deliverableType: 'Entity Search',
       deliverableSpecifics: `Bottom line with confidence, the "so what", then each of these where it is relevant to the purpose and the evidence supports it (accuracy before depth; every entry with its confidence): ${sections.join('; ')}; limitations.`,
-      additionalContext: `Decision supported: ${DECISION_TYPES[request.decisionType]}. Depth: ${DEPTHS[request.depth]}.${isMinor(request.entityType, request.subjectStatus) ? ' The subject is a minor: profile only to what the named lawful purpose strictly requires, and never on the decision, influence, sphere or conduit layers.' : ''}`,
+      additionalContext: `Decision supported: ${DECISION_TYPES[request.decisionType]}. Depth: ${DEPTHS[request.depth]}. Presentation: ${spec.presentation.directive}${isMinor(request.entityType, request.subjectStatus) ? ' The subject is a minor: profile only to what the named lawful purpose strictly requires, and never on the decision, influence, sphere or conduit layers.' : ''}`,
     },
     capabilities: {
-      core: ['Research', 'Identity Resolution', 'Strategic Analysis', 'Network Analysis', 'Risk Assessment'],
-      secondary: ['Technical Writing', 'Quality Assurance'],
+      core: spec.core,
+      secondary: spec.secondary,
       exclusions: GUARDRAILS,
       strengthAreas: `${scope.label}. Relationships of interest: ${relationships(request.relationships)}.${request.knownIdentifiers.length ? ` Seed identifiers: ${list(request.knownIdentifiers)}.` : ''}`,
       additionalContext: METHOD,
     },
-    reasoning: { style: 'Analytical', depth, justificationLevel: 'Comprehensive with citations', reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: 'State assumptions and the information that would change each judgment. The deep layers carry a higher evidentiary bar: each judgment names its basis in the record and the research it draws on.' },
-    collaboration: { workingMode: 'Independent', collaborationRole: 'Analyst', teamCommunicationStyle: 'Bottom line up front', additionalContext: '' },
-    doctrine: { executionStyle: 'Methodical', constraintHandling: 'Strictly enforce', ambiguityResponse: 'Provide multiple options', errorTolerance: 'Low', escalationBehavior: 'Notify and recommend', assumptionPolicy: 'State explicitly', additionalContext: METHOD },
+    reasoning: { style: 'Analytical', depth, justificationLevel: spec.presentation.justificationLevel, reflectionPreference: true, ambiguityHandling: 'Provide multiple scenarios', additionalContext: 'State assumptions and the information that would change each judgment. The deep layers carry a higher evidentiary bar: each judgment names its basis in the record and the research it draws on.' },
+    collaboration: { workingMode: 'Human partner', collaborationRole: 'Analyst', teamCommunicationStyle: spec.presentation.teamCommunicationStyle, additionalContext: '' },
+    doctrine: { executionStyle: 'Outcome-first', constraintHandling: 'Adaptive based on context', ambiguityResponse: 'Flag and request clarification', errorTolerance: 'Zero tolerance', escalationBehavior: 'Always defer to human', assumptionPolicy: 'Never assume', additionalContext: METHOD },
     context: { scenario: request.purpose, inScope: `${request.subject}; ${scope.label}; descriptive profile not time-bound, current reporting over the past ${request.timeframeDays} days`, outScope: 'Private channels, collection outside the supplied sources, deep-profiling of private associates, and anything the public/private line withholds', constraints: `${sourcePolicy}${exclusions}. ${GUARDRAILS}` },
     references: { materials: 'The TraceGrid entity-analysis doctrine; the decision-, influence- and network-science corpus; Magruder\'s principle for the conduit recommendation', urls: '', keep: 'Source attribution, dates, confidence, the named research basis of each deep-layer estimate', avoid: 'Unsupported claims, invented depth, generic filler' },
-    style: { tone: 'Professional', voice: 'Analytical', rhythm: 'Concise', formality: 'Formal', avoidWords: '' },
+    style: { tone: 'Professional', voice: 'Analytical', rhythm: spec.presentation.rhythm, formality: 'Formal', avoidWords: '' },
     output: { generate: ['system', 'doctrine', 'spec'], structure: 'Axiom Forge agent system architecture, behavioral doctrine and specification summary', length: 'Target at most 700 tokens per artifact and return all three fields as complete JSON. Keep the expertise threshold, purpose, guardrails and section list exactly.' },
   };
 }
