@@ -117,7 +117,12 @@ test('each analyst tool is siloed: only its own code, platform access and record
           // inquiries"; the Extraction agent "can be called pending its functions are needed to, for example pull social images, video,
           // audio". Social Research dispatches a3, a4 and a8 through the agents' own base helpers, and nothing else outside the tool.
           const supplementalPosts = source === 'lib/tracegrid/analyst/social-research/collectors.ts' && ['@/lib/tracegrid/agents/public-page-initial', '@/lib/tracegrid/agents/signal-monitor-base', '@/lib/tracegrid/agents/scrape-creators-search', '@/lib/tracegrid/agents/scrape-creators-operations', '@/lib/tracegrid/agents/miromiro-extraction', '@/lib/tracegrid/agents/entity-research-base', '@/lib/tracegrid/provider-catalog'].includes(specifier);
-          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || placeCheck || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || briefingDeck || supplementalPosts || tool === 'sentiment' && GRIDICON.includes(specifier);
+          // Owner approval, 2026-10-16 ("Proceed with the carve-out"): the system-embedded people/business API. Entity Search's
+          // run enriches the entity the analyst confirmed at intake as its first step, through the start-of-execution
+          // enrichment boundary only — never the people/business (LeadOcean) client itself. The record is unverified context
+          // the investigator verifies through its source links; the base is a floor, and every other medium stays the run's.
+          const executionEnrichment = source === 'lib/tracegrid/analyst/entity-search/service.ts' && ['@/lib/tracegrid/intake/entity-enrichment', '@/lib/tracegrid/intake/entity-enrichment-live'].includes(specifier);
+          const allowed = specifier.startsWith(`@/lib/tracegrid/analyst/${tool}/`) || PLATFORM.includes(specifier) || countryReferenceRead || placeCheck || frameworkRead || expertAgent || collectorBase || domainSentiment || reportStandard || reportDelivery || dailyCap || intakeSocialSites || briefingDeck || supplementalPosts || executionEnrichment || tool === 'sentiment' && GRIDICON.includes(specifier);
           assert(allowed, `${relative('.', source)} imports ${specifier}`);
         }
       }

@@ -5,6 +5,7 @@ import { planEnvironment,beginReview,toReview,acceptReview,owner,ownerCaller,bro
 import { createMissionRunner,backgroundEligible } from '../lib/tracegrid/conductor/background-runner';
 import { createInteractiveConductor } from '../lib/tracegrid/conductor/interactive';
 import { LOCAL_SPECIFICATION_MODEL } from '../lib/tracegrid/conductor/local-specification';
+import { VALIDATION_REPLICA_LIMIT } from '../lib/tracegrid/conductor/validation-handoff';
 import { createSessionWorkspaceJournal, withWorkspaceSession } from '../lib/tracegrid/runtime/session-workspace';
 import { initialWorkspace } from '../lib/tracegrid/runtime/persistence-types';
 import { createDurableStore } from '../lib/tracegrid/runtime/durable-store';
@@ -125,12 +126,12 @@ test('every first-group agent is prepared and starts before downstream generatio
  assert(events.includes('prepare:a6'));const firstCollection=events.findIndex(e=>e.startsWith('collect:'));for(const id of ['a3','a4','a5','a7'])assert(events.indexOf(`prepare:${id}`)<firstCollection);assert.equal(env.state.conductorRuns![0].workflow!.startedCollectors?.length,4);
 });
 
-test('one source review and one quality review are checkpointed per step before the separate final review',async()=>{
+test('source reviews and quality reviews run together within a step up to the replica cap, checkpointed before the separate final review',async()=>{
  const env=planEnvironment(),tool=env.state.tools[0];env.state.tools.push({...tool,id:'second-lookup',remoteName:'second_lookup'});env.proposal.tasks.push({...env.proposal.tasks[0],toolId:'second-lookup',task:'Collect another original public research report.'});
  let calls=0;env.adapters.mcp={async check(){throw Error('No discovery');},async execute(_connection,_tool,_args,permit){await permit.beforeDispatch();calls++;return {data:{url:`https://evidence.example.org/report-${calls}`,text:'The public research program launched in September.'}};}};
  const generate=env.clients.generate;env.clients.generate=async(phase,payload,context)=>{const result:any=await generate(phase,payload,context);if(phase==='validate')for(const finding of result.findings)finding.sourceUrl=(env.state.conductorRuns![0].collection!.find(item=>item.id===finding.evidenceId)!.data as {url:string}).url;return result;};
  const id=await accepted(env);let validation=0,qa=0,report=0;
- for(let step=0;step<50;step++){const store=createDurableStore(env.journal,env.learning),service=createInteractiveConductor({store,clients:env.clients,adapters:env.adapters}),worker=createMissionRunner({store,service,lookupOwner});const before=env.generations.length;const more=await worker.step(id,randomUUID());const phases=env.generations.slice(before).map(item=>item.phase);assert(phases.filter(p=>p==='validate').length<=1);assert(phases.filter(p=>p==='qa').length<=1);assert(!(phases.includes('qa')&&phases.includes('report')));validation+=phases.filter(p=>p==='validate').length;qa+=phases.filter(p=>p==='qa').length;report+=phases.filter(p=>p==='report').length;if(!more)break;}
+ for(let step=0;step<50;step++){const store=createDurableStore(env.journal,env.learning),service=createInteractiveConductor({store,clients:env.clients,adapters:env.adapters}),worker=createMissionRunner({store,service,lookupOwner});const before=env.generations.length;const more=await worker.step(id,randomUUID());const phases=env.generations.slice(before).map(item=>item.phase);assert(phases.filter(p=>p==='validate').length<=VALIDATION_REPLICA_LIMIT);assert(phases.filter(p=>p==='qa').length<=VALIDATION_REPLICA_LIMIT);assert(!(phases.includes('validate')&&phases.includes('qa')),'validation is checkpointed before QA starts');assert(!(phases.includes('qa')&&phases.includes('report')),'the conductor report follows QA');validation+=phases.filter(p=>p==='validate').length;qa+=phases.filter(p=>p==='qa').length;report+=phases.filter(p=>p==='report').length;if(!more)break;}
  assert.equal(validation,2);assert.equal(qa,2);assert.equal(report,1);assert.equal(calls,2);assert.equal(env.state.conductorRuns![0].run.status,'completed');
 });
 

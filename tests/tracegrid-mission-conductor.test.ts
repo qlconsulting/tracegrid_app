@@ -562,6 +562,39 @@ test('Entity Search: a subject declared public with no public role on the record
   assert.equal(company.posture.statusCheck, undefined);
 }));
 
+test('Entity Search: the entity confirmed at intake is enriched once at the start of execution as labelled context the investigator verifies, and nothing changes without one', () => withAnalysisModel(async () => {
+  // Owner approval, 2026-10-16 (the system-embedded people/business API carve-out).
+  const enriched: unknown[] = [], contents: Record<string, unknown>[] = [];
+  const options = esRun('none', []);
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (input, init) => { if (String(input).endsWith('/v1/messages')) { const body = JSON.parse(String(init?.body)); if (body.tool_choice?.name === 'record_entity_analysis') contents.push(JSON.parse(body.messages[0].content)); } return inner(input, init); };
+  const enrich = async (resolved: unknown) => {
+    enriched.push(resolved);
+    return { applicable: true, attempted: true, kind: 'company' as const, label: 'Acme Corporation', record: { name: 'Acme Corporation', domain: 'acme.example', industry: 'Logistics' }, sourceLinks: ['https://acme.example'], coveredMediums: ['people-business-base (LeadOcean)'], notice: 'LeadOcean enriched Acme Corporation at the start of execution (billed, after you committed). This is unverified base context.' };
+  };
+  const resolvedEntity = { kind: 'company' as const, label: 'Acme Corporation', reference: { domain: 'acme.example' } };
+  const progress: string[] = [];
+  const result = await analyzeEntitySearch(esInput({ entityType: 'organization', subject: 'Acme Corporation', subjectStatus: undefined, resolvedEntity }), { ...options, enrich, emit: event => { if (event.type === 'progress' && event.stage === 'resolve') progress.push(event.message); } } as never);
+  assert.deepEqual(enriched, [resolvedEntity], 'enriched exactly once, from the confirmed reference');
+  assert(progress.some(message => /Enriching the confirmed subject \(Acme Corporation\)/.test(message)) && progress.some(message => /enriched Acme Corporation; the investigator verifies it through 1 source link/.test(message)), progress.join(' | '));
+  assert(contents.length >= 1);
+  for (const content of contents) {
+    assert.match(String(content.systemBase), /SYSTEM-PROVIDED BASE[\s\S]*unverified base context[\s\S]*Verify through: https:\/\/acme\.example[\s\S]*do not re-collect\): people-business-base/);
+    assert.match(String(content.systemBaseRule), /never cite it as reporting/);
+    // The reference link never reaches the intake the investigator reads; every link in an intake becomes words.
+    assert.equal(JSON.stringify(content.request).includes('acme.example'), false);
+    assert.equal((content.request as { resolvedEntity?: unknown }).resolvedEntity, undefined);
+  }
+  assert(result.limitations.some(item => item === "The subject's people/business base record was provided to the investigator as unverified context, not as a source; verify it through: https://acme.example."), result.limitations.join(' | '));
+  assert(result.notices?.some(item => /^LeadOcean enriched Acme Corporation at the start of execution \(billed, after you committed\)/.test(item)));
+  // Without a confirmed entity the step is a no-op: no call reaches the base, and the investigator's content has no base block.
+  enriched.length = 0; contents.length = 0;
+  const plain = await analyzeEntitySearch(esInput({ entityType: 'organization', subject: 'Acme Corporation', subjectStatus: undefined }), { ...options, enrich: async (resolved: unknown) => { enriched.push(resolved); return { applicable: false, attempted: false, sourceLinks: [], coveredMediums: [], notice: 'No entity was confirmed at intake.' }; } } as never);
+  assert.deepEqual(enriched, [undefined]);
+  assert(contents.length >= 1 && contents.every(content => !('systemBase' in content)));
+  assert(!plain.limitations.some(item => /people\/business base record/.test(item)) && !plain.notices?.some(item => /No entity was confirmed/.test(item)));
+}));
+
 test('Entity Search: a claim analysis is unconfirmed at best, and its header carries the framing', () => withAnalysisModel(async () => {
   const options = esRun('article', []) as unknown as Record<string, unknown>;
   // The check corroborates the premise this time; the analyst chose to run it as a claim all the same.

@@ -60,6 +60,42 @@ function LocationCorrections({ problems }: { problems: PlaceProblem[] }) {
 
 const PREMISE_LABEL: Record<PremiseStatus, string> = { contradicted: 'Contradicted by public sources', unverified: 'Not confirmed by public sources', corroborated: 'Corroborated', 'not-checked': 'Not checked' };
 /** The Mission Conductor stopped the run on its intake: what did not hold up, and the two ways on. */
+/**
+ * Confirm-entity gate types. The page talks to POST /api/intake/resolve-entity by fetch and types the
+ * JSON locally (an analyst tool reaches the encoded base only across that route, never by import).
+ */
+type EntityChoice = { kind: 'person' | 'company'; label: string; reference: { linkedinUrl?: string; domain?: string; personId?: string } };
+type EntityCandidate = EntityChoice & { detail?: string };
+type EntityResolutionView = { applicable: boolean; searched: boolean; candidates: EntityCandidate[]; notice: string };
+type EntityGate =
+  | { status: 'idle' }
+  | { status: 'resolving' }
+  | { status: 'choose'; resolution: EntityResolutionView }
+  | { status: 'done'; choice: EntityChoice | null };
+
+/** The confirm-entity gate: the base's candidates for the user to confirm before Run, or to search without one. */
+function EntityChooser({ resolution, onChoose, onSkip, working }: { resolution: EntityResolutionView; onChoose: (choice: EntityChoice) => void; onSkip: () => void; working: boolean }) {
+  return (
+    <section aria-label="Confirm the subject" className="space-y-3 rounded-2xl border border-violet-400/30 bg-violet-500/5 p-4">
+      <div>
+        <p className="text-sm font-semibold text-violet-100">Confirm the subject</p>
+        <p className="mt-1 text-xs leading-5 text-slate-400">{resolution.notice}</p>
+      </div>
+      <ul className="space-y-2">
+        {resolution.candidates.map((candidate, index) => (
+          <li key={index}>
+            <button type="button" disabled={working} onClick={() => onChoose({ kind: candidate.kind, label: candidate.label, reference: candidate.reference })} className="w-full rounded-lg border border-slate-600 px-3 py-2 text-left text-xs text-slate-100 hover:border-violet-400 disabled:opacity-40">
+              <span className="font-semibold">{candidate.label}</span>
+              {candidate.detail && <span className="mt-0.5 block text-slate-400">{candidate.detail}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" disabled={working} onClick={onSkip} className="text-xs text-slate-400 underline underline-offset-2 hover:text-white disabled:opacity-40">None of these — search without a confirmed match</button>
+    </section>
+  );
+}
+
 function IntakeStop({ stopped, working, onEdit, onClaim }: { stopped: StoppedRun; working: boolean; onEdit: () => void; onClaim: () => void }) {
   // The stop takes focus when it appears, so a keyboard or screen-reader user lands on the decision.
   const panel = useRef<HTMLElement>(null);
@@ -152,6 +188,9 @@ export function EntitySearch({ session, email }: { session: string; email: strin
   const [emailTo, setEmailTo] = field('emailTo');
   const [queueing, setQueueing] = useState(false);
   const [queueNotice, setQueueNotice] = useState('');
+  // Confirm-entity pre-Run gate state. Resetting to idle when the subject's identity changes re-resolves it.
+  const [gate, setGate] = useState<EntityGate>({ status: 'idle' });
+  useEffect(() => { setGate({ status: 'idle' }); }, [entityType, subject, knownIdentifiers]);
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     if (!busy) return;
@@ -185,24 +224,52 @@ export function EntitySearch({ session, email }: { session: string; email: strin
     emailWhenDone && recipientsProblem(emailTo) && 'valid email addresses for the report',
   ].filter(Boolean) as string[];
 
-  async function analyze(event: FormEvent) {
-    event.preventDefault();
-    if (busy || queueing || missing.length) return;
-    setQueueNotice('');
+  const resolvable = entityType === 'person' || entityType === 'organization';
+  /** Ask the encoded people/business base to resolve the subject. Any error resolves to null so a hiccup never blocks Run. */
+  async function resolveEntity(): Promise<EntityResolutionView | null> {
+    try {
+      const response = await fetch('/api/intake/resolve-entity', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ entityType, subject: subject.trim(), disambiguators: searchDisambiguators || undefined, knownIdentifiers: split(knownIdentifiers), locationContext: locationShown ? locationContext.trim() || undefined : undefined }) });
+      if (!response.ok) return null;
+      return await response.json() as EntityResolutionView;
+    } catch { return null; }
+  }
+  /** Start the run, carrying the confirmed base reference (if any) so the billed enrich runs at execution, not here. */
+  function proceed(choice: EntityChoice | null) {
     const body = {
       entityType, subject: subject.trim(), disambiguators: searchDisambiguators || undefined, knownIdentifiers: split(knownIdentifiers), locationContext: locationShown ? locationContext.trim() || undefined : undefined,
       purpose: purpose.trim(), decisionType, recipient, depth, ...(statusScoped ? { subjectStatus } : {}),
       relationships: { mode: relationshipMode, names: relationshipMode === 'named' ? split(relationshipNames) : [] },
       languages: split(languages).slice(0, 6), sources: { mode: sourceMode, include: sourceMode === 'restricted' ? split(include) : [], exclude: split(exclude) },
       facets, timeframeDays, verifyExpertContext, includeImages,
+      ...(choice ? { resolvedEntity: { kind: choice.kind, label: choice.label, reference: choice.reference } } : {}),
     };
     if (!emailWhenDone) { void startRun(body, subject.trim()); return; }
     // The Mission Conductor reviews the intake before an emailed run is queued.
     setQueueing(true);
-    try { await queueEmailedRun(body, splitRecipients(emailTo), subject.trim()); }
-    catch (failure) { setQueueNotice(failure instanceof Error ? failure.message : 'The analysis could not be queued for email delivery.'); }
-    finally { setQueueing(false); }
+    queueEmailedRun(body, splitRecipients(emailTo), subject.trim())
+      .catch(failure => setQueueNotice(failure instanceof Error ? failure.message : 'The analysis could not be queued for email delivery.'))
+      .finally(() => setQueueing(false));
   }
+  async function analyze(event: FormEvent) {
+    event.preventDefault();
+    if (busy || queueing || missing.length) return;
+    setQueueNotice('');
+    // Confirm-entity pre-Run gate (owner approval, 2026-10-16): resolve a person/organization once and require a
+    // choice before Run. Nothing to confirm, or a resolution error, proceeds without a reference (agents own it).
+    if (resolvable && gate.status !== 'done') {
+      if (gate.status === 'resolving' || gate.status === 'choose') return;
+      setGate({ status: 'resolving' });
+      const resolution = await resolveEntity();
+      if (resolution?.applicable && resolution.candidates.length > 0) { setGate({ status: 'choose', resolution }); return; }
+      setGate({ status: 'done', choice: null });
+      proceed(null);
+      return;
+    }
+    proceed(gate.status === 'done' ? gate.choice : null);
+  }
+  const chooseEntity = (choice: EntityChoice) => { setGate({ status: 'done', choice }); proceed(choice); };
+  const skipEntity = () => { setGate({ status: 'done', choice: null }); proceed(null); };
   /** After a stop: back to the form, or the same request as an analysis of the claim. */
   function edit() { editIntake(); document.getElementById('es-subject')?.focus(); }
   async function asClaim() {
@@ -329,9 +396,10 @@ export function EntitySearch({ session, email }: { session: string; email: strin
           </div>}
         </fieldset>
 
+        {gate.status === 'choose' && <EntityChooser resolution={gate.resolution} onChoose={chooseEntity} onSkip={skipEntity} working={busy || queueing} />}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-xs text-slate-500">{busy ? `The investigator reads in rounds for up to ${CEILING_MINUTES} minutes. You can use the rest of TraceGrid meanwhile; the run ends if you reload the page or sign out.` : queueing ? 'The Mission Conductor is reviewing the intake against public sources before it is queued. This takes up to a minute.' : missing.length ? `Still needed: ${missing.join(', ')}.` : emailWhenDone ? `Ready. TraceGrid runs it for up to ${EMAILED_MINUTES} minutes and emails the report.` : `Ready. A run reads in rounds for up to ${CEILING_MINUTES} minutes; you can use the rest of TraceGrid meanwhile.`}</p>
-          <button type="submit" disabled={busy || queueing || missing.length > 0} className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{busy || queueing ? <Loader2 className="h-4 w-4 animate-spin" /> : emailWhenDone ? <Mail className="h-4 w-4" /> : <Radio className="h-4 w-4" />}{emailWhenDone ? 'Search and email' : 'Search'}</button>
+          <p className="text-xs text-slate-500">{busy ? `The investigator reads in rounds for up to ${CEILING_MINUTES} minutes. You can use the rest of TraceGrid meanwhile; the run ends if you reload the page or sign out.` : gate.status === 'resolving' ? 'Resolving the subject against the people and business base…' : gate.status === 'choose' ? 'Confirm the subject above, or search without a confirmed match.' : queueing ? 'The Mission Conductor is reviewing the intake against public sources before it is queued. This takes up to a minute.' : missing.length ? `Still needed: ${missing.join(', ')}.` : emailWhenDone ? `Ready. TraceGrid runs it for up to ${EMAILED_MINUTES} minutes and emails the report.` : `Ready. A run reads in rounds for up to ${CEILING_MINUTES} minutes; you can use the rest of TraceGrid meanwhile.`}</p>
+          <button type="submit" disabled={busy || queueing || missing.length > 0 || gate.status === 'resolving' || gate.status === 'choose'} className="flex items-center gap-2 rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-40">{busy || queueing || gate.status === 'resolving' ? <Loader2 className="h-4 w-4 animate-spin" /> : emailWhenDone ? <Mail className="h-4 w-4" /> : <Radio className="h-4 w-4" />}{emailWhenDone ? 'Search and email' : 'Search'}</button>
         </div>
       </form>
 
