@@ -2149,6 +2149,44 @@
    "summary": "PDFs, screenshots, scraping and JavaScript."
   },
   {
+   "id": "reap-mcp",
+   "name": "Reap MCP",
+   "domain": "artifact-media",
+   "agents": [
+    "a8",
+    "a12"
+   ],
+   "status": "catalog",
+   "providerId": "reap-mcp",
+   "endpoint": "https://mcp.reap.video/mcp",
+   "transport": "streamable_http",
+   "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "env": [
+     "MCP_REAP_TOKEN"
+    ],
+    "oauth": true
+   },
+   "allowedTools": [
+    "list_videos",
+    "get_video",
+    "get_status",
+    "get_results",
+    "get_clip",
+    "list_uploads",
+    "get_caption_styles",
+    "list_templates",
+    "get_languages",
+    "get_translation_languages",
+    "get_dubbing_languages",
+    "get_plan_usage"
+   ],
+   "envPrefix": "MCP_REAP",
+   "homepage": "https://docs.reap.video/api-reference/mcp",
+   "summary": "Existing media projects, clips, results and processing status after workspace OAuth. Plan usage stays administrator-only."
+  },
+  {
    "id": "pixeldrive-mcp",
    "name": "PixelDrive MCP",
    "domain": "artifact-media",

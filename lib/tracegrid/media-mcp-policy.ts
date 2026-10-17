@@ -1,5 +1,6 @@
 import { equiblesEvidenceReady } from './equibles-provider';
 import { worldMonitorConnection, WORLD_MONITOR_ON_DEMAND, worldMonitorEvidenceReady } from './worldmonitor-provider';
+import { reapEvidenceReady } from './reap-provider';
 import { assertResearchOperation, constrainResearchTool, fixedResearchEffect, reviewedResearchProvider } from './reviewed-research-mcp';
 import { RuntimeFailure, type Connection, type JsonObject, type ToolDefinition } from './runtime/contracts';
 import { compileInputContract, digest } from './runtime/validation';
@@ -58,6 +59,7 @@ export function mediaEvidenceReady(connection:Connection,tool:ToolDefinition,arg
   if(reviewedResearchProvider(connection)==='newzai')return false;
   const equiblesReady=equiblesEvidenceReady(connection,tool,data);if(equiblesReady!==undefined)return equiblesReady;
   const worldMonitorReady=worldMonitorEvidenceReady(connection,tool,args,data);if(worldMonitorReady!==undefined)return worldMonitorReady;
+  const reapReady=reapEvidenceReady(connection,tool.remoteName,data);if(reapReady!==undefined)return reapReady;
   if(!tubeOnConnection(connection))return true;
   if(tool.remoteName==='manage_credits'||mediaCreation(connection,tool,args))return false;
   let completed=false,content=false,unready=false;
