@@ -469,7 +469,7 @@ test('the emailed analysis is wired: the route queues it, the worker drives it, 
   const research = readFileSync('app/api/analyst/social-research/route.ts', 'utf8');
   assert.match(research, /delivery: await queueEmailedResearch\(input, emailed, actor\)/);
   const researchDelivery = readFileSync('lib/tracegrid/analyst/social-research/delivery.ts', 'utf8');
-  assert.match(researchDelivery, /onSubmitted: started => run\.saveCheckpoint\(started\)/);
+  assert.match(researchDelivery, /onCheckpoint: kept => run\.saveCheckpoint\(kept\)/);
   assert.match(researchDelivery, /throw new DeliveryContinues\(result\.pending, CONTINUE_AFTER_MS\)/);
   const delivery = readFileSync('lib/tracegrid/analyst/information-domain/delivery.ts', 'utf8');
   assert.match(delivery, /ceilingMs: EMAILED_RUN_CEILING_MS/);

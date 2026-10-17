@@ -34,8 +34,8 @@ function citesOf(ids: readonly string[], numbers: ReadonlyMap<string, number>): 
 function bullets(section: FormattedReportSection, numbers: ReadonlyMap<string, number>): Item[] {
   const fallback = citesOf(section.evidenceIds, numbers);
   const items = section.content.split('\n').map(line => line.trim()).filter(Boolean).slice(0, 60).map(line => {
-    const own = [...line.matchAll(/\[(S\d{1,3})\]/g)].map(match => match[1]);
-    const text = clamp(line.replace(/^[-•*]\s+/, '').replace(/\s*\[(S\d{1,3})\]/g, '').replace(/\*\*([^*]+)\*\*/g, '$1'), 900);
+    const own = [...line.matchAll(/\[([A-Z]{1,2}\d{1,3})\]/g)].map(match => match[1]);
+    const text = clamp(line.replace(/^[-•*]\s+/, '').replace(/\s*\[([A-Z]{1,2}\d{1,3})\]/g, '').replace(/\*\*([^*]+)\*\*/g, '$1'), 900);
     const cites = own.length ? citesOf(own, numbers) : undefined;
     return { text, ...(cites ? { cites } : {}) };
   }).filter(item => item.text.length > 0);

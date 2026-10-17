@@ -10,10 +10,12 @@ import { SOCIAL_RESEARCH_SURFACE, assertSocialResearchConfigured, runSocialResea
 /*
  * A Social Research run TraceGrid runs on its servers and emails when complete (owner direction, 2026-10-16: the inquiry
  * is lost when the window closes "unless they opt to have the result emailed"). The research can take up to 30 minutes,
- * longer than one scheduler slot, so the run spans slots: the first starts the research job and keeps its ID before it
- * waits; each slot waits a few minutes and hands back to the queue until the research is ready; the slot that finds it
- * ready runs the Mission Conductor's audit, the supplemental posts and the issued documents, and the runner emails the
- * report, and the briefing deck when it was asked for, each in a message of its own. The job is never started twice.
+ * longer than one scheduler slot, so the run spans slots: the first starts the research job, dispatches the Browser
+ * Collector and the Signal Monitor, has the Mission Conductor audit their batches, and keeps the job and the audited
+ * evidence before it waits; each later slot waits a few minutes and hands back to the queue until the research is ready;
+ * the slot that finds it ready audits the brief, composes the report and issues the documents, and the runner emails the
+ * report, and the briefing deck when it was asked for, each in a message of its own. The job is never started twice and
+ * the agents are never dispatched twice.
  */
 
 /** How long one scheduler slot waits on the research before it hands back: well inside the slot's 12 minutes. */
@@ -37,7 +39,9 @@ export async function queueEmailedResearch(input: SocialResearchRequest, deliver
 
 const checkpointOf = (value: unknown): ResearchCheckpoint | null => {
   const item = value && typeof value === 'object' ? value as Record<string, unknown> : {};
-  return typeof item.jobId === 'string' && Number.isFinite(item.submittedAt) && Number.isFinite(item.deadline) ? { jobId: item.jobId, submittedAt: Number(item.submittedAt), deadline: Number(item.deadline) } : null;
+  if (!Number.isFinite(item.submittedAt) || !Number.isFinite(item.deadline)) return null;
+  const agents = item.agents && typeof item.agents === 'object' && Array.isArray((item.agents as { evidence?: unknown }).evidence) ? item.agents as ResearchCheckpoint['agents'] : undefined;
+  return { jobId: typeof item.jobId === 'string' ? item.jobId : null, submittedAt: Number(item.submittedAt), deadline: Number(item.deadline), ...(typeof item.researchGap === 'string' ? { researchGap: item.researchGap } : {}), ...(agents ? { agents } : {}) };
 };
 const emailed = (issued: IssuedReport): EmailedReport => ({ surface: SOCIAL_RESEARCH_SURFACE, pdf: issued.pdf, filename: issued.filename, documentId: issued.documentId, title: issued.title, signed: issued.signed, issuedAt: new Date(), bytes: issued.pdf.length });
 
@@ -47,7 +51,7 @@ export const emailedResearch: DeliveryHandler = async (spec, run) => {
   const checkpoint = checkpointOf(run.checkpoint);
   // The first slot checks that the run can finish before the research is started; later slots follow the job it started.
   if (!checkpoint) await assertSocialResearchConfigured({ ceilingMs: RUN_CEILING_MS });
-  const result = await runSocialResearch(input, { signal: run.signal, issuedBy: spec.owner.id, checkpoint, onSubmitted: started => run.saveCheckpoint(started), waitUntil: Date.now() + SLOT_WAIT_MS });
+  const result = await runSocialResearch(input, { signal: run.signal, issuedBy: spec.owner.id, checkpoint, onCheckpoint: kept => run.saveCheckpoint(kept), waitUntil: Date.now() + SLOT_WAIT_MS });
   if ('pending' in result) throw new DeliveryContinues(result.pending, CONTINUE_AFTER_MS);
   // The run's notices go to its owner's page with the delivery; the emails carry the documents only.
   return { ...emailed(result.report), notices: result.notices, ...(result.deck ? { deck: emailed(result.deck) } : {}) };

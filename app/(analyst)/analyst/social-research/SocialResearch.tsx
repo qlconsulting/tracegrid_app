@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link2, Loader2, Mail, Search, Square } from 'lucide-react';
 import { ReportDocument } from '@/components/tracegrid/ReportDocument';
 import { RecipientsField, emailSummary } from '@/components/tracegrid/EmailReport';
-import { DEPTH_LABELS, MODE_LABELS, PLATFORM_LABELS, RESEARCH_DEPTHS, RESEARCH_PLATFORMS, RUN_CEILING_MS, SOCIAL_RESEARCH_RULES, SOURCE_LIMITS, platformOfUrl, publicUrl, type ResearchDepth, type ResearchMode, type ResearchPlatform } from '@/lib/tracegrid/analyst/social-research/contract';
+import { DEPTH_LABELS, LANE_LABELS, LANES, MODE_LABELS, PLATFORM_LABELS, RESEARCH_DEPTHS, RESEARCH_PLATFORMS, RUN_CEILING_MS, SOCIAL_RESEARCH_RULES, SOURCE_LIMITS, platformOfUrl, publicUrl, type Lane, type ProgressEvent, type ResearchDepth, type ResearchMode, type ResearchPlatform } from '@/lib/tracegrid/analyst/social-research/contract';
 import { recipientsProblem, splitRecipients, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
 import { cancelEmailedRun, dismissEmailedRun, queueEmailedRun, startRun, stopRun, updateDraft, useFollowDeliveries, useOpenDeliveries, useSocialResearchRun, type Draft } from './run-store';
 
@@ -51,6 +51,19 @@ function EmailedRun({ delivery }: { delivery: DeliveryView }) {
   );
 }
 
+/** Each agent's lane with its latest line, so the analyst sees who is working on what while the run goes on. */
+function LaneStatus({ progress }: { progress: ProgressEvent[] }) {
+  const latest = new Map<Lane, ProgressEvent>();
+  for (const event of progress) latest.set(event.lane, event);
+  const shown = LANES.filter(lane => latest.has(lane) && lane !== 'run');
+  if (shown.length < 2) return null;
+  return (
+    <dl className="mt-3 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[max-content_1fr]">
+      {shown.map(lane => <div key={lane} className="contents"><dt className="font-semibold text-violet-200/90">{LANE_LABELS[lane]}</dt><dd className="break-words text-slate-400">{latest.get(lane)!.message}</dd></div>)}
+    </dl>
+  );
+}
+
 export function SocialResearch({ session, email }: { session: string; email: string }) {
   // The run and the form live outside the page, so leaving it for another tab or part of TraceGrid keeps both.
   const run = useSocialResearchRun(session, email);
@@ -63,6 +76,7 @@ export function SocialResearch({ session, email }: { session: string; email: str
   const [depth, setDepth] = field('depth');
   const [limit, setLimit] = field('limit');
   const [briefingDeck, setBriefingDeck] = field('briefingDeck');
+  const [includeMedia, setIncludeMedia] = field('includeMedia');
   const [emailWhenDone, setEmailWhenDone] = field('emailWhenDone');
   const [emailTo, setEmailTo] = field('emailTo');
   const [queueing, setQueueing] = useState(false);
@@ -90,7 +104,7 @@ export function SocialResearch({ session, email }: { session: string; email: str
     event.preventDefault();
     if (busy || queueing || missing.length) return;
     setQueueNotice('');
-    const body = mode === 'discover' ? { mode, platform, query: query.trim(), depth, limit, briefingDeck } : { mode, url: url.trim(), depth, briefingDeck };
+    const body = mode === 'discover' ? { mode, platform, query: query.trim(), depth, limit, briefingDeck, includeMedia } : { mode, url: url.trim(), depth, briefingDeck, includeMedia };
     const subject = mode === 'discover' ? query.trim() : url.trim();
     if (!emailWhenDone) { void startRun(body, subject); return; }
     setQueueing(true);
@@ -104,7 +118,7 @@ export function SocialResearch({ session, email }: { session: string; email: str
       <header>
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-violet-300/80">Analyst Workspace</p>
         <h1 className="mt-2 text-2xl font-bold text-white">Social Research</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-400">Collect a public post, profile, video or page, or discover public posts on a topic. The Mission Conductor reviews the research for what bears on your inquiry, TraceGrid adds supplemental posts, and the result is issued as a protected TraceGrid PDF in the TraceGrid Report Standard.</p>
+        <p className="mt-1 max-w-3xl text-sm text-slate-400">Collect a public post, profile, video or page, or discover public posts on a topic. The Research agent, the Browser Collector and the Signal Monitor run together; the Mission Conductor audits each batch as it arrives and keeps the report current; the result is issued as a protected TraceGrid PDF in the TraceGrid Report Standard.</p>
       </header>
 
       <form onSubmit={research} aria-label="Social Research request" className="space-y-5 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5 sm:p-6">
@@ -145,6 +159,11 @@ export function SocialResearch({ session, email }: { session: string; email: str
         </fieldset>
 
         <label className="flex items-start gap-2 text-xs text-slate-300">
+          <input type="checkbox" checked={includeMedia} onChange={event => setIncludeMedia(event.target.checked)} className="mt-0.5" />
+          <span><span className="font-semibold">Include media</span><span className="mt-1 block leading-5 text-slate-400">Off by default. When on, the Artifact Extraction agent pulls images, video and audio from the sources the Mission Conductor kept. Images appear in the report labelled as unverified; video and audio are listed by link. An image is never treated as confirmation.</span></span>
+        </label>
+
+        <label className="flex items-start gap-2 text-xs text-slate-300">
           <input type="checkbox" checked={briefingDeck} onChange={event => setBriefingDeck(event.target.checked)} className="mt-0.5" />
           <span><span className="font-semibold">Briefing deck</span><span className="mt-1 block leading-5 text-slate-400">Off by default. When on, the finished run also issues a TraceGrid briefing deck as a protected PDF, to download beside the report. An emailed run sends it in a message of its own.</span></span>
         </label>
@@ -171,7 +190,7 @@ export function SocialResearch({ session, email }: { session: string; email: str
             <button type="button" onClick={stopRun} className="flex items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:border-slate-400"><Square className="h-3 w-3" />Stop</button>
           </div>
           <p className="mt-1 text-xs leading-5 text-slate-400">{clock(elapsed)} of up to {CEILING_MINUTES}:00 · {run.subject ? `${run.subject} · ` : ''}{LONG_RUN} It keeps going while you switch tabs or use the rest of TraceGrid. Closing or reloading this window, signing out or pressing Stop ends it here; research already started is still charged.</p>
-          {progress.length > 1 && <ol className="mt-3 space-y-1 text-xs text-slate-400">{progress.slice(0, -1).map((event, index) => <li key={`${index}-${event.message}`} className="break-words">✓ {event.message}</li>)}</ol>}
+          <LaneStatus progress={progress} />
         </section>
       )}
       {queueNotice && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-amber-200">{queueNotice}</p>}
@@ -185,7 +204,7 @@ export function SocialResearch({ session, email }: { session: string; email: str
       {notice && <p role="status" className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4 text-sm text-amber-200">{notice}</p>}
       {result && (
         <section aria-label="Social Research report" className="space-y-3 rounded-2xl border border-slate-700/50 bg-slate-950/40 p-5">
-          <p className="text-xs text-slate-400">{PLATFORM_LABELS[result.summary.platform]} · {DEPTH_LABELS[result.summary.depth]} · {result.summary.sources} source{result.summary.sources === 1 ? '' : 's'}{result.summary.supplemental ? ` (${result.summary.supplemental} supplemental)` : ''} · {result.summary.claims} claim{result.summary.claims === 1 ? '' : 's'} · {clock(result.summary.durationMs)}</p>
+          <p className="text-xs text-slate-400">{PLATFORM_LABELS[result.summary.platform]} · {DEPTH_LABELS[result.summary.depth]} · {result.summary.sources} source{result.summary.sources === 1 ? '' : 's'} (research brief {result.summary.lanes.research}, records {result.summary.lanes.records ?? 0}, web {result.summary.lanes.browser}, social {result.summary.lanes.signals}{result.summary.lanes.media ? `, media from ${result.summary.lanes.media}` : ''}) · {result.summary.claims} claim{result.summary.claims === 1 ? '' : 's'}{result.summary.researchCompleted ? '' : ' · research brief did not complete'}{result.summary.analysts?.length ? ` · analysis: ${result.summary.analysts.map(run => `${run.name} (${run.findings})`).join(', ')}` : ''} · {clock(result.summary.durationMs)}</p>
           <p className="text-xs text-slate-500">Not saved to your workspace. Download the PDF to keep it; anyone you share it with can verify it.</p>
           {result.notices.length > 0 && (
             <div aria-label="Run notices" className="rounded-xl border border-slate-700/50 bg-slate-950/50 p-3">
