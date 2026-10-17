@@ -17,6 +17,8 @@ import { readAgentContractReference } from '../agent-contract-table';
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
+import { getCreditModel } from '../ai';
+import { agentBrain } from '../agents/governance';
 import { agentReasoningClient } from '../agents/provider-clients';
 import { RuntimeFailure } from '../runtime/contracts';
 import { LEARNING_DEFERRAL } from '../runtime/learning';
@@ -105,7 +107,8 @@ export const conductorClients:ConductorClients={
     const learningDeferred=context.review.deferred===LEARNING_DEFERRAL;
     if(!context.review.reviewedAt&&!learningDeferred)throw new RuntimeFailure('learning_unavailable','The cognitive stage requires its mandatory learning review.',409);
     if(!context.configuration.runArtifacts)throw new RuntimeFailure('permission_denied','The selected agent has no applied per-run AxiomForge definition.',403);
-    const reasoning=await agentReasoningClient(context.agent.id,context.signal);context.signal.throwIfAborted();
+    const teableModel=agentBrain(context.agent.id)==='teable'?(await getCreditModel()).model:undefined;context.signal.throwIfAborted();
+    const reasoning=await agentReasoningClient(context.agent.id,context.signal,teableModel);context.signal.throwIfAborted();
     const client=reasoning.client;const model=reasoning.model;
     const mediaContext=await missionMediaContext({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task,payload});
     const sourceReferenceContext=await missionSourceReference({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task,sourceScope:context.input.missionRequest.searchScope});

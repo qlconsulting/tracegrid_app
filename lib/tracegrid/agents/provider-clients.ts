@@ -88,12 +88,12 @@ async function anthropicClient(): Promise<{ client: Anthropic; model: string }> 
 }
 
 /** The agent's encoded brain. A missing key sends nothing and does not fall back to another provider. */
-export async function agentReasoningClient(agentId: string, signal?: AbortSignal): Promise<{ client: Anthropic; model: string }> {
+export async function agentReasoningClient(agentId: string, signal?: AbortSignal, teableModel?: string): Promise<{ client: Anthropic; model: string }> {
   const brain = agentBrain(agentId);
   if (brain === 'google') return googleClient(signal);
   if (brain === 'xai') return xaiClient(signal);
   if (brain === 'anthropic') return anthropicClient();
   if (!process.env.TEABLE_AI_API_BASE_URL?.trim() || !process.env.TEABLE_AI_API_KEY?.trim()) throw new RuntimeFailure('not_configured', 'teable is not configured for this agent. Nothing was sent.', 503);
-  const listed = await getCreditModel();
-  return { model: listed.model, client: intelligenceClient(process.env.TEABLE_AI_API_BASE_URL,process.env.TEABLE_AI_API_KEY,100000) };
+  const model = teableModel ?? (await getCreditModel()).model;
+  return { model, client: intelligenceClient(process.env.TEABLE_AI_API_BASE_URL,process.env.TEABLE_AI_API_KEY,100000) };
 }
