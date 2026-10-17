@@ -4,7 +4,7 @@ import { cachedReferenceRead } from './reference-cache';
 
 const savedPmesii = cachedReferenceRead(readCountryPmesii);
 
-const phases = new Set(['plan', 'plan-review', 'arguments', 'validate', 'consolidate', 'analyze']);
+const phases = new Set(['plan', 'plan-review', 'arguments', 'validate', 'consolidate', 'analyze', 'report']);
 
 const use = 'Supplemental PMESII reference for the named country. Each guideline governs what belongs in that cell. An assessment is not evidence. A stale cell needs a fresh source check. When validated evidence is newer and shows the assessment is outdated or wrong, the conductor keeps the prior statement and records the newer sourced statement.';
 

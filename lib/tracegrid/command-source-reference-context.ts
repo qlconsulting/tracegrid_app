@@ -13,7 +13,7 @@ export type MissionSourceScope = {
   sourceScope?: { mode?: string; sources?: readonly string[] } | null;
 };
 
-const phases = new Set(['plan', 'plan-review', 'arguments', 'validate', 'consolidate', 'analyze']);
+const phases = new Set(['plan', 'plan-review', 'arguments', 'validate', 'consolidate', 'analyze', 'report']);
 
 export type MissionSourceReference = Pick<SourceReference, 'key' | 'command' | 'country' | 'category' | 'side' | 'name' | 'url' | 'note'> & {
   scrubStatus: string;
