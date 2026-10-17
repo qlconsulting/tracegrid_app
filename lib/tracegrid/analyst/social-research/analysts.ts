@@ -75,7 +75,7 @@ const failure = (error: unknown) => error instanceof RuntimeFailure ? error.mess
 type Call = typeof structuredCall;
 type Common = { request: SocialResearchRequest; evidence: readonly BriefEvidence[]; brief: Pick<Brief, 'summary' | 'claims'>; model: AppModel | null; signal: AbortSignal; deadline: number; now?: () => number; call?: Call };
 
-/** Without the Conductor's decision no analytic agent is activated: the agents start only when the evidence is found to need them. */
+/** Without the Conductor's decision no analytic agent is activated: they are supplemental, and the report proceeds from the collected evidence. */
 export function defaultSelection(_evidence: readonly BriefEvidence[]): AnalystId[] { return []; }
 
 /** The Conductor's decision on which analytic agents the kept evidence needs. Never throws on the decision itself. */
@@ -84,8 +84,8 @@ export async function selectAnalysts(run: Common): Promise<AnalystSelection> {
   if (!run.evidence.length) return { selected: [], reasons: {}, ran: false };
   const fallback = (note: string): AnalystSelection => ({ selected: defaultSelection(run.evidence), reasons: {}, ran: false, note });
   const room = Math.floor(Math.min(SELECT_MS, run.deadline - now() - 5_000));
-  if (!run.model) return fallback('The Mission Conductor could not decide which analytic agents the evidence needs (TraceGrid intelligence is not configured); none was activated.');
-  if (room < MIN_MS || run.signal.aborted) return fallback('The Mission Conductor\'s decision on the analytic agents was skipped for time; none was activated.');
+  if (!run.model) return fallback('The Mission Conductor could not decide which analytic agents the evidence needs (TraceGrid intelligence is not configured); the report proceeded from the collected evidence without them.');
+  if (room < MIN_MS || run.signal.aborted) return fallback('The Mission Conductor\'s decision on the analytic agents was skipped for time; the report proceeded from the collected evidence without them.');
   try {
     const reply = await (run.call ?? structuredCall)(run.model, {
       tool: 'record_analysis_plan', description: 'Record which analytic agents the kept evidence needs.', schema: selectionSchema, system: SELECT_SYSTEM, label: 'analysis plan',
@@ -93,7 +93,7 @@ export async function selectAnalysts(run: Common): Promise<AnalystSelection> {
       maxTokens: 800, timeoutMs: room, signal: run.signal,
     });
     const plan = selectionSchema.safeParse(reply);
-    if (!plan.success) return fallback('The Mission Conductor\'s decision on the analytic agents was not readable; none was activated.');
+    if (!plan.success) return fallback('The Mission Conductor\'s decision on the analytic agents was not readable; the report proceeded from the collected evidence without them.');
     const reasons: Partial<Record<AnalystId, string>> = {};
     const selected: AnalystId[] = [];
     for (const id of ANALYST_IDS) {
@@ -104,7 +104,7 @@ export async function selectAnalysts(run: Common): Promise<AnalystSelection> {
     return { selected, reasons, ran: true };
   } catch (error) {
     if (run.signal.aborted) throw error;
-    return fallback(`The Mission Conductor's decision on the analytic agents could not be completed (${failure(error)}); none was activated.`);
+    return fallback(`The Mission Conductor's decision on the analytic agents could not be completed (${failure(error)}); the report proceeded from the collected evidence without them.`);
   }
 }
 
