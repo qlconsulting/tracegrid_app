@@ -271,8 +271,8 @@ test('the audited research becomes a TraceGrid Report Standard report whose ever
   assert.deepEqual(assessed.report.sections.map(section => section.title), ['Context', 'Key findings', 'Analysis', 'Web reporting and social signals', 'Creative development', 'Technical assessment (Technical Analysis)', 'Open questions', 'Method and coverage']);
   assert.match(assessed.report.sections[5].content, /^- The outlet reports the dispute as about pay; no technical capability is claimed\. \[W1\]\nWhat the sources cannot settle: No source documents a tested capability\.$/);
   assert.deepEqual(assessed.report.sections[5].evidenceIds, ['W1']);
-  assert.match(assessed.report.sections[7].content, /- Analysis: after every collection was complete the Mission Conductor activated Technical Analysis \(1 finding kept\), Local Reasoning \(0 findings kept\); the analytic agents do not search/);
-  assert.match(built.report.sections[6].content, /- Analysis: after every collection was complete no analytic agent was activated; Local Reasoning, Technical Analysis were not needed/);
+  assert.match(assessed.report.sections[7].content, /- Analysis: after every collection was complete the Mission Conductor activated Technical Analysis \(1 finding kept\), Local Reasoning \(0 findings kept\); Sentiment Analysis was not needed for this evidence; the analytic agents do not search/);
+  assert.match(built.report.sections[6].content, /- Analysis: after every collection was complete no analytic agent was activated; Local Reasoning, Technical Analysis, Sentiment Analysis were not needed/);
   assert.deepEqual([built.report.deliverableName, built.report.title, built.report.confidence?.level], ['Social Research Brief', 'port strike', 'Moderate']);
   assert(built.report.sections.every(section => section.evidenceIds.length > 0 && section.evidenceIds.every(id => /^(?:S[1-3]|W1|P1)$/.test(id))));
   const agentsSection = built.report.sections[3];
@@ -460,7 +460,7 @@ test('analytic agents: the Conductor decides who is needed, each reads only the 
   const tools: string[] = [];
   const call = (async (_model: unknown, input: { tool: string; system: string; content: { evidence: { id: string }[] } }) => {
     tools.push(input.tool);
-    if (input.tool === 'record_analysis_plan') return { agents: [{ id: 'A10', needed: true, reason: 'capability claims in the sources' }, { id: 'a9', needed: false, reason: 'no locality' }, { id: 'a12', needed: true, reason: 'not on the roster for this feature' }] };
+    if (input.tool === 'record_analysis_plan') return { agents: [{ id: 'A10', needed: true, reason: 'capability claims in the sources' }, { id: 'a9', needed: false, reason: 'no locality' }, { id: 'a12', needed: false, reason: 'little public reaction in the sample' }, { id: 'a6', needed: true, reason: 'not an analytic agent' }] };
     assert.deepEqual(input.content.evidence.map(item => item.id), ['P1', 'P2', 'P3', 'W1'], 'the agent reads only the kept sources');
     assert.match(input.system, /You are Technical Analysis \(a10\)/);
     return { findings: [
@@ -470,7 +470,7 @@ test('analytic agents: the Conductor decides who is needed, each reads only the 
     ], caveats: ['Three posts from one subreddit.'] };
   }) as never;
   const ran = await runAnalysts({ ...common, call });
-  assert.deepEqual([ran.selection.selected, ran.selection.reasons, ran.selection.ran], [['a10'], { a10: 'capability claims in the sources', a9: 'no locality' }, true], 'an agent outside the feature\'s roster (a12) is never activated, whatever the reply says');
+  assert.deepEqual([ran.selection.selected, ran.selection.reasons, ran.selection.ran], [['a10'], { a10: 'capability claims in the sources', a9: 'no locality', a12: 'little public reaction in the sample' }, true], 'an agent outside the analytic three (a6) is never activated, whatever the reply says');
   assert.deepEqual(tools, ['record_analysis_plan', 'record_assessment']);
   const technical = ran.reports[0];
   assert.deepEqual(technical.findings, [

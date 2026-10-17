@@ -102,10 +102,10 @@ export type IssuedFile = { base64: string; filename: string; documentId: string;
 /** How the run went, for the page only: never part of the report. */
 export type LaneCounts = { research: number; records: number; browser: number; signals: number; media: number };
 /** The roster's analytic agents, activated by the Mission Conductor only once every collection is complete. */
-export const ANALYST_IDS = ['a9', 'a10'] as const;
+export const ANALYST_IDS = ['a9', 'a10', 'a12'] as const;
 export type AnalystId = typeof ANALYST_IDS[number];
-export const ANALYST_NAMES: Record<AnalystId, string> = { a9: 'Local Reasoning', a10: 'Technical Analysis' };
-export const ANALYST_SECTION: Record<AnalystId, string> = { a9: 'Local context', a10: 'Technical assessment' };
+export const ANALYST_NAMES: Record<AnalystId, string> = { a9: 'Local Reasoning', a10: 'Technical Analysis', a12: 'Sentiment Analysis' };
+export const ANALYST_SECTION: Record<AnalystId, string> = { a9: 'Local context', a10: 'Technical assessment', a12: 'Sentiment assessment' };
 /** An analytic agent that ran, with the findings it kept. */
 export type AnalystRun = { agent: AnalystId; name: string; findings: number };
 export type RunSummary = { mode: ResearchMode; platform: ResearchPlatform; depth: ResearchDepth; sources: number; supplemental: number; claims: number; durationMs: number; lanes: LaneCounts; researchCompleted: boolean; analysts?: AnalystRun[] };
@@ -116,7 +116,7 @@ export type ProgressStage = typeof PROGRESS_STAGES[number];
 /** Who a progress line is about, so the page can show each agent's lane. */
 export const LANES = ['research', 'records', 'browser', 'signals', 'extraction', 'analysis', 'conductor', 'run'] as const;
 export type Lane = typeof LANES[number];
-export const LANE_LABELS: Record<Lane, string> = { research: 'Research brief', records: 'Research agent (a7)', browser: 'Browser Collector (a3)', signals: 'Signal Monitor (a4)', extraction: 'Artifact Extraction (a8)', analysis: 'Analytic agents (a9 · a10)', conductor: 'Mission Conductor', run: 'Run' };
+export const LANE_LABELS: Record<Lane, string> = { research: 'Research brief', records: 'Research agent (a7)', browser: 'Browser Collector (a3)', signals: 'Signal Monitor (a4)', extraction: 'Artifact Extraction (a8)', analysis: 'Analytic agents (a9 · a10 · a12)', conductor: 'Mission Conductor', run: 'Run' };
 export type ProgressEvent = { type: 'progress'; stage: ProgressStage; lane: Lane; message: string; elapsedMs: number };
 export type RunError = { code: string; message: string };
 export type SocialResearchEvent = ProgressEvent | { type: 'result'; result: SocialResearchOutcome } | { type: 'error'; error: RunError };
@@ -124,7 +124,7 @@ export type SocialResearchEvent = ProgressEvent | { type: 'result'; result: Soci
 export const SOCIAL_RESEARCH_RULES = [
   'Public sources only. No private groups, direct messages, logins or account actions.',
   'The research brief, the Research agent, the Browser Collector and the Signal Monitor run together; the Mission Conductor audits each batch as it arrives. A run stops for want of sources only when the research brief and the agents all come back empty.',
-  'Once every collection is complete, the Mission Conductor activates the analytic agents the evidence needs: Local Reasoning, Technical Analysis. They do not search; each reads the kept sources and its findings stand only where they cite them.',
+  'Once every collection is complete, the Mission Conductor activates the analytic agents the evidence needs: Local Reasoning, Technical Analysis, Sentiment Analysis. They do not search; each reads the kept sources and its findings stand only where they cite them.',
   'Every statement in the report carries its sources. A quoted source shows the text appears there, not that it is true.',
   'A social post settles nothing on its own: a claim stays unconfirmed until a source outside social media confirms it.',
   'Engagement counts describe reach, not accuracy. Missing metrics are never estimated, and followers are not views.',
