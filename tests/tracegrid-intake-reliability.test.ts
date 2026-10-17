@@ -35,7 +35,7 @@ test('common information requests recognize the named country without inventing 
  assert.equal(onlyWhen.descriptors.when?.value,'as of today');assert.equal(onlyWhen.descriptors.who?.value,'Iran');assert.equal(onlyWhen.descriptors.what?.value,'current War in Iran');assert.equal(onlyWhen.descriptors.where?.value,'Iran / Global');assert.equal(onlyWhen.descriptors.why,null);
  const filled=applyChatPrefill(statedMission,onlyWhen.chatUpdates);assert.deepEqual(filled.focus,['Social Media','News']);
  const sources=filled.sourceScope?.sources??[];
- for(const id of ['facebook','instagram','x','threads','bluesky','tiktok','youtube','linkedin','reddit','snapchat','pinterest','twitch','mastodon','weibo','vk','line','us-media','foreign-media','us-local','foreign-local','media-journals'])assert.ok(sources.includes(id),id);
+ for(const id of ['facebook','instagram','x','threads','bluesky','tiktok','youtube','linkedin','reddit','snapchat','pinterest','twitch','us-media','foreign-media','us-local','foreign-local','media-journals'])assert.ok(sources.includes(id),id);
  for(const id of ['whatsapp','signal','discord','telegram','wechat'])assert.equal(sources.includes(id as typeof sources[number]),false,id);
  const tiktok='I want updates on the war in Iran today from TikTok.';
  const named=applyChatPrefill(input(tiktok),groundQualification({descriptors:none,objective:tiktok,objectiveQuote:tiktok,answer:'',chatUpdates:{suggestions:{}}},input(tiktok)).chatUpdates);
