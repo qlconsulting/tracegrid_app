@@ -10,8 +10,9 @@ export { fanTracetifyCalls };
  */
 export async function callEntityBase(input: {
   agentId: 'a5' | 'a7';
-  tracetify: TracetifyCallInput & { client: TracetifyMcpClient };
+  tracetify?: TracetifyCallInput & { client: TracetifyMcpClient };
 }) {
+  if (!input.tracetify) throw new Error('One sub-agent makes one entity base call.');
   const { client, ...call } = input.tracetify;
   return { kind: 'tracetify' as const, result: await callTracetifyTool({ ...call, agentId: input.agentId }, client) };
 }

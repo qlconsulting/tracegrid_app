@@ -1311,12 +1311,10 @@ test('housekeeping means the provider\'s own account, health or work queue, neve
 test('in the Mission Tool Map snapshot, only service tools are housekeeping', () => {
   const flagged = snapshotToolMap().filter(row => housekeeping(row.key) || housekeeping(row.name)).map(row => row.key).sort();
   assert.deepEqual(flagged, [
-    'provider_apify-business-mcp:abort-actor-run', 'provider_blitzreels-mcp:delete_timeline_items', 'provider_customjs-mcp:customjs_delete_html_page',
-    'provider_fuse-mcp:deep_research_status', 'provider_newsmcp:check_health', 'provider_notte-mcp:agent_status', 'provider_notte-mcp:get_usage', 'provider_notte-mcp:session_status', 'provider_paperguide-api:usage',
+    'provider_apify-business-mcp:abort-actor-run', 'provider_customjs-mcp:customjs_delete_html_page',
+    'provider_newsmcp:check_health', 'provider_notte-mcp:agent_status', 'provider_notte-mcp:get_usage', 'provider_notte-mcp:session_status', 'provider_paperguide-api:usage',
     'provider_pixeldrive-mcp:remove_element', 'provider_rival-ads-api:delete-folder', 'provider_rival-ads-api:delete-monitor', 'provider_rival-ads-api:delete-project',
-    'provider_rival-ads-api:unsave-ad', 'provider_rtrvr-mcp:get_current_credits', 'provider_sitebeacon-api:account', 'provider_toughtongue-mcp:delete_meeting_bot',
-    'provider_toughtongue-mcp:delete_sip_call', 'provider_viralsky-api:credits', 'provider_viralsky-mcp:get_credits',
-  ]);
+    'provider_rival-ads-api:unsave-ad', 'provider_rtrvr-mcp:get_current_credits', ]);
 });
 
 const row = (key: string, category: AbstractMcpCategory, renderable = true, agentIds = ['a3', 'a1']): CategoryToolRow =>

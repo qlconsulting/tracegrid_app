@@ -11,6 +11,4 @@ test('routing data records exactly what the app exposes from each connected prov
 test('the app rules narrow documented tools: rtrvr app-only tools stay blocked', () => {
   const providers = new Map(routingProviders().providers.map(provider => [provider.id, provider]));
   assert.ok(providers.get('rtrvr-mcp')?.tools.some(tool => tool.name === 'act_on_tab' && !tool.available));
-  assert.equal(providers.get('sitebeacon-api')?.kind, 'api');
-  assert.ok(providers.get('sitebeacon-api')?.tools.some(tool => tool.name === 'search-leads' && tool.available));
 });

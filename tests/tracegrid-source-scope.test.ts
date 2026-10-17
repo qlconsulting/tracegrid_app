@@ -78,7 +78,7 @@ test('news, scholarly, government and intelligence services list their inputs di
   assert.deepEqual(sourceScopeFor({ key: 'native:google_fact_check', remoteName: 'fact_check:search_claims', name: 'Google Fact Check API (Native)' }), { sources: ['us-media', 'foreign-media'], reach: 'direct' });
   assert.deepEqual(sourceScopeFor({ key: 'registry:world-intel-mcp', name: 'World Intelligence Server' }), { sources: ['intelligence'], reach: 'direct' });
   assert.deepEqual(sourceScopeFor({ key: 'registry:cred1-mcp', name: 'CRED-1 Domain Credibility Database' }), { sources: [] });
-  for (const [providerId, remoteName] of [['anytospeech-mcp', 'speech_synthesize'], ['narrateai-mcp', 'generate_tts'], ['pixeldrive-mcp', 'generate_image'], ['worldbank-data360-mcp', 'data360_get_data']]) {
+  for (const [providerId, remoteName] of [['pixeldrive-mcp', 'generate_image'], ['worldbank-data360-mcp', 'data360_get_data']]) {
     assert.deepEqual(scope(providerId, remoteName), { sources: [] }, `${providerId} ${remoteName}`);
   }
 });

@@ -49,7 +49,7 @@ test('only explicitly reviewed aliases satisfy their own provider and primary bi
 });
 
 test('API-named secrets do not replace separate MCP access tokens', () => {
-  for (const [id, alias] of [['fuse-mcp', 'FUSE_AI_API_KEY']]) {
+  for (const [id, alias] of [['paperguide-mcp', 'PAPER_GUIDE_API_KEY']]) {
     assert.equal(status(id, [alias]).state, 'token-required'); assert.equal(status(id, [alias]).canTest, false);
     assert.deepEqual(status(id, [alias]).relatedSecrets, [alias]);
     const saved = connection(id); saved.credential = { kind: 'oauth', alias: saved.id, audience: saved.endpoint, hasAccessToken: true };
@@ -87,7 +87,7 @@ test('grant inventory returns metadata only and distinguishes a missing value fr
 test('runtime uses the same exact alias as the catalog and does not fall through an unavailable primary binding', async () => {
   await controlledCredentials(async set => {
     const vault = new TeableCredentialVault();
-    for (const [id, alias, header] of [['govinfo-mcp', 'GOV_INFO_API_KEY', 'x-api-key'], ['legismcp', 'LEGIS_API_KEY', 'X-Congress-API-Key'], ['crawlbase-mcp', 'CRAWL_BASE_API_KEY', 'Authorization'], ['blitzreels-mcp', 'BLITZREELS_MCP_ACCESS_TOKEN', 'Authorization']]) {
+    for (const [id, alias, header] of [['govinfo-mcp', 'GOV_INFO_API_KEY', 'x-api-key'], ['legismcp', 'LEGIS_API_KEY', 'X-Congress-API-Key'], ['crawlbase-mcp', 'CRAWL_BASE_API_KEY', 'Authorization']]) {
       process.env[alias] = 'controlled-alias-value';
       set({ grants: [{ alias, credentialType: 'secret' }] });
       const result = await vault.resolve(connection(id).credential);
@@ -101,21 +101,6 @@ test('runtime uses the same exact alias as the catalog and does not fall through
     set({ grants: [{ alias: 'DATA_GOV_API_KEY', credentialType: 'secret', credential: { missing: true } }, { alias: 'GOV_INFO_API_KEY', credentialType: 'secret' }] });
     await assert.rejects(() => vault.resolve(connection('govinfo-mcp').credential), /not available/);
     set({}, false); await assert.rejects(() => vault.resolve(connection('govinfo-mcp').credential), { code: 'authentication_required' });
-  });
-});
-
-test('BlitzReels MCP grants normalize OAuth bearer input and reject REST keys without falling back', async () => {
-  await controlledCredentials(async set => {
-    const vault = new TeableCredentialVault();
-    process.env.BLITZREELS_API_KEY = 'br_live_controlled-rest-key';
-    process.env.BLITZREELS_MCP_ACCESS_TOKEN = 'Bearer controlled-oauth-token';
-    set({ grants: [{ alias: 'BLITZREELS_MCP_ACCESS_TOKEN', credentialType: 'secret' }, { alias: 'BLITZREELS_API_KEY', credentialType: 'secret' }] });
-    const result = await vault.resolve(connection('blitzreels-mcp').credential);
-    assert.equal(result.headers.Authorization, 'Bearer controlled-oauth-token');assert.ok(result.secretValues.includes('controlled-oauth-token'));
-    process.env.BLITZREELS_MCP_ACCESS_TOKEN = process.env.BLITZREELS_API_KEY;
-    await assert.rejects(() => vault.resolve(connection('blitzreels-mcp').credential), {code:'authentication_required'});
-    set({ grants: [{ alias: 'BLITZREELS_API_KEY', credentialType: 'secret' }] });
-    await assert.rejects(() => vault.resolve(connection('blitzreels-mcp').credential), {code:'authentication_required'});
   });
 });
 
