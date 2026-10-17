@@ -103,6 +103,16 @@ test('the mission intake comes from the stored mission', () => {
   });
 });
 
+test('a system-embedded category resolves, has no server in the map, and its gap says the system covers it rather than asking for a server', async () => {
+  // Owner direction, 2026-10-16: people sourcing is the people/business base's, run by the system; no agent task is planned for it.
+  const people = await routeMission(intake('Profile the people behind the front company: LinkedIn profiles and contact details for each person.'), [], memoryToolMap(table), 'test');
+  const entry = people.gridlock.categories.find(item => item.category === 'PEOPLE_SOURCING');
+  assert.ok(entry && ['primary', 'secondary'].includes(entry.priority) && !entry.active, JSON.stringify(people.gridlock.categories));
+  const gap = routingGaps(people.gridlock).find(item => item.includes('PEOPLE_SOURCING'))!;
+  assert.match(gap, /^GRIDLOCK resolved PEOPLE_SOURCING: it is system-embedded, so the system covers it/);
+  assert.doesNotMatch(gap, /no connected server serves it/);
+});
+
 test('Layer 1: a shorthand prompt inherits the last three missions, a detailed one does not, and exclusions still apply', () => {
   const history = [
     { ...intake("Assess the financial vulnerabilities and corporate infrastructure of the adversary's front company."), categories: undefined },
