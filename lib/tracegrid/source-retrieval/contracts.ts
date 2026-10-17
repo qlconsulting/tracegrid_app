@@ -32,8 +32,8 @@ export const retrievedSourceSchema = z.object({
 }).strict();
 function sourceResponseSchema(attempts: ReturnType<typeof orderedAttempts>) { return z.object({
   protocol: z.literal(PROTOCOL), requestId: z.string().uuid(), status: z.enum(['retrieved', 'failed', 'blocked', 'indeterminate']),
-  // reader: which system reader ran the job — the Teable native scraper (default) or TubeOnAI for media links (owner direction, 2026-10-16).
-  native: z.object({ status: z.enum(['pending', 'ready', 'error', 'unconfirmed']), reader: z.enum(['native', 'tubeon']).optional() }).strict().optional(),
+  // reader: which system reader ran the job — the Teable native scraper (default) or Reap for media links (owner direction, 2026-10-17).
+  native: z.object({ status: z.enum(['pending', 'ready', 'error', 'unconfirmed']), reader: z.enum(['native', 'reap']).optional() }).strict().optional(),
   direct: z.object({ status: z.enum(['retrieved', 'unreadable', 'rejected']), detail: z.string().max(1000).optional() }).strict().optional(),
   attempts, blockers: z.array(z.string().min(1).max(1000)).max(10), source: retrievedSourceSchema.optional(),
 }).strict().superRefine((result, ctx) => {

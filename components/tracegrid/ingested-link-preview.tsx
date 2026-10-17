@@ -51,7 +51,7 @@ function summaryKind(url: string): 'article' | 'audio' | 'video' {
 }
 
 /**
- * Display-only TubeOn summary for an ingested public link.
+ * Display-only Reap summary for an ingested public link.
  * The text is not stored on the mission and does not fill intake.
  */
 export function IngestedLinkSummary({ pageUrl }: { pageUrl: string }) {

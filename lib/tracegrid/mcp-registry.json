@@ -2209,36 +2209,6 @@
    "summary": "Templates, image assets and rendering. Rendering and template changes need an approved task."
   },
   {
-   "id": "tubeonai-mcp",
-   "name": "TubeOnAI MCP",
-   "domain": "artifact-media",
-   "agents": [
-    "a4",
-    "a7",
-    "a8"
-   ],
-   "status": "catalog",
-   "providerId": "tubeonai-mcp",
-   "endpoint": "https://app.tubeonai.com/mcp",
-   "transport": "streamable_http",
-   "auth": {
-    "header": "Authorization",
-    "prefix": "Bearer ",
-    "env": [
-     "TUBE_ON_API_KEY"
-    ]
-   },
-   "allowedTools": [
-    "summarize",
-    "query_content",
-    "search",
-    "manage_credits"
-   ],
-   "envPrefix": "MCP_TUBEONAI",
-   "homepage": "https://help.tubeonai.com/hc/tubeonai-help/articles/tubeonai-api-documentation-setup-usage-and-best-practices-1y52jng",
-   "summary": "Summarize and review public video, audio, articles and documents. Account credits stay administrator-only."
-  },
-  {
    "id": "brightdata-mcp",
    "name": "Bright Data MCP",
    "domain": "open-web-intelligence",

@@ -15,7 +15,6 @@ export type ProviderCredentialStatus = {
 /** These secrets are related, but cannot authenticate the supplied OAuth or public endpoint. */
 const RELATED_SECRETS: Partial<Record<ProviderId, readonly string[]>> = {
   'paperguide-mcp': ['PAPER_GUIDE_API_KEY'],
-  'tubeonai-mcp': ['TUBE_ON_DEVELOPER_API_KEY'],
   'reap-mcp': ['REAP_AI_API_KEY'],
   'pubmed-mcp': ['PUB_MED_API_KEY'],
 };

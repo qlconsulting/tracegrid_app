@@ -1,5 +1,5 @@
 import { providerAccountTool, PROVIDER_ACCOUNT_RULE } from '../provider-account-tools';
-import { mediaApprovalRequired, mediaEvidenceReady, reviewedTubeOnStatus } from '../media-mcp-policy';
+import { mediaApprovalRequired, mediaEvidenceReady } from '../media-mcp-policy';
 import { randomUUID } from "node:crypto";
 import { AUTHORIZED_EMAIL, chosenAdministratorEmail } from "../access-policy";
 import { RuntimeFailure, type Identity, type IdentitySource, type Invocation, type RuntimeStore, type TaskContext, type ToolAdapter } from "./contracts";
@@ -37,7 +37,7 @@ export function authorizeTask(context: TaskContext, identity: Identity): void {
   if (connection.health !== "Connected" || !connection.lastCheckedAt) throw new RuntimeFailure("not_configured", "The connection needs a successful live capability check before execution.");
   validateArguments(tool.inputSchema, task.arguments);
   if (task.purpose === "harmless-test" && (tool.effect !== "read" || !tool.approvedForHarmlessTest)) throw new RuntimeFailure("approval_required", "A harmless test requires a reviewed read-only tool.", 403);
-  const reviewedRead = task.purpose === 'source-retrieval' && reviewedPublicPageRead(connection,tool,task.arguments) || reviewedTubeOnStatus(connection,tool,task.arguments);
+  const reviewedRead = task.purpose === 'source-retrieval' && reviewedPublicPageRead(connection,tool,task.arguments);
   const contained = missionToolContainmentViolation(identity.role, { providerId: connection.providerId, remoteName: tool.remoteName, title: tool.title, effect: tool.effect }, reviewedRead);
   if (contained) throw new RuntimeFailure("permission_denied", `${MISSION_TOOL_CONTAINMENT_NAME}: this tool is available only to administrator accounts because ${contained}`, 403);
   // A collection task on a tool GRIDLOCK routed for the run needs no approval. Containment and account tools above have already applied.

@@ -18,7 +18,7 @@ const GOVERNED_HASHES: Record<string, string> = {
   'tests/tracegrid-mission-optimize-ab.test.ts': '35dac4953dc388f0bc3f021fda66e78da5f93eda7f05498766ca4f3c42be3265',
   'docs/governance/axiom-forge-optimize-lock.md': '4640cf564435ad8a40849ed6585f244ee025175d5881be20b54845684254ff8c',
   '.cursor/rules/owner-governance-locks.mdc': 'ce240f899ba217eeec828689bdf16a13f3f10c126b06fcf7f611578d52d9e1a6',
-  '.github/CODEOWNERS': '514b859bd3070ace1f9cd0a67cadc240a78c4da311960da5f1d5ac5dbc4387ba',
+  '.github/CODEOWNERS': 'e43a8b4d1c62f3ad3a6003b448bdc03f191a292397ec4e14ef047d738dfd0d7d',
   '.github/workflows/governance-locks.yml': '0eb3c9b3c155c6743b04c3f86f6aee3979ec23fb206f5582d7ca6ad8a3c0dd69',
 };
 

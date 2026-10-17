@@ -1,5 +1,5 @@
 /**
- * Which public links are media the system reads through TubeOnAI (owner direction, 2026-10-16: TubeOnAI and AltGen are
+ * Which public links are media the system reads through Reap (owner direction, 2026-10-17: Reap and AltGen are
  * the system-embedded readers for the intake sources and the Grid). A page is still read by native scraping; this only
  * names the links native scraping cannot read as text: video and podcast platforms and direct audio/video files.
  * PURE and import-free so it runs under `node --experimental-strip-types`.
@@ -30,11 +30,6 @@ export function mediaSourceKind(value: string | URL): MediaSourceKind | null {
   if (AUDIO.test(path)) return 'audio';
   if (VIDEO.test(path)) return 'video';
   return null;
-}
-
-/** TubeOnAI's documented `type` for a media kind: podcasts and direct files summarize as articles of their transcript. */
-export function tubeonSummaryType(kind: MediaSourceKind): 'youtube' | 'rumble' | 'article' {
-  return kind === 'youtube' ? 'youtube' : kind === 'rumble' ? 'rumble' : 'article';
 }
 
 /** Image uploads the system describes through AltGen; every other file keeps local document extraction. */

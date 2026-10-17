@@ -1296,7 +1296,7 @@ test('housekeeping means the provider\'s own account, health or work queue, neve
   for (const name of ['provider_rtrvr-mcp:get_current_credits', 'provider_newsmcp:check_health', 'provider_notte-mcp:session_status', 'provider_notte-mcp:agent_status',
     'provider_notte-mcp:get_usage', 'provider_paperguide-api:usage', 'provider_sitebeacon-api:account', 'provider_viralsky-mcp:get_credits', 'provider_rival-ads-api:delete-monitor',
     'provider_customjs-mcp:customjs_delete_html_page', 'provider_apify-business-mcp:abort-actor-run', 'provider_pixeldrive-mcp:remove_element', 'Remove a saved ad', 'ping', 'logout',
-    'provider_fuse-mcp:deep_research_status', 'provider_reap-mcp:get_plan_usage', 'provider_tubeonai-mcp:manage_credits', 'firecrawl_check_crawl_status', 'usage_stats',
+    'provider_fuse-mcp:deep_research_status', 'provider_reap-mcp:get_plan_usage', 'firecrawl_check_crawl_status', 'usage_stats',
     'billing_history', 'account_settings', 'system_status', 'healthz', 'getAccountInfo']) {
     assert.equal(housekeeping(name), true, name);
   }

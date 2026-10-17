@@ -709,26 +709,9 @@ These sit outside the domain RPC catalog. Host `https://api.worldmonitor.app`.
 - `GET /api/download`. Redirect to a desktop release asset. Not a data call.
 - `POST /api/leads/v1/submit-contact` and `POST /api/leads/v1/register-interest`. Contact and Pro-waitlist mutations. Not collection calls. Browser callers pass Turnstile.
 
-## TubeOnAI (`a4`, `a7`, and `a8`)
+## TubeOnAI (`a4`, `a7`, and `a8`) — RETIRED, 2026-10-17
 
-The repo assigns TubeOnAI to Public social monitoring (`a4`), Entity and record research (`a7`), and Artifact extraction (`a8`). The registered connection is MCP at `https://app.tubeonai.com/mcp`, with `TUBE_ON_API_KEY` sent as `Authorization: Bearer`. Direct REST uses a different credential. The page says a REST key is shown once and starts with `pk_live_`. The repo keeps that grant as `TUBE_ON_DEVELOPER_API_KEY` and does not substitute it for the MCP token. Do not put a key value in the repo, and do not send it from a browser page.
-
-Base `https://app.tubeonai.com`. Every path below is prefixed with `/api/developer/v1`. Header `Authorization: Bearer`.
-
-The page says TubeOnAI summarizes public YouTube videos, web articles, documents (PDF, Word, TXT), and public Rumble videos.
-
-- `POST /api/developer/v1/summaries`. Create a summary. `url` is required. `type` is `youtube`, `article`, `document`, or `rumble`. `options.detail_level` is `concise`, `detailed` (default), or `comprehensive`. `options.tone` is `professional` (default), `casual`, or `academic`. `options.model` and `options.custom_prompt` are optional. `webhook_url` is an optional callback. A created request returns an id and status `pending`. Status values are `pending`, `processing`, `completed`, and `failed`. A pending or processing job is not a finished summary. Poll the id every 10–15 seconds. Retry if it stays stuck beyond a reasonable threshold. Repeated content is cached and returns faster.
-- `GET /api/developer/v1/summaries/{id}`. Check one summary. When status is `completed`, the body includes the title, summary, key points, and duration.
-- `GET /api/developer/v1/summaries`. List summaries.
-- `POST /api/developer/v1/repurpose`. Repurpose an existing summary. Send `summary_id`. `format` is `linkedin`, `twitter`, `blog`, `email`, `bullet_points`, or `custom`. `prompt` and `tone` are optional.
-- `GET /api/developer/v1/usage/credits`. Credit balance. The unit is seconds (`available` and `used_today`).
-- `GET /api/developer/v1/usage`. Usage stats.
-
-A missing or incorrect key is unauthenticated. Confirm the key is active. Insufficient credits means the balance is spent. The limit is 60 requests per minute. Wait and retry. Do not send duplicate or spam requests.
-
-Processing times the page states: YouTube 2–5 minutes, maximum 60 minutes. A web article 1–3 minutes. A podcast 3–7 minutes, maximum 120 minutes. A document 2–4 minutes, maximum 500 pages. Rumble 3–5 minutes, maximum 60 minutes. The documented `type` values remain `youtube`, `article`, `document`, and `rumble`.
-
-MCP is not this REST list. Its server is `https://app.tubeonai.com/mcp` and its token is separate. The page names the tools `summarize`, `query_content`, `manage_credits`, `search`, `manage_collections`, and `manage_channels`. The repo registers `summarize`, `query_content`, `search`, and `manage_credits`.
+TubeOnAI was removed completely on 2026-10-17. Media links (video, podcast, direct audio/video) that native scraping cannot read as text are now transcribed by the system-embedded Reap reader at intake (`lib/tracegrid/source-retrieval/reap-reader.ts`, `REAP_AI_API_KEY`, create-transcription then poll then the presigned plain-text transcript), labelled `reap-summary` and read as context, never as retrieved material. The `tubeonai-mcp` provider, the `TUBE_ON_API_KEY` and `TUBE_ON_DEVELOPER_API_KEY` grants, and the developer summaries REST/MCP API are gone; agents do not call a media-summary API directly.
 
 ## SocialClaw (publishing, not a collector)
 

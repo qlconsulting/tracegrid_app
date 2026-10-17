@@ -25,7 +25,7 @@ test('the Conductor clients reach data only through the base: no provider or scr
   const imports = [...source.matchAll(/^import[^'"]*['"]([^'"]+)['"]/gm)].map(match => match[1]);
   assert.ok(imports.includes('../contextual-intelligence'), 'the layer is wired into the model call');
   assert.ok(imports.includes('../contextual-intelligence-policy'), 'the rule in the system prompt is the policy module\'s');
-  for (const forbidden of [/people-business/, /scrapecreators/, /scrape-creators/, /tubeon/, /altgen/, /localtry/, /leadocean/, /source-retrieval/, /provider-catalog/, /mcp-/]) assert.ok(!imports.some(path => forbidden.test(path)), `clients.ts imports ${forbidden}`);
+  for (const forbidden of [/people-business/, /scrapecreators/, /scrape-creators/, /reap/, /altgen/, /localtry/, /leadocean/, /source-retrieval/, /provider-catalog/, /mcp-/]) assert.ok(!imports.some(path => forbidden.test(path)), `clients.ts imports ${forbidden}`);
   assert.match(source, /When contextualIntelligence is present: \$\{CIL_RULE\}/, 'the system prompt carries the rule verbatim');
   assert.match(source, /\.\.\.contextualIntelligenceContext,/, 'the payload carries the layer');
 });

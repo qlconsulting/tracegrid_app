@@ -6,15 +6,15 @@ import { publicSourceUrl, resolvePublicSource } from './url';
 import { retrievePublicSource } from './direct';
 import { createNativeScraper, nativeScrapeSource, NativeScrapeRejected, NativePageFailure, nativePageFailure } from './native-scraper';
 import type { BrowserSourceResponse, StoredSourceRetrieval } from './contracts';
-// Media links (video, podcast, direct audio/video) are read by the system through TubeOnAI (owner direction, 2026-10-16): the
-// same reserved-job discipline as native scraping, so an interrupted summary stays unknown and is never replayed.
-import { TUBEON_JOB_PREFIX, createTubeOnReader, tubeonSummarySource } from './tubeon-reader';
+// Media links (video, podcast, direct audio/video) are read by the system through Reap (owner direction, 2026-10-17): the
+// same reserved-job discipline as native scraping, so an interrupted transcription stays unknown and is never replayed.
+import { REAP_JOB_PREFIX, createReapReader, reapSummarySource } from './reap-reader';
 
 /** Intake reads one supplied URL. It has no MCP, grant or execution dependency. */
-export function createNativeSourceRetrievalService({ store, native = createNativeScraper(), direct = retrievePublicSource, resolve = resolvePublicSource, tubeon = createTubeOnReader() }: {
- store:ReturnType<typeof createDurableStore>;native?:ReturnType<typeof createNativeScraper>;direct?:typeof retrievePublicSource;resolve?:typeof resolvePublicSource;tubeon?:ReturnType<typeof createTubeOnReader>;
+export function createNativeSourceRetrievalService({ store, native = createNativeScraper(), direct = retrievePublicSource, resolve = resolvePublicSource, reap = createReapReader() }: {
+ store:ReturnType<typeof createDurableStore>;native?:ReturnType<typeof createNativeScraper>;direct?:typeof retrievePublicSource;resolve?:typeof resolvePublicSource;reap?:ReturnType<typeof createReapReader>;
 }){
- const mediaJob=(record:StoredSourceRetrieval)=>Boolean(record.nativeJob?.datasetId.startsWith(TUBEON_JOB_PREFIX));
+ const mediaJob=(record:StoredSourceRetrieval)=>Boolean(record.nativeJob?.datasetId.startsWith(REAP_JOB_PREFIX));
  async function fallback(caller:Caller,record:StoredSourceRetrieval,reason:string,signal:AbortSignal){
   // Reserve once across concurrent polling and process restarts. An interrupted
   // read stays unknown; neither its scraper nor its fallback is replayed.
@@ -27,13 +27,13 @@ export function createNativeSourceRetrievalService({ store, native = createNativ
  }
  async function poll(caller:Caller,record:StoredSourceRetrieval,signal:AbortSignal){
   if(record.directFallback)return store.sourceRead(caller,record.id);
-  const snapshotId=record.nativeJob!.snapshotId!;const media=mediaJob(record);const reader=media?{reader:'tubeon' as const}:{};
+  const snapshotId=record.nativeJob!.snapshotId!;const media=mediaJob(record);const reader=media?{reader:'reap' as const}:{};
   const response:BrowserSourceResponse={...record.response,attempts:[],blockers:[]};
   try{
-   const result=media?await tubeon.poll(snapshotId,signal):await native.poll(snapshotId,signal);
-   if(result.status==='pending')return store.sourceNativeCheckpoint(caller,record.id,snapshotId,{...response,status:'indeterminate',native:{status:'pending',...reader},blockers:[media?'The media summary is still processing (video and podcasts take minutes). Check this saved retrieval; no new summary will start.':'The source is still processing. Check this saved retrieval; no new scrape will start.']},false);
+   const result=media?await reap.poll(snapshotId,signal):await native.poll(snapshotId,signal);
+   if(result.status==='pending')return store.sourceNativeCheckpoint(caller,record.id,snapshotId,{...response,status:'indeterminate',native:{status:'pending',...reader},blockers:[media?'The media transcription is still processing (video and podcasts take minutes). Check this saved retrieval; no new transcription will start.':'The source is still processing. Check this saved retrieval; no new scrape will start.']},false);
    if(result.status==='error')throw nativePageFailure(result.error);
-   const source=media?tubeonSummarySource(result.data,record.url,record.nativeJob!.datasetId):nativeScrapeSource(result.data,record.url);
+   const source=media?reapSummarySource(result.data,record.url,record.nativeJob!.datasetId):nativeScrapeSource(result.data,record.url);
    return await store.sourceNativeCheckpoint(caller,record.id,snapshotId,{...response,status:'retrieved',native:{status:'ready',...reader},direct:{status:'retrieved'},source},true);
   }catch(error){
    if(error instanceof NativePageFailure)return fallback(caller,record,error.message,signal);
@@ -52,14 +52,14 @@ export function createNativeSourceRetrievalService({ store, native = createNativ
   let reserved=false;
   try{
    await resolve(url);
-   // A media link is the system's to summarize through TubeOnAI; a page looks for its native dataset.
+   // A media link is the system's to transcribe through Reap; a page looks for its native dataset.
    // Catalog availability must not prevent a bounded built-in read.
-   const media=tubeon.dataset(url);
+   const media=reap.dataset(url);
    let dataset:string|null=media;if(!dataset)try{dataset=await native.dataset(url,signal);}catch{signal.throwIfAborted();}
    if(dataset){
     await store.sourceNativeReserve(caller,record.id,record.token,dataset);reserved=true;
     record.nativeJob={datasetId:dataset,reservedAt:new Date().toISOString()};
-    const snapshotId=media?await tubeon.start(dataset,url.href,signal):await native.start(dataset,url.href,signal);
+    const snapshotId=media?await reap.start(dataset,url.href,signal):await native.start(dataset,url.href,signal);
     await store.sourceNativeSnapshot(caller,record.id,record.token,snapshotId);
     record.nativeJob.snapshotId=snapshotId;
     return poll(caller,record,signal);
