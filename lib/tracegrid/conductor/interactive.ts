@@ -11,7 +11,7 @@ import { reportCitationIds } from '../deliverables';
 import { foundationArtifacts } from '../governance/foundation';
 import type { createDurableStore } from '../runtime/durable-store';
 import { createAgentRuntime, taskApprovalDigest, WINDOW_NOT_SENT, windowDeferred } from '../runtime/engine';
-import { BASE_BUDGET_MS, CALL_BUDGET_MS, DISPATCH_ALLOWANCE_MS, STEP_MARGIN_MS, baseCapturedByPrimary, baseKey, interruptedBaseCalls, migrateSlotKeys, publicPageBaseCalls, runningBaseCall, slotKey, slotReference, socialCrawlBaseCalls } from './base-calls';
+import { BASE_BUDGET_MS, CALL_BUDGET_MS, DISPATCH_ALLOWANCE_MS, STEP_MARGIN_MS, baseCapturedByPrimary, baseKey, entityBaseCalls, interruptedBaseCalls, migrateSlotKeys, publicPageBaseCalls, runningBaseCall, slotKey, slotReference, socialCrawlBaseCalls } from './base-calls';
 import { RuntimeFailure, type Identity, type ToolAdapter } from '../runtime/contracts';
 import type { MethodRevision } from '../runtime/learning';
 import { safeFailure } from '../runtime/sanitize';
@@ -19,6 +19,11 @@ import { digest, validateArguments } from '../runtime/validation';
 import { providerSecretAliases } from '../provider-catalog';
 import { grantedBearer, publicPageJob, runPublicPageInitial, search1ApiEnvAliases } from '../agents/public-page-initial';
 import { runSignalMonitorBase } from '../agents/signal-monitor-base';
+// The mission's start-of-execution enrichment (owner direction, 2026-10-16): the entities the analyst confirmed at intake are
+// enriched once through the system-embedded people/business base, as base evidence that goes through validation like any other.
+import { confirmedTargets } from '../intake/mission-entity-resolution';
+import { enrichAtExecutionStart } from '../intake/entity-enrichment-live';
+import type { EntityEnrichment, ResolvedEntity } from '../intake/entity-enrichment';
 import type { RuntimeState } from '../runtime/persistence-types';
 import { hasUnsettledWork } from '../runtime/lifecycle';
 import { artifactsSchema, featureIds, PROTOCOL, sourceIds, terminal, concluded, type Caller, type ConductorRun, type MissionPlan, type EvidenceReview, type StoredRun } from './contracts';
@@ -119,7 +124,11 @@ export type MissionView=Omit<ReturnType<typeof missionView>, 'approval'> & { adm
 
 /** One authorized command claims one durable step. Approved work is scheduled server-side; GET and replay do no work. */
 /** The provider calls behind base reads. Tests may pass their own; production uses the provider APIs. */
-export type BaseReaders={publicPage:typeof runPublicPageInitial;signalMonitor:typeof runSignalMonitorBase};
+export type BaseReaders={publicPage:typeof runPublicPageInitial;signalMonitor:typeof runSignalMonitorBase;entityBase:typeof runEntityBase};
+/** One billed enrich per confirmed entity, after the analyst accepted the plan. Each settles on its own; none throws. */
+export async function runEntityBase(input:{confirmed:readonly ResolvedEntity[];signal:AbortSignal}):Promise<EntityEnrichment[]>{
+  return Promise.all(input.confirmed.map(entity=>input.signal.aborted?Promise.resolve<EntityEnrichment>({applicable:true,attempted:false,kind:entity.kind,label:entity.label,sourceLinks:[],coveredMediums:[],notice:'The step window closed before the people/business base was asked; the category is the agents\' to cover.'}):enrichAtExecutionStart(entity)));
+}
 /** Failures that end a step as an interrupted one ends, so the mission continues from its last save. */
 const INTERRUPTING_FAILURES=['timeout','audit_unavailable','storage_unavailable'];
 const interrupting=(error:unknown)=>INTERRUPTING_FAILURES.includes(safeFailure(error).code);
@@ -146,7 +155,7 @@ export function lapsedInARow(flow:Pick<NonNullable<StoredRun['workflow']>,'comma
   return count;
 }
 export function createInteractiveConductor({store,clients,adapters,credentialReady=()=>true,baseReaders={}}:{store:Store;clients:ConductorClients;adapters:Record<'mcp'|'api'|'managed',ToolAdapter>;readCommandPage?:typeof liveCommandPage;credentialReady?:CredentialReady;baseReaders?:Partial<BaseReaders>}) {
-  const readers:BaseReaders={publicPage:runPublicPageInitial,signalMonitor:runSignalMonitorBase,...baseReaders};
+  const readers:BaseReaders={publicPage:runPublicPageInitial,signalMonitor:runSignalMonitorBase,entityBase:runEntityBase,...baseReaders};
   const view=async(caller:Caller,id:string)=>missionView(await store.conductorSnapshot(caller),caller,id);
   const sharedStore=store;
   async function advance(caller:Caller,id:string,commandId:string) {
@@ -324,6 +333,23 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
      * sent, so an interrupted step does not repeat them. `returned` takes their evidence when they return, before it is saved.
      * The step's checkpoint waits for base reads still running, so it saves their records with the evidence it keeps.
      */
+    /** The mission's confirmed entities, enriched once at the start of execution. Saved before the call is sent, so a later window never repeats it. */
+    const ENTITY_BASE_KEY='mission:entity-base';
+    async function readMissionEntityBase(confirmed:readonly ResolvedEntity[]){
+      const marker=[{toolId:'a1-base',agentId:'a1',reason:'Start-of-execution enrichment of the entities confirmed at intake, through the system-embedded people/business base. Unverified base context; validated like any other evidence.'}];
+      const running=runningBaseCall({missionId:id,agentId:'a1',slot:ENTITY_BASE_KEY,taskId:`base:${id}:entity`});
+      await store.conductorBaseCalls(caller,id,record.token,{start:{call:running,markerKey:ENTITY_BASE_KEY,marker}});
+      (flow.toolAttempts??={})[ENTITY_BASE_KEY]=marker;
+      let recorded:{calls:BaseCall[];evidence:Evidence[]}=interruptedBaseCalls(running);
+      try{
+        const enrichments=await readers.entityBase({confirmed,signal:AbortSignal.timeout(Math.max(1,remaining()-STEP_MARGIN_MS))});
+        recorded=entityBaseCalls(running,enrichments);
+      }catch(error){recorded={calls:[{...running,finishedAt:new Date().toISOString(),status:'failed',error:safeFailure(error)}],evidence:[]};}
+      collection.push(...recorded.evidence);
+      const finish={runningId:running.id,...recorded};
+      try{await store.conductorBaseCalls(caller,id,record.token,{finish});}catch{unsavedBaseReads.push(finish);}
+      return recorded;
+    }
     function baseReads(task:PlanTask,reason:string,returned:(evidence:Evidence[])=>void){
       const reading=readBase(task,reason,returned);
       openBaseReads.add(reading);
@@ -442,6 +468,15 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           run.agents.push({id:agentId,name:agent.name,task:[tasks.length?assignedCollectionTask(tasks,record.input.missionRequest.objective??record.input.missionRequest.text):agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from validated original sources.':'Analyze the validated sources for the requested mission features.',directive].filter(Boolean).join('\n'),expertise:tailorAgent(agentId,automationMissionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:allocation.toolIds,...(allocation.splitOps?{splitOps:allocation.splitOps}:{}),status:allocation.splitOps?`Assigned after plan acceptance · ${SPLIT_OPS_NAME}`:'Assigned after plan acceptance'});
         }
         run=await store.conductorAssign(caller,id,record.token,run.agents,gridlockRoutedIds(catalog));
+        // First execution step (owner approval, 2026-10-16): the entities confirmed at intake are enriched once, billed, now that the
+        // plan is accepted. One call per entity; a failed or empty pull hands the category back to the agents. Never repeated.
+        const confirmed=confirmedTargets(record.mission?.searchTargets??[]);
+        if(confirmed.length&&!flow.toolAttempts?.[ENTITY_BASE_KEY]){
+          await stage('planning','planning',`Enriching ${confirmed.length} confirmed ${confirmed.length===1?'entity':'entities'} through the people/business base before collection begins.`);
+          const base=await readMissionEntityBase(confirmed);
+          const enriched=base.evidence.length;
+          if(enriched<confirmed.length&&planned.gaps.length<30)planned.gaps.push(`${confirmed.length-enriched} of ${confirmed.length} confirmed ${confirmed.length===1?'entity':'entities'} could not be enriched through the people/business base; the agents cover the people and company category by other means.`);
+        }
         if(flow.pipeline)planned.tasks=interleaveCollection(planned);
         finish('planning',`${planned.tasks.length} accepted assignments. Selected collectors activate first; downstream agents prepare as collection begins.`);flow.step='define-agents';
       } else if(flow.step==='define-agents') {
