@@ -15,7 +15,7 @@ import { collectionFocus, missionDraftSchema, type Mission } from '../lib/traceg
 import { PROVIDERS } from '../lib/tracegrid/provider-catalog';
 import { sourceIds } from '../lib/tracegrid/source-governance';
 
-const connected = ['rtrvr-mcp', 'notte-mcp', 'creator-insights-mcp', 'tracetify-mcp', 'search1api-mcp'];
+const connected = ['rtrvr-mcp', 'notte-mcp', 'creator-insights-mcp', 'fuse-mcp', 'search1api-mcp'];
 const mission = missionDraftSchema.parse({
   name: 'Northwind Labs',
   description: 'Assess the ferry maintenance report for Northwind Labs in Seattle so Jordan Hale can plan the route.',
@@ -184,7 +184,7 @@ test('the formula is fingerprinted, follows the locked loop, and names only conn
     { kind: 'mcp', enabled: true, health: 'Connected', lastCheckedAt: checked, providerId: 'rtrvr-mcp' },
     { kind: 'mcp', enabled: false, health: 'Connected', lastCheckedAt: checked, providerId: 'notte-mcp' },
     { kind: 'api', enabled: true, health: 'Connected', lastCheckedAt: checked, providerId: 'rtrvr-api' },
-    { kind: 'mcp', enabled: true, health: 'Unavailable', lastCheckedAt: checked, providerId: 'tracetify-mcp' },
+    { kind: 'mcp', enabled: true, health: 'Unavailable', lastCheckedAt: checked, providerId: 'fuse-mcp' },
     { kind: 'mcp', enabled: true, health: 'Connected', lastCheckedAt: null, providerId: 'search1api-mcp' },
   ]), ['rtrvr-mcp']);
   const all = missionDraftSchema.parse({ ...mission, sourceScope: { mode: 'all', sources: [], explicit: false } }) as Mission;
