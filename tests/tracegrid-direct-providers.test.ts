@@ -14,15 +14,13 @@ const reviewedCall:Partial<Record<ProviderId,{path:string;method:string;body?:st
  'customjs-pages':{path:'/pages/api/page',method:'GET'},
  'paperguide-api':{path:'/v1/usage',method:'GET'},
  'rtrvr-api':{path:'/agent',method:'POST',body:JSON.stringify({input:'Read the controlled public page.'})},
- 'sitebeacon-api':{path:'/api/agent/me',method:'GET'},
  'rival-ads-api':{path:'/api/v1/workspace',method:'GET'},
  'miromiro-api':{path:'/api/v1/brand',method:'GET'},
- 'viralsky-api':{path:'/api/v1/credits',method:'GET'},
 };
 test('every keyed integration uses its direct destination and provider-specific header',async()=>{
- for(const id of Object.keys(DIRECT_PROVIDER_SECRETS) as ProviderId[]){const conn=connection(id),auth=directProviderAuth(id)!;const expected=auth.header==='Authorization'?id==='fuse-api'?`Basic ${Buffer.from(`${key}:`).toString('base64')}`:`Bearer ${key}`:key;const calls:{url:string;init?:RequestInit}[]=[];
- const transport=createDirectProviderTransport(conn,{[auth.header]:expected},[new URL(conn.endpoint).origin],(endpoint,origins,headers,_timeout,options)=>{assert.equal(endpoint,conn.endpoint);assert.deepEqual(origins,[new URL(conn.endpoint).origin]);if(id.startsWith('springer-')){assert.deepEqual(headers,{});assert.equal(options?.springerApiKey,key);}else if(id==='brightdata-mcp'||id==='connectsafely-mcp'){assert.deepEqual(headers,{});assert.deepEqual(options?.mcpQueryAuth,{provider:id,key});}else assert.deepEqual(headers,{[auth.header]:expected});return {close:async()=>{},fetch:async(url,init)=>{calls.push({url:String(url),init});return Response.json({ok:true});}};});
- const apiRequests: Record<string,{path:string;body?:unknown}>={'reap-api':{path:'/api/v1/automation/get-all-presets'},'fuse-api':{path:'/api/v1/business/me'},'connectsafely-api':{path:'/linkedin/accounts'},'google-fact-check-api':{path:'/v1alpha1/claims:search?query=claim'},'brave-search-api':{path:'/res/v1/web/search?q=NASA&count=1'},'keenable-api':{path:'/v1/search',body:{query:'Public research'}},'springer-meta-api':{path:'/meta/v2/json?q=year%3A2020&p=1'},'springer-openaccess-api':{path:'/openaccess/json?q=year%3A2020&p=1'},'customjs-api':{path:'/html2pdf',body:{input:{html:'<p>Controlled</p>'}}},'customjs-pages':{path:'/pages/api/page'},'paperguide-api':{path:'/v1/usage'},'miromiro-api':{path:'/api/v1/fonts?url=https%3A%2F%2Fexample.com'},'rtrvr-api':{path:'/agent',body:{input:'Read the approved page'}},'rival-ads-api':{path:'/api/v1/workspace'},'sitebeacon-api':{path:'/api/agent/me'},'viralsky-api':{path:'/api/v1/credits'}};
+ for(const id of Object.keys(DIRECT_PROVIDER_SECRETS) as ProviderId[]){const conn=connection(id),auth=directProviderAuth(id)!;const expected=auth.header==='Authorization'?`Bearer ${key}`:key;const calls:{url:string;init?:RequestInit}[]=[];
+ const transport=createDirectProviderTransport(conn,{[auth.header]:expected},[new URL(conn.endpoint).origin],(endpoint,origins,headers,_timeout,options)=>{assert.equal(endpoint,conn.endpoint);assert.deepEqual(origins,[new URL(conn.endpoint).origin]);if(id.startsWith('springer-')){assert.deepEqual(headers,{});assert.equal(options?.springerApiKey,key);}else if(id==='brightdata-mcp'){assert.deepEqual(headers,{});assert.deepEqual(options?.mcpQueryAuth,{provider:id,key});}else assert.deepEqual(headers,{[auth.header]:expected});return {close:async()=>{},fetch:async(url,init)=>{calls.push({url:String(url),init});return Response.json({ok:true});}};});
+ const apiRequests: Record<string,{path:string;body?:unknown}>={'google-fact-check-api':{path:'/v1alpha1/claims:search?query=claim'},'brave-search-api':{path:'/res/v1/web/search?q=NASA&count=1'},'keenable-api':{path:'/v1/search',body:{query:'Public research'}},'springer-meta-api':{path:'/meta/v2/json?q=year%3A2020&p=1'},'springer-openaccess-api':{path:'/openaccess/json?q=year%3A2020&p=1'},'customjs-api':{path:'/html2pdf',body:{input:{html:'<p>Controlled</p>'}}},'customjs-pages':{path:'/pages/api/page'},'paperguide-api':{path:'/v1/usage'},'miromiro-api':{path:'/api/v1/fonts?url=https%3A%2F%2Fexample.com'},'rtrvr-api':{path:'/agent',body:{input:'Read the approved page'}},'rival-ads-api':{path:'/api/v1/workspace'}};
  const operation=apiRequests[id];const path=conn.kind==='mcp'?conn.endpoint:`${conn.endpoint}${operation.path}`;
  await transport.fetch(path,{method:conn.kind==='mcp'||operation?.body?'POST':'GET',body:conn.kind==='mcp'?JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{}}):operation.body?JSON.stringify(operation.body):undefined,headers:{authorization:'attacker','x-api-key':'attacker',cookie:'session=attacker','content-type':'application/json'}});
  assert.equal(calls.length,1);assert(!calls[0].url.includes('netlify'));assert(!String(calls[0].init?.body).includes(key));const headers=new Headers(calls[0].init?.headers);for(const name of ['authorization','x-api-key','cookie'])assert.equal(headers.get(name),null);
@@ -43,7 +41,7 @@ test('direct transport rejects endpoint changes, credential URLs and unreviewed 
 test('vault verifies app grants and supplies direct headers with no worker signing key or fallback',async()=>{
  const saved={...process.env},original=globalThis.fetch;let granted=true;process.env.TEABLE_API_URL='https://teable.test';process.env.TEABLE_APP_TOKEN='controlled-platform-token';process.env.TEABLE_APP_ID='appbZgHbvZ5bQ0pmIeb';delete process.env.TRACEGRID_WORKER_SIGNING_KEY;
  globalThis.fetch=async()=>Response.json({grants:granted?Object.values(DIRECT_PROVIDER_SECRETS).map(alias=>({alias,credentialType:'secret'})):[]});
- try{const vault=new TeableCredentialVault();for(const id of Object.keys(DIRECT_PROVIDER_SECRETS) as ProviderId[]){const auth=directProviderAuth(id)!;process.env[auth.alias]=key;const resolved=await vault.resolve(connection(id).credential);assert.equal(resolved.headers[auth.header],auth.header==='Authorization'?id==='fuse-api'?`Basic ${Buffer.from(`${key}:`).toString('base64')}`:`Bearer ${key}`:key);assert.deepEqual(resolved.secretValues,id==='fuse-api'?[key,Buffer.from(`${key}:`).toString('base64')]:[key]);}granted=false;await assert.rejects(()=>vault.resolve(connection('search1api-mcp').credential),/not granted/);granted=true;delete process.env.SEARCH_ONE_API_KEY;await assert.rejects(()=>vault.resolve(connection('search1api-mcp').credential),/not available/);}finally{globalThis.fetch=original;for(const name of Object.keys(process.env))if(!(name in saved))delete process.env[name];Object.assign(process.env,saved);}
+ try{const vault=new TeableCredentialVault();for(const id of Object.keys(DIRECT_PROVIDER_SECRETS) as ProviderId[]){const auth=directProviderAuth(id)!;process.env[auth.alias]=key;const resolved=await vault.resolve(connection(id).credential);assert.equal(resolved.headers[auth.header],auth.header==='Authorization'?`Bearer ${key}`:key);assert.deepEqual(resolved.secretValues,[key]);}granted=false;await assert.rejects(()=>vault.resolve(connection('search1api-mcp').credential),/not granted/);granted=true;delete process.env.SEARCH_ONE_API_KEY;await assert.rejects(()=>vault.resolve(connection('search1api-mcp').credential),/not available/);}finally{globalThis.fetch=original;for(const name of Object.keys(process.env))if(!(name in saved))delete process.env[name];Object.assign(process.env,saved);}
 });
 
 test('the vault lists only granted secret names, never values, and fails closed when grants cannot be read',async()=>{
@@ -57,21 +55,10 @@ test('the vault lists only granted secret names, never values, and fails closed 
 });
 
 test('remaining provider keys use their exact app aliases and OAuth integrations stay separate',()=>{
- assert.deepEqual(directProviderAuth('narrateai-mcp'),{alias:'NARRATE_AI_API_KEY',header:'x-api-key'});
  assert.deepEqual(directProviderAuth('scrapecreators-mcp'),{alias:'SCRAPE_CREATORS_API_KEY',header:'x-api-key'});
- assert.deepEqual(directProviderAuth('anytospeech-mcp'),{alias:'ANY_TO_SPEECH_API_KEY',header:'Authorization'});
- assert.deepEqual(directProviderAuth('chooseflow-mcp'),{alias:'CHOOSE_FLOW_API_KEY',header:'Authorization'});
- assert.deepEqual(directProviderAuth('toughtongue-mcp'),{alias:'TOUGH_TOUNGE_API_KEY',header:'Authorization'});
  for(const id of ['miromiro-mcp','rtrvr-mcp','notte-mcp','rival-ads-mcp','tracetify-mcp'] as const){const saved=connection(id);assert.ok(directProviderAuth(id));assert.equal(directProviderConnection(saved),saved);}
- assert.equal(directProviderAuth('rival-ads-mcp')?.alias,'RIVAL_ADDS_API_KEY');assert.equal(directProviderAuth('sitebeacon-api')?.alias,'SIGHT_BEACON_API_KEY');
- for(const id of ['paperguide-mcp','fuse-mcp'] as const){const saved=connection(id);saved.credential={kind:'oauth',alias:saved.id,audience:saved.endpoint};assert.equal(directProviderAuth(id),undefined);assert.equal(directProviderConnection(saved),saved);}
-});
-
-test('saved Flow identity uses its explicit app grant without rewriting credentials or accepting a different endpoint',()=>{
- const saved=connection('chooseflow-mcp');saved.credential={kind:'oauth',alias:saved.id,audience:saved.endpoint};const snapshot=JSON.stringify(saved);
- const direct=directProviderConnection(saved);assert.equal(direct.id,saved.id);assert.equal(direct.revision,saved.revision);assert.equal(direct.endpoint,saved.endpoint);assert.equal(direct.credential.kind,'worker');assert.equal(JSON.stringify(saved),snapshot);
- assert.throws(()=>directProviderConnection({...saved,endpoint:'https://attacker.example/mcp'}),/registered endpoint/);
- assert.throws(()=>directProviderConnection({...saved,credential:{kind:'oauth',audience:saved.endpoint,alias:'another-connection'}}),/registered endpoint/);
+ assert.equal(directProviderAuth('rival-ads-mcp')?.alias,'RIVAL_ADDS_API_KEY');
+ for(const id of ['paperguide-mcp'] as const){const saved=connection(id);saved.credential={kind:'oauth',alias:saved.id,audience:saved.endpoint};assert.equal(directProviderAuth(id),undefined);assert.equal(directProviderConnection(saved),saved);}
 });
 
 test('API binary credential echoes are withheld and revoked approval prevents direct dispatch',async()=>{
@@ -92,8 +79,7 @@ test('planned servers use their Teable secret in the documented header, or none 
  };
  for(const [id,auth] of Object.entries(expected)){assert.deepEqual(directProviderAuth(id),auth,id);assert.equal(providerDefinition(id)?.credentialKey,auth.alias,id);}
  for(const id of ['worldbank-data360-mcp','pubmed-mcp','openlibrary-metadata-mcp','fbi-crime-mcp']){assert.equal(directProviderAuth(id),undefined,id);assert.equal(keylessProvider(id),true,id);assert.equal(directProvider(id),true,id);assert.equal(providerDefinition(id)?.credentialKey,null,id);}
- for(const id of ['reap-mcp']){assert.equal(directProviderAuth(id),undefined);assert.equal(keylessProvider(id),false);assert.equal(providerDefinition(id)?.credentialKey,null);}
- assert.equal(keylessProvider('paperguide-mcp'),false);assert.equal(directProvider('fuse-mcp'),false);assert.equal(keylessProvider('anything-public-mcp'),false);
+ assert.equal(keylessProvider('paperguide-mcp'),false);assert.equal(directProvider('paperguide-mcp'),false);assert.equal(keylessProvider('anything-public-mcp'),false);
  assert.deepEqual(classifyGrantedSecrets(['DATA_GOV_API_KEY']).providerIds,['govinfo-mcp','legismcp']);
 });
 

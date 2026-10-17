@@ -5,7 +5,6 @@ import { providerDefinition, directProviderAuth, directProvider } from '../provi
 import { RuntimeFailure, type Connection } from './contracts';
 import { createSafeTransport, type SafeTransport } from './network';
 import { boundedBrowserTask, validDirectApiRequest } from './direct-provider-policy';
-import { SITEBEACON_AUDIT_PATH } from '../sitebeacon-contracts';
 
 /** Select the explicitly mapped app grant without changing the saved connection or its revision. */
 export function directProviderConnection(connection: Connection): Connection {
@@ -25,9 +24,9 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
  // Keyless servers and optional keys that are not granted send no credential header.
  const headerValue=auth?new Headers(headers).get(auth.header):null;
  if((auth&&!auth.optional&&!headerValue)||(headerValue&&/[\r\n]/.test(headerValue)))throw new RuntimeFailure('authentication_required','The app-granted provider credential is unavailable.',401);
- const key=auth&&headerValue?auth.header==='Authorization'?provider.id==='fuse-api'?Buffer.from(headerValue.replace(/^Basic /,''),'base64').toString('utf8').replace(/:$/,''):headerValue.replace(/^Bearer /,''):headerValue:'';
+ const key=auth&&headerValue?auth.header==='Authorization'?headerValue.replace(/^Bearer /,''):headerValue:'';
  const springer=provider.id==='springer-meta-api'||provider.id==='springer-openaccess-api';
- const mcpQueryAuth=provider.id==='brightdata-mcp'||provider.id==='connectsafely-mcp'?{provider:provider.id,key}:undefined;
+ const mcpQueryAuth=provider.id==='brightdata-mcp'?{provider:provider.id,key}:undefined;
  const network=networkFactory(provider.endpoint,allowedOrigins,!springer&&!mcpQueryAuth&&auth&&headerValue?{[auth.header]:headerValue}:{},30000,springer?{springerApiKey:key}:mcpQueryAuth?{mcpQueryAuth}:{});
  return {close:network.close,fetch:async(input,init)=>{
   const url=new URL(input instanceof Request?input.url:String(input));
@@ -52,7 +51,6 @@ export function createDirectProviderTransport(connection:Connection,headers:Reco
     if(args&&typeof args==='object'&&provider.blockedArguments?.some(name=>Object.hasOwn(args,name)))throw new RuntimeFailure('invalid_arguments','This provider argument could redirect the request or its credential and is refused.',400);
    }else if(body)throw new RuntimeFailure('invalid_arguments','This protocol method does not accept a body.',400);
   }else {
-   if(provider.id==='sitebeacon-api'&&url.pathname===SITEBEACON_AUDIT_PATH)throw new RuntimeFailure('tool_unavailable','SiteBeacon website audits run for about three minutes, longer than a TraceGrid request allows, and are not enabled.',409);
    if(!validDirectApiRequest(provider.id,url,method,body))throw new RuntimeFailure('invalid_arguments','The request does not match its reviewed provider operation contract.',400);
    if(provider.id==='keenable-api'&&url.pathname==='/v1/fetch')await resolvePublicSource(publicSourceUrl(url.searchParams.get('url')??''));
    if(provider.id==='rtrvr-api'&&body)body=boundedBrowserTask(body);

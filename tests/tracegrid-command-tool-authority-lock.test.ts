@@ -56,7 +56,6 @@ test('command tool authority stays wired and the lock document requires strict o
   assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-mcp'), true);
   assert.equal(executionGuidance('a2').tools.some(tool => tool.id === 'search1api-mcp'), true);
   assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'rtrvr-api'), true);
-  assert.equal(executionGuidance('a1').tools.some(tool => tool.id === 'fuse-api'), true);
   assert.equal(executionGuidance('a12').tools.some(tool => tool.id === 'rtrvr-mcp'), false);
   assert.match(COMMAND_TOOL_RULE, /deems that necessary/);
   assert.match(COMMAND_TOOL_RULE, /administrator-only/);

@@ -8,8 +8,6 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema, isInitializeRequest, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import tubeTools from './fixtures/tubeonai-mcp-tools.json';
 import pressTools from './fixtures/pressranger-mcp-tools.json';
-import blitzTools from './fixtures/blitzreels-mcp-tools.json';
-import { BLITZREELS_MEDIA_READS, BLITZREELS_TOOLS, mcpCatalogProvider } from '../lib/tracegrid/blitzreels-provider';
 import { createAdapters } from '../lib/tracegrid/runtime/adapters';
 import { authorizeTask, createAgentRuntime, taskApprovalDigest } from '../lib/tracegrid/runtime/engine';
 import { createRuntimeService } from '../lib/tracegrid/runtime/service';
@@ -68,55 +66,12 @@ async function fixture(tools:Tool[]) {
  return {state,adapters,async close(){await Promise.all(servers.map(server=>server.close().catch(()=>{})));http.closeAllConnections();await new Promise<void>(resolve=>http.close(()=>resolve()));}};
 }
 
-test('BlitzReels registers reviewed media reads on either official host and reserves workspace identity for administrators',async t=>{
- const f=await fixture(blitzTools as Tool[]);t.after(()=>f.close());f.state.result={result:{workspaces:[]}};
- const c=connection('blitzreels-mcp');c.credential={kind:'oauth',alias:c.id,audience:c.endpoint};
- const checked=await f.adapters.mcp.check(c,[]);assert.equal(checked.tools.length,24);assert.ok(checked.tools.every(tool=>tool.available));
- assert.deepEqual(checked.tools.map(t=>t.remoteName).sort(),[...BLITZREELS_TOOLS].sort());assert.equal(f.state.calls.length,1);assert.deepEqual(f.state.credentialKinds,['worker','worker']);assert.deepEqual(f.state.calls[0],{name:'workspaces_list',arguments:{limit:1,offset:0}});
- const probe=checked.tools.find(t=>t.remoteName==='workspaces_list')!;assert.equal(probe.administratorOnly,true);assert.equal(providerAccountTool({...probe,administratorOnly:false}),true);
- const state=seedCommit().state;state.connections=[c];state.tools=checked.tools;state.agents=['a1','a2','a8','a12'].map(id=>({id,name:id,role:'Media review',enabled:true,missionIds:[],configuration:{}}));state.grants=[];
- assert.equal(renderableMcpTools(state).length,BLITZREELS_MEDIA_READS.length);assert.equal(planningCatalog(state,8,renderableMcpTools(state)).tools.length,23);assert.equal(validGrant(state,'a1',probe.id),false);
- const custom={...c,providerId:undefined,endpoint:'https://www.blitzreels.com/api/mcp',credential:{kind:'oauth' as const,alias:c.id,audience:'https://www.blitzreels.com/api/mcp'}};
- assert.equal(mcpCatalogProvider(custom),'blitzreels-mcp');assert.equal((await f.adapters.mcp.check(custom,[])).tools.length,24);
- assert.equal(mcpCatalogProvider({...custom,endpoint:'https://unrelated.example/api/mcp'}),undefined);
-});
-
-test('BlitzReels public discovery cannot mark a rejected OAuth token connected',async t=>{
- const f=await fixture(blitzTools as Tool[]);t.after(()=>f.close());f.state.accountRejected=true;
- const c=connection('blitzreels-mcp');c.credential={kind:'oauth',alias:c.id,audience:c.endpoint};
- await assert.rejects(()=>f.adapters.mcp.check(c,[]),{code:'authentication_required'});assert.equal(f.state.calls.length,1);assert.equal(f.state.calls[0].name,'workspaces_list');
- const repository=controlledStore(contextFor(c,taskContext().tool));repository.update(value=>{value.connection.health='Not configured';value.connection.lastCheckedAt=null;});
- const service=createRuntimeService({identity:{authenticate:async()=>administrator},store:repository.store,adapters:f.adapters,allowedOrigins:[]});
- await assert.rejects(()=>service.command({action:'check',connectionId:c.id}),{code:'authentication_required'});assert.notEqual(repository.context.connection.health,'Connected');
-});
-
-test('BlitzReels transcript reads use exact reviewed arguments; workspace information and unreviewed creation/sharing stay blocked',async t=>{
- const f=await fixture(blitzTools as Tool[]);t.after(()=>f.close());f.state.result={result:{workspaces:[]}};const c=connection('blitzreels-mcp');c.credential={kind:'oauth',alias:c.id,audience:c.endpoint};const checked=await f.adapters.mcp.check(c,[]);
- f.state.calls=[];f.state.result={transcript:{text:'Controlled transcript passage',segments:[{text:'Controlled transcript passage'}],segmentBounds:{limit:20,maxLimit:200,offset:0,total:1,returned:1,hasMore:false,truncated:false}}};
- const transcript=checked.tools.find(t=>t.remoteName==='media_transcript_get')!;const args={assetId:publicId,mode:'text',limit:20,offset:0};
- const repository=controlledStore(contextFor(c,transcript,args)),runtime=createAgentRuntime({identity:{authenticate:async()=>worker},store:repository.store,adapters:f.adapters});assert.equal((await runtime.execute('task-1')).status,'succeeded');assert.deepEqual(f.state.calls,[{name:'media_transcript_get',arguments:args}]);
- await assert.rejects(()=>f.adapters.mcp.execute(c,checked.tools.find(t=>t.remoteName==='workspaces_list')!,{limit:1,offset:0},permit()),{code:'permission_denied'});
- for(const name of ['clip_share_publish','clips_create','generation_video_create','workspace_context_save','workflow_runs_create'])await assert.rejects(()=>f.adapters.mcp.execute(c,{...transcript,remoteName:name},args,permit(true)),{code:'tool_unavailable'});
- assert.equal(f.state.calls.length,1);assert.throws(()=>validateArguments(transcript.inputSchema,{...args,limit:201}));
-});
-
-test('BlitzReels OAuth authorization checks discard account data and refuse explicit account errors',async t=>{
- const f=await fixture(blitzTools as Tool[]);t.after(()=>f.close());const c=connection('blitzreels-mcp');c.credential={kind:'oauth',alias:c.id,audience:c.endpoint};
- f.state.result={result:{workspaces:[{name:'Private workspace data',id:publicId,role:'owner'}]}};
- const checked=await f.adapters.mcp.check(c,[]);assert.doesNotMatch(JSON.stringify(checked),/Private workspace data/);
- f.state.result={result:{success:false,error:'OAuth authorization expired'}};await assert.rejects(()=>f.adapters.mcp.check(c,[]),{code:'provider_error'});
- const p=providerDefinition('blitzreels-mcp')!;assert.equal(providerCredentialStatus(p,c,{grantedSecrets:['BLITZREELS_API_KEY'],availableSecrets:['BLITZREELS_API_KEY']}).state,'missing');
- assert.equal(providerCredentialStatus(p,c,{grantedSecrets:['BLITZREELS_MCP_ACCESS_TOKEN'],availableSecrets:[]}).state,'runtime-unavailable');
- assert.equal(providerCredentialStatus(p,c,{grantedSecrets:['BLITZREELS_MCP_ACCESS_TOKEN'],availableSecrets:['BLITZREELS_MCP_ACCESS_TOKEN']}).label,'OAuth token supplied');
- assert.equal(directProviderAuth('blitzreels-mcp')?.alias,'BLITZREELS_MCP_ACCESS_TOKEN');assert.equal(providerDefinition('blitzreels-mcp')?.credentialKey,'BLITZREELS_MCP_ACCESS_TOKEN');
-});
-
 test('verified MCP aliases stay separate from REST developer keys and explicitly selected access tokens',()=>{
  assert.equal(directProviderAuth('tubeonai-mcp')?.alias,'TUBE_ON_API_KEY');assert.equal(directProviderAuth('pressranger-mcp')?.alias,'PRESS_RANGER_API_KEY');
  const p=providerDefinition('tubeonai-mcp')!;
  assert.equal(providerCredentialStatus(p,null,{grantedSecrets:['TUBE_ON_DEVELOPER_API_KEY'],availableSecrets:['TUBE_ON_DEVELOPER_API_KEY']}).canTest,false);
  assert.equal(providerCredentialStatus(p,null,{grantedSecrets:['TUBE_ON_API_KEY'],availableSecrets:[]}).state,'runtime-unavailable');
- for(const id of ['tubeonai-mcp','pressranger-mcp','blitzreels-mcp']){
+ for(const id of ['tubeonai-mcp','pressranger-mcp']){
   const c=connection(id);c.credential={kind:'oauth',alias:c.id,audience:c.endpoint,hasAccessToken:true,encryptedToken:'controlled-encrypted-token'};
   assert.equal(directProviderConnection(c),c);
   assert.equal(providerCredentialStatus(providerDefinition(id)!,c,{grantedSecrets:[],availableSecrets:[]}).state,'token-saved');

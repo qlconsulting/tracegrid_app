@@ -1,7 +1,6 @@
 import { equiblesConnection, equiblesProtocolFailure, assertEquiblesProbe, assertEquiblesResult, EQUIBLES_PROBE } from '../equibles-provider';
 import { WORLD_MONITOR_ACCOUNT_RESOURCE, worldMonitorConnection, worldMonitorProtocolFailure, assertWorldMonitorAccount, assertWorldMonitorResult } from '../worldmonitor-provider';
 import { reviewedResearchProvider, redactResearchAccountData } from '../reviewed-research-mcp';
-import { blitzReelsConnection, BLITZREELS_ACCOUNT_PROBE, BLITZREELS_PROBE_ARGUMENTS, mcpCatalogProvider } from '../blitzreels-provider';
 import { providerAccountTool, PROVIDER_ACCOUNT_RULE } from '../provider-account-tools';
 import { assertMediaOperation, constrainMediaTool } from '../media-mcp-policy';
 import { scholarlyXml } from './scholarly-response';
@@ -162,7 +161,7 @@ export function createAdapters(options: {
         const accountTool = providerAccountTool({remoteName:tool.name,title,inputSchema}, String(sanitize(tool.description ?? '', secrets)));
         tools.push(constrainMediaTool(connection, { id: toolIdentity(connection.id, tool.name), connectionId: connection.id, connectionRevision: connection.revision, remoteName: tool.name, title, inputSchema, schemaDigest: digest(inputSchema), source: "mcp-discovery", effect: "unknown", approvedForHarmlessTest: false, available, ...(accountTool ? {administratorOnly:true} : {}) }));
       }
-      if (!result.nextCursor) return selectProviderTools(mcpCatalogProvider(connection) ?? reviewedResearchProvider(connection), tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
+      if (!result.nextCursor) return selectProviderTools(connection.providerId ?? reviewedResearchProvider(connection), tools.map(item => ({ ...item, ...(details.get(item.remoteName) ? { detail: details.get(item.remoteName) } : {}) })));
       if (seen.has(result.nextCursor)) throw new RuntimeFailure("tool_unavailable", "The MCP server repeated a pagination cursor.");
       seen.add(result.nextCursor);
       cursor = result.nextCursor;
@@ -185,23 +184,12 @@ export function createAdapters(options: {
         // This exact quota-free account resource is available only through administrator connection checks.
         assertWorldMonitorAccount(await client.readResource({ uri: WORLD_MONITOR_ACCOUNT_RESOURCE }, { timeout: 10000 }));
       }
-      if (blitzReelsConnection(connection)) {
-        const probe = tools.find(tool => tool.remoteName === BLITZREELS_ACCOUNT_PROBE && tool.available && tool.administratorOnly && tool.effect === 'read');
-        if (!probe) throw new RuntimeFailure('tool_unavailable', 'BlitzReels did not expose its reviewed workspace authorization check.', 409);
-        validateArguments(probe.inputSchema, BLITZREELS_PROBE_ARGUMENTS);
-        await options.vault.resolve(directProviderConnection(connection).credential);
-        const result = await client.callTool({ name: BLITZREELS_ACCOUNT_PROBE, arguments: BLITZREELS_PROBE_ARGUMENTS }, undefined, { timeout: 10000 });
-        if (result.isError || result._meta?.['mcp/www_authenticate']) throw new RuntimeFailure('authentication_required', 'BlitzReels requires a valid workspace-authorized OAuth access token. Its public catalog does not establish account access.', 401);
-        const structured = result.structuredContent;
-        assertSuccessfulResponse(structured);
-        if (structured && typeof structured === 'object' && 'result' in structured) assertSuccessfulResponse(structured.result);
-      }
       return { tools, server: { name: String(sanitize(client.getServerVersion()?.name, secrets)).slice(0, 100), version: String(sanitize(client.getServerVersion()?.version, secrets)).slice(0, 100) } };
     }),
     execute: async (connection, tool, args, permit) => {
       if (providerAccountTool(tool) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
       await assertMediaOperation(connection, tool, args);
-      const definition = providerDefinition(mcpCatalogProvider(connection) ?? reviewedResearchProvider(connection) ?? '');
+      const definition = providerDefinition(connection.providerId ?? reviewedResearchProvider(connection) ?? '');
       if (definition?.blockedRemoteNames?.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This provider tool is not registered in TraceGrid.', 409);
       if (definition?.blockedArguments?.some(name => Object.hasOwn(args, name))) throw new RuntimeFailure('invalid_arguments', 'This provider argument could redirect the request or its credential and is refused.', 400);
       // `listed` is the server's current contract, read for this call or once for the step; a stale schema may not silently authorize a
@@ -211,7 +199,7 @@ export function createAdapters(options: {
         const allowed = definition?.allowedRemoteNames;
         if (providerAppToolBlocked(connection.providerId, tool.remoteName, tool.title)) throw new RuntimeFailure('tool_unavailable', PROVIDER_APP_BLOCK, 409);
         if (allowed && !allowed.includes(tool.remoteName)) throw new RuntimeFailure('tool_unavailable', 'This integration only runs its reviewed tools.', 409);
-        const actual = selectProviderTools(mcpCatalogProvider(connection) ?? reviewedResearchProvider(connection), tools).find(item => item.remoteName === tool.remoteName);
+        const actual = selectProviderTools(connection.providerId ?? reviewedResearchProvider(connection), tools).find(item => item.remoteName === tool.remoteName);
         if (actual && providerAccountTool(actual) && !permit.administrator) throw new RuntimeFailure('permission_denied', PROVIDER_ACCOUNT_RULE, 403);
         const reviewedUpdate = actual && reviewedPublicPageRead(connection,tool,args) && reviewedPublicPageRead(connection,actual,args);
         if (!actual?.available || actual.id !== tool.id || actual.schemaDigest !== tool.schemaDigest && !reviewedUpdate) throw new RuntimeFailure("tool_unavailable", "The discovered tool or its schema changed. Review the tool and grant it again.");
