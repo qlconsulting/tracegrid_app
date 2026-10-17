@@ -20,6 +20,10 @@
       "headers": {
         "Authorization": "Bearer ${env:NOCODEBACKEND_MCP_TOKEN}"
       }
+    },
+    "vexp": {
+      "command": "vexp",
+      "args": ["mcp"]
     }
   }
 }

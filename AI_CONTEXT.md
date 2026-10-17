@@ -291,6 +291,8 @@ The docs server is public. The other four need an OAuth approval on first use. S
 
 NoCodeBackend’s Cursor MCP is the HTTP/SSE server at `https://app.nocodebackend.com/api/mcp/sse`, registered in `.cursor/mcp.json` as `nocodebackend`. Its bearer token is the environment variable `NOCODEBACKEND_MCP_TOKEN` (the API token named Cursor TraceGrid). Do not commit the token. That variable is for the Cursor MCP client. The app’s journal still reads `NOCODEBACKEND_API_KEY`, then `NCB_SECRET_KEY`.
 
+vexp is the local code graph. The CLI is `vexp` (package `vexp-cli`). Cursor starts it from `.cursor/mcp.json` as `vexp mcp`, and `.cursor/rules/vexp.mdc` is the agent instruction. The project index manifest is `.vexp/manifest.json`; `index.db` stays untracked and is rebuilt locally. The license is a Lifetime Tier 4 key for `quintin@tracegrid.ai`, stored only under `~/.vexp/` after `vexp activate`. Do not commit the key, copy it into `environment.json`, or print it.
+
 New Cloudflare apps in those skills often recommend Vinext. This repository stays on OpenNext. Do not migrate the framework as a side effect of a hosting fix.
 
 ## Open items a later task can pick up
