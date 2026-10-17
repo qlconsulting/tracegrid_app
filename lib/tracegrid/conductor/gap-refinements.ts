@@ -9,7 +9,7 @@ const COLLECTORS: Record<string, string> = { a3: 'Browser Collector', a4: 'Signa
 export const collectorLabel = (agentId: string) => COLLECTORS[agentId] ?? 'Collection agent';
 
 const UNASSIGNED_SOCIAL: readonly SourceId[] = ['facebook', 'x', 'bluesky', 'snapchat', 'pinterest', 'twitch'];
-const BROAD_SOCIAL: readonly SourceId[] = ['mastodon', 'weibo', 'vk'];
+const BROAD_SOCIAL: readonly SourceId[] = [];
 const PRIVATE = new Set<string>(unauthorizedSources);
 
 export type GapRefinement = { id: string; gap: string; proposal: string };
@@ -36,7 +36,7 @@ export function sourcesNamed(text: string): SourceId[] {
   return found;
 }
 
-const assignable = (id: SourceId) => id !== 'line' && !PRIVATE.has(id);
+const assignable = (id: SourceId) => !PRIVATE.has(id);
 const inScope = (id: SourceId, scope: Scope) => !scope || scope.mode !== 'selected' || (scope.sources ?? []).includes(id);
 
 function pushGap(plan: MissionPlan, note: string) {
@@ -50,9 +50,9 @@ function proposalFor(gap: string): string {
   if (/facebook|bluesky|snapchat|pinterest|twitch/.test(text) || mentions(gap, 'X') || /\btwitter\b/.test(text)) {
     if (/unassigned|not assigned|no source|no route|no connected|missing/.test(text)) parts.push('Facebook, X, Bluesky, Snapchat, Pinterest, and Twitch stay on the existing Signal Monitor task when that task is already within the eight. A catalog route that already lists the platform can collect it. If none lists it, it cannot be collected and will be disclosed. No ninth task and no new provider.');
   }
-  if (/\bline\b/.test(text)) parts.push('LINE has no source route in the current catalog. It cannot be collected and will be disclosed. No address and no new provider are added.');
+  if (/\bline\b/.test(text)) parts.push('LINE is not a supported source. It cannot be collected and will be disclosed.');
   if (/mastodon|weibo/.test(text) || mentions(gap, 'VK')) {
-    if (/broad/.test(text)) parts.push('Mastodon, Weibo, and VK stay on the existing Browser Collector or Signal Monitor task through the broad web collector already in the catalog. Only public pages are in reach. No new provider is added.');
+    if (/broad/.test(text)) parts.push('Mastodon, Weibo, and VK are not supported sources. They cannot be collected and will be disclosed.');
   }
   if (/eight tasks|8 tasks|eight-task|task cap/.test(text)) parts.push('Do not add a ninth task. Sources that fit an existing collector stay on that task. Anything that does not fit is disclosed and is not collected.');
   if (/recovery/.test(text) && /not executed|considered|not run|before acceptance/.test(text)) parts.push('Recovery stays unexecuted until this plan is accepted. After acceptance, a failed call may use another accessible catalog route. An uncertain external operation is not replayed.');
@@ -79,7 +79,7 @@ export function collectionRefinements(plan: Pick<MissionPlan, 'tasks' | 'gaps'> 
   const missing = selected.filter(id => !tasked.has(id));
   const social = missing.filter(id => UNASSIGNED_SOCIAL.includes(id));
   if (social.length && !covered(names(social))) items.push({ id: 'unassigned-social', gap: `${names(social)} are not on a collection task.`, proposal: proposalFor(`${names(social)} are unassigned.`) });
-  if (missing.includes('line') && !items.some(item => /\bLINE\b/.test(item.gap))) items.push({ id: 'no-route-line', gap: 'LINE has no source route.', proposal: proposalFor('LINE has no source route.') });
+  // LINE, Mastodon, Weibo, and VK removed from sourceIds — no gap check needed
   const broad = missing.filter(id => BROAD_SOCIAL.includes(id));
   const broadOnCoverageOnly = BROAD_SOCIAL.filter(id => selected.includes(id) && !tasked.has(id) && plan.tasks.some(task => task.coverage && task.sources.includes(id)));
   const broadGaps = [...new Set([...broad, ...broadOnCoverageOnly])];

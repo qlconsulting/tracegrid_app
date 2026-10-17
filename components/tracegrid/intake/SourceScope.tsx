@@ -1,18 +1,18 @@
 'use client';
-import { SiFacebook,SiInstagram,SiX,SiThreads,SiBluesky,SiTiktok,SiYoutube,SiReddit,SiSnapchat,SiPinterest,SiDiscord,SiTelegram,SiWhatsapp,SiSignal,SiTwitch,SiMastodon,SiWechat,SiSinaweibo,SiVk,SiLine } from 'react-icons/si';
+import { SiFacebook,SiInstagram,SiX,SiThreads,SiBluesky,SiTiktok,SiYoutube,SiReddit,SiSnapchat,SiPinterest,SiTelegram,SiTwitch } from 'react-icons/si';
 import { FaLinkedin } from 'react-icons/fa';
-import { Radar,Newspaper,MapPin,Lightbulb,GraduationCap,Globe,FileSearch,Landmark,BookOpen,Check,CalendarRange,Languages } from 'lucide-react';
+import { Radar,Newspaper,MapPin,Lightbulb,GraduationCap,Globe,FileSearch,Landmark,BookOpen,TrendingUp,Check,CalendarRange,Languages } from 'lucide-react';
 import { sourceIds,sourceScopeExplanation,type SourceId } from '@/lib/tracegrid/source-governance';
 import { BUILT_IN_SKILLS, intakeSkillIds } from '@/lib/tracegrid/skills';
 import { missionWindow } from '@/lib/tracegrid/intake/window';
 import { useWorkspace } from '../WorkspaceProvider';
 import { SourceFieldHint } from '../GroundedRequest';
 import { isAutoField } from '@/lib/tracegrid/intake/prefill';
-const socialIcons=[SiFacebook,SiInstagram,SiX,SiThreads,SiBluesky,SiTiktok,SiYoutube,FaLinkedin,SiReddit,SiSnapchat,SiPinterest,SiDiscord,SiTelegram,SiWhatsapp,SiSignal,SiTwitch,SiMastodon,SiWechat,SiSinaweibo,SiVk,SiLine];
-const socialLabels=['Facebook','Instagram','X','Threads','Bluesky','TikTok','YouTube','LinkedIn','Reddit','Snapchat','Pinterest','Discord','Telegram','WhatsApp','Signal','Twitch','Mastodon','WeChat','Weibo','VK','LINE'];
-const researchIcons=[Newspaper,Newspaper,MapPin,MapPin,Lightbulb,GraduationCap,Globe,FileSearch,Landmark,Landmark,BookOpen];
-const researchLabels=['US national media','Foreign national media','US local media','Foreign local media','Think tanks','Academic journals','Web','Intelligence reports','US government releases','Foreign government releases','Media & industry journals'];
-const catalog=sourceIds.map((id,index)=>({id,label:index<21?socialLabels[index]:researchLabels[index-21],Icon:index<21?socialIcons[index]:researchIcons[index-21],group:index<21?'social':'research'}));
+const socialIcons=[SiFacebook,SiInstagram,SiX,SiThreads,SiBluesky,SiTiktok,SiYoutube,FaLinkedin,SiReddit,SiSnapchat,SiPinterest,SiTelegram,SiTwitch];
+const socialLabels=['Facebook','Instagram','X','Threads','Bluesky','TikTok','YouTube','LinkedIn','Reddit','Snapchat','Pinterest','Telegram','Twitch'];
+const researchIcons=[Newspaper,Newspaper,MapPin,MapPin,Lightbulb,GraduationCap,Globe,FileSearch,Landmark,Landmark,BookOpen,TrendingUp];
+const researchLabels=['US national media','Foreign national media','US local media','Foreign local media','Think tanks','Academic journals','Web','Intelligence reports','US government releases','Foreign government releases','Media & industry journals','Financial markets'];
+const catalog=sourceIds.map((id,index)=>({id,label:index<13?socialLabels[index]:researchLabels[index-13],Icon:index<13?socialIcons[index]:researchIcons[index-13],group:index<13?'social':'research'}));
 export function SourceScope(){
  const {workspace,updateDraft}=useWorkspace();const mission=workspace.draft;
  const scope=mission.sourceScope??{mode:'all',sources:[],explicit:false};const all=scope.mode==='all';const output=mission.outputLanguage??{mode:'original',language:'en'};

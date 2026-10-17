@@ -11,7 +11,7 @@ import type { RuntimeState } from '../lib/tracegrid/runtime/persistence-types';
 
 const scope = (providerId: string, remoteName: string, name = remoteName) => sourceScopeFor({ key: `provider_${providerId}:${remoteName}`, providerId, remoteName, name });
 const OPEN_WEB = scope('rtrvr-mcp', 'cloud_scrape').sources;
-const PRIVATE_MESSAGING: SourceId[] = ['discord', 'whatsapp', 'signal', 'wechat', 'line'];
+const PRIVATE_MESSAGING: string[] = ['telegram'];
 
 test('the Mission Tool Map stores the Source Scope inputs exactly as the intake screen labels them', () => {
   const screen = readFileSync('components/tracegrid/intake/SourceScope.tsx', 'utf8');
@@ -52,7 +52,7 @@ test('the general web scrapers reach every vague input broadly, and their housek
     const mapping = scope(providerId, remoteName);
     assert.equal(mapping.reach, 'broad', `${providerId} ${remoteName}`);
     for (const source of VAGUE_SOURCES) assert.ok(mapping.sources.includes(source), `${providerId} ${remoteName} reaches ${source}`);
-    assert.equal(mapping.sources.some(source => [...PRIVATE_MESSAGING, 'telegram', 'x', 'facebook', 'tiktok'].includes(source)), false, `${providerId} ${remoteName} does not claim a walled platform`);
+    assert.equal(mapping.sources.some(source => [...PRIVATE_MESSAGING, 'x', 'facebook', 'tiktok'].includes(source)), false, `${providerId} ${remoteName} does not claim a walled platform`);
   }
   for (const [providerId, remoteName] of [['rtrvr-mcp', 'get_current_credits'], ['rtrvr-mcp', 'list'], ['rtrvr-mcp', 'act_on_tab'], ['rtrvr-mcp', 'schedule'], ['rtrvr-mcp', 'extract_from_tab'], ['notte-mcp', 'manage_browsers'], ['customjs-mcp', 'customjs_run_code'], ['customjs-mcp', 'customjs_html_to_pdf'], ['customjs-mcp', 'customjs_host_html_page']]) {
     assert.deepEqual(scope(providerId, remoteName), { sources: [] }, `${providerId} ${remoteName}`);
@@ -89,7 +89,7 @@ test('no catalog tool lists a private messaging channel, and GRIDLOCK never bind
     assert.equal(scope(provider.id, tool.name, tool.title ?? tool.name).sources.some(source => PRIVATE_MESSAGING.includes(source)), false, `${provider.id} ${tool.name}`);
   }
   assert.deepEqual(scope('scrapecreators-mcp', 'v1_telegram_channel'), { sources: ['telegram'], reach: 'direct' }, 'the map records the capability');
-  assert.deepEqual(selectedSources({ ui_source_scope: ['telegram', 'x', 'whatsapp', 'intelligence', 'signal'] }), ['x', 'intelligence']);
+  assert.deepEqual(selectedSources({ ui_source_scope: ['telegram', 'x', 'intelligence'] }), ['x', 'intelligence']);
 });
 
 test('the agents designed for vague inputs hold the general web scrapers the owner named', () => {
@@ -119,7 +119,7 @@ test('GRIDLOCK binds every connected tool listed for a selected input, after the
   const plain = await routeMission({ raw_text_prompt: equities, ui_feature_scopes: [], ui_collection_focus: [] }, [], memoryToolMap(table), 'test');
   assert.equal(plain.gridlock.sources, undefined, 'an intake with no selected input routes exactly as before');
   assert.equal(plain.rows.some(item => item.toolId === 'scrapecreators:v1_twitter_profile'), false, 'MEDIA_EXTRACTION is not resolved from these words');
-  const routing = await routeMission({ raw_text_prompt: equities, ui_feature_scopes: [], ui_collection_focus: [], ui_source_scope: ['x', 'intelligence', 'telegram', 'mastodon', 'line'] }, [], memoryToolMap(table), 'test');
+  const routing = await routeMission({ raw_text_prompt: equities, ui_feature_scopes: [], ui_collection_focus: [], ui_source_scope: ['x', 'intelligence', 'telegram', 'academic', 'bluesky'] }, [], memoryToolMap(table), 'test');
   assert.deepEqual(routing.gridlock.categories, plain.gridlock.categories, 'the Source Scope does not move GRIDLOCK\'s categories');
   const x = routing.rows.find(item => item.toolId === 'scrapecreators:v1_twitter_profile')!;
   assert.deepEqual([x.sources, x.reach], [['x'], 'direct']);
@@ -127,11 +127,11 @@ test('GRIDLOCK binds every connected tool listed for a selected input, after the
   assert.equal(routing.rows.some(item => item.toolId === 'scrapecreators:v1_telegram_channel'), false, 'Telegram is a private channel TraceGrid does not collect');
   assert.deepEqual(routing.gridlock.sources, [
     { source: 'x', label: 'X', direct: 1, broad: 0, planned: [] },
-    { source: 'mastodon', label: 'Mastodon', direct: 0, broad: 1, planned: [] },
-    { source: 'line', label: 'LINE', direct: 0, broad: 0, planned: [] },
+    { source: 'bluesky', label: 'Bluesky', direct: 0, broad: 0, planned: [] },
+    { source: 'academic', label: 'Academic journals', direct: 0, broad: 1, planned: [] },
     { source: 'intelligence', label: 'Intelligence reports', direct: 1, broad: 1, planned: ['registry'] },
   ]);
-  assert.match(routingGaps(routing.gridlock).join(' '), /GRIDLOCK found no connected tool in the Mission Tool Map that collects LINE\./);
+  assert.match(routingGaps(routing.gridlock).join(' '), /GRIDLOCK found no connected tool in the Mission Tool Map that collects Bluesky\./);
 });
 
 const tool = (id: string, agentIds: string[], sources: SourceId[], reach: SourceReach, extra: Partial<CoverageTool> = {}): CoverageTool =>
@@ -148,7 +148,7 @@ const tools = [
   tool('search1api-mcp:search', ['a3', 'a7'], [...OPEN_WEB], 'broad'),
 ];
 const callable = new Map<string, CallableTool>(tools.map(item => [item.id, { server: item.providerId!, remoteName: item.name! }]));
-const selected: SourceId[] = ['tiktok', 'instagram', 'x', 'mastodon', 'line', 'think-tanks', 'intelligence'];
+const selected: SourceId[] = ['tiktok', 'instagram', 'x', 'bluesky', 'threads', 'think-tanks', 'intelligence'];
 const catalog: CoverageCatalog = { tools, gridlock: {
   categories: [{ category: 'OPEN_WEB_INTEL', priority: 'primary', reasons: [], active: tools.length, planned: [] }],
   sources: selected.map(source => ({ source, label: SOURCE_LABELS[source], direct: 0, broad: 0, planned: [] })),
@@ -168,7 +168,7 @@ test('every selected input gets a task on a tool that collects it, and a vague i
   // A source task carries its agent's own proposal assignment, or the mission request for an agent the proposal did not task.
   const assignments = plan.tasks.filter(task => task.task.startsWith(SOURCE_COVERAGE_NAME)).map(task => [task.agentId, task.coverage, task.task.includes(task.agentId === 'a4' ? proposal.tasks[0].task : request)]);
   assert.deepEqual(assignments, [['a4', true, true], ['a4', true, true], ['a7', true, true], ['a7', true, true]]);
-  assert.ok(plan.gaps.includes(`${SOURCE_COVERAGE_NAME} · No connected tool in the Mission Tool Map collects Mastodon for a4; LINE for a4.`));
+  assert.ok(plan.gaps.includes(`${SOURCE_COVERAGE_NAME} · No connected tool in the Mission Tool Map collects Bluesky for a4; Threads for a4.`));
   // Tool coverage then fills record research with its other routed tools, scoped to the inputs each one collects.
   const notte = plan.tasks.find(task => task.agentId === 'a7' && task.toolId === 'notte-mcp:browser_scrape')!;
   assert.deepEqual([notte.coverage, notte.sources], [true, ['think-tanks', 'intelligence']]);

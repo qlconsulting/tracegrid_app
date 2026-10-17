@@ -13,11 +13,11 @@ export const SOURCE_REACH_FIELD = { id: 'fldSourceScopeReach', name: 'Source_Rea
 /** The Source Scope inputs as the intake screen labels them, in `sourceIds` order. The table stores these labels. */
 export const SOURCE_LABELS: Readonly<Record<SourceId, string>> = {
   facebook: 'Facebook', instagram: 'Instagram', x: 'X', threads: 'Threads', bluesky: 'Bluesky', tiktok: 'TikTok', youtube: 'YouTube',
-  linkedin: 'LinkedIn', reddit: 'Reddit', snapchat: 'Snapchat', pinterest: 'Pinterest', discord: 'Discord', telegram: 'Telegram',
-  whatsapp: 'WhatsApp', signal: 'Signal', twitch: 'Twitch', mastodon: 'Mastodon', wechat: 'WeChat', weibo: 'Weibo', vk: 'VK', line: 'LINE',
+  linkedin: 'LinkedIn', reddit: 'Reddit', snapchat: 'Snapchat', pinterest: 'Pinterest', telegram: 'Telegram', twitch: 'Twitch',
   'us-media': 'US national media', 'foreign-media': 'Foreign national media', 'us-local': 'US local media', 'foreign-local': 'Foreign local media',
   'think-tanks': 'Think tanks', academic: 'Academic journals', web: 'Web', intelligence: 'Intelligence reports',
   'us-government': 'US government releases', 'foreign-government': 'Foreign government releases', 'media-journals': 'Media & industry journals',
+  'financial-markets': 'Financial markets',
 };
 export const SOURCE_SCOPE_CHOICES: readonly string[] = sourceIds.map(id => SOURCE_LABELS[id]);
 
@@ -37,14 +37,13 @@ export type SourceMapping = { sources: SourceId[]; reach?: SourceReach };
 
 const NEWS: readonly SourceId[] = ['us-media', 'foreign-media', 'us-local', 'foreign-local', 'media-journals'];
 /** Everything a general web collector can open: public news and research sites, and social networks whose pages are public. */
-const OPEN_WEB: readonly SourceId[] = ['mastodon', 'weibo', 'vk', ...NEWS, 'think-tanks', 'academic', 'web', 'intelligence', 'us-government', 'foreign-government'];
+const OPEN_WEB: readonly SourceId[] = [...NEWS, 'think-tanks', 'academic', 'web', 'intelligence', 'us-government', 'foreign-government', 'financial-markets'];
 
 // A platform named in a tool's own name. Private messaging needs authorization, so no word maps to it.
 const PLATFORM_WORDS: Readonly<Record<string, SourceId>> = {
   facebook: 'facebook', fb: 'facebook', instagram: 'instagram', insta: 'instagram', twitter: 'x', x: 'x', tweet: 'x', tweets: 'x',
   threads: 'threads', bluesky: 'bluesky', bsky: 'bluesky', tiktok: 'tiktok', youtube: 'youtube', linkedin: 'linkedin',
   reddit: 'reddit', subreddit: 'reddit', snapchat: 'snapchat', pinterest: 'pinterest', telegram: 'telegram', twitch: 'twitch',
-  mastodon: 'mastodon', weibo: 'weibo', vk: 'vk', vkontakte: 'vk',
 };
 // Tools that make or change something rather than read a source.
 const MAKES = new Set(['create', 'update', 'delete', 'save', 'unsave', 'upload', 'schedule', 'trigger', 'publish', 'send', 'generate', 'host', 'manage', 'set', 'add', 'remove', 'clone', 'dub', 'narrate', 'synthesize']);
