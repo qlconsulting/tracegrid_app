@@ -1,6 +1,6 @@
 {
   "file_hashes": {
-    "AI_CONTEXT.md": "60ed1c8ef555318e7997fa5d8803954578866bbfa23cf701454ae27b6956211a",
+    "AI_CONTEXT.md": "558616e79dff80751bd63ecfee17741acba0c95db3002890e97bb924058a5a70",
     "ENTERPRISE_SCALING_BLUEPRINT.md": "da9e9b230c3f1b3ea68e3d4fa3785c3b31e8d3b49db241e5e5779504b51b9e96",
     "app/(analyst)/analyst/entity-search/EntitySearch.tsx": "7f3b9956817e83763dd8b70a6e6dd620082cd4a2d4d95165783b5140edb0fa1c",
     "app/(analyst)/analyst/entity-search/page.tsx": "87b4e3466cfe04c8fa9b2cc3160620091ca8e95b8f45e0f5da64c1ba1745dfd5",
@@ -208,6 +208,7 @@
     "axiom-forge/docs/agent-api.md": "3376255fe2bdd2bb06c2f61c84bd41a4abce13d8f31e759a43bd888ac52fd4b0",
     "axiom-forge/eslint.config.mjs": "93e114495d9d9dbfd52817a4eb2c7318803eb702d25a44a16b449b5aca627361",
     "axiom-forge/hooks/use-mobile.ts": "eeddd15cdf562dbd2610f0222a930650c4210740a474b3a85121fc391196c7a1",
+    "axiom-forge/lib/credentials.ts": "d9cb8983c52ada13437fe018a12f73db13c9e084f012a314f20db9f555aa500c",
     "axiom-forge/lib/request.ts": "cc0f32696fe7ed152e46ff8cc0639e92e4dd56be9d400a7d6d739f23aa47cabb",
     "axiom-forge/lib/teable.ts": "323fb3c19bb55b0575cddbb46b969dfa1733e85877264147b71d85cd3cbe4821",
     "axiom-forge/lib/teable.types.ts": "463a99eebe748795685837d3440a6d55860cdf94280f4ae0c8e4f4560a9c55b2",
@@ -590,6 +591,7 @@
     "hooks/use-mobile.ts": "eeddd15cdf562dbd2610f0222a930650c4210740a474b3a85121fc391196c7a1",
     "instrumentation.ts": "ae025f50dcde597d1895c145d648c939640ffd664423c45bf08e87f4715cb377",
     "lib/auth.ts": "a6885d17b2a040d60d8ee17cbc04fc4831f42b98b8d8fe31688e7991b3f6fe8e",
+    "lib/credentials.ts": "00da4113b94f390857ec53d9f34a92f38cdbc427288c92eb5b79f8e99e3c47df",
     "lib/public-url.ts": "e7c0e2b39423b7155e36a38e3b1bdafd2c7862646d76508f28f1b5ec4dfebdad",
     "lib/request.ts": "e953fbf686b28aa2b8713ded1691f2feadab5a9276624c5d4044380dcf70f9b0",
     "lib/teable.ts": "4c7a60b979caade9bb9d51531bb2a5fd77586d937ea7455f7526e946304089c8",
@@ -933,6 +935,7 @@
     "lib/tracegrid/runtime/call-grant.ts": "64a9c4820af276fcc2ba57ec88f9fc7fb634d6dcf35cb840c1314b70f45fedae",
     "lib/tracegrid/runtime/completion-history.ts": "046cd79e62860a24acdf24bd621bb370135dbcbd71c60afacad40d33b4a376ab",
     "lib/tracegrid/runtime/contracts.ts": "738586ecd763b06cd0c56cbdf409ab57d45ad2f9ad2a23b343f200a821ad8374",
+    "lib/tracegrid/runtime/credentials.ts": "4f398c242ef6197d5998e32b3cea697319e75c5699cb5471c3dffb2d793a366b",
     "lib/tracegrid/runtime/customer-view.ts": "fd8e8acfdb6c1cf9476bb532691998fd2b3569a8d501722bc555bf2374c7b291",
     "lib/tracegrid/runtime/deployment.ts": "12fbfb6711ab5956fec7ff529fa255d7254be7570d607b0c77dd7c0fbe14bb1c",
     "lib/tracegrid/runtime/development-mission-history.ts": "a524fe9a0a90ca5c598d9271664f912223b8429112db941cf549c71b72416261",
@@ -1394,8 +1397,8 @@
     "workers/intake-step.ts": "38afaa31a98d059f0e58fe0a16e78f861ff11414bcf63865b3562524b31361ea",
     "workers/mission-step.ts": "4df21495e2463a958008fb4bcef5678733e8d8628c3d6dd424ccc8017b61ea43"
   },
-  "indexed_at_commit": "731ad8902f017916f866f356f90c1f4e16e19271",
-  "indexed_at_timestamp": "2026-10-17T18:58:05.171577182+00:00",
+  "indexed_at_commit": "4973e47f4e54313268da280540ea1b5091f8a480",
+  "indexed_at_timestamp": "2026-10-17T19:01:15.466027399+00:00",
   "languages": {
     "css": {
       "calls": 0,
@@ -1418,16 +1421,16 @@
       "nodes": 642
     },
     "typescript": {
-      "calls": 6990,
-      "nodes": 5494
+      "calls": 7018,
+      "nodes": 5515
     }
   },
   "parser_version": "3.3.2",
   "schema_version": 3,
   "stats": {
-    "total_edges": 17030,
-    "total_files": 1393,
-    "total_nodes": 9305
+    "total_edges": 17086,
+    "total_files": 1396,
+    "total_nodes": 9326
   },
   "vexp_version": "3.3.7"
 }
