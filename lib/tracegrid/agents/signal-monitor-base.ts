@@ -40,7 +40,7 @@ const PLATFORM_NAMES: Record<string, SocialCrawlPlatform> = {
 const NO_FEED = new Set(['snapchat', 'kick', 'spotify', 'apple music', 'applemusic', 'apple_music']);
 
 export type SignalBaseSlot = {
-  name: 'creator insights' | 'social crawl' | 'scrape creators';
+  name: 'social crawl' | 'scrape creators';
   defined: boolean;
   providerId?: string;
   endpoint?: string;
@@ -49,10 +49,9 @@ export type SignalBaseSlot = {
   note: string;
 };
 
-/** Creator insights has no direct schema. Social crawl and the five Scrape Creators searches are named base calls. MCP is supplemental. */
+/** Social crawl and the five Scrape Creators searches are named base calls. MCP is supplemental. */
 export function signalMonitorBaseSlots(): SignalBaseSlot[] {
   return [
-    { name: 'creator insights', defined: false, note: 'Unset. No tool name or request schema is in the repo, so a direct base call is not registered. creator-insights-mcp stays a supplemental MCP connection.' },
     { name: 'social crawl', defined: true, endpoint: SOCIALCRAWL_ORIGIN, authHeader: 'x-api-key', authAlias: 'SOCIALCRAWL_API_KEY', note: 'One named platform calls only its post list. Snapchat, Kick, Spotify, and Apple Music have no creator post feed. Pinterest is used only with a board URL.' },
     { name: 'scrape creators', defined: true, endpoint: 'https://api.scrapecreators.com', authHeader: 'x-api-key', authAlias: 'SCRAPE_CREATORS_API_KEY', note: 'Five named searches are direct base calls. The commander REST catalog is not on this run. scrapecreators-mcp stays supplemental.' },
   ];
@@ -166,7 +165,7 @@ async function crawlPlatform(platform: SocialCrawlPlatform, identity: { handle?:
   return { platform, path, status, success, errorType, creditsUsed, requestId, posts, ...(failure ? { failure } : {}) };
 }
 
-/** Base order: creator insights, social crawl, scrape creators. Follow-on tools still run after a successful crawl. */
+/** Base order: social crawl, scrape creators. Follow-on tools still run after a successful crawl. */
 /** `signal` is the step window: a page not yet requested when it fires is not sent, and a request in flight is aborted. */
 export async function runSignalMonitorBase(input: { mcpToolIds?: readonly string[]; handle?: string; platforms?: readonly string[]; boardUrl?: string; apiKey?: string; transport?: SignalTransport; signal?: AbortSignal } = {}): Promise<SignalMonitorBaseResult> {
   const slots = signalMonitorBaseSlots();

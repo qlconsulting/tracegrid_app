@@ -166,7 +166,7 @@ test('simple workflows stay inside the request across one hundred thousand scope
         tally.offTopicRejected += 1;
       } else if (item.attack === 'private-source') {
         tally.privateSourceCases += 1;
-        assert.throws(() => assertAgentAssignments([{ agentId: 'a4', sources: ['whatsapp'] }], [], { mode: 'selected', sources: [item.source] }));
+        assert.throws(() => assertAgentAssignments([{ agentId: 'a4', sources: ['telegram'] }], [], { mode: 'selected', sources: [item.source] }));
         tally.privateSourceRejected += 1;
       } else if (item.attack === 'injection') {
         tally.injectionCases += 1;

@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
-export const sourceIds = ['facebook','instagram','x','threads','bluesky','tiktok','youtube','linkedin','reddit','snapchat','pinterest','discord','telegram','whatsapp','signal','twitch','mastodon','wechat','weibo','vk','line','us-media','foreign-media','us-local','foreign-local','think-tanks','academic','web','intelligence','us-government','foreign-government','media-journals'] as const;
+export const sourceIds = ['facebook','instagram','x','threads','bluesky','tiktok','youtube','linkedin','reddit','snapchat','pinterest','telegram','twitch','us-media','foreign-media','us-local','foreign-local','think-tanks','academic','web','intelligence','us-government','foreign-government','media-journals','financial-markets'] as const;
 export type SourceId = typeof sourceIds[number];
 export const sourceScopeSchema = z.object({
   mode: z.enum(['all','selected']),
-  sources: z.array(z.enum(sourceIds)).max(32),
+  sources: z.array(z.enum(sourceIds)).max(25),
   explicit: z.boolean().default(false),
 }).strict().superRefine((scope,ctx)=>{
   if(scope.mode==='selected'&&!scope.sources.length)ctx.addIssue({code:'custom',message:'Select at least one source category or use All Sources.'});
@@ -13,10 +13,10 @@ export const sourceScopeSchema = z.object({
 export type SourceScope = z.infer<typeof sourceScopeSchema>;
 export const sourceScopeGroups = [
   { id:'social', label:'Social platforms', items:[
-    ['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['youtube','YouTube'],['pinterest','Pinterest'],['discord','Discord'],['twitch','Twitch'],['mastodon','Mastodon'],['line','LINE'],['x','X'],['linkedin','LinkedIn'],['telegram','Telegram'],['wechat','WeChat'],['threads','Threads'],['bluesky','Bluesky'],['reddit','Reddit'],['snapchat','Snapchat'],['whatsapp','WhatsApp'],['signal','Signal'],['weibo','Weibo'],['vk','VK'],
+    ['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['youtube','YouTube'],['pinterest','Pinterest'],['twitch','Twitch'],['x','X'],['linkedin','LinkedIn'],['telegram','Telegram'],['threads','Threads'],['bluesky','Bluesky'],['reddit','Reddit'],['snapchat','Snapchat'],
   ] as const },
   { id:'public', label:'Media, research, and official sources', items:[
-    ['us-media','U.S. national media'],['foreign-media','Foreign national media'],['us-local','U.S. local media'],['foreign-local','Foreign local media'],['web','Web'],['think-tanks','Think tanks'],['intelligence','Intelligence reports'],['academic','Academic journals'],['us-government','U.S. government releases'],['foreign-government','Foreign government releases'],['media-journals','Media and industry journals'],
+    ['us-media','U.S. national media'],['foreign-media','Foreign national media'],['us-local','U.S. local media'],['foreign-local','Foreign local media'],['web','Web'],['think-tanks','Think tanks'],['intelligence','Intelligence reports'],['academic','Academic journals'],['us-government','U.S. government releases'],['foreign-government','Foreign government releases'],['media-journals','Media and industry journals'],['financial-markets','Financial markets'],
   ] as const },
 ] as const;
 export const sourceScopeExplanation = 'Selections guide collection. They do not establish access, reliability, independence, or evidentiary weight. Source value is assessed by claim, context, provenance, authority, directness, corroboration, recency, and authenticity.';

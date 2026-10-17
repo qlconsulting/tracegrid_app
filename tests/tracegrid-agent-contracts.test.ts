@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { assertAgentAssignments, contractReferenceSeed, handoffDestinationsStayInRouting, referenceSources, tailorAgent, uncoveredGap, type MissionBounds } from '../lib/tracegrid/agent-contracts';
 
-const bounds: MissionBounds = { sources: ['x', 'us-media', 'whatsapp'], focus: ['Social Media', 'News'], features: ['signals', 'evidence', 'validation'], confidence: 80, deliverable: 'Executive Brief' };
+const bounds: MissionBounds = { sources: ['x', 'us-media', 'telegram'], focus: ['Social Media', 'News'], features: ['signals', 'evidence', 'validation'], confidence: 80, deliverable: 'Executive Brief' };
 
 test('tailoring keeps each agent inside the mediums and features it is designed to return', () => {
   const monitor = tailorAgent('a4', bounds);
@@ -12,7 +12,7 @@ test('tailoring keeps each agent inside the mediums and features it is designed 
   assert.equal(monitor.expertise[0], 'Public social monitoring');
   assert.equal(collector.sources.includes('us-media'), true);
   assert.equal(collector.sources.includes('x'), false);
-  assert.equal(collector.sources.includes('whatsapp'), false);
+  assert.equal(collector.sources.includes('telegram'), false);
   assert.match(monitor.axiom, /Axiom Forge/);
   assert.match(monitor.confidenceRule, /80/);
   assert.equal(monitor.deliverable, 'Executive Brief');
@@ -32,6 +32,6 @@ test('an edited contract reference supplies capabilities and suggested tools wit
 });
 test('a plan cannot assign a medium the agent is not designed to search', () => {
   assert.throws(() => assertAgentAssignments([{ agentId: 'a3', sources: ['x'] }], [], { mode: 'selected', sources: ['x'] }), /not designed to search x/);
-  assert.throws(() => assertAgentAssignments([{ agentId: 'a4', sources: ['x'] }], [], { mode: 'selected', sources: ['x', 'whatsapp'] }), /whatsapp/);
-  assert.doesNotThrow(() => assertAgentAssignments([{ agentId: 'a4', sources: ['x'] }, { agentId: 'a3', sources: ['us-media'] }], [uncoveredGap('whatsapp')], { mode: 'selected', sources: ['x', 'us-media', 'whatsapp'] }));
+  assert.throws(() => assertAgentAssignments([{ agentId: 'a4', sources: ['x'] }], [], { mode: 'selected', sources: ['x', 'telegram'] }), /telegram/);
+  assert.doesNotThrow(() => assertAgentAssignments([{ agentId: 'a4', sources: ['x'] }, { agentId: 'a3', sources: ['us-media'] }], [uncoveredGap('telegram')], { mode: 'selected', sources: ['x', 'us-media', 'telegram'] }));
 });

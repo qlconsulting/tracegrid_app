@@ -19,13 +19,13 @@ import { WEG_BASELINE_DIRECTIVE } from './weg-baseline';
  * keeps the feature, focus, scope, and deliverable selections.
  */
 
-const social = ['facebook', 'instagram', 'x', 'threads', 'bluesky', 'tiktok', 'youtube', 'linkedin', 'reddit', 'snapchat', 'pinterest', 'twitch', 'mastodon', 'weibo', 'vk', 'line'] as const satisfies readonly SourceId[];
+const social = ['facebook', 'instagram', 'x', 'threads', 'bluesky', 'tiktok', 'youtube', 'linkedin', 'reddit', 'snapchat', 'pinterest', 'twitch'] as const satisfies readonly SourceId[];
 const news = ['us-media', 'foreign-media', 'us-local', 'foreign-local', 'media-journals'] as const satisfies readonly SourceId[];
 const pages = ['web'] as const satisfies readonly SourceId[];
 const government = ['us-government', 'foreign-government'] as const satisfies readonly SourceId[];
-const research = ['academic', 'think-tanks', 'intelligence'] as const satisfies readonly SourceId[];
+const research = ['academic', 'think-tanks', 'intelligence', 'financial-markets'] as const satisfies readonly SourceId[];
 /** Private channels have no reviewed collector. They are never assigned. */
-export const unauthorizedSources = ['whatsapp', 'signal', 'discord', 'telegram', 'wechat'] as const satisfies readonly SourceId[];
+export const unauthorizedSources = ['telegram'] as const satisfies readonly SourceId[];
 
 export const handoffFields = ['agentId', 'task', 'sources', 'focus', 'features', 'claim', 'sourceCategory', 'sourceIdentifier', 'publisher', 'quotation', 'provenance', 'collectedAt', 'limits', 'gaps', 'gridicon'] as const;
 

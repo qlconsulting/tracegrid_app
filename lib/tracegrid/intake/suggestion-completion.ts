@@ -25,6 +25,7 @@ const sourcePhrases: { id: SourceId; pattern: RegExp }[] = [
   { id: 'us-local', pattern: /\bu\.?s\.?\s+local\s+media\b/i },
   { id: 'foreign-local', pattern: /\bforeign\s+local\s+media\b/i },
   { id: 'media-journals', pattern: /\b(?:media and industry journals|industry journals)\b/i },
+  { id: 'financial-markets', pattern: /\bfinancial\s+markets?\b/i },
   { id: 'facebook', pattern: /\bfacebook\b/i },
   { id: 'instagram', pattern: /\binstagram\b/i },
   { id: 'tiktok', pattern: /\btiktok\b/i },
@@ -33,11 +34,9 @@ const sourcePhrases: { id: SourceId; pattern: RegExp }[] = [
   { id: 'reddit', pattern: /\breddit\b/i },
   { id: 'threads', pattern: /\bthreads\s+posts?\b/i },
   { id: 'bluesky', pattern: /\bbluesky\b/i },
-  { id: 'mastodon', pattern: /\bmastodon\b/i },
   { id: 'pinterest', pattern: /\bpinterest\b/i },
   { id: 'twitch', pattern: /\btwitch\b/i },
   { id: 'snapchat', pattern: /\bsnapchat\b/i },
-  { id: 'weibo', pattern: /\bweibo\b/i },
 ];
 
 const publicSocialIds = sourceScopeGroups.flatMap(group => group.id === 'social' ? group.items.map(([id]) => id) : []).filter(id => !(unauthorizedSources as readonly string[]).includes(id));

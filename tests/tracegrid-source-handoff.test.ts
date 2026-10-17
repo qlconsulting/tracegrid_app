@@ -9,7 +9,7 @@ test('web and social searches queue a replica for each new source and leave othe
   assert.equal(searchesExternal(['academic']), true);
   assert.equal(searchesExternal(['us-government']), true);
   assert.equal(searchesExternal(['foreign-media']), true);
-  assert.equal(searchesExternal(['whatsapp']), false);
+  assert.equal(searchesExternal(['telegram']), false);
   // Raised on 2026-10-01 (5734174c) to 512 steps per source for each collector; this assertion had not followed.
   assert.equal(MISSION_STEP_LIMIT, 512 + EXTERNAL_COLLECTOR_IDS.length * 512 * 5);
   assert.equal(isExternalCollector('a6'), false);

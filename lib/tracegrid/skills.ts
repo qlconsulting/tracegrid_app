@@ -79,7 +79,7 @@ export const missionSkillAssignmentsSchema = z.array(z.object({ agentId: z.strin
   .refine(items => new Set(items.map(item => item.agentId)).size === items.length, 'Configure each agent only once.');
 export type MissionSkillAssignment = z.infer<typeof missionSkillAssignmentsSchema>[number];
 export type SkillScope = { skillAssignments?: MissionSkillAssignment[]; sourceScope?: { mode?: 'all' | 'selected'; sources?: readonly string[] } };
-const socialSources = ['facebook', 'instagram', 'x', 'threads', 'bluesky', 'tiktok', 'youtube', 'linkedin', 'reddit', 'snapchat', 'pinterest', 'twitch', 'mastodon', 'weibo', 'vk', 'line'] as const;
+const socialSources = ['facebook', 'instagram', 'x', 'threads', 'bluesky', 'tiktok', 'youtube', 'linkedin', 'reddit', 'snapchat', 'pinterest', 'twitch'] as const;
 /** Mirrors the agents that search these intake buttons. Kept here so skill resolution does not import the agent contracts. */
 const agentSearchSources: Record<string, readonly string[]> = { a4: socialSources, a5: ['web', 'linkedin'], a12: socialSources };
 const intakeSkillSources: { id: BuiltInSkillId; sources: readonly string[] }[] = [
