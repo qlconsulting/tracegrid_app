@@ -2,725 +2,6 @@
  "note": "Generated from lib/tracegrid/provider-catalog.ts by scripts/export-routing-providers.ts; do not edit. MCP tool lists are the documented tools in tool-catalog.json that the app would expose; tools the app withholds are listed as withheld.",
  "providers": [
   {
-   "id": "tubeonai-mcp",
-   "name": "TubeOnAI MCP",
-   "kind": "mcp",
-   "description": "Summarize and review mission media: public video/audio, articles and documents. Read summaries, transcripts and derived content; search the existing media library. New summaries spend credits and require exact-task approval; save the returned ID and explicitly read its status/result. Pending jobs are not completed evidence. Summaries are derived interpretations, not original quotations or independently verified facts; preserve original URLs and transcript provenance. Provider reports Spotify/Apple podcast reliability limits. Credits and usage are administrator-only. Delete, retry/force, repurposing, saved prompts, collections, subscriptions, auto-summarize and webhooks are excluded.",
-   "agentIds": [
-    "a4",
-    "a7",
-    "a8"
-   ],
-   "allowedRemoteNames": [
-    "summarize",
-    "query_content",
-    "search",
-    "manage_credits"
-   ],
-   "toolList": false,
-   "tools": []
-  },
-  {
-   "id": "brightdata-mcp",
-   "name": "Bright Data MCP",
-   "kind": "mcp",
-   "description": "Hosted HTTP counterpart of the supplied SSE server. Requests advanced_scraping, social, finance, business and research groups. Only reviewed search, scraping and data tools actually exposed by the account are eligible; account entitlements may limit the catalog. Credentials and group configuration are injected server-side. Browser actions and assistant/tool-expansion tools are excluded. Data requests consume provider quota.",
-   "agentIds": [
-    "a3",
-    "a4",
-    "a5",
-    "a7",
-    "a8",
-    "a9"
-   ],
-   "allowedRemoteNames": [
-    "search_engine",
-    "search_engine_batch",
-    "scrape_as_markdown",
-    "scrape_batch",
-    "scrape_as_html",
-    "extract",
-    "session_stats",
-    "web_data_linkedin_person_profile",
-    "web_data_linkedin_company_profile",
-    "web_data_linkedin_job_listings",
-    "web_data_linkedin_posts",
-    "web_data_linkedin_people_search",
-    "web_data_instagram_profiles",
-    "web_data_instagram_posts",
-    "web_data_instagram_reels",
-    "web_data_instagram_comments",
-    "web_data_facebook_posts",
-    "web_data_facebook_marketplace_listings",
-    "web_data_facebook_company_reviews",
-    "web_data_facebook_events",
-    "web_data_tiktok_profiles",
-    "web_data_tiktok_posts",
-    "web_data_tiktok_shop",
-    "web_data_tiktok_comments",
-    "web_data_x_posts",
-    "web_data_x_profile_posts",
-    "web_data_youtube_videos",
-    "web_data_youtube_profiles",
-    "web_data_youtube_comments",
-    "web_data_reddit_posts",
-    "web_data_yahoo_finance_business",
-    "web_data_crunchbase_company",
-    "web_data_zoominfo_company_profile",
-    "web_data_google_maps_reviews",
-    "web_data_zillow_properties_listing",
-    "web_data_github_repository_file"
-   ],
-   "toolList": false,
-   "tools": []
-  },
-  {
-   "id": "valueaddvc-mcp",
-   "name": "Value Add VC MCP",
-   "kind": "mcp",
-   "description": "Free, unauthenticated read-only company, investor, funding, SEC Form D and Pulse research. Curated coverage is not exhaustive. Cite each returned record URL and date. Limited to 300 requests per hour per IP, counting individual batch messages.",
-   "agentIds": [
-    "a5",
-    "a7",
-    "a10"
-   ],
-   "allowedRemoteNames": [
-    "search_entities",
-    "get_company",
-    "get_investor",
-    "recent_funding",
-    "wire_rounds",
-    "search_filings",
-    "recent_filings",
-    "fund_filings",
-    "raise_radar",
-    "pulse_latest",
-    "pulse_search"
-   ],
-   "toolList": false,
-   "tools": []
-  },
-  {
-   "id": "tavily-mcp",
-   "name": "Tavily MCP",
-   "kind": "mcp",
-   "description": "Hosted web search, extraction, crawl, map and research with the existing app-granted Bearer key. Uses the remote service; the local npx command and placeholder key are not used. Calls consume provider credits. Research can exceed the request deadline; uncertain outcomes are not automatically retried.",
-   "agentIds": [
-    "a3",
-    "a7",
-    "a8"
-   ],
-   "allowedRemoteNames": [
-    "tavily_search",
-    "tavily_extract",
-    "tavily_crawl",
-    "tavily_map",
-    "tavily_research"
-   ],
-   "toolList": false,
-   "tools": []
-  },
-  {
-   "id": "fbi-cde-mcp",
-   "name": "FBI Crime Data Explorer MCP",
-   "kind": "mcp",
-   "description": "Additional FBI Crime Data Explorer access through the Pipeworx gateway: agency records, national estimates and state or agency offense summaries. Public and keyless. Only the six reviewed crime-data tools are registered. This is separate from the existing OlyPort FBI Crime Data connection.",
-   "agentIds": [
-    "a7",
-    "a9",
-    "a6"
-   ],
-   "allowedRemoteNames": [
-    "list_agencies",
-    "get_agency",
-    "national_estimate",
-    "state_summary",
-    "agency_summary",
-    "list_offense_slugs"
-   ],
-   "toolList": true,
-   "documented": 17,
-   "tools": [],
-   "withheld": [
-    "get_arrest_data",
-    "get_cde_homepage_summary",
-    "get_crime_trends",
-    "get_expanded_homicide_data",
-    "get_expanded_property_data",
-    "get_hate_crime_data",
-    "get_leoka_data",
-    "get_lesdc_data",
-    "get_nibrs_data",
-    "get_nibrs_estimation",
-    "get_police_employment",
-    "get_reference_data",
-    "get_summarized_crime_data",
-    "get_use_of_force_data",
-    "lookup_agency",
-    "manage_cache",
-    "read_spillover"
-   ]
-  },
-  {
-   "id": "brave-search-api",
-   "name": "Brave Search API",
-   "kind": "api",
-   "description": "Web, news, video, image and place search using the app-granted Search key in X-Subscription-Token. Results are snippets and metadata, not full-page retrieval or verified claims. Each call uses API quota. Connection checks run one web search with count=1; no automatic pagination or retries. The separate Answers key is not used.",
-   "agentIds": [
-    "a3",
-    "a7",
-    "a8",
-    "a9"
-   ],
-   "toolList": true,
-   "tools": [
-    {
-     "name": "web-search",
-     "title": "Search web pages (snippets, not full articles)",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "q",
-       "type": "string"
-      },
-      {
-       "name": "country",
-       "type": "string"
-      },
-      {
-       "name": "search_lang",
-       "type": "string"
-      },
-      {
-       "name": "count",
-       "type": "integer"
-      },
-      {
-       "name": "safesearch",
-       "type": "string",
-       "enum": [
-        "off",
-        "moderate",
-        "strict"
-       ]
-      },
-      {
-       "name": "spellcheck",
-       "type": "boolean"
-      },
-      {
-       "name": "ui_lang",
-       "type": "string"
-      },
-      {
-       "name": "offset",
-       "type": "integer"
-      },
-      {
-       "name": "freshness",
-       "type": "string"
-      },
-      {
-       "name": "text_decorations",
-       "type": "boolean"
-      },
-      {
-       "name": "extra_snippets",
-       "type": "boolean"
-      },
-      {
-       "name": "goggles",
-       "type": "array"
-      },
-      {
-       "name": "result_filter",
-       "type": "array"
-      },
-      {
-       "name": "units",
-       "type": "string",
-       "enum": [
-        "metric",
-        "imperial"
-       ]
-      }
-     ]
-    },
-    {
-     "name": "news-search",
-     "title": "Search news reports and excerpts",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "q",
-       "type": "string"
-      },
-      {
-       "name": "country",
-       "type": "string"
-      },
-      {
-       "name": "search_lang",
-       "type": "string"
-      },
-      {
-       "name": "count",
-       "type": "integer"
-      },
-      {
-       "name": "safesearch",
-       "type": "string",
-       "enum": [
-        "off",
-        "moderate",
-        "strict"
-       ]
-      },
-      {
-       "name": "spellcheck",
-       "type": "boolean"
-      },
-      {
-       "name": "ui_lang",
-       "type": "string"
-      },
-      {
-       "name": "offset",
-       "type": "integer"
-      },
-      {
-       "name": "freshness",
-       "type": "string"
-      },
-      {
-       "name": "extra_snippets",
-       "type": "boolean"
-      },
-      {
-       "name": "goggles",
-       "type": "array"
-      }
-     ]
-    },
-    {
-     "name": "video-search",
-     "title": "Search video metadata and source links",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "q",
-       "type": "string"
-      },
-      {
-       "name": "country",
-       "type": "string"
-      },
-      {
-       "name": "search_lang",
-       "type": "string"
-      },
-      {
-       "name": "count",
-       "type": "integer"
-      },
-      {
-       "name": "safesearch",
-       "type": "string",
-       "enum": [
-        "off",
-        "moderate",
-        "strict"
-       ]
-      },
-      {
-       "name": "spellcheck",
-       "type": "boolean"
-      },
-      {
-       "name": "ui_lang",
-       "type": "string"
-      },
-      {
-       "name": "offset",
-       "type": "integer"
-      },
-      {
-       "name": "freshness",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "name": "image-search",
-     "title": "Search image metadata and source links",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "q",
-       "type": "string"
-      },
-      {
-       "name": "country",
-       "type": "string"
-      },
-      {
-       "name": "search_lang",
-       "type": "string"
-      },
-      {
-       "name": "count",
-       "type": "integer"
-      },
-      {
-       "name": "safesearch",
-       "type": "string",
-       "enum": [
-        "off",
-        "strict"
-       ]
-      },
-      {
-       "name": "spellcheck",
-       "type": "boolean"
-      }
-     ]
-    },
-    {
-     "name": "place-search",
-     "title": "Find places by query or geographic area",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "q",
-       "type": "string"
-      },
-      {
-       "name": "country",
-       "type": "string"
-      },
-      {
-       "name": "search_lang",
-       "type": "string"
-      },
-      {
-       "name": "count",
-       "type": "integer"
-      },
-      {
-       "name": "safesearch",
-       "type": "string",
-       "enum": [
-        "off",
-        "moderate",
-        "strict"
-       ]
-      },
-      {
-       "name": "spellcheck",
-       "type": "boolean"
-      },
-      {
-       "name": "ui_lang",
-       "type": "string"
-      },
-      {
-       "name": "latitude",
-       "type": "number"
-      },
-      {
-       "name": "longitude",
-       "type": "number"
-      },
-      {
-       "name": "location",
-       "type": "string"
-      },
-      {
-       "name": "radius",
-       "type": "number"
-      },
-      {
-       "name": "units",
-       "type": "string",
-       "enum": [
-        "metric",
-        "imperial"
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "keenable-mcp",
-   "name": "Keenable MCP",
-   "kind": "mcp",
-   "description": "Web search and indexed or live page reads with the app-granted X-API-Key. Searches and fetches consume provider credits; discovery does not run them. Optional extraction prompts return derived output rather than full source text.",
-   "agentIds": [
-    "a3",
-    "a7"
-   ],
-   "allowedRemoteNames": [
-    "search_web_pages",
-    "fetch_page_content"
-   ],
-   "toolList": false,
-   "tools": []
-  },
-  {
-   "id": "keenable-api",
-   "name": "Keenable API",
-   "kind": "api",
-   "description": "Reviewed search and exact-URL fetch operations. live=true reads the source instead of the index; max_chars bounds returned content. Uses provider credits. Its connection check reads the MCP catalog without running search or fetch. No intake fallback is enabled.",
-   "agentIds": [
-    "a3",
-    "a7"
-   ],
-   "toolList": true,
-   "tools": [
-    {
-     "name": "search",
-     "title": "Search indexed web pages (uses provider credits)",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "query",
-       "type": "string"
-      },
-      {
-       "name": "site",
-       "type": "string"
-      },
-      {
-       "name": "max_results",
-       "type": "integer"
-      },
-      {
-       "name": "snippet_max_length",
-       "type": "integer"
-      },
-      {
-       "name": "acquired_after",
-       "type": "string"
-      },
-      {
-       "name": "acquired_before",
-       "type": "string"
-      },
-      {
-       "name": "published_after",
-       "type": "string"
-      },
-      {
-       "name": "published_before",
-       "type": "string"
-      },
-      {
-       "name": "query_time",
-       "type": "string"
-      }
-     ]
-    },
-    {
-     "name": "fetch",
-     "title": "Read one indexed or live public page (uses provider credits)",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "url",
-       "type": "string"
-      },
-      {
-       "name": "live",
-       "type": "boolean"
-      },
-      {
-       "name": "max_chars",
-       "type": "integer"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "off-nadir-delta-mcp",
-   "name": "Off-Nadir Delta MCP",
-   "kind": "mcp",
-   "description": "Event signals, briefs, satellite catalogs, imagery planning and analyst results. Usage and world briefs are free; signal queries currently cost 3 tokens. Plan limits and provider uncertainty remain attached to results. Watch creation, updates, deletion and notes are excluded. All metered tools need an approved mission task.",
-   "agentIds": [
-    "a7",
-    "a8",
-    "a9"
-   ],
-   "allowedRemoteNames": [
-    "query_signals",
-    "get_world_brief",
-    "get_usage",
-    "search_imagery",
-    "plan_event_imagery",
-    "rank_imaging_priority",
-    "predict_satellite_passes",
-    "assess_signal",
-    "ask_analyst",
-    "get_analyst_job",
-    "query_developments",
-    "get_event_thread",
-    "list_watches",
-    "list_notifications",
-    "get_watch",
-    "search_entities",
-    "get_entity"
-   ],
-   "toolList": false,
-   "tools": []
-  },
-  {
-   "id": "arxiv-api",
-   "name": "arXiv API",
-   "kind": "api",
-   "description": "Official preprint metadata and abstracts as Atom, normalized into readable records with source links. Public access; no key. Up to 50 records per request. Requests are serialized with a three-second gap within each running server. Metadata access does not grant redistribution rights to paper full text.",
-   "agentIds": [
-    "a7",
-    "a8"
-   ],
-   "toolList": true,
-   "tools": [
-    {
-     "name": "query",
-     "title": "Search arXiv preprint metadata and abstracts",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "search_query",
-       "type": "string"
-      },
-      {
-       "name": "id_list",
-       "type": "string"
-      },
-      {
-       "name": "start",
-       "type": "integer"
-      },
-      {
-       "name": "max_results",
-       "type": "integer"
-      },
-      {
-       "name": "sortBy",
-       "type": "string",
-       "enum": [
-        "relevance",
-        "lastUpdatedDate",
-        "submittedDate"
-       ]
-      },
-      {
-       "name": "sortOrder",
-       "type": "string",
-       "enum": [
-        "ascending",
-        "descending"
-       ]
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "springer-meta-api",
-   "name": "Springer Nature Metadata",
-   "kind": "api",
-   "description": "Current /meta/v2/json scholarly metadata, abstracts and publication links. Uses the separately granted metadata key. Credentials are attached only on the server to the fixed Springer endpoint. Each explicit connection check reads one known publication and uses one API request.",
-   "agentIds": [
-    "a7"
-   ],
-   "toolList": true,
-   "tools": [
-    {
-     "name": "search",
-     "title": "Search scholarly publication metadata",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "q",
-       "type": "string"
-      },
-      {
-       "name": "s",
-       "type": "integer"
-      },
-      {
-       "name": "p",
-       "type": "integer"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "springer-openaccess-api",
-   "name": "Springer Nature Open Access",
-   "kind": "api",
-   "description": "Open-access metadata and available JATS full text using the separate open-access key. Full-text reads are limited to one record. Subscription /xmldata access requires its own agreement and API metric and is not enabled. Connection checks read one metadata record.",
-   "agentIds": [
-    "a7",
-    "a8"
-   ],
-   "toolList": true,
-   "tools": [
-    {
-     "name": "search",
-     "title": "Search open-access publication metadata",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "q",
-       "type": "string"
-      },
-      {
-       "name": "s",
-       "type": "integer"
-      },
-      {
-       "name": "p",
-       "type": "integer"
-      }
-     ]
-    },
-    {
-     "name": "full-text",
-     "title": "Read available open-access JATS full text",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "q",
-       "type": "string"
-      },
-      {
-       "name": "s",
-       "type": "integer"
-      },
-      {
-       "name": "p",
-       "type": "integer"
-      }
-     ]
-    }
-   ]
-  },
-  {
    "id": "pixeldrive-mcp",
    "name": "PixelDrive MCP",
    "kind": "mcp",
@@ -1403,8 +684,7 @@
    "kind": "mcp",
    "description": "Primary web collector. MCP and HTTP share https://mcp.rtrvr.ai/. TraceGrid uses Bearer auth and JSON-RPC discovery. Account checks call get_current_credits. Signed-in Chrome tools, schedules, triggers, and enrichment stay undispatched until a task is approved.",
    "agentIds": [
-    "a3",
-    "a7"
+    "a3"
    ],
    "toolList": true,
    "documented": 21,
@@ -1544,8 +824,7 @@
    "kind": "api",
    "description": "Explicitly approved agent tasks. May act in browser sessions and uses provider credits. Tool mode stays off, so a task cannot call the account’s other MCP servers, custom tools, or sheets.",
    "agentIds": [
-    "a3",
-    "a7"
+    "a3"
    ],
    "toolList": true,
    "tools": [
@@ -1574,8 +853,7 @@
    "description": "Backup web collector after rtrvr fails, and the reader for a proxy or a page that is hard to navigate. Cloud browser sessions at the supplied MCP URL. The app sends Authorization: Bearer from its NOTTE_API_KEY grant. Tools appear after discovery. A call by an agent records the grant unless that agent’s permission was revoked.",
    "agentIds": [
     "a3",
-    "a8",
-    "a7"
+    "a8"
    ],
    "toolList": true,
    "documented": 35,
@@ -1812,8 +1090,7 @@
    "kind": "mcp",
    "description": "Hosted web search, news, page reads, sitemaps, and trends. TraceGrid connects directly using its granted SEARCH_ONE_API_KEY as Authorization: Bearer. Tools appear after discovery.",
    "agentIds": [
-    "a7",
-    "a3"
+    "a7"
    ],
    "toolList": true,
    "documented": 5,
@@ -2358,9 +1635,8 @@
    "id": "tracetify-mcp",
    "name": "Tracetify MCP",
    "kind": "mcp",
-   "description": "Growth reports, Search Console, audits, and SEO research. The app sends Authorization: Bearer from its TRACETIFY_API_KEY grant. The npx package is not spawned. Reading reports is free. Traces, unlocks, audits, and research spend credits and need an approved task. Entity Discovery and Entity Research share one pre-registered MCP tool list.",
+   "description": "Growth reports, Search Console, audits, and SEO research. The app sends Authorization: Bearer from its TRACETIFY_API_KEY grant. The npx package is not spawned. Reading reports is free. Traces, unlocks, audits, and research spend credits and need an approved task.",
    "agentIds": [
-    "a5",
     "a7"
    ],
    "toolList": true,
@@ -2466,14 +1742,51 @@
    "withheld": []
   },
   {
+   "id": "localtry-mcp",
+   "name": "LocalTry MCP",
+   "kind": "mcp",
+   "description": "Public social and web research through LocalTry run_social_research. TraceGrid keeps only that tool. The workspace comes from the OAuth token. The search is saved in that workspace, so it needs an approved task. CRM, workflow, and customization tools are not registered.",
+   "agentIds": [
+    "a4",
+    "a7",
+    "a12"
+   ],
+   "allowedRemoteNames": [
+    "run_social_research"
+   ],
+   "toolList": true,
+   "documented": 13,
+   "tools": [
+    {
+     "name": "run_social_research",
+     "title": "Run social research",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "get_workspace_overview",
+    "search_localtry_features",
+    "search_crm",
+    "create_or_update_crm_record",
+    "create_workflow_agent",
+    "request_workspace_customization",
+    "get_workspace_customization_status",
+    "list_workspace_versions",
+    "restore_workspace_version",
+    "run_workflow",
+    "run_localtry_command",
+    "get_recent_activity"
+   ]
+  },
+  {
    "id": "customjs-api",
    "name": "CustomJS API",
    "kind": "api",
    "description": "HTML and Markdown to PDF, screenshots, the documented browser scraper, inline JavaScript, and saved functions. Inline code uses POST /__js1- and a saved function uses an alphanumeric script ID. The scraper takes either a goal or exact browser commands. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. The key is not placed in the URL. There is no free probe on this host, so Test connection does not call it. Each call needs an approved task.",
    "agentIds": [
     "a3",
-    "a8",
-    "a7"
+    "a8"
    ],
    "toolList": true,
    "tools": [
@@ -2615,11 +1928,10 @@
    "id": "customjs-mcp",
    "name": "CustomJS MCP",
    "kind": "mcp",
-   "description": "Remote MCP for PDFs, screenshots, scraping, and JavaScript. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. The key is not placed in the URL. Artifact Extraction pre-registers six tools and does not use discovery for that list. Delete and sandboxed JavaScript stay off that base unless the mission asks.",
+   "description": "Remote MCP for PDFs, screenshots, scraping, and JavaScript. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.",
    "agentIds": [
     "a3",
-    "a8",
-    "a7"
+    "a8"
    ],
    "toolList": true,
    "documented": 9,
@@ -2685,7 +1997,7 @@
    "id": "pressranger-mcp",
    "name": "Press Ranger MCP",
    "kind": "mcp",
-   "description": "Journalist research by published coverage and podcast source discovery. The existing app-granted PRESS_RANGER_API_KEY was verified as a working Bearer MCP access credential. Results include source links and metered contact reveals, so searches require exact-task approval. Treat coverage as leads requiring validation. Contact-list changes, company/release editing, publishing and distribution tools are excluded. Account data is administrator-only.",
+   "description": "Journalist-database search for the authorized Press Ranger account. TraceGrid keeps only that search. Saving a shortlist, companies, drafts, publishing, and distribution reports are not registered. Email reveals use export credits, so the search needs an approved task. Generate an access token under Settings → Integrations.",
    "agentIds": [
     "a5",
     "a7"
@@ -2709,14 +2021,10 @@
    "id": "govinfo-mcp",
    "name": "GovInfo MCP",
    "kind": "mcp",
-   "description": "Official government records and excerpts: cite the GovInfo URL, package/granule ID, version, publication date and retrieval time. Distinguish bill versions, enrolled bills and enacted laws; verify enactment rather than inferring it. Bound searches to 50 results. Preserve owner dates and query intent. Uses x-api-key from DATA_GOV_API_KEY or GOV_INFO_API_KEY; the existing primary binding keeps precedence.",
+   "description": "Government Publishing Office search across the Federal Register, bills, public laws, the CFR and congressional documents. Connects directly with the Teable secret DATA_GOV_API_KEY granted to this app, sent as x-api-key. One free api.data.gov key serves GovInfo and LegisMCP.",
    "agentIds": [
     "a7",
     "a6"
-   ],
-   "allowedRemoteNames": [
-    "searchGovInfo",
-    "describePackageOrGranule"
    ],
    "toolList": true,
    "documented": 2,
@@ -2740,151 +2048,9 @@
    "id": "legismcp",
    "name": "LegisMCP",
    "kind": "mcp",
-   "description": "Legislative and public-data research using the 140 tools actually discovered. Cite original record links, dates, jurisdiction and bill version. Introduced, passed and enrolled bills are not proof of enactment: require the recorded law/action. Provider analysis is derived interpretation. Page sizes are capped at 50; credential and alternate-host arguments are unavailable. The app sends DATA_GOV_API_KEY or LEGIS_API_KEY as X-Congress-API-Key; the supplied npx proxy is unnecessary.",
+   "description": "Congress.gov bills, votes, members and committees. Connects directly with the Teable secret DATA_GOV_API_KEY granted to this app, sent as X-Congress-API-Key. The same free api.data.gov key serves GovInfo.",
    "agentIds": [
     "a7"
-   ],
-   "allowedRemoteNames": [
-    "analyze-bill",
-    "list-recent-bills",
-    "get-bill",
-    "trending-bills",
-    "member-details",
-    "member-search",
-    "subresource",
-    "list-house-votes",
-    "list-enacted-laws",
-    "congress-summary",
-    "list-committees",
-    "list-nominations",
-    "list-hearings",
-    "recent-summaries",
-    "daily-congressional-record",
-    "lobbying-search",
-    "lobbying-filing-detail",
-    "lobbying-contributions",
-    "lobbying-registrants",
-    "lobbying-lobbyists",
-    "fr-executive-orders",
-    "fr-presidential-documents",
-    "fr-search-rules",
-    "fec-search-candidates",
-    "fec-search-committees",
-    "fec-candidate-financials",
-    "fec-committee-financials",
-    "fec-top-candidates",
-    "fec-committee-disbursements",
-    "govinfo-search",
-    "govinfo-bill-text",
-    "govinfo-cbo-reports",
-    "regulations-search",
-    "regulations-document-detail",
-    "regulations-search-comments",
-    "regulations-search-dockets",
-    "usa-search-awards",
-    "usa-spending-by-agency",
-    "usa-spending-by-state",
-    "usa-top-recipients",
-    "usa-spending-over-time",
-    "usa-agency-overview",
-    "treasury-query-data",
-    "treasury-search-endpoints",
-    "fda-drug-events",
-    "fda-drug-labels",
-    "fda-drug-recalls",
-    "fda-drug-shortages",
-    "fda-food-recalls",
-    "fda-food-events",
-    "fda-device-events",
-    "fda-device-recalls",
-    "fda-device-510k",
-    "fda-device-classification",
-    "cdc-query-dataset",
-    "cdc-search-datasets",
-    "cdc-mortality-data",
-    "cdc-disease-surveillance",
-    "clinical-trials-search",
-    "clinical-trials-detail",
-    "clinical-trials-stats",
-    "clinical-trials-field-values",
-    "nhtsa-recalls",
-    "nhtsa-complaints",
-    "nhtsa-safety-ratings",
-    "nhtsa-vin-decode",
-    "nhtsa-manufacturers",
-    "nhtsa-makes-models",
-    "sec-company-filings",
-    "sec-company-facts",
-    "sec-company-concept",
-    "sec-frames",
-    "sec-search-filings",
-    "sec-ticker-lookup",
-    "fdic-institutions",
-    "fdic-financials",
-    "fdic-failures",
-    "fdic-branches",
-    "fdic-history",
-    "fdic-summary",
-    "cfpb-search-complaints",
-    "cfpb-complaint-detail",
-    "cfpb-complaint-trends",
-    "cfpb-complaint-aggregations",
-    "cfpb-state-complaints",
-    "worldbank-indicator",
-    "worldbank-countries",
-    "worldbank-topics",
-    "worldbank-search-indicators",
-    "epa-facility-search",
-    "epa-facility-detail",
-    "epa-water-discharge",
-    "epa-hazardous-waste",
-    "epa-enforcement-cases",
-    "epa-air-emissions",
-    "epa-drinking-water",
-    "epa-greenhouse-gas",
-    "epa-toxic-releases",
-    "fema-disaster-declarations",
-    "fema-housing-assistance",
-    "fema-public-assistance",
-    "fema-hazard-mitigation",
-    "fema-nfip-claims",
-    "fema-nfip-policies",
-    "fema-query-dataset",
-    "doj-press-releases",
-    "doj-press-release-detail",
-    "doj-blog-entries",
-    "bts-transport-stats",
-    "bts-border-crossings",
-    "bts-trips-by-distance",
-    "bts-county-mobility",
-    "cms-search-datasets",
-    "cms-query-dataset",
-    "cms-hospitals",
-    "cms-nursing-homes",
-    "cms-physicians",
-    "cms-home-health",
-    "nih-search-projects",
-    "nih-search-publications",
-    "nih-spending-by-category",
-    "usgs-earthquakes",
-    "usgs-earthquake-count",
-    "usgs-significant-earthquakes",
-    "usgs-water-data",
-    "usgs-daily-water",
-    "usgs-water-sites",
-    "usgs-water-stats",
-    "naep-scores",
-    "naep-achievement-levels",
-    "naep-gap-analysis",
-    "naep-available-variables",
-    "state-info",
-    "state-bill-search",
-    "state-bill-detail",
-    "state-legislator-search",
-    "state-legislator-detail",
-    "state-votes",
-    "state-committees",
-    "web-search"
    ],
    "toolList": true,
    "documented": 16,
@@ -3191,88 +2357,10 @@
    "id": "worldmonitor",
    "name": "World Monitor MCP",
    "kind": "mcp",
-   "description": "Reviewed live tools for conflict, news, markets, country risk, climate, energy, supply chains, aviation and historical intelligence. Uses the existing WORLD_MONITOR_API_KEY grant as X-WorldMonitor-Key; an explicitly saved OAuth token keeps precedence. Calls use account allowance according to tool access and weight; discovery does not prove subscription access. Generated analysis, forecasts, source inventories and projections are not collected source evidence. Retain source URLs, cached_at, stale and coverage fields; degraded or missing coverage is not an all-clear. On-demand operations retain mission approval rules. Account allowance is checked only in Admin and discarded. No automatic retries, UI dashboard execution or account tools are exposed to missions.",
+   "description": "Conflict, aviation, market, cyber and incident feeds. Connects directly with the Teable secret WORLDMONITOR_API_KEY granted to this app, sent as X-WorldMonitor-Key. World Monitor issues API keys on its Pro and API plans; its OAuth sign-in cannot be granted through Teable.",
    "agentIds": [
     "a7",
     "a9"
-   ],
-   "allowedRemoteNames": [
-    "get_toronto_reported_occurrences",
-    "get_toronto_calls_attended",
-    "get_market_data",
-    "get_conflict_events",
-    "get_aviation_status",
-    "get_news_intelligence",
-    "get_natural_disasters",
-    "get_military_posture",
-    "get_cyber_threats",
-    "get_economic_data",
-    "get_country_macro",
-    "get_eu_housing_cycle",
-    "get_eu_quarterly_gov_debt",
-    "get_eu_industrial_production",
-    "get_prediction_markets",
-    "get_sanctions_data",
-    "get_displacement_data",
-    "get_health_signals",
-    "get_energy_intelligence",
-    "get_climate_data",
-    "get_imd_cyclone_marine",
-    "get_infrastructure_status",
-    "get_supply_chain_data",
-    "get_tariff_trends",
-    "get_chokepoint_status",
-    "get_positive_events",
-    "get_radiation_data",
-    "get_research_signals",
-    "get_forecast_predictions",
-    "get_forecast_scorecard",
-    "get_social_velocity",
-    "get_temporal_anomalies",
-    "get_test_site_seismicity",
-    "get_defense_industrial_base",
-    "get_china_decision_signals",
-    "get_procurement_opportunities",
-    "get_wto_trade_flows",
-    "get_world_brief",
-    "get_country_brief",
-    "get_country_risk",
-    "get_country_coverage",
-    "list_x_feed",
-    "get_food_stocks",
-    "get_demographics_capability",
-    "get_resilience_indicators",
-    "get_five_factor_scorecard",
-    "list_five_factor_scorecards",
-    "get_consumer_prices",
-    "get_airspace",
-    "get_maritime_activity",
-    "analyze_situation",
-    "generate_forecasts",
-    "search_flights",
-    "search_flight_prices_by_date",
-    "get_commodity_geo",
-    "get_mineral_production",
-    "get_supply_vulnerabilities",
-    "get_chokepoint_dependencies",
-    "get_signal_convergence",
-    "get_focal_points",
-    "simulate_infrastructure_cascade",
-    "get_military_surge",
-    "get_population_exposure",
-    "get_alert_digest",
-    "get_hotspot_escalation",
-    "search_intel_history",
-    "get_intel_timeline",
-    "get_similar_events",
-    "get_company_intelligence",
-    "describe_tool",
-    "classify_event",
-    "extract_entities",
-    "get_news_clusters",
-    "get_keyword_spikes",
-    "get_sources",
-    "analyze_news_headlines"
    ],
    "toolList": true,
    "documented": 75,
@@ -3846,23 +2934,29 @@
    "id": "newzai",
    "name": "NewzAI MCP",
    "kind": "mcp",
-   "description": "Uses the verified app-granted dedicated Bearer key or an explicitly saved OAuth account. Search regional news, headlines, categories and related coverage with an explicit region and bounded result count. Language controls output language, not source filtering; preserve original publisher links and distinguish translated/derived summaries and syndicated repetition from source evidence. These four tools provide discovery leads, not reviewed article text. Personal preferences, settings and unreviewed full-article operations are excluded.",
+   "description": "Regional and local headlines, categories and full articles. Connects directly with the Teable secret NEWZAI_API_KEY granted to this app, sent as Authorization: Bearer. NewzAI issues agent keys by email to admin@newzai.ai. Preference and settings writes are not registered.",
    "agentIds": [
     "a3",
     "a9"
-   ],
-   "allowedRemoteNames": [
-    "get_news_headlines",
-    "search_news",
-    "get_related_news",
-    "get_news_by_category"
    ],
    "toolList": true,
    "documented": 10,
    "tools": [
     {
+     "name": "get_full_article",
+     "title": "get_full_article",
+     "effect": "read",
+     "available": true
+    },
+    {
      "name": "get_news_by_category",
      "title": "get_news_by_category",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_by_preference",
+     "title": "get_news_by_preference",
      "effect": "read",
      "available": true
     },
@@ -3879,6 +2973,12 @@
      "available": true
     },
     {
+     "name": "get_user_preferences",
+     "title": "get_user_preferences",
+     "effect": "read",
+     "available": true
+    },
+    {
      "name": "search_news",
      "title": "search_news",
      "effect": "read",
@@ -3886,9 +2986,6 @@
     }
    ],
    "withheld": [
-    "get_full_article",
-    "get_news_by_preference",
-    "get_user_preferences",
     "set_user_preferences",
     "set_user_settings",
     "update_user_preferences"
@@ -3898,19 +2995,10 @@
    "id": "crawlbase-mcp",
    "name": "Crawlbase MCP",
    "kind": "mcp",
-   "description": "Use actual crawl, crawl_markdown and crawl_screenshot tools. Cite URLs; extract requested fields and use null when unsupported. For research, find 5–8 relevant sources with an available search provider, then read 3–4 within the approved scope. Keep facts, agreements, attributed disagreements and open questions separate. Restrict recursion and preserve source dates. Storage writes/deletes, datasets and saved scrapers are excluded. Existing stored-page reads are bounded; storage counts are administrator-only. Single-page extraction: title, author, published_date, main_image_url, summary. Change detection compares an explicitly supplied prior snapshot; ignore cosmetic counters and return UNCHANGED only after a successful comparison. Visual QA requires the actual image and specific locations; an image URL alone is not visual evidence. Enrichment requires verified name/company matches; unsupported fields remain null. page_wait=2000 is available on crawl/screenshot for client-rendered pages, not crawl_markdown. The pasted crawl_url, search_web and scrape_structured names are not exposed here. store=true writes external storage and is refused; use existing saved reads or approved local caching. Each live crawl uses provider quota.",
+   "description": "Crawls pages behind bot protection as HTML, Markdown or screenshots and reads Crawlbase storage. Connects directly with the Teable secret CRAWLBASE_TOKEN granted to this app, sent as Authorization: Bearer. Each crawl spends Crawling API credits. Storage deletes are not registered.",
    "agentIds": [
     "a3",
     "a8"
-   ],
-   "allowedRemoteNames": [
-    "crawl",
-    "crawl_markdown",
-    "crawl_screenshot",
-    "storage_get",
-    "storage_bulk_get",
-    "storage_list",
-    "storage_count"
    ],
    "toolList": true,
    "documented": 9,
@@ -4108,16 +3196,10 @@
    "id": "pearch-mcp",
    "name": "Pearch MCP",
    "kind": "mcp",
-   "description": "Bounded people and company research using PEARCH_API_KEY as Bearer. Searches consume credits and require exact-task approval; time budgets and result limits are explicit. Follow-ups use a returned thread ID; uncertain outcomes are not retried automatically. No masked trial data, low-confidence padding, live profile updates or generated outreach instructions. Match identity and employer against source URLs; missing fields remain null. Account diagnostics remain administrator-only; account credit counters are removed from worker search outputs.",
+   "description": "People and company-lead search with profiles. Connects directly with the Teable secret PEARCH_API_KEY granted to this app, sent as Authorization: Bearer. Searches spend Pearch credits. The tools’ base_url and api_key arguments are refused so the key cannot be sent to another host.",
    "agentIds": [
     "a5",
     "a7"
-   ],
-   "allowedRemoteNames": [
-    "search_people",
-    "search_company_leads",
-    "get_profile",
-    "get_user_info"
    ],
    "toolList": true,
    "documented": 4,
@@ -4378,134 +3460,13 @@
    "withheld": []
   },
   {
-   "id": "fbi-crime-mcp",
-   "name": "FBI Crime Data",
-   "kind": "mcp",
-   "description": "FBI UCR crime estimates and arrest statistics served by OlyPort: state and national trends, state arrests, and comparisons across states. Public MCP connection; no API secret or OAuth token is required. Tools appear after discovery.",
-   "agentIds": [
-    "a7",
-    "a9"
-   ],
-   "toolList": false,
-   "tools": []
-  },
-  {
    "id": "equibles-mcp",
    "name": "Equibles MCP",
    "kind": "mcp",
-   "description": "Reviewed financial data reads: SEC filings, fundamentals, 13F holdings, earnings transcripts, ETFs, congressional trades, prices, options, FRED and CFTC series. Uses the existing app-granted Bearer key; a saved OAuth token keeps precedence. Preserve exact ticker/share class, filing/form, fiscal period, source links, line ranges and observation dates. Closing prices are not live quotes; stale readings are historical. Option quote time, daily session and OI date differ; unknown values remain unknown. Briefs, forecasts, tone analysis and backtests are derived output, not original source evidence. Each data call uses the daily allowance; paid quotes/options depend on plan access. Testing performs one GetMarketStatus read. Caller-owned portfolios and stored web feeds are administrator-only. Portfolio/watchlist writes and provider feedback are excluded; no automatic retries or intake collection.",
+   "description": "Economic indicators, market data, filings, fund holdings and congressional trades. Connects directly with the Teable secret EQUIBLES_API_KEY granted to this app, sent as Authorization: Bearer. Data calls count against the account’s daily limit. Portfolio edits and feedback submissions are not registered.",
    "agentIds": [
     "a7",
     "a10"
-   ],
-   "allowedRemoteNames": [
-    "GetLatestClosingPrices",
-    "GetCftcPositioning",
-    "GetMarketStatus",
-    "GetMarketWideCongressionalActivity",
-    "GetWebDataFeed",
-    "ScreenStocks",
-    "GetFundProfile",
-    "GetInvestorEventTranscript",
-    "GetInstitutionConsensusHoldings",
-    "SearchInstitutions",
-    "GetShortInterest",
-    "GetPutCallRatios",
-    "ListInvestorEvents",
-    "GetCongressionalTrades",
-    "GetInstitutionCloneBacktest",
-    "CompareInstitutionPortfolios",
-    "GetValuationMultiplesHistory",
-    "GetUpcomingInvestorEvents",
-    "GetDividendHistory",
-    "GetShortInterestSnapshot",
-    "GetValuationMultiples",
-    "GetFormDOfferings",
-    "GetFundsHoldingStock",
-    "GetEarningsCallEvent",
-    "GetIndexChanges",
-    "GetEtfProfile",
-    "GetRevenueBreakdown",
-    "GetGovernmentContracts",
-    "GetCorrelatedStocks",
-    "GetAverageTrueRange",
-    "GetMyPortfolio",
-    "SearchFunds",
-    "GetEtfHoldings",
-    "GetEarningsCallTranscript",
-    "GetIpoFeed",
-    "GetIndexForecast",
-    "GetLatestEconomicIndicators",
-    "GetInstitutionQuarterlyActivity",
-    "GetTopHolders",
-    "GetEarningsCallToneAndThemes",
-    "SearchCftcMarkets",
-    "GetIndexComposition",
-    "GetLatestCftcPositioning",
-    "GetInvestorRelationsNews",
-    "SearchDocument",
-    "GetStockPrices",
-    "GetEconomicCalendar",
-    "GetFinancialStatement",
-    "ListFilings",
-    "GetSuperInvestors",
-    "GetLiveQuote",
-    "GetExecutiveChanges",
-    "SearchEtfs",
-    "SearchInsiders",
-    "GetOffExchangeVolume",
-    "GetInsiderSentimentScores",
-    "GetOnBalanceVolume",
-    "GetInstitutionalOwnershipHistory",
-    "ListWebDataFeeds",
-    "GetBuybackPrograms",
-    "GetAnalystEstimates",
-    "GetInstitutionPortfolio",
-    "GetDebtInstrument",
-    "GetFailsToDeliver",
-    "GetTopGovernmentContractors",
-    "GetIpoDetails",
-    "GetGuidance",
-    "GetForm144ProposedSales",
-    "GetInvestorEventSlideMetadata",
-    "GetInsiderOwnership",
-    "GetNonGaapBridge",
-    "CompareFinancialFact",
-    "GetOptionContract",
-    "GetFdaAdvisoryCommitteeMeetings",
-    "GetStochasticOscillator",
-    "GetDebtProfile",
-    "GetMemberNetWorth",
-    "GetFundNcenReports",
-    "GetInsiderTransactions",
-    "GetCompanyKpis",
-    "SearchInvestmentAdvisers",
-    "GetMarketHolidayCalendar",
-    "GetOptionChain",
-    "GetCustomerConcentration",
-    "GetAtmPrograms",
-    "GetInstitutionSummary",
-    "GetGoingConcernStatus",
-    "GetLargestShortVolume",
-    "GetFinancialFact",
-    "GetInstitutionSectorAllocation",
-    "GetShortSqueezeScores",
-    "SearchCongressMembers",
-    "GetShortVolume",
-    "GetMarketWide13FActivity",
-    "GetVixHistory",
-    "GetExecutiveCompensation",
-    "GetEconomicIndicator",
-    "GetInvestmentAdviser",
-    "ReadDocumentLines",
-    "GetEarningsBrief",
-    "GetOptionExpirations",
-    "GetBollingerBands",
-    "GetTopInstitutionalBuyersSellers",
-    "SearchEconomicIndicators",
-    "GetMostHeldStocks",
-    "GetMemberTrades",
-    "SearchDocuments"
    ],
    "toolList": true,
    "documented": 117,
@@ -4841,6 +3802,12 @@
      "available": true
     },
     {
+     "name": "UnwatchInstrument",
+     "title": "UnwatchInstrument",
+     "effect": "read",
+     "available": true
+    },
+    {
      "name": "GetInsiderSentimentScores",
      "title": "GetInsiderSentimentScores",
      "effect": "read",
@@ -4873,6 +3840,12 @@
     {
      "name": "GetAnalystEstimates",
      "title": "GetAnalystEstimates",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "WatchInstrument",
+     "title": "WatchInstrument",
      "effect": "read",
      "available": true
     },
@@ -5161,46 +4134,7 @@
     "ClosePortfolioLot",
     "ReportProblem",
     "DeleteMyPortfolio",
-    "UnwatchInstrument",
-    "WatchInstrument",
     "RemovePortfolioLot"
-   ]
-  },
-  {
-   "id": "google-fact-check-api",
-   "name": "TraceGrid Fact Check",
-   "kind": "api",
-   "description": "Finds published fact checks and reported ratings, retaining each claim, publisher and source link for review. A native TraceGrid tool with no MCP server: one reviewed GET of claims:search, returning published fact-checks with each claim, claimant, publisher and rating. The app-granted credential is sent only in a server-side authentication header over HTTPS, never in the URL, a tool argument or a stored record. Searches are free and read-only.",
-   "agentIds": [
-    "a3",
-    "a8"
-   ],
-   "toolList": true,
-   "tools": [
-    {
-     "name": "fact_check:search_claims",
-     "title": "TraceGrid Fact Check",
-     "effect": "read",
-     "available": true,
-     "parameters": [
-      {
-       "name": "query",
-       "type": "string"
-      },
-      {
-       "name": "reviewPublisher",
-       "type": "string"
-      },
-      {
-       "name": "maxAgeDays",
-       "type": "integer"
-      },
-      {
-       "name": "languageCode",
-       "type": "string"
-      }
-     ]
-    }
    ]
   }
  ]
