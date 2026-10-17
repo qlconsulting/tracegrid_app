@@ -107,9 +107,10 @@ export type ReportInput = {
 function analysisLine(analyses: readonly AnalystReport[], note?: string) {
   const ran = analyses.filter(report => report.ran), notRun = ANALYST_IDS.filter(id => !analyses.some(report => report.agent === id));
   const parts = [
-    ran.length ? `after every collection was complete the Mission Conductor activated ${ran.map(report => `${ANALYST_NAMES[report.agent]} (${report.findings.length} ${report.findings.length === 1 ? 'finding' : 'findings'} kept)`).join(', ')}` : 'after every collection was complete no analytic agent was activated',
+    'the analytic agents are supplemental to the collection and never a condition of the report',
+    ran.length ? `after every collection was complete the Mission Conductor activated ${ran.map(report => `${ANALYST_NAMES[report.agent]} (${report.findings.length} ${report.findings.length === 1 ? 'finding' : 'findings'} kept)`).join(', ')}` : 'after every collection was complete the report proceeded from the collected evidence without one',
     notRun.length ? `${notRun.map(id => ANALYST_NAMES[id]).join(', ')} ${notRun.length === 1 ? 'was' : 'were'} not needed for this evidence` : '',
-    'the analytic agents do not search; each reads the kept sources and a finding stands only where it cites them',
+    'they do not search; each reads the kept sources and a finding stands only where it cites them',
     note ? plain(note).replace(/\.$/, '') : '',
   ].filter(Boolean);
   return `- Analysis: ${parts.join('; ')}.`;
